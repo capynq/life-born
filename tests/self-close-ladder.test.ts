@@ -88,13 +88,12 @@ describe('star look', () => {
     expect(spotCoverOf(7000, 1)).toBe(0)
   })
 
-  test('a giant has a cool, smooth look with large cells and no spots', () => {
+  test('a giant has a surface of its own, with no spots', () => {
     const omega = (2 * Math.PI) / (25 * 86400)
     const giant = starSurfaceLook({ id: 1, mass: 12, giant: true, omega })
     const dwarf = starSurfaceLook({ id: 1, mass: 12, giant: false, omega })
-    expect(giant.tempK).toBeLessThan(dwarf.tempK)
-    expect(giant.cellFrac).toBeGreaterThan(dwarf.cellFrac)
-    expect(giant.spotCover).toBe(0)
+    expect([giant.kind, dwarf.kind]).toEqual(['giant', 'sun'])
+    expect(giant.spots).toBe(0)
   })
 })
 

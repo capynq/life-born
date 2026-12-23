@@ -1,3 +1,4 @@
+import { PAIR_DWARF_COOLING_AGE } from '../render/pairs'
 import { STAR_GROWTH } from '../config'
 import { Flag, Kind } from '../sim/bodies'
 import type { SelfFocus, DiscPhase, SelfRogue } from '../render/closeSelfTypes'
@@ -9,10 +10,9 @@ import { pairAt, pairPhase, type PairDisplay } from '../systems/pairDisplay'
 import { rotationNow } from '../systems/spin'
 import { beamStrength, holeFactsOf } from '../render/remnantFacts'
 import type { SystemSpec } from '../systems/types'
-import { nearImage } from '../render/period'
+import { ambientAt } from '../render/ambient'
 import type { FrameData } from '../worker/protocol'
 
-export const PAIR_DWARF_COOLING_AGE = 100
 
 export interface SelfSource {
   seed: number
@@ -20,22 +20,8 @@ export interface SelfSource {
   centres: () => readonly { cx: number; cy: number }[]
 }
 
-const DEFAULT_AMBIENT = { x: -Math.SQRT1_2, y: -Math.SQRT1_2 }
-
-/* The faint light a rogue planet has: the glow of the nearest galaxy, a unit direction toward its centre (up and left when there is none). */
 export function ambientToward(source: Pick<SelfSource, 'centres'>, frame: FrameData, index: number): { x: number; y: number } {
-  let best = Infinity
-  let out = DEFAULT_AMBIENT
-  for (const g of source.centres()) {
-    const dx = nearImage(g.cx, frame.x[index], frame.period) - frame.x[index]
-    const dy = nearImage(g.cy, frame.y[index], frame.period) - frame.y[index]
-    const d = Math.hypot(dx, dy)
-    if (d > 0 && d < best) {
-      best = d
-      out = { x: dx / d, y: dy / d }
-    }
-  }
-  return out
+  return ambientAt(frame.x[index], frame.y[index], source.centres(), frame.period)
 }
 
 export function discPhaseOf(spec: SystemSpec, forming: number): DiscPhase | null {
@@ -86,6 +72,7 @@ export function selfFocusOf(source: SelfSource, frame: FrameData, index: number,
     mass,
     age,
     giant: (flags & Flag.Giant) !== 0,
+    life: frame.life[index],
     protostar: kind === 'star' && frame.age[index] <= STAR_GROWTH.protostarAge,
     omega: spin.omega,
     periodS: spin.periodS,

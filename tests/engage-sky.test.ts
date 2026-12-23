@@ -3,13 +3,14 @@ import { Bloom, BLOOM_PEAK } from '../src/render/bloom'
 import { Camera } from '../src/render/camera'
 import { Effects } from '../src/render/effects'
 import { Framebuffer } from '../src/render/framebuffer'
+import { boilOf } from '../src/render/starTime'
 import { C, PALETTE_RGB, RAMP } from '../src/render/palette'
-import { drawStar, giantPulse, motionTime, setTwinkleStill, twinkleWave } from '../src/render/stars'
+import { drawStar, motionTime, setTwinkleStill, twinkleWave } from '../src/render/stars'
 
 const SIZE = 64
 const CENTRE = 32
 const SAMPLE_STEP_S = 0.02
-const SAMPLE_END_S = 8
+const SAMPLE_END_S = 16
 
 function peakTime(id: number): number {
   let best = 0
@@ -76,19 +77,29 @@ describe('soft twinkle', () => {
     expect(emissiveSum(crest) / emissiveSum(trough)).toBeGreaterThan(1.2)
   })
 
-  test('a large star at its crest draws an ice cross, never a white one', () => {
+  test('a cool star flares at its crest and is a plain ball in the trough', () => {
     const id = 11
-    const fb = new Framebuffer(SIZE, SIZE)
-    drawStar(fb, CENTRE, CENTRE, 4, 1, peakTime(id), id)
-    expect(countIndex(fb, C.ice)).toBeGreaterThan(0)
-    expect(countIndex(fb, C.white)).toBe(0)
+    const lit = (t: number): number => {
+      const fb = new Framebuffer(SIZE, SIZE)
+      drawStar(fb, CENTRE, CENTRE, 4.5, 6, t, id)
+      return fb.pixels.reduce((n, p) => n + (p === 0 ? 0 : 1), 0)
+    }
+    expect(lit(peakTime(id))).toBeGreaterThan(lit(troughTime(id)) + 6)
   })
 
-  test('a large star in the trough draws no cross', () => {
+  test('a blue star has its four spikes at all times, longer at the crest', () => {
     const id = 11
-    const fb = new Framebuffer(SIZE, SIZE)
-    drawStar(fb, CENTRE, CENTRE, 4, 1, troughTime(id), id)
-    expect(countIndex(fb, C.ice)).toBe(0)
+    const reach = (t: number): number => {
+      const fb = new Framebuffer(SIZE, SIZE)
+      drawStar(fb, CENTRE, CENTRE, 7.5, 60, t, id)
+      let x = CENTRE
+      while (fb.get(x + 1, CENTRE) !== 0) {
+        x++
+      }
+      return x - CENTRE
+    }
+    expect(reach(troughTime(id))).toBe(11)
+    expect(reach(peakTime(id))).toBe(15)
   })
 })
 
@@ -148,10 +159,11 @@ describe('reduced motion holes, neutron stars and giants', () => {
     setTwinkleStill(false)
   })
 
-  test('a still sky holds the giant pulse at 1', () => {
+  test('a still sky holds the stars at one moment', () => {
     setTwinkleStill(true)
     for (let k = 0; k < 200; k++) {
-      expect(giantPulse(k * 0.37, k + 1)).toBe(1)
+      expect(twinkleWave(k + 1, k * 0.37)).toBe(twinkleWave(k + 1, 0))
+      expect(boilOf(k + 1, k * 0.37)).toBe(boilOf(k + 1, 0))
     }
   })
 
@@ -175,17 +187,17 @@ describe('star shapes', () => {
     expect(lit).toBe(1)
   })
 
-  test('a large star core is one flat palette colour, set by its mass', () => {
-    const id = 13
-    const fb = new Framebuffer(SIZE, SIZE)
-    drawStar(fb, CENTRE, CENTRE, 4, 150, troughTime(id), id)
-    const seen = new Set<number>()
-    for (let i = 0; i < fb.pixels.length; i++) {
-      if (fb.pixels[i] !== 0) {
-        seen.add(fb.pixels[i])
-      }
+  test('a large star is a ball: nearly white in the middle, its own colour round it, a cooler rim', () => {
+    const at = (mass: number, dx: number): number => {
+      const fb = new Framebuffer(SIZE, SIZE)
+      drawStar(fb, CENTRE, CENTRE, 5.5, mass, 0, 13)
+      return fb.get(CENTRE + dx, CENTRE)
     }
-    expect([...seen]).toEqual([RAMP.star[RAMP.star.length - 1]])
+    expect([C.starPale, C.white] as number[]).toContain(at(12, 0))
+    expect([C.starRed, C.starOrange] as number[]).toContain(at(12, 5))
+    expect(at(60, 0)).toBe(C.white)
+    expect([C.steel, C.starBlue, C.starWhiteBlue] as number[]).toContain(at(60, 5))
+    expect([C.starOrange, C.starRed, C.starDeepRed] as number[]).toContain(at(1, 0))
   })
 
   test('a dim point-star is dithered out in places, not a solid pixel', () => {

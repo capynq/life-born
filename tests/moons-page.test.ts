@@ -189,7 +189,7 @@ describe('moon drawing and picking', () => {
       return
     }
     const camera = cameraAt(ZOOM)
-    const hit = pickTarget(oneStar(found.id), camera, found.x, found.y, TIME, SEED, 0)
+    const hit = pickTarget(oneStar(found.id), camera, found.x, found.y, TIME, SEED)
     expect(hit).toEqual({ kind: 'moon', starIndex: 0, starId: found.id, planetIndex: found.planetIndex, moonIndex: found.moonIndex })
   })
 
@@ -214,7 +214,7 @@ describe('moon drawing and picking', () => {
     if (found === null) {
       return
     }
-    const hit = pickTarget(oneStar(found.id), cameraAt(zoom), found.x, found.y, TIME, SEED, 0)
+    const hit = pickTarget(oneStar(found.id), cameraAt(zoom), found.x, found.y, TIME, SEED)
     expect(hit?.kind === 'moon').toBe(false)
   })
 

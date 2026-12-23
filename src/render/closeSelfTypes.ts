@@ -26,6 +26,8 @@ export interface SelfFocus {
   mass: number
   age: number
   giant: boolean
+  /* The share of its fuel a star has used. */
+  life?: number
   protostar: boolean
   omega: number
   periodS: number

@@ -174,6 +174,7 @@ export class DrawPhase {
     const drawBegin = import.meta.env.DEV ? performance.now() : 0
     opening.finale.noteStreaks(scene.draw(view, camera, state))
     this.d.markers.plates = scene.plates
+    this.d.markers.hidden = scene.hidden
     if (state.civ !== undefined) {
       this.d.civs.noteDrawn(scene.civMs)
     }

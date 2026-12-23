@@ -51,3 +51,33 @@ describe('member stars yield to a painted form', () => {
     expect(y.modeOf(7, sx + 20, sy, 50)).toBe(1)
   })
 })
+
+describe('what else lies on a painted form yields with its stars', () => {
+  const area = { x: 200, y: 150, r: 40, q: 0.5, angle: 0, share: 1 }
+  const onPaint = (over: Partial<SceneState> = {}, share = 1): MemberYield => {
+    const camera = new Camera()
+    camera.setView(400, 300)
+    const y = new MemberYield()
+    y.begin(new Map([[7, share]]), stateOf(over), camera, [{ ...area, share }])
+    return y
+  }
+
+  test('a dead star of the galaxy stands back, one of no galaxy or the chosen one does not', () => {
+    expect(onPaint().hidesRemnant(7, 1000, 1000)).toBe(true)
+    expect(onPaint().hidesRemnant(8, 200, 150)).toBe(false)
+    expect(onPaint({ focusStarId: 7 }).hidesRemnant(7, 1000, 1000)).toBe(false)
+    expect(onPaint({}, 0).hidesRemnant(7, 1000, 1000)).toBe(false)
+  })
+
+  test('a lost world stands back only where the paint lies', () => {
+    const y = onPaint()
+    expect(y.hidesLost(9, 200, 150)).toBe(true)
+    expect(y.hidesLost(9, 235, 150)).toBe(true)
+    expect(y.hidesLost(9, 200, 185)).toBe(false)
+    expect(y.hidesLost(9, 300, 150)).toBe(false)
+    expect(onPaint({ focusStarId: 9 }).hidesLost(9, 200, 150)).toBe(false)
+    const half = onPaint({}, 0.5)
+    const hidden = Array.from({ length: 2000 }, (_, k) => half.hidesLost(k, 200, 150)).filter(Boolean).length
+    expect(Math.abs(hidden / 2000 - 0.5)).toBeLessThan(0.05)
+  })
+})

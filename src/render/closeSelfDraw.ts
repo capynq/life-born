@@ -2,23 +2,19 @@ import type { CloudLayer } from './cloudLayer'
 import { drawDiscHalf } from './closeDisc'
 import type { HoleLook } from './closeHole'
 import type { SelfRigs } from './closeSelfRigs'
-import { STAR_BASE_PX } from './closeSelfSize'
+import { selfTarget, STAR_BASE_PX } from './closeSelfSize'
 import type { SelfFocus, SelfScene, SelfTwin } from './closeSelfTypes'
-import { whiteDwarfLook } from './closeRemnant'
-import { starSurfaceLook, type StarSurfaceLook } from './closeStarLook'
+import { drawSun, type Sun } from './closeSun'
 import { COMPANION_SALT, drawPairStream } from './pairs'
 import { aimPlates, drawFarPlates, drawNearPlates, type PlateLook } from './plateShell'
 import { PLATE_TURN } from './plates.constants'
 import { neutronAxis, neutronPhase, drawNeutronStar } from './neutronStar'
 import { remnantBook } from './remnantBook'
-import { drawStar, motionTime } from './stars'
+import { motionTime } from './stars'
+import { starTime } from './starTime'
 import { swarmTone } from './swarmSize'
-import { CLOSE_GLOW, CLOSE_GLOW_CUT, CORE_SHARE } from './swarmSize.constants'
+import { CLOSE_GLOW_CUT, CORE_SHARE } from './swarmSize.constants'
 import type { Framebuffer } from './framebuffer'
-
-const WD_GLOW = 0.9
-/* The lines of a companion's surface baked each frame, so that it never holds one up; it is a plain disc for the frames that takes. */
-const TWIN_ROWS = 16
 
 /* The lens bends the starfield from this shadow radius. */
 export const BEND_FROM_PX = 8
@@ -42,14 +38,10 @@ export function prepareSelf(s: SelfScene): void {
   }
 }
 
-/* Entering the close-up: build what is costly once, ahead of the glide, so no frame of it pays for the table or the surface map. */
+/* Entering the close-up: ask at once for all a hole's tables; a star's surface comes in slices as it is drawn (closeStar.ts). */
 export function warmSelf(rigs: SelfRigs, focus: SelfFocus): void {
   if (focus.kind === 'hole') {
     rigs.hole.ladder.wantAll()
-  } else if (focus.kind === 'star') {
-    rigs.star.prepare(starSurfaceLook({ id: focus.id, mass: focus.mass, giant: focus.giant, omega: focus.omega }))
-  } else if (focus.kind === 'whiteDwarf') {
-    rigs.star.prepare(whiteDwarfLook(focus.id, focus.age))
   }
 }
 
@@ -57,53 +49,54 @@ export function holeBends(s: SelfScene | undefined): s is SelfScene {
   return s !== undefined && s.focus.kind === 'hole' && s.r >= BEND_FROM_PX
 }
 
-function drawTwin(fb: Framebuffer, s: SelfScene, twin: SelfTwin, glow: number): void {
-  const id = s.focus.id ^ COMPANION_SALT
-  const look = starSurfaceLook({ id, mass: twin.mass, giant: false, omega: s.focus.omega })
-  if (s.rigs.twin.bake(look, TWIN_ROWS)) {
-    s.rigs.twin.draw(fb, twin.bx, twin.by, twin.r, look, s.rigs.phase + s.viewLon, glow)
-  } else {
-    drawStar(fb, twin.bx, twin.by, STAR_BASE_PX, twin.mass, s.realTime, id, 1, twin.mass, twin.r / STAR_BASE_PX, 1, 0, glow)
-  }
+function ownSun(s: SelfScene): Sun {
+  const { focus, twin } = s
+  return { ...focus, dwarf: focus.kind === 'whiteDwarf', x: twin?.ax ?? s.cx, y: twin?.ay ?? s.cy, r: s.r, base: selfTarget(focus).basePx }
+}
+
+function twinSun(s: SelfScene, twin: SelfTwin): Sun {
+  const dead = s.focus.kind === 'whiteDwarf'
+  return { id: s.focus.id ^ COMPANION_SALT, mass: twin.mass, age: dead ? Infinity : s.focus.age, giant: dead && s.focus.giant, dwarf: false, omega: s.focus.omega, x: twin.bx, y: twin.by, r: twin.r, base: STAR_BASE_PX }
 }
 
 /* The star or white dwarf itself, with its companion when both stand inside one swarm, at `glow` of its light. */
-function drawSuns(fb: Framebuffer, s: SelfScene, look: StarSurfaceLook, glow: number | undefined): void {
+function drawSuns(fb: Framebuffer, s: SelfScene, glow: number): void {
   const { rigs, twin } = s
   if (twin?.accreting === true) {
     drawPairStream(fb, twin, 1)
   }
-  rigs.star.draw(fb, twin?.ax ?? s.cx, twin?.ay ?? s.cy, s.r, look, rigs.phase + s.viewLon, glow)
+  const phase = rigs.phase + s.viewLon
+  drawSun(fb, rigs.star, ownSun(s), phase, s.realTime, glow)
   if (twin !== undefined) {
-    drawTwin(fb, s, twin, glow ?? CLOSE_GLOW)
+    drawSun(fb, rigs.twin, twinSun(s, twin), phase, s.realTime, glow)
   }
 }
 
 /* A star or white dwarf close up; a swarmed one between the far wall of its plates and the near ones, which turn with the view as it does. */
-function drawPlated(fb: Framebuffer, s: SelfScene, swarm: PlateLook | null, look: StarSurfaceLook, glow?: number): void {
+function drawPlated(fb: Framebuffer, s: SelfScene, swarm: PlateLook | null): void {
   if (swarm === null) {
-    drawSuns(fb, s, look, glow)
+    drawSuns(fb, s, 1)
     return
   }
   const { focus, twin } = s
   const tone = swarmTone(focus.kind === 'whiteDwarf', focus.giant, focus.mass)
   aimPlates({ ...swarm, tone, spin: swarm.spin + s.viewLon / PLATE_TURN }, s.plates ?? s.r / CORE_SHARE, s.r, 1, twin === undefined ? null : { ax: twin.ax - s.cx, ay: twin.ay - s.cy, bx: twin.bx - s.cx, by: twin.by - s.cy, r: twin.r })
   drawFarPlates(fb, s.cx, s.cy)
-  drawSuns(fb, s, look, (glow ?? CLOSE_GLOW) * (1 - CLOSE_GLOW_CUT * Math.min(1, swarm.swarm)))
+  drawSuns(fb, s, 1 - CLOSE_GLOW_CUT * Math.min(1, swarm.swarm))
   drawNearPlates(fb, s.cx, s.cy)
 }
 
 function drawStarSelf(fb: Framebuffer, s: SelfScene, swarm: PlateLook | null): void {
   const { focus, rigs } = s
   rigs.advance(s.realTime, focus.omega, focus.periodS)
-  const look = starSurfaceLook({ id: focus.id, mass: focus.mass, giant: focus.giant, omega: focus.omega })
   const disc = s.r >= 4 ? focus.disc : null
+  const time = starTime(s.realTime)
   if (disc !== null) {
-    drawDiscHalf(fb, s.cx, s.cy, s.r, disc, false, s.realTime)
+    drawDiscHalf(fb, s.cx, s.cy, s.r, disc, false, time)
   }
-  drawPlated(fb, s, swarm, look)
+  drawPlated(fb, s, swarm)
   if (disc !== null) {
-    drawDiscHalf(fb, s.cx, s.cy, s.r, disc, true, s.realTime)
+    drawDiscHalf(fb, s.cx, s.cy, s.r, disc, true, time)
   }
 }
 
@@ -120,7 +113,7 @@ export function drawSelf(fb: Framebuffer, s: SelfScene, haze: CloudLayer | null,
       return
     case 'whiteDwarf':
       s.rigs.advance(s.realTime, s.focus.omega, s.focus.periodS)
-      drawPlated(fb, s, swarm, whiteDwarfLook(s.focus.id, s.focus.age), WD_GLOW)
+      drawPlated(fb, s, swarm)
       return
     case 'neutron':
       drawNeutronSelf(fb, s)

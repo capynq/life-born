@@ -193,7 +193,7 @@ describe('what goes by the drawn size', () => {
     const reach = planetHitReachPx(r, false)
     expect(reach).toBeGreaterThan(planetHitReachPx(planetRadiusPx(p.radiusEarth), false))
     const away = Math.atan2(at.y - cam.worldToScreenY(0), at.x - cam.worldToScreenX(0))
-    expect(pickTarget(view, cam, at.x + Math.cos(away) * (reach - 0.05), at.y + Math.sin(away) * (reach - 0.05), 0, SEED, 0)).toMatchObject({ kind: 'planet', planetIndex: p.index })
+    expect(pickTarget(view, cam, at.x + Math.cos(away) * (reach - 0.05), at.y + Math.sin(away) * (reach - 0.05), 0, SEED)).toMatchObject({ kind: 'planet', planetIndex: p.index })
     const names: SystemTag[] = []
     drawSystemFront(new Framebuffer(480, 300), 240, 150, zoom, spec, starLight(12), 0, 1, { emissive: false, names, discs: [], visibility: null })
     expect(names[p.index].r).toBeGreaterThanOrEqual(r)

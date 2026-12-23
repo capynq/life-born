@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { ART_SCALE } from '../src/config'
-import { Kind } from '../src/sim/bodies'
+import { Flag, Kind } from '../src/sim/bodies'
 import { Camera, SYSTEM_FADE_TO_PX } from '../src/render/camera'
 import { fillInk, routeInk } from '../src/render/civInk'
 import { Framebuffer } from '../src/render/framebuffer'
@@ -17,6 +17,8 @@ import { SwarmIndex } from '../src/app/civSwarms'
 import { HueBook } from '../src/render/civHues'
 import { CIV_KEYS, civKeyOf } from '../src/surface/civLook'
 import { homeRingSprites } from '../src/surface/homeRing'
+import { COOL_INKS } from '../src/render/star.constants'
+import { drawHomeRings } from '../src/render/sceneSwarms'
 import { systemOfStar } from '../src/systems'
 import { STAGE } from '../src/systems/civ/config'
 import { renderStar, starLook } from '../src/ui/starPortrait'
@@ -166,5 +168,52 @@ describe('the ring of a small home world on the map', () => {
       }
       expect(moved).toBeGreaterThan(3)
     }
+  })
+})
+
+describe('a home world before its star', () => {
+  test('is drawn over it with the ring of its people whole', () => {
+    let seen = 0
+    for (let id = 1; id <= 60; id++) {
+      const planets = systemOfStar(5, id).planets
+      if (planets.length === 0) {
+        continue
+      }
+      const slot = planets[0].index
+      const civ = emptyScene()
+      civ.homeRings = new Map([[id, [{ slot, ring: 1, hue: 2 } as HomeRing]]])
+      const camera = new Camera()
+      camera.setView(W, H)
+      camera.zoom = 60
+      const scene = new SceneRenderer(W, H, 5)
+      scene.cloudLevel = 'off'
+      const state = { epoch: 'cosmos' as const, time: 100, realTime: 3, systemTime: 3, showDarkMatter: false, civ }
+      scene.draw({ ...view, mass: new Float64Array([60]), id: new Float64Array([id]), sysId: new Float64Array([id]) }, camera, state)
+      const roster = (scene as unknown as { roster: Parameters<typeof drawHomeRings>[1] }).roster
+      if ((((roster.slots[0].over ?? 0) >>> slot) & 1) === 0) {
+        continue
+      }
+      const alone = new Framebuffer(W, H)
+      drawHomeRings(alone, roster, camera, state, 1, true)
+      const ring = [...alone.pixels.keys()].filter((o) => alone.pixels[o] !== 0)
+      expect(ring.length).toBeGreaterThan(0)
+      expect(ring.filter((o) => scene.fb.pixels[o] !== alone.pixels[o])).toEqual([])
+      seen++
+    }
+    expect(seen).toBeGreaterThan(3)
+  })
+})
+
+describe('a swarmed pair whose greater star is dead', () => {
+  test('is its living giant from afar', () => {
+    const camera = new Camera()
+    camera.setView(W, H)
+    camera.zoom = 8
+    const scene = new SceneRenderer(W, H, 5)
+    scene.cloudLevel = 'off'
+    const giant = { ...view, mass: new Float64Array([20]), radius: new Float64Array([0.8]), flags: new Uint8Array([Flag.Giant]), life: new Float64Array([0.97]), age: new Float64Array([900]), pairStage: new Uint8Array([3]), pairMassA: new Float64Array([4]), pairMassB: new Float64Array([16]), pairSep: new Float64Array([0.05]) }
+    scene.draw(giant as never, camera, { epoch: 'cosmos', time: 100, realTime: 3, systemTime: 3, showDarkMatter: false, civ: civWith(0.3, 4, 0) })
+    expect(scene.plateCount).toBe(1)
+    expect(count(scene.fb, COOL_INKS.slice(1, 4))).toBeGreaterThan(8)
   })
 })

@@ -1,233 +1,271 @@
-import { hash32 } from '../sim/rng'
-import { bayer } from './dither'
+import { BAYER4, bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
-import { C, PALETTE_RGB } from './palette'
+import { DEPTHS, EDGE_ANGLES, GIANT_BEND_FROM, GLOW_FULL_PX, HALO_FALL, LIT_COLUMN, MAP_H, MAP_W, MARK_INKS, POLE_LIFT, RIM_FROM_PX, RIM_PX, SPOT_FROM_DEPTH, STAR_KINDS, TABLE_N, TONE_UNITS, type StarKind } from './closeStar.constants'
+import { ballTable, DEPTH_SHIFT, facePoint, stepBallTable, type FacePoint } from './ballTable'
 import type { StarSurfaceLook } from './closeStarLook'
+import { drawArches, drawWind } from './starArches'
+import { detailOf, StarEdge } from './starEdge'
+import { StarField } from './starField'
+import { StarMap, type Skin } from './starMap'
+import { markOf, overMark, spotsOfLook } from './starSpots'
+import { StarTones } from './starTones'
+import { turnOf } from './turnOf'
 
-/* A star's close-up surface. A per-radius geometry table (latitude, longitude, mu) is built once; a small equirectangular map of convection cells and spots is built from cells on the sphere itself (so no seam and no band, whatever the cell size) and rebuilt only when the look changes. Each frame turns the map by the rotation phase and shades every disc pixel: linear limb darkening, cells, spots, gravity darkening and an oblate outline for a fast rotator, then a 4-step ramp by temperature with Bayer dither, and emission for the bloom. */
+/* A star close up: its living surface, the light past its edge, its arches and its wind. Nothing here is built for a radius, so a star that grows on screen costs what a still one does. */
 
-const MAP_W = 384
-const MAP_H = 192
-const AXIS_TILT = 0.35
 const TAU = 2 * Math.PI
-const PAL_R = Float32Array.from(PALETTE_RGB, (v) => v / 255)
-const JITTER = 1 / 1024
-const SPOT_TRIES = 64
-const SPOTS_A_BAKE = 4
-const LEVEL = 0.82
-
-export function rampFor(tempK: number): readonly number[] {
-  if (tempK >= 9000) return [C.starBlue, C.starWhiteBlue, C.ice, C.white]
-  if (tempK >= 7000) return [C.starYellow, C.starPale, C.starWhiteBlue, C.white]
-  if (tempK >= 5200) return [C.starOrange, C.starYellow, C.starPale, C.white]
-  if (tempK >= 4000) return [C.starRed, C.starOrange, C.starYellow, C.starPale]
-  return [C.starDeepRed, C.starRed, C.starOrange, C.starYellow]
+const ADDRESS = (1 << DEPTH_SHIFT) - 1
+const MAP_BITS = Math.log2(MAP_W)
+const ROW_BITS = ADDRESS & ~(MAP_W - 1)
+const SPOT_DEPTH = Math.floor(SPOT_FROM_DEPTH * DEPTHS)
+export interface StarView {
+  /* How far it has turned (radians), and the stars' own clock. */
+  phase: number
+  time: number
+  /* The share of its light that gets out (1: no plates round it) and of the surface over what is drawn already. */
+  glow?: number
+  share?: number
 }
 
-interface Geometry {
-  R: number
-  oblate: number
-  half: number
-  lonT: Float32Array
-  row: Int32Array
-  grav: Float32Array
-  mu: Float32Array
+/* What every row of one drawing shares. */
+interface Row {
+  fb: Framebuffer
+  spot: readonly number[] | null
+  ramp: readonly number[]
+  tones: StarTones
+  points: Int16Array
+  table: Int32Array
+  turn: number
+  glow: number
+  share: number
 }
 
-function buildGeometry(R: number, oblate: number): Geometry {
-  const half = Math.ceil(R * (1 + oblate)) + 1
-  const side = 2 * half + 1
-  const lonT = new Float32Array(side * side)
-  const row = new Int32Array(side * side)
-  const grav = new Float32Array(side * side)
-  const mu = new Float32Array(side * side).fill(-1)
-  const ct = Math.cos(AXIS_TILT)
-  const st = Math.sin(AXIS_TILT)
-  for (let j = 0; j < side; j++) {
-    for (let i = 0; i < side; i++) {
-      const x = (i - half + 0.5) / R / (1 + oblate)
-      const y = (j - half + 0.5) / R
-      const r2 = x * x + y * y
-      if (r2 >= 1) continue
-      const z = Math.sqrt(1 - r2)
-      const yb = y * ct + z * st
-      const zb = -y * st + z * ct
-      const k = j * side + i
-      const lat = Math.asin(Math.max(-1, Math.min(1, -yb)))
-      lonT[k] = (Math.atan2(x, zb) / TAU + 1) * MAP_W
-      row[k] = Math.min(MAP_H - 1, Math.max(0, Math.floor((lat / Math.PI + 0.5) * MAP_H))) * MAP_W
-      grav[k] = 1 - 0.6 * oblate * Math.cos(lat) * Math.cos(lat)
-      mu[k] = z
+/* One pixel of the face, from its place there in radii: from the baked map, or worked out on the spot for a small still picture. */
+type FaceInk = (x: number, y: number, px: number, py: number, o: number) => void
+
+const tones = new Map<StarKind, StarTones>()
+
+function tonesOf(kind: StarKind): StarTones {
+  let kept = tones.get(kind)
+  if (kept === undefined) {
+    kept = new StarTones(kind)
+    tones.set(kind, kept)
+  }
+  return kept
+}
+
+const LIT_TO = new Float64Array(16)
+
+/* The rows of the disc and of the light round it. `run` draws the pixels of a row that lie safely inside. */
+function drawBody(fb: Framebuffer, cx: number, cy: number, r: number, look: StarSurfaceLook, edge: StarEdge, share: number, run: (py: number, x0: number, x1: number, dy: number) => void, face: FaceInk): void {
+  const kind = STAR_KINDS[look.kind]
+  const wide = r * (1 + look.oblate)
+  const detail = detailOf(r)
+  const safe = look.kind === 'giant' ? GIANT_BEND_FROM : 1
+  const reach = edge.reach
+  const top = Math.max(0, Math.ceil(cy - 0.5 - reach * r))
+  const bottom = Math.min(fb.height - 1, Math.floor(cy - 0.5 + reach * r))
+  const { pixels, width } = fb
+  const spread = HALO_FALL.plain + HALO_FALL.detail * detail
+  /* The light thins outward, so past a distance of its own no pixel of a dither step can be lit: most of the empty sky round a star is told by that alone. */
+  for (let k = 0; k < LIT_TO.length; k++) {
+    const lit = edge.edgeMost + Math.max(RIM_PX / r, edge.rayMost * spread * (1 - Math.sqrt((BAYER4[k] * HALO_FALL.thin) / HALO_FALL.steep)))
+    LIT_TO[k] = Math.min(reach, lit) ** 2
+  }
+  const edgePixel = (px: number, py: number, dy: number): void => {
+    const dx = (px + 0.5 - cx) / wide
+    const square = dx * dx + dy * dy
+    if (square >= LIT_TO[(py & 3) * 4 + (px & 3)]) {
+      return
+    }
+    const d = Math.sqrt(square)
+    const t = turnOf(dx, dy) * EDGE_ANGLES
+    const i = t | 0
+    const f = t - i
+    const end = edge.edge[i] + (edge.edge[i + 1] - edge.edge[i]) * f
+    const past = d - end
+    if (past <= 0) {
+      const bend = 1 + (end - 1) * Math.min(1, Math.max(0, (d - safe) / (1 - GIANT_BEND_FROM)))
+      face(dx / bend, dy / bend, px, py, py * width + px)
+      return
+    }
+    const o = py * width + px
+    if (share < 1 && bayer(px + 1, py + 2) >= share) {
+      return
+    }
+    if (past * r < RIM_PX && r > RIM_FROM_PX) {
+      pixels[o] = kind.rim
+      return
+    }
+    const q = 1 - past / ((edge.rays[i] + (edge.rays[i + 1] - edge.rays[i]) * f) * spread)
+    if (q <= 0) {
+      return
+    }
+    const v = q * q * HALO_FALL.steep
+    const b = bayer(px, py)
+    if (v > b * HALO_FALL.thin) {
+      const at = Math.max(0, v - 0.35)
+      const k = v < 1 ? 0 : Math.min(kind.halo.length - 1, Math.floor(at) + (at % 1 > b ? 1 : 0))
+      pixels[o] = kind.halo[k]
     }
   }
-  return { R, oblate, half, lonT, row, grav, mu }
-}
-
-/* Cells on the sphere: distance to the nearest and second-nearest jittered lattice point of a lattice laid over the unit sphere scaled by k, so a cell is about 1/k of the radius across. */
-function cellValue(x: number, y: number, z: number, seed: number): number {
-  const ix = Math.floor(x)
-  const iy = Math.floor(y)
-  const iz = Math.floor(z)
-  let best = 9
-  let second = 9
-  for (let dz = -1; dz <= 1; dz++) {
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const cx = ix + dx
-        const cy = iy + dy
-        const cz = iz + dz
-        const h = hash32(hash32(hash32(seed, cx), cy), cz)
-        const px = cx + (h & 1023) * JITTER - x
-        const py = cy + ((h >>> 10) & 1023) * JITTER - y
-        const pz = cz + ((h >>> 20) & 1023) * JITTER - z
-        const d = px * px + py * py + pz * pz
-        if (d < best) {
-          second = best
-          best = d
-        } else if (d < second) {
-          second = d
-        }
-      }
+  for (let py = top; py <= bottom; py++) {
+    const dy = (py + 0.5 - cy) / r
+    const out = Math.sqrt(Math.max(0, reach * reach - dy * dy)) * wide
+    const inner = safe * safe - dy * dy > 0 ? Math.sqrt(safe * safe - dy * dy) * wide : 0
+    const from = Math.max(0, Math.ceil(cx - 0.5 - out))
+    const to = Math.min(width - 1, Math.floor(cx - 0.5 + out))
+    const x0 = Math.min(to + 1, Math.max(from, Math.ceil(cx - 0.5 - inner)))
+    const x1 = inner === 0 ? x0 - 1 : Math.max(x0 - 1, Math.min(to, Math.floor(cx - 0.5 + inner)))
+    for (let px = from; px < x0; px++) {
+      edgePixel(px, py, dy)
+    }
+    if (x1 >= x0) {
+      run(py, x0, x1, dy)
+    }
+    for (let px = x1 + 1; px <= to; px++) {
+      edgePixel(px, py, dy)
     }
   }
-  const f1 = Math.sqrt(best)
-  return Math.min(1, Math.sqrt(second) - f1) * 0.6 + (1 - Math.min(1, f1 * 1.4)) * 0.4
 }
 
 export class CloseStar {
-  private geo: Geometry | null = null
-  private readonly map = new Float32Array(MAP_W * MAP_H)
-  private readonly spot = new Uint8Array(MAP_W * MAP_H)
-  private mapKey = ''
-  private baked = 0
-  /* The tries at a spot made so far, -1 once they are all painted. */
-  private spotted = 0
-  private cover = 0
-  builds = 0
+  private readonly map = new StarMap()
+  private readonly edge = new StarEdge()
+  private readonly nextEdge = new StarEdge()
+  /* A fast spinner is flattened, and brighter at its poles. */
+  private readonly rowLift = new Float32Array(MAP_H)
+  private lifted = -1
 
-  /* The spots of tries `from` to `to`; true once their cover is reached or the tries are spent. */
-  private paintSpots(look: StarSurfaceLook, from: number, to: number): boolean {
-    if (from === 0) {
-      this.spot.fill(0)
-      this.cover = 0
-    }
-    for (let k = from; k < to && this.cover < look.spotCover; k++) {
-      const h1 = hash32(look.seed, 0x5000 + k) / 4294967296
-      const h2 = hash32(look.seed, 0x6000 + k) / 4294967296
-      const h3 = hash32(look.seed, 0x7000 + k) / 4294967296
-      const band = look.spotCover > 0.05 ? 0.35 + 0.9 * h1 : 0.1 + 0.5 * h1
-      const r = 0.04 + 0.12 * h3 * Math.sqrt(look.spotCover / 0.1 + 0.2)
-      const sLat = (h2 < 0.5 ? -1 : 1) * band
-      const sLon = TAU * ((h2 * 7.31) % 1)
-      this.cover += (r * r) / 4
-      const y0 = Math.max(0, Math.floor(((sLat - r) / Math.PI + 0.5) * MAP_H))
-      const y1 = Math.min(MAP_H - 1, Math.ceil(((sLat + r) / Math.PI + 0.5) * MAP_H))
-      for (let y = y0; y <= y1; y++) {
-        const lat = ((y + 0.5) / MAP_H - 0.5) * Math.PI
-        for (let x = 0; x < MAP_W; x++) {
-          const lon = ((x + 0.5) / MAP_W) * TAU
-          const c = Math.sin(lat) * Math.sin(sLat) + Math.cos(lat) * Math.cos(sLat) * Math.cos(lon - sLon)
-          const d = Math.acos(Math.max(-1, Math.min(1, c)))
-          if (d < r) {
-            this.spot[y * MAP_W + x] = Math.max(this.spot[y * MAP_W + x], d < 0.45 * r ? 2 : 1)
-          }
-        }
-      }
-    }
-    return to >= SPOT_TRIES || this.cover >= look.spotCover
+  get builds(): number {
+    return this.map.builds
   }
 
-  /* Bakes the surface map of a look, at most `rows` of its lines a call and then a few of its spots; true once it is whole. */
-  bake(look: StarSurfaceLook, rows = MAP_H): boolean {
-    const key = `${look.seed}|${look.spotCover.toFixed(3)}|${look.cellFrac.toFixed(3)}|${look.cellContrast}`
-    if (key !== this.mapKey) {
-      this.mapKey = key
-      this.baked = 0
-      this.spotted = 0
-      this.builds++
-    }
-    if (this.spotted < 0) {
-      return true
-    }
-    if (this.baked >= MAP_H) {
-      const to = this.spotted + SPOTS_A_BAKE
-      this.spotted = this.paintSpots(look, this.spotted, to) ? -1 : to
-      return this.spotted < 0
-    }
-    const k = 1 / look.cellFrac
-    const seed = look.seed
-    const to = Math.min(MAP_H, this.baked + rows)
-    for (let y = this.baked; y < to; y++) {
-      const lat = ((y + 0.5) / MAP_H - 0.5) * Math.PI
-      const cl = Math.cos(lat) * k
-      const sl = Math.sin(lat) * k
-      for (let x = 0; x < MAP_W; x++) {
-        const lon = ((x + 0.5) / MAP_W) * TAU
-        this.map[y * MAP_W + x] = look.cellContrast * (cellValue(cl * Math.cos(lon), sl, cl * Math.sin(lon), seed) - 0.5)
-      }
-    }
-    this.baked = to
-    return false
+  /* One slice of what the look still owes, once a drawn frame; the share of the surface that shows. */
+  step(look: StarSurfaceLook): number {
+    return stepBallTable() ? this.map.step(look) : 0
   }
 
-  prepare(look: StarSurfaceLook): void {
-    while (!this.bake(look)) {
-      continue
+  draw(fb: Framebuffer, cx: number, cy: number, r: number, look: StarSurfaceLook, view: StarView): void {
+    const { now, next, share: over } = this.map
+    if (now === null || !now.ready) {
+      return
+    }
+    const { phase, time, glow = 1, share = 1 } = view
+    this.liftRows(look)
+    const turned = next !== null && over > 0
+    this.drawSkin(fb, cx, cy, r, { ...look, kind: now.kind }, now, this.edge, { ...view, glow: turned ? glow * (1 - over) : glow }, share)
+    if (turned) {
+      this.drawSkin(fb, cx, cy, r, { ...look, kind: next.kind }, next, this.nextEdge, view, share * over)
+    }
+    if (share >= 1) {
+      const worn = { ...look, kind: turned && over > 0.5 ? next.kind : now.kind }
+      drawArches(fb, cx, cy, r, worn, phase, time)
+      drawWind(fb, cx, cy, r, worn, time)
     }
   }
 
-  draw(fb: Framebuffer, cx: number, cy: number, radius: number, look: StarSurfaceLook, phase: number, glow = 0.5): void {
-    const R = Math.max(1, Math.round(radius))
-    if (this.geo === null || this.geo.R !== R || this.geo.oblate !== look.oblate) {
-      this.geo = buildGeometry(R, look.oblate)
-    }
-    this.prepare(look)
-    const { half, lonT, row, grav, mu } = this.geo
-    const side = 2 * half + 1
-    const ramp = rampFor(look.tempK)
+  private drawSkin(fb: Framebuffer, cx: number, cy: number, r: number, look: StarSurfaceLook, skin: Skin, edge: StarEdge, { phase, time, glow = 1 }: StarView, share: number): void {
+    edge.prepare(look, time)
+    const t = tonesOf(look.kind)
+    t.prepare(r, time)
+    const wide = r * (1 + look.oblate)
+    const row: Row = { fb, points: skin.points, spot: STAR_KINDS[look.kind].spot, ramp: STAR_KINDS[look.kind].ramp, tones: t, table: ballTable(), turn: Math.round((phase / TAU) * MAP_W) & (MAP_W - 1), glow: glow * Math.min(1, GLOW_FULL_PX / r), share }
+    const step = TABLE_N / 2 / wide
+    drawBody(
+      fb, cx, cy, r, look, edge, share,
+      (py, x0, x1, dy) => this.paintRow(row, py, x0, x1, dy, ((x0 + 0.5 - cx) / wide + 1) * (TABLE_N / 2), step),
+      (x, y, px, py) => this.paintRow(row, py, px, px, y, (x + 1) * (TABLE_N / 2), 0),
+    )
+  }
+
+  /* The pixels x0 to x1 of a row that stands `dy` radii below the middle; the first of them reads the table at `column`, the next `step` further on. */
+  private paintRow(row: Row, py: number, x0: number, x1: number, dy: number, column: number, step: number): void {
+    const { fb, spot, ramp, points, table, turn, glow, share } = row
+    const { base, gain, pulse, lift, emit, glow: light } = row.tones
+    const { marks } = this.map
+    const { rowLift } = this
+    const { pixels, emissive } = fb
     const last = ramp.length - 1
-    const ox = Math.round(cx) - half
-    const oy = Math.round(cy) - half
-    const shift = (((phase / TAU) * MAP_W) % MAP_W) + MAP_W
-    const map = this.map
-    const spots = this.spot
-    const u = look.limbU
-    const gain = LEVEL * (look.level ?? 1)
-    const W = fb.width
-    const pixels = fb.pixels
-    const em = fb.emissive
-    for (let j = 0; j < side; j++) {
-      const py = oy + j
-      if (py < 0 || py >= fb.height) continue
-      for (let i = 0; i < side; i++) {
-        const k = j * side + i
-        const m = mu[k]
-        if (m < 0) continue
-        const px = ox + i
-        if (px < 0 || px >= W) continue
-        let mx = (lonT[k] + shift) | 0
-        mx %= MAP_W
-        const at = row[k] + mx
-        const spot = spots[at]
-        const limb = 1 - u * (1 - m)
-        const level = limb * grav[k] * gain * (1 + map[at]) * (spot === 0 ? 1 : 0.4)
-        const o = py * W + px
-        const s = Math.min(1, Math.max(0, level)) * last
-        const idx = Math.floor(s)
-        const surface = idx >= last ? ramp[last] : s - idx > bayer(px, py) ? ramp[idx + 1] : ramp[idx]
-        if (spot === 2) {
-          pixels[o] = m > 0.35 ? C.maroon : surface
-        } else if (spot === 1) {
-          pixels[o] = m > 0.35 ? C.rust : surface
-        } else {
-          pixels[o] = surface
-        }
-        const e = glow * level * level * 0.35
-        const c = pixels[o] * 3
-        em[o * 3] += e * PAL_R[c]
-        em[o * 3 + 1] += e * PAL_R[c + 1]
-        em[o * 3 + 2] += e * PAL_R[c + 2]
+    const line = Math.min(TABLE_N - 1, Math.max(0, ((dy + 1) * (TABLE_N / 2)) | 0)) * TABLE_N
+    const dither = (py & 3) * 4
+    let c = column
+    const lit = LIT_COLUMN[py & 3]
+    const light4 = share < 1 ? glow : 4 * glow
+    for (let px = x0, o = py * fb.width + x0; px <= x1; px++, o++, c += step) {
+      if (share < 1 && bayer(px + 1, py + 2) >= share) {
+        continue
+      }
+      const cell = table[line + (c | 0)]
+      const depth = cell >>> DEPTH_SHIFT
+      const at = cell & ADDRESS
+      const line0 = at & ROW_BITS
+      const q = line0 + ((at + turn) & (MAP_W - 1))
+      const mark = marks[q]
+      if (mark !== 0 && mark <= MARK_INKS && spot !== null && depth > SPOT_DEPTH) {
+        pixels[o] = spot[mark - 1]
+        continue
+      }
+      const point = points[q]
+      const v = base[depth] + rowLift[line0 >> MAP_BITS] + ((point >> 8) + pulse[point & 255] + lift[mark]) * gain[depth] + 1 - BAYER4[dither + (px & 3)]
+      const k = v <= 0 ? 0 : v >= last ? last : v | 0
+      pixels[o] = ramp[k]
+      if (share < 1 || (px & 3) === lit) {
+        const e = light[depth] * light4
+        const p = o * 3
+        const i = k * 3
+        emissive[p] += e * emit[i]
+        emissive[p + 1] += e * emit[i + 1]
+        emissive[p + 2] += e * emit[i + 2]
       }
     }
   }
+
+  private liftRows(look: StarSurfaceLook): void {
+    if (look.oblate !== this.lifted) {
+      this.lifted = look.oblate
+      for (let y = 0; y < MAP_H; y++) {
+        this.rowLift[y] = poleLift(look.oblate, ((y + 0.5) / MAP_H - 0.5) * Math.PI)
+      }
+    }
+  }
+}
+
+
+function poleLift(oblate: number, lat: number): number {
+  return oblate * POLE_LIFT.gain * (lat * lat - POLE_LIFT.even)
+}
+
+const stillEdge = new StarEdge()
+
+/* The same star as one still picture, with nothing baked for it: each pixel of its face is worked out. For cards. */
+export function drawStillStar(fb: Framebuffer, cx: number, cy: number, r: number, look: StarSurfaceLook): void {
+  const kind = STAR_KINDS[look.kind]
+  const field = new StarField(look.kind, look.seed)
+  const spots = spotsOfLook(look)
+  const t = tonesOf(look.kind)
+  t.prepare(r, 0)
+  const p: FacePoint = { lat: 0, lon: 0, depth: 0 }
+  const last = kind.ramp.length - 1
+  const face: FaceInk = (x, y, px, py, o) => {
+    facePoint(x, y, p)
+    const mark = spots.reduce((m, spot) => overMark(m, markOf(spot, p.lat, p.lon)), 0)
+    if (mark > 0 && mark <= MARK_INKS && kind.spot !== null) {
+      fb.pixels[o] = kind.spot[mark - 1]
+      return
+    }
+    const depth = Math.min(DEPTHS - 1, Math.floor(p.depth * DEPTHS))
+    const across = Math.cos(p.lat)
+    field.at(across * Math.cos(p.lon), Math.sin(p.lat), across * Math.sin(p.lon))
+    const v = t.base[depth] + poleLift(look.oblate, p.lat) + (field.tone * TONE_UNITS + t.pulse[field.phase] + t.lift[mark]) * t.gain[depth]
+    fb.pixels[o] = kind.ramp[Math.min(last, Math.max(0, Math.floor(v + 1 - bayer(px, py))))]
+  }
+  stillEdge.prepare(look, 0)
+  const wide = r * (1 + look.oblate)
+  drawBody(fb, cx, cy, r, look, stillEdge, 1, (py, x0, x1, dy) => {
+    for (let px = x0; px <= x1; px++) {
+      face((px + 0.5 - cx) / wide, dy, px, py, py * fb.width + px)
+    }
+  }, face)
+  drawArches(fb, cx, cy, r, look, 0, 0)
 }

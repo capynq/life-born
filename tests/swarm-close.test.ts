@@ -19,7 +19,7 @@ import { pickWithClose, type CloseHitScene, type PickHit } from '../src/render/p
 import { LAYER_NEIGHBOUR } from '../src/render/lod'
 import { drawPlates, type PlateSuns } from '../src/render/plateShell'
 import { PLATE_TABLES } from '../src/render/plateTables'
-import { holdsSwarm, platesBoundPx, swarmBasePx, swarmRadiusPx } from '../src/render/swarmSize'
+import { holdsSwarm, platesBoundPx, swarmBasePx, swarmedDiscs, swarmRadiusPx } from '../src/render/swarmSize'
 import { Flag, Kind } from '../src/sim/bodies'
 import { regimeOf } from '../src/systems/binary'
 import { pairDisplayOf, type PairDisplay } from '../src/systems/pairDisplay'
@@ -100,10 +100,10 @@ describe('a swarmed close pair', () => {
       const s = selfOf(focusOf({ kind: kindOf(pair), giant: true, swarm: { pair } }), Z0 * 1.0001)
       expect(s.plates).toBeCloseTo(swarmRadiusPx(system, Z0, 1), 1)
       expect(s.r).toBeCloseTo(dwarf ? 1 : 5, 2)
-      const at = pairPoints(pair, s.cx, s.cy, Z0, 3)
+      const at = pairPoints(pair, s.cx, s.cy, Z0, 3, swarmedDiscs(pair))
       expect(Math.hypot((s.twin?.ax ?? 0) - at.ax, (s.twin?.ay ?? 0) - at.ay)).toBeLessThan(0.1)
       expect(Math.hypot((s.twin?.bx ?? 0) - at.bx, (s.twin?.by ?? 0) - at.by)).toBeLessThan(0.1)
-      expect(s.twin?.r).toBeCloseTo(5, 2)
+      expect(s.twin?.r).toBeCloseTo(swarmedDiscs(pair).b, 2)
     }
   })
 
@@ -181,7 +181,7 @@ describe('every body that can hold a swarm keeps it close up', () => {
     const swarms = new SwarmIndex()
     swarms.read(new Float64Array([10, 101, 0.6, 4, 0]))
     const civs = { swarms, hues: new HueBook() }
-    const cardOf = (kind: number): boolean => portraitLookOf(5, { id: [101], kind: [kind], flags: [0], mass: [12], age: [5], feed: [0] } as never, 0, civs).swarm !== undefined
+    const cardOf = (kind: number): boolean => portraitLookOf(5, { id: [101], kind: [kind], flags: [0], mass: [12], age: [5], feed: [0], life: [0.5], rot: [0], rotAge: [0], sysId: [101], sysForming: [0] } as never, 0, civs).swarm !== undefined
     expect([Kind.Star, Kind.WhiteDwarf, Kind.NeutronStar].map(cardOf)).toEqual([true, true, false])
   })
 })
@@ -191,7 +191,7 @@ describe('a click on the plates close up', () => {
   camera.setView(W, H)
   camera.zoom = 4434
   const view = { count: 1, kind: [Kind.Star], x: [0], y: [0], radius: [0.4], id: [101], flags: [0], plates: new Map() }
-  const at = (dx: number, close: Partial<CloseHitScene>): PickHit | null => pickWithClose(view as never, camera, W / 2 + dx, H / 2, 0, 5, 0, false, { starId: 101, planetIndex: null, actors: [], ...close })
+  const at = (dx: number, close: Partial<CloseHitScene>): PickHit | null => pickWithClose(view as never, camera, W / 2 + dx, H / 2, 0, 5, false, { starId: 101, planetIndex: null, actors: [], ...close })
   const star: PickHit = { kind: 'body', index: 0 }
 
   test('is a click on the star, and a neighbour world in front of them still wins', () => {

@@ -1,39 +1,26 @@
-import { hash32 } from '../sim/rng'
 import type { Framebuffer } from './framebuffer'
 import { bayer } from './dither'
 import { C, RAMP } from './palette'
-import { emitDisc, rampCircle } from './raster'
+import { whiteDwarfTempK } from './closeRemnant'
+import { drawGiantBall } from './giantBall'
+import { DWARF_HALO, DWARF_LOOKS, GIANT_HALO, HALO, POINT_BELOW_PX, SMALLEST_DISC_PX, SPRITE_MAX_PX, TWINKLE, WORN_STEPS, WORN_TO, YOUNG } from './star.constants'
+import { isBlue, paintBall, type Ball } from './starBall'
+import { starSprite } from './starDress'
+import { emitHalo } from './starGlow'
+import { drawnRadius } from './starSize'
+import { blit } from './starSprite'
+import { boilOf, growStep, motionStill, twinkleWave } from './starTime'
+import { dwarfLookOf, dwarfSprite } from './smallBodies'
+
+export { motionStill, setTwinkleStill, twinkleAngle, twinkleWave } from './starTime'
 
 const TONE_MASSES = [1, 3, 12, 40, 150]
 const TONE_VALUES = [0, 0.3, 0.55, 0.8, 1]
 const TONE_LOG_MASSES = TONE_MASSES.map((mass) => Math.log10(mass))
-const HALO_BASE = 4
-const HALO_PER_PIXEL = 3
-const HALO_MASS_GAIN = 0.4
-const HALO_MASS_BASE = 0.3
-const TAU = 2 * Math.PI
-const TWINKLE_PERIOD_S = 3.5
-const TWINKLE_PERIOD_SPREAD = 0.4
-const TWINKLE_SALT = 0x7e11
-const TWINKLE_THRESHOLD = 0.99
-const STAR_POINT_CORE_PX = 1.25
-const TWINKLE_HALO_GAIN = 0.15
-const TWINKLE_CROSS_START = 0.9
-const TWINKLE_CROSS_MIN_CORE = 3
 const FAR_TONE_FLOOR = 0.34
-export const GIANT_SCALE = 2.5
-const GIANT_PULSE_PERIOD = 5
-const GIANT_PULSE_SPREAD = 0.3
-const GIANT_PULSE_SALT = 0x3c6e
-const GIANT_PULSE_DEPTH = 0.1
+const STILL_S = 1.1
 export const GIANT_TONE = 0.12
-const GIANT_HALO_BASE = 6
-const GIANT_HALO_PER_PIXEL = 4
-const GIANT_HALO_STRENGTH = 1.1
-const GIANT_HALO_FLOOR = 0.7
-const WHITE_DWARF_HALO_RADIUS = 3
-const WHITE_DWARF_HALO_STRENGTH = 0.35
-const UINT32_SCALE = 1 / 4294967296
+/* What black holes and the plates of a swarm are sized from; a bare star has its own size by its mass (starSize.ts). */
 export const STAR_CORE_CAP_PX = 5
 export const GIANT_CORE_CAP_PX = 2 * STAR_CORE_CAP_PX
 
@@ -52,86 +39,45 @@ export function starTone(mass: number): number {
   return TONE_VALUES[last]
 }
 
-export function starCorePx(radiusPx: number): number {
-  return Math.max(1, Math.min(radiusPx, STAR_CORE_CAP_PX))
+/* A star's radius up to Z0: what its size in the world gives at this zoom, up to its own size (starSizeAt). Without one, what the plates of a swarm hold. */
+export function starCorePx(radiusPx: number, size: number = STAR_CORE_CAP_PX): number {
+  return Math.max(1, Math.min(radiusPx, size))
 }
 
-function unitHash(id: number, salt: number): number {
-  return hash32(id, salt) * UINT32_SCALE
-}
-
-let twinkleStill = false
-
-const STILL_S = 1.1
-
-/* The clock of everything that turns by itself on the map: the wall clock, or one fixed moment when the player asked for less motion. */
+/* The clock of everything else that turns by itself on the map: the wall clock, or one fixed moment when the player asked for less motion. */
 export function motionTime(realTime: number): number {
-  return twinkleStill ? STILL_S : realTime
+  return motionStill() ? STILL_S : realTime
 }
 
-export function motionStill(): boolean {
-  return twinkleStill
+export function toneInk(tone: number): number {
+  return RAMP.star[Math.round(Math.min(1, Math.max(0, tone)) * (RAMP.star.length - 1))]
 }
 
-export function setTwinkleStill(on: boolean): void {
-  twinkleStill = on
+/* How a star is dressed: the size of its spots (0 to 2), how far it has gathered (starSize.ts), and the share of its rays that is out. */
+export interface StarDress {
+  spotted: number
+  gathered: number
+  rays: number
 }
 
-export function twinkleAngle(id: number, realTime: number): number {
-  const period = TWINKLE_PERIOD_S * (1 + TWINKLE_PERIOD_SPREAD * (2 * unitHash(id, TWINKLE_SALT) - 1))
-  const t = twinkleStill ? 0 : realTime
-  return (TAU * t) / period + TAU * unitHash(id, TWINKLE_SALT + 1)
+const GROWN: StarDress = { spotted: 0, gathered: 1, rays: 1 }
+
+const shown: Ball = { pos: 0, blue: false }
+
+function ballOf(tone: number, mass: number, gathered: number): Ball {
+  const own = tone * (RAMP.star.length - 1)
+  const young = Math.min(own, YOUNG.ink)
+  shown.pos = young + (own - young) * gathered
+  shown.blue = gathered >= 1 && isBlue(mass)
+  return shown
 }
 
-export function twinkleWave(id: number, realTime: number): number {
-  return Math.sin(twinkleAngle(id, realTime))
-}
-
-export function twinkleBright(id: number, realTime: number): boolean {
-  return twinkleWave(id, realTime) > TWINKLE_THRESHOLD
-}
-
-function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)))
-  return t * t * (3 - 2 * t)
-}
-
-export function giantPulse(realTime: number, id = 0): number {
-  if (twinkleStill) {
-    return 1
-  }
-  const period = GIANT_PULSE_PERIOD * (1 + GIANT_PULSE_SPREAD * (2 * unitHash(id, GIANT_PULSE_SALT) - 1))
-  const phase = TAU * unitHash(id, GIANT_PULSE_SALT + 1)
-  return 1 + GIANT_PULSE_DEPTH * Math.sin((TAU * realTime) / period + phase)
-}
-
-export function giantCorePx(radiusPx: number, pulse: number): number {
-  return Math.max(1, Math.min(radiusPx * GIANT_SCALE * pulse, GIANT_CORE_CAP_PX))
-}
-
-function snappedStarIndex(t: number): number {
-  const clamped = t < 0 ? 0 : t > 1 ? 1 : t
-  return RAMP.star[Math.round(clamped * (RAMP.star.length - 1))]
-}
-
-function drawStarCore(fb: Framebuffer, sx: number, sy: number, core: number, colour: number, dim: number): void {
-  if (core < STAR_POINT_CORE_PX) {
-    const px = Math.round(sx)
-    const py = Math.round(sy)
-    if (dim >= 1 || dim > bayer(px, py)) {
-      fb.set(px, py, colour)
-    }
-    return
-  }
-  rampCircle(fb, sx, sy, core, [colour], 0, dim)
-}
-
-/* `haloDim` and `lift` serve the wide view: a star there keeps its point at full strength, its halo thinned to `haloDim`, and a faint (red) star lifted toward orange by `lift` so an old galaxy's core still reads as star light. `glow` is the share of its halo that gets past a swarm's plates (1: no swarm), and a swarmed star has no twinkle cross. */
+/* A star with a disc of `core` px, times `grow` past Z0. `haloDim` and `lift` serve the wide view: a star there keeps its point at full strength, its halo thinned to `haloDim`, and a faint (red) star lifted toward orange by `lift` so an old galaxy's core still reads as star light. `glow` is the share of its halo that gets past a swarm's plates (1: no swarm), and a swarmed star has no rays. */
 export function drawStar(
   fb: Framebuffer,
   sx: number,
   sy: number,
-  radiusPx: number,
+  core: number,
   mass: number,
   realTime: number,
   id: number,
@@ -141,63 +87,42 @@ export function drawStar(
   haloDim = dim,
   lift = 0,
   glow = 1,
+  dress: StarDress = GROWN,
 ): void {
-  const core = starCorePx(radiusPx)
   const wave = twinkleWave(id, realTime)
-  const tone = starTone(mass)
-  const colour = snappedStarIndex(tone + Math.max(0, FAR_TONE_FLOOR - tone) * lift)
-  drawStarCore(fb, sx, sy, core * grow, colour, dim)
-  emitDisc(
-    fb,
-    sx,
-    sy,
-    HALO_BASE + HALO_PER_PIXEL * core,
-    colour,
-    (HALO_MASS_BASE + HALO_MASS_GAIN * Math.log10(1 + haloMass)) * haloDim * glow * (1 + TWINKLE_HALO_GAIN * wave),
-  )
-  if (core >= TWINKLE_CROSS_MIN_CORE && dim >= 1 && glow >= 1) {
-    const arm = Math.round((1 + core) * smoothstep(TWINKLE_CROSS_START, 1, wave))
-    if (arm > 0) {
-      drawTwinkle(fb, sx, sy, arm)
+  const own = starTone(mass)
+  const tone = own + Math.max(0, FAR_TONE_FLOOR - own) * lift
+  const ball = ballOf(tone, mass, dress.gathered)
+  const ink = toneInk(ball.pos / (RAMP.star.length - 1))
+  const r = core * grow
+  if (r < POINT_BELOW_PX) {
+    const px = Math.round(sx)
+    const py = Math.round(sy)
+    if (dim >= 1 || dim > bayer(px, py)) {
+      fb.set(px, py, ink)
     }
+  } else if (r > SPRITE_MAX_PX) {
+    paintBall(fb, sx, sy, r, ball, dim)
+  } else {
+    const worn = glow < 1 ? 0 : Math.round(dress.rays * Math.min(1, Math.max(0, (WORN_TO - grow) / (WORN_TO - 1))) * WORN_STEPS)
+    blit(fb, sx, sy, starSprite(ball, drawnRadius(r), id, dress.spotted, growStep(wave), worn), dim)
   }
+  const light = (HALO.massBase + HALO.massGain * Math.log10(1 + haloMass)) * haloDim * glow * (1 + TWINKLE.halo * wave)
+  emitHalo(fb, sx, sy, HALO.base + HALO.perPx * Math.min(core, HALO.full) + Math.max(0, core - HALO.full), ink, light)
 }
 
-function drawTwinkle(fb: Framebuffer, sx: number, sy: number, arm: number): void {
-  const cx = Math.round(sx)
-  const cy = Math.round(sy)
-  for (let k = -arm; k <= arm; k++) {
-    fb.set(cx + k, cy, C.ice)
-    fb.set(cx, cy + k, C.ice)
+/* A giant with a disc of `core` px, times `grow` past Z0. */
+export function drawGiant(fb: Framebuffer, sx: number, sy: number, core: number, realTime: number, id: number, dim = 1, grow = 1, glow = 1): void {
+  drawGiantBall(fb, sx, sy, core * grow, id, boilOf(id, realTime), dim)
+  emitHalo(fb, sx, sy, GIANT_HALO.base + GIANT_HALO.perPx * core, C.starOrange, GIANT_HALO.strength * dim * glow)
+}
+
+/* A white dwarf in the colour of its heat, as a disc past Z0. */
+export function drawWhiteDwarf(fb: Framebuffer, sx: number, sy: number, age = 0, grow = 1): void {
+  const look = dwarfLookOf(whiteDwarfTempK(age))
+  emitHalo(fb, sx, sy, DWARF_HALO.px, DWARF_LOOKS[look].halo, DWARF_HALO.strength)
+  blit(fb, sx, sy, dwarfSprite(look))
+  if (grow > SMALLEST_DISC_PX) {
+    paintBall(fb, sx, sy, grow, DWARF_LOOKS[look].ball)
   }
-}
-
-export function drawGiant(
-  fb: Framebuffer,
-  sx: number,
-  sy: number,
-  radiusPx: number,
-  life: number,
-  realTime: number,
-  id: number,
-  dim = 1,
-  grow = 1,
-  glow = 1,
-): void {
-  const pulse = giantPulse(realTime, id)
-  const core = giantCorePx(radiusPx, pulse)
-  drawStarCore(fb, sx, sy, core * grow, snappedStarIndex(GIANT_TONE), dim)
-  const swell = GIANT_HALO_FLOOR + (1 - GIANT_HALO_FLOOR) * Math.min(1, Math.max(0, life))
-  emitDisc(fb, sx, sy, GIANT_HALO_BASE + GIANT_HALO_PER_PIXEL * core, C.starOrange, GIANT_HALO_STRENGTH * swell * pulse * dim * glow)
-}
-
-export function drawWhiteDwarf(fb: Framebuffer, sx: number, sy: number): void {
-  const cx = Math.round(sx)
-  const cy = Math.round(sy)
-  emitDisc(fb, sx, sy, WHITE_DWARF_HALO_RADIUS, C.starBlue, WHITE_DWARF_HALO_STRENGTH)
-  fb.set(cx + 1, cy, C.ice)
-  fb.set(cx - 1, cy, C.ice)
-  fb.set(cx, cy + 1, C.ice)
-  fb.set(cx, cy - 1, C.ice)
-  fb.set(cx, cy, C.white)
 }

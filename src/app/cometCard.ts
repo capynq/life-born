@@ -8,5 +8,5 @@ export function showCometCard(card: InfoCard, item: ImpactItem, targetName: stri
   card.setBookmarked(false)
   card.show(cometCardLines({ targetName, sizeKm: item.sizeKm, years: item.years, shielded: item.shielded, tier: item.tier }), following, false)
   card.setSelfClose(inClose)
-  card.setStarPortrait({ kind: 'comet', tempK: 0, radius: 0, comet: { key: item.key, shape: item.shape, sizeKm: item.sizeKm, rAU: item.rAU, tailX: item.tx, tailY: item.ty, tier: item.tier } })
+  card.setStarPortrait({ kind: 'comet', radius: 0, comet: { key: item.key, shape: item.shape, sizeKm: item.sizeKm, rAU: item.rAU, tailX: item.tx, tailY: item.ty, tier: item.tier } })
 }

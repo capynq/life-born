@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { WD_FLOOR_K, whiteDwarfLook, whiteDwarfTempK } from '../src/render/closeRemnant'
+import { WD_FLOOR_K, whiteDwarfTempK } from '../src/render/closeRemnant'
+import { dwarfSurfaceLook } from '../src/render/closeStarLook'
 import { pairRoles, turnsOnDrag } from '../src/render/selfKind'
 import { buildSelfScene } from '../src/render/closeSelfBuild'
 import { selfFocusOf } from '../src/app/selfFocus'
@@ -15,11 +16,11 @@ describe('white dwarf look', () => {
     expect(whiteDwarfTempK(1e6)).toBe(WD_FLOOR_K)
   })
 
-  test('it carries a faint mottling and no spots', () => {
-    const look = whiteDwarfLook(5, 100)
-    expect(look.spotCover).toBe(0)
-    expect(look.cellContrast).toBeGreaterThan(0)
-    expect(look.cellContrast).toBeLessThan(0.5)
+  test('it carries a faint mottling and no spots, in a colour that follows its cooling', () => {
+    const kinds = [0, 300, 900, 5000].map((age) => dwarfSurfaceLook(5, whiteDwarfTempK(age)))
+    expect(kinds.every((look) => look.spots === 0 && look.oblate === 0)).toBe(true)
+    expect(kinds.map((look) => look.kind)).toEqual([...kinds.map((look) => look.kind)].sort())
+    expect(new Set(kinds.map((look) => look.kind)).size).toBeGreaterThan(2)
   })
 })
 

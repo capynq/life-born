@@ -210,7 +210,7 @@ describe('close-up drawing and picking', () => {
     const anchor = planetAnchorInto({ x: 0, y: 0 }, cx, cy, zoom, planet, TIME)
     const radius = bodyRadiusPx(planetRadiusPx(planet.radiusEarth), zoom)
     expect(radius).toBeGreaterThan(planetRadiusPx(planet.radiusEarth))
-    const hit = pickTarget(view, camera, anchor.x + 0.8 * radius, anchor.y, TIME, WORLD_SEED, 0)
+    const hit = pickTarget(view, camera, anchor.x + 0.8 * radius, anchor.y, TIME, WORLD_SEED)
     expect(hit).toEqual({ kind: 'planet', starIndex: 0, starId: id, planetIndex: k })
   })
 

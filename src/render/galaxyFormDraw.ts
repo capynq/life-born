@@ -9,6 +9,7 @@ import { EXTENT, HAZE, HAZE_CORE, HAZE_OLD, HAZE_YOUNG, NO_TINT, PAINT_PX, POINT
 import { type FormTrack, markRadius } from './galaxyFormTrack'
 import { GalaxyPainter, TidePainter } from './galaxyPainter'
 import type { GalaxyModel } from './galaxyPicture'
+import type { PaintArea } from './memberYield'
 import { drawPoints, pointsShareAt } from './galaxyPoints'
 import { galaxyBodies, trackedReading, type GalaxyBody, type GalaxyReading } from './galaxyReading'
 import { mix, smooth } from './galaxyShape'
@@ -41,6 +42,7 @@ export class GalaxyForms {
   /* Each member star's share that stands back for its galaxy's paint in the last draw (MemberYield reads it). */
   readonly shares = new Map<number, number>()
   /* Where the paint of the last draw lies, for the lost worlds seen against it. */
+  readonly areas: PaintArea[] = []
   private sharesOf: (number | ReadonlySet<number>)[] = []
   readonly baker = new GalaxyBaker()
   private bodies: readonly GalaxyBody[] | null = null
@@ -164,10 +166,14 @@ export class GalaxyForms {
 
   private yieldStars(shown: readonly Shown[], paint: number): void {
     const now: (number | ReadonlySet<number>)[] = []
-    for (const { t, R } of shown) {
+    this.areas.length = 0
+    for (const { t, R, cx, cy } of shown) {
       const share = Math.round(200 * paint * t.presence * starsYieldAt(2 * R)) / 200
       if (t.body.main) {
         now.push(t.body.galaxy.members, share)
+      }
+      if (share > 0) {
+        this.areas.push({ x: cx, y: cy, r: R, ...t.lieOf(t.spec), share })
       }
     }
     if (now.length === this.sharesOf.length && now.every((v, k) => v === this.sharesOf[k])) {

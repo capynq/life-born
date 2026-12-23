@@ -6,7 +6,7 @@ import { starTone } from './stars'
 import { ringSpecFor, type RingSpec } from '../surface/rings'
 import { isHabitable } from '../systems/habitability'
 import { pairKeepsPlanet, type PairDisplay } from '../systems/pairDisplay'
-import { drawPairOrbit } from './pairs'
+import { drawPairOrbit, type PairDiscs } from './pairs'
 import type { Light } from './closeFrame'
 import type { CloseBodyRig } from './closeBodyRig'
 import { TAU, planetAnchorInto, LOOK } from './planetGeometry'
@@ -21,8 +21,7 @@ import { drawBelt } from './systemBelts'
 import { drawOrbit } from './systemOrbits'
 import { BELT_FROM_ALPHA, FROST_ALPHA, FROST_DASH_ON, FROST_DASH_PERIOD, FROST_INK, FROST_MAX_DOTS, HZ_DENSITY, HZ_INK, ORBIT_FROM_ALPHA } from './systemSpace.constants'
 import type { SystemTag, TagDisc } from './systemTag'
-import { drawFlatWorld, drawLavaGlow, drawWorld, wearsGlobe, worldReachPx } from './smallWorld'
-import { MAP_GLOBE_MAX_PX } from './smallWorld.constants'
+import { drawFlatWorld, drawLavaGlow, drawWorld, globeOnMap, worldReachPx } from './smallWorld'
 
 export interface SystemAnchor {
   starId: number
@@ -73,7 +72,9 @@ function reachesFramebuffer(fb: Framebuffer, x: number, y: number, reach: number
   return x + reach >= 0 && x - reach <= fb.width && y + reach >= 0 && y - reach <= fb.height
 }
 
-/* The dim ground of a system, drawn before its star and worlds: the green zone, the frost line, each world's orbit at time `t`, forming rings, the belts (the same for the same `seed`) and a wide pair's path. `whole` is the system with the worlds that are not shown, by which sizes are set. */
+const NO_DISCS: PairDiscs = { a: 0, b: 0, giant: false }
+
+/* The dim ground of a system, drawn before its star and worlds: the green zone, the frost line, each world's orbit at time `t`, forming rings, the belts (the same for the same `seed`) and a wide pair's path. `whole` is the system with the worlds that are not shown, by which sizes are set. `discs` are the pair's suns, so its path runs through the companion. */
 export function drawSystemBack(
   fb: Framebuffer,
   cx: number,
@@ -87,6 +88,7 @@ export function drawSystemBack(
   pair: PairDisplay | null = null,
   forming: FormingRings | null = null,
   whole: SystemSpec = spec,
+  discs: PairDiscs = NO_DISCS,
 ): void {
   if (alpha <= 0) {
     return
@@ -105,7 +107,7 @@ export function drawSystemBack(
     spec.belts.forEach((belt, k) => drawBelt(fb, cx, cy, ppw, seed + k, belt, t, alpha))
   }
   if (pair !== null) {
-    drawPairOrbit(fb, cx, cy, ppw, pair, alpha)
+    drawPairOrbit(fb, cx, cy, ppw, pair, alpha, discs)
   }
 }
 
@@ -207,7 +209,7 @@ function drawStarDisc(fb: Framebuffer, cx: number, cy: number, gameMass: number)
 
 /* A world at `anchor`: its own globe once its picture is made, over its class's two tones until then (a world that is changing class dithers from one to the other). */
 function drawPlanet(fb: Framebuffer, ppw: number, r: number, p: PlanetSpec, cls: PlanetClass, rings: RingSpec | null, light: StarLight, t: number, options: FrontOptions, alpha: number): void {
-  const rig = r > MAP_GLOBE_MAX_PX || !wearsGlobe(r, ppw, alpha) ? null : (options.rigOf?.(p.index, toStar, t) ?? null)
+  const rig = globeOnMap(r, ppw, alpha) ? (options.rigOf?.(p.index, toStar, t) ?? null) : null
   const share = rig?.shown ?? 0
   if (share < 1) {
     const banded = p.composition === 'gasGiant' || p.composition === 'hotJupiter'

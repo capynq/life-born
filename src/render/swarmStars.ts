@@ -1,7 +1,7 @@
 import { ACCRETION, ART_SCALE } from '../config'
 import { Flag } from '../sim/bodies'
 import { systemOfStar, type SystemSpec } from '../systems'
-import { pairAt } from '../systems/pairDisplay'
+import { livingIsB, pairAt } from '../systems/pairDisplay'
 import { WD_BASE_PX } from './closeRemnant'
 import { systemViewAlpha, type Camera } from './camera'
 import { lodGrow } from './closeup'
@@ -15,9 +15,10 @@ import { PLATE_TABLES } from './plateTables'
 import { fillCircle, rampCircle } from './raster'
 import { focusDimFor, otherStarDim, SYSTEM_PAIR_MIN_ALPHA } from './sceneMath'
 import type { ActiveSystem, BodyMarker, SceneState, SystemRoster } from './sceneState'
-import { drawGiant, drawStar, drawWhiteDwarf, GIANT_SCALE, giantCorePx, starCorePx } from './stars'
+import { giantMostPx } from './starSize'
+import { drawGiant, drawStar, drawWhiteDwarf, starCorePx } from './stars'
 import { DERELICT_FLUX_CUT, PLATED_FROM, SWARM_FLUX_CUT } from './swarmSize.constants'
-import { swarmBasePx, swarmCorePx, swarmRadiusPx, swarmTone } from './swarmSize'
+import { swarmBasePx, swarmCorePx, swarmedDiscs, swarmRadiusPx, swarmTone } from './swarmSize'
 import type { CivScene, SwarmLook } from './territoryScene'
 import type { BodyView } from './view'
 
@@ -124,7 +125,8 @@ export class SwarmStars {
       return false
     }
     const pair = pairAt(this.worldSeed, view, i, starId)
-    const base = swarmBasePx(view.kind[i], view.flags?.[i] ?? 0, pair)
+    const life = view.life?.[i] ?? 1
+    const base = swarmBasePx(view.kind[i], view.flags?.[i] ?? 0, pair, life)
     const spec = sys !== null ? sys.full : alpha > 0 ? this.specOf(view.sysId !== undefined && view.sysId[i] >= 0 ? view.sysId[i] : starId) : null
     const R = swarmRadiusPx({ radius: view.radius[i], base, spec, pair }, zoom, alpha)
     if (sx + R < 0 || sy + R < 0 || sx - R > fb.width || sy - R > fb.height) {
@@ -135,11 +137,13 @@ export class SwarmStars {
     }
     this.drawn.set(starId, { x: view.x[i], y: view.y[i], r: 0, px: R })
     const dwarf = base === WD_BASE_PX
-    const giant = pair === null && ((view.flags?.[i] ?? 0) & Flag.Giant) !== 0
-    const mass = pair !== null ? pair.mA : (view.mass?.[i] ?? ACCRETION.starMass)
-    const look = plateLookOf(civ, starId, swarm, swarmTone(dwarf, ((view.flags?.[i] ?? 0) & Flag.Giant) !== 0, mass))
+    const giant = ((view.flags?.[i] ?? 0) & Flag.Giant) !== 0
+    /* From afar a pair with a dead primary is its living star, as it is without plates. */
+    const living = pair !== null && livingIsB(pair)
+    const mass = pair !== null ? (living ? pair.mB : pair.mA) : (view.mass?.[i] ?? ACCRETION.starMass)
+    const look = plateLookOf(civ, starId, swarm, swarmTone(dwarf, giant, mass))
     const size = Math.max(1, view.radius[i] * zoom)
-    const own = dwarf ? 1 : giant ? giantCorePx(size, 1) : starCorePx(size)
+    const own = dwarf && !living ? 1 : giant && pair === null ? Math.max(1, Math.min(base, giantMostPx(size, life))) : starCorePx(size)
     const grow = lodGrow(zoom)
     const core = swarmCorePx(R, own, alpha)
     const glow = swarmGlow(look) * haloDim
@@ -150,18 +154,16 @@ export class SwarmStars {
     } else {
       rampCircle(fb, sx, sy, R + 1, [C.void], 0, dim)
     }
-    const twin = pair !== null && pair.regime === 'close' && alpha >= SYSTEM_PAIR_MIN_ALPHA ? { ...pairPoints(pair, 0, 0, zoom, state.systemTime ?? 0), r: starCorePx(size) * grow } : null
+    const discs = pair === null ? null : swarmedDiscs(pair, zoom, size, giant)
+    const twin = pair !== null && discs !== null && pair.regime === 'close' && alpha >= SYSTEM_PAIR_MIN_ALPHA ? { ...pairPoints(pair, 0, 0, zoom, state.systemTime ?? 0, discs), r: discs.b * grow } : null
     this.count++
     this.pixels += drawPlates(fb, sx, sy, R, core * grow, look, dim, () => {
-      if (pair !== null && alpha >= SYSTEM_PAIR_MIN_ALPHA) {
-        drawPairSuns(fb, sx, sy, zoom, pair, size, state.realTime, starId, state.systemTime ?? 0, dim, grow, glow)
-      } else if (dwarf) {
-        drawWhiteDwarf(fb, sx, sy)
-        if (grow > 1) {
-          fillCircle(fb, sx, sy, grow, C.white)
-        }
+      if (pair !== null && discs !== null && alpha >= SYSTEM_PAIR_MIN_ALPHA) {
+        drawPairSuns(fb, sx, sy, zoom, pair, discs, undefined, state.realTime, starId, state.systemTime ?? 0, dim, grow, glow)
+      } else if (dwarf && !living) {
+        drawWhiteDwarf(fb, sx, sy, view.age?.[i], grow)
       } else if (giant) {
-        drawGiant(fb, sx, sy, core / GIANT_SCALE, view.life?.[i] ?? 0, state.realTime, starId, dim, grow, glow)
+        drawGiant(fb, sx, sy, core, state.realTime, starId, dim, grow, glow)
       } else {
         drawStar(fb, sx, sy, core, mass, state.realTime, starId, dim, mass, grow, dim, 0, glow)
       }

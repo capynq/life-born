@@ -5,6 +5,7 @@ import { remnantBook } from '../render/remnantBook'
 import { Presenter } from '../render/present'
 import { SceneRenderer } from '../render/scene'
 import { drawPairSuns } from '../render/pairs'
+import { swarmedDiscs } from '../render/swarmSize'
 import { drawSystemBack, drawSystemFront } from '../render/planets'
 import type { BodyView } from '../render/view'
 import { Flag, Kind } from '../sim/bodies'
@@ -53,7 +54,6 @@ const HOLE_RADIUS = 16
 const LABEL_OFFSET = 26
 const LAB_SEED = 1
 const PAIR_ID_START = 100
-const PAIR_RADIUS_PX = 2
 const PAIR_SPAN = 0.3
 const PAIR_HOLE_MASS = 100
 
@@ -238,7 +238,7 @@ export function runStellarLab(): void {
       const t = realTime * 20
       const id = pairIds.get(sample.pair.regime) ?? PAIR_ID_START
       drawSystemBack(scene.fb, cell.x, cell.y, ppw, spec, light, t, 0, 1, pair)
-      drawPairSuns(scene.fb, cell.x, cell.y, ppw, pair, PAIR_RADIUS_PX, realTime, id, t, 1)
+      drawPairSuns(scene.fb, cell.x, cell.y, ppw, pair, swarmedDiscs(pair, ppw), undefined, realTime, id, t, 1)
       drawSystemFront(scene.fb, cell.x, cell.y, ppw, spec, light, t, 1, { emissive: true, names: null, discs: null, visibility: null, pair })
     })
   }

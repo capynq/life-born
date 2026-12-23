@@ -69,6 +69,7 @@ function viewOf(frame: FrameData, xs: ArrayLike<number>, ys: ArrayLike<number>):
     holeJet: frame.holeJet,
     holeState: frame.holeState,
     progenitor: frame.progenitor,
+    rogueIdx: frame.rogueIdx,
   }
 }
 

@@ -1,19 +1,28 @@
-import { companionRadius, equivalentMass, pairPhase, type PairDisplay } from '../systems/pairDisplay'
+import { companionRadius, equivalentMass, livingIsB, pairPhase, type PairDisplay } from '../systems/pairDisplay'
 import { starLight } from '../systems/star'
 import { bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
-import { emitDisc, fillCircle } from './raster'
-import { drawStar, drawWhiteDwarf } from './stars'
+import { lodGrow } from './closeup'
+import { emitDisc } from './raster'
+import { PAIR_CLOSE_GAP_PX, PAIR_WIDE_GAP_PX } from './star.constants'
+import { drawGiant, drawStar, drawWhiteDwarf, type StarDress } from './stars'
 
-const MIN_SEP_PX = 2
-const COMPANION_PX = 2
+/* How long the dead star of a pair has cooled: the body's own clock is its living star's. */
+export const PAIR_DWARF_COOLING_AGE = 100
 export const COMPANION_SALT = 0x3b9a
 const RING_STEP_PX = 3
 const RING_DENSITY = 0.35
 const STREAM_DENSITY = 0.5
 const STREAM_GLOW_PX = 3
 const STREAM_GLOW = 0.3
+
+/* The radii, up to Z0, of a pair's two suns as they are drawn (starDisc.ts); `b` is 0 where the pair is one star. `giant`: the living one is a giant. */
+export interface PairDiscs {
+  a: number
+  b: number
+  giant: boolean
+}
 
 export interface PairPoints {
   ax: number
@@ -30,41 +39,45 @@ export function glowMassOf(pair: PairDisplay): number {
   return equivalentMass(lumA + lumB)
 }
 
-export function drawPairDot(fb: Framebuffer, sx: number, sy: number, radiusPx: number, pair: PairDisplay, realTime: number, id: number, dim: number): void {
-  drawStar(fb, sx, sy, radiusPx, pair.mA, realTime, id, dim, glowMassOf(pair))
+/* How far apart the suns of a pair are drawn: by their orbit, and never so near that their discs hide one another. */
+export function pairSeparationPx(pair: PairDisplay, ppw: number, discs: PairDiscs): number {
+  const both = (discs.a + discs.b) * lodGrow(ppw)
+  return pair.regime === 'close' ? Math.max(both + PAIR_CLOSE_GAP_PX, pair.sep * ppw) : Math.max(both + PAIR_WIDE_GAP_PX, companionRadius(pair) * ppw)
 }
 
-export function pairPoints(pair: PairDisplay, cx: number, cy: number, ppw: number, t: number, out: PairPoints = scratch): PairPoints {
-  const phase = pairPhase(pair, t)
-  const ux = Math.cos(phase)
-  const uy = Math.sin(phase)
-  if (pair.regime === 'close') {
-    const total = pair.mA + pair.mB
-    const sep = Math.max(MIN_SEP_PX, pair.sep * ppw)
-    const shareA = total > 0 ? pair.mB / total : 0.5
-    const shareB = total > 0 ? pair.mA / total : 0.5
-    out.ax = cx + ux * sep * shareA
-    out.ay = cy + uy * sep * shareA
-    out.bx = cx - ux * sep * shareB
-    out.by = cy - uy * sep * shareB
-    return out
-  }
-  const r = companionRadius(pair) * ppw
-  out.ax = cx
-  out.ay = cy
-  out.bx = cx + ux * r
-  out.by = cy + uy * r
+function placePair(pair: PairDisplay, cx: number, cy: number, ux: number, uy: number, out: PairPoints): PairPoints {
+  const total = pair.mA + pair.mB
+  /* A close pair turns about its common centre; the greater star of any other stands still. */
+  const shareA = pair.regime !== 'close' ? 0 : total > 0 ? pair.mB / total : 0.5
+  out.ax = cx + ux * shareA
+  out.ay = cy + uy * shareA
+  const side = pair.regime === 'close' ? -(1 - shareA) : 1
+  out.bx = cx + ux * side
+  out.by = cy + uy * side
   return out
 }
 
-export function drawPairOrbit(fb: Framebuffer, cx: number, cy: number, ppw: number, pair: PairDisplay, alpha: number): void {
+export function pairPoints(pair: PairDisplay, cx: number, cy: number, ppw: number, t: number, discs: PairDiscs, out: PairPoints = scratch): PairPoints {
+  const sep = pairSeparationPx(pair, ppw, discs)
+  const phase = pairPhase(pair, t)
+  return placePair(pair, cx, cy, Math.cos(phase) * sep, Math.sin(phase) * sep, out)
+}
+
+/* On the map a pair stands still, so a galaxy does not whirl on a fast clock. With `shown`, the share of the system view, its circle opens from that place, so it never jumps: for a while it is seen passing before its star. */
+export function mapPairPoints(pair: PairDisplay, cx: number, cy: number, ppw: number, t: number, shown: number, discs: PairDiscs, out: PairPoints = scratch): PairPoints {
+  const sep = pairSeparationPx(pair, ppw, discs)
+  const share = Math.min(1, Math.max(0, shown))
+  const phase = pairPhase(pair, t)
+  const x = Math.cos(pair.m0) * (1 - share) + Math.cos(phase) * share
+  const y = Math.sin(pair.m0) * (1 - share) + Math.sin(phase) * share
+  return placePair(pair, cx, cy, x * sep, y * sep, out)
+}
+
+export function drawPairOrbit(fb: Framebuffer, cx: number, cy: number, ppw: number, pair: PairDisplay, alpha: number, discs: PairDiscs): void {
   if (pair.regime === 'close' || alpha <= 0) {
     return
   }
-  const r = companionRadius(pair) * ppw
-  if (r <= 0) {
-    return
-  }
+  const r = pairSeparationPx(pair, ppw, discs)
   const dots = Math.max(12, Math.ceil((2 * Math.PI * r) / RING_STEP_PX))
   for (let k = 0; k < dots; k++) {
     const a = (2 * Math.PI * k) / dots
@@ -96,31 +109,61 @@ function drawStreamLine(fb: Framebuffer, from: PairPoints, dim: number): void {
   }
 }
 
-export function drawPairSuns(
-  fb: Framebuffer,
-  cx: number,
-  cy: number,
-  ppw: number,
-  pair: PairDisplay,
-  radiusPx: number,
-  realTime: number,
-  id: number,
-  t: number,
-  dim: number,
-  grow = 1,
-  glow = 1,
-): void {
-  const p = pairPoints(pair, cx, cy, ppw, t)
-  if (pair.stage === 'wdStar' || pair.stage === 'accreting') {
-    drawWhiteDwarf(fb, p.ax, p.ay)
-    if (grow > 1) {
-      fillCircle(fb, p.ax, p.ay, grow, C.white)
+function drawSuns(fb: Framebuffer, p: PairPoints, pair: PairDisplay, discs: PairDiscs, dress: StarDress | undefined, realTime: number, id: number, dim: number, grow: number, glow: number): void {
+  /* The one lower on the screen passes in front. */
+  const bFirst = p.by < p.ay
+  for (let k = 0; k < 2; k++) {
+    if ((k === 0) === bFirst) {
+      drawCompanion(fb, p, pair, discs, dress, realTime, id ^ COMPANION_SALT, dim, grow, pair.regime === 'close' ? glow : 1)
+    } else {
+      drawPrimary(fb, p, pair, discs, dress, realTime, id, dim, grow, glow)
     }
-  } else {
-    drawStar(fb, p.ax, p.ay, radiusPx, pair.mA, realTime, id, dim, pair.lightMass, grow, dim, 0, glow)
   }
-  drawStar(fb, p.bx, p.by, pair.regime === 'close' ? radiusPx : COMPANION_PX, pair.mB, realTime, id ^ COMPANION_SALT, dim, pair.mB, grow, dim, 0, pair.regime === 'close' ? glow : 1)
   if (pair.stage === 'accreting') {
     drawPairStream(fb, p, dim)
   }
+}
+
+function drawPrimary(fb: Framebuffer, p: PairPoints, pair: PairDisplay, discs: PairDiscs, dress: StarDress | undefined, realTime: number, id: number, dim: number, grow: number, glow: number): void {
+  if (livingIsB(pair)) {
+    drawWhiteDwarf(fb, p.ax, p.ay, PAIR_DWARF_COOLING_AGE, grow)
+  } else if (discs.giant) {
+    drawGiant(fb, p.ax, p.ay, discs.a, realTime, id, dim, grow, glow)
+  } else {
+    drawStar(fb, p.ax, p.ay, discs.a, pair.mA, realTime, id, dim, pair.lightMass, grow, dim, 0, glow, dress)
+  }
+}
+
+function drawCompanion(fb: Framebuffer, p: PairPoints, pair: PairDisplay, discs: PairDiscs, dress: StarDress | undefined, realTime: number, id: number, dim: number, grow: number, glow: number): void {
+  if (discs.giant && livingIsB(pair)) {
+    drawGiant(fb, p.bx, p.by, discs.b, realTime, id, dim, grow, glow)
+  } else {
+    drawStar(fb, p.bx, p.by, discs.b, pair.mB, realTime, id, dim, pair.mB, grow, dim, 0, glow, dress === undefined ? undefined : plainOf(dress))
+  }
+}
+
+const plain: StarDress = { spotted: 0, gathered: 1, rays: 1 }
+
+/* The companion wears the rays of its host, without the host's spots. */
+function plainOf(dress: StarDress): StarDress {
+  plain.gathered = dress.gathered
+  plain.rays = dress.rays
+  return plain
+}
+
+/* A pair on the map: one star from afar, then two that stand together. `shown` is the share of the system view, where drawPairSuns takes over. */
+export function drawPairDot(fb: Framebuffer, sx: number, sy: number, ppw: number, pair: PairDisplay, discs: PairDiscs, dress: StarDress | undefined, realTime: number, id: number, t: number, shown: number, dim: number, haloDim = dim, lift = 0): void {
+  if (discs.b === 0) {
+    if (discs.giant) {
+      drawGiant(fb, sx, sy, discs.a, realTime, id, dim)
+      return
+    }
+    drawStar(fb, sx, sy, discs.a, livingIsB(pair) ? pair.mB : pair.mA, realTime, id, dim, glowMassOf(pair), 1, haloDim, lift)
+    return
+  }
+  drawSuns(fb, mapPairPoints(pair, sx, sy, ppw, t, shown, discs), pair, discs, dress, realTime, id, dim, 1, 1)
+}
+
+export function drawPairSuns(fb: Framebuffer, cx: number, cy: number, ppw: number, pair: PairDisplay, discs: PairDiscs, dress: StarDress | undefined, realTime: number, id: number, t: number, dim: number, grow = 1, glow = 1): void {
+  drawSuns(fb, pairPoints(pair, cx, cy, ppw, t, discs), pair, discs, dress, realTime, id, dim, grow, glow)
 }

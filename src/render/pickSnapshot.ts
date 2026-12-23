@@ -21,9 +21,17 @@ export function snapshotForPick(view: BodyView, frame: FrameData): PickView {
     y: copyOf(view.y, n),
     radius: frame.radius.slice(0, n),
     flags: frame.flags.slice(0, n),
+    mass: frame.mass.slice(0, n),
+    age: frame.age.slice(0, n),
+    life: frame.life.slice(0, n),
+    pairStage: frame.pairStage.slice(0, n),
+    pairMassA: frame.pairMassA.slice(0, n),
+    pairMassB: frame.pairMassB.slice(0, n),
+    pairSep: frame.pairSep.slice(0, n),
     sysId: frame.sysId.slice(0, n),
     sysMask: frame.sysMask.slice(0, n),
     sysCut: frame.sysCut.slice(0, n),
     sysForming: frame.sysForming.slice(0, n),
+    rogueIdx: frame.rogueIdx.slice(0, n),
   }
 }

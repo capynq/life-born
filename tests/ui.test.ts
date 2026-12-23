@@ -95,22 +95,22 @@ describe('pickBody', () => {
       { id: 5, kind: Kind.Dust, x: 3, y: 0, radius: 0.5 },
       { id: 9, kind: Kind.Star, x: 0, y: 0, radius: 2 },
     ])
-    expect(pickBody(view, centredCamera(), origin.cx, origin.cy)).toBe(1)
+    expect(pickBody(view, centredCamera(), origin.cx, origin.cy, 1)).toBe(1)
   })
 
   test('dust within 6 px is picked when nothing else is in range', () => {
     const view = { ...pickView([{ id: 4, kind: Kind.Dust, x: 4, y: 0, radius: 0.5 }]), selectGas: true }
-    expect(pickBody(view, centredCamera(), origin.cx, origin.cy)).toBe(0)
+    expect(pickBody(view, centredCamera(), origin.cx, origin.cy, 1)).toBe(0)
   })
 
   test('nothing within range returns -1', () => {
     const view = pickView([{ id: 4, kind: Kind.Dust, x: 40, y: 0, radius: 0.5 }])
-    expect(pickBody(view, centredCamera(), origin.cx, origin.cy)).toBe(-1)
+    expect(pickBody(view, centredCamera(), origin.cx, origin.cy, 1)).toBe(-1)
   })
 
   test('dark matter under the cursor is ignored', () => {
     const view = pickView([{ id: 1, kind: Kind.DarkMatter, x: 0, y: 0, radius: 3 }])
-    expect(pickBody(view, centredCamera(), origin.cx, origin.cy)).toBe(-1)
+    expect(pickBody(view, centredCamera(), origin.cx, origin.cy, 1)).toBe(-1)
   })
 
   test('gas clouds are not picked by default, and the star beneath is', () => {
@@ -118,22 +118,22 @@ describe('pickBody', () => {
       { id: 5, kind: Kind.Dust, x: 0, y: 0, radius: 0.5 },
       { id: 9, kind: Kind.Star, x: 0, y: 0, radius: 2 },
     ]
-    expect(pickBody(pickView(bodies), centredCamera(), origin.cx, origin.cy)).toBe(1)
-    expect(pickBody(pickView([bodies[0]]), centredCamera(), origin.cx, origin.cy)).toBe(-1)
+    expect(pickBody(pickView(bodies), centredCamera(), origin.cx, origin.cy, 1)).toBe(1)
+    expect(pickBody(pickView([bodies[0]]), centredCamera(), origin.cx, origin.cy, 1)).toBe(-1)
   })
 
   test('gas clouds are picked when selectGas is on', () => {
     const view = { ...pickView([{ id: 5, kind: Kind.Dust, x: 0, y: 0, radius: 0.5 }]), selectGas: true }
-    expect(pickBody(view, centredCamera(), origin.cx, origin.cy)).toBe(0)
+    expect(pickBody(view, centredCamera(), origin.cx, origin.cy, 1)).toBe(0)
   })
 
   test('a large star is picked only within its clamped core plus 3 px, at normal and max zoom', () => {
     const view = pickView([{ id: 2, kind: Kind.Star, x: 0, y: 0, radius: 20 }])
-    expect(pickBody(view, centredCamera(1), origin.cx + 18, origin.cy)).toBe(-1)
-    expect(pickBody(view, centredCamera(1), origin.cx + 7, origin.cy)).toBe(0)
+    expect(pickBody(view, centredCamera(1), origin.cx + 18, origin.cy, 1)).toBe(-1)
+    expect(pickBody(view, centredCamera(1), origin.cx + 7, origin.cy, 1)).toBe(0)
     const maxZoom = centredCamera().maxZoom
-    expect(pickBody(view, centredCamera(maxZoom), origin.cx + 7, origin.cy)).toBe(0)
-    expect(pickBody(view, centredCamera(maxZoom), origin.cx + 9, origin.cy)).toBe(-1)
+    expect(pickBody(view, centredCamera(maxZoom), origin.cx + 7, origin.cy, 1)).toBe(0)
+    expect(pickBody(view, centredCamera(maxZoom), origin.cx + 11, origin.cy, 1)).toBe(-1)
   })
 
   test('equal priority and distance resolves to the lower id', () => {
@@ -141,7 +141,7 @@ describe('pickBody', () => {
       { id: 8, kind: Kind.Planet, x: 1, y: 0, radius: 1 },
       { id: 3, kind: Kind.Planet, x: -1, y: 0, radius: 1 },
     ])
-    expect(pickBody(view, centredCamera(), origin.cx, origin.cy)).toBe(1)
+    expect(pickBody(view, centredCamera(), origin.cx, origin.cy, 1)).toBe(1)
   })
 })
 

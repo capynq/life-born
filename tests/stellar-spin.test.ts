@@ -22,6 +22,7 @@ import {
   SEC_PER_GAME_S,
   starTempK,
 } from '../src/systems/spin'
+import { starKindOf } from '../src/render/closeStarLook'
 import { starLook } from '../src/ui/starPortrait'
 
 const SUN = 12
@@ -33,9 +34,9 @@ function starDays(mass: number, age: number, u = 0.5): number {
 }
 
 describe('the spin rule (LB-77)', () => {
-  test('keys on the temperature the map draws (m/12)', () => {
+  test('keys on the temperature the close-up and the card draw (m/12)', () => {
     for (const mass of [1, 4, 6, 12, 18, 24, 36, 60]) {
-      expect(Math.round(starTempK(mass))).toBe(starLook(Kind.Star, 0, mass).tempK)
+      expect(starLook(Kind.Star, 0, mass).face?.surface.kind).toBe(starKindOf(starTempK(mass)))
     }
   })
 

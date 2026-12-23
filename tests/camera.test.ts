@@ -13,7 +13,8 @@ import {
   systemViewAlpha,
   worldFitZoom,
 } from '../src/render/camera'
-import { GIANT_CORE_CAP_PX, STAR_CORE_CAP_PX, giantCorePx, giantPulse, starCorePx } from '../src/render/stars'
+import { giantSizeAt, starSizeAt } from '../src/render/starSize'
+import { GIANT_CORE_CAP_PX, STAR_CORE_CAP_PX, starCorePx } from '../src/render/stars'
 import { BLACK_HOLE_CAP_PX, blackHoleRadiusPx } from '../src/render/scene'
 import { DISC_SPAN, holeRimCapPx } from '../src/render/holeSize'
 
@@ -90,13 +91,12 @@ describe('star size clamp', () => {
     expect(starCorePx(0.2)).toBe(1)
   })
 
-  test('red giant core is capped at twice the star cap, pulse included', () => {
-    for (let t = 0; t < 12; t += 0.37) {
-      const pulse = giantPulse(t)
-      expect(giantCorePx(1e6, pulse)).toBeLessThanOrEqual(GIANT_CORE_CAP_PX)
-      expect(giantCorePx(1e6, pulse)).toBeLessThanOrEqual(2 * STAR_CORE_CAP_PX)
-    }
-    expect(giantCorePx(1, 1)).toBe(2.5)
+  test('a giant swells to its end, and a supergiant is larger still', () => {
+    const at = [0.9, 0.93, 0.96, 1].map((life) => giantSizeAt(life, 12, 2))
+    expect(at).toEqual([...at].sort((p, q) => p - q))
+    expect(at[0]).toBe(starSizeAt(12, 2))
+    expect(at[1]).toBeGreaterThan(6.5)
+    expect(giantSizeAt(1, 25, 2)).toBeGreaterThan(at[3])
   })
 
   test('a black hole is sized by its disc: a stellar hole from a star to a giant, a central one up to twice a giant', () => {

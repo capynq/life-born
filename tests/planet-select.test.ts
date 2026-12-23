@@ -105,7 +105,7 @@ describe('planet hit zone', () => {
     const camera = cameraAt(ZOOM)
     const spec = systemOfStar(WORLD_SEED, id)
     const anchor = planetAnchorInto({ x: 0, y: 0 }, camera.worldToScreenX(0), camera.worldToScreenY(0), camera.zoom, spec.planets[0], TIME)
-    const hit = pickTarget(oneStar(id, 1), camera, anchor.x, anchor.y, TIME, WORLD_SEED, 0)
+    const hit = pickTarget(oneStar(id, 1), camera, anchor.x, anchor.y, TIME, WORLD_SEED)
     expect(hit).toEqual({ kind: 'planet', starIndex: 0, starId: id, planetIndex: 0 })
   })
 
@@ -117,9 +117,9 @@ describe('planet hit zone', () => {
     const reach = planetHitReachPx(planetRadiusPx(planet.radiusEarth), false)
     const anchor: Point = planetAnchorInto({ x: 0, y: 0 }, camera.worldToScreenX(0), camera.worldToScreenY(0), camera.zoom, planet, TIME)
     const tiny = oneStar(id, 0.0001)
-    expect(pickTarget(tiny, camera, anchor.x + reach * 0.95, anchor.y, TIME, WORLD_SEED, 0)?.kind).toBe('planet')
+    expect(pickTarget(tiny, camera, anchor.x + reach * 0.95, anchor.y, TIME, WORLD_SEED)?.kind).toBe('planet')
     const beyond = probeBeyondZones(id, camera, reach + 0.5, reach + 200, false)
-    expect(pickTarget(tiny, camera, beyond.x, beyond.y, TIME, WORLD_SEED, 0)).toBeNull()
+    expect(pickTarget(tiny, camera, beyond.x, beyond.y, TIME, WORLD_SEED)).toBeNull()
   })
 
   test('a touch pointer reaches a planet that a mouse pointer misses', () => {
@@ -134,8 +134,8 @@ describe('planet hit zone', () => {
     const tiny = oneStar(id, 0.0001)
     const beyond = probeBeyondZones(id, camera, mouseReach + 0.5, touchReach - 0.5, false)
     expect(anchor.x + beyond.d).toBeLessThan(anchor.x + touchReach)
-    expect(pickTarget(tiny, camera, beyond.x, beyond.y, TIME, WORLD_SEED, 0, false)).toBeNull()
-    expect(pickTarget(tiny, camera, beyond.x, beyond.y, TIME, WORLD_SEED, 0, true)?.kind).toBe('planet')
+    expect(pickTarget(tiny, camera, beyond.x, beyond.y, TIME, WORLD_SEED, false)).toBeNull()
+    expect(pickTarget(tiny, camera, beyond.x, beyond.y, TIME, WORLD_SEED, true)?.kind).toBe('planet')
   })
 })
 
@@ -149,7 +149,7 @@ describe('selecting a sibling while following', () => {
     }
     const sibling = spec.planets[1]
     const anchor = planetAnchorInto({ x: 0, y: 0 }, camera.worldToScreenX(0), camera.worldToScreenY(0), camera.zoom, sibling, TIME)
-    const hit = pickTarget(oneStar(id, 0.0001), camera, anchor.x, anchor.y, TIME, WORLD_SEED, 0)
+    const hit = pickTarget(oneStar(id, 0.0001), camera, anchor.x, anchor.y, TIME, WORLD_SEED)
     expect(hit).toEqual({ kind: 'planet', starIndex: 0, starId: id, planetIndex: 1 })
   })
 
@@ -181,7 +181,7 @@ describe('selecting a sibling while following', () => {
   test('a click on empty space beyond every zone is a miss', () => {
     const id = findStarWithPlanets()
     const camera = cameraAt(ZOOM)
-    expect(pickTarget(oneStar(id, 0.0001), camera, 2, 2, TIME, WORLD_SEED, 0)).toBeNull()
+    expect(pickTarget(oneStar(id, 0.0001), camera, 2, 2, TIME, WORLD_SEED)).toBeNull()
   })
 })
 

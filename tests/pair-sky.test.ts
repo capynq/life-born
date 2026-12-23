@@ -49,12 +49,12 @@ describe('galaxy halo of a pair', () => {
     expect(glowMassOf(pair)).toBeGreaterThan(pair.lightMass)
   })
 
-  test('a pair dot is the same halo as one star of the summed light', () => {
+  test('from afar a pair is one star with the summed light', () => {
     for (const regime of ['close', 'mid', 'wide'] as const) {
       const pair = pairOfRegime(regime, 12, 7)
       const fromPair = new Framebuffer(40, 40)
       const fromStar = new Framebuffer(40, 40)
-      drawPairDot(fromPair, 20, 20, 2, pair, 1.5, 77, 1)
+      drawPairDot(fromPair, 20, 20, 0.5, pair, { a: 2, b: 0, giant: false }, undefined, 1.5, 77, 0, 0, 1)
       drawStar(fromStar, 20, 20, 2, pair.mA, 1.5, 77, 1, glowMassOf(pair))
       expect(Array.from(fromPair.emissive)).toEqual(Array.from(fromStar.emissive))
       expect(Array.from(fromPair.pixels)).toEqual(Array.from(fromStar.pixels))

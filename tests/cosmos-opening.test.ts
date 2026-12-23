@@ -317,9 +317,9 @@ describe('cosmos opening', () => {
     const expected: [string, string, number, number, number][] = [
       ['off', 'zoom 0.5', 2560418748, 2166136261, 2166136261],
       ['normal', 'zoom 0.5', 4283381967, 3543839899, 241023941],
-      ['normal', 'zoom 0.9', 883425174, 4165595850, 241023941],
-      ['normal', 'zoom 1.6', 1757357480, 3261012660, 241023941],
-      ['vivid', 'zoom 1.6', 1757357480, 1078933192, 241023941],
+      ['normal', 'zoom 0.9', 2781401083, 4165595850, 241023941],
+      ['normal', 'zoom 1.6', 130714068, 3261012660, 241023941],
+      ['vivid', 'zoom 1.6', 130714068, 1078933192, 241023941],
     ]
     const galaxies = [galaxy, far]
     const zooms: Record<string, number> = { 'zoom 0.5': 0.5, 'zoom 0.9': 0.9, 'zoom 1.6': 1.6 }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { Framebuffer } from '../src/render/framebuffer'
-import { drawStar, giantPulse, twinkleAngle, twinkleBright } from '../src/render/stars'
+import { drawStar, twinkleAngle, twinkleWave } from '../src/render/stars'
+import { boilOf, growStep } from '../src/render/starTime'
 
 const ID_COUNT = 200
 const SAMPLE_RATE_HZ = 60
@@ -35,7 +36,7 @@ describe('twinkle phases', () => {
       const t = k / SAMPLE_RATE_HZ
       let bright = 0
       for (const id of list) {
-        if (twinkleBright(id, t)) {
+        if (growStep(twinkleWave(id, t)) > 0) {
           bright++
         }
       }
@@ -75,20 +76,11 @@ describe('twinkle phases', () => {
   })
 })
 
-describe('giant pulse', () => {
-  test('stays within its depth around 1', () => {
-    for (let k = 0; k < 500; k++) {
-      const p = giantPulse(k * 0.37, k + 1)
-      expect(p).toBeGreaterThanOrEqual(0.9 - 1e-9)
-      expect(p).toBeLessThanOrEqual(1.1 + 1e-9)
-    }
-  })
-
-  test('giants at the same instant are not all at the same pulse', () => {
-    const t = 9.1
-    const values = ids(ID_COUNT).map((id) => giantPulse(t, id))
-    const mean = values.reduce((a, b) => a + b, 0) / values.length
-    const variance = values.reduce((a, b) => a + (b - mean) * (b - mean), 0) / values.length
-    expect(Math.sqrt(variance)).toBeGreaterThan(0.04)
+describe('a giant boils', () => {
+  test('slowly, each at its own place in the turn of its cells', () => {
+    const at = ids(ID_COUNT).map((id) => boilOf(id, 9.1))
+    expect(Math.min(...at)).toBeLessThan(0.1)
+    expect(Math.max(...at)).toBeGreaterThan(0.9)
+    expect(boilOf(5, 10) - boilOf(5, 9)).toBeLessThan(0.05)
   })
 })

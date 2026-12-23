@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { Flag, Kind } from '../src/sim/bodies'
+import { Flag, Kind, radiusFor } from '../src/sim/bodies'
 import { CloseRigs, buildCloseScene } from '../src/render/closeScene'
 import { Z0 } from '../src/render/closeup'
 import { DETAIL_CAP, LOD_TABLES, detailRanks, tierOf, type LodKind } from '../src/render/lod'
+import { selfTarget } from '../src/render/closeSelfSize'
+import { starReachPx } from '../src/render/starDisc'
 import { clampedRadiusPx } from '../src/render/sceneMath'
 import { generateSystem, starSystemSeed } from '../src/systems'
 
@@ -40,12 +42,23 @@ describe('one level-of-detail table per kind', () => {
     }
   })
 
-  test('stars, holes and remnants keep their map size up to Z0 and grow on past it, no longer held at the cap', () => {
-    for (const [kind, flags] of [[Kind.Star, 0], [Kind.Star, Flag.Giant], [Kind.BlackHole, 0], [Kind.WhiteDwarf, 0], [Kind.NeutronStar, 0]]) {
+  test('stars and giants grow past Z0 with the zoom, as their close-up does', () => {
+    for (const [mass, flags, life] of [[2, 0, 0.5], [12, 0, 0.5], [60, 0, 0.5], [14, Flag.Giant, 0.95]]) {
+      const view = { radius: [radiusFor(Kind.Star, mass)], mass: [mass], flags: [flags], life: [life], age: [500], id: [7], sysId: [7] }
+      const atZ0 = starReachPx(view, 0, Z0, 1)
+      expect(starReachPx(view, 0, Z0 * 0.99, 1)).toBeCloseTo(atZ0, 1)
+      const focus = { kind: 'star' as const, protostar: false, disc: null, giant: flags !== 0, mass, life, age: 500 }
+      expect(starReachPx(view, 0, Z0 * 8, 1)).toBeCloseTo(selfTarget(focus).basePx * 8, 9)
+      expect(Math.abs(selfTarget(focus).basePx - atZ0)).toBeLessThanOrEqual(0.5)
+    }
+  })
+
+  test('holes and remnants keep their map size up to Z0 and grow on past it, no longer held at the cap', () => {
+    for (const kind of [Kind.BlackHole, Kind.WhiteDwarf, Kind.NeutronStar]) {
       const world = 1.5
-      const atZ0 = clampedRadiusPx(kind, flags, world * Z0, 0, Z0)
-      expect(clampedRadiusPx(kind, flags, (world * Z0) / 2, 0, Z0 / 2)).toBe(atZ0)
-      expect(clampedRadiusPx(kind, flags, world * Z0 * 8, 0, Z0 * 8)).toBeCloseTo(atZ0 * 8, 9)
+      const atZ0 = clampedRadiusPx(kind, world * Z0, Z0)
+      expect(clampedRadiusPx(kind, world * Z0 * 0.9, Z0 * 0.9)).toBe(atZ0)
+      expect(clampedRadiusPx(kind, world * Z0 * 8, Z0 * 8)).toBeCloseTo(atZ0 * 8, 9)
     }
   })
 })

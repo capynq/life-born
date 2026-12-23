@@ -248,7 +248,7 @@ describe('black holes and neutron stars never show a system', () => {
     camera.setView(400, 400)
     camera.zoom = 200
     const view = { count: 1, id: [9], kind: [Kind.BlackHole], x: [0], y: [0], radius: [1], sysId: [seed], sysMask: [0], sysCut: [0] }
-    const hit = pickTarget(view, camera, camera.worldToScreenX(0), camera.worldToScreenY(0), 0, WORLD_SEED, 0)
+    const hit = pickTarget(view, camera, camera.worldToScreenX(0), camera.worldToScreenY(0), 0, WORLD_SEED)
     expect(hit?.kind).toBe('body')
   })
 })

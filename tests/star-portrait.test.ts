@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { Flag, Kind } from '../src/sim/bodies'
 import { GAME_MASS_PER_SUN } from '../src/systems/star'
-import { STAR_PORTRAIT_ART, StarPortrait, blackbody, neutronLook, renderStar, starLook } from '../src/ui/starPortrait'
+import { STAR_PORTRAIT_ART, StarPortrait, neutronLook, renderStar, starLook } from '../src/ui/starPortrait'
 import { RemnantBook } from '../src/render/remnantBook'
 import { holePictureKey } from '../src/render/holePortrait'
 import { neutronPictureKey, type NeutronPicture } from '../src/render/neutronPortrait'
@@ -28,13 +28,11 @@ describe('star portraits', () => {
     expect(starLook(Kind.Star, 0, 1).kind).toBe('star')
   })
 
-  test('giants are bigger and redder than main-sequence stars', () => {
+  test('giants are bigger than main-sequence stars and wear their own surface', () => {
     const sun = starLook(Kind.Star, 0, GAME_MASS_PER_SUN)
     const giant = starLook(Kind.Star, Flag.Giant, GAME_MASS_PER_SUN)
     expect(giant.radius).toBeGreaterThan(sun.radius)
-    const [sr, , sb] = blackbody(sun.tempK)
-    const [gr, , gb] = blackbody(giant.tempK)
-    expect(gr - gb).toBeGreaterThan(sr - sb)
+    expect([sun.face?.surface.kind, giant.face?.surface.kind]).toEqual(['sun', 'giant'])
   })
 
   test('a white dwarf is a small disc, a giant fills more of the frame', () => {
@@ -70,6 +68,7 @@ describe('star portraits', () => {
 })
 
 describe('a binary in one frame (LB-127)', () => {
+  const LEAST_BLOB = 40
   const blobs = (px: Uint8ClampedArray, art: number): number => {
     const seen = new Uint8Array(art * art)
     let count = 0
@@ -77,11 +76,12 @@ describe('a binary in one frame (LB-127)', () => {
       if (seen[start] === 1 || px[start * 4 + 3] < 200) {
         continue
       }
-      count++
+      let size = 0
       const stack = [start]
       seen[start] = 1
       while (stack.length > 0) {
         const o = stack.pop() ?? 0
+        size++
         const x = o % art
         const y = Math.floor(o / art)
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -94,6 +94,8 @@ describe('a binary in one frame (LB-127)', () => {
           }
         }
       }
+      /* Not the flecks of light round a star. */
+      count += size >= LEAST_BLOB ? 1 : 0
     }
     return count
   }

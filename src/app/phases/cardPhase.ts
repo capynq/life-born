@@ -132,7 +132,7 @@ export class CardPhase {
       const ref = refFor(selection.id, selector.planet)
       const savedWorld = (system: number, planetIndex: number): boolean => savedBook.planetSaved(system, planetIndex)
       card.setBookmarked(ref !== null && savedBook.hasRef(ref))
-      const starMarker = markers.bodyMarker(view, index, realTime)
+      const starMarker = markers.bodyMarker(view, index)
       c.selected = starMarker
       const sysId = hostSystemId(frame, index)
       const rogueHere = frame.kind[index] === Kind.Planet && (frame.flags[index] & Flag.Rogue) !== 0

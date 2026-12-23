@@ -4,18 +4,20 @@ import type { Camera } from './camera'
 import { bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
-import { fillCircle, fillRect, ring } from './raster'
-import { drawGiant, drawStar, drawWhiteDwarf, motionTime } from './stars'
+import { fillCircle } from './raster'
+import { drawWhiteDwarf, motionTime } from './stars'
+import { ambientAt } from './ambient'
+import { drawLostWorld, drawMapStar, type MapStar } from './mapStar'
 import { drawNeutronStar, neutronAxis, neutronPhase } from './neutronStar'
 import { remnantBook } from './remnantBook'
+import { neutronVersion } from './remnantLook'
 import { holeFactsOf, neutronFactsOf } from './remnantFacts'
-import { drawPairDot, drawPairSuns } from './pairs'
 import { pairAt } from '../systems/pairDisplay'
 import { holeAxis } from '../systems/holeAxis'
 import type { MapHoles } from './sceneHoles'
-import { focusDimFor, isBrightStar, SYSTEM_PAIR_MIN_ALPHA } from './sceneMath'
+import { focusDimFor, isBrightStar } from './sceneMath'
 import { lodGrow } from './closeup'
-import { LOD_TABLES } from './lod'
+import { discTone } from './closeHoleShade'
 import { holeShadowPx } from './holeSize'
 import type { SceneState } from './sceneState'
 import type { BodyView } from './view'
@@ -24,17 +26,6 @@ import { SWARM_KEEP } from './swarmSize.constants'
 import type { SwarmStars } from './swarmStars'
 
 const FAR_HALO_KEEP = 0.3
-const ROGUE_CORE_COLOR = C.ice
-const ROGUE_RING_COLOR = C.slate
-const ROGUE_RING_DENSITY = 0.5
-const ROGUE_RING_INNER_PX = 2.5
-const ROGUE_RING_OUTER_PX = 3.5
-const ROGUE_DISC_PX = 1.75
-
-function drawRogue(fb: Framebuffer, sx: number, sy: number): void {
-  fillRect(fb, Math.round(sx) - 1, Math.round(sy) - 1, 2, 2, ROGUE_CORE_COLOR)
-  ring(fb, sx, sy, ROGUE_RING_INNER_PX, ROGUE_RING_OUTER_PX, ROGUE_RING_COLOR, ROGUE_RING_DENSITY)
-}
 
 export function drawBodies(
   fb: Framebuffer,
@@ -49,12 +40,15 @@ export function drawBodies(
   holes: MapHoles,
   yields: MemberYield,
   swarms: SwarmStars,
+  hidden: Set<number>,
 ): void {
+  hidden.clear()
   const realTime = state.realTime
   const focusStarId = state.focusStarId
   const hiddenId = state.close?.self !== undefined ? state.close.starId : undefined
   const grow = lodGrow(camera.zoom)
   const systemTime = state.systemTime ?? 0
+  const star: MapStar = { seed: worldSeed, id: 0, sx: 0, sy: 0, zoom: camera.zoom, pair: null, dim: 1, haloDim: 1, lift: 0, realTime, systemTime, systemAlpha }
   for (let i = 0; i < view.count; i++) {
     const kind = view.kind[i]
     if (kind === Kind.Dust || kind === Kind.DarkMatter || kind === Kind.Probe || kind === Kind.Halo) {
@@ -96,15 +90,14 @@ export function drawBodies(
         if (plated) {
           break
         }
-        if (pair !== null && systemAlpha >= SYSTEM_PAIR_MIN_ALPHA) {
-          drawPairSuns(fb, sx, sy, camera.zoom, pair, size, realTime, starId, systemTime, dim, grow)
-        } else if (pair !== null) {
-          drawPairDot(fb, sx, sy, size, pair, realTime, starId, dim)
-        } else if (view.flags && view.flags[i] & Flag.Giant) {
-          drawGiant(fb, sx, sy, size, view.life ? view.life[i] : 0, realTime, starId, dim, grow)
-        } else {
-          drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime, starId, dim, view.mass ? view.mass[i] : ACCRETION.starMass, grow, dim * haloDim, farMix)
-        }
+        star.id = starId
+        star.sx = sx
+        star.sy = sy
+        star.pair = pair
+        star.dim = dim
+        star.haloDim = haloDim
+        star.lift = farMix
+        drawMapStar(fb, view, i, star)
         if (farMix === 0 && state.tint?.has(starId)) {
           tintMarks.push(Math.floor(sx), Math.floor(sy))
         }
@@ -115,33 +108,43 @@ export function drawBodies(
         if (swarms.drew(id) || (swarms.of(id) > 0 && swarms.draw(fb, view, i, id, sx, sy, camera.zoom, state, systemAlpha, focusDimFor(id, focusStarId) === 1 ? 1 : starDim))) {
           break
         }
-        drawWhiteDwarf(fb, sx, sy)
-        if (grow > LOD_TABLES.whiteDwarf.disc) {
-          fillCircle(fb, sx, sy, grow, C.white)
+        if (yields.hidesRemnant(id, sx, sy)) {
+          hidden.add(id)
+          break
         }
+        drawWhiteDwarf(fb, sx, sy, view.age?.[i], grow)
         break
       }
       case Kind.NeutronStar: {
         const id = view.id ? view.id[i] : i
-        drawNeutronStar(fb, sx, sy, grow, neutronAxis(id), remnantBook.neutron(id, neutronFactsOf(view, i), realTime, neutronPhase(id)), motionTime(realTime))
+        const facts = neutronFactsOf(view, i)
+        if (neutronVersion(facts) === 'quiet' && yields.hidesRemnant(id, sx, sy)) {
+          hidden.add(id)
+          break
+        }
+        drawNeutronStar(fb, sx, sy, grow, neutronAxis(id), remnantBook.neutron(id, facts, realTime, neutronPhase(id)), motionTime(realTime))
         break
       }
       case Kind.Planet:
         if (view.flags && view.flags[i] & Flag.Rogue) {
-          const discPx = ROGUE_DISC_PX * grow
-          if (discPx < ROGUE_RING_OUTER_PX) {
-            drawRogue(fb, sx, sy)
+          const id = view.id ? view.id[i] : i
+          if (yields.hidesLost(id, sx, sy)) {
+            hidden.add(id)
+            break
           }
-          if (grow > 1) {
-            fillCircle(fb, sx, sy, discPx, ROGUE_RING_COLOR)
-          }
+          drawLostWorld(fb, view, i, id, sx, sy, camera.zoom, worldSeed, ambientAt(view.x[i], view.y[i], state.galaxies ?? [], camera.period))
         } else {
           fillCircle(fb, sx, sy, size, C.ocean)
         }
         break
       case Kind.BlackHole: {
         const id = view.id ? view.id[i] : i
-        holes.add(fb, sx, sy, holeShadowPx(view.radius[i], camera.zoom), remnantBook.hole(id, holeFactsOf(view, i, holeAxis(worldSeed, id, state.time)), realTime))
+        const shown = remnantBook.hole(id, holeFactsOf(view, i, holeAxis(worldSeed, id, state.time)), realTime)
+        if (shown.jet > 0 || shown.torn > 0 || discTone(shown.lambda).on || !yields.hidesRemnant(id, sx, sy)) {
+          holes.add(fb, sx, sy, holeShadowPx(view.radius[i], camera.zoom), shown)
+        } else {
+          hidden.add(id)
+        }
         break
       }
       case Kind.Comet:

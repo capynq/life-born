@@ -155,14 +155,19 @@ function flashAt(fb: Framebuffer, u: number, age: number): number {
   return n
 }
 
-/* The real trips of `sys` (the system civ.trips belong to). `craft` is its steady traffic, for the ring and the swarm's hue; `planets` the worlds drawn now. */
-export function drawTrips(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft | undefined, planets: readonly PlanetSpec[], civ: CivScene, zoom: number, t: number): number {
+/* Whether a lane keeps to a world of the bits `over`: a moon hop or a shuttle of its. */
+export function staysNear(kind: number, slot: number, over: number): boolean {
+  return (kind === LANE.moon || kind === LANE.shuttle) && ((over >>> slot) & 1) === 1
+}
+
+/* The real trips of `sys` (the system civ.trips belong to). `craft` is its steady traffic, for the ring and the swarm's hue; `planets` the worlds drawn now. With `over` only the craft that keep to those worlds are drawn, once more, and none is noted again. */
+export function drawTrips(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft | undefined, planets: readonly PlanetSpec[], civ: CivScene, zoom: number, t: number, over = 0): number {
   const live = civ.tripLive && civ.tripSys === sys.sysId
   let n = 0
   for (const trip of civ.trips) {
     const l = laneOf(trip)
     const from = l === null ? undefined : planets.find((p) => p.index === l.world)
-    if (l === null || from === undefined) {
+    if (l === null || from === undefined || (over !== 0 && !staysNear(l.kind, l.world, over))) {
       continue
     }
     const h = handover(keyOf(sys.sysId, l), trip.arrive - trip.depart, civ.tripPace, live, civ.tripYear, Number.NaN)
@@ -178,12 +183,14 @@ export function drawTrips(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft
     const u = inbound ? 1 - trip.u : trip.u
     if (trip.flash >= 0) {
       n += flashAt(fb, u, trip.flash)
-      at(u, c)
-      mark(trip, sys, c.x, c.y, civ.tripYear)
+      if (over === 0) {
+        at(u, c)
+        mark(trip, sys, c.x, c.y, civ.tripYear)
+      }
       continue
     }
     n += craftAt(fb, u, inbound !== trip.back, ends.endA, ends.endB)
-    if (!Number.isNaN(head.x) && path.len > 0) {
+    if (over === 0 && !Number.isNaN(head.x) && path.len > 0) {
       mark(trip, sys, head.x, head.y, civ.tripYear)
     }
   }

@@ -52,14 +52,14 @@ describe('pick at system zoom', () => {
     const cy = VIEW_H / 2
     const planet = spec.planets[0]
     const anchor = planetAnchorInto({ x: 0, y: 0 }, cx, cy, camera.zoom, planet, TIME)
-    const hit = pickTarget(view, camera, anchor.x, anchor.y, TIME, WORLD_SEED, 0)
+    const hit = pickTarget(view, camera, anchor.x, anchor.y, TIME, WORLD_SEED)
     expect(hit).toEqual({ kind: 'planet', starIndex: 0, starId: id, planetIndex: 0 })
   })
 
   test('the star is picked when the pointer is on the star centre', () => {
     const id = findStarWithPlanets()
     const camera = cameraAt(80)
-    const hit = pickTarget(oneStar(id, 1), camera, VIEW_W / 2, VIEW_H / 2, TIME, WORLD_SEED, 0)
+    const hit = pickTarget(oneStar(id, 1), camera, VIEW_W / 2, VIEW_H / 2, TIME, WORLD_SEED)
     expect(hit).toEqual({ kind: 'body', index: 0 })
   })
 })
@@ -71,16 +71,16 @@ describe('pick at normal zoom', () => {
     const camera = cameraAt(1)
     const planet = spec.planets[0]
     const anchor = planetAnchorInto({ x: 0, y: 0 }, VIEW_W / 2, VIEW_H / 2, 80, planet, TIME)
-    const hit = pickTarget(oneStar(id, 1), camera, anchor.x, anchor.y, TIME, WORLD_SEED, 0)
+    const hit = pickTarget(oneStar(id, 1), camera, anchor.x, anchor.y, TIME, WORLD_SEED)
     expect(hit === null || hit.kind === 'body').toBe(true)
-    expect(pickBody(oneStar(id, 1), camera, VIEW_W / 2, VIEW_H / 2, 0)).toBe(0)
+    expect(pickBody(oneStar(id, 1), camera, VIEW_W / 2, VIEW_H / 2, WORLD_SEED)).toBe(0)
   })
 
   test('the star reach is the clamped core plus 3 px even for a huge star at max zoom', () => {
     const camera = cameraAt(camera_max())
     const view = oneStar(1, 1000)
-    expect(pickBody(view, camera, VIEW_W / 2 + 12, VIEW_H / 2, 0)).toBe(-1)
-    expect(pickBody(view, camera, VIEW_W / 2 + 5, VIEW_H / 2, 0)).toBe(0)
+    expect(pickBody(view, camera, VIEW_W / 2 + 12, VIEW_H / 2, WORLD_SEED)).toBe(-1)
+    expect(pickBody(view, camera, VIEW_W / 2 + 5, VIEW_H / 2, WORLD_SEED)).toBe(0)
   })
 
   test('the seed used for pick matches the one used for drawing', () => {
@@ -154,19 +154,19 @@ describe('pick with a selected moon', () => {
 
   test('a click on the moon itself still picks the moon', () => {
     const g = findGeometry()
-    const hit = pickTarget(oneStar(g.id, 1), cameraAt(g.zoom), g.moonX, g.moonY, TIME, WORLD_SEED, 0)
+    const hit = pickTarget(oneStar(g.id, 1), cameraAt(g.zoom), g.moonX, g.moonY, TIME, WORLD_SEED)
     expect(hit).toEqual({ kind: 'moon', starIndex: 0, starId: g.id, planetIndex: g.k, moonIndex: 0 })
   })
 
   test('a click inside the parent disc, away from the moon core, picks the parent', () => {
     const g = findGeometry()
-    const hit = pickTarget(oneStar(g.id, 1), cameraAt(g.zoom), g.edgeX, g.edgeY, TIME, WORLD_SEED, 0)
+    const hit = pickTarget(oneStar(g.id, 1), cameraAt(g.zoom), g.edgeX, g.edgeY, TIME, WORLD_SEED)
     expect(hit).toEqual({ kind: 'planet', starIndex: 0, starId: g.id, planetIndex: g.k })
   })
 
   test('a click on the planet centre picks the planet while its moon is selected', () => {
     const g = findGeometry()
-    const hit = pickTarget(oneStar(g.id, 1), cameraAt(g.zoom), g.planetX, g.planetY, TIME, WORLD_SEED, 0)
+    const hit = pickTarget(oneStar(g.id, 1), cameraAt(g.zoom), g.planetX, g.planetY, TIME, WORLD_SEED)
     expect(hit).toEqual({ kind: 'planet', starIndex: 0, starId: g.id, planetIndex: g.k })
   })
 })

@@ -298,7 +298,7 @@ describe('the Saved list reads a lost planet as lost', () => {
     expect(artMark(art('desert', 300))).toBe(artMark(art('desert', 305)))
     expect(artMark(art('desert', 300))).not.toBe(artMark(art('desert', 700)))
     expect(artMark(art('desert', 300))).not.toBe(artMark(art('lava', 300)))
-    expect(artMark({ kind: 'star', look: { kind: 'star', tempK: 3200, radius: 9 } })).toBe('')
+    expect(artMark({ kind: 'star', look: { kind: 'star', radius: 9 } })).toBe('')
   })
 
   test('a planet whose star is gone keeps a row that can be unsaved', () => {

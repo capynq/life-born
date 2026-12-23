@@ -1,14 +1,16 @@
 import { BINARY } from '../config'
 import { Flag, Kind } from '../sim/bodies'
 import { drawnOrbitRadius, type SystemSpec } from '../systems'
-import { companionRadius, type PairDisplay } from '../systems/pairDisplay'
+import { companionRadius, livingIsB, type PairDisplay } from '../systems/pairDisplay'
 import { WD_BASE_PX } from './closeRemnant'
 import { Z0, lodGrow } from './closeup'
-import { pairPoints } from './pairs'
+import { pairPoints, type PairDiscs } from './pairs'
 import { pairRoles } from './selfKind'
 import { GIANT_CORE_CAP_PX, GIANT_TONE, STAR_CORE_CAP_PX, starCorePx, starTone } from './stars'
 import { CAGE_PX, CORE_MAX_SHARE, CORE_SHARE, DOT_CORE_SHARE, DOT_MIN_PX, DOT_PER_CORE, FULL_CORE_PX, PAIR_GAP_PX, ROOM_GAP_PX } from './swarmSize.constants'
 import { drawnPlanetPx } from './planetSize'
+import { SMALLEST_DISC_PX } from './star.constants'
+import { companionSizeAt, drawnRadius, giantGrownOf } from './starSize'
 
 /* What a swarmed star's plates are sized from: the body's radius in world units, its own disc at the system view (`base`: a star's, a giant's or a white dwarf's), its worlds (null on the map, where they are not looked up) and its companion. */
 export interface SwarmedStar {
@@ -23,12 +25,18 @@ export function holdsSwarm(kind: number): boolean {
   return kind === Kind.Star || kind === Kind.WhiteDwarf
 }
 
-/* A star's own disc at the system view: a white dwarf's (or a pair's dead primary), a giant's or a star's; the suns of a pair are drawn as stars, giant or not. */
-export function swarmBasePx(kind: number, flags: number, pair: PairDisplay | null): number {
+/* A star's own disc at the system view: a white dwarf's (or a pair's dead primary), a giant's (which grows out of its star's by its `life`) or a star's; the suns of a pair have a star's size, giant or not. */
+export function swarmBasePx(kind: number, flags: number, pair: PairDisplay | null, life = 1): number {
   if (kind === Kind.WhiteDwarf || (pair !== null && pairRoles(pair.stage).a === 'whiteDwarf')) {
     return WD_BASE_PX
   }
-  return pair === null && (flags & Flag.Giant) !== 0 ? GIANT_CORE_CAP_PX : STAR_CORE_CAP_PX
+  return pair === null && (flags & Flag.Giant) !== 0 ? mix(STAR_CORE_CAP_PX, GIANT_CORE_CAP_PX, giantGrownOf(life)) : STAR_CORE_CAP_PX
+}
+
+/* The suns of a pair inside a swarm: the greater at the size its plates are laid round, as its close-up starts from; `size` is the body's own at this zoom, `giant` whether its living one is a giant. */
+export function swarmedDiscs(pair: PairDisplay, zoom = Z0, size = Infinity, giant = false): PairDiscs {
+  const held = Math.max(1, Math.min(STAR_CORE_CAP_PX, size))
+  return { a: livingIsB(pair) ? SMALLEST_DISC_PX : held, b: giant && livingIsB(pair) ? held : Math.min(held, drawnRadius(companionSizeAt(pair, zoom))), giant }
 }
 
 /* The colour of the light inside the plates (0 to 1 along the star tones). */
@@ -57,8 +65,9 @@ function pairReachPx(pair: PairDisplay | null, core: number, zoom: number): numb
   if (pair === null || pair.regime !== 'close') {
     return 0
   }
-  const p = pairPoints(pair, 0, 0, zoom, 0)
-  return Math.max(Math.hypot(p.ax, p.ay) + core, Math.hypot(p.bx, p.by) + STAR_CORE_CAP_PX * lodGrow(zoom)) + PAIR_GAP_PX
+  const discs = swarmedDiscs(pair)
+  const p = pairPoints(pair, 0, 0, zoom, 0, discs)
+  return Math.max(Math.hypot(p.ax, p.ay) + core, Math.hypot(p.bx, p.by) + discs.b * lodGrow(zoom)) + PAIR_GAP_PX
 }
 
 function cagePx(star: SwarmedStar, zoom: number): number {

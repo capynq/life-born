@@ -1,11 +1,13 @@
-import { DEEP_MAX_PX, type CloseTarget } from './closeup'
+import { DEEP_MAX_PX, Z0, type CloseTarget } from './closeup'
 import { WD_BASE_PX, WD_RADIUS_PX } from './closeRemnant'
 import { holeShadowBasePx } from './holeSize'
 import type { PairDisplay } from '../systems/pairDisplay'
 import type { SelfFocus } from './closeSelfTypes'
+import { giantGrownOf, giantSizeAt, starBasePx } from './starSize'
 import { shellOuter } from './swarmSize'
 
 export const HOLE_SHADOW_PX = 24
+/* A star or a giant inside a swarm's plates; a bare one has its own size (starSize.ts). */
 export const STAR_BASE_PX = 5
 export const GIANT_BASE_PX = 10
 export const PROTOSTAR_RING = 5
@@ -15,17 +17,17 @@ export const NEUTRON_BASE_PX = 1
 export const NS_RADIUS_PX = 14
 export const REMNANT_DEEP = 2
 
-function swarmedTarget(dwarf: boolean, giant: boolean, pair: PairDisplay | null): CloseTarget {
-  const basePx = dwarf ? WD_BASE_PX : giant && pair === null ? GIANT_BASE_PX : STAR_BASE_PX
+function swarmedTarget(dwarf: boolean, giant: boolean, pair: PairDisplay | null, life = 1): CloseTarget {
+  const basePx = dwarf ? WD_BASE_PX : giant && pair === null ? STAR_BASE_PX + (GIANT_BASE_PX - STAR_BASE_PX) * giantGrownOf(life) : STAR_BASE_PX
   const ringOuter = shellOuter(basePx, pair)
   const target = { basePx, ringOuter, deepPx: DEEP_MAX_PX / ringOuter }
   return dwarf ? { ...target, fixedPx: WD_RADIUS_PX } : target
 }
 
 /* The close-up target of a body itself: how big it is on the map at Z0 and how big it ends up filling the view. A hole grows from its map size by its mass (holeSize) and ends at the shadow its close-up was tuned at, HOLE_SHADOW_PX; a protostar is framed so its disc fits, a swarmed star or white dwarf so its plates do, and the wheel goes on until the plates themselves are DEEP_MAX_PX. */
-export function selfTarget(focus: Pick<SelfFocus, 'kind' | 'giant' | 'protostar' | 'disc' | 'mass' | 'swarm'>, rogueBasePx = ROGUE_BASE_PX): CloseTarget {
+export function selfTarget(focus: Pick<SelfFocus, 'kind' | 'giant' | 'protostar' | 'disc' | 'mass' | 'swarm'> & Partial<Pick<SelfFocus, 'age' | 'life'>>, rogueBasePx = ROGUE_BASE_PX): CloseTarget {
   if (focus.swarm !== undefined) {
-    return swarmedTarget(focus.kind === 'whiteDwarf', focus.giant, focus.swarm.pair)
+    return swarmedTarget(focus.kind === 'whiteDwarf', focus.giant, focus.swarm.pair, focus.life)
   }
   switch (focus.kind) {
     case 'rogue':
@@ -38,8 +40,8 @@ export function selfTarget(focus: Pick<SelfFocus, 'kind' | 'giant' | 'protostar'
       return { basePx: NEUTRON_BASE_PX, ringOuter: 0, fixedPx: NS_RADIUS_PX, deepPx: REMNANT_DEEP * NS_RADIUS_PX }
     default:
       if (focus.giant) {
-        return { basePx: GIANT_BASE_PX, ringOuter: 0 }
+        return { basePx: giantSizeAt(focus.life ?? 1, focus.mass, Z0), ringOuter: 0 }
       }
-      return { basePx: STAR_BASE_PX, ringOuter: focus.disc === null ? 0 : PROTOSTAR_RING }
+      return { basePx: starBasePx(focus.mass, focus.age), ringOuter: focus.disc === null ? 0 : PROTOSTAR_RING }
   }
 }

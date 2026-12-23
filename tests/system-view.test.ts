@@ -1,9 +1,11 @@
+import { giantSizeAt } from '../src/render/starSize'
 import { describe, expect, test } from 'bun:test'
-import { Kind } from '../src/sim/bodies'
+import { Flag, Kind } from '../src/sim/bodies'
 import { R_IN, WORLD_PER_X, displayOffset, displayRadius, drawnOffsetInto, orbitOffset, systemReachWorld, SYSTEM_REACH_BOUND_WORLD, generateSystem, hostIsStar, planetPeriod, starSystemSeed, systemOfStar } from '../src/systems'
 import { planetAnchorInto, planetRadiusPx } from '../src/render/planets'
-import { clampedRadiusPx, markerReachPx, SYSTEM_DRAW_CAP } from '../src/render/scene'
-import { STAR_CORE_CAP_PX, GIANT_CORE_CAP_PX } from '../src/render/stars'
+import { markerReachPx, SYSTEM_DRAW_CAP } from '../src/render/scene'
+import { STAR_SIZE } from '../src/render/star.constants'
+import { starReachPx } from '../src/render/starDisc'
 import { Camera, MAX_PX_PER_WORLD_CSS } from '../src/render/camera'
 import { ART_SCALE } from '../src/config'
 
@@ -64,13 +66,13 @@ describe('star seeds and host helpers', () => {
 describe('ring and hover radius', () => {
   test('the drawn star core and the ring reach stay bounded at max zoom', () => {
     const maxZoom = new Camera().maxZoom
-    const hugeRadius = 1000 * maxZoom
-    const star = clampedRadiusPx(Kind.Star, 0, hugeRadius, 0)
-    expect(star).toBeLessThanOrEqual(STAR_CORE_CAP_PX)
-    expect(markerReachPx(star, 2, 4)).toBeLessThanOrEqual(STAR_CORE_CAP_PX + 2)
-    const giant = clampedRadiusPx(Kind.Star, 2, hugeRadius, 0)
-    expect(giant).toBeLessThanOrEqual(GIANT_CORE_CAP_PX * 1.1)
-    expect(markerReachPx(giant, 2, 4)).toBeLessThanOrEqual(GIANT_CORE_CAP_PX * 1.1 + 2)
+    const view = (flags: number) => ({ radius: [1000], mass: [1e6], flags: [flags], life: [1], id: [1] })
+    const star = starReachPx(view(0), 0, maxZoom, 1)
+    expect(star).toBeLessThanOrEqual(STAR_SIZE.most)
+    expect(markerReachPx(star, 2, 4)).toBeLessThanOrEqual(STAR_SIZE.most + 2)
+    const giant = starReachPx(view(Flag.Giant), 0, maxZoom, 1)
+    expect(giant).toBeLessThanOrEqual(giantSizeAt(1, 1e6, maxZoom))
+    expect(markerReachPx(giant, 2, 4)).toBeLessThanOrEqual(giantSizeAt(1, 1e6, maxZoom) + 2)
   })
 
   test('the system draw cap is 24 and the max zoom is 1200 css px per world', () => {

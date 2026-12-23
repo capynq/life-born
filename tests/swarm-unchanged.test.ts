@@ -52,13 +52,18 @@ function systemScene(civ: boolean, at: number): number {
 
 describe('no swarm, no ring: drawn as before', () => {
   test('the system view (a single, a giant and a pair host)', () => {
-    expect([systemScene(false, 3), systemScene(true, 3), systemScene(true, 7.5)]).toEqual([1513467260, 1513467260, 4144560946])
+    expect([systemScene(false, 3), systemScene(true, 3), systemScene(true, 7.5)]).toEqual([159765069, 159765069, 2204967039])
   })
 
   test('the star close-up disc', () => {
     const fb = new Framebuffer(160, 160)
-    new CloseStar().draw(fb, 80, 80, 60, starSurfaceLook({ id: 101, mass: 12, giant: false, omega: 0.2 }), 0.7)
-    expect(fnv(fb.pixels)).toBe(3613522599)
+    const star = new CloseStar()
+    const look = starSurfaceLook({ id: 101, mass: 12, giant: false, omega: 0.2 })
+    for (let k = 0; k < 600; k++) {
+      star.step(look)
+    }
+    star.draw(fb, 80, 80, 60, look, { phase: 0.7, time: 0 })
+    expect(fnv(fb.pixels)).toBe(3560904336)
   })
 
   test('the card portrait of a star and a giant', () => {
@@ -66,7 +71,7 @@ describe('no swarm, no ring: drawn as before', () => {
     renderStar(starLook(Kind.Star, 0, 12), px, 64)
     const a = fnv(px)
     renderStar(starLook(Kind.Star, Flag.Giant, 30), px, 64)
-    expect([a, fnv(px)]).toEqual([4186833161, 2534881851])
+    expect([a, fnv(px)]).toEqual([4093710308, 1100410898])
   })
 
   test('a home look with no ring keeps its paint key', () => {

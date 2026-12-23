@@ -42,7 +42,7 @@ describe('the portrait of a compact card', () => {
       dom: { root: { classList: { toggle: () => {} } }, closeRow: { hidden: false } },
       starPortrait: { canvas, show: () => drawn++, forget: () => forgotten++ },
     }) as unknown as InfoCard
-    const look: StarLook = { kind: 'white', tempK: 9000, radius: 3 }
+    const look: StarLook = { kind: 'white', radius: 3 }
     card.setStarPortrait(look, 1)
     expect([drawn, canvas.hidden]).toEqual([1, false])
     card.setSelfClose(true)

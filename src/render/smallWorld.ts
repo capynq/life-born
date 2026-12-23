@@ -8,13 +8,18 @@ import type { Look } from './planetGeometry'
 import { C } from './palette'
 import { emitDisc } from './raster'
 import { drawSmallRing, smallRingReach } from './smallRing'
-import { FLAT_LIGHT_FLAT, FLAT_LIGHT_Z, FLAT_LIT_FROM, FLAT_NIGHT, FULL_RING_PX, RING_FROM_PX, SMALL_RING_PX, LAVA_GLOW, LAVA_GLOW_PAD_PX, TINY_GLOBE_FROM_ZOOM, TINY_LIT_FROM, TINY_WORLD_PX } from './smallWorld.constants'
+import { FLAT_LIGHT_FLAT, FLAT_LIGHT_Z, FLAT_LIT_FROM, FLAT_NIGHT, FULL_RING_PX, MAP_GLOBE_MAX_PX, RING_FROM_PX, SMALL_RING_PX, LAVA_GLOW, LAVA_GLOW_PAD_PX, TINY_GLOBE_FROM_ZOOM, TINY_LIT_FROM, TINY_WORLD_PX } from './smallWorld.constants'
 import { WORLD_FROM_ALPHA } from './systemSpace.constants'
 import { drawShared } from './withAlpha'
 
 /* Whether a planet wears its own surface, or its class's two tones: in a system still fading in, and for the smallest worlds of a wide view, on the map and in a glide alike. */
 export function wearsGlobe(r: number, zoom: number, alpha: number): boolean {
   return alpha >= WORLD_FROM_ALPHA && (r >= TINY_WORLD_PX || zoom >= TINY_GLOBE_FROM_ZOOM)
+}
+
+/* Whether a world of the system view is drawn from its globe: past that size its close-up has it. */
+export function globeOnMap(r: number, zoom: number, alpha: number): boolean {
+  return r <= MAP_GLOBE_MAX_PX && wearsGlobe(r, zoom, alpha)
 }
 
 /* How far a world is drawn from its centre at radius `r`, its ring included. */

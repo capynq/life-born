@@ -48,9 +48,9 @@ describe('one level-of-detail rule around a body seen up close', () => {
     const camera = new Camera()
     const world = { ...scene.actors[0], sx: scene.self!.cx + 1, sy: scene.self!.cy }
     const close = { ...scene, actors: [world] }
-    const hit = pickWithClose(view, camera, world.sx, world.sy, 0, 1, 0, false, close)
+    const hit = pickWithClose(view, camera, world.sx, world.sy, 0, 1, false, close)
     expect(hit?.kind).toBe('planet')
-    const far = pickWithClose(view, camera, scene.self!.cx - world.r - 3, scene.self!.cy, 0, 1, 0, false, { ...close, self: { ...scene.self!, r: world.r * 4 } })
+    const far = pickWithClose(view, camera, scene.self!.cx - world.r - 3, scene.self!.cy, 0, 1, false, { ...close, self: { ...scene.self!, r: world.r * 4 } })
     expect(far?.kind).toBe('body')
   })
 })

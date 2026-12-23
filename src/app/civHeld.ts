@@ -1,9 +1,7 @@
 import { PATTERN } from '../systems/civ/patterns'
-import { Flag, Kind } from '../sim/bodies'
 import { over } from '../render/glass/ease'
 import { HELD, roomFor, type HeldStars } from '../render/glass/held'
 import { HELD_MARGIN_PX, REACH_PX, REACH_WORLD, REACH_ZOOM } from '../render/glass/glass.constants'
-import { giantCorePx, starCorePx } from '../render/stars'
 import { LIFE } from './civFx'
 import type { CivMapBuilder, CivSceneInput } from './civMap'
 
@@ -12,17 +10,6 @@ import type { CivMapBuilder, CivSceneInput } from './civMap'
 /* The ground's reach round a held star, in pixels: none from afar, and none inside a system. */
 export function reachAt(zoom: number, system: number): number {
   return Math.min(REACH_PX[1], Math.max(REACH_PX[0], REACH_WORLD * zoom)) * over(REACH_ZOOM, zoom) * (1 - system)
-}
-
-/* The radius a body's own disc is drawn with. */
-function discPx(input: CivSceneInput, index: number): number {
-  const { view, camera } = input
-  const kind = view.kind[index]
-  if (kind !== Kind.Star && kind !== Kind.Planet) {
-    return 1
-  }
-  const size = Math.max(1, view.radius[index] * camera.zoom)
-  return ((view.flags?.[index] ?? 0) & Flag.Giant) !== 0 ? giantCorePx(size, 1) : starCorePx(size)
 }
 
 export function fillHeld(m: CivMapBuilder, input: CivSceneInput): HeldStars {
@@ -35,7 +22,7 @@ export function fillHeld(m: CivMapBuilder, input: CivSceneInput): HeldStars {
     s.x[n] = x
     s.y[n] = y
     s.plate[n] = plate
-    s.core[n] = plate > 0 ? plate : discPx(input, index)
+    s.core[n] = plate > 0 ? plate : (input.discAt?.(index) ?? 1)
     s.grown[n] = grown
     s.civ[n] = civ
     s.id[n] = input.view.id?.[index] ?? index

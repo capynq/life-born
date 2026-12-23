@@ -37,7 +37,7 @@ export interface SavedRowsDeps {
   releaseKey: (key: number) => void
 }
 
-const PLACEHOLDER: StarLook = { kind: 'star', tempK: 3200, radius: 9 }
+const PLACEHOLDER: StarLook = { kind: 'star', radius: 9 }
 const OUT_OF_VIEW = 'out of view'
 
 function starArt(seed: number, frame: FrameData, at: number): RowArt {

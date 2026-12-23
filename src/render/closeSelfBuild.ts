@@ -1,6 +1,6 @@
-import { CLOSE_FADE_TO, bodyRadiusPx, closeAlpha, closeFrameFor, closeFrameZoom, shiftFrame, type CloseFrame } from './closeup'
+import { CLOSE_FADE_TO, Z0, bodyRadiusPx, closeAlpha, closeFrameFor, closeFrameZoom, shiftFrame, type CloseFrame } from './closeup'
 import { SUN_RADIUS_PX, SUN_SKY_GAP_PX } from './closeSceneDraw'
-import { selfTarget, STAR_BASE_PX } from './closeSelfSize'
+import { selfTarget } from './closeSelfSize'
 import { rogueActor } from './closeRogue'
 import type { CloseRigs } from './closeRigs'
 import type { CloseActor, CloseInput, CloseRing, CloseScene, CloseSun } from './closeTypes'
@@ -9,7 +9,7 @@ import { DETAIL_CAP } from './lod'
 import type { SelfFocus, SelfScene, SelfTwin } from './closeSelfTypes'
 import type { SelfRigs } from './closeSelfRigs'
 import { pairPoints } from './pairs'
-import { swarmRadiusPx } from './swarmSize'
+import { swarmedDiscs, swarmRadiusPx } from './swarmSize'
 
 const SUN_COMPANION_SALT = 0x3b9a
 
@@ -35,8 +35,9 @@ function twinOf(focus: SelfFocus, frame: CloseFrame, input: SelfBuildInput): Sel
   if (pair === null || pair.regime !== 'close') {
     return undefined
   }
-  const at = pairPoints(pair, frame.viewCx, frame.viewCy, input.zoom, input.time, { ax: 0, ay: 0, bx: 0, by: 0 })
-  return { ...at, r: bodyRadiusPx(STAR_BASE_PX, input.zoom), mass: pair.mB, accreting: pair.stage === 'accreting' }
+  const discs = swarmedDiscs(pair, Z0, Infinity, focus.giant)
+  const at = pairPoints(pair, frame.viewCx, frame.viewCy, input.zoom, input.time, discs)
+  return { ...at, r: bodyRadiusPx(discs.b, input.zoom), mass: pair.mB, accreting: pair.stage === 'accreting' }
 }
 
 /* Any other companion is a sun toward the edge of the view, clear of the body and of its plates (`r` holds both). */
@@ -47,7 +48,7 @@ function companionSun(focus: SelfFocus, cx: number, cy: number, r: number, input
   }
   const edge = Math.min(input.viewW, input.viewH) / 2
   const reach = r + Math.max(SUN_SKY_GAP_PX, (edge - r) / 2)
-  return [{ x: cx + Math.cos(c.angle) * reach, y: cy + Math.sin(c.angle) * reach, mass: c.mass, dwarf: c.dwarf, id: input.starId ^ SUN_COMPANION_SALT, time: input.time, radius: SUN_RADIUS_PX }]
+  return [{ x: cx + Math.cos(c.angle) * reach, y: cy + Math.sin(c.angle) * reach, mass: c.mass, dwarf: c.dwarf, id: input.starId ^ SUN_COMPANION_SALT, radius: SUN_RADIUS_PX }]
 }
 
 export function buildSelfScene(input: SelfBuildInput): CloseScene {

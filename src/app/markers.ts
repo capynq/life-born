@@ -4,7 +4,8 @@ import { pickWithClose, type PickHit, type PickView } from '../render/pick'
 import { moonPathsPx } from '../render/moonLayout'
 import { MOON_DOT_PX, moonAnchorInto, moonDrawPx, planetAnchorInto, planetRadiusPx, type Point } from '../render/planets'
 import { drawnPlanetPx } from '../render/planetSize'
-import { clampedRadiusPx, type BodyMarker } from '../render/scene'
+import type { BodyMarker } from '../render/scene'
+import { bodyDiscPx } from '../render/starDisc'
 import type { BodyView } from '../render/view'
 import type { PlanetSpec } from '../systems'
 import type { FrameData } from '../worker/protocol'
@@ -28,6 +29,8 @@ export class Markers {
   readonly anchor: Point = { x: 0, y: 0 }
   /* The plates the last frame drew round swarmed stars (SceneRenderer.plates), so a click on them picks their star. */
   plates: PickView['plates']
+  /* The bodies the last frame did not draw (SceneRenderer.hidden). */
+  hidden: PickView['hidden']
   private readonly moonOrbits: number[] = []
   private readonly d: MarkersDeps
 
@@ -35,7 +38,7 @@ export class Markers {
     this.d = deps
   }
 
-  readonly hitAt = (view: BodyView, frame: FrameData, ax: number, ay: number, at: number, time: number, touch = false): PickHit | null =>
+  readonly hitAt = (view: BodyView, frame: FrameData, ax: number, ay: number, time: number, touch = false): PickHit | null =>
     pickWithClose(
       {
         count: frame.count,
@@ -45,11 +48,20 @@ export class Markers {
         y: view.y,
         radius: frame.radius,
         flags: frame.flags,
+        mass: frame.mass,
+        age: frame.age,
+        life: frame.life,
+        pairStage: frame.pairStage,
+        pairMassA: frame.pairMassA,
+        pairMassB: frame.pairMassB,
+        pairSep: frame.pairSep,
         sysId: frame.sysId,
         sysMask: frame.sysMask,
         sysCut: frame.sysCut,
         sysForming: frame.sysForming,
         selectGas: this.d.selectGas(),
+        rogueIdx: frame.rogueIdx,
+        hidden: this.hidden,
         plates: this.plates,
       },
       this.d.camera,
@@ -57,7 +69,6 @@ export class Markers {
       ay,
       time,
       this.d.seed,
-      at / 1000,
       touch,
       this.d.shownClose(),
       this.d.comets?.() ?? null,
@@ -65,7 +76,7 @@ export class Markers {
 
   readonly pickDrawn = (ax: number, ay: number, touch: boolean): PickHit | null => {
     const drawn = this.d.intake.drawn
-    return drawn === null ? null : pickWithClose({ ...drawn.pick, plates: this.plates }, this.d.camera, ax, ay, drawn.systemTime, this.d.seed, drawn.at / 1000, touch, this.d.shownClose(), this.d.comets?.() ?? null)
+    return drawn === null ? null : pickWithClose({ ...drawn.pick, hidden: this.hidden, plates: this.plates }, this.d.camera, ax, ay, drawn.systemTime, this.d.seed, touch, this.d.shownClose(), this.d.comets?.() ?? null)
   }
 
   readonly planetMarker = (
@@ -107,14 +118,12 @@ export class Markers {
     }
   }
 
-  readonly bodyMarker = (view: BodyView, index: number, realTime: number): BodyMarker => {
-    const size = Math.max(1, view.radius[index] * this.d.camera.zoom)
-    const flags = view.flags ? view.flags[index] : 0
+  readonly bodyMarker = (view: BodyView, index: number): BodyMarker => {
     return {
       x: view.x[index],
       y: view.y[index],
       r: view.radius[index],
-      px: clampedRadiusPx(view.kind[index], flags, size, realTime, this.d.camera.zoom),
+      px: bodyDiscPx(view, index, this.d.camera.zoom, this.d.seed),
     }
   }
 }

@@ -1,34 +1,26 @@
 import type { Framebuffer } from './framebuffer'
 
-const BLUR_RADIUS = 2
+const NORM = 1 / 5
 export const BLOOM_PEAK = 170
 const BLOOM_GAIN = 1.1
 
+/* The mean of each cell and its two neighbours on either side along one axis, the edge cells standing for what lies past them. */
 export function blurPass(src: Float32Array, dst: Float32Array, w: number, h: number, horizontal: boolean): void {
-  const norm = 1 / (2 * BLUR_RADIUS + 1)
+  const step = (horizontal ? 1 : w) * 3
+  const n = horizontal ? w : h
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const o = (y * w + x) * 3
-      let r = 0
-      let g = 0
-      let b = 0
-      for (let k = -BLUR_RADIUS; k <= BLUR_RADIUS; k++) {
-        const sx = horizontal ? clampIndex(x + k, w) : x
-        const sy = horizontal ? y : clampIndex(y + k, h)
-        const s = (sy * w + sx) * 3
-        r += src[s]
-        g += src[s + 1]
-        b += src[s + 2]
-      }
-      dst[o] = r * norm
-      dst[o + 1] = g * norm
-      dst[o + 2] = b * norm
+      const at = horizontal ? x : y
+      const a = o - Math.min(2, at) * step
+      const b = o - Math.min(1, at) * step
+      const c = o + Math.min(1, n - 1 - at) * step
+      const d = o + Math.min(2, n - 1 - at) * step
+      dst[o] = (src[a] + src[b] + src[o] + src[c] + src[d]) * NORM
+      dst[o + 1] = (src[a + 1] + src[b + 1] + src[o + 1] + src[c + 1] + src[d + 1]) * NORM
+      dst[o + 2] = (src[a + 2] + src[b + 2] + src[o + 2] + src[c + 2] + src[d + 2]) * NORM
     }
   }
-}
-
-function clampIndex(i: number, n: number): number {
-  return i < 0 ? 0 : i >= n ? n - 1 : i
 }
 
 export class Bloom {

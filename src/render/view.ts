@@ -27,4 +27,5 @@ export interface BodyView {
   holeJet?: ArrayLike<number>
   holeState?: ArrayLike<number>
   progenitor?: ArrayLike<number>
+  rogueIdx?: ArrayLike<number>
 }

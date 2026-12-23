@@ -1,6 +1,7 @@
 import { bodyRadiusPx } from './closeup'
 import { CloseRigs } from './closeRigs'
-import { lookFor, planetRadiusPx } from './planets'
+import { lookFor } from './planets'
+import { rogueBasePx } from './smallBodies'
 import type { CloseActor } from './closeTypes'
 import type { SelfRogue } from './closeSelfTypes'
 import type { PlanetClass } from '../systems/types'
@@ -39,7 +40,7 @@ export function rogueActor(globes: CloseRigs, input: RogueActorInput): CloseActo
     layer: LAYER_ROGUE,
     sx: input.cx,
     sy: input.cy,
-    r: bodyRadiusPx(planetRadiusPx(rogue.spec.radiusEarth), input.zoom),
+    r: bodyRadiusPx(rogueBasePx(rogue.spec), input.zoom),
     planetIndex: rogue.index,
     moonIndex: null,
     rig: globes.acquire(`rogue${input.starId}`, true, () => ({ planet: rogue.spec, cls, starSeed: rogue.starSeed, seedIndex: rogue.index, tempK: ROGUE_TEMP_K }), light, input.time),

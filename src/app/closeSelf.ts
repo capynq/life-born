@@ -1,7 +1,7 @@
 import { Flag } from '../sim/bodies'
 import type { Camera } from '../render/camera'
 import type { CloseBody, CloseTarget } from '../render/closeup'
-import { planetRadiusPx } from '../render/planets'
+import { rogueBasePx } from '../render/smallBodies'
 import { selfTarget } from '../render/closeSelfSize'
 import type { SelfFocus } from '../render/closeSelfTypes'
 import { pairRoles, selfKindOf } from '../render/selfKind'
@@ -64,17 +64,20 @@ export class SelfClose {
       return null
     }
     const forming = kind === 'star' ? hostForming(frame, index) : 0
-    const swarm = this.swarmed(frame, index) ? { pair: pairAt(this.d.seed, frame, index, frame.id[index]) } : undefined
+    const pair = kind === 'star' ? pairAt(this.d.seed, frame, index, frame.id[index]) : null
+    const swarm = this.swarmed(frame, index) ? { pair } : undefined
     const focus = {
-      kind: swarm !== undefined && swarm.pair !== null && pairRoles(swarm.pair.stage).a === 'whiteDwarf' ? ('whiteDwarf' as const) : kind,
+      kind: pair !== null && pairRoles(pair.stage).a === 'whiteDwarf' ? ('whiteDwarf' as const) : kind,
       giant: (frame.flags[index] & Flag.Giant) !== 0 && kind === 'star',
-      mass: frame.mass[index],
+      mass: pair === null ? frame.mass[index] : pair.mA,
+      age: frame.age[index],
+      life: frame.life[index],
       ...(swarm === undefined ? {} : { swarm }),
       protostar: false,
       disc: forming === 0 ? null : discPhaseOf(this.d.lookup.hostAt(frame, index), forming),
     }
     const rogue = kind === 'rogue' ? this.d.lookup.hostAt(frame, index).planets[frame.rogueIdx[index]] : undefined
-    return selfTarget(focus, rogue === undefined ? undefined : planetRadiusPx(rogue.radiusEarth))
+    return selfTarget(focus, rogue === undefined ? undefined : rogueBasePx(rogue))
   }
 
   subject(): SelfSubject | null {

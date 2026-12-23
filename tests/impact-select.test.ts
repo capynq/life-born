@@ -116,27 +116,27 @@ describe('picking a comet head', () => {
 
   test('a click on the head picks the comet with its row key and target slot', () => {
     const head = item(0.9, 0.7)
-    const hit = pickTarget(view(), camera, starX + head.dx * 80, starY + head.dy * 80, TIME, SEED, 0, false, set(head))
+    const hit = pickTarget(view(), camera, starX + head.dx * 80, starY + head.dy * 80, TIME, SEED, false, set(head))
     expect(hit).toMatchObject({ kind: 'comet', key: KEY, planetIndex: planet.index, starId: id })
   })
 
   test('no comet is picked where the pointer is not on a head, and landed ones are not picked', () => {
     const head = item(0.9, 0.7)
-    expect(pickTarget(view(), camera, starX + head.dx * 80 + 40, starY + head.dy * 80 + 40, TIME, SEED, 0, false, set(head))?.kind).not.toBe('comet')
+    expect(pickTarget(view(), camera, starX + head.dx * 80 + 40, starY + head.dy * 80 + 40, TIME, SEED, false, set(head))?.kind).not.toBe('comet')
     const landed = item(0.9, 0.7, true)
-    expect(pickTarget(view(), camera, starX + landed.dx * 80, starY + landed.dy * 80, TIME, SEED, 0, false, set(landed))?.kind).not.toBe('comet')
+    expect(pickTarget(view(), camera, starX + landed.dx * 80, starY + landed.dy * 80, TIME, SEED, false, set(landed))?.kind).not.toBe('comet')
   })
 
   test('a planet under the pointer is preferred when the head is over it too: the planet is the steadier target', () => {
     const anchor = { x: 0, y: 0 }
     planetAnchorInto(anchor, starX, starY, 80, planet, TIME)
     const head = item((anchor.x - starX) / 80, (anchor.y - starY) / 80)
-    const hit = pickTarget(view(), camera, anchor.x, anchor.y, TIME, SEED, 0, false, set(head))
+    const hit = pickTarget(view(), camera, anchor.x, anchor.y, TIME, SEED, false, set(head))
     expect(hit?.kind).toBe('planet')
   })
 
   test('without a watched set nothing changes', () => {
-    expect(pickTarget(view(), camera, starX + 70, starY + 56, TIME, SEED, 0, false, null)?.kind).not.toBe('comet')
+    expect(pickTarget(view(), camera, starX + 70, starY + 56, TIME, SEED, false, null)?.kind).not.toBe('comet')
   })
 })
 

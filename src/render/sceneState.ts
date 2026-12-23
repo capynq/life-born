@@ -72,6 +72,10 @@ export interface ActiveSystem {
   mass: number
   pair: PairDisplay | null
   forming?: FormingRings | null
+  /* The worlds that pass in front of the star now, a bit per slot (frontWorlds.ts). */
+  over?: number
+  /* Their pictures, by slot, asked for in the system's turn. */
+  overRigs?: Map<number, CloseBodyRig | null>
 }
 
 export interface SystemRoster {

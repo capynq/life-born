@@ -1,6 +1,7 @@
 import { ART_SCALE } from '../config'
 import { Bloom } from '../render/bloom'
 import { drawPairSuns } from '../render/pairs'
+import { swarmedDiscs } from '../render/swarmSize'
 import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
 import { drawSystem, drawSystemBack, drawSystemFront } from '../render/planets'
@@ -39,7 +40,6 @@ const PAIR_ID_START = 100
 const PAIR_MASS_A = 18
 const PAIR_MASS_B = 12
 const PAIR_FIT = 0.42
-const PAIR_RADIUS_PX = 2
 const REGIMES: readonly Regime[] = ['close', 'mid', 'wide']
 
 function pairRegimeParam(search: string): Regime | null {
@@ -158,7 +158,7 @@ export function runSystemsLab(): void {
   const drawPairCell = (cell: Cell, pair: PairDisplay, t: number): void => {
     const light = lightOfLum(pair.lum)
     drawSystemBack(fb, cell.cx, cell.cy, cell.ppw, cell.spec, light, t, 0, 1, pair)
-    drawPairSuns(fb, cell.cx, cell.cy, cell.ppw, pair, PAIR_RADIUS_PX, t, cell.starId ?? PAIR_ID_START, t, 1)
+    drawPairSuns(fb, cell.cx, cell.cy, cell.ppw, pair, swarmedDiscs(pair, cell.ppw), undefined, t, cell.starId ?? PAIR_ID_START, t, 1)
     drawSystemFront(fb, cell.cx, cell.cy, cell.ppw, cell.spec, light, t, 1, {
       emissive: true,
       names: tags.names,

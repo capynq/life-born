@@ -31,6 +31,8 @@ import type { SimClient } from '../worker/client'
 import { clockOf } from './frameIntake'
 import type { FrameData } from '../worker/protocol'
 import type { Naming } from './naming'
+import { bodyDiscPx } from '../render/starDisc'
+import type { BodyView } from '../render/view'
 import type { LifeBook, LifeFall, LifeTally } from './lifeBook'
 import type { LifeRow } from '../features/life/frame'
 import { lifeCardLines, lifeStory, type LifeCardLines, type LifeLoss } from '../ui/describeLife'
@@ -192,6 +194,9 @@ export class WorldLookup {
     strip.history = systemHistory({ worldSeed: this.d.seed, sysId, planets: host.planets, lost, impacts: { time: frame.time, bornAt: hostBornAt(frame, index), hit: hostHit(frame, index) } })
     return strip
   }
+
+  /* How large a body of the view is drawn. */
+  readonly discPx = (view: BodyView, index: number, zoom: number): number => bodyDiscPx(view, index, zoom, this.d.seed)
 
   readonly focusWorld = (b: CloseBody, view: Positions, systemTime: number, out: Point): boolean => {
     if (view.id === undefined) {

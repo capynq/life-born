@@ -46,7 +46,6 @@ export interface CloseSun {
   mass: number
   dwarf: boolean
   id: number
-  time: number
   radius: number
   alpha?: number
   /* The plates round a swarmed host, and whether its companion stands inside them too (a close pair). */

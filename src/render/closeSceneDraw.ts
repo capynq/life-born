@@ -16,6 +16,7 @@ import { companionStrength, pairPhase, type PairDisplay } from '../systems/pairD
 import { AU_PER_X } from '../systems/constants'
 import { GAME_MASS_PER_SUN } from '../systems/star'
 import { drawStar, drawWhiteDwarf, starTone } from './stars'
+import { frameTime } from './starTime'
 import { habitabilityLight } from '../systems/habitability'
 import { planetSeed } from '../surface'
 import { NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
@@ -139,7 +140,7 @@ function skySuns(input: CloseInput, cx: number, cy: number, focusR: number, ligh
     if (input.sunKind === undefined) {
       return []
     }
-    return [{ x: hx, y: hy, mass: input.mass, dwarf, id: input.starId, time: input.time, radius: sunRadiusPx(input.mass, aAU) }]
+    return [{ x: hx, y: hy, mass: input.mass, dwarf, id: input.starId, radius: sunRadiusPx(input.mass, aAU) }]
   }
   const phase = pairPhase(pair, input.time)
   const ux = Math.cos(phase)
@@ -148,16 +149,16 @@ function skySuns(input: CloseInput, cx: number, cy: number, focusR: number, ligh
   if (pair.regime !== 'close') {
     const companionAU = Math.max(SUN_NEAR_AU, pair.a0 * AU_PER_X)
     return [
-      { x: hx, y: hy, mass: pair.mA, dwarf: dwarfA, id: input.starId, time: input.time, radius: sunRadiusPx(pair.mA, aAU) },
-      { x: cx + ux * reach, y: cy + uy * reach, mass: pair.mB, dwarf: false, id: input.starId ^ SUN_COMPANION_SALT, time: input.time, radius: sunRadiusPx(pair.mB, companionAU) },
+      { x: hx, y: hy, mass: pair.mA, dwarf: dwarfA, id: input.starId, radius: sunRadiusPx(pair.mA, aAU) },
+      { x: cx + ux * reach, y: cy + uy * reach, mass: pair.mB, dwarf: false, id: input.starId ^ SUN_COMPANION_SALT, radius: sunRadiusPx(pair.mB, companionAU) },
     ]
   }
   const total = pair.mA + pair.mB
   const shareA = total > 0 ? pair.mB / total : 0.5
   const shareB = total > 0 ? pair.mA / total : 0.5
   return [
-    { x: hx + ux * SUN_PAIR_SPACING_PX * shareA, y: hy + uy * SUN_PAIR_SPACING_PX * shareA, mass: pair.mA, dwarf: dwarfA, id: input.starId, time: input.time, radius: sunRadiusPx(pair.mA, aAU) },
-    { x: hx - ux * SUN_PAIR_SPACING_PX * shareB, y: hy - uy * SUN_PAIR_SPACING_PX * shareB, mass: pair.mB, dwarf: false, id: input.starId ^ SUN_COMPANION_SALT, time: input.time, radius: sunRadiusPx(pair.mB, aAU) },
+    { x: hx + ux * SUN_PAIR_SPACING_PX * shareA, y: hy + uy * SUN_PAIR_SPACING_PX * shareA, mass: pair.mA, dwarf: dwarfA, id: input.starId, radius: sunRadiusPx(pair.mA, aAU) },
+    { x: hx - ux * SUN_PAIR_SPACING_PX * shareB, y: hy - uy * SUN_PAIR_SPACING_PX * shareB, mass: pair.mB, dwarf: false, id: input.starId ^ SUN_COMPANION_SALT, radius: sunRadiusPx(pair.mB, aAU) },
   ]
 }
 
@@ -177,7 +178,7 @@ function drawCloseSun(fb: Framebuffer, sun: CloseSun, glow = 1): void {
     return
   }
   if (alpha > 0) {
-    drawStar(fb, sun.x, sun.y, sun.radius, sun.mass, sun.time, sun.id, alpha, sun.mass, 1, alpha, 0, glow)
+    drawStar(fb, sun.x, sun.y, sun.radius, sun.mass, frameTime(), sun.id, alpha, sun.mass, 1, alpha, 0, glow)
   }
 }
 

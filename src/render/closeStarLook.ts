@@ -1,17 +1,17 @@
 import { DAY_S, breakupOmega, starTempK } from '../systems/spin'
 import { Kind } from '../sim/bodies'
+import { BLUE_FROM_K, DWARF_LOOKS } from './star.constants'
+import { COVER_FIRST, COVER_RATIO, COVER_STEPS, ORANGE_FROM_K, SUN_FROM_K, WHITE_FROM_K, YOUNG_K, type StarKind } from './closeStar.constants'
+import { gatheredOf } from './starSize'
 
-/* How a star's close-up looks, from what the sim knows. Temperature is the map dot's (mass on the m/12 scale, owner 2026-11-22). Spots follow the Rossby number Ro = P / tau_c: none above the Kraft break (about 6,250 K), about 0.3% of the disc for a Sun, up to 20% for a fast red dwarf. Cell size follows the pressure scale height over the radius: about 2% of the radius for a dwarf, a quarter of it for a giant. */
+/* How a star looks close up, from what the sim knows. Its heat is the map's (mass on the m/12 scale, owner 2026-11-22) and picks its kind. Spots follow the Rossby number Ro = P / tau_c: none above the Kraft break (about 6,250 K), about 0.3% of the disc for a Sun, up to 20% for a fast red dwarf. */
 
 export interface StarSurfaceLook {
-  tempK: number
-  spotCover: number
-  cellFrac: number
-  cellContrast: number
-  limbU: number
+  kind: StarKind
+  /* How spotted, 0 to COVER_STEPS. */
+  spots: number
   oblate: number
   seed: number
-  level?: number
 }
 
 export interface StarLookInput {
@@ -19,7 +19,7 @@ export interface StarLookInput {
   mass: number
   giant: boolean
   omega: number
-  protostar?: boolean
+  age?: number
 }
 
 const KRAFT_K = 6250
@@ -28,9 +28,6 @@ const TAU_C_SUN_DAYS = 12
 const RO_SUN = 25 / TAU_C_SUN_DAYS
 const SPOT_SUN = 0.003
 const SPOT_MAX = 0.2
-export const GIANT_TEMP_K = 3500
-const DWARF_CELL = 0.02
-const GIANT_CELL = 0.25
 
 export const DISPLAY_DAY_S = 2
 export const DISPLAY_FLOOR_S = 2
@@ -44,28 +41,36 @@ export function spotCoverOf(tempK: number, periodDays: number): number {
   return Math.min(SPOT_MAX, SPOT_SUN * Math.pow(RO_SUN / ro, 2))
 }
 
+/* Steps, so that a star whose spin slows does not have its surface made again each second. */
+export function coverStep(cover: number): number {
+  return cover < COVER_FIRST ? 0 : Math.min(COVER_STEPS, 1 + Math.floor(Math.log(cover / COVER_FIRST) / Math.log(COVER_RATIO)))
+}
+
 /* One speed-up for every star: a day becomes DISPLAY_DAY_S seconds, never less than DISPLAY_FLOOR_S per turn, so a fast rotator does not strobe. */
 export function displayPeriodS(trueSeconds: number): number {
   return Math.max(DISPLAY_FLOOR_S, (trueSeconds / DAY_S) * DISPLAY_DAY_S)
 }
 
-export function limbDarkeningOf(tempK: number, giant: boolean): number {
-  const hot = Math.min(1, Math.max(0, (tempK - 3500) / 4500))
-  return giant ? 0.9 : 0.85 - 0.55 * hot
+export function starKindOf(tempK: number): StarKind {
+  return tempK >= BLUE_FROM_K ? 'blue' : tempK >= WHITE_FROM_K ? 'white' : tempK >= SUN_FROM_K ? 'sun' : tempK >= ORANGE_FROM_K ? 'orange' : 'red'
 }
 
 export function starSurfaceLook(input: StarLookInput): StarSurfaceLook {
-  const { mass, giant, omega } = input
-  const tempK = giant ? GIANT_TEMP_K : starTempK(mass)
-  const period = omega === 0 ? Infinity : (2 * Math.PI) / Math.abs(omega)
-  const ratio = giant ? 0 : Math.min(1, Math.abs(omega) / breakupOmega(Kind.Star, mass))
-  return {
-    tempK,
-    spotCover: giant ? 0 : spotCoverOf(tempK, period / DAY_S),
-    cellFrac: giant ? GIANT_CELL : DWARF_CELL,
-    cellContrast: giant ? 0.55 : 0.4,
-    limbU: limbDarkeningOf(tempK, giant),
-    oblate: 0.5 * ratio * ratio,
-    seed: input.id,
+  const { id, mass, giant, omega } = input
+  if (giant) {
+    return { kind: 'giant', spots: 0, oblate: 0, seed: id }
   }
+  const own = starTempK(mass)
+  const gathered = gatheredOf(input.age ?? Infinity)
+  const young = Math.min(own, YOUNG_K)
+  const period = omega === 0 ? Infinity : (2 * Math.PI) / Math.abs(omega)
+  const ratio = Math.min(1, Math.abs(omega) / breakupOmega(Kind.Star, mass))
+  return { kind: starKindOf(young + (own - young) * gathered), spots: gathered < 1 ? 0 : coverStep(spotCoverOf(own, period / DAY_S)), oblate: 0.5 * ratio * ratio, seed: id }
+}
+
+const DWARF_KINDS = ['dwarf0', 'dwarf1', 'dwarf2', 'dwarf3'] as const
+
+/* A dead star: no spots, wide faint mottling turning with the spin, in the colour of its heat. */
+export function dwarfSurfaceLook(id: number, tempK: number): StarSurfaceLook {
+  return { kind: DWARF_KINDS[DWARF_LOOKS.findIndex((look) => tempK >= look.from)], spots: 0, oblate: 0, seed: id }
 }

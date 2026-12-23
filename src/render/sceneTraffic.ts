@@ -17,7 +17,7 @@ import { RING_MARK_PAD_PX } from './homeRingMark.constants'
 import { BUILDER_DEPTH, BUILDER_GAP_PX, BUILDER_SPREAD, CONVOY_SHARE, CRAFT_MIN_ALPHA, HOP_BEND, LEG_MIN_PX, LEG_REACH, LEG_TAIL_PX, MIN_SPEED_PX, MOON_BEND, SHUTTLE_MIN_PX } from './sceneTraffic.constants'
 import { lanePhase, phaseDrawn } from './trafficPhase'
 import { flowDrawn, handover, handoverDrawn, laneKey, type Handover } from './trafficHandover'
-import { clearTripMarks, drawTrips } from './sceneTrips'
+import { clearTripMarks, drawTrips, staysNear } from './sceneTrips'
 import { addWorld, arc, clearWorlds, craftAt, path, put } from './trafficPath'
 import { LANE, lanesOf, type Lane } from './trafficLanes'
 import type { CivScene } from './territoryScene'
@@ -49,13 +49,16 @@ function flowKey(sysId: number, l: Lane): number {
   return laneKey(sysId, l.kind, l.from.index, l.kind === LANE.moon ? l.moon : -1)
 }
 
-function drawLanes(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft, planets: PlanetSpec[], civ: CivScene, zoom: number, t: number): number {
+function drawLanes(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft, planets: PlanetSpec[], civ: CivScene, zoom: number, t: number, over = 0): number {
   const shellSlot = homeSlotOf(civ.homeRings.get(sys.id), craft.builderHue)
   const shellX = shellOrbitX(sys.full, sys.light, shellSlot)
   const lanes = lanesOf(craft, planets, sys.mass / GAME_MASS_PER_SUN, shellX)
   let n = 0
   for (let li = 0; li < lanes.length; li++) {
     const l = lanes[li]
+    if (over !== 0 && !staysNear(l.kind, l.from.index, over)) {
+      continue
+    }
     planetAnchorInto(a, sys.sx, sys.sy, zoom, l.from, t)
     const fromPx = drawnPlanetPx(sys.full, l.from, zoom)
     const key = l.kind * 64 + l.from.index * 8 + Math.max(0, l.moon) + (l.to?.index ?? 0) * 512
@@ -151,6 +154,39 @@ function drawLeg(fb: Framebuffer, sys: ActiveSystem, leg: CraftLeg, planets: Pla
   return n
 }
 
+/* The craft that keep to the worlds drawn over their star (frontWorlds.ts), once more on top of them: moon hops and the ring's shuttles. */
+export function drawTrafficOver(fb: Framebuffer, roster: SystemRoster, camera: Camera, state: SceneState, alpha: number): void {
+  const { civ, systemTime: t = 0 } = state
+  if (civ === undefined || alpha <= 0) {
+    return
+  }
+  for (let k = 0; k < roster.count; k++) {
+    const sys = roster.slots[k]
+    const craft = civ.craft.get(sys.id)
+    const trips = sys.sysId === civ.tripSys && civ.trips.length > 0
+    if (!sys.over || (craft === undefined && !trips) || alpha * focusDimFor(sys.id, state.focusStarId) < CRAFT_MIN_ALPHA) {
+      continue
+    }
+    const planets = placePlanets(state, sys, camera.zoom, t)
+    if (craft !== undefined) {
+      drawLanes(fb, sys, craft, planets, civ, camera.zoom, t, sys.over)
+    }
+    if (trips) {
+      drawTrips(fb, sys, craft, planets, civ, camera.zoom, t, sys.over)
+    }
+  }
+}
+
+function placePlanets(state: SceneState, sys: ActiveSystem, zoom: number, t: number): PlanetSpec[] {
+  const planets = presentPlanets(state, sys)
+  clearWorlds()
+  for (const p of planets) {
+    planetAnchorInto(a, sys.sx, sys.sy, zoom, p, t)
+    addWorld(a.x, a.y, drawnPlanetPx(sys.full, p, zoom))
+  }
+  return planets
+}
+
 /* Every in-system craft of the roster's systems; after the planets and the home rings, so craft fly in front of the worlds. */
 export function drawSystemTraffic(fb: Framebuffer, roster: SystemRoster, camera: Camera, state: SceneState, alpha: number): number {
   const civ = state.civ
@@ -173,12 +209,7 @@ export function drawSystemTraffic(fb: Framebuffer, roster: SystemRoster, camera:
     if ((craft === undefined && !legs && !trips) || alpha * focusDimFor(sys.id, state.focusStarId) < CRAFT_MIN_ALPHA) {
       continue
     }
-    const planets = presentPlanets(state, sys)
-    clearWorlds()
-    for (const p of planets) {
-      planetAnchorInto(a, sys.sx, sys.sy, camera.zoom, p, t)
-      addWorld(a.x, a.y, drawnPlanetPx(sys.full, p, camera.zoom))
-    }
+    const planets = placePlanets(state, sys, camera.zoom, t)
     if (craft !== undefined) {
       n += drawLanes(fb, sys, craft, planets, civ, camera.zoom, t)
     }

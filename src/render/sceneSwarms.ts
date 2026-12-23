@@ -93,8 +93,8 @@ function drawRingMark(fb: Framebuffer, x: number, y: number, planetPx: number, r
   }
 }
 
-/* A home world's ring in the system view (W5, design 11.3): a thin flat ellipse round the planet in its people's hue, its arc the ring's share, with its habitats as brighter dots; after the planets, never over a small planet's disc. */
-export function drawHomeRings(fb: Framebuffer, roster: SystemRoster, camera: Camera, state: SceneState, alpha: number): void {
+/* A home world's ring in the system view (W5, design 11.3): a thin flat ellipse round the planet in its people's hue, its arc the ring's share, with its habitats as brighter dots; after the planets, never over a small planet's disc; with `over`, only those of worlds drawn over their star (frontWorlds.ts), once more. */
+export function drawHomeRings(fb: Framebuffer, roster: SystemRoster, camera: Camera, state: SceneState, alpha: number, over = false): void {
   const civ = state.civ
   if (civ === undefined || civ.homeRings.size === 0 || alpha <= 0) {
     return
@@ -103,13 +103,13 @@ export function drawHomeRings(fb: Framebuffer, roster: SystemRoster, camera: Cam
   for (let k = 0; k < roster.count; k++) {
     const sys = roster.slots[k]
     const rings = civ.homeRings.get(sys.id)
-    if (rings === undefined) {
+    if (rings === undefined || (over && !sys.over)) {
       continue
     }
     const a = alpha * focusDimFor(sys.id, state.focusStarId)
     for (const ring of rings) {
       const p = sys.spec.planets.find((planet) => planet.index === ring.slot)
-      if (p === undefined || skipped(state, sys, p) || (sys.pair !== null && !pairKeepsPlanet(sys.pair, p))) {
+      if (p === undefined || (over && (((sys.over ?? 0) >>> p.index) & 1) === 0) || skipped(state, sys, p) || (sys.pair !== null && !pairKeepsPlanet(sys.pair, p))) {
         continue
       }
       planetAnchorInto(anchor, sys.sx, sys.sy, camera.zoom, p, t)

@@ -18,10 +18,15 @@ import { C } from './palette'
 import { drawPlanetMarks } from './planetMarks'
 import { drawSystemBack, type SystemVisibility } from './planets'
 import { addStarDiscs } from './sceneTags'
+import { stepBallTable } from './ballTable'
+import { TABLE_LINES_AHEAD } from './closeStar.constants'
+import { drawWorldsOver, markWorldsOver } from './frontWorlds'
+import { starDiscs } from './starDisc'
 import type { SceneTags } from './systemTag'
 import { systemViewAlpha, type Camera } from './camera'
 import { focusDimFor, farZoomOf, galaxyBorderFade, otherStarDim, starLodAlpha } from './sceneMath'
 import { drawBodies } from './sceneBodies'
+import { stepStarTime } from './starTime'
 import { GalaxyForms } from './galaxyFormDraw'
 import { MemberYield } from './memberYield'
 import { SwarmStars } from './swarmStars'
@@ -31,7 +36,7 @@ import { drawBangFlash, drawFirstLight, drawHotFallback } from './sceneOpening'
 import { drawGhzRing } from './ghzRing'
 import { collectSystems, drawSystemFronts, SYSTEM_DRAW_CAP } from './sceneSystems'
 import { drawHomeRings } from './sceneSwarms'
-import { drawSystemTraffic } from './sceneTraffic'
+import { drawSystemTraffic, drawTrafficOver } from './sceneTraffic'
 import type { BodyMarker, SceneState, SystemRoster } from './sceneState'
 import type { BodyView } from './view'
 import { CivGlass } from './glass/civGlass'
@@ -77,6 +82,8 @@ export class SceneRenderer {
   private readonly anchorOf = (uid: number) => this.borders.anchorOf(uid)
   readonly forms = new GalaxyForms()
   private readonly yields = new MemberYield()
+  /* The dead stars and lost worlds the last draw left to a galaxy's paint. */
+  readonly hidden = new Set<number>()
   private readonly swarms: SwarmStars
   private readonly farZoom = new FarZoomEase()
   readonly holes = new MapHoles()
@@ -128,6 +135,7 @@ export class SceneRenderer {
 
   draw(view: BodyView, camera: Camera, state: SceneState): StreakStats | null {
     const { fb } = this
+    stepStarTime(state.systemTime, state.realTime)
     fb.clear(C.void)
     this.tintMarks.length = 0
     const glowOrigin = { x: camera.worldToScreenX(0), y: camera.worldToScreenY(0) }
@@ -160,7 +168,7 @@ export class SceneRenderer {
     collectSystems(this.roster, view, camera, alpha, this.resolveSystem, this.worldSeed, this.systemVisibility)
     for (let k = 0; k < this.roster.count; k++) {
       const sys = this.roster.slots[k]
-      drawSystemBack(fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, state.systemTime ?? 0, sys.sysId, alpha * close * focusDimFor(sys.id, state.focusStarId), sys.pair, sys.forming ?? null, sys.full)
+      drawSystemBack(fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, state.systemTime ?? 0, sys.sysId, alpha * close * focusDimFor(sys.id, state.focusStarId), sys.pair, sys.forming ?? null, sys.full, sys.pair === null ? undefined : starDiscs(view, sys.index, camera.zoom, this.worldSeed, sys.pair))
     }
     this.dust.draw(fb, view, camera, undefined, clouds)
     this.rockyDust.draw(fb, view, camera, undefined, clouds)
@@ -186,9 +194,10 @@ export class SceneRenderer {
     this.swarms.drawSystems(fb, view, this.roster, camera, state, alpha)
     this.tags.names.length = 0
     this.tags.discs.length = 0
+    markWorldsOver(this.roster, view, camera, state, this.worldSeed, this.swarms.drawn)
     drawSystemFronts(fb, this.roster, camera, state, alpha, close, this.nameSystem, this.systemVisibility, this.tags)
     if (this.tags.discs.length > 0) {
-      addStarDiscs(this.tags, this.roster, camera, state.systemTime ?? 0, this.swarms.drawn)
+      addStarDiscs(this.tags, view, this.worldSeed, this.roster, camera, state.systemTime ?? 0, this.swarms.drawn)
     }
     drawHomeRings(fb, this.roster, camera, state, alpha)
     this.craftDots = civ === undefined ? 0 : drawSystemTraffic(fb, this.roster, camera, state, civ.craftAlpha * close)
@@ -199,8 +208,11 @@ export class SceneRenderer {
       drawCloseScene(fb, state.close, close, clouds, this.swarms.closeLook(state.close.starId))
     }
     this.holes.begin()
-    this.yields.begin(this.forms.shares, state, camera)
-    drawBodies(fb, view, camera, state, otherStarDim(alpha), alpha, starAlpha, this.worldSeed, this.tintMarks, this.holes, this.yields, this.swarms)
+    this.yields.begin(this.forms.shares, state, camera, this.forms.areas)
+    drawBodies(fb, view, camera, state, otherStarDim(alpha), alpha, starAlpha, this.worldSeed, this.tintMarks, this.holes, this.yields, this.swarms, this.hidden)
+    drawWorldsOver(fb, this.roster, camera, state, alpha)
+    drawHomeRings(fb, this.roster, camera, state, alpha, true)
+    drawTrafficOver(fb, this.roster, camera, state, (civ?.craftAlpha ?? 0) * close)
     this.gas = civ === undefined ? 1 : gasKept(civ.glass.dim)
     if (civ !== undefined && civ.glass.dim < 1) {
       this.civTimed(() => {
@@ -244,6 +256,7 @@ export class SceneRenderer {
     this.platePixels = this.swarms.pixels
     this.plateCount = this.swarms.count
     this.holes.pump()
+    stepBallTable(TABLE_LINES_AHEAD)
     this.bloom.process(fb, civ === undefined ? 1 : glowKept(civ.glass.dim))
     for (let k = 0; k < this.tintMarks.length && civ?.view !== true; k += 2) {
       fb.set(this.tintMarks[k], this.tintMarks[k + 1], C.ice)

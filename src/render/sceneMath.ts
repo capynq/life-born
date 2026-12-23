@@ -5,7 +5,6 @@ import { NEAR_FLOOR_ZOOM, type Camera } from './camera'
 import { bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
 import type { BodyMarker } from './sceneState'
-import { giantCorePx, giantPulse, starCorePx } from './stars'
 import { lodGrow } from './closeup'
 import { HOLE_SHADOW_MAX_PX, holeMapShadowPx } from './holeSize'
 import type { BodyView } from './view'
@@ -77,11 +76,8 @@ export function blackHoleRadiusPx(radiusPx: number, zoom = 0): number {
   return Math.max(1, holeMapShadowPx(radiusPx / scale, scale)) * lodGrow(zoom)
 }
 
-/* A body's radius on screen: its map size up to Z0, grown past it by lodGrow, so a star or a hole is no longer held at its map cap. */
-export function clampedRadiusPx(kind: number, flags: number, radiusPx: number, realTime: number, zoom = 0): number {
-  if (kind === Kind.Star) {
-    return (flags & Flag.Giant ? giantCorePx(radiusPx, giantPulse(realTime)) : starCorePx(radiusPx)) * lodGrow(zoom)
-  }
+/* The radius on screen of any body but a star, whose size is starDisc's: its map size up to Z0, grown past it by lodGrow, so a hole is no longer held at its map cap. */
+export function clampedRadiusPx(kind: number, radiusPx: number, zoom = 0): number {
   if (kind === Kind.BlackHole) {
     return blackHoleRadiusPx(radiusPx, zoom)
   }

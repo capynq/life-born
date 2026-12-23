@@ -118,7 +118,7 @@ export class HoverPhase {
     if (overSingularity) {
       this.showSingularityTip()
     } else if (pointer && !bangFx.tooltipQuiet(at)) {
-      const body = markers.hitAt(view, frame, pointer.x, pointer.y, at, systemTime)
+      const body = markers.hitAt(view, frame, pointer.x, pointer.y, systemTime)
       const trip = tripHoverAt(pointer.x, pointer.y, realTime, lookup, body !== null)
       const hit = trip === null ? body : null
       if (trip !== null) {
@@ -149,7 +149,7 @@ export class HoverPhase {
           tooltip.show(word === '' ? hovered.name : `${hovered.name} · ${word}`, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
         }
       } else if (hit !== null) {
-        c.hover = markers.bodyMarker(view, hit.index, realTime)
+        c.hover = markers.bodyMarker(view, hit.index)
         c.hoverIndex = hit.index
         if (hidesFocusTip(selector.starOfSelection() ?? (selector.self ? selector.bodyOfSelection() : null), { starId: frame.id[hit.index], planetIndex: null, moonIndex: null }, cam.glidingToward(at) || (selector.self && closeUp.inLock()))) {
           tooltip.hide()

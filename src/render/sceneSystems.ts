@@ -8,6 +8,7 @@ import { drawComets } from './cometDraw'
 import { drawSystemFront, type SystemAnchor, type SystemVisibility } from './planets'
 import type { Camera } from './camera'
 import type { Framebuffer } from './framebuffer'
+import { askWorldsOver } from './frontWorlds'
 import { focusDimFor, SYSTEM_SCREEN_MARGIN_PX, systemCollectRadiusPx } from './sceneMath'
 import type { ActiveSystem, SceneState, SystemRoster } from './sceneState'
 import { swarmBasePx } from './swarmSize'
@@ -64,7 +65,7 @@ export function collectSystems(
     const bodyMass = view.mass ? view.mass[i] : ACCRETION.starMass
     const host = ageHost(bodyMass, pair, hostTimeOf(view, i))
     const dist = Math.hypot(sx - vw / 2, sy - vh / 2)
-    offerSystem(roster, i, id, sysId, sx, sy, dist, spec, full, host.mass, host.pair, view.x[i], view.y[i], forming, view.radius[i], swarmBasePx(view.kind[i], view.flags?.[i] ?? 0, pair))
+    offerSystem(roster, i, id, sysId, sx, sy, dist, spec, full, host.mass, host.pair, view.x[i], view.y[i], forming, view.radius[i], swarmBasePx(view.kind[i], view.flags?.[i] ?? 0, pair, view.life?.[i]))
   }
   let withPlanets = false
   for (let k = 0; k < roster.count; k++) {
@@ -155,6 +156,7 @@ export function drawSystemFronts(
     const isLabelled = labelled && sys.id === state.labelStarId
     const named = isLabelled && nameSystem !== null ? nameSystem(sys.sysId, sys.id) : null
     const spec = named === null ? sys.spec : namedVisible(sys.spec, sys.full, named)
+    askWorldsOver(sys, camera.zoom, alpha * focusDimFor(sys.id, state.focusStarId), state)
     const lavaBefore = visibility.lavaVisible
     const habitableBefore = visibility.habitableVisible
     drawSystemFront(fb, sys.sx, sys.sy, camera.zoom, spec, sys.light, state.systemTime ?? 0, alpha * focusDimFor(sys.id, state.focusStarId), {
@@ -165,7 +167,7 @@ export function drawSystemFronts(
       visibility,
       gapSpec: named === null ? sys.full : named,
       pair: sys.pair,
-      skipMask: state.close !== undefined && sys.id === state.close.starId ? (state.close.drawnPlanets ?? (state.close.planetIndex === null ? 0 : 1 << state.close.planetIndex)) : 0,
+      skipMask: (sys.over ?? 0) | (state.close !== undefined && sys.id === state.close.starId ? (state.close.drawnPlanets ?? (state.close.planetIndex === null ? 0 : 1 << state.close.planetIndex)) : 0),
     })
     if (state.impacts !== undefined && state.impacts.hostId === sys.id && state.impacts.items.length > 0) {
       drawComets(fb, sys.sx, sys.sy, camera.zoom, state.impacts.items, alpha * focusDimFor(sys.id, state.focusStarId), state.close?.comet?.key ?? -1, sys.full)

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { starBasePx } from '../src/render/starSize'
 import { ART_SCALE } from '../src/config'
 import { Camera, systemViewAlpha } from '../src/render/camera'
 import { pickTarget, type PickHit } from '../src/render/pick'
@@ -160,7 +161,7 @@ describe('the close-up framing', () => {
 
   test('the whole structure fits the view, star or giant; an unswarmed star keeps its frame', () => {
     const plain = selfTarget(focus)
-    expect(plain).toEqual({ basePx: 5, ringOuter: 0 })
+    expect(plain).toEqual({ basePx: starBasePx(12), ringOuter: 0 })
     for (const giant of [false, true]) {
       const target = selfTarget({ ...focus, giant, swarm: { pair: null } })
       for (const [w, h] of [[480, 300], [427, 267], [640, 400]]) {

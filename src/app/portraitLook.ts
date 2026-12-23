@@ -3,7 +3,7 @@ import { plateLookOf } from '../render/swarmStars'
 import { holdsSwarm, swarmTone } from '../render/swarmSize'
 import { pairRoles } from '../render/selfKind'
 import { Kind } from '../sim/bodies'
-import { pairAt } from '../systems/pairDisplay'
+import { livingIsB, pairAt } from '../systems/pairDisplay'
 import { holeLook, neutronLook, starLook, type StarLook } from '../ui/starPortrait'
 import { neutronAxis, neutronPhase } from '../render/neutronStar'
 import { remnantBook } from '../render/remnantBook'
@@ -11,7 +11,12 @@ import { holeFactsOf, neutronFactsOf } from '../render/remnantFacts'
 import { holeAxis } from '../systems/holeAxis'
 import type { FrameData } from '../worker/protocol'
 import type { CivLayer } from './civLayer'
-import { PAIR_DWARF_COOLING_AGE } from './selfFocus'
+import { COMPANION_SALT, PAIR_DWARF_COOLING_AGE } from '../render/pairs'
+import { rogueKindAt } from '../render/smallBodies'
+import { hostForming, hostSystemId } from '../systems/lost'
+import { systemOfStar } from '../systems'
+import { rotationNow } from '../systems/spin'
+import { discPhaseOf } from './selfFocus'
 import { hueOrFixed } from './swarmScene'
 
 /* The card portrait of a body, drawn as its close-up draws it (a swarmed star inside its plates, plain until their tables are built, so a card never waits on them): a pair shows its primary component (a white dwarf where the stage says it died, else the star at its own mass, not the pair's total) with its companion beside it at the companion's own mass (LB-127), touching inside a shared envelope; a remnant its cooling age, a rogue planet its cold globe. */
@@ -37,14 +42,25 @@ function bodyLookOf(seed: number, frame: FrameData, index: number, realTime: num
   if (kind === Kind.NeutronStar) {
     return neutronLook({ axis: neutronAxis(id), shown: remnantBook.neutron(id, neutronFactsOf(frame, index), realTime, neutronPhase(id)) })
   }
+  if (kind === Kind.Planet) {
+    return { ...starLook(kind, 0, 0), rogue: rogueKindAt(seed, hostSystemId(frame, index), frame.rogueIdx[index]) }
+  }
   const flags = frame.flags[index]
-  const pair = kind === Kind.Star ? pairAt(seed, frame, index, frame.id[index]) : null
+  const age = frame.age[index]
+  if (kind !== Kind.Star) {
+    return starLook(kind, flags, frame.mass[index], age, 0, { id, omega: 0, disc: null })
+  }
+  const pair = pairAt(seed, frame, index, id)
+  const mass = pair?.mA ?? frame.mass[index]
+  const forming = hostForming(frame, index)
+  const { omega } = rotationNow(kind, mass, age, frame.life[index], frame.rot[index], frame.rotAge[index])
+  const facts = { id, omega, disc: forming === 0 ? null : discPhaseOf(systemOfStar(seed, hostSystemId(frame, index)), forming) }
   if (pair === null) {
-    return starLook(kind, flags, frame.mass[index], frame.age[index])
+    return starLook(kind, flags, mass, age, 0, facts)
   }
-  const companion = { look: starLook(Kind.Star, 0, pair.mB, frame.age[index]), close: pair.stage === 'commonEnvelope', inside: pair.regime === 'close' }
+  const companion = { look: starLook(Kind.Star, livingIsB(pair) ? flags : 0, pair.mB, age, 0, { id: id ^ COMPANION_SALT, omega, disc: null }), close: pair.stage === 'commonEnvelope', inside: pair.regime === 'close' }
   if (pairRoles(pair.stage).a === 'whiteDwarf') {
-    return { ...starLook(Kind.WhiteDwarf, 0, pair.mA, PAIR_DWARF_COOLING_AGE), pair: companion }
+    return { ...starLook(Kind.WhiteDwarf, 0, mass, PAIR_DWARF_COOLING_AGE, 0, { ...facts, omega: 0 }), pair: companion }
   }
-  return { ...starLook(kind, flags, pair.mA, frame.age[index]), pair: companion }
+  return { ...starLook(kind, flags, mass, age, 0, { ...facts, disc: null }), pair: companion }
 }

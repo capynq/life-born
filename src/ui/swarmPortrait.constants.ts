@@ -4,5 +4,3 @@ export const SWARM_PAIR_TILT = Math.PI / 4
 export const SWARM_PAIR_GAP = 1
 export const SWARM_COMPANION_MIN = 4
 export const SWARM_TWIN_FILL = 0.72
-/* The ink of a pixel no plate covers. */
-export const CLEAR = 255

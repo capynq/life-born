@@ -39,6 +39,8 @@ export interface CivSceneInput {
   worldAt?: (index: number, slot: number) => { x: number; y: number; r: number } | null
   /* The radius on screen of the plates round a swarmed star, by its view index. */
   plateAt?: (index: number) => number
+  /* The radius on screen a body is drawn with, by its view index. */
+  discAt?: (index: number) => number
 }
 
 export interface CivAnchor {

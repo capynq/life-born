@@ -1,11 +1,13 @@
-import { Kind } from '../sim/bodies'
+import { Flag, Kind } from '../sim/bodies'
 import { systemViewAlpha, type Camera } from './camera'
 import { ART_SCALE } from '../config'
 import { moonPathsPx } from './moonLayout'
 import { MOON_DOT_PX, moonAnchorInto, moonDrawPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from './planets'
 import { drawnPlanetPx } from './planetSize'
 import { LAYER_NEIGHBOUR } from './lod'
-import { clampedRadiusPx, systemCollectRadiusPx } from './scene'
+import { systemCollectRadiusPx } from './sceneMath'
+import { bodyDiscPx, starReachPx } from './starDisc'
+import { lodGrow } from './closeup'
 import { hostsSystem, slotStatus, systemOfStar } from '../systems'
 import type { ImpactDrawSet } from './impactTypes'
 
@@ -17,11 +19,21 @@ export interface PickView {
   y: ArrayLike<number>
   radius: ArrayLike<number>
   flags?: ArrayLike<number>
+  mass?: ArrayLike<number>
+  age?: ArrayLike<number>
+  life?: ArrayLike<number>
+  pairStage?: ArrayLike<number>
+  pairMassA?: ArrayLike<number>
+  pairMassB?: ArrayLike<number>
+  pairSep?: ArrayLike<number>
   sysId?: ArrayLike<number>
   sysMask?: ArrayLike<number>
   sysCut?: ArrayLike<number>
   sysForming?: ArrayLike<number>
   selectGas?: boolean
+  rogueIdx?: ArrayLike<number>
+  /* The bodies the last frame left to a galaxy's paint: what is not seen is not picked. */
+  hidden?: ReadonlySet<number>
   /* The plates drawn round the swarmed stars, by body id: `px` is their radius on screen. */
   plates?: ReadonlyMap<number, { px?: number }>
 }
@@ -35,6 +47,8 @@ export type PickHit =
 const moonOrbitScratch: number[] = []
 const PICK_RADIUS_PAD_PX = 2
 const STAR_PICK_PAD_PX = 3
+/* No star or pair is reached from farther than this up to Z0, its orbit aside. */
+const STAR_PICK_BOUND_PX = 48
 const MIN_BODY_PICK_PX = 6
 const SYSTEM_PICK_MIN_ALPHA = 0.5
 const PLANET_HIT_MIN_CSS = 12
@@ -66,31 +80,31 @@ function priorityOf(kind: number): number {
   }
 }
 
-function bodyReachPx(kind: number, flags: number, radiusWorld: number, zoom: number, realTime: number): number {
-  const size = Math.max(1, radiusWorld * zoom)
+function bodyReachPx(view: PickView, i: number, zoom: number, worldSeed: number): number {
+  const kind = view.kind[i]
   if (kind === Kind.Star) {
-    return clampedRadiusPx(kind, flags, size, realTime, zoom) + STAR_PICK_PAD_PX
+    return starReachPx(view, i, zoom, worldSeed) + STAR_PICK_PAD_PX
   }
-  if (kind === Kind.BlackHole) {
-    return Math.max(MIN_BODY_PICK_PX, clampedRadiusPx(kind, flags, size, realTime, zoom) + PICK_RADIUS_PAD_PX)
-  }
-  const grown = kind === Kind.WhiteDwarf || kind === Kind.NeutronStar ? Math.max(size, clampedRadiusPx(kind, flags, size, realTime, zoom)) : size
-  return Math.max(MIN_BODY_PICK_PX, grown + PICK_RADIUS_PAD_PX)
+  const disc = bodyDiscPx(view, i, zoom, worldSeed)
+  const lost = kind === Kind.Planet && ((view.flags?.[i] ?? 0) & Flag.Rogue) !== 0
+  const reach = kind === Kind.BlackHole || lost ? disc : Math.max(disc, view.radius[i] * zoom)
+  return Math.max(MIN_BODY_PICK_PX, reach + PICK_RADIUS_PAD_PX)
 }
 
-export function pickBody(view: PickView, camera: Camera, sx: number, sy: number, realTime = 0): number {
+export function pickBody(view: PickView, camera: Camera, sx: number, sy: number, worldSeed: number): number {
   let best = -1
   let bestPriority = -1
   let bestDistance = Number.POSITIVE_INFINITY
   for (let i = 0; i < view.count; i++) {
     const priority = priorityOf(view.kind[i])
-    if (priority < 0 || (view.kind[i] === Kind.Dust && view.selectGas !== true)) {
+    if (priority < 0 || (view.kind[i] === Kind.Dust && view.selectGas !== true) || view.hidden?.has(view.id[i]) === true) {
       continue
     }
     const distance = Math.hypot(camera.worldToScreenX(view.x[i]) - sx, camera.worldToScreenY(view.y[i]) - sy)
-    const flags = view.flags ? view.flags[i] : 0
-    const reach = bodyReachPx(view.kind[i], flags, view.radius[i], camera.zoom, realTime)
-    if (distance > reach) {
+    if (view.kind[i] === Kind.Star && distance > STAR_PICK_BOUND_PX * lodGrow(camera.zoom) + (view.pairSep?.[i] ?? 0) * camera.zoom) {
+      continue
+    }
+    if (distance > bodyReachPx(view, i, camera.zoom, worldSeed)) {
       continue
     }
     const wins =
@@ -144,13 +158,12 @@ export function pickWithClose(
   sy: number,
   systemTime: number,
   worldSeed: number,
-  realTime: number,
   touch: boolean,
   close: CloseHitScene | null,
   comets: ImpactDrawSet | null = null,
 ): PickHit | null {
   if (close === null) {
-    return pickTarget(view, camera, sx, sy, systemTime, worldSeed, realTime, touch, comets)
+    return pickTarget(view, camera, sx, sy, systemTime, worldSeed, touch, comets)
   }
   let starIndex = -1
   for (let i = 0; i < view.count; i++) {
@@ -182,7 +195,7 @@ export function pickWithClose(
       ? { kind: 'planet', starIndex, starId: close.starId, planetIndex: top.planetIndex }
       : { kind: 'moon', starIndex, starId: close.starId, planetIndex: top.planetIndex, moonIndex: top.moonIndex }
   }
-  const hit = pickTarget(view, camera, sx, sy, systemTime, worldSeed, realTime, touch, comets)
+  const hit = pickTarget(view, camera, sx, sy, systemTime, worldSeed, touch, comets)
   if (hit !== null && hit.kind !== 'body' && hit.kind !== 'comet' && hit.starId === close.starId && hit.planetIndex === close.planetIndex) {
     return null
   }
@@ -196,7 +209,6 @@ export function pickTarget(
   sy: number,
   systemTime: number,
   worldSeed: number,
-  realTime = 0,
   touch = false,
   comets: ImpactDrawSet | null = null,
 ): PickHit | null {
@@ -204,11 +216,11 @@ export function pickTarget(
   const found = alpha >= SYSTEM_PICK_MIN_ALPHA ? pickPlanet(view, camera, sx, sy, systemTime, worldSeed, touch) : null
   /* A planet under the pointer wins over a comet head: the head ends on its planet, and the planet is the steadier target, so the comet is picked only where no world is. */
   const planet = found !== null || comets === null || alpha < SYSTEM_PICK_MIN_ALPHA ? found : pickComet(view, camera, sx, sy, touch, comets)
-  const index = pickBody(view, camera, sx, sy, realTime)
+  const index = pickBody(view, camera, sx, sy, worldSeed)
   if (index < 0) {
     return planet === null ? pickPlates(view, camera, sx, sy) : planet.hit
   }
-  if (planet !== null && planet.ratio <= bodyRatio(view, camera, index, sx, sy, realTime)) {
+  if (planet !== null && planet.ratio <= bodyRatio(view, camera, index, sx, sy, worldSeed)) {
     return planet.hit
   }
   return { kind: 'body', index }
@@ -228,10 +240,9 @@ function pickPlates(view: PickView, camera: Camera, sx: number, sy: number): Pic
   return null
 }
 
-function bodyRatio(view: PickView, camera: Camera, index: number, sx: number, sy: number, realTime: number): number {
+function bodyRatio(view: PickView, camera: Camera, index: number, sx: number, sy: number, worldSeed: number): number {
   const distance = Math.hypot(camera.worldToScreenX(view.x[index]) - sx, camera.worldToScreenY(view.y[index]) - sy)
-  const flags = view.flags ? view.flags[index] : 0
-  return distance / bodyReachPx(view.kind[index], flags, view.radius[index], camera.zoom, realTime)
+  return distance / bodyReachPx(view, index, camera.zoom, worldSeed)
 }
 
 function pickPlanet(

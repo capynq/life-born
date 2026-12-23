@@ -104,7 +104,7 @@ describe('close-up hit areas are where the close-up drew the bodies', () => {
         if (!onCanvas || !uncovered(scene, k)) {
           return
         }
-        const hit = pickWithClose(view, camera, a.sx, a.sy, TIME, SEED, 0, false, scene)
+        const hit = pickWithClose(view, camera, a.sx, a.sy, TIME, SEED, false, scene)
         expect(bodyOf(hit)).toBe(a.moonIndex === null ? `p${a.planetIndex}` : `m${a.planetIndex}:${a.moonIndex}`)
         checked++
       })
@@ -125,7 +125,7 @@ describe('close-up hit areas are where the close-up drew the bodies', () => {
       expect(Math.hypot(mapSpot.x - parent.sx, mapSpot.y - parent.sy)).toBeLessThanOrEqual(1)
       const onCanvas = parent.sx >= 0 && parent.sx <= VIEW_W && parent.sy >= 0 && parent.sy <= VIEW_H
       if (onCanvas && uncovered(scene, scene.actors.indexOf(parent))) {
-        expect(bodyOf(pickWithClose(view, camera, parent.sx, parent.sy, TIME, SEED, 0, false, scene))).toBe(`p${planetIndex}`)
+        expect(bodyOf(pickWithClose(view, camera, parent.sx, parent.sy, TIME, SEED, false, scene))).toBe(`p${planetIndex}`)
         checked++
       }
     }
@@ -158,9 +158,9 @@ describe('close-up hit areas are where the close-up drew the bodies', () => {
     expect(sun).toBeDefined()
     const focus = scene.actors.find((a) => a.moonIndex === null && a.planetIndex === planetIndex)!
     expect(Math.hypot(sun.x - focus.sx, sun.y - focus.sy)).toBeGreaterThan(focus.r)
-    expect(bodyOf(pickWithClose(view, camera, sun.x, sun.y, TIME, SEED, 0, false, scene))).toBe('star0')
-    expect(bodyOf(pickWithClose(view, camera, sun.x + 1, sun.y - 1, TIME, SEED, 0, false, scene))).toBe('star0')
-    expect(bodyOf(pickWithClose(view, camera, focus.sx, focus.sy, TIME, SEED, 0, false, scene))).toBe(`p${planetIndex}`)
-    expect(bodyOf(pickWithClose(view, camera, sun.x + 40, sun.y, TIME, SEED, 0, false, scene))).not.toBe('star0')
+    expect(bodyOf(pickWithClose(view, camera, sun.x, sun.y, TIME, SEED, false, scene))).toBe('star0')
+    expect(bodyOf(pickWithClose(view, camera, sun.x + 1, sun.y - 1, TIME, SEED, false, scene))).toBe('star0')
+    expect(bodyOf(pickWithClose(view, camera, focus.sx, focus.sy, TIME, SEED, false, scene))).toBe(`p${planetIndex}`)
+    expect(bodyOf(pickWithClose(view, camera, sun.x + 40, sun.y, TIME, SEED, false, scene))).not.toBe('star0')
   })
 })

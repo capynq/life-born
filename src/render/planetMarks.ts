@@ -4,6 +4,7 @@ import type { Camera } from './camera'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
 import type { BodyView } from './view'
+import { starTime } from './starTime'
 import { drawHabitableRing, type HabitabilityCache, type SystemSummary } from './planetOverlay'
 
 export const MARK_MAX_DOTS = 3
@@ -47,6 +48,7 @@ export function drawPlanetMarks(fb: Framebuffer, view: BodyView, camera: Camera,
   if (fade <= 0 || camera.zoom < MARK_MIN_ZOOM) {
     return
   }
+  const time = starTime(opts.realTime)
   const vw = camera.viewW
   const vh = camera.viewH
   for (let i = 0; i < view.count; i++) {
@@ -73,7 +75,7 @@ export function drawPlanetMarks(fb: Framebuffer, view: BodyView, camera: Camera,
         continue
       }
       const orbit = markOrbitPx(starId, k, starPx)
-      const angle = markAngle(starId, k, count, orbit, opts.realTime)
+      const angle = markAngle(starId, k, count, orbit, time)
       const colour = summary.habitable > 0 && k === 0 ? C.grass : C.slate
       fb.set(Math.round(sx + Math.cos(angle) * orbit), Math.round(sy + Math.sin(angle) * orbit), colour)
     }
