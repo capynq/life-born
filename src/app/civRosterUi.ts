@@ -22,7 +22,7 @@ import { SystemTags, type TagSizes } from './systemTags'
 import type { SceneTags } from '../render/systemTag'
 import type { NameTag } from '../ui/systemLabels'
 import { TagRuler } from '../ui/tagRuler'
-import { CivShields } from './civShields'
+import type { CivShields } from './civShields'
 import { CivRoster, STAGE_LOOK, STATUS_LOOK, type RosterRow } from './civRoster'
 import { galaxyShares, shareViewOf } from './civShare'
 import { RailWorlds } from './railWorlds'
@@ -38,6 +38,8 @@ export interface CivPresenceDeps {
   seed: number
   ui: HTMLElement
   layer: CivLayer
+  /* The page's one maker of shields, shared with the card's portraits so a people's charge is picked once. */
+  shields: CivShields
   storage: KeyValueStorage
   focus(target: FocusTarget): void
   /* A jump from the rail, J or the card's other civs opens the card there on Civilisation. */
@@ -94,11 +96,9 @@ export class CivPresence {
   private frame: FrameData | null = null
   private worldRows: (() => readonly WorldRow[]) | null = null
   private readonly railWorlds = new RailWorlds()
-  private readonly shields: CivShields
 
   constructor(private readonly d: CivPresenceDeps) {
     this.roster = new CivRoster(d.seed)
-    this.shields = new CivShields({ seed: d.seed, book: d.layer.book, hues: d.layer.hues, nodOf: (civ) => d.layer.nods?.nodOf(civ) ?? null })
     this.banners = new CivBanners(d.ui, (civ) => this.pick(civ))
     this.ruler = new TagRuler(d.ui, this.banners)
     this.rail = new CivRail(d.ui, { pick: (civ) => this.pick(civ), watch: (civ) => d.watch?.(civ), toggleView: () => this.toggleView(), collapsed: (open) => d.storage.set(CIV_RAIL_KEY, open ? 'open' : 'closed') }, d.storage.get(CIV_RAIL_KEY) !== 'closed')
@@ -205,7 +205,7 @@ export class CivPresence {
 
   /* A civ's shield (CivShields), cracked and grey once `ended`; `large` the 14 x 16 one the rail and the card head show. */
   emblemOf(civ: number, ended: boolean, large = false): string {
-    return this.shields.urlOf(civ, ended, large)
+    return this.d.shields.urlOf(civ, ended, large)
   }
 
   /* Tooltips for the map's share strip and the rail's world columns, once the page's tip layer exists. */

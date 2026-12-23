@@ -9,7 +9,7 @@ export class Hints {
   private held = false
   readonly extra: HTMLDivElement
 
-  constructor(parent: HTMLElement, onSkip: () => void) {
+  constructor(private readonly parent: HTMLElement, onSkip: () => void) {
     this.root = element('div', 'hint')
     this.root.hidden = true
     this.text = element('span', 'hint-text')
@@ -23,6 +23,19 @@ export class Hints {
     this.extra = element('div', 'hint-extra')
     this.root.append(row, this.extra)
     parent.append(this.root)
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => this.noteHeight()).observe(this.root)
+    }
+  }
+
+  /* `--hint-h` on the parent lifts the toasts above the tip, whatever its height; read on a resize, never per render (no forced layout). */
+  private noteHeight(): void {
+    const height = this.root.offsetHeight
+    if (height > 0) {
+      this.parent.style.setProperty('--hint-h', `${height}px`)
+    } else {
+      this.parent.style.removeProperty('--hint-h')
+    }
   }
 
   show(line: HintLine | null): void {

@@ -479,6 +479,7 @@
   left: 50%;
   bottom: calc(var(--dock) + var(--watch-h, 0px));
   box-sizing: border-box;
+  --hint-w: max(min(var(--s360), calc(100vw - 2 * var(--gutter))), calc(100vw - 2 * (max(var(--col), var(--col-codex)) + var(--gutter) + var(--gap))));
   max-width: calc(100vw - 2 * (max(var(--col), var(--col-codex)) + var(--gutter) + var(--gap)));
   transform: translateX(-50%);
   display: flex;
@@ -505,8 +506,14 @@
 
 .hint-row {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--gap);
+}
+
+.hint-text {
+  flex: 1 1 var(--s184);
 }
 
 .hint-skip {
@@ -896,14 +903,58 @@
 .toasts {
   position: absolute;
   z-index: var(--z-hint);
+  --toast-w: min(var(--s360), calc(100vw - 2 * var(--gutter)));
   left: calc(var(--col-codex) + 2 * var(--gutter));
-  bottom: max(calc(var(--dock) + var(--s44)), calc(var(--dock) + 2 * var(--gap) + var(--ask-h, -100vh)), calc(var(--dock) + 2 * var(--gap) + var(--ask-h, 0px) + var(--watch-h, -100vh)));
+  bottom: max(calc(var(--dock) + var(--s44)), calc(var(--dock) + 2 * var(--gap) + var(--ask-h, -100vh)), calc(var(--dock) + 2 * var(--gap) + var(--ask-h, 0px) + var(--watch-h, -100vh)), calc(var(--dock) + var(--watch-h, 0px) + var(--gap) + var(--hint-h, -100vh)));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--s6);
-  max-width: min(var(--s360), calc(100vw - 2 * var(--gutter)));
+  max-width: var(--toast-w);
   pointer-events: none;
+}
+
+/* The tip and the toasts keep clear of each other's room: wider than the column rule so a tip stays low, to the right of an open Codex and to the left of an open card. */
+@media (min-width: 521px) {
+  #ui .hint {
+    max-width: var(--hint-w);
+  }
+
+  #ui .toasts {
+    left: max(var(--gutter), min(calc(var(--col-codex) + 2 * var(--gutter)), calc(100vw - var(--gutter) - var(--toast-w))));
+  }
+
+  #ui:has(.codex-toggle.is-open) .hint {
+    --hint-w: max(min(var(--s360), calc(100vw - var(--col-codex) - 3 * var(--gutter))), calc(100vw - 2 * (max(var(--col), var(--col-codex)) + var(--gutter) + var(--gap))));
+    left: max(50%, calc(var(--col-codex) + 2 * var(--gutter) + var(--hint-w) / 2));
+  }
+
+  #ui:has(.codex-toggle.is-open) .toasts {
+    left: calc(var(--col-codex) + 2 * var(--gutter));
+    --toast-w: clamp(var(--s160), calc(100vw - var(--col-codex) - 3 * var(--gutter)), var(--s360));
+  }
+
+  #ui:has(> .card) .hint {
+    --hint-full: calc(100vw - var(--col) - 3 * var(--gutter));
+    --hint-room: max(var(--hint-full) - var(--tap) - var(--gap), min(var(--s184), var(--hint-full)));
+    left: min(50%, calc(100vw - var(--col) - 2 * var(--gutter) - min(var(--hint-w), var(--hint-room)) / 2));
+    max-width: min(var(--hint-w), var(--hint-room));
+  }
+
+  #ui:has(> .card) .toasts {
+    --toast-w: min(var(--s360), calc(100vw - var(--col) - 3 * var(--gutter)));
+    left: max(var(--gutter), min(calc(var(--col-codex) + 2 * var(--gutter)), calc(100vw - var(--col) - 2 * var(--gutter) - var(--toast-w))));
+  }
+
+  #ui:has(> .card):has(.codex-toggle.is-open) .hint {
+    --hint-room: max(var(--hint-full) - var(--col-codex) - var(--gutter), min(var(--s184), var(--hint-full)));
+    left: min(max(50%, calc(var(--col-codex) + 2 * var(--gutter) + min(var(--hint-w), var(--hint-room)) / 2)), calc(100vw - var(--col) - 2 * var(--gutter) - min(var(--hint-w), var(--hint-room)) / 2));
+  }
+
+  #ui:has(> .card):has(.codex-toggle.is-open) .toasts {
+    left: min(calc(var(--col-codex) + 2 * var(--gutter)), calc(100vw - var(--col) - 2 * var(--gutter) - var(--toast-w)));
+    --toast-w: clamp(var(--s160), calc(100vw - var(--col-codex) - var(--col) - 4 * var(--gutter)), var(--s360));
+  }
 }
 
 .toast {

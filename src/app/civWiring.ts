@@ -12,7 +12,7 @@ import type { ToastSink } from '../ui/toastPolicy'
 import type { FrameData } from '../worker/protocol'
 import type { CivTabView } from '../ui/civTab'
 import type { ShareView } from '../ui/shareBar'
-import { civNoteOf, civPlaceOf, civTabView, galaxyCivLine } from './civCard'
+import { civNoteOf, civPlaceOf, dwellersOf, civTabView, galaxyCivLine } from './civCard'
 import { galaxyShares } from './civShare'
 import { CivChronicle } from './civChronicle'
 import { CivFaces } from './civFaces'
@@ -21,6 +21,9 @@ import { CivLayer } from './civLayer'
 import { CivLooks } from './civLooks'
 import { CivNods } from './civNods'
 import { CivShields } from './civShields'
+import { hueOrFixed } from './swarmScene'
+import { swarmTone } from '../render/swarmSize'
+import { Flag, Kind } from '../sim/bodies'
 import { NOD_HUE } from './civNods.constants'
 import { NOD_TEXT } from '../ui/nodText'
 import { CivPresence } from './civRosterUi'
@@ -71,6 +74,8 @@ export interface CivCardFacts {
   note?: string | undefined
   /* A star's swarm (W5): the card's Light captured row, owed to InfoCard.setSwarm. */
   swarm?: SwarmCardView | null
+  /* The name of the living people on the selected world, for the card's life lines. */
+  dwellers?: string | undefined
 }
 
 const askKey = (ask: OpenAsk): string => `${ask.civ}:${ask.tp}`
@@ -102,7 +107,8 @@ export class CivPage {
     const book = this.layer.book
     this.attachNods()
     this.timeline = new CivTimeline(d.seed)
-    this.faces = new CivFaces({ seed: d.seed, book, shields: new CivShields({ seed: d.seed, book, hues: this.layer.hues, nodOf: (civ) => this.layer.nods?.nodOf(civ) ?? null }) })
+    const shields = new CivShields({ seed: d.seed, book, hues: this.layer.hues, nodOf: (civ) => this.layer.nods?.nodOf(civ) ?? null })
+    this.faces = new CivFaces({ seed: d.seed, book, shields })
     this.looks = new CivLooks({ book, hues: this.layer.hues, phase: this.layer.fx.phase })
     this.watch = new CivWatch({ seed: d.seed, book, client: d.client, saved: d.saved, systemOf: d.systemOf, hueOf: (civ) => this.layer.hues.hueOf(civ), log: d.log, toasts: d.toasts, storage: d.storage, autopilot: d.autopilot, visible: () => document.visibilityState === 'visible' })
     this.firsts = new CivFirsts({ seed: d.seed, book, log: d.log, toasts: d.toasts, galaxies: d.galaxies, hueOf: (civ) => this.layer.hues.hueOf(civ), whereOf: (civ, frame) => this.watch.whereOf(civ, frame), swarms: this.layer.swarms, pulse: (sysId, civ) => this.layer.fx.pulse(sysId, civ, 'found', this.eventAt) })
@@ -126,7 +132,7 @@ export class CivPage {
       },
       keysOff: () => d.covered(),
     })
-    this.presence = new CivPresence({ seed: d.seed, ui: d.ui, layer: this.layer, storage: d.storage, focus: (target) => d.focus(target), civTab: (sysId, planet) => d.civTab?.(sysId, planet), watch: (civ) => this.toggleWatch(civ), watching: () => this.watching?.watched ?? -1 })
+    this.presence = new CivPresence({ seed: d.seed, ui: d.ui, layer: this.layer, shields, storage: d.storage, focus: (target) => d.focus(target), civTab: (sysId, planet) => d.civTab?.(sysId, planet), watch: (civ) => this.toggleWatch(civ), watching: () => this.watching?.watched ?? -1 })
     d.hudLine?.addEventListener('click', () => this.nextCiv())
     d.pace.attachPlayer(() => this.watch.player())
     document.addEventListener('visibilitychange', () => {
@@ -300,7 +306,9 @@ export class CivPage {
             place,
           ),
         }
-    this.cardFacts.swarm = planet === null ? swarmCardOf(this.d.seed, this.layer.swarms.of(hostId), (civ) => this.presence.hueOf(civ, false)) : null
+    const dweller = planet === null ? -1 : dwellersOf(book, hostId, planet)
+    this.cardFacts.dwellers = dweller < 0 ? undefined : civWord(this.d.seed, dweller)
+    this.cardFacts.swarm = planet === null ? this.swarmOf(frame, index) : null
     if (this.cardFacts.view !== null) {
       const nod = this.layer.nods?.nodOf(this.cardFacts.view.civ) ?? null
       this.cardFacts.view.face = this.faces.lookOf(this.cardFacts.view.civ, this.cardFacts.view.ended)
@@ -309,6 +317,15 @@ export class CivPage {
       this.cardFacts.view.watching = this.cardFacts.view.civ === watched
     }
     return this.cardFacts
+  }
+
+  private swarmOf(frame: FrameData, index: number): SwarmCardView | null {
+    const mark = this.layer.swarms.of(frame.id[index])
+    if (mark === undefined) {
+      return null
+    }
+    const tone = swarmTone(frame.kind[index] === Kind.WhiteDwarf, (frame.flags[index] & Flag.Giant) !== 0, frame.mass[index])
+    return swarmCardOf(this.d.seed, mark, (civ) => this.presence.hueOf(civ, false), { ink: (civ) => hueOrFixed(this.layer.hues, civ), tone })
   }
 
   /* The card's question button: the ask panel shows that ask. */

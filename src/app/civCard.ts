@@ -97,6 +97,17 @@ function lightRow(book: CivBook, test: (r: number) => boolean): number {
   return -1
 }
 
+/* The living people on a world now, or -1: the one seated there, else the one whose settled light names it. */
+export function dwellersOf(book: CivBook, hostId: number, planet: number): number {
+  for (const info of book.civs.values()) {
+    if (info.seatHost === hostId && info.seatSlot === planet) {
+      return info.id
+    }
+  }
+  const row = lightRow(book, (r) => book.host[r] === hostId && book.colony[r] === planet && book.civs.has(book.civ[r]))
+  return row >= 0 ? book.civ[row] : -1
+}
+
 /* Which civ a world (planet index) or a star (null) belongs to, and how: the seat first, so the rail's and J's jump always lands on a card with the tab. */
 export function civPlaceOf(book: CivBook, sysId: number, hostId: number, planet: number | null): CivPlace | null {
   for (const info of book.civs.values()) {
@@ -104,11 +115,13 @@ export function civPlaceOf(book: CivBook, sysId: number, hostId: number, planet:
       return { civ: info.id, role: 'seat', share: 1 }
     }
   }
+  /* A world someone lives on is no longer told as lost, nor as the first home of a people gone from it. */
+  const dweller = planet === null ? -1 : dwellersOf(book, hostId, planet)
   for (const info of book.civs.values()) {
-    if (planet !== null && info.lostHost === hostId && info.lostSlot === planet && info.lostAt >= 0) {
+    if (dweller < 0 && planet !== null && info.lostHost === hostId && info.lostSlot === planet && info.lostAt >= 0) {
       return { civ: info.id, role: 'lost', share: 0 }
     }
-    if (planet !== null && info.homeHost === hostId && info.slot === planet) {
+    if ((dweller < 0 || dweller === info.id) && planet !== null && info.homeHost === hostId && info.slot === planet) {
       return { civ: info.id, role: 'home', share: 1 }
     }
   }

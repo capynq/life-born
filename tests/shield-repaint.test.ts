@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { CivPresence, type CivPresenceDeps } from '../src/app/civRosterUi'
+import { CivShields, type CivShieldsDeps } from '../src/app/civShields'
 import { STAGE } from '../src/systems/civ/config'
 import { CivBanners, type BannerItem } from '../src/ui/civBanners'
 import { CivRail, type RailNewsView, type RailRowView, type RailView } from '../src/ui/civRail'
@@ -16,7 +17,8 @@ describe('news of a people', () => {
       const epitaphs = new Map<number, unknown>()
       const book = { civs, epitaphs, homeSysOf: () => -1, worldYear: 0 }
       const hues = { hueOf: () => 2, patternOf: () => 1 }
-      const presence = new CivPresence(as<CivPresenceDeps>({ seed: 3, ui: root, layer: { book, hues }, storage: { get: () => null, set: () => {} } } as unknown as StubElement))
+      const shields = new CivShields(as<CivShieldsDeps>({ seed: 3, book, hues } as unknown as StubElement))
+      const presence = new CivPresence(as<CivPresenceDeps>({ seed: 3, ui: root, layer: { book, hues }, shields, storage: { get: () => null, set: () => {} } } as unknown as StubElement))
       let shown: RailView | undefined
       const news = { civ: 7, at: 1, title: 'title', text: 'text', icon: 'rising' }
       Object.assign(presence, { roster: { rows: () => [], troubled: () => 0, news }, rail: { render: (view: RailView) => void (shown = view), flash: () => {} } })

@@ -7,7 +7,7 @@ import { type Offset, cardSystem, conceivedPlanets, drawnOffsetInto, formingCoun
 import { pairAt, primaryMassOf, turningMassOf } from '../../systems/pairDisplay'
 import { BINARY_KIND, cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, pairStageText, planetCardLines, rogueCardLines, systemSummary, tagLivingStar } from '../../ui/describe'
 import { moonStripOf } from '../../ui/moonStrip'
-import { lifeIceLine, lifeMindsLine, lifeOnSuffix } from '../../ui/describeLife'
+import { lifeIceLine, lifeMindsLine, lifeOnSuffix, peopledLife } from '../../ui/describeLife'
 import { galaxyFact, moonFact, planetFact, starFact } from '../../ui/focusFacts'
 import { portraitLookOf } from '../portraitLook'
 import { selfCardLine } from '../../ui/selfCardLines'
@@ -172,11 +172,11 @@ export class CardPhase {
           noting = morph.running && morph.cause === 'impact'
           const planetLines = planetCardLines(planet, shownInfo, hostName, lookup.hostLightOf(frame, index), mass, lookup.impactNoteOf(planet, frame, index, sysId))
           planetLines.naming = naming.namingOfSubject({ kind: 'planet', sysId, hostId: frame.id[index], index: selector.planet.index, moon: null })
-          const life = lookup.lifeCardOf(frame, index, selector.planet.index)
+          civ = this.d.civPage.cardFor(frame, index, selector.planet.index, at)
+          const life = peopledLife(lookup.lifeCardOf(frame, index, selector.planet.index), civ.dwellers)
           planetLines.life = life.story
           planetLines.lifeStep = life.step
           planetLines.lifeSpan = life.span
-          civ = this.d.civPage.cardFor(frame, index, selector.planet.index, at)
           traffic = this.d.civPage.trafficFor(frame, index, presentPlanets(host.planets, mask, cut, forming), selector.planet.index)
           place = { key: `p:${frame.id[index]}:${selector.planet.index}`, sys: sysId, planet: selector.planet.index, word: 'World', icon: 'world' }
           card.setKind('world')
@@ -190,7 +190,7 @@ export class CardPhase {
           )
           handSlot = selector.planet.index
           home = { sysId, slot: planet.index }
-          card.setWorld(worldPicture({ planet, state: shownInfo, light: lookup.hostLightOf(frame, index), tone: look.tone, ...lookup.lifeFactsOf(frame, index, selector.planet.index), epochNow: frame.epochTime, gameNow: frame.time }))
+          card.setWorld(worldPicture({ planet, state: shownInfo, light: lookup.hostLightOf(frame, index), tone: look.tone, ...lookup.lifeFactsOf(frame, index, selector.planet.index), epochNow: frame.epochTime, gameNow: frame.time, peopled: civ?.dwellers !== undefined }))
         }
         const inClose = closeUp.closeShown()
         card.setCloseUp({ inClose, clouds: settingsUi.clouds && selector.planet.moon === null })

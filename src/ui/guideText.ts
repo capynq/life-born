@@ -55,7 +55,7 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'star.save': ['Save (B) keeps it in the codex', 'and tells you what happens to it.'],
 
   'galaxy.head': ['The galaxy’s name.', 'Click it to give it a name of your own.'],
-  'galaxy.picture': ['The galaxy as it looks now,', 'drawn from its own stars.'],
+  'galaxy.picture': ['The galaxy as it looks now,', 'painted as the map shows it from afar.'],
   'galaxy.share': ['Who holds it: one colour per people,', 'as wide as their stars. Dim is no one’s.'],
   'galaxy.lines': ['Its shape, how many stars it has,', 'and where life and minds are.'],
   'galaxy.history': ['The line is its stars over time; under it,', 'its story: mergers, bursts, a waking core.'],

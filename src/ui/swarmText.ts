@@ -12,6 +12,6 @@ export const RUNG_TIP = [
 ] as const
 
 export const swarmCaptured = (percent: number): string => `Light captured ${percent}%`
-export const swarmBuiltBy = (who: string): string => `Built by ${who}`
+export const swarmHeldBy = (who: string): string => `Held by ${who}`
 export const SWARM_ABANDONED = 'An abandoned swarm, falling'
-export const SWARM_PICTURE_TIP = 'A swarm of collectors round the star: the ring fills as more of its light is caught'
+export const SWARM_PICTURE_TIP = 'A swarm of collectors round the star: more plates show as more of its light is caught'

@@ -1,6 +1,6 @@
 # Handoff for future Claude sessions
 
-Written 2026-11-28 at the owner's request, closing Milestone 1 (`docs/milestone-1-playable.md`). Read this first, then `CLAUDE.md` (architecture, commands, rules), then `tasks/BOARD.md`. Where this file and the code disagree, the code wins; fix this file.
+Written 2026-11-28 at the owner's request, closing Milestone 1 (`docs/milestone-1-playable.md`); section 6 brought up to 2026-12-23. Read this first, then `CLAUDE.md` (architecture, commands, rules), then `tasks/BOARD.md`. Where this file and the code disagree, the code wins; fix this file.
 
 ## 1. Where the project stands
 
@@ -90,43 +90,46 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 ## 5. Pins at the time of writing
 
-`RULES_VERSION` 20. `SIM_FINGERPRINT` 056cb8eeaef466da. `CONTROLS` hash 1798124668 (43 entries), `LEGEND` hash 413523416 (42 rows). Worker frame buffers 50. Every guide picture was shot from a seed 2 universe under rules 14, saved to a scratch file that is not in the repo; a re-shoot needs a new universe (`SEED`, `CIVS`) or a fresh save, and its pictures will show other worlds. Check these against the code before trusting them.
+`RULES_VERSION` 21. `SIM_FINGERPRINT` 056cb8eeaef466da. `CONTROLS` hash 3108655724, `LEGEND` hash 3860750380. Worker frame buffers 50. Every guide picture was shot from a seed 2 universe under rules 14, saved to a scratch file that is not in the repo; a re-shoot needs a new universe (`SEED`, `CIVS`) or a fresh save, and its pictures will show other worlds. Check these against the code before trusting them.
 
 ## 6. What is open
 
 **The road to version 1.0** is [milestone-2-version-1.md](milestone-2-version-1.md) (owner, 2026-12-22): five stages; stage 1 (LB-133) is running.
 
-**Milestone 1 is reached** (e1fabe6, 2026-11-28). The play-check (LB-130) found no blocker and no page error; its findings were fixed in two rounds (176d5d3, then e1fabe6 after a browser smoke of the first round found look-back faces with no countries: the look-back globe used to spin, so a face often showed the empty side). An independent re-check confirmed the second round's wheel and look-back fixes; its guide-click, Esc-order and popover fixes rest on the builder's own browser check. Leftovers are LB-131. Development is paused while the owner plays.
+**State on 2026-12-23, read this first.** Stage 1 (LB-133) and the redraw of the old art (LB-134) are built and on `main`, not pushed. Everything of 2026-12-22 and 23 since rules 21 is page only: the stained glass map, solid worlds, giants, clouds, night towns, planets and swarms inside a system, stars, black holes and neutron stars, deaths and lingering clouds, painted galaxies, shields, sixteen peoples that nod to classic sci-fi, portraits, the bottom bar, icons and story pictures. `CLAUDE.md` has one paragraph for each; the notes at the end of `tasks/LB-134-*.md` give each step's commit, pins and leftovers.
+
+Next, in this order:
+
+1. The owner looks at it while playing. Their findings outrank this list.
+2. Measure in the real game: `scripts/speedLock.ts` (nothing has been speed-locked since d6ff759, rules 21's war ticks included), `scripts/artProbe.ts`, frame times on the crowded galaxy map and in a home-world close-up.
+3. Slow frames known: 8.1 ms at p95 while zooming in on a sun-like star (limit 8); 10 to 12 ms in the first flight to a far system; frames of 6 ms while galaxies form right after a save loads; over 2 ms of map paint on 5 to 9% of the ticks of a crowded map while zooming.
+4. Small flaws: at narrow windows an open Codex covers tips and toasts; a galaxy card can change its picture when the galaxy's record moves to a neighbouring halo; a people's map hue can differ between two loads of a save.
+5. Then stage 2 of the milestone, the owner's play-check of all tasks in review.
+
+Before publishing, a lawyer should look at the sixteen names in `src/ui/nodText.ts`.
+
+**Milestone 1 is reached** (e1fabe6, 2026-11-28). The play-check (LB-130) found no blocker and no page error; its findings were fixed in two rounds (176d5d3, then e1fabe6 after a browser smoke of the first round found look-back faces with no countries: the look-back globe used to spin, so a face often showed the empty side). An independent re-check confirmed the second round's wheel and look-back fixes; its guide-click, Esc-order and popover fixes rest on the builder's own browser check. Leftovers are LB-131. 
 
 **Waiting on the owner**
 
 - Their eye on everything in review while they play: camera (LB-122, LB-126), black hole disc (LB-123), gradual planet change (LB-125), the pixel unit (LB-127), the clock (LB-128), powers (LB-8), the world views (LB-124), the play-check fixes (LB-130). Frame time on the galaxy map with many civilisations is not confirmed on their machine.
 - Answered on 2026-11-28 (`docs/decisions.md`): every pick of the fix rounds is kept; the comet clock slows once, only if the player's clock is not already slow, and is never touched again.
 
-**First after the pause: LB-132** (owner, 2026-11-28). A world's land follows a class change, and a world lives on truthfully after its life or civilisation ends and is reborn. Start with a design note for the owner; comets (LB-129) come after it.
+**LB-132 and LB-129 are built and in review:** a world's land follows a class change and a world lives on after its life or people end; comets can be watched to the ground.
 
-**Known gaps, filed on their tasks, deliberately after the pause**
+**Known gaps, filed on their tasks**
 
-- A world's land does not follow a class change (the player's climate nudge or strike, or the planet's ageing after its civilisation ended): a country there is painted solid over the changed surface (water or ice), so it reads, but the land under it is today's. A sim job with a rules bump.
 - The world log records no spaceports, wonders or impacts, and snapshots keep no war pairs or land key, so the strip has no icons for those and a past map is drawn on today's land.
-- Save size (compaction), the city view inside the zoom, the energy ladder and megastructures (W5), tier 2 and 3 powers, galaxy panels, sound, phones.
+- Save size (compaction), tier 2 and 3 powers, galaxy panels, sound, phones.
 - Half-pixel leftovers at device ratio 1.5 (LB-127).
 
-**After LB-132: comets you can watch fall (LB-129)**
+### Questions waiting for the owner (LB-133, asked 2026-12-12)
 
-`docs/design/2026-11-27-comets-as-bodies.md` holds the description, the levels of detail, the acceptance criteria and the owner's three answers: impactors on rails with a detailed body when zoomed in; one automatic slow-down so the impact is seen in real time, after which the player owns the clock; lively, with nothing drawn that the sim does not hold. Built satellites and structures follow the same rule and belong to the world sim's W5. The description was not reviewed by the advisor and its numbers are starting values: have a designer verify the two points marked `[?]` (a hit's year inside its bin, and one shared function for planet positions) before any build.
-
-### Questions waiting for the owner (LB-133, asked 2026-12-12, no answer yet)
-
-- **War pace on a watched world.** Answered 2026-12-22: build the slower wars (docs/decisions.md); in progress.
 - **Risks for in-system trips.** Over 1 Myr at five swarm-building homes every `sysTrips` row arrived: dark ages, civil wars and impacts never overlap a trip of days to years. Still to check before it is the owner's call: whether the home world's own wars (about 17 years in the space age) overlap hops; if so that is a real cause.
-- **The galaxy look: answered 2026-12-22** (LB-134, docs/decisions.md): painted form A with star points at the handover.
 
 ### Known flaws found on the way (LB-133)
 
 - Rules 20 (the one worlds re-pin) and its page side are done: chains, look-backs and ruins go by the record id `rec`, war marks stand at `fought`, `attacker` comes first in the words. Two limits: the ruins of an earlier record under a resettled head are rebuilt from its last picture, which has no city ids, so a few crosses differ from the sim's own set (50 of 64 matched in the test world); and the city view does not enter those ruins. Both need the earlier record's city table in the look-back answer.
-- Nothing has been speed-locked since d6ff759, and artProbe has not been run on the new card rows, the city row or the strip's war mark.
-- City smoke, the final war stripes and the space-age craft were committed without a live look. A save of the fast ages now reloads under the hold (`src/app/resumeGate.ts`), so they can be shot.
 
 ## 7. Starting a new session
 

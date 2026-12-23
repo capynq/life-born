@@ -30,6 +30,8 @@ export interface WorldInput {
   life?: WorldLife
   loss?: LifeLoss
   fall?: WorldFall
+  /* A people lives here: the ladder and its mark speak of the wild life. */
+  peopled?: boolean
   epochNow: number
   gameNow: number
 }
@@ -149,16 +151,16 @@ function elemsOf(planet: PlanetSpec, state: PlanetState): ElemFact[] {
   ]
 }
 
-function markOf(input: WorldInput, alive: boolean): LadderFacts['mark'] {
+function markOf(input: WorldInput, alive: boolean, name: string): LadderFacts['mark'] {
   const { life, loss, fall } = input
   if (!alive && loss !== undefined) {
-    return { icon: CAUSE_ICON[loss.cause] ?? 'star', tip: `Life ended ${formatYearsShort(yearsOf(input.gameNow - loss.time))} ago: ${lifeLossText(loss.cause).toLowerCase()}` }
+    return { icon: CAUSE_ICON[loss.cause] ?? 'star', tip: `${name} ended ${formatYearsShort(yearsOf(input.gameNow - loss.time))} ago: ${lifeLossText(loss.cause).toLowerCase()}` }
   }
   if (alive && fall !== undefined) {
     return { icon: CAUSE_ICON[fall.cause] ?? 'star', tip: `Set back ${formatYearsShort(yearsOf(input.gameNow - fall.time))} ago by ${lifeLossText(fall.cause).toLowerCase()}, then climbed again` }
   }
   if (life !== undefined && life.endedAt >= 0 && life.cause !== undefined && life.cause !== LIFE_CAUSE.none) {
-    return { icon: CAUSE_ICON[life.cause] ?? 'star', tip: alive ? `Life started over after ${lifeLossText(life.cause).toLowerCase()}` : `Its last habitable spell ended: ${lifeLossText(life.cause).toLowerCase()}` }
+    return { icon: CAUSE_ICON[life.cause] ?? 'star', tip: alive ? `${name} started over after ${lifeLossText(life.cause).toLowerCase()}` : `Its last habitable spell ended: ${lifeLossText(life.cause).toLowerCase()}` }
   }
   return null
 }
@@ -174,8 +176,9 @@ function ladderOf(input: WorldInput): LadderFacts | null {
   const steps = rungs.map((r): LadderStep => ({ rung: r, icon: RUNG_ICON[r], state: r < rung ? 'on' : r === rung ? 'now' : 'off', tip: RUNG_TIP[r] + ladderWord(r < rung ? 'on' : r === rung ? 'now' : 'off') }))
   const at = rungs.indexOf(rung) + 1
   const where = ice ? 'under the ice, a shorter ladder of four steps' : 'on the surface, seven steps'
-  const tip = rung > 0 ? `Life: step ${at} of ${rungs.length}, ${where}` : life !== undefined && life.mode !== 0 ? `Life: none yet; it can start here (${where})` : 'Life: not possible here now'
-  return { steps, ice, mark: markOf(input, rung > 0), tip }
+  const name = input.peopled === true && rung < SURFACE_LADDER[SURFACE_LADDER.length - 1] ? 'Wild life' : 'Life'
+  const tip = rung > 0 ? `${name}: step ${at} of ${rungs.length}, ${where}` : life !== undefined && life.mode !== 0 ? `${name}: none yet; it can start here (${where})` : `${name}: not possible here now`
+  return { steps, ice, mark: markOf(input, rung > 0, name), tip }
 }
 
 export function worldPicture(input: WorldInput): WorldPicture {

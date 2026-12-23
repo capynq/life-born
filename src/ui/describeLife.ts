@@ -1,6 +1,6 @@
 import { LIFE_CAUSE } from '../systems/life'
 import { formatYearsShort, yearsOf } from './timeScale'
-import { lowerFirst } from './sentence'
+import { capitalise, lowerFirst } from './sentence'
 
 /* What the page says about a world's life (LB-7). The sim's row is the truth; the words here are the story a card, a tooltip and a toast tell, one short line per kind with the numbers kept for More. */
 export interface LifeState {
@@ -98,6 +98,16 @@ export function lifeCardLines(state: LifeState | undefined, loss: LifeLoss | und
     return {}
   }
   return { step: state.mode !== 0 ? 'No life yet' : endedByHand(state) ? 'No longer habitable · your hand' : '', span: spanText(state, epochNow) }
+}
+
+/* With a living people on the world the story names them, and the lines under it speak of the wild life. Minds are a people already, so those words stand. */
+export function peopledLife(lines: LifeCardLines, people: string | undefined): LifeCardLines {
+  const minds = lines.story === lifeWord(MINDS) || lines.story === lifeStory({ mode: UNDER_ICE_MODE, rung: MINDS })
+  if (people === undefined || minds || (lines.story === undefined && lines.step === undefined)) {
+    return lines
+  }
+  const step = lines.step?.replace(/^Life /, 'Wild life ').replace('No life yet', 'No wild life yet')
+  return { ...lines, story: capitalise(`${people} live here`), ...(step === undefined ? {} : { step }) }
 }
 
 /* A lifeless spell your climate nudge ended (LB-8). */

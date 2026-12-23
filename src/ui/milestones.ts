@@ -11,7 +11,7 @@ export const PROMPT_TEXT = {
   galaxy: 'A galaxy has formed · press G to find it',
   habitable: 'A habitable world · press N to visit',
   log: 'L opens Story',
-  civ: 'A civilisation spreads · its colour lies behind its stars, and the list on the left names every one (V shows them all)',
+  civ: 'A civilisation spreads · a line in its colour rings its stars, and the list on the left names every one (V fills them with glass)',
 } as const
 
 export type PromptId = keyof typeof PROMPT_TEXT

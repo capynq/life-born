@@ -5,6 +5,8 @@ import { rungInputOf, rungOf, type RungInput } from '../src/app/civRung'
 import { RUNG } from '../src/app/civRung.constants'
 import { SwarmIndex } from '../src/app/civSwarms'
 import { swarmCardOf } from '../src/app/swarmCard'
+import { PLATE_TABLES } from '../src/render/plateTables'
+import { swarmPixels } from '../src/ui/swarmRow'
 import { Framebuffer } from '../src/render/framebuffer'
 import { C } from '../src/render/palette'
 import { drawStar } from '../src/render/stars'
@@ -86,11 +88,28 @@ describe('a swarmed star on the map', () => {
 })
 
 describe('the star card swarm row', () => {
+  const plate = { ink: () => 7, tone: 0 }
+
+  test('its picture is the plate ball, more of it covered the more light is caught, not a ring of dots', () => {
+    PLATE_TABLES.finish()
+    const covered = (swarm: number): number => {
+      const view = swarmCardOf(1, { sysId: 1, host: 10, swarm, civ: 2, since: 0 }, () => '#ff0000', plate)!
+      const px = swarmPixels(view)
+      let lit = 0
+      for (let i = 3; i < px.length; i += 4) {
+        lit += px[i] > 0 ? 1 : 0
+      }
+      return lit
+    }
+    expect(covered(0.9)).toBeGreaterThan(covered(0.1))
+    expect(covered(0.9)).toBeGreaterThan(200)
+  })
   test('light captured in the holder\'s hue, or an abandoned swarm in grey', () => {
-    const live = swarmCardOf(1, { sysId: 1, host: 10, swarm: 0.4, civ: 2, since: 0 }, () => '#ff0000')
+    const live = swarmCardOf(1, { sysId: 1, host: 10, swarm: 0.4, civ: 2, since: 0 }, () => '#ff0000', plate)
     expect(live).toMatchObject({ share: 0.4, hue: '#ff0000', title: 'Light captured 40%' })
-    expect(live?.by.startsWith('Built by the ')).toBe(true)
-    expect(swarmCardOf(1, { sysId: 1, host: 10, swarm: 0.3, civ: -1, since: 0 }, () => '#ff0000')).toMatchObject({ hue: null, by: 'An abandoned swarm, falling' })
-    expect(swarmCardOf(1, undefined, () => '#ff0000')).toBeNull()
+    expect(live?.by.startsWith('Held by the ')).toBe(true)
+    expect(live?.plates).toMatchObject({ swarm: 0.4, hue: 7, seed: 10 })
+    expect(swarmCardOf(1, { sysId: 1, host: 10, swarm: 0.3, civ: -1, since: 0 }, () => '#ff0000', plate)).toMatchObject({ hue: null, plates: { hue: -1 }, by: 'An abandoned swarm, falling' })
+    expect(swarmCardOf(1, undefined, () => '#ff0000', plate)).toBeNull()
   })
 })
