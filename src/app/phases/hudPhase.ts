@@ -197,9 +197,16 @@ export class HudPhase {
     if (feed.isOpen || (codex.isOpen && codex.tab === 'story')) {
       milestones.markDone('log')
     }
+    /* closeShown is false at a system stop, which for a tight system lies past Z0: no close-up to speak of there. */
+    const closeShown = closeUp.closeShown()
     if (!closeUp.glide.active && closeUp.stop() === 'close') {
-      closeHints.fire(this.closeHintId(frame))
+      if (closeShown && !closeUp.traveling) {
+        closeHints.fire(this.closeHintId(frame))
+      }
       milestones.notify('closeup', at)
+    }
+    if (!closeShown && !closeUp.traveling) {
+      closeHints.leftCloseUp()
     }
     onboarding.notify('tick', at)
     milestones.notify('tick', at)

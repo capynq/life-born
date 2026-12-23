@@ -22,6 +22,7 @@ import type { FocusTarget } from '../ui/feedTypes'
 import { GalaxySpots, type FirstGalaxy, type GalaxyPing } from './galaxySpots'
 import type { FrameData } from '../worker/protocol'
 import type { GalaxyWatchPort } from './ports'
+import { TOP_PANELS } from './topPanels.constants'
 
 const WIND_BUFFER = 256
 const AVOID_REFRESH_MS = 500
@@ -57,6 +58,16 @@ interface HistoryKey {
   rev: number
   epoch: number
   value: GalaxyHistory | undefined
+}
+
+/* Where the top panels stand, in the labels' own pixels: a centred panel is moved by a transform, which the offsets do not see. */
+function panelRects(ui: HTMLElement): AvoidRect[] {
+  const origin = ui.getBoundingClientRect()
+  return TOP_PANELS.flatMap((selector) => {
+    const panel = ui.querySelector<HTMLElement>(selector)
+    const box = panel === null || panel.hidden ? null : panel.getBoundingClientRect()
+    return box === null || box.width === 0 ? [] : [{ x: box.left - origin.left, y: box.top - origin.top, w: box.width, h: box.height }]
+  })
 }
 
 export class GalaxyWatch {
@@ -383,8 +394,7 @@ export class GalaxyWatch {
       return this.avoidRects
     }
     this.avoidAt = at
-    const panel = this.deps.ui.querySelector<HTMLElement>('.hud')
-    this.avoidRects = panel === null || panel.hidden ? [] : [{ x: panel.offsetLeft, y: panel.offsetTop, w: panel.offsetWidth, h: panel.offsetHeight }]
+    this.avoidRects = panelRects(this.deps.ui)
     return this.avoidRects
   }
 

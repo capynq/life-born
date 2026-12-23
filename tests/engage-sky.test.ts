@@ -5,6 +5,7 @@ import { Effects } from '../src/render/effects'
 import { Framebuffer } from '../src/render/framebuffer'
 import { boilOf } from '../src/render/starTime'
 import { C, PALETTE_RGB, RAMP } from '../src/render/palette'
+import { stepStarTime } from '../src/render/starTime'
 import { drawStar, motionTime, setTwinkleStill, twinkleWave } from '../src/render/stars'
 
 const SIZE = 64
@@ -168,6 +169,7 @@ describe('reduced motion holes, neutron stars and giants', () => {
   })
 
   test('a still sky stops the clock that turns black holes and neutron stars', () => {
+    stepStarTime(undefined, 0)
     expect(motionTime(7.9)).toBe(7.9)
     setTwinkleStill(true)
     expect(motionTime(7.9)).toBe(motionTime(1.3))

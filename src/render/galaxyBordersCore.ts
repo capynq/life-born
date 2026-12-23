@@ -6,6 +6,7 @@ import { MIN_MEMBERS } from '../galaxies/cluster'
 import { GalaxyFrame, type Anchor, type FrameBodies, type GalaxyTrack } from '../galaxies/membership'
 import type { Galaxy } from '../galaxies/tracker'
 import { OUTLINE_BINS, TAU, binAngle, outlineVisibility, tidalRadius, profileOf, reachProfileOf, chaikin } from './galaxyOutlineProfile'
+import { RING_SLACK } from './galaxyBorders.constants'
 import { plotLine } from './galaxyOutlineRaster'
 import type { Outline } from './galaxyOutlineProfile'
 
@@ -54,6 +55,22 @@ export interface BorderStat {
   minYPx: number
   maxXPx: number
   maxYPx: number
+}
+
+/* The squared radii outside which no sample of a reach halo can light: it lights only past the outline and short of the reach, in the bins beside one whose reach stands past its outline. Null when none does. */
+export function reachRing(disc: ArrayLike<number>, outer: ArrayLike<number>): { from2: number; to2: number } | null {
+  let from = Infinity
+  let to = 0
+  for (let i0 = 0; i0 < disc.length; i0++) {
+    const i1 = (i0 + 1) % disc.length
+    if (outer[i0] > disc[i0] || outer[i1] > disc[i1]) {
+      from = Math.min(from, disc[i0], disc[i1])
+      to = Math.max(to, outer[i0], outer[i1])
+    }
+  }
+  const lo = Math.max(0, from - RING_SLACK)
+  const hi = to + RING_SLACK
+  return to === 0 ? null : { from2: lo * lo, to2: hi * hi }
 }
 
 export class GalaxyBorders {
@@ -338,6 +355,10 @@ export class GalaxyBorders {
     if (cx + maxR < 0 || cx - maxR > camera.viewW || cy + maxR < 0 || cy - maxR > camera.viewH) {
       return
     }
+    const ring = reachRing(this.reachDisc, this.reachOuter)
+    if (ring === null) {
+      return
+    }
     const x0 = Math.max(0, Math.floor(cx - maxR))
     const x1 = Math.min(fb.width - 1, Math.ceil(cx + maxR))
     const y0 = Math.max(0, Math.floor(cy - maxR))
@@ -346,6 +367,10 @@ export class GalaxyBorders {
       for (let x = x0; x <= x1; x += REACH_STEP) {
         const dx = x + 0.5 - cx
         const dy = y + 0.5 - cy
+        const d2 = dx * dx + dy * dy
+        if (d2 < ring.from2 || d2 > ring.to2) {
+          continue
+        }
         const d = Math.hypot(dx, dy)
         const pos = ((Math.atan2(dy, dx) + Math.PI) / TAU) * OUTLINE_BINS - 0.5
         const b0 = Math.floor(pos)

@@ -4,7 +4,7 @@ import { loadSettings, selectGasOf, updateSettings, type Settings } from '../ui/
 
 export interface PageFlagsPort {
   refreshSettings(): void
-  hint(text: string): void
+  hint(text: string): void | (() => void)
 }
 
 /* The few switches of the page that no single controller owns: quiet mode, picking gas giants, the dark matter view, and the once-only hint that shows the way back out of a dive. */
@@ -49,9 +49,9 @@ export class PageFlags {
     this.gasOn = selectGasOf(settings)
   }
 
-  hintUnlessQuiet(text: string): void {
+  hintUnlessQuiet(text: string): void | (() => void) {
     if (!this.quietOn) {
-      this.port.hint(text)
+      return this.port.hint(text)
     }
   }
 }

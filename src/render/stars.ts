@@ -9,7 +9,7 @@ import { starSprite } from './starDress'
 import { emitHalo } from './starGlow'
 import { drawnRadius } from './starSize'
 import { blit } from './starSprite'
-import { boilOf, growStep, motionStill, twinkleWave } from './starTime'
+import { boilOf, growStep, livedTime, motionStill, twinkleWave } from './starTime'
 import { dwarfLookOf, dwarfSprite } from './smallBodies'
 
 export { motionStill, setTwinkleStill, twinkleAngle, twinkleWave } from './starTime'
@@ -44,9 +44,9 @@ export function starCorePx(radiusPx: number, size: number = STAR_CORE_CAP_PX): n
   return Math.max(1, Math.min(radiusPx, size))
 }
 
-/* The clock of everything else that turns by itself on the map: the wall clock, or one fixed moment when the player asked for less motion. */
+/* The clock of everything else that turns by itself: the wall clock less the paused seconds, or one fixed moment when the player asked for less motion. */
 export function motionTime(realTime: number): number {
-  return motionStill() ? STILL_S : realTime
+  return motionStill() ? STILL_S : livedTime(realTime)
 }
 
 export function toneInk(tone: number): number {

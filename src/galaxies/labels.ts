@@ -85,6 +85,16 @@ function hitsAny(spot: Spot, avoid: readonly AvoidRect[]): boolean {
   )
 }
 
+/* A kept label with no free spot still shows, but under whatever panel it would cross. */
+function belowPanels(spot: Spot, avoid: readonly AvoidRect[]): Spot {
+  for (const r of [...avoid].sort((a, b) => a.y - b.y)) {
+    if (hitsAny(spot, [r])) {
+      spot.y = r.y + r.h + LABEL_BOX_PX.h / 2
+    }
+  }
+  return spot
+}
+
 function spotFor(slot: number, x: number, y: number, reach: number, view: LabelView): Spot {
   const half = LABEL_BOX_PX.w / 2
   switch (slot) {
@@ -183,7 +193,7 @@ export function layoutGalaxyLabels(
       if (g.uid !== keepUid) {
         continue
       }
-      spot = spotFor(SLOT_ABOVE, x, y, reach, view)
+      spot = belowPanels(spotFor(SLOT_ABOVE, x, y, reach, view), avoid)
     }
     placed.push(spot)
     formingShown += forming ? 1 : 0

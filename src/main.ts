@@ -278,9 +278,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const markers = new Markers({ seed: params.seed, camera, lookup, intake, selectGas: () => flags.selectGas, shownClose: () => closeUp.shown, comets: () => impacts.look.set })
   restoreParts(plan, { onboarding, galaxyWatch, milestones, toastPolicy, rogueCauses })
 
-  const closeHints = new CloseHints(storage, (text) => {
-    flags.hintUnlessQuiet(text)
-  })
+  const closeHints = new CloseHints(storage, (text) => flags.hintUnlessQuiet(text))
   const now = (): number => performance.now()
   const inputClock = new InputClock(window, now)
   const cam = new CameraControl({

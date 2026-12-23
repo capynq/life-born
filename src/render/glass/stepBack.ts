@@ -24,6 +24,26 @@ function moonlight(step: number): Uint8Array {
   return table
 }
 
+const pairs = new Uint16Array(65536)
+let pairedStep = -1
+
+/* The same table two pixels at a time, the first in the low byte; kept for one step. */
+function moonlightPairs(step: number): Uint16Array {
+  if (step !== pairedStep) {
+    const table = moonlight(step)
+    for (let i = 0; i < pairs.length; i++) {
+      pairs[i] = table[i & 255] | (table[i >>> 8] << 8)
+    }
+    pairedStep = step
+  }
+  return pairs
+}
+
+/* A plane's whole groups of four pixels, for reading them at once. */
+function foursOf(plane: Uint8Array): Uint32Array {
+  return new Uint32Array(plane.buffer, plane.byteOffset, plane.length >>> 2)
+}
+
 /* How far the art has stepped back at a share of its light: 0 none, 1 as far as in a crowded galaxy, more while a people is chosen. */
 const depth = (dim: number): number => (1 - dim) / (1 - DIM.crowded)
 
@@ -56,7 +76,18 @@ export class StepBack {
     draw()
     const { keep, before } = this
     const { pixels } = fb
-    for (let i = 0; i < pixels.length; i++) {
+    const now = foursOf(pixels)
+    const was = foursOf(before)
+    for (let f = 0; f < now.length; f++) {
+      if (now[f] !== was[f]) {
+        this.keepChanged(pixels, before, keep, f * 4, f * 4 + 4)
+      }
+    }
+    this.keepChanged(pixels, before, keep, now.length * 4, pixels.length)
+  }
+
+  private keepChanged(pixels: Uint8Array, before: Uint8Array, keep: Uint8Array, from: number, to: number): void {
+    for (let i = from; i < to; i++) {
       if (pixels[i] !== before[i]) {
         keep[i] = pixels[i] + 1
         this.clouds = true
@@ -99,9 +130,25 @@ export class StepBack {
       return
     }
     const table = moonlight(step)
+    const both = moonlightPairs(step)
     const { keep } = this
     const { pixels } = fb
-    for (let i = 0; i < pixels.length; i++) {
+    const inked = foursOf(pixels)
+    const kept = foursOf(keep)
+    for (let f = 0; f < inked.length; f++) {
+      if (kept[f] === 0) {
+        const four = inked[f]
+        inked[f] = both[four & 65535] | (both[four >>> 16] << 16)
+      } else {
+        this.stepPixels(pixels, table, f * 4, f * 4 + 4)
+      }
+    }
+    this.stepPixels(pixels, table, inked.length * 4, pixels.length)
+  }
+
+  private stepPixels(pixels: Uint8Array, table: Uint8Array, from: number, to: number): void {
+    const { keep } = this
+    for (let i = from; i < to; i++) {
       const k = keep[i]
       const ink = pixels[i]
       if (k === 0 || (k !== ALWAYS && k !== ink + 1)) {

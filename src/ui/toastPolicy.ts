@@ -264,13 +264,13 @@ export class ToastPacer {
 
 export interface ToastDisplay {
   push(messages: readonly string[], onClick?: () => void): void
-  hint?(text: string): void
+  hint?(text: string): void | (() => void)
 }
 
 export interface ToastSink {
   push(messages: readonly Message[], onClick?: () => void): void
   log(messages: readonly Message[]): void
-  hint(text: string): void
+  hint(text: string): void | (() => void)
   releaseHeld?(): void
 }
 
@@ -397,8 +397,7 @@ export function observedToasts(display: ToastDisplay, observe: (message: Message
     },
     hint(text) {
       if (display.hint) {
-        display.hint(text)
-        return
+        return display.hint(text)
       }
       display.push([text])
     },

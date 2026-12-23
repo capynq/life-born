@@ -46,6 +46,7 @@ const WAS_CAP = 8
 
 export class SavedBook {
   private refs: SavedRef[] = []
+  private adoptedSet: ReadonlySet<number> | null = null
 
   constructor(
     private readonly adopted: () => readonly number[],
@@ -70,11 +71,22 @@ export class SavedBook {
   }
 
   bookmarked(id: number): boolean {
-    return this.hasRef({ kind: 'star', id })
+    return this.refs.some((r) => r.kind === 'star' && r.id === id)
   }
 
   has(id: number): boolean {
-    return this.bookmarked(id) || this.wasBookmarked(id) || this.adopted().includes(id)
+    return this.bookmarked(id) || this.wasBookmarked(id) || this.adoptedNow().has(id)
+  }
+
+  /* The feed asks of every record it holds, and the adopted list walks every name: read it once a task. */
+  private adoptedNow(): ReadonlySet<number> {
+    if (this.adoptedSet === null) {
+      this.adoptedSet = new Set(this.adopted())
+      queueMicrotask(() => {
+        this.adoptedSet = null
+      })
+    }
+    return this.adoptedSet
   }
 
   wasBookmarked(id: number): boolean {

@@ -194,10 +194,11 @@ export class DrawPhase {
     const { at, galaxiesImaged, frame } = c
     finder.refresh(at, frame)
     const farGlows = starLodAlpha(camera.zoom, farZoomOf(galaxies.list)) < 1
-    const laid = layoutGalaxyLabels(galaxiesImaged, camera, galaxyWatch.labelList, scene.borders, galaxyWatch.sel?.uid ?? null, galaxyWatch.avoid(at), farGlows)
+    const panels = galaxyWatch.avoid(at)
+    const laid = layoutGalaxyLabels(galaxiesImaged, camera, galaxyWatch.labelList, scene.borders, galaxyWatch.sel?.uid ?? null, panels, farGlows)
     galaxyLabels.update(laid, galaxyWatch.sel?.uid ?? null)
     const bands = civBands(camera, galaxiesImaged)
-    const boxes = laid.map((l) => ({ x: l.x - LABEL_BOX_PX.w / 2, y: l.y - LABEL_BOX_PX.h / 2, w: LABEL_BOX_PX.w, h: LABEL_BOX_PX.h }))
+    const boxes = [...panels, ...laid.map((l) => ({ x: l.x - LABEL_BOX_PX.w / 2, y: l.y - LABEL_BOX_PX.h / 2, w: LABEL_BOX_PX.w, h: LABEL_BOX_PX.h }))]
     const strip = this.d.civPage.presence.shareStrip(c.realTime, laid, galaxiesImaged, galaxyWatch.sel?.uid ?? null, galaxyLabels.hovered)
     if (strip !== null) {
       boxes.push(strip)

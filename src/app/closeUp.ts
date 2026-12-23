@@ -5,6 +5,7 @@ import { type CloseScene } from '../render/closeScene'
 import { type Point } from '../render/planets'
 import { selectionMove, type SelectionMove } from '../render/selectionMove'
 import type { BodyView } from '../render/view'
+import { wrapDelta } from '../sim/period'
 import { indexOfId, type SelectionView } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { FrameData } from '../worker/protocol'
@@ -14,6 +15,7 @@ import type { FrameIntake } from './frameIntake'
 import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
 import { CloseTargets } from './closeTargets'
+import { FAR_SCREENS } from './closeUp.constants'
 import { SelfClose } from './closeSelf'
 import { CloseScenes, type CloseScenesDeps } from './closeScenes'
 import { reachedSystemStop } from './systemStop'
@@ -316,6 +318,7 @@ export class CloseUp {
     if (this.inLock() && selected !== null && sameBody(selected, b) && camera.zoom >= zoom * (1 - 0.02)) {
       return
     }
+    const deep = this.deep
     this.travel = null
     this.heldBody = null
     if (b.planetIndex === null) {
@@ -323,8 +326,30 @@ export class CloseUp {
       this.scenes.warm(b)
       this.d.flight.remember()
     }
+    if (this.farOff(b)) {
+      this.flyFar(b, zoom, deep)
+      return
+    }
     this.enterLock()
     this.startClose(b, zoom, 'close')
+  }
+
+  private farOff(b: CloseBody): boolean {
+    const { camera, intake, lookup } = this.d
+    if (intake.drawn === null || !lookup.focusWorld(b, intake.drawn.pick, intake.drawn.systemTime, this.focusAt)) {
+      return false
+    }
+    const period = this.d.client.latest?.period ?? 0
+    const off = (d: number): number => (period > 0 ? wrapDelta(d, period) : d)
+    return Math.hypot(off(this.focusAt.x - camera.x), off(this.focusAt.y - camera.y)) * camera.zoom > FAR_SCREENS * this.d.viewMinPx()
+  }
+
+  /* As travelTo: the camera's own flight, which arrives in the close-up. */
+  private flyFar(b: CloseBody, zoom: number, deep: boolean): void {
+    this.glide.cancel()
+    this.parentOnArrival = false
+    this.travel = deep ? { to: b, close: true } : null
+    this.d.flight.startFlight({ from: null, to: { kind: 'body', body: b }, zoom, arrive: 'close', swap: null })
   }
 
   frameZoomOf(b: CloseBody): number {

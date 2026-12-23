@@ -11,7 +11,7 @@ let held = 0
 let lastTime = Number.NaN
 let lastAt = Number.NaN
 
-/* Once a drawn frame: a wall second in which the world's time stood still is one the stars do not see. A wall clock that starts again starts them again. */
+/* Once a tick ahead of the card (ViewPhase), and again by the scene, where it adds nothing: a wall second in which the world's time stood still is one the stars do not see. A wall clock that starts again starts them again. */
 export function stepStarTime(worldTime: number | undefined, realTime: number): void {
   if (worldTime === undefined || realTime < lastAt) {
     held = 0
@@ -40,8 +40,13 @@ export function motionStill(): boolean {
   return still
 }
 
+/* The wall clock less the seconds the world stood still: what eases or turns by itself runs on it, so a pause holds it and it goes on from there. */
+export function livedTime(realTime: number): number {
+  return realTime - held
+}
+
 export function starTime(realTime: number): number {
-  return still ? 0 : realTime - held
+  return still ? 0 : livedTime(realTime)
 }
 
 const unitHash = (id: number, salt: number): number => hash32(id, salt) * UNIT

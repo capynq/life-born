@@ -8,19 +8,60 @@ const BLOOM_GAIN = 1.1
 export function blurPass(src: Float32Array, dst: Float32Array, w: number, h: number, horizontal: boolean): void {
   const step = (horizontal ? 1 : w) * 3
   const n = horizontal ? w : h
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const o = (y * w + x) * 3
-      const at = horizontal ? x : y
-      const a = o - Math.min(2, at) * step
-      const b = o - Math.min(1, at) * step
-      const c = o + Math.min(1, n - 1 - at) * step
-      const d = o + Math.min(2, n - 1 - at) * step
-      dst[o] = (src[a] + src[b] + src[o] + src[c] + src[d]) * NORM
-      dst[o + 1] = (src[a + 1] + src[b + 1] + src[o + 1] + src[c + 1] + src[d + 1]) * NORM
-      dst[o + 2] = (src[a + 2] + src[b + 2] + src[o + 2] + src[c + 2] + src[d + 2]) * NORM
+  const lines = horizontal ? h : w
+  const across = horizontal ? w * 3 : 3
+  const tail = Math.max(2, n - 2)
+  for (let line = 0; line < lines; line++) {
+    const first = line * across
+    for (let at = 0; at < Math.min(2, n); at++) {
+      edgeMean(src, dst, first, at, n, step)
+    }
+    for (let at = tail; at < n; at++) {
+      edgeMean(src, dst, first, at, n, step)
     }
   }
+  if (horizontal) {
+    for (let line = 0; line < lines; line++) {
+      innerMeans(src, dst, line * across + 2 * step, tail - 2, step, step)
+    }
+    return
+  }
+  for (let at = 2; at < tail; at++) {
+    innerMeans(src, dst, at * step, lines, across, step)
+  }
+}
+
+function edgeMean(src: Float32Array, dst: Float32Array, first: number, at: number, n: number, step: number): void {
+  const a = first + Math.max(0, at - 2) * step
+  const b = first + Math.max(0, at - 1) * step
+  const o = first + at * step
+  const c = first + Math.min(n - 1, at + 1) * step
+  const d = first + Math.min(n - 1, at + 2) * step
+  dst[o] = (src[a] + src[b] + src[o] + src[c] + src[d]) * NORM
+  dst[o + 1] = (src[a + 1] + src[b + 1] + src[o + 1] + src[c + 1] + src[d + 1]) * NORM
+  dst[o + 2] = (src[a + 2] + src[b + 2] + src[o + 2] + src[c + 2] + src[d + 2]) * NORM
+}
+
+/* The same mean for `count` cells two or more from either edge. */
+function innerMeans(src: Float32Array, dst: Float32Array, from: number, count: number, next: number, step: number): void {
+  for (let i = 0, o = from; i < count; i++, o += next) {
+    for (let c = o; c < o + 3; c++) {
+      dst[c] = (src[c - 2 * step] + src[c - step] + src[c] + src[c + step] + src[c + 2 * step]) * NORM
+    }
+  }
+}
+
+/* One channel of a 4 x 4 block of the plane, in row order; `row` is a row's length. */
+function sum16(src: Float32Array, s: number, row: number): number {
+  const t = s + row
+  const u = t + row
+  const v = u + row
+  return (
+    src[s] + src[s + 3] + src[s + 6] + src[s + 9] +
+    src[t] + src[t + 3] + src[t + 6] + src[t + 9] +
+    src[u] + src[u + 3] + src[u + 6] + src[u + 9] +
+    src[v] + src[v + 3] + src[v + 6] + src[v + 9]
+  )
 }
 
 export class Bloom {
@@ -79,6 +120,15 @@ export class Bloom {
       for (let bx = 0; bx < w; bx++) {
         const x0 = bx * f
         const x1 = Math.min(fb.width, x0 + f)
+        if (x1 - x0 === 4 && y1 - y0 === 4) {
+          const s = (y0 * fb.width + x0) * 3
+          const row = fb.width * 3
+          const o = (by * w + bx) * 3
+          this.buffer[o] = sum16(src, s, row) / 16
+          this.buffer[o + 1] = sum16(src, s + 1, row) / 16
+          this.buffer[o + 2] = sum16(src, s + 2, row) / 16
+          continue
+        }
         let r = 0
         let g = 0
         let b = 0

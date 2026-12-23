@@ -1,20 +1,16 @@
 import type { Framebuffer } from './framebuffer'
 import { PALETTE_RGB } from './palette'
+import { bandAt, blankPlate, inside, outside, placeBands, shadePlate } from './plateBands'
 import { drawDebris } from './plateDebris'
 import { hotInk, innerInks, outerInks } from './plateInk'
-import { ANTIPODE, CELLS, layoutOf } from './plateLattice'
+import { CELLS, layoutOf } from './plateLattice'
 import { PLATE_TABLES } from './plateTables'
 import {
-  BEVEL_LIFT,
-  BEVEL_PX,
   DETAIL_BAND,
   DISC_HALF,
   DISC_LON_BITS,
   DISC_SUB_BITS,
   FRAME_AHEAD,
-  FRAME_SEAM_REACH,
-  GROOVE_DROP,
-  GROOVE_PX,
   HOT_GLOW,
   HOT_REACH,
   INNER_BASE,
@@ -22,26 +18,18 @@ import {
   INNER_FALL,
   INNER_GLOW,
   INNER_GLOW_DERELICT,
-  INNER_GROOVE,
-  INNER_SEAM,
-  INNER_SEAM_REACH,
   INNER_SPREAD,
-  FACE_FULL_R,
   FRAME,
   HOLE,
   HOLE_LEVEL,
-  LAMP_PX,
   RANK_ROWS,
   RIM,
-  SEAM,
-  MAP_EDGE_SCALE,
-  MAP_EDGE_STEPS,
+  MAP_EDGE_BITS,
   MAP_LON_BITS,
   OUTER_BASE,
   OUTER_LIT,
   OUTER_SPREAD,
-  PANEL_DROP,
-  PANEL_PX,
+  PLATE_BAND_BITS,
   PLATE_COUNT,
   PLATE_LIGHT,
   PLATE_ROLL,
@@ -49,16 +37,12 @@ import {
   PLATE_TURN,
   PLATES_WHOLE,
   RIM_HOT_REACH,
-  RIM_SEAMS,
   SEAM_BASE,
   SEAM_FALL,
   SEAM_GLOW,
   SEAM_GLOW_EDGE,
   SEAM_LIT_FROM,
   SEAM_LIT_TO,
-  SEAM_PER_R,
-  SEAM_PX,
-  SEAM_SMALL,
   SOFT,
 } from './plates.constants'
 
@@ -89,14 +73,8 @@ interface PlateSun {
 const TAU = 2 * Math.PI
 const SIDE = 2 * DISC_HALF
 const LON_MASK = (1 << DISC_LON_BITS) - 1
+const EDGE_MASK = (1 << MAP_EDGE_BITS) - 1
 const PAL = Float32Array.from(PALETTE_RGB, (v) => v / 255)
-
-/* What a texel of the plate map means for this swarm now, by its packed value (cell and distance from the seam). Outside: two inks and how many of the 16 dither ranks take the second, as lo | hi << 8 | ranks << 16, or one of the marks SEAM, RIM, HOLE and FRAME (HOLE and under: no plate in the way). Inside, by the texel of the point opposite, which is what the far pass reads: the level before the fall toward the rim, HOLE_LEVEL where no plate stands. */
-const outside = new Int32Array(PLATE_COUNT * MAP_EDGE_STEPS)
-const inside = new Float32Array(PLATE_COUNT * MAP_EDGE_STEPS)
-
-/* The bands a plate is shaded in from its seam to its middle, as the edge step each ends at: they depend on the radius alone. */
-const ends = { seam: 0, wall: 0, rim: 0, bevel: 0, groove: 0, panelFrom: 0, panelTo: 0, lamp: 0, frame: 0 }
 
 let columns = new Int32Array(0)
 /* The near texel of each pixel of the disc's square, kept by the far pass for the near one of the same swarm. */
@@ -113,7 +91,8 @@ let whole = false
 let detail = 0
 let shift = 0
 let inner: readonly number[] = []
-let outer: readonly number[] = []
+let dark = 0
+let frameInk = 0
 let hot = 0
 let derelict = false
 let look: PlateLook = { swarm: 0, hue: -1, seed: 0, spin: 0, tone: 0 }
@@ -124,53 +103,6 @@ function mix(a: number, b: number, t: number): number {
 
 function unitOf(v: number, from: number, to: number): number {
   return Math.min(1, Math.max(0, (v - from) / (to - from)))
-}
-
-function packShade(ramp: readonly number[], level: number, soft: number): number {
-  const s = Math.min(0.9999, Math.max(0, level)) * (ramp.length - 1)
-  const i = Math.floor(s)
-  const f = Math.min(1, Math.max(0, (s - i - 0.5) / soft + 0.5))
-  return ramp[i] | (ramp[i + 1] << 8) | (Math.round(f * 16) << 16)
-}
-
-function stepAt(px: number): number {
-  return Math.min(MAP_EDGE_STEPS, Math.max(0, Math.round((px / R) * MAP_EDGE_SCALE)))
-}
-
-function placeBands(): void {
-  const seam = Math.min(SEAM_PX[1], Math.max(Math.min(SEAM_PX[0], R * SEAM_SMALL), R / SEAM_PER_R))
-  ends.seam = stepAt(seam)
-  ends.wall = stepAt(seam * INNER_SEAM_REACH)
-  ends.rim = derelict ? ends.seam : stepAt(seam * mix(1, RIM_SEAMS, detail))
-  ends.bevel = Math.max(ends.rim, stepAt(BEVEL_PX))
-  ends.groove = Math.max(ends.rim, stepAt(GROOVE_PX))
-  const face = Math.max(1, R / FACE_FULL_R)
-  ends.panelFrom = stepAt(PANEL_PX[0] * face)
-  ends.panelTo = stepAt(PANEL_PX[0] * face + PANEL_PX[1] - PANEL_PX[0])
-  ends.lamp = stepAt(LAMP_PX * face)
-  ends.frame = Math.max(1, stepAt(seam * FRAME_SEAM_REACH))
-}
-
-function shadePlate(k: number, face: number, wall: number, lamp: boolean): void {
-  const o = k * MAP_EDGE_STEPS
-  const end = o + MAP_EDGE_STEPS
-  const w = ANTIPODE[k] * MAP_EDGE_STEPS
-  const soft = mix(SOFT[0], SOFT[1], detail)
-  outside.fill(packShade(outer, face, soft), o + ends.rim, end)
-  outside.fill(SEAM, o, o + ends.seam)
-  outside.fill(RIM, o + ends.seam, o + ends.rim)
-  inside.fill(wall, w + ends.wall, w + MAP_EDGE_STEPS)
-  inside.fill(INNER_SEAM - (derelict ? INNER_DERELICT : 0), w, w + ends.wall)
-  if (detail === 0) {
-    return
-  }
-  outside.fill(packShade(outer, face + BEVEL_LIFT * detail, soft), o + ends.rim, o + ends.bevel)
-  outside.fill(packShade(outer, face - GROOVE_DROP * detail, soft), o + ends.bevel, o + ends.groove)
-  outside.fill(packShade(outer, face - PANEL_DROP * detail, soft), o + ends.panelFrom, o + ends.panelTo)
-  inside.fill(wall - INNER_GROOVE * detail, w + ends.bevel, w + ends.groove)
-  if (lamp) {
-    outside.fill(derelict ? 0 : outer[4] | (outer[4] << 8), o + ends.lamp, end)
-  }
 }
 
 /* Sets up the plates of one swarm at radius `radius` round a star `corePx` across its half (or round a pair, `corePx` the first's), for the drawFarPlates and drawNearPlates that follow: which plates stand, and the shade of each. `dim` thins the whole by dither. */
@@ -188,13 +120,15 @@ export function aimPlates(next: PlateLook, radius: number, corePx: number, dim =
   share = Math.min(1, next.swarm)
   whole = share >= PLATES_WHOLE
   detail = unitOf(R, DETAIL_BAND[0], DETAIL_BAND[1])
-  outer = outerInks(next.hue)
+  const outer = outerInks(next.hue)
   inner = innerInks(next.tone)
   hot = hotInk(next.tone)
   const turn = PLATE_TURN * next.spin
   const turns = turn / TAU
   shift = (1 << DISC_LON_BITS) - Math.floor((turns - Math.floor(turns)) * (1 << DISC_LON_BITS))
-  placeBands()
+  placeBands(R, derelict, detail, outer)
+  dark = outer[1]
+  frameInk = outer[2]
   const layout = layoutOf(next.seed)
   const cs = Math.cos(turn)
   const sn = Math.sin(turn)
@@ -204,12 +138,7 @@ export function aimPlates(next: PlateLook, radius: number, corePx: number, dim =
   const sr = Math.sin(PLATE_ROLL)
   for (let k = 0; k < PLATE_COUNT; k++) {
     if ((!whole && layout.rank[k] > share) || (derelict && layout.lost[k] === 1)) {
-      const o = k * MAP_EDGE_STEPS
-      outside.fill(HOLE, o, o + MAP_EDGE_STEPS)
-      inside.fill(HOLE_LEVEL, ANTIPODE[k] * MAP_EDGE_STEPS, (ANTIPODE[k] + 1) * MAP_EDGE_STEPS)
-      if (!derelict && detail > 0 && layout.rank[k] <= share + FRAME_AHEAD) {
-        outside.fill(FRAME, o, o + ends.frame)
-      }
+      blankPlate(k, !derelict && detail > 0 && layout.rank[k] <= share + FRAME_AHEAD)
       continue
     }
     const c = CELLS[k]
@@ -296,12 +225,12 @@ export function drawFarPlates(fb: Framebuffer, cx: number, cy: number): number {
         const s = samples[at]
         const cover = texels[((s >>> DISC_LON_BITS) << MAP_LON_BITS) | (((s + turn) & LON_MASK) >> DISC_SUB_BITS)]
         kept[j * side + i] = cover
-        if (outside[cover] > HOLE) {
+        if (outside[((cover >>> MAP_EDGE_BITS) << PLATE_BAND_BITS) | bandAt[cover & EDGE_MASK]] > HOLE) {
           continue
         }
         const f = samples[SIDE * SIDE - 1 - at]
         const seen = texels[((f >>> DISC_LON_BITS) << MAP_LON_BITS) | (((f + turn) & LON_MASK) >> DISC_SUB_BITS)]
-        const wall = inside[seen]
+        const wall = inside[((seen >>> MAP_EDGE_BITS) << PLATE_BAND_BITS) | bandAt[seen & EDGE_MASK]]
         const x = ox + i
         const b = (ranks >> ((x & 3) << 2)) & 15
         if (wall === HOLE_LEVEL || b >= dim) {
@@ -336,7 +265,7 @@ export function drawNearPlates(fb: Framebuffer, cx: number, cy: number): number 
   const turn = shift
   const dim = dim16
   const ramp = inner
-  const dark = derelict ? 0 : outer[1]
+  const unlit = derelict ? 0 : dark
   const reuse = nearKept
   const kept = nearTexels
   let n = 0
@@ -367,7 +296,7 @@ export function drawNearPlates(fb: Framebuffer, cx: number, cy: number): number 
           const s = samples[row + cols[i]]
           texel = texels[((s >>> DISC_LON_BITS) << MAP_LON_BITS) | (((s + turn) & LON_MASK) >> DISC_SUB_BITS)]
         }
-        const p = outside[texel]
+        const p = outside[((texel >>> MAP_EDGE_BITS) << PLATE_BAND_BITS) | bandAt[texel & EDGE_MASK]]
         if (p === HOLE) {
           continue
         }
@@ -384,7 +313,7 @@ export function drawNearPlates(fb: Framebuffer, cx: number, cy: number): number 
         }
         if (p === FRAME) {
           if (b < frame16) {
-            pixels[o] = outer[2]
+            pixels[o] = frameInk
           }
           continue
         }
@@ -400,7 +329,7 @@ export function drawNearPlates(fb: Framebuffer, cx: number, cy: number): number 
           continue
         }
         if (b >= lit16) {
-          pixels[o] = dark
+          pixels[o] = unlit
           continue
         }
         const out = Math.sqrt(d2) / mid

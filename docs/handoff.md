@@ -101,8 +101,8 @@ Scratch folders from the sessions before this file (integration copies, builder 
 Next, in this order:
 
 1. The owner looks at it while playing. Their findings outrank this list.
-2. Measure in the real game: frame times on the crowded galaxy map and in a home-world close-up. The sim's speed was measured on 2026-12-23: cca1b3f over d6ff759 is 0.99 to 1.01 in every window to 90 game-min (seed 3 only, `speedLock` track and marks; the noise pair gave the same spread).
-3. Slow frames known: 8.1 ms at p95 while zooming in on a sun-like star (limit 8); 10 to 12 ms in the first flight to a far system; frames of 6 ms while galaxies form right after a save loads; over 2 ms of map paint on 5 to 9% of the ticks of a crowded map while zooming.
+2. Frame times on the owner's machine. In headless Chrome on 2026-12-23 (`ruined.lifeborn`, 1440x900 at ratio 2, page work a frame, median / p95): whole box 4.8 / 5.8 ms, crowded galaxy map 9.9 / 11.1, zooming on it 10.0 / 12.0, a system with a swarm 5.1 / 6.1, a home world close up 7.3 / 8.7, a sun-like star filling the screen 9.7 / 10.9, the first flight to a far system p95 12.5. What costs most on the map now: the cloud blur (0.9 ms), star halos and the reach halo (0.65 each). The sim: cca1b3f over d6ff759 is 0.99 to 1.01 in every window to 90 game-min (seed 3 only, `speedLock` track and marks, noise pair alike).
+3. Slow spots left: frames of 6 ms while galaxies form right after a save loads.
 4. Small flaws: at 760 px tips and toasts cross the left rail, and at UI scale 1.5 the bar's icons cover the clock track; a galaxy card can change its picture when the galaxy's record moves to a neighbouring halo; a people's map hue can differ between two loads of a save.
 5. Then stage 2 of the milestone, the owner's play-check of all tasks in review.
 

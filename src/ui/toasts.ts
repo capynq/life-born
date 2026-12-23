@@ -75,8 +75,10 @@ export class Toasts {
     }
   }
 
-  hint(text: string): void {
-    this.show('hint', text)
+  /* The answer takes the hint away before its time. */
+  hint(text: string): () => void {
+    const id = this.show('hint', text)
+    return () => this.drop(id)
   }
 
   clearEvents(): void {
@@ -85,7 +87,7 @@ export class Toasts {
     }
   }
 
-  private show(kind: ToastKind, text: string, onClick?: () => void): void {
+  private show(kind: ToastKind, text: string, onClick?: () => void): number {
     const { item, evicted } = this.stack.add(kind, text)
     const node = element('div', 'toast', text)
     if (onClick !== undefined) {
@@ -101,6 +103,7 @@ export class Toasts {
     setTimeout(() => {
       this.drop(item.id)
     }, LIFETIME_MS)
+    return item.id
   }
 
   private drop(id: number): void {

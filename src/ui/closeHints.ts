@@ -14,10 +14,11 @@ const HINT_TEXT: Record<CloseHintId, () => string> = {
 
 export class CloseHints {
   private readonly fired = new Set<CloseHintId>()
+  private takeAway: (() => void) | null = null
 
   constructor(
     private readonly store: KeyValueStorage,
-    private readonly show: (text: string) => void,
+    private readonly show: (text: string) => void | (() => void),
   ) {}
 
   fire(id: CloseHintId): boolean {
@@ -30,7 +31,17 @@ export class CloseHints {
       return false
     }
     this.store.set(key, 'shown')
-    this.show(HINT_TEXT[id]())
+    const takeAway = this.show(HINT_TEXT[id]())
+    if (id !== 'wheelBlocked') {
+      this.takeAway?.()
+      this.takeAway = takeAway || null
+    }
     return true
+  }
+
+  /* What a hint says of the close-up is no use once the view has left it. */
+  leftCloseUp(): void {
+    this.takeAway?.()
+    this.takeAway = null
   }
 }

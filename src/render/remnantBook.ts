@@ -3,8 +3,9 @@ import { EASE, FEED_FROM, JET_HOLD_S, LEVEL_DECADES, SLOW_TURN_S, TORN_GAME_S, T
 import { NEUTRON_PARTS, neutronParts, neutronTurnS, type NeutronFacts, type NeutronParts } from './remnantLook'
 import { TAU } from './remnantPaint'
 import { motionStill, motionTime } from './stars'
+import { livedTime } from './starTime'
 
-/* What the page remembers about the black holes and neutron stars it draws, on the wall clock, so that a cause that jumps between two frames never makes the picture jump: a hole's brightness, jets, torn gas and axis and a neutron star's parts all move toward what the facts ask for, and a turn is integrated so its rate can change. The map, the close-up and the card read the same entry, so a body looks the same in all three. A body not drawn for FORGET_S starts at its facts again. */
+/* What the page remembers about the black holes and neutron stars it draws, on the wall clock less the paused seconds, so that a cause that jumps between two frames never makes the picture jump: a hole's brightness, jets, torn gas and axis and a neutron star's parts all move toward what the facts ask for, and a turn is integrated so its rate can change. The map, the close-up and the card read the same entry, so a body looks the same in all three. A body not drawn for FORGET_S starts at its facts again. */
 
 const FORGET_S = 1
 const MAX_STEP_S = 0.1
@@ -116,12 +117,13 @@ export class RemnantBook {
 
   /* A star that dies at a hole and a jet that leaves one are events, not frame columns: remembered here, a second star at the same hole keeps the first one's side while its gas is still there. */
   note(event: SimEvent, wall: number): void {
+    const now = livedTime(wall)
     if (event.type === 'blackHoleJet') {
-      remember(this.jets, event.id, wall)
+      remember(this.jets, event.id, now)
     } else if (event.type === 'blackHoleCapture' && event.tidal === true) {
       const before = this.tornStars.get(event.holeId)
-      const angle = before !== undefined && this.tornNow(before, wall) ? before.angle : (event.angle ?? 0)
-      remember(this.tornStars, event.holeId, { angle, game: event.time, wall })
+      const angle = before !== undefined && this.tornNow(before, now) ? before.angle : (event.angle ?? 0)
+      remember(this.tornStars, event.holeId, { angle, game: event.time, wall: now })
     }
   }
 
@@ -132,12 +134,13 @@ export class RemnantBook {
 
   tornAt(id: number, wall: number): number | null {
     const star = this.tornStars.get(id)
-    return star !== undefined && this.tornNow(star, wall) ? star.angle : null
+    return star !== undefined && this.tornNow(star, livedTime(wall)) ? star.angle : null
   }
 
   jetAt(id: number, wall: number): boolean {
     const at = this.jets.get(id)
-    return at !== undefined && wall - at < JET_HOLD_S && wall >= at
+    const now = livedTime(wall)
+    return at !== undefined && now - at < JET_HOLD_S && now >= at
   }
 
   private tornNow(star: TornStar, wall: number): boolean {
@@ -150,14 +153,15 @@ export class RemnantBook {
     const torn = tornAngle === null ? 0 : 1
     const jet = facts.jet || this.jetAt(id, wall) ? 1 : 0
     const wind = facts.wind ? 1 : 0
+    const now = livedTime(wall)
     const floor = torn === 1 ? TORN_LAMBDA : jet === 1 ? FEED_FROM : 0
     const lambda = Math.abs(facts.lambda) >= floor ? facts.lambda : facts.lambda < 0 ? -floor : floor
     const level = feedLevel(lambda)
     let e = this.holes.get(id)
-    const dt = e === undefined ? 0 : wall - e.seen
+    const dt = e === undefined ? 0 : now - e.seen
     if (e === undefined || Math.abs(dt) > FORGET_S) {
-      prune(this.holes, wall)
-      e = { seen: wall, level, lambda: lambdaOfLevel(level), jet, wind, torn, tornAngle: tornAngle ?? 0, axis: facts.axis, source: facts.axis }
+      prune(this.holes, now)
+      e = { seen: now, level, lambda: lambdaOfLevel(level), jet, wind, torn, tornAngle: tornAngle ?? 0, axis: facts.axis, source: facts.axis }
       this.holes.set(id, e)
       return e
     }
@@ -165,7 +169,7 @@ export class RemnantBook {
       return e
     }
     const step = Math.min(MAX_STEP_S, dt)
-    e.seen = wall
+    e.seen = now
     e.level = towardLevel(e.level, level, step)
     e.lambda = lambdaOfLevel(e.level)
     e.jet = toward(e.jet, jet, EASE.rise * step, EASE.fall * step)
@@ -202,11 +206,12 @@ export class RemnantBook {
   neutron(id: number, facts: NeutronFacts, wall: number, phase0: number): Readonly<NeutronShown> {
     const want = neutronParts(facts)
     const turnS = neutronTurnS(facts)
+    const now = livedTime(wall)
     let e = this.stars.get(id)
-    const dt = e === undefined ? 0 : wall - e.seen
+    const dt = e === undefined ? 0 : now - e.seen
     if (e === undefined || Math.abs(dt) > FORGET_S) {
-      prune(this.stars, wall)
-      e = { ...want, seen: wall, turnS, phase: phase0 + ((motionTime(wall) * facts.sense) / turnS) * TAU }
+      prune(this.stars, now)
+      e = { ...want, seen: now, turnS, phase: phase0 + ((motionTime(wall) * facts.sense) / turnS) * TAU }
       this.stars.set(id, e)
       return e
     }
@@ -214,7 +219,7 @@ export class RemnantBook {
       return e
     }
     const step = Math.min(MAX_STEP_S, dt)
-    e.seen = wall
+    e.seen = now
     for (const part of NEUTRON_PARTS) {
       e[part] = toward(e[part], want[part], EASE.rise * step, EASE.fall * step)
     }

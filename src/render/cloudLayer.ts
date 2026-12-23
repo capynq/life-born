@@ -63,6 +63,8 @@ export class CloudLayer {
   private afterglow: Rgba = NO_RGBA
   private mottle = 0
   private glowOrigin: GlowOrigin = { x: 0, y: 0 }
+  private steadyAfter = Number.NaN
+  private steadyMottle = Number.NaN
   private glowDirty = false
   private absorbDirty = false
   private glow: Float32Array = new Float32Array(0)
@@ -92,6 +94,7 @@ export class CloudLayer {
     this.rgba = new Uint8ClampedArray(n * 4)
     this.shade = new Uint8ClampedArray(n * 4)
     this.backdrop = new Uint8ClampedArray(n * 4)
+    this.steadyAfter = Number.NaN
     this.glowDirty = false
     this.absorbDirty = false
     this.active = false
@@ -247,8 +250,10 @@ export class CloudLayer {
     }
     const w = this.width
     const h = this.height
-    gaussBlurPlane(this.glow, this.glowScratch, w, h)
-    gaussBlurPlane(this.field, this.fieldScratch, w, h)
+    if (this.hasEmission) {
+      gaussBlurPlane(this.glow, this.glowScratch, w, h)
+    }
+    gaussBlurPlane(this.field, this.fieldScratch, w, h, this.hasAbsorb ? 2 : 1)
     const style = HAZE[this.level]
     const absorbCap = style.cap * ABSORB_CAP_RATIO
     const emission = this.rgba
@@ -258,6 +263,10 @@ export class CloudLayer {
       const o = i * 3
       const q = i * 4
       const d = this.field[o]
+      if (d === 0 && this.field[o + 1] === 0) {
+        emission[q] = emission[q + 1] = emission[q + 2] = emission[q + 3] = shade[q + 3] = 0
+        continue
+      }
       const hazeA = d > 0 ? style.cap * (1 - Math.exp(-style.gain * d)) : 0
       const absorbA = this.field[o + 1] > 0 ? absorbCap * (1 - Math.exp(-ABSORB_GAIN * this.field[o + 1])) : 0
       const scale = hazeA > 0 ? 1 / d : 0
@@ -364,6 +373,13 @@ export class CloudLayer {
     const out = this.backdrop
     const hot = this.hot
     const after = this.afterglow
+    /* With the bang's glow gone the picture no longer changes, whatever the view does. */
+    const steady = hot.a * gain <= 0
+    if (steady && after.a * gain === this.steadyAfter && this.mottle === this.steadyMottle) {
+      return
+    }
+    this.steadyAfter = steady ? after.a * gain : Number.NaN
+    this.steadyMottle = this.mottle
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const q = (y * w + x) * 4

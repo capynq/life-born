@@ -4,7 +4,7 @@ import { whiteDwarfTempK } from '../render/closeRemnant'
 import type { DiscPhase } from '../render/closeSelfTypes'
 import { holePictureKey, holePortraitRadius, renderHolePortrait, type HolePicture } from '../render/holePortrait'
 import { neutronPictureKey, neutronPortraitRadius, renderNeutronPortrait, type NeutronPicture } from '../render/neutronPortrait'
-import { motionTime } from '../render/stars'
+import { motionStill, motionTime } from '../render/stars'
 import type { RogueKind } from '../render/smallBodies'
 import { gatheredOf, starSizePx } from '../render/starSize'
 import { STAR_SIZE } from '../render/star.constants'
@@ -206,8 +206,9 @@ export class StarPortrait {
   }
 
   /* A black hole or a neutron star moves here as it does on the map, a dozen pictures a second, and stands still when the map does. */
-  show(look: StarLook, realTime = REMNANT_START_S): void {
-    const time = motionTime(Math.floor(realTime * REMNANT_FPS) / REMNANT_FPS)
+  show(look: StarLook, realTime?: number): void {
+    const at = realTime === undefined ? REMNANT_START_S : motionTime(realTime)
+    const time = motionStill() ? motionTime(at) : Math.floor(at * REMNANT_FPS) / REMNANT_FPS
     const remnant = look.hole !== undefined ? `${holePictureKey(look.hole)}|${time}` : look.neutron !== undefined ? `${neutronPictureKey(look.neutron)}|${time}` : ''
     const pair = look.pair === undefined ? '' : `${faceKey(look.pair.look)}|${look.pair.close ? 1 : 0}${look.pair.inside === true ? 1 : 0}`
     const key = `${look.kind}|${remnant === '' ? faceKey(look) : ''}|${swarmKey(look.swarm)}|${remnant}|${pair}|${look.comet === undefined ? '' : `${look.comet.key}|${Math.round(look.comet.tailX * 8)}|${Math.round(look.comet.tailY * 8)}|${Math.round(Math.log2(look.comet.rAU + 1) * 8)}`}`

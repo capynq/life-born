@@ -16,6 +16,7 @@ import { VisualClock } from '../visualClock'
 import { GalaxyReader } from '../galaxyReader'
 import type { ImpactSlow } from '../impactSlow'
 import type { TickContext } from '../tickContext'
+import { stepStarTime } from '../../render/starTime'
 
 export interface ViewPhaseDeps {
   intake: FrameIntake
@@ -63,6 +64,8 @@ export class ViewPhase {
       intake.noteDrawn(view, frame, at, systemTime, flags.selectGas)
       cam.carry(view, systemTime, frame.period)
     }
+    /* Ahead of the card, which reads the stars' clock before the scene is drawn. */
+    stepStarTime(systemTime, c.realTime)
     c.view = view
     c.systemTime = systemTime
     c.spin = this.visual.spin

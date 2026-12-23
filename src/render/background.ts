@@ -3,6 +3,7 @@ import type { Camera } from './camera'
 import { Z0 } from './closeup'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
+import { starTime } from './starTime'
 
 const LAYER_COUNT = 3
 const PARALLAX = [0.01, 0.03, 0.06] as const
@@ -65,13 +66,14 @@ export class Starfield {
   draw(fb: Framebuffer, cam: Camera, time: number, lens?: { plotStar(fb: Framebuffer, x: number, y: number, color: number): void }): void {
     const tile = this.tileSize
     const zoomScale = Math.pow(Math.min(cam.zoom, Z0), 0.25)
+    const at = starTime(time)
     for (let s = 0; s < this.count; s++) {
       const shift = PARALLAX[this.layers[s]] * zoomScale
       const wx = Math.round(positiveMod(this.xs[s] - cam.x * shift, tile)) % tile
       const wy = Math.round(positiveMod(this.ys[s] - cam.y * shift, tile)) % tile
       let color = this.colors[s]
       if (this.twinkles[s] === 1) {
-        const lit = Math.sin(time * this.rates[s] + this.phases[s]) > 0
+        const lit = Math.sin(at * this.rates[s] + this.phases[s]) > 0
         color = lit ? C.steel : C.slate
       }
       for (let px = wx; px < fb.width; px += tile) {

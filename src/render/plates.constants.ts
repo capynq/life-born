@@ -15,6 +15,9 @@ export const MAP_EDGE_BITS = 7
 export const MAP_EDGE_STEPS = 1 << MAP_EDGE_BITS
 export const MAP_EDGE_SCALE = 580
 
+/* A swarm's shade tables hold one entry a plate for each band a plate is shaded in, from its seam to its middle: 1 << PLATE_BAND_BITS of them at most. */
+export const PLATE_BAND_BITS = 4
+
 /* The view of a sphere under the structure's fixed lean, once for every radius: DISC_HALF samples a radius, each packed as row << DISC_LON_BITS | longitude in 1 / 2^DISC_SUB_BITS of a texel. */
 export const DISC_HALF = 384
 export const DISC_SUB_BITS = 4
