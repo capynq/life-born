@@ -75,7 +75,7 @@ export class SwarmRow {
     if (view === null) {
       return
     }
-    const sig = `${view.title}|${view.by}|${view.hue}|${Math.round(view.share * PLATE_COUNT)}|${view.plates.seed}|${PLATE_TABLES.ready}`
+    const sig = `${view.title}|${view.by}|${view.hue}|${Math.round(view.share * PLATE_COUNT)}|${view.plates.seed}|${view.plates.tone}|${view.plates.hue}|${PLATE_TABLES.ready}`
     if (sig === this.sig) {
       return
     }

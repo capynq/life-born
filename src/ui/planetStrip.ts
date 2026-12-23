@@ -293,7 +293,7 @@ export class PlanetStrip {
     }
     const stamp = status === 'present' ? this.track(slot, planet, state, index, seed) : -1
     const map = this.mapOf(planet)
-    const home = map === null ? '' : `${map.rec}|${map.era}|${map.living >> 3}`
+    const home = map === null ? '' : `${map.rec}|${map.era}|${Math.round(4 * Math.log2(1 + map.living))}`
     const same = seed === slot.seed && home === slot.home && state.cls === slot.cls && planet.wet === slot.wet && status === slot.status && gate === slot.gate && stamp === slot.stamp
     if (same && bucket === slot.bucket) {
       return

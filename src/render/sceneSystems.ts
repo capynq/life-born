@@ -170,7 +170,7 @@ export function drawSystemFronts(
       skipMask: (sys.over ?? 0) | (state.close !== undefined && sys.id === state.close.starId ? (state.close.drawnPlanets ?? (state.close.planetIndex === null ? 0 : 1 << state.close.planetIndex)) : 0),
     })
     if (state.impacts !== undefined && state.impacts.hostId === sys.id && state.impacts.items.length > 0) {
-      drawComets(fb, sys.sx, sys.sy, camera.zoom, state.impacts.items, alpha * focusDimFor(sys.id, state.focusStarId), state.close?.comet?.key ?? -1, sys.full)
+      drawComets(fb, sys.sx, sys.sy, camera.zoom, state.impacts.items, alpha * focusDimFor(sys.id, state.focusStarId), state.close?.comet?.key ?? -1, sys.full, ~(sys.over ?? 0))
     }
     if (!lavaBefore && visibility.lavaVisible) {
       visibility.lavaAt = anchorOf(sys)

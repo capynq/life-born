@@ -36,7 +36,8 @@ describe('the card of a world a second people lives on', () => {
     expect(peopledLife({ step: 'No life yet' }, 'the Xi')).toEqual({ story: 'The Xi live here', step: 'No wild life yet' })
     expect(peopledLife(microbes, undefined)).toEqual(microbes)
     expect(peopledLife({ story: 'Minds have risen' }, 'the Xi').story).toBe('Minds have risen')
-    expect(peopledLife({}, 'the Xi')).toEqual({})
+    expect(peopledLife({}, 'the Xi')).toEqual({ story: 'The Xi live here' })
+    expect(peopledLife({}, undefined)).toEqual({})
   })
 
   test('the World tab ladder speaks of the wild life too, until minds', () => {

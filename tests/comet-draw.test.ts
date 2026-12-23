@@ -32,6 +32,19 @@ describe('the impactors in the system view draw nothing they should not', () => 
     expect(lit(fb)).toBe(0)
   })
 
+  test('only those bound for the worlds asked for are drawn, falling or landed', () => {
+    for (const landed of [false, true]) {
+      const seen = [1 << 2, ~(1 << 2)].map((slots) => {
+        const fb = new Framebuffer(100, 100)
+        fb.clear(C.void)
+        drawComets(fb, 20, 30, 100, [item({ slot: 2, landed, glow: 1, dx: 0.3, dy: 0.2, endDx: 0.3, endDy: 0.2 })], 1, -1, null, slots)
+        return lit(fb)
+      })
+      expect(seen[0]).toBeGreaterThan(0)
+      expect(seen[1]).toBe(0)
+    }
+  })
+
   test('the head is a bright core in ice at the star plus its drawn offset times the scale, a giant warmer and a pixel wider', () => {
     const fb = new Framebuffer(100, 100)
     fb.clear(C.void)

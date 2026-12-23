@@ -35,7 +35,7 @@ import { bodyDiscPx } from '../render/starDisc'
 import type { BodyView } from '../render/view'
 import type { LifeBook, LifeFall, LifeTally } from './lifeBook'
 import type { LifeRow } from '../features/life/frame'
-import { lifeCardLines, lifeStory, type LifeCardLines, type LifeLoss } from '../ui/describeLife'
+import { lifeCardLines, lifeStory, peopledLife, type LifeCardLines, type LifeLoss } from '../ui/describeLife'
 
 export interface Positions {
   count: number
@@ -52,7 +52,7 @@ export interface WorldLookupDeps {
   galaxies: Pick<GalaxyTracker, 'galaxyNameOfBody'>
   rogueCauses: Pick<RogueCauses, 'get'>
   life?: Pick<LifeBook, 'rowOf' | 'rungOf' | 'lossOf' | 'fallOf' | 'tally'>
-  civ?: { markOf(hostId: number, sysId: number, planet: number): CivLook | undefined }
+  civ?: { markOf(hostId: number, sysId: number, planet: number): CivLook | undefined; dwellersAt?(hostId: number, planet: number): string | undefined }
 }
 
 /* Stateless reads of the world behind a body id: its system, host spec, light, planet state and the text the tooltips and the Your Stars rows show. Every member is an arrow property so a caller may hold it bare. */
@@ -149,6 +149,12 @@ export class WorldLookup {
   /* The word a world's life goes by ('' for none), for a tooltip. */
   readonly lifeWordOf = (hostId: number, planetIndex: number): string => lifeStory(this.d.life?.rowOf(hostId, planetIndex))
 
+  /* The same word, or the people that live there now in place of the wild life. */
+  readonly dwellerWordOf = (hostId: number, planetIndex: number): string => {
+    const story = this.lifeWordOf(hostId, planetIndex)
+    return story === '' ? story : (peopledLife({ story }, this.d.civ?.dwellersAt?.(hostId, planetIndex)).story ?? story)
+  }
+
   readonly worldStateOf = (p: PlanetSpec, frame: FrameData, index: number): PlanetState => planetStateFor(p, this.hostLightOf(frame, index))
 
   /* What impacts did to this world, from how its effective spec differs from the one the generator made; undefined when nothing visible changed. */
@@ -167,7 +173,7 @@ export class WorldLookup {
       starSeed: starSystemSeed(this.d.seed, sysId),
       look: this.hostLookOf(frame, index),
       ...(this.d.civ === undefined ? {} : { civ: host.planets.map((p) => this.civOf(frame, index, p.index)) }),
-      ...(this.d.life === undefined ? {} : { life: host.planets.map((p) => this.d.life?.rungOf(frame.id[index], p.index) ?? 0), lifeWords: host.planets.map((p) => this.lifeWordOf(frame.id[index], p.index)) }),
+      ...(this.d.life === undefined ? {} : { life: host.planets.map((p) => this.d.life?.rungOf(frame.id[index], p.index) ?? 0), lifeWords: host.planets.map((p) => this.dwellerWordOf(frame.id[index], p.index)) }),
       planets: host.planets,
       states: host.planets.map((p) => this.worldStateOf(p, frame, index)),
       statuses: host.planets.map((p, k) => {

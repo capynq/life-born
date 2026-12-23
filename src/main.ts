@@ -265,7 +265,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   feedWiring.watchStory(() => codex.isOpen && codex.tab === 'story')
   const rogueCauses = new RogueCauses()
   const lifeBook = new LifeBook()
-  const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses, life: lifeBook, civ: { markOf: (host, sys, planet) => civPage.looks.markOf(host, sys, planet) } })
+  const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses, life: lifeBook, civ: { markOf: (host, sys, planet) => civPage.looks.markOf(host, sys, planet), dwellersAt: (host, planet) => civPage.dwellersAt(host, planet) } })
   const lifeWatch = new LifeWatch({ book: lifeBook, log: feed.log, toasts, world: feedWorld, saved: savedBook })
   const civPage = new CivPage({ seed: params.seed, ui, client, storage, saved: savedBook, systemOf: (id) => lookup.systemIdOfBody(id), log: feed.log, toasts, galaxies: () => galaxies.list, autopilot: () => galaxyTour.tour.autopilot || opening.busy, focus: (target) => feedFocus.focusEntry(target), lifeRung: (hostId, slot) => lifeBook.rungOf(hostId, slot), covered: () => floating.anyOpen || help.isOpen, pace, hudLine: hud.civLine, civTab: (sysId, planet) => card.requestCiv(sysId, planet) })
   const civs = civPage.layer

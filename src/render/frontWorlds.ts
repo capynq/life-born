@@ -1,3 +1,4 @@
+import { drawComets } from './cometDraw'
 import { Kind } from '../sim/bodies'
 import { ringSpecFor } from '../surface/rings'
 import { drawnOrbitRadius, planetStateFor, type PlanetSpec } from '../systems'
@@ -80,5 +81,8 @@ export function drawWorldsOver(fb: Framebuffer, roster: SystemRoster, camera: Ca
       pair: sys.pair,
       rigOf: (planetIndex) => sys.overRigs?.get(planetIndex) ?? null,
     })
+    if (state.impacts?.hostId === sys.id) {
+      drawComets(fb, sys.sx, sys.sy, camera.zoom, state.impacts.items, alpha * focusDimFor(sys.id, state.focusStarId), state.close?.comet?.key ?? -1, sys.full, sys.over)
+    }
   }
 }

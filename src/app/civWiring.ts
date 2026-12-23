@@ -271,6 +271,12 @@ export class CivPage {
     }
   }
 
+  /* The living people on a world now, in words. */
+  dwellersAt(hostId: number, planet: number): string | undefined {
+    const civ = dwellersOf(this.layer.book, hostId, planet)
+    return civ < 0 ? undefined : civWord(this.d.seed, civ)
+  }
+
   /* The card's civ facts for the selected star (planet null) or world, rebuilt only when the book, the roster, the heard turning points, the asks, the map hues, the pause, the place or the wall second changes. `at` is the tick's wall time in ms. */
   cardFor(frame: FrameData, index: number, planet: number | null, at: number): CivCardFacts {
     const sysId = frame.sysId[index] >= 0 ? frame.sysId[index] : frame.id[index]
@@ -306,8 +312,7 @@ export class CivPage {
             place,
           ),
         }
-    const dweller = planet === null ? -1 : dwellersOf(book, hostId, planet)
-    this.cardFacts.dwellers = dweller < 0 ? undefined : civWord(this.d.seed, dweller)
+    this.cardFacts.dwellers = planet === null ? undefined : this.dwellersAt(hostId, planet)
     this.cardFacts.swarm = planet === null ? this.swarmOf(frame, index) : null
     if (this.cardFacts.view !== null) {
       const nod = this.layer.nods?.nodOf(this.cardFacts.view.civ) ?? null

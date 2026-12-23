@@ -305,7 +305,7 @@ export class CloseGlobe {
 
   /* The map of the world shown, where the page holds one on this grid. */
   private knownFor(surface: Surface, options: CloseDrawOptions): WorldMap | null {
-    const map = options.world?.map ?? (options.sample === true ? this.known : null) ?? this.home
+    const map = options.world?.map ?? this.home ?? (options.sample === true ? this.known : null)
     return map !== null && WorldGlobeLayer.fits(surface, map) ? map : null
   }
 

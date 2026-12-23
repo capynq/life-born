@@ -103,7 +103,7 @@ export function lifeCardLines(state: LifeState | undefined, loss: LifeLoss | und
 /* With a living people on the world the story names them, and the lines under it speak of the wild life. Minds are a people already, so those words stand. */
 export function peopledLife(lines: LifeCardLines, people: string | undefined): LifeCardLines {
   const minds = lines.story === lifeWord(MINDS) || lines.story === lifeStory({ mode: UNDER_ICE_MODE, rung: MINDS })
-  if (people === undefined || minds || (lines.story === undefined && lines.step === undefined)) {
+  if (people === undefined || minds) {
     return lines
   }
   const step = lines.step?.replace(/^Life /, 'Wild life ').replace('No life yet', 'No wild life yet')

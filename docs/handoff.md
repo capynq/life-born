@@ -101,7 +101,7 @@ Scratch folders from the sessions before this file (integration copies, builder 
 Next, in this order:
 
 1. The owner looks at it while playing. Their findings outrank this list.
-2. Measure in the real game: `scripts/speedLock.ts` (nothing has been speed-locked since d6ff759, rules 21's war ticks included), `scripts/artProbe.ts`, frame times on the crowded galaxy map and in a home-world close-up.
+2. Measure in the real game: `scripts/artProbe.ts`, frame times on the crowded galaxy map and in a home-world close-up. The sim's speed was measured on 2026-12-23: cca1b3f over d6ff759 is 0.99 to 1.01 in every window to 90 game-min (seed 3 only, `speedLock` track and marks; the noise pair gave the same spread).
 3. Slow frames known: 8.1 ms at p95 while zooming in on a sun-like star (limit 8); 10 to 12 ms in the first flight to a far system; frames of 6 ms while galaxies form right after a save loads; over 2 ms of map paint on 5 to 9% of the ticks of a crowded map while zooming.
 4. Small flaws: at narrow windows an open Codex covers tips and toasts; a galaxy card can change its picture when the galaxy's record moves to a neighbouring halo; a people's map hue can differ between two loads of a save.
 5. Then stage 2 of the milestone, the owner's play-check of all tasks in review.

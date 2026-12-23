@@ -41,7 +41,7 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'home.cities': ['Cities: towns by size and age, roads,', 'sea lanes, and their lights at night.'],
   'home.counts': ['How many countries, cities and ruins;', 'the crossed swords mark a war.'],
 
-  'civ.head': ['Their shield (shaped by their home world),', 'name and stage. A question may wait here.'],
+  'civ.head': ['Their face, shield, name and stage.', 'A question from them may wait here.'],
   'civ.ladder': ['Stages: fire, farms, cities, the leap,', 'then stars or home. A bar marks now.'],
   'civ.holds': ['Stars held, worlds with cities, and stars', 'their probes reached; the line is growth.'],
   'civ.meters': ['Unity, wealth, and how built up home is.', 'A fuller bar: more united, richer, busier.'],

@@ -151,12 +151,15 @@ function drawFlash(fb: Framebuffer, x: number, y: number, item: ImpactItem, alph
   fb.emit(hx, hy, g > FLASH_HOT ? C.starPale : C.ember, FLASH_GLOW * g * alpha * (item.tier >= 4 ? 1.5 : 1))
 }
 
-/* The impactors of one watched system in the system view (LB-129 P1), in the same framebuffer pass as the system's planets: (cx, cy) is the star's screen place, `ppw` the pixels per world unit and `alpha` the system's own alpha, so a head ends on its planet at the hit. Each falling impactor inside the system's reach is the head of cometHead.ts with its two tails (cometTails.ts) away from the star, growing near it, on an evenly dotted path in its own colour to its world, which carries four corner dots as the target mark, fading in at the reach's edge. A shielded one is dimmer and bends past its world. A landed one is a small flash on its world for the afterglow. `skipKey` is the row key of the impactor whose close-up is drawn instead (-1 for none); `whole` is the system the worlds are sized in. */
-export function drawComets(fb: Framebuffer, cx: number, cy: number, ppw: number, items: readonly ImpactItem[], alpha: number, skipKey = -1, whole: SystemSpec | null = null): void {
+/* The impactors of one watched system in the system view (LB-129 P1), in the same framebuffer pass as the system's planets: (cx, cy) is the star's screen place, `ppw` the pixels per world unit and `alpha` the system's own alpha, so a head ends on its planet at the hit. Each falling impactor inside the system's reach is the head of cometHead.ts with its two tails (cometTails.ts) away from the star, growing near it, on an evenly dotted path in its own colour to its world, which carries four corner dots as the target mark, fading in at the reach's edge. A shielded one is dimmer and bends past its world. A landed one is a small flash on its world for the afterglow. Only those bound for the worlds in `slots` (one bit each) are drawn: a world drawn over its star takes its own with it. `skipKey` is the row key of the impactor whose close-up is drawn instead (-1 for none); `whole` is the system the worlds are sized in. */
+export function drawComets(fb: Framebuffer, cx: number, cy: number, ppw: number, items: readonly ImpactItem[], alpha: number, skipKey = -1, whole: SystemSpec | null = null, slots = -1): void {
   if (alpha <= 0) {
     return
   }
   for (const item of items) {
+    if ((slots & (1 << item.slot)) === 0) {
+      continue
+    }
     if (item.landed) {
       drawFlash(fb, cx + item.endDx * ppw, cy + item.endDy * ppw, item, alpha)
     } else if (item.key !== skipKey && item.shown > 0) {
