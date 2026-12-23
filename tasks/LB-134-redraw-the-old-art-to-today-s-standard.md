@@ -2,7 +2,7 @@
 id: LB-134
 title: Redraw the old art to today's standard
 kind: idea
-status: doing
+status: review
 priority: P2
 size: M
 area: []
@@ -59,3 +59,4 @@ Owner, 2026-12-22: "consider redesigning old sprites and generation ... find wit
 - 2026-12-23 **Step 6 landed: stars at every size** (page only). Reviewed four times; 4,255 tests pass. Pins: `cosmos-render`, `cosmos-opening` scene rows, `swarm-unchanged` (system view, close star, cards). The map is 3 to 23% faster than before. Left: zooming in on a sun-like star has a p95 of 8.1 ms (limit 8), since a full-screen star costs 7.9 ms a frame; a lifted world can paint over its own impact flash; swarmed stars keep 5 px cores.
 - 2026-12-23 **Small leftovers landed** (page only): tips and toasts stack and keep clear of an open card; a world a second people lives on speaks of that people, the rest as wild life; the card's captured light has a plate ball and says who holds it; one `CivShields`; two texts brought up to the glass map. Reviewed; 4,262 tests pass. Left: at narrow windows an open Codex covers tips and toasts.
 - 2026-12-23 **All 22 guide pictures shot again** in the new art (747 KB). Scenes now wait for what their words name. The watch window's step about heirs has no highlight box.
+- 2026-12-23 **Last interface blemishes** (page only): the watch strip's blocks, line and marks share one axis and thin to its width, its star line shows at once after a load; card names no longer lose letters to the id; the timeline's end label stands inside; tips and toasts lie solid over an open Codex, and a toast that does not fit is hidden whole (checked in Chrome). artProbe: 0 at ratios 1 and 2, UI scales 1 to 1.5; 25 left at ratio 1.5, mostly 1 px borders. 4,273 tests pass; one more (`civ-watch-mode`, their pace) ran past its 5 s limit under load and passes alone in 2 s. All steps are in: ready for the owner's eye. Left: at 760 px tips and toasts cross the left rail, and at UI scale 1.5 the bar's icons cover the clock track; a tip on a colony without any life of its own names nobody.

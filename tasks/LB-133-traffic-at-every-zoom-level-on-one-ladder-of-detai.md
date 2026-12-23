@@ -2,7 +2,7 @@
 id: LB-133
 title: Traffic at every zoom level on one ladder of detail
 kind: task
-status: doing
+status: review
 priority: P1
 size: L
 area: [civs, render, ui]
@@ -52,3 +52,4 @@ The owner wants live traffic in systems and galaxies and on planets, and a clear
   Owed: the crowded galaxy map (stripes and white borders hide plates and stars); an unswarmed binary with a dead primary is framed as a star but drawn as a white dwarf; `[?]` guide pictures; the card's small light-captured icon is still a dotted ring.
 - 2026-12-22 **Calmer map: the owner picked stained glass** (design A, `docs/design/2026-12-22-calm-civ-map/README.md`). Being built, page only. Replaces stripes, white borders and dithered shared ground; routes move over the ground.
 - 2026-12-22 **The stained glass map landed** (page only), replacing the dithered territory: one pane a star, lighter coasts, red war fronts (also with the view off), a chosen people against grey, moving trade lights, a ring of shares from afar, banners whole at the screen edge and clear of crowns. Reviewed twice; 4,138 tests pass. Pins: `cosmos-opening` `LEGEND` to 3860750380, `CONTROLS` to 3416858358. About 1.2 ms a tick on the crowded save, over 2 ms on 5 to 9% of ticks when zooming and on most at 180 Myr/s. Agreed borders are no longer drawn (they read as one more coast and were lost on reload). Left: the guide pictures are re-shot at the end of LB-134.
+- 2026-12-23 **Ready for the owner's eye.** Guide pictures shot again, artProbe clean at ratios 1 and 2, sim speed unchanged since d6ff759 (0.99 to 1.01, seed 3 to 90 game-min). Left: frame times on the owner's machine; the city view does not enter an earlier people's ruins.

@@ -73,8 +73,8 @@ function fixture(): { node: StubNode; layer: TipLayer; button: StubElement } {
 }
 
 describe('z-order scale', () => {
-  test('layers rise from canvas labels through the finale veil, panels and hints to popovers and tooltips', () => {
-    expect(Object.keys(Z_SCALE)).toEqual(['canvas', 'veil', 'panel', 'hint', 'popover', 'tip'])
+  test('layers rise from canvas labels through the finale veil, panels, the Codex and hints to popovers and tooltips', () => {
+    expect(Object.keys(Z_SCALE)).toEqual(['canvas', 'veil', 'panel', 'codex', 'hint', 'popover', 'tip'])
     const values = Object.values(Z_SCALE)
     values.slice(1).forEach((value, index) => {
       expect(value).toBeGreaterThan(values[index])

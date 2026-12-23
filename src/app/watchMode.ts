@@ -422,7 +422,8 @@ export class WatchMode {
     }
     this.renderRev = rev
     this.renderAt = at + RENDER_MS
-    const view = stripViewOf({ seed: this.d.seed, book: this.d.book, timeline: this.d.timeline, hueOf: (civ, ended) => this.d.presence.hueOf(civ, ended), emblemOf: (civ, ended, large) => this.d.presence.emblemOf(civ, ended, large), from: at < this.fromUntil ? this.from : -1 }, this.civ, this.d.book.worldYear)
+    const track = this.strip.trackSize
+    const view = stripViewOf({ track, seed: this.d.seed, book: this.d.book, timeline: this.d.timeline, hueOf: (civ, ended) => this.d.presence.hueOf(civ, ended), emblemOf: (civ, ended, large) => this.d.presence.emblemOf(civ, ended, large), from: at < this.fromUntil ? this.from : -1 }, this.civ, this.d.book.worldYear)
     if (view === null) {
       this.stop()
       return
@@ -430,7 +431,6 @@ export class WatchMode {
     this.strip.root.dataset.civ = String(this.civ)
     this.strip.root.dataset.mode = this.mode
     this.strip.root.dataset.stage = view.ended ? 'ended' : String(this.d.book.civs.get(this.civ)?.stage ?? -1)
-    const track = this.strip.trackSize
     this.world?.decorate(view, this.civ, track.width, track.scale)
     this.strip.render(view, at, this.d.reduced())
   }

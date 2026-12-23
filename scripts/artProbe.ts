@@ -166,6 +166,20 @@ const STATES: State[] = [
   },
   { name: 'watch', run: (p) => keys(p, 'w', 5000) },
   {
+    name: 'look-back',
+    run: async (p) => {
+      const looks = p.locator('.watch-seg.is-look')
+      if ((await looks.count()) === 0) {
+        throw new Error('no stage to look back at')
+      }
+      await looks.last().dispatchEvent('click')
+      await settle(p, 3000)
+      if (!(await shown(p, '.look-back'))) {
+        throw new Error('the look back window did not open')
+      }
+    },
+  },
+  {
     name: 'star',
     run: async (p) => {
       await civPlace(p)

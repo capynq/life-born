@@ -12,6 +12,8 @@ export interface StripArea {
   /* The lowest and highest counts shown, for its tip. */
   low: number
   top: number
+  /* Where the counts the page heard begin: the line left of it only stands for them (after a load the earlier ones are not known). */
+  heard: number
 }
 
 export interface StripCount {
@@ -53,20 +55,25 @@ function byOrder(seq: number, ends: readonly { seq: number; left: number }[]): n
   return ends[ends.length - 1].left
 }
 
-/* The area of the samples taken in `stage`, or null with fewer than two. */
+/* A first sample this far into the stage's years or less was taken at its start. */
+const AT_START = 0.02
+
+/* The area of the counts held in `stage`, from its start to now: the count it came in with (the last sample before it) or, when that was never heard, the first one known, held back to the start. Null while nothing is known, and while they hold one star and always did: a flat line at one says nothing. */
 export function areaOf(samples: readonly StarSample[], stage: number, axis: AreaAxis): StripArea | null {
   const shown = samples.filter((s) => s.stage === stage)
-  if (shown.length < 2) {
+  const carried = shown.length === 0 ? samples[samples.length - 1] : samples[samples.indexOf(shown[0]) - 1]
+  const known = carried === undefined ? shown : [carried, ...shown]
+  const top = Math.max(1, ...known.map((s) => s.stars))
+  const low = Math.min(...known.map((s) => s.stars))
+  if (known.length === 0 || top <= 1) {
     return null
   }
-  const top = Math.max(1, ...shown.map((s) => s.stars))
-  const low = Math.min(...shown.map((s) => s.stars))
   const height = (stars: number): number => (top === low ? 0.5 : FLOOR + ((1 - FLOOR) * (stars - low)) / (top - low))
   const xs: number[] = []
   const ys: number[] = []
   const anchors = axis.anchors
-  const first = shown[0].seq
-  const last = shown[shown.length - 1].seq
+  const first = known[0].seq
+  const last = known[known.length - 1].seq
   const ends = anchors === null ? [] : [{ seq: Math.min(first, anchors[0]?.seq ?? first) - 1, left: axis.left }, ...anchors, { seq: Math.max(last, anchors[anchors.length - 1]?.seq ?? last) + 1, left: axis.now }]
   const spanYears = axis.to - axis.from
   for (const s of shown) {
@@ -77,7 +84,11 @@ export function areaOf(samples: readonly StarSample[], stage: number, axis: Area
   for (let k = 1; k < xs.length; k++) {
     xs[k] = Math.max(xs[k], xs[k - 1])
   }
+  const atStart = carried !== undefined || (shown[0].year - axis.from) / spanYears <= AT_START
+  const heard = atStart ? axis.left : xs[0]
+  xs.unshift(axis.left)
+  ys.unshift(height(known[0].stars))
   xs.push(axis.now)
   ys.push(ys[ys.length - 1])
-  return { xs, ys, low, top }
+  return { xs, ys, low, top, heard }
 }

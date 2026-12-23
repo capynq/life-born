@@ -8,6 +8,8 @@ import { STAGE_LOOK } from './civRoster'
 import type { CivTimeline, TimelineEntry } from './civTimeline'
 import { riseEndOf } from './theirPace'
 import { areaOf, countOf } from './watchStripArea'
+import { markLimit, spreadMarks, thinEntries, type TrackSize } from './watchStripRoom'
+import { TRACK_SIZE } from './watchStripRoom.constants'
 
 /* The watch strip's picture of one civ (LB-124 watch): its ladder of stages as segments that fill as it climbs, and its timeline entries as pictograms at their years inside their stage's segment. Stages behind it keep only their rare beats; the stage it is in shows everything. The stage it is in takes most of the width; the stages behind it stay readable; the stages ahead are thin. Inside the current stage a pictogram sits at its year between the stage's start and now (or the stage's expected end, so the fill grows); an entry known only as a bit (after a reload) is spread evenly in its stage. */
 
@@ -19,6 +21,8 @@ export interface StripDeps {
   emblemOf(civ: number, ended: boolean, large?: boolean): string
   /* The civ watching handed over from (the parent that shattered), shown for a moment; -1 for none. */
   from?: number
+  /* The track as last measured: how many pictograms fit follows it. */
+  track?: TrackSize
 }
 
 const LADDER: readonly { stage: number; icon: CivIcon; tip: string }[] = [
@@ -37,7 +41,6 @@ const WEIGHT_PASSED = 1
 const WEIGHT_NOW = 4
 const WEIGHT_AHEAD = 0.45
 const MAX_MARKS = 18
-const MIN_GAP = 0.03
 /* Inside an open-ended stage (among the stars, stayed home) the years of the last few events are a sliver of a stage a billion years long, so its pictograms sit in order, evenly, up to the now line. */
 const RANK_FROM = 0.06
 const FILL_CAP = 0.94
@@ -101,11 +104,15 @@ export function stripViewOf(d: StripDeps, civ: number, year: number): StripView 
     acc += s.weight
   }
   const current = ended ? at : segments.findIndex((x) => x.state === 'now')
-  const shown = entries.filter((e) => RARE.has(e.kind) || segIndexOf(ladder, e) === current).slice(-MAX_MARKS)
+  const track = d.track ?? TRACK_SIZE
+  const inNow = (e: TimelineEntry): boolean => segIndexOf(ladder, e) === current
+  const recent = entries.filter((e) => RARE.has(e.kind) || inNow(e)).slice(-MAX_MARKS)
+  const kept = new Set(current < 0 ? [] : thinEntries(recent.filter(inNow), markLimit(track, segments[current].weight / total), (e) => RARE.has(e.kind)))
+  const shown = recent.filter((e) => !inNow(e) || kept.has(e) || e.kind === 'ask' || e.kind === 'tpOpen')
   const openEnded = current >= 0 && !ended && segments[current].fill >= 1
   const rankOf = new Map<number, number>()
   if (openEnded) {
-    const inStage = shown.filter((e) => segIndexOf(ladder, e) === current && Number.isFinite(e.year))
+    const inStage = shown.filter((e) => inNow(e) && Number.isFinite(e.year))
     inStage.forEach((e, n) => rankOf.set(e.seq, RANK_FROM + (1 - RANK_FROM) * (inStage.length === 1 ? 1 : n / (inStage.length - 1))))
   }
   const unknownIn = new Map<number, number>()
@@ -137,11 +144,11 @@ export function stripViewOf(d: StripDeps, civ: number, year: number): StripView 
     }
     marks.push(markOf(e, (offsets[k] + u * segments[k].weight / total)))
   }
-  spread(marks)
+  spreadMarks(marks, track)
   const nowSeg = segments.findIndex((s) => s.state === 'now')
   const now = nowSeg < 0 ? 1 : offsets[nowSeg] + segments[nowSeg].fill * segments[nowSeg].weight / total
   const samples = d.timeline.starsOf(civ)
-  const inCurrent = new Set(shown.filter((e) => segIndexOf(ladder, e) === current).map((e) => e.seq))
+  const inCurrent = new Set(shown.filter(inNow).map((e) => e.seq))
   const area = current < 0 ? null : areaOf(samples, ladder[current].stage, {
     left: offsets[current],
     right: offsets[current] + segments[current].weight / total,
@@ -208,17 +215,4 @@ function segIndexOf(ladder: typeof LADDER, e: TimelineEntry): number {
 
 function markOf(e: TimelineEntry, left: number): StripMark {
   return { key: e.seq, kind: e.kind, year: e.year, rare: RARE.has(e.kind), icon: iconUrl(e.icon, e.dim), tip: e.tip, count: e.count, left, heard: e.heard, place: e.place, ask: e.kind === 'ask', open: e.kind === 'tpOpen' }
-}
-
-/* Keeps pictograms at least MIN_GAP apart, in order, inside the track. */
-function spread(marks: StripMark[]): void {
-  marks.sort((a, b) => a.left - b.left || a.key - b.key)
-  for (let i = 1; i < marks.length; i++) {
-    marks[i].left = Math.max(marks[i].left, marks[i - 1].left + MIN_GAP)
-  }
-  const n = marks.length
-  for (let i = n - 1; i >= 0; i--) {
-    marks[i].left = Math.min(marks[i].left, 1 - (n - 1 - i) * MIN_GAP)
-    marks[i].left = Math.max(0, marks[i].left)
-  }
 }

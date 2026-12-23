@@ -33,8 +33,18 @@ describe('tips and toasts stack at the bottom', () => {
   })
 
   test('the toasts stand on the tip, and both keep left of an open card', () => {
-    expect(css).toContain('var(--watch-h, 0px) + var(--gap) + var(--hint-h, -100vh)));')
+    expect(css).toContain('calc(var(--tip-low) + var(--hint-lift, 0px) + var(--gap) + var(--hint-h, -100vh)));')
+    expect(css).toMatch(/\n\.hint \{[^}]*bottom: calc\(var\(--tip-low\) \+ var\(--hint-lift, 0px\)\);/)
     expect(css).toContain('#ui:has(> .card) .hint {\n    --hint-full:')
     expect(css).toContain('#ui:has(> .card) .toasts {\n    --toast-w:')
+  })
+
+  test('an open Codex lies under them, a tip takes its own width beside it, and a toast that would leave the top is not drawn', () => {
+    const rule = (selector: string): string => css.split(`\n${selector} {`)[1]?.split('}')[0] ?? ''
+    expect(rule('.codex-dock')).toContain('z-index: var(--z-codex);')
+    expect(css).toContain('#ui .hint {\n    width: max-content;')
+    expect(rule('.toasts')).toContain('max-height: calc(100dvh - var(--toast-low) - var(--gutter));')
+    expect(rule('.toasts')).toContain('flex-flow: column-reverse wrap;')
+    expect(rule('.toast:last-child')).toContain('order: -1;')
   })
 })

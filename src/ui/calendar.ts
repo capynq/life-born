@@ -1,3 +1,5 @@
+import { LATE_FLIP } from './calendar.constants'
+import { LATE_MARK_TEXT } from './calendarText'
 import { element, setText } from './dom'
 import { resolveSubject, type FeedEntry, type FeedWorld, type PinKey } from './feedPolicy'
 import { ageAt, formatYearsShort, yearsOf, type CosmicClock } from './timeScale'
@@ -115,7 +117,7 @@ export class CosmicCalendar {
     this.track.append(element('span', 'calendar-line'))
     this.lateRow = element('div', 'calendar-late-row')
     this.lateRow.hidden = true
-    this.lateMark = element('span', 'calendar-late', 'The late story')
+    this.lateMark = element('span', 'calendar-late', LATE_MARK_TEXT)
     this.lateRow.append(this.lateMark)
     const labels = element('div', 'calendar-labels')
     this.nowLabel = element('span', 'calendar-now')
@@ -216,7 +218,9 @@ export class CosmicCalendar {
     this.lateRow.hidden = earliest === null
     setText(this.note, calendarNote(earliest !== null))
     if (earliest !== null) {
-      this.lateMark.style.left = `${tickFraction(earliest, nowAge) * 100}%`
+      const at = tickFraction(earliest, nowAge)
+      this.lateMark.style.left = `${at * 100}%`
+      this.lateMark.classList.toggle('is-flipped', at > LATE_FLIP)
     }
   }
 

@@ -23,6 +23,7 @@ export const Z_SCALE = {
   canvas: 1,
   veil: 5,
   panel: 10,
+  codex: 15,
   hint: 20,
   popover: 30,
   tip: 40,

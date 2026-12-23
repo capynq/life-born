@@ -94,16 +94,16 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 ## 6. What is open
 
-**The road to version 1.0** is [milestone-2-version-1.md](milestone-2-version-1.md) (owner, 2026-12-22): five stages; stage 1 (LB-133) is running.
+**The road to version 1.0** is [milestone-2-version-1.md](milestone-2-version-1.md) (owner, 2026-12-22): five stages; stage 1 (LB-133) is built and in review.
 
 **State on 2026-12-23, read this first.** Stage 1 (LB-133) and the redraw of the old art (LB-134) are built and on `main`, not pushed. Everything of 2026-12-22 and 23 since rules 21 is page only: the stained glass map, solid worlds, giants, clouds, night towns, planets and swarms inside a system, stars, black holes and neutron stars, deaths and lingering clouds, painted galaxies, shields, sixteen peoples that nod to classic sci-fi, portraits, the bottom bar, icons and story pictures. `CLAUDE.md` has one paragraph for each; the notes at the end of `tasks/LB-134-*.md` give each step's commit, pins and leftovers.
 
 Next, in this order:
 
 1. The owner looks at it while playing. Their findings outrank this list.
-2. Measure in the real game: `scripts/artProbe.ts`, frame times on the crowded galaxy map and in a home-world close-up. The sim's speed was measured on 2026-12-23: cca1b3f over d6ff759 is 0.99 to 1.01 in every window to 90 game-min (seed 3 only, `speedLock` track and marks; the noise pair gave the same spread).
+2. Measure in the real game: frame times on the crowded galaxy map and in a home-world close-up. The sim's speed was measured on 2026-12-23: cca1b3f over d6ff759 is 0.99 to 1.01 in every window to 90 game-min (seed 3 only, `speedLock` track and marks; the noise pair gave the same spread).
 3. Slow frames known: 8.1 ms at p95 while zooming in on a sun-like star (limit 8); 10 to 12 ms in the first flight to a far system; frames of 6 ms while galaxies form right after a save loads; over 2 ms of map paint on 5 to 9% of the ticks of a crowded map while zooming.
-4. Small flaws: at narrow windows an open Codex covers tips and toasts; a galaxy card can change its picture when the galaxy's record moves to a neighbouring halo; a people's map hue can differ between two loads of a save.
+4. Small flaws: at 760 px tips and toasts cross the left rail, and at UI scale 1.5 the bar's icons cover the clock track; a galaxy card can change its picture when the galaxy's record moves to a neighbouring halo; a people's map hue can differ between two loads of a save.
 5. Then stage 2 of the milestone, the owner's play-check of all tasks in review.
 
 Before publishing, a lawyer should look at the sixteen names in `src/ui/nodText.ts`.

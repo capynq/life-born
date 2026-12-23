@@ -39,6 +39,8 @@
   --col: var(--s280);
   --watch-w: max(min(var(--s680), calc(100vw - 2 * var(--col) - 4 * var(--gutter))), min(var(--s420), calc(100vw - 2 * var(--gutter))));
   --watch-lift: 0px;
+  /* Where a tip stands: over the dock, or a gap above the watch strip. */
+  --tip-low: max(var(--dock), calc(var(--dock) + 2 * var(--gap) + var(--watch-h, -100vh)));
   --watch-clash: calc((var(--watch-w) - (100vw - 2 * var(--gutter) - 2 * var(--col))) * 1000);
   --watch-stack: calc(var(--dock) + 2 * var(--gap) + var(--watch-lift) + var(--watch-h, -100vh) - var(--gutter));
   --col-log: var(--s352);
@@ -105,6 +107,7 @@
   --z-canvas: 1;
   --z-veil: 5;
   --z-panel: 10;
+  --z-codex: 15;
   --z-hint: 20;
   --z-popover: 30;
   --z-tip: 40;
@@ -137,6 +140,16 @@
   /* Two device pixels, so what is centred in it sits on whole ones. */
   :where(#ui) .look-back-chips {
     width: calc-size(fit-content, round(up, size, calc(var(--dp) * 2)));
+  }
+
+  /* A saved row is as odd or as even as its picture, so the picture centres on whole pixels. */
+  :where(#ui) .saved-row {
+    height: calc-size(fit-content, round(up, size - var(--odd-u), calc(var(--dp) * 2)) + var(--odd-u));
+  }
+
+  /* The watch strip's head is as odd or as even as the track beside it, and so is its emblem's box. */
+  :where(#ui) .watch-head {
+    height: calc-size(fit-content, round(up, size - var(--track-odd), calc(var(--dp) * 2)) + var(--track-odd));
   }
 
   /* The finder's title line and rows, so each row's picture starts on a whole pixel. */
@@ -477,7 +490,7 @@
   position: absolute;
   z-index: var(--z-hint);
   left: 50%;
-  bottom: calc(var(--dock) + var(--watch-h, 0px));
+  bottom: calc(var(--tip-low) + var(--hint-lift, 0px));
   box-sizing: border-box;
   --hint-w: max(min(var(--s360), calc(100vw - 2 * var(--gutter))), calc(100vw - 2 * (max(var(--col), var(--col-codex)) + var(--gutter) + var(--gap))));
   max-width: calc(100vw - 2 * (max(var(--col), var(--col-codex)) + var(--gutter) + var(--gap)));
@@ -739,10 +752,17 @@
   min-width: 0;
 }
 
-/* The card's head keeps one line (LB-130): short of room the id gives way first, then the name ends in an ellipsis (its tooltip has it whole); nothing wraps under it. */
+/* The card's head keeps one line (LB-130): the id shows whole or not at all (it wraps to a second line that is cut), so it never takes a letter from the name; a name longer than the line ends in an ellipsis. The name's tooltip has both whole. */
+.card .title:has(> .name-host):not(:has(.name-edit:not([hidden]))) {
+  flex-wrap: wrap;
+  height: 1lh;
+  overflow: hidden;
+}
+
 .card .title .name-host {
   flex: 0 1 auto;
   flex-wrap: nowrap;
+  max-width: 100%;
   overflow: hidden;
 }
 
@@ -759,11 +779,8 @@
 }
 
 .card .title .name-tag {
-  flex: 0 100 auto;
-  min-width: 0;
-  overflow: hidden;
+  flex: none;
   white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .name-button {
@@ -900,16 +917,22 @@
   --lh: 1.4;
 }
 
+/* The newest toast stands lowest. One that would run off the top of a short window wraps to a second column, which is cut, so a toast shows whole or not at all. */
 .toasts {
   position: absolute;
   z-index: var(--z-hint);
   --toast-w: min(var(--s360), calc(100vw - 2 * var(--gutter)));
   left: calc(var(--col-codex) + 2 * var(--gutter));
-  bottom: max(calc(var(--dock) + var(--s44)), calc(var(--dock) + 2 * var(--gap) + var(--ask-h, -100vh)), calc(var(--dock) + 2 * var(--gap) + var(--ask-h, 0px) + var(--watch-h, -100vh)), calc(var(--dock) + var(--watch-h, 0px) + var(--gap) + var(--hint-h, -100vh)));
+  --toast-low: max(calc(var(--dock) + var(--s44)), calc(var(--dock) + 2 * var(--gap) + var(--ask-h, -100vh)), calc(var(--dock) + 2 * var(--gap) + var(--ask-h, 0px) + var(--watch-h, -100vh)), calc(var(--tip-low) + var(--hint-lift, 0px) + var(--gap) + var(--hint-h, -100vh)));
+  bottom: var(--toast-low);
+  max-height: calc(100dvh - var(--toast-low) - var(--gutter));
+  overflow: clip;
+  overflow-clip-margin: var(--line-frame);
   display: flex;
-  flex-direction: column;
+  flex-flow: column-reverse wrap;
+  align-content: flex-start;
   align-items: flex-start;
-  gap: var(--s6);
+  gap: var(--s6) var(--toast-w);
   max-width: var(--toast-w);
   pointer-events: none;
 }
@@ -917,6 +940,7 @@
 /* The tip and the toasts keep clear of each other's room: wider than the column rule so a tip stays low, to the right of an open Codex and to the left of an open card. */
 @media (min-width: 521px) {
   #ui .hint {
+    width: max-content;
     max-width: var(--hint-w);
   }
 
@@ -929,9 +953,23 @@
     left: max(50%, calc(var(--col-codex) + 2 * var(--gutter) + var(--hint-w) / 2));
   }
 
+  /* Solid and still where they may lie on it, so its words do not read through. */
+  #ui:has(.codex-toggle.is-open) :is(.hint, .toast, .ask-panel, .fate-picker, .tour-line) {
+    background: var(--shade);
+  }
+
+  #ui:has(.codex-toggle.is-open) .hint {
+    animation: none;
+  }
+
   #ui:has(.codex-toggle.is-open) .toasts {
     left: calc(var(--col-codex) + 2 * var(--gutter));
     --toast-w: clamp(var(--s160), calc(100vw - var(--col-codex) - 3 * var(--gutter)), var(--s360));
+  }
+
+  /* Too narrow for the tip at its least width beside the Codex button: the tip stands above the button. */
+  #ui:has(> .card) {
+    --hint-lift: clamp(0px, calc((var(--s184) + var(--tap) + var(--gap) - (100vw - var(--col) - 3 * var(--gutter))) * 1000), calc(var(--tap) + var(--gap)));
   }
 
   #ui:has(> .card) .hint {
@@ -955,6 +993,10 @@
     left: min(calc(var(--col-codex) + 2 * var(--gutter)), calc(100vw - var(--col) - 2 * var(--gutter) - var(--toast-w)));
     --toast-w: clamp(var(--s160), calc(100vw - var(--col-codex) - var(--col) - 4 * var(--gutter)), var(--s360));
   }
+}
+
+.toast:last-child {
+  order: -1;
 }
 
 .toast {
@@ -1206,6 +1248,9 @@
     bottom: auto;
     right: 16px;
     max-width: none;
+    max-height: none;
+    flex-flow: column nowrap;
+    overflow: visible;
     align-items: stretch;
   }
 
@@ -2265,6 +2310,13 @@
   pointer-events: none;
 }
 
+.calendar-late.is-flipped {
+  padding: 0 var(--s4) 0 0;
+  border-right: var(--line-rule) dashed #5a6790;
+  border-left: 0;
+  translate: round(-100%, var(--dp)) 0;
+}
+
 .card-history {
   display: flex;
   flex-direction: column;
@@ -2465,9 +2517,10 @@
   border: var(--line-frame) solid var(--border);
 }
 
+/* Above the panels and under the tips and toasts: in a narrow window with a card open there is no room beside it, and a tip or a toast must stay readable. */
 .codex-dock {
   position: absolute;
-  z-index: var(--z-popover);
+  z-index: var(--z-codex);
   left: var(--gutter);
   bottom: var(--dock);
   width: var(--col-codex);
@@ -2676,6 +2729,7 @@
 
 .saved-unsave {
   flex: none;
+  margin-top: var(--odd-u);
   width: var(--s24);
   height: var(--s24);
 }
@@ -3460,7 +3514,7 @@
 .hand-chip,
 .hand-line {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--unit-gap);
   min-height: calc(var(--unit) * 9);
 }
@@ -3732,6 +3786,7 @@
 }
 
 .card-civ-bar {
+  margin-top: var(--odd-u);
   display: flex;
   gap: var(--unit);
 }
@@ -3840,7 +3895,16 @@
   max-width: var(--s170);
 }
 
+.watch-strip {
+  --track-odd: 0px;
+}
+
+.watch-strip:has(.watch-track.has-world) {
+  --track-odd: var(--odd-u);
+}
+
 .watch-emblem {
+  margin-top: var(--track-odd);
   padding: 0;
   border: 0;
   background-color: transparent;
@@ -3943,21 +4007,22 @@
 .watch-area {
   position: absolute;
   inset: calc(var(--unit) * 21) 0 0 0;
-  display: flex;
-  gap: var(--unit);
 }
 
+/* Each block stands at its own share of the track, on whole units, with a unit's gap after it: the marks, the now line and the area line use the same shares, so what happened in a stage stands over its block. */
 .watch-seg {
-  position: relative;
-  flex: none;
-  width: round(down, calc(var(--w, 1) * (100% - (var(--n, 1) - 1) * var(--unit))), var(--dp));
-  min-width: 0;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: round(calc(var(--from, 0) * 100%), var(--unit));
+  width: calc(round(calc(var(--to, 1) * 100%), var(--unit)) - round(calc(var(--from, 0) * 100%), var(--unit)) - var(--unit));
+  box-sizing: border-box;
   background: rgba(20, 26, 46, 0.7);
   border: var(--line-rule) solid #2a3350;
 }
 
 .watch-seg:last-child {
-  flex: 1 1 0;
+  right: 0;
   width: auto;
 }
 
@@ -4009,7 +4074,7 @@
   top: calc(var(--unit) * 19);
   bottom: 0;
   width: var(--unit);
-  left: round(down, calc(var(--at, 0) * 100% - var(--unit) / 2), var(--dp));
+  left: round(down, clamp(0px, calc(var(--at, 0) * 100% - var(--unit) / 2), calc(100% - var(--unit))), var(--dp));
   background: #ffffff;
   box-shadow: 0 0 calc(var(--unit) * 2) var(--civ-hue);
   pointer-events: none;
@@ -4021,7 +4086,7 @@
   position: absolute;
   top: 0;
   display: block;
-  left: round(down, calc(var(--at, 0) * 100% - (var(--unit) * 9 + var(--bw) * 2) / 2), var(--dp));
+  left: round(down, clamp(0px, calc(var(--at, 0) * 100% - (var(--unit) * 9 + var(--bw) * 2) / 2), calc(100% - var(--unit) * 9 - var(--bw) * 2)), var(--dp));
   padding: 0;
   background: rgba(5, 6, 11, 0.85);
   border: var(--line-rule) solid #2a3350;
@@ -4118,7 +4183,7 @@
 .watch-world-icon {
   position: absolute;
   top: 0;
-  left: round(down, calc(var(--at, 0) * 100% - var(--unit) * 9 / 2), var(--dp));
+  left: round(down, clamp(0px, calc(var(--at, 0) * 100% - var(--unit) * 9 / 2), calc(100% - var(--unit) * 9)), var(--dp));
   display: block;
   padding: 0;
   background: transparent;
@@ -4140,7 +4205,7 @@
 .watch-world-war {
   position: absolute;
   top: 0;
-  left: round(down, calc(var(--at, 0) * 100% + var(--unit) * 5), var(--dp));
+  left: round(down, clamp(0px, calc(var(--at, 0) * 100% + var(--unit) * 5), calc(100% - var(--unit) * 9)), var(--dp));
   display: block;
   box-sizing: border-box;
   width: calc(var(--unit) * 9);
@@ -4368,7 +4433,18 @@
   gap: var(--s2);
 }
 
+/* At a unit of an odd number of device pixels a picture nine units tall stands half a pixel off in the middle of an even box, and one eight units tall in an odd one: one pixel above it evens that out. */
+:where(#ui) :is(.civ-banner > .civ-icon, .hand-line > .hand-emblem, #card-tab-civ > .card-tab-icon) {
+  margin-top: var(--odd-u);
+}
+
+.civ-watch > .civ-watch-eye {
+  position: absolute;
+  top: round(down, calc(50% - var(--unit) * 9 / 2), var(--dp));
+}
+
 .civ-watch {
+  position: relative;
   align-self: stretch;
   width: calc(var(--unit) * 11 + var(--line-rule) * 2);
   height: auto;

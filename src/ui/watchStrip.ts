@@ -354,11 +354,13 @@ export class WatchStrip {
     if (sig !== this.segSig) {
       this.segSig = sig
       const total = segments.reduce((sum, s) => sum + s.weight, 0) || 1
-      this.segs.style.setProperty('--n', String(segments.length))
+      let acc = 0
       this.segs.replaceChildren(
         ...segments.map((s) => {
           const seg = element('div', `watch-seg is-${s.state}${s.look === true ? ' is-look' : ''}`)
-          seg.style.setProperty('--w', (s.weight / total).toFixed(4))
+          seg.style.setProperty('--from', (acc / total).toFixed(4))
+          acc += s.weight
+          seg.style.setProperty('--to', (acc / total).toFixed(4))
           const fill = element('div', 'watch-fill')
           const icon = element('span', 'civ-icon watch-seg-icon')
           artBox(icon, SPRITE_ART)
