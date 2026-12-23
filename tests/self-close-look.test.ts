@@ -6,7 +6,7 @@ import { buildSelfScene } from '../src/render/closeSelfBuild'
 import { selfFocusOf } from '../src/app/selfFocus'
 import { Kind } from '../src/sim/bodies'
 import type { FrameData } from '../src/worker/protocol'
-import type { SelfFocus } from '../src/render/closeSelfTypes'
+import { closeScreenInto } from '../src/render/closeup'
 import { rogueTitleOf } from '../src/ui/describeStar'
 
 describe('white dwarf look', () => {
@@ -46,24 +46,6 @@ describe('a pair is drawn component by component', () => {
     expect(pairRoles('accreting')).toEqual({ a: 'whiteDwarf', b: 'star' })
   })
 
-  function focus(kind: SelfFocus['kind'], dwarf: boolean): SelfFocus {
-    return {
-      kind, id: 3, mass: 12, age: 100, giant: false, protostar: false, omega: 1, periodS: 6, pulsar: false, beam: 0, lambda: 0, jet: false, wind: false, axis: 0, disc: null,
-      companion: { mass: 6, dwarf, angle: 0.5 }, rogue: null,
-    }
-  }
-  const input = (f: SelfFocus) => ({ focus: f, starId: 3, zoom: 1000, viewW: 427, viewH: 240, shiftX: 0, shiftY: 0, realTime: 0, time: 0, rigs: {} as never, globes: {} as never, viewLon: 0 })
-
-  test('the companion sun keeps its own kind: a star stays a star with its mass, a white dwarf is a dwarf dot', () => {
-    const star = buildSelfScene(input(focus('whiteDwarf', false)))
-    expect(star.suns[0].dwarf).toBe(false)
-    expect(star.suns[0].mass).toBe(6)
-    expect(star.self?.focus.kind).toBe('whiteDwarf')
-    const dwarf = buildSelfScene(input(focus('star', true)))
-    expect(dwarf.suns[0].dwarf).toBe(true)
-    expect(dwarf.self?.focus.kind).toBe('star')
-  })
-
   function frameOf(stage: number): FrameData {
     const col = (v: number): Float32Array => Float32Array.of(v)
     return {
@@ -73,15 +55,35 @@ describe('a pair is drawn component by component', () => {
   }
   const source = { seed: 7, specOf: () => ({ planets: [] }) as never, centres: () => [] }
 
-  test('the focus follows the pair stage: a dwarf primary with a star companion, or a star primary with its star companion', () => {
-    const wd = selfFocusOf(source, frameOf(3), 0, 0)
-    expect(wd?.kind).toBe('whiteDwarf')
-    expect(wd?.mass).toBeCloseTo(0.83, 5)
-    expect(wd?.companion?.dwarf).toBe(false)
-    expect(wd?.companion?.mass).toBeCloseTo(0.18, 5)
-    const both = selfFocusOf(source, frameOf(1), 0, 0)
-    expect(both?.kind).toBe('star')
-    expect(both?.age).toBe(900)
-    expect(both?.companion?.dwarf).toBe(false)
+  test('either star is a subject of its own: its kind, mass, age and spin, and the one that shines when none is named', () => {
+    const [a, b, lead] = [0, 1, undefined].map((sun) => selfFocusOf(source, frameOf(3), 0, sun as 0 | 1 | undefined))
+    expect([a?.kind, b?.kind, lead?.kind]).toEqual(['whiteDwarf', 'star', 'star'])
+    expect(a?.mass).toBeCloseTo(0.83, 5)
+    expect(b?.mass).toBeCloseTo(0.18, 5)
+    expect(lead?.id).toBe(b?.id)
+    expect(a?.id).not.toBe(b?.id)
+    expect(a?.age).toBeLessThan(900)
+    const [first, second] = [0, 1].map((sun) => selfFocusOf(source, frameOf(1), 0, sun as 0 | 1))
+    expect([first?.kind, second?.kind]).toEqual(['star', 'star'])
+    expect([first?.age, second?.age]).toEqual([900, 900])
+    expect(first?.pair?.suns[1].base).toBeLessThan(first?.pair?.suns[0].base ?? 0)
+  })
+
+  test('the close-up of one star has the other at its true place, and the worlds round the middle of their paths', () => {
+    for (const sun of [0, 1] as const) {
+      const focus = selfFocusOf(source, frameOf(1), 0, sun)
+      if (focus === null) {
+        throw new Error('no focus')
+      }
+      const { self, frame } = buildSelfScene({ focus, starId: 5646, zoom: 1000, viewW: 427, viewH: 240, shiftX: 0, shiftY: 0, realTime: 0, time: 0, rigs: {} as never, globes: {} as never, viewLon: 0 })
+      const at = self?.suns?.at
+      expect(sun === 0 ? [at?.ax, at?.ay] : [at?.bx, at?.by]).toEqual([self?.cx, self?.cy])
+      const apart = Math.hypot((at?.bx ?? 0) - (at?.ax ?? 0), (at?.by ?? 0) - (at?.ay ?? 0))
+      expect(apart).toBeGreaterThan((self?.suns?.r[0] ?? 0) + (self?.suns?.r[1] ?? 0))
+      const heart = closeScreenInto({ x: 0, y: 0 }, frame, 0, 0)
+      expect(self?.heart).toEqual(heart)
+      const [hx, hy] = focus.pair?.pair.regime === 'close' ? [heart.x, heart.y] : [at?.ax ?? 0, at?.ay ?? 0]
+      expect(Math.hypot(hx - heart.x, hy - heart.y)).toBeLessThan(1e-6)
+    }
   })
 })

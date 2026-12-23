@@ -27,7 +27,6 @@ const STATE: PlanetState = { aAU: 5, tempK: 120, cls: 'gas-giant', inHabitableZo
 describe('the strip of a moon card', () => {
   test('lists the parent planet moons with the selected one current', () => {
     const strip = moonStripOf(77, 12345, PARENT, STATE, 1)
-    expect(strip.moons).toBe(true)
     expect(strip.planets.map((p) => p.name)).toEqual(['Vela b I', 'Vela b II', 'Vela b III'])
     expect(strip.current).toBe(1)
     expect(strip.states).toHaveLength(3)

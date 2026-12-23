@@ -98,7 +98,6 @@ export type DevHooks = PaceHooks & {
     zoom: number
     maxZoom: number
     lock: boolean
-    held: boolean
     followKey: string | null
     followsBody: boolean
     targetScreen: [number, number] | null
@@ -203,7 +202,6 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
         flightFrom: motion.flightFrom,
         maxZoom: ports.camera.maxZoom(),
         lock: motion.lock,
-        held: motion.held,
         followKey: ports.selection.followKey(),
         followsBody: ports.selection.followsBody(),
         targetScreen: motion.targetScreen,
@@ -356,10 +354,11 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
     pickAt: (x: number, y: number) => extras.pickAt(x / ART_SCALE, y / ART_SCALE),
     selfClose: () => {
       const self = extras.shownClose()?.self
-      return self === undefined ? null : { kind: self.focus.kind, r: self.r, cx: self.cx, cy: self.cy, phase: self.rigs.phase, jet: remnantBook.shownHole(self.focus.id)?.jet ?? 0, wind: remnantBook.shownHole(self.focus.id)?.wind ?? 0, holeBuilds: self.rigs.hole.stats.builds, starBuilds: self.rigs.star.builds }
+      return self === undefined ? null : { kind: self.focus.kind, r: self.r, cx: self.cx, cy: self.cy, sun: self.focus.pair?.sun ?? null, phase: self.rigs.phaseOf(self.focus.pair?.sun ?? 0), jet: remnantBook.shownHole(self.focus.id)?.jet ?? 0, wind: remnantBook.shownHole(self.focus.id)?.wind ?? 0, holeBuilds: self.rigs.hole.stats.builds, starBuilds: self.rigs.suns[self.focus.pair?.sun ?? 0].builds }
     },
     selectionState: () => ({
       star: ports.selection.starId(),
+      sun: ports.selection.sun?.() ?? null,
       following: ports.selection.following(),
       planet: ports.selection.planet()?.index ?? null,
       moon: ports.selection.planet()?.moon ?? null,
@@ -407,7 +406,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
         for (const c of want === undefined ? candidates.slice(0, 20) : candidates) {
           const host = effectiveSpec(systemOfStar(extras.seed, hostSystemId(frame, c.index)), hostTraits(frame, c.index), hostClimate(frame, c.index))
           const k = moon
-            ? host.planets.findIndex((p) => p.moons.length > 0)
+            ? host.planets.findIndex((p, planetIndex) => p.moons.length > 0 && readSlot(frame, c.index, host, planetIndex).state === 'present')
             : host.planets.findIndex((p, planetIndex) => {
                 if (readSlot(frame, c.index, host, planetIndex).state !== 'present') {
                   return false

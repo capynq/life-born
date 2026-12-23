@@ -7,6 +7,10 @@ import { drawnPlanetPx } from '../render/planetSize'
 import type { BodyMarker } from '../render/scene'
 import { bodyDiscPx } from '../render/starDisc'
 import type { BodyView } from '../render/view'
+import type { PairNow } from '../render/pairNow'
+import { bodyPlaceInto } from '../render/strays'
+import { drawnSunInto, sunsParted } from '../render/pairPlace'
+import type { SunIndex } from '../systems/pairStars'
 import type { PlanetSpec } from '../systems'
 import type { FrameData } from '../worker/protocol'
 import type { FrameIntake } from './frameIntake'
@@ -61,6 +65,7 @@ export class Markers {
         sysForming: frame.sysForming,
         selectGas: this.d.selectGas(),
         rogueIdx: frame.rogueIdx,
+        pairs: view.pairs,
         hidden: this.hidden,
         plates: this.plates,
       },
@@ -118,12 +123,22 @@ export class Markers {
     }
   }
 
-  readonly bodyMarker = (view: BodyView, index: number): BodyMarker => {
+  /* Round a body, one star of a pair, or a pair as a whole: round both its stars where they stand far apart. */
+  readonly bodyMarker = (view: BodyView, index: number, sun: SunIndex | null = null): BodyMarker => {
+    const { zoom } = this.d.camera
+    const now = view.id === undefined ? undefined : view.pairs?.of(view.id[index])
+    if (sunsParted(now, view, index, zoom) && (sun !== null || now.pair.regime !== 'close')) {
+      return sun !== null ? sunMarker(view, index, now, zoom, sun) : { ...sunMarker(view, index, now, zoom, 0), twin: sunMarker(view, index, now, zoom, 1) }
+    }
     return {
-      x: view.x[index],
-      y: view.y[index],
+      ...bodyPlaceInto({ x: 0, y: 0 }, view, index),
       r: view.radius[index],
-      px: bodyDiscPx(view, index, this.d.camera.zoom, this.d.seed),
+      px: bodyDiscPx(view, index, zoom, this.d.seed),
     }
   }
+}
+
+function sunMarker(view: BodyView, index: number, now: PairNow, zoom: number, sun: SunIndex): BodyMarker {
+  const px = sun === 0 ? now.reach.a : now.reach.b
+  return { ...drawnSunInto({ x: 0, y: 0 }, now, view, index, zoom, sun), r: px / zoom, px }
 }

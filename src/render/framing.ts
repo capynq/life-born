@@ -123,11 +123,13 @@ export class ViewFraming {
   private readonly auto = new AutoFrame()
   private guide: FramingGuide | null = null
   private lastAt = 0
+  /* The covered rows the home view was fitted with: a card that opens later leaves the default framing's zoom alone. */
+  private room = 0
 
   constructor(
     private readonly camera: Camera,
     private readonly galaxies: () => readonly Listed[],
-    private readonly fit: () => number,
+    private readonly fit: (covered: number) => number,
     private resumeSelected: boolean | null,
   ) {}
 
@@ -144,9 +146,11 @@ export class ViewFraming {
     this.guide = guide
   }
 
-  home(): void {
+  /* `covered` is what will be on the screen: the camera's, or nothing when the card is about to close. */
+  home(covered = this.camera.covered): void {
     const camera = this.camera
-    camera.place(0, 0, this.fit())
+    this.room = covered
+    camera.place(0, 0, this.fit(this.room))
     const pose = this.pose()
     if (pose !== null) {
       camera.setPose(pose)
@@ -157,6 +161,7 @@ export class ViewFraming {
   step(at: number, epoch: string | null, busy: boolean): void {
     const dt = at - this.lastAt
     this.lastAt = at
+    this.room = Math.min(this.room, this.camera.covered)
     if (this.resumeSelected !== null && epoch !== null) {
       const selected = this.resumeSelected
       this.resumeSelected = null
@@ -183,11 +188,11 @@ export class ViewFraming {
 
   private view(maxZoom: number): FrameView {
     const { viewW, viewH, minZoom, period } = this.camera
-    return { viewW, viewH, minZoom, maxZoom, period }
+    return { viewW, viewH: viewH - this.room, minZoom, maxZoom, period }
   }
 
   private pose(): ViewPose | null {
-    const cap = Math.max(this.camera.minZoom, Math.min(this.camera.maxZoom, this.fit()))
+    const cap = Math.max(this.camera.minZoom, Math.min(this.camera.maxZoom, this.fit(this.room)))
     return galaxyFramePose(framedGalaxies(this.galaxies(), MIN_MEMBERS), this.view(cap))
   }
 }

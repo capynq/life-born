@@ -1,12 +1,12 @@
 import type { GalaxyTracker } from '../galaxies/tracker'
 import { storedNow, type Camera, type Point2 } from '../render/camera'
-import type { CloseBody } from '../render/closeup'
 import { nearImage } from '../render/period'
 import { zoomToRevealMoons } from '../render/moonReveal'
 import { systemOfStar } from '../systems'
-import { indexOfId, type SelectionView } from '../ui/selection'
+import { type SelectionView } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { GalaxyWatch } from './galaxies'
+import { systemZoomAt } from './pairFraming'
 import type { Focus } from './focus'
 import type { SelectionControl } from './selectionControl'
 import type { ViewFit } from './viewFit'
@@ -23,7 +23,6 @@ export interface FocusResolverDeps {
   lookup: WorldLookup
   size: ViewFit
   anchorOf: (uid: number) => Point2 | undefined
-  closeBody: () => CloseBody | null
 }
 
 /* Where a focus is in the world right now, how far to dive to see it, and which focus the camera is following. */
@@ -43,19 +42,14 @@ export class FocusResolver {
     return latest && latest.period > 0 ? { x: nearImage(sx, camera.x, latest.period), y: nearImage(sy, camera.y, latest.period) } : { x: sx, y: sy }
   }
 
-  resolve(f: Focus, view: Positions, systemTime: number, out: Point2): boolean {
+  /* `zoom` for where it will be at another zoom than the view's. */
+  resolve(f: Focus, view: Positions, systemTime: number, out: Point2, zoom?: number): boolean {
     const { camera, client, lookup, galaxies } = this.d
     if (f.kind === 'body') {
-      return lookup.focusWorld(f.body, view, systemTime, out)
+      return lookup.focusWorld(f.body, view, systemTime, out, zoom)
     }
     if (f.kind === 'star') {
-      const at = view.id === undefined ? -1 : indexOfId(view.id, view.count, f.id)
-      if (at < 0) {
-        return false
-      }
-      out.x = view.x[at]
-      out.y = view.y[at]
-      return true
+      return lookup.starWorld(f.id, view, systemTime, out, zoom, f.sun, f.lead)
     }
     if (f.kind === 'galaxy') {
       const galaxy = galaxies.find(f.uid)
@@ -84,8 +78,11 @@ export class FocusResolver {
       return camera.systemViewZoom()
     }
     const starId = f.kind === 'star' ? f.id : f.body.starId
+    if (f.kind === 'star' || f.body.planetIndex === null) {
+      return systemZoomAt(camera, lookup, starId, f.kind === 'star' ? f.sun : f.body.sun, systemOfStar(seed, lookup.systemIdOfBody(starId)))
+    }
     const frameZoom = camera.systemFrameZoom(systemOfStar(seed, lookup.systemIdOfBody(starId)))
-    if (f.kind === 'body' && f.body.moonIndex !== null && f.body.planetIndex !== null) {
+    if (f.body.moonIndex !== null) {
       return Math.min(camera.maxZoom, Math.max(frameZoom, zoomToRevealMoons(lookup.systemAround(starId), f.body.planetIndex)))
     }
     return frameZoom
@@ -98,14 +95,14 @@ export class FocusResolver {
   }
 
   followed(): Focus | null {
-    const { galaxyWatch, selection, selector, closeBody } = this.d
+    const { galaxyWatch, selection, selector } = this.d
     if (galaxyWatch.sel !== null && galaxyWatch.sel.following) {
       return { kind: 'galaxy', uid: galaxyWatch.sel.uid }
     }
     if (!selection.following || selection.id === null) {
       return null
     }
-    const body = selection.followsBody ? (closeBody() ?? selector.bodyOfSelection()) : null
-    return body !== null ? { kind: 'body', body } : { kind: 'star', id: selection.id }
+    const body = selection.followsBody ? selector.bodyOfSelection() : null
+    return body !== null ? { kind: 'body', body } : selector.starFocus()
   }
 }

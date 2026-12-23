@@ -53,6 +53,8 @@ export interface GalaxyCardLines {
   band?: string
   ice?: string
   minds?: string
+  /* The card's counts as bare numbers, for beside their pictures. */
+  tally?: { stars: string; habitable: string; ice: string; minds: string }
 }
 
 /* What the sim's record of the galaxy counts inside its halo; the card shows these once the page galaxy is linked to a record. */
@@ -111,6 +113,7 @@ export function galaxyCardLines(
     planets: `Planets ${formatCount(live.planets)}`,
     habitable: `Habitable worlds ${formatCount(live.habitable)}`,
     age: `Age ${formatYears(yearsOf(live.age))}`,
+    tally: { stars: formatCount(counts.stars), habitable: formatCount(live.habitable), ice: '', minds: '' },
   }
   if (halo !== undefined && halo.stellarMass > 0) {
     lines.dark = `Dark halo ${(halo.mass / halo.stellarMass).toFixed(1)}× its stars`

@@ -2,6 +2,7 @@ import { ART_SCALE } from '../config'
 import type { Camera } from '../render/camera'
 import { type CloseBody } from '../render/closeup'
 import type { CloseScene } from '../render/closeScene'
+import { bodyPlaceInto } from '../render/strays'
 import { nearImage } from '../render/period'
 import { moonPathsPx } from '../render/moonLayout'
 import { MOON_DOT_PX, moonAnchorInto, moonDrawPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from '../render/planets'
@@ -13,6 +14,7 @@ import type { CloseUp } from '../app/closeUp'
 import type { FrameIntake } from '../app/frameIntake'
 import type { SelectionControl } from '../app/selectionControl'
 import type { WorldLookup } from '../app/worldLookup'
+import { systemZoomAt } from '../app/pairFraming'
 
 export interface CamHookPorts {
   camera: Camera
@@ -57,7 +59,6 @@ export interface CamHooks {
   camDrawn(b: CloseBody): DrawnBody
   camBusy(): boolean
   camReset(starId: number): boolean
-  camSuns(): { x: number; y: number; r: number; id: number; alpha: number }[]
   camSystem(starId: number): { index: number; composition: string; radiusEarth: number; moons: number; present: boolean }[]
   camView(starId: number, zoom: number, dx: number, dy: number): boolean
   camFlyGalaxy(uid: number): boolean
@@ -88,8 +89,13 @@ export function installCamHooks(p: CamHookPorts): void {
     const zoom = p.camera.zoom
     const sx = p.camera.worldToScreenX(nearImage(drawn.pick.x[i], p.camera.x, period))
     const sy = p.camera.worldToScreenY(nearImage(drawn.pick.y[i], p.camera.y, period))
+    if (b.planetIndex === null && b.sun !== undefined && drawn.pick.pairs?.of(b.starId) !== undefined) {
+      p.lookup.starWorld(b.starId, drawn.pick, drawn.systemTime, at, undefined, b.sun)
+      return { x: p.camera.worldToScreenX(nearImage(at.x, p.camera.x, period)) * ART_SCALE, y: p.camera.worldToScreenY(nearImage(at.y, p.camera.y, period)) * ART_SCALE, r: null, src: 'map', layer: null }
+    }
     if (b.planetIndex === null) {
-      return { x: sx * ART_SCALE, y: sy * ART_SCALE, r: null, src: 'map', layer: null }
+      const { x, y } = bodyPlaceInto(at, drawn.pick, i)
+      return { x: p.camera.worldToScreenX(nearImage(x, p.camera.x, period)) * ART_SCALE, y: p.camera.worldToScreenY(nearImage(y, p.camera.y, period)) * ART_SCALE, r: null, src: 'map', layer: null }
     }
     const spec = p.lookup.systemAround(b.starId)
     const planet = spec.planets[b.planetIndex]
@@ -114,6 +120,11 @@ export function installCamHooks(p: CamHookPorts): void {
   const drawnOf = (b: CloseBody): DrawnBody => {
     const scene = shown
     if (scene !== null && scene.starId === b.starId) {
+      const suns = scene.self?.suns
+      if (b.planetIndex === null && suns !== undefined && b.sun !== undefined) {
+        const [x, y] = b.sun === 0 ? [suns.at.ax, suns.at.ay] : [suns.at.bx, suns.at.by]
+        return { x: x * ART_SCALE, y: y * ART_SCALE, r: suns.r[b.sun] * ART_SCALE, src: 'self', layer: null }
+      }
       if (b.planetIndex === null && scene.self !== undefined && scene.planetIndex === null) {
         return { x: scene.self.cx * ART_SCALE, y: scene.self.cy * ART_SCALE, r: scene.self.r * ART_SCALE, src: 'self', layer: null }
       }
@@ -205,7 +216,7 @@ export function installCamHooks(p: CamHookPorts): void {
       p.selector.selectStar(starId)
       p.selector.setFollowing(true)
       p.closeUp.syncMaxZoom()
-      p.camera.place(nearImage(drawn.pick.x[i], p.camera.x, p.camera.period), nearImage(drawn.pick.y[i], p.camera.y, p.camera.period), p.camera.systemFrameZoom(p.lookup.systemAround(starId)))
+      p.camera.place(nearImage(drawn.pick.x[i], p.camera.x, p.camera.period), nearImage(drawn.pick.y[i], p.camera.y, p.camera.period), systemZoomAt(p.camera, p.lookup, starId))
       return true
     },
     camView: (starId, zoom, dx, dy) => {
@@ -241,7 +252,6 @@ export function installCamHooks(p: CamHookPorts): void {
       return { busy: p.cam.job !== null || p.closeUp.glide.active, arrive: p.cam.job?.arrive ?? null, elapsedMs: from === null ? null : performance.now() - from, spanMs: glide ? closeSpan() : p.cam.glide.durationMs, planned: glide || p.cam.glide.planned, glide }
     },
     camBusy: () => p.cam.job !== null || p.closeUp.glide.active,
-    camSuns: () => (shown?.suns ?? []).map((sun) => ({ x: sun.x * ART_SCALE, y: sun.y * ART_SCALE, r: sun.radius * ART_SCALE, id: sun.id, alpha: sun.alpha ?? 1 })),
     camSystem: (starId) =>
       p.lookup.systemAround(starId).planets.map((planet, index) => ({ index, composition: planet.composition, radiusEarth: planet.radiusEarth, moons: planet.moons.length, present: p.lookup.slotOfStar(starId, index).state === 'present' })),
   }

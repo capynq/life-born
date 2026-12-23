@@ -1,7 +1,6 @@
 import { ART_SCALE } from '../config'
 import { Bloom } from '../render/bloom'
-import { drawPairSuns } from '../render/pairs'
-import { swarmedDiscs } from '../render/swarmSize'
+import { drawPairCell, pairCellReach } from './pairCell'
 import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
 import { drawSystem, drawSystemBack, drawSystemFront } from '../render/planets'
@@ -11,7 +10,7 @@ import { WorldNames } from './worldNames'
 import { generateSystem, lightOfLum, planetState, systemOfStar, systemReachWorld, type SystemSpec } from '../systems'
 import { orbitOf, regimeOf, PAIR_STAGE_CODE, type Regime } from '../systems/binary'
 import { pairCardLine } from '../ui/describe'
-import { companionRadius, pairDisplayOf, type PairDisplay } from '../systems/pairDisplay'
+import { pairDisplayOf, type PairDisplay } from '../systems/pairDisplay'
 
 const CLOCK_SPEED = 20
 const COLS = 3
@@ -48,7 +47,7 @@ function pairRegimeParam(search: string): Regime | null {
 }
 
 function pairExtent(spec: SystemSpec, pair: PairDisplay): number {
-  return Math.max(systemReachWorld(spec), pair.regime === 'close' ? 0 : companionRadius(pair), 1e-6)
+  return Math.max(systemReachWorld(spec), pairCellReach(pair), 1e-6)
 }
 
 function pickPairs(regime: Regime): Pick[] {
@@ -155,10 +154,10 @@ export function runSystemsLab(): void {
     })
   }
 
-  const drawPairCell = (cell: Cell, pair: PairDisplay, t: number): void => {
+  const drawCell = (cell: Cell, pair: PairDisplay, t: number): void => {
     const light = lightOfLum(pair.lum)
     drawSystemBack(fb, cell.cx, cell.cy, cell.ppw, cell.spec, light, t, 0, 1, pair)
-    drawPairSuns(fb, cell.cx, cell.cy, cell.ppw, pair, swarmedDiscs(pair, cell.ppw), undefined, t, cell.starId ?? PAIR_ID_START, t, 1)
+    drawPairCell(fb, cell.cx, cell.cy, cell.ppw, pair, cell.starId ?? PAIR_ID_START, t, t)
     drawSystemFront(fb, cell.cx, cell.cy, cell.ppw, cell.spec, light, t, 1, {
       emissive: true,
       names: tags.names,
@@ -175,7 +174,7 @@ export function runSystemsLab(): void {
     tags.discs.length = 0
     for (const cell of cells) {
       if (cell.pair !== undefined) {
-        drawPairCell(cell, cell.pair, t)
+        drawCell(cell, cell.pair, t)
         continue
       }
       drawSystem(fb, cell.cx, cell.cy, cell.ppw, cell.spec, cell.mass, t, { ...tags, emissive: true })

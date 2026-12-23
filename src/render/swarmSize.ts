@@ -1,10 +1,12 @@
 import { BINARY } from '../config'
 import { Flag, Kind } from '../sim/bodies'
 import { drawnOrbitRadius, type SystemSpec } from '../systems'
-import { companionRadius, livingIsB, type PairDisplay } from '../systems/pairDisplay'
+import { livingIsB, type PairDisplay } from '../systems/pairDisplay'
+import { drawnShapeOf, nearestOf } from '../systems/pairOrbit'
 import { WD_BASE_PX } from './closeRemnant'
 import { Z0, lodGrow } from './closeup'
-import { pairPoints, type PairDiscs } from './pairs'
+import { pairReachPx, pairStanding } from './pairMotion'
+import type { PairDiscs } from './pairs'
 import { pairRoles } from './selfKind'
 import { GIANT_CORE_CAP_PX, GIANT_TONE, STAR_CORE_CAP_PX, starCorePx, starTone } from './stars'
 import { CAGE_PX, CORE_MAX_SHARE, CORE_SHARE, DOT_CORE_SHARE, DOT_MIN_PX, DOT_PER_CORE, FULL_CORE_PX, PAIR_GAP_PX, ROOM_GAP_PX } from './swarmSize.constants'
@@ -61,18 +63,17 @@ export function roomPx(spec: Pick<SystemSpec, 'planets'> | null, zoom: number): 
 }
 
 /* The room both suns of a close pair take round their common centre; it grows with the zoom as they part. */
-function pairReachPx(pair: PairDisplay | null, core: number, zoom: number): number {
+function platedPairPx(pair: PairDisplay | null, core: number, zoom: number): number {
   if (pair === null || pair.regime !== 'close') {
     return 0
   }
   const discs = swarmedDiscs(pair)
-  const p = pairPoints(pair, 0, 0, zoom, 0, discs)
-  return Math.max(Math.hypot(p.ax, p.ay) + core, Math.hypot(p.bx, p.by) + discs.b * lodGrow(zoom)) + PAIR_GAP_PX
+  return pairReachPx(pairStanding(pair), zoom, { a: core, b: discs.b * lodGrow(zoom) }) + PAIR_GAP_PX
 }
 
 function cagePx(star: SwarmedStar, zoom: number): number {
   const floor = Math.max(CAGE_PX[0], star.base / CORE_MAX_SHARE)
-  const companion = star.pair === null || star.pair.regime === 'close' ? Infinity : companionRadius(star.pair) * zoom - star.base - ROOM_GAP_PX
+  const companion = star.pair === null || star.pair.regime === 'close' ? Infinity : nearestOf(drawnShapeOf(star.pair)) * zoom - star.base - ROOM_GAP_PX
   return Math.max(floor, Math.min(Math.max(floor, CAGE_PX[1]), companion, roomPx(star.spec, zoom)))
 }
 
@@ -84,18 +85,18 @@ export function swarmRadiusPx(star: SwarmedStar, zoom: number, alpha: number): n
     if (alpha <= 0) {
       return dot
     }
-    return mix(dot, Math.max(cagePx(star, zoom), pairReachPx(star.pair, base, zoom)), Math.min(1, alpha))
+    return mix(dot, Math.max(cagePx(star, zoom), platedPairPx(star.pair, base, zoom)), Math.min(1, alpha))
   }
   const core = base * lodGrow(zoom)
   const full = FULL_CORE_PX / CORE_SHARE
   const t = Math.log(core / base) / Math.log(FULL_CORE_PX / base)
   const shell = t >= 1 ? core / CORE_SHARE : Math.exp(mix(Math.log(cagePx(star, Z0)), Math.log(full), t))
-  return Math.max(shell, pairReachPx(star.pair, core, zoom))
+  return Math.max(shell, platedPairPx(star.pair, core, zoom))
 }
 
 /* How many of the star's radii the plates reach in its close-up, by which it is framed: a set share for one star, and round a close pair whatever holds both suns. */
 export function shellOuter(base: number, pair: PairDisplay | null): number {
-  return Math.max(1 / CORE_SHARE, pairReachPx(pair, base, Z0) / base)
+  return Math.max(1 / CORE_SHARE, platedPairPx(pair, base, Z0) / base)
 }
 
 /* No star's plates are larger than this at a zoom: the widest close pair's. */

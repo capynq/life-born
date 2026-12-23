@@ -14,6 +14,7 @@ export type Hooks = {
   setSpeed(rate: number): number
   setYears(years: number): number
   bodies(): { id: number; kind: number }[]
+  habitableReadings(): { id: number; pair: boolean }[]
   selectBody(id: number, follow: boolean): boolean
   selectionState(): { star: number | null; following: boolean; planet: number | null; moon: number | null; zoom: number }
   cameraState(): { flight: string | null; zoom: number; maxZoom: number; lock: boolean }
@@ -26,7 +27,6 @@ export type Hooks = {
   camDrawn(b: Body): Drawn
   camBusy(): boolean
   camReset(starId: number): boolean
-  camSuns(): { x: number; y: number; r: number; id: number; alpha: number }[]
   camSystem(starId: number): Planet[]
   camView(starId: number, zoom: number, dx: number, dy: number): boolean
   camFlyGalaxy(uid: number): boolean
@@ -72,14 +72,24 @@ export async function wheelRun(page: Page, at: { x: number; y: number }, dir: 1 
 }
 
 
+/* The middle of what the low card leaves free, in css px: the card covers from its top down to the bottom bar. Serialised into the page. */
+const offFreeCentre = (id: number): number => {
+  const d = (window as unknown as Win).__lifeborn.camDrawn({ starId: id, planetIndex: null, moonIndex: null })
+  const card = document.querySelector('.card')
+  const bar = document.querySelector('.controls')
+  const cover = card === null || bar === null || card.getClientRects().length === 0 ? 0 : Math.max(0, bar.getBoundingClientRect().top - card.getBoundingClientRect().top)
+  return Math.hypot(d.x - innerWidth / 2, d.y - (Math.ceil(innerHeight / 3) * 3 - cover) / 2)
+}
+
+export async function followedStar(page: Page, starId: number): Promise<void> {
+  await page.waitForFunction(`(${offFreeCentre.toString()})(${starId}) < 4`, undefined, { timeout: 8000 })
+}
+
 export async function systemView(page: Page, starId: number): Promise<void> {
   if (!(await hook(page, (h, id: number) => h.camReset(id), starId))) throw new Error('reset failed')
   await frames(page, 3)
   await settle(page)
-  await page.waitForFunction((id) => {
-    const d = (window as unknown as Win).__lifeborn.camDrawn({ starId: id, planetIndex: null, moonIndex: null })
-    return Math.hypot(d.x - 640, d.y - 400) < 4
-  }, starId, { timeout: 8000 })
+  await followedStar(page, starId)
   await frames(page, 10)
 }
 
@@ -123,7 +133,9 @@ export async function bootProbe(base: string, seed: number, years: string): Prom
 
 /* The first live star with a rocky planet, a giant and a planet with moons; a fast clock can end a star, so a probe may pick again. */
 export async function pickSystem(page: Page, skip: readonly number[] = []): Promise<ProbeSystem> {
-  const stars = (await hook(page, (h) => h.bodies())).filter((b) => b.kind === Kind.Star && !skip.includes(b.id))
+  /* A lone star: the view of a pair as a whole is on the middle of the two, not on a star (LB-137). */
+  const pairs = new Set((await hook(page, (h) => h.habitableReadings())).filter((r) => r.pair).map((r) => r.id))
+  const stars = (await hook(page, (h) => h.bodies())).filter((b) => b.kind === Kind.Star && !pairs.has(b.id) && !skip.includes(b.id))
   let pick: ProbeSystem | null = null
   for (const s of stars) {
     const planets = (await hook(page, (h, id: number) => h.camSystem(id), s.id)).filter((p) => p.present)

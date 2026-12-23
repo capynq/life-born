@@ -24,6 +24,8 @@ export interface LabelView {
   zoom: number
   viewW: number
   viewH: number
+  /* The height above a card; labels stay inside it. */
+  readonly freeH?: number
   worldToScreenX(wx: number): number
   worldToScreenY(wy: number): number
 }
@@ -66,7 +68,7 @@ let shownSlots = new Map<number, number>()
 
 export function clampY(y: number, view: LabelView): number {
   const pad = LABEL_CLAMP_PX * ART_SCALE
-  return Math.min(Math.max(y, pad), view.viewH * ART_SCALE - pad)
+  return Math.min(Math.max(y, pad), (view.freeH ?? view.viewH) * ART_SCALE - pad)
 }
 
 function clampX(x: number, view: LabelView): number {
@@ -175,10 +177,10 @@ export function layoutGalaxyLabels(
     const x = view.worldToScreenX(anchor.x) * ART_SCALE
     const y = view.worldToScreenY(anchor.y) * ART_SCALE
     const margin = LABEL_EDGE_MARGIN_PX
-    if (x < -margin || y < -margin || x > view.viewW * ART_SCALE + margin || y > view.viewH * ART_SCALE + margin) {
+    if (x < -margin || y < -margin || x > view.viewW * ART_SCALE + margin || y > (view.freeH ?? view.viewH) * ART_SCALE + margin) {
       continue
     }
-    const reach = Math.min(radiusPx, LABEL_REACH_MAX * Math.min(view.viewW, view.viewH) * ART_SCALE) + LABEL_GAP_PX * ART_SCALE
+    const reach = Math.min(radiusPx, LABEL_REACH_MAX * Math.min(view.viewW, view.freeH ?? view.viewH) * ART_SCALE) + LABEL_GAP_PX * ART_SCALE
     let spot: Spot | null = null
     let slot = SLOT_ABOVE
     for (const candidate of slotOrder(previousSlots.get(g.uid))) {

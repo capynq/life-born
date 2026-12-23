@@ -1,13 +1,14 @@
 import type { Point2 } from '../render/camera'
-import { Z0 } from '../render/closeup'
+import { Z0, type CloseBody } from '../render/closeup'
 import { nearImage } from '../render/period'
 import type { PageState } from '../save/format'
 import { selfKindOf } from '../render/selfKind'
 import { isPresent } from '../systems'
+import { leadSunOf } from '../systems/pairStars'
 import type { FrameData } from '../worker/protocol'
 import { indexOfId } from '../ui/selection'
 import type { CloseUp } from './closeUp'
-import type { SelectionControl } from './selectionControl'
+import { starBody, type SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
 
 export type SavedPlanet = NonNullable<PageState['view']['planet']>
@@ -27,7 +28,7 @@ export function lostAt(lookup: Pick<WorldLookup, 'slotAt'>, starId: number, plan
 
 export interface PlanetResumeDeps {
   closeUp: Pick<CloseUp, 'resumeAt'>
-  lookup: Pick<WorldLookup, 'systemAround' | 'focusWorld'>
+  lookup: Pick<WorldLookup, 'systemAround' | 'focusWorld' | 'pairOf'>
   lost: (starId: number, planetIndex: number, frame: FrameData) => boolean
 }
 
@@ -69,12 +70,14 @@ export class PlanetResume {
       return
     }
     const body = { starId, planetIndex: null, moonIndex: null }
-    this.d.closeUp.resumeAt(body, saved.zoom, locked, this.placeOn(body, saved, frame))
+    /* A save names no star of a pair: it comes back on the one that shines (LB-137). */
+    const pair = this.d.lookup.pairOf(starId)
+    this.d.closeUp.resumeAt(body, saved.zoom, locked, this.placeOn(starBody(starId, pair === null ? null : leadSunOf(pair)), saved, frame))
   }
 
-  private placeOn(body: { starId: number; planetIndex: number | null; moonIndex: number | null }, saved: PageState['view'], frame: FrameData): Point2 | null {
+  private placeOn(body: CloseBody, saved: PageState['view'], frame: FrameData): Point2 | null {
     const out = { x: 0, y: 0 }
-    if (!this.d.lookup.focusWorld(body, frame, frame.epochTime, out)) {
+    if (!this.d.lookup.focusWorld(body, frame, frame.epochTime, out, saved.zoom)) {
       return null
     }
     return { x: nearImage(out.x, saved.x, frame.period), y: nearImage(out.y, saved.y, frame.period) }

@@ -1,6 +1,4 @@
 import { gaussBlurPlane } from './cloudBlur'
-import { afterglowMottle, type OpeningLook, type Rgba } from './opening'
-import { glowFalloff, glowGrain, type GlowOrigin } from './bangGlow'
 
 export const CLOUD_SHIFT = 2
 export const CLOUD_FACTOR = 1 << CLOUD_SHIFT
@@ -21,9 +19,6 @@ const HAZE: Readonly<Record<CloudLevel, HazeStyle>> = {
   normal: { cap: 0.35, gain: 1 },
   vivid: { cap: 0.55, gain: 1.7 },
 }
-const BACKDROP_GAIN: Readonly<Record<CloudLevel, number>> = { low: 0.6, normal: 1, vivid: 1.4 }
-const BACKDROP_MOTTLE = 0.5
-const NO_RGBA: Rgba = { r: 0, g: 0, b: 0, a: 0 }
 const ABSORB_CAP_RATIO = 0.6
 const ABSORB_GAIN = 1.2
 const BLOB_MAX_SIGMA = 24
@@ -49,6 +44,7 @@ export class CloudLayer {
   hasAbsorb = false
   rgba: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(0)
   shade: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(0)
+  /* The Big Bang's soft light, written by its show after `finish`. */
   hasBackdrop = false
   backdrop: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(0)
   hasSpot = false
@@ -56,15 +52,8 @@ export class CloudLayer {
   spotWidth = 0
   spotHeight = 0
   private spotDirty = false
-  private backdropOn = false
   private threadLevel = 0
   private threadClock = Number.NaN
-  private hot: Rgba = NO_RGBA
-  private afterglow: Rgba = NO_RGBA
-  private mottle = 0
-  private glowOrigin: GlowOrigin = { x: 0, y: 0 }
-  private steadyAfter = Number.NaN
-  private steadyMottle = Number.NaN
   private glowDirty = false
   private absorbDirty = false
   private glow: Float32Array = new Float32Array(0)
@@ -94,7 +83,6 @@ export class CloudLayer {
     this.rgba = new Uint8ClampedArray(n * 4)
     this.shade = new Uint8ClampedArray(n * 4)
     this.backdrop = new Uint8ClampedArray(n * 4)
-    this.steadyAfter = Number.NaN
     this.glowDirty = false
     this.absorbDirty = false
     this.active = false
@@ -102,21 +90,12 @@ export class CloudLayer {
     this.hasAbsorb = false
     this.hasBackdrop = false
     this.hasSpot = false
-    this.backdropOn = false
   }
 
   setLevel(level: NebulaeLevel): void {
     if (level !== 'off') {
       this.level = level
     }
-  }
-
-  setBackdrop(look: OpeningLook, origin: GlowOrigin): void {
-    this.hot = look.hot
-    this.afterglow = look.afterglow
-    this.mottle = look.mottle
-    this.glowOrigin = { x: origin.x / CLOUD_FACTOR, y: origin.y / CLOUD_FACTOR }
-    this.backdropOn = true
   }
 
   setThreads(on: boolean, realTime: number): void {
@@ -137,7 +116,6 @@ export class CloudLayer {
     this.glowDirty = false
     this.absorbDirty = false
     this.spotDirty = false
-    this.backdropOn = false
     this.active = false
     this.hasEmission = false
     this.hasAbsorb = false
@@ -237,13 +215,9 @@ export class CloudLayer {
   finish(): void {
     this.hasEmission = this.glowDirty
     this.hasAbsorb = this.absorbDirty
-    this.hasBackdrop = this.backdropOn
-    this.active = this.hasEmission || this.hasAbsorb || this.hasBackdrop || this.hasSpot
+    this.active = this.hasEmission || this.hasAbsorb || this.hasSpot
     if (!this.active) {
       return
-    }
-    if (this.hasBackdrop) {
-      this.composeBackdrop()
     }
     if (!this.hasEmission && !this.hasAbsorb) {
       return
@@ -364,38 +338,6 @@ export class CloudLayer {
       this.rgba[q + k] = channelByte(this.rgba[q + k] / 255 * (1 - mix) + THREAD_TINT[k] * mix)
     }
     this.rgba[q + 3] = channelByte(Math.max(hazeA, a))
-  }
-
-  private composeBackdrop(): void {
-    const w = this.width
-    const h = this.height
-    const gain = BACKDROP_GAIN[this.level]
-    const out = this.backdrop
-    const hot = this.hot
-    const after = this.afterglow
-    /* With the bang's glow gone the picture no longer changes, whatever the view does. */
-    const steady = hot.a * gain <= 0
-    if (steady && after.a * gain === this.steadyAfter && this.mottle === this.steadyMottle) {
-      return
-    }
-    this.steadyAfter = steady ? after.a * gain : Number.NaN
-    this.steadyMottle = this.mottle
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const q = (y * w + x) * 4
-        const hotA = hot.a * gain * glowFalloff(x, y, w, h, this.glowOrigin) * glowGrain(x, y)
-        const afterA = after.a * gain * (1 + this.mottle * BACKDROP_MOTTLE * afterglowMottle(x, y, w, h))
-        const total = hotA + afterA
-        if (total <= 0) {
-          out[q + 3] = 0
-          continue
-        }
-        out[q] = channelByte((hot.r * hotA + after.r * afterA) / total)
-        out[q + 1] = channelByte((hot.g * hotA + after.g * afterA) / total)
-        out[q + 2] = channelByte((hot.b * hotA + after.b * afterA) / total)
-        out[q + 3] = channelByte(total)
-      }
-    }
   }
 }
 

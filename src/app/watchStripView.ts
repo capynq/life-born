@@ -2,16 +2,15 @@ import { CIV_FLAG } from '../features/civs/frame'
 import { civName } from '../names/civNames'
 import { STAGE } from '../systems/civ/config'
 import { iconUrl, type CivIcon } from '../ui/civIcons'
-import type { StripHeir, StripMark, StripSegment, StripView } from '../ui/watchStrip'
+import type { StripHeir, StripMark, StripSegment, StripView } from '../ui/lifeLine.types'
 import type { CivBook } from './civBook'
-import { STAGE_LOOK } from './civRoster'
 import type { CivTimeline, TimelineEntry } from './civTimeline'
 import { riseEndOf } from './theirPace'
 import { areaOf, countOf } from './watchStripArea'
 import { markLimit, spreadMarks, thinEntries, type TrackSize } from './watchStripRoom'
 import { TRACK_SIZE } from './watchStripRoom.constants'
 
-/* The watch strip's picture of one civ (LB-124 watch): its ladder of stages as segments that fill as it climbs, and its timeline entries as pictograms at their years inside their stage's segment. Stages behind it keep only their rare beats; the stage it is in shows everything. The stage it is in takes most of the width; the stages behind it stay readable; the stages ahead are thin. Inside the current stage a pictogram sits at its year between the stage's start and now (or the stage's expected end, so the fill grows); an entry known only as a bit (after a reload) is spread evenly in its stage. */
+/* The life line's picture of one civ (LB-124 watch): its ladder of stages as segments that fill as it climbs, and its timeline entries as pictograms at their years inside their stage's segment. Stages behind it keep only their rare beats; the stage it is in shows everything. The stage it is in takes most of the width; the stages behind it stay readable; the stages ahead are thin. Inside the current stage a pictogram sits at its year between the stage's start and now (or the stage's expected end, so the fill grows); an entry known only as a bit (after a reload) is spread evenly over what has passed of its stage. */
 
 export interface StripDeps {
   seed: number
@@ -106,7 +105,7 @@ export function stripViewOf(d: StripDeps, civ: number, year: number): StripView 
   const current = ended ? at : segments.findIndex((x) => x.state === 'now')
   const track = d.track ?? TRACK_SIZE
   const inNow = (e: TimelineEntry): boolean => segIndexOf(ladder, e) === current
-  const recent = entries.filter((e) => RARE.has(e.kind) || inNow(e)).slice(-MAX_MARKS)
+  const recent = entries.filter((e) => RARE.has(e.kind) || inNow(e)).slice(-Math.min(MAX_MARKS, markLimit(track, 1)))
   const kept = new Set(current < 0 ? [] : thinEntries(recent.filter(inNow), markLimit(track, segments[current].weight / total), (e) => RARE.has(e.kind)))
   const shown = recent.filter((e) => !inNow(e) || kept.has(e) || e.kind === 'ask' || e.kind === 'tpOpen')
   const openEnded = current >= 0 && !ended && segments[current].fill >= 1
@@ -136,7 +135,7 @@ export function stripViewOf(d: StripDeps, civ: number, year: number): StripView 
     } else if (!Number.isFinite(e.year)) {
       const n = unknownIn.get(e.stage) ?? 0
       unknownIn.set(e.stage, n + 1)
-      u = (n + 1) / ((unknownTotal.get(e.stage) ?? 1) + 1)
+      u = (n + 1) / ((unknownTotal.get(e.stage) ?? 1) + 1) * (segments[k].state === 'now' ? span.fill : 1)
     } else if (Number.isFinite(span.from) && Number.isFinite(span.to) && span.to > span.from) {
       u = Math.min(1, Math.max(0, (e.year - span.from) / (span.to - span.from)))
     } else {
@@ -157,15 +156,12 @@ export function stripViewOf(d: StripDeps, civ: number, year: number): StripView 
     now: ended ? offsets[current] + segments[current].weight / total : now,
     anchors: openEnded ? marks.filter((m) => inCurrent.has(m.key)).map((m) => ({ seq: m.key, left: m.left })) : null,
   })
-  const look = ended ? { text: 'Ended', icon: 'ended' as CivIcon } : (STAGE_LOOK[stage] ?? { text: '', icon: 'rising' as CivIcon })
   return {
     civ,
     name: civName(d.seed, civ),
     hue,
     emblem: d.emblemOf(civ, ended, true),
     ended,
-    stageIcon: iconUrl(look.icon, ended),
-    stageText: look.text,
     segments,
     marks,
     now,

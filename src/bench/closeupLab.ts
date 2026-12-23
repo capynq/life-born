@@ -218,7 +218,6 @@ export function runCloseupLab(): void {
     zoom: () => zoom,
     viewport: () => ({ w: scene.fb.width, h: scene.fb.height, viewW: camera.viewW, viewH: camera.viewH }),
     drawCount: () => drawMs.length,
-    suns: () => current?.suns.map((sun) => ({ x: Math.round(sun.x), y: Math.round(sun.y), mass: sun.mass, dwarf: sun.dwarf })) ?? [],
     medianDrawMs: () => median(drawMs),
     focus: () => {
       const a = current?.actors.find((actor) => actor.layer === 2 || actor.layer === 4)

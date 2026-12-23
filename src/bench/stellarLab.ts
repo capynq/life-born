@@ -4,14 +4,13 @@ import { effectsFor } from '../render/effects'
 import { remnantBook } from '../render/remnantBook'
 import { Presenter } from '../render/present'
 import { SceneRenderer } from '../render/scene'
-import { drawPairSuns } from '../render/pairs'
-import { swarmedDiscs } from '../render/swarmSize'
+import { drawPairCell, pairCellReach } from './pairCell'
 import { drawSystemBack, drawSystemFront } from '../render/planets'
 import type { BodyView } from '../render/view'
 import { Flag, Kind } from '../sim/bodies'
 import type { SimEvent } from '../engine/events'
 import { PAIR_STAGE_CODE, regimeOf, type PairStageLabel, type Regime } from '../systems/binary'
-import { companionRadius, pairDisplayOf, type PairDisplay } from '../systems/pairDisplay'
+import { pairDisplayOf, type PairDisplay } from '../systems/pairDisplay'
 import { lightOfLum, systemOfStar, systemReachWorld, type SystemSpec } from '../systems'
 
 interface Body {
@@ -233,12 +232,12 @@ export function runStellarLab(): void {
       const spec = specOf(sample.pair)
       const light = lightOfLum(pair.lum)
       const cell = cellOf(index)
-      const extent = Math.max(systemReachWorld(spec), sample.pair.regime === 'close' ? 0 : companionRadius(pair), 1e-6)
+      const extent = Math.max(systemReachWorld(spec), pairCellReach(pair), 1e-6)
       const ppw = (Math.min(artW / COLS, artH / ROWS) * PAIR_SPAN) / extent
       const t = realTime * 20
       const id = pairIds.get(sample.pair.regime) ?? PAIR_ID_START
       drawSystemBack(scene.fb, cell.x, cell.y, ppw, spec, light, t, 0, 1, pair)
-      drawPairSuns(scene.fb, cell.x, cell.y, ppw, pair, swarmedDiscs(pair, ppw), undefined, realTime, id, t, 1)
+      drawPairCell(scene.fb, cell.x, cell.y, ppw, pair, id, t, realTime)
       drawSystemFront(scene.fb, cell.x, cell.y, ppw, spec, light, t, 1, { emissive: true, names: null, discs: null, visibility: null, pair })
     })
   }

@@ -6,7 +6,7 @@ import { starTone } from './stars'
 import { ringSpecFor, type RingSpec } from '../surface/rings'
 import { isHabitable } from '../systems/habitability'
 import { pairKeepsPlanet, type PairDisplay } from '../systems/pairDisplay'
-import { drawPairOrbit, type PairDiscs } from './pairs'
+import { pairKeepsBelt } from '../systems/pairOrbit'
 import type { Light } from './closeFrame'
 import type { CloseBodyRig } from './closeBodyRig'
 import { TAU, planetAnchorInto, LOOK } from './planetGeometry'
@@ -72,9 +72,7 @@ function reachesFramebuffer(fb: Framebuffer, x: number, y: number, reach: number
   return x + reach >= 0 && x - reach <= fb.width && y + reach >= 0 && y - reach <= fb.height
 }
 
-const NO_DISCS: PairDiscs = { a: 0, b: 0, giant: false }
-
-/* The dim ground of a system, drawn before its star and worlds: the green zone, the frost line, each world's orbit at time `t`, forming rings, the belts (the same for the same `seed`) and a wide pair's path. `whole` is the system with the worlds that are not shown, by which sizes are set. `discs` are the pair's suns, so its path runs through the companion. */
+/* The dim ground of a system, drawn before its star and worlds: the green zone, the frost line, each world's orbit at time `t`, forming rings and the belts (the same for the same `seed`); round a pair only what it can keep. `whole` is the system with the worlds that are not shown, by which sizes are set. */
 export function drawSystemBack(
   fb: Framebuffer,
   cx: number,
@@ -88,7 +86,6 @@ export function drawSystemBack(
   pair: PairDisplay | null = null,
   forming: FormingRings | null = null,
   whole: SystemSpec = spec,
-  discs: PairDiscs = NO_DISCS,
 ): void {
   if (alpha <= 0) {
     return
@@ -104,10 +101,11 @@ export function drawSystemBack(
     drawFormingRings(fb, cx, cy, ppw, forming.planets, forming.bits, alpha)
   }
   if (alpha >= BELT_FROM_ALPHA) {
-    spec.belts.forEach((belt, k) => drawBelt(fb, cx, cy, ppw, seed + k, belt, t, alpha))
-  }
-  if (pair !== null) {
-    drawPairOrbit(fb, cx, cy, ppw, pair, alpha, discs)
+    spec.belts.forEach((belt, k) => {
+      if (pair === null || pairKeepsBelt(pair, belt)) {
+        drawBelt(fb, cx, cy, ppw, seed + k, belt, t, alpha)
+      }
+    })
   }
 }
 

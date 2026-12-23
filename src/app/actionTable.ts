@@ -35,7 +35,7 @@ export interface ActionDeps {
   milestones: Pick<Milestones, 'markDone'>
   flags: PageFlags
   hud: Pick<Hud, 'stats' | 'setStats'>
-  camera: Pick<Camera, 'viewW' | 'viewH' | 'inSystemRange'>
+  camera: Pick<Camera, 'viewW' | 'centreY' | 'inSystemRange'>
   cam: CameraControl
   closeUp: CloseUp
   selector: SelectionControl
@@ -54,7 +54,7 @@ export interface ActionDeps {
   codex: Pick<Codex, 'isOpen' | 'toggle' | 'press' | 'close' | 'show' | 'savedNameOf'>
   savedBook: Pick<SavedBook, 'toggle'>
   galaxyList: Pick<GalaxyList, 'isOpen'>
-  civs: Pick<CivPage, 'toggleView' | 'nextCiv' | 'toggleWatch' | 'watchActive' | 'stopWatch'>
+  civs: Pick<CivPage, 'toggleView' | 'nextCiv' | 'toggleWatch' | 'watchActive' | 'stopWatch' | 'questionUp'>
   hand: Pick<HandWiring, 'previewOpen' | 'closePreview'>
   zoomBy: (ax: number, ay: number, factor: number) => void
   now: () => number
@@ -107,10 +107,10 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       onboarding.notify('darkMatterToggled', now())
     },
     zoomIn: () => {
-      d.zoomBy(camera.viewW / 2, camera.viewH / 2, ZOOM_STEP)
+      d.zoomBy(camera.viewW / 2, camera.centreY, ZOOM_STEP)
     },
     zoomOut: () => {
-      d.zoomBy(camera.viewW / 2, camera.viewH / 2, 1 / ZOOM_STEP)
+      d.zoomBy(camera.viewW / 2, camera.centreY, 1 / ZOOM_STEP)
     },
     resetView: () => {
       cam.resetView()
@@ -146,6 +146,9 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       pressCodex('story')
     },
     bookmark: () => {
+      if (d.civs.questionUp) {
+        return
+      }
       const ref = refFor(selector.snapshot().star, selector.planet)
       if (ref !== null && savedBook.toggle(ref)) {
         const name = codex.savedNameOf(refKey(ref))
@@ -178,7 +181,9 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       d.civs.nextCiv()
     },
     watchCiv: () => {
-      d.civs.toggleWatch()
+      if (!d.civs.questionUp) {
+        d.civs.toggleWatch()
+      }
     },
     yourStars: () => {
       pressCodex('saved')
@@ -199,13 +204,13 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       closeUp.toParent()
     },
     follow: () => {
-      if (ended.active) {
+      if (ended.active || d.civs.questionUp) {
         return
       }
       selector.toggleFollow()
     },
     deselect: () => {
-      switch (escapeStep({ guideOpen: d.guides.isOpen, previewOpen: d.hand.previewOpen, helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, ended: ended.active, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, watching: d.civs.watchActive, closeUp: closeUp.stop() !== 'system' && !closeUp.atSystemStop(), systemStop: camera.inSystemRange() && !cam.returning() })) {
+      switch (escapeStep({ guideOpen: d.guides.isOpen, previewOpen: d.hand.previewOpen, helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, ended: ended.active, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, asking: d.civs.questionUp, watching: d.civs.watchActive, closeUp: closeUp.stop() !== 'system' && !closeUp.atSystemStop(), systemStop: camera.inSystemRange() && !cam.returning() })) {
         case 'closeGuide':
           d.guides.close()
           break
@@ -230,6 +235,8 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
         case 'closeGalaxies':
           floating.close('galaxies')
           break
+        case 'stay':
+          break
         case 'dismissEnded':
           ended.dismiss()
           break
@@ -240,6 +247,9 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
           closeUp.leave()
           break
         case 'stepOut':
+          if (closeUp.pairs.out()) {
+            break
+          }
           closeUp.selectParentOfMoon()
           stepOutOfSystem(cam, selector)
           break

@@ -220,9 +220,9 @@ try {
   await framePlanet()
   const toStar = await logDuring(page, [planetBody, { starId, planetIndex: null, moonIndex: null }], async () => {
     await frames(page, 12)
-    const sun = (await hook(page, (h) => h.camSuns())).find((s) => s.id === starId)
+    const sun = await hook(page, (h, b: Body) => h.camDrawn(b), { starId, planetIndex: null, moonIndex: null })
     clickAt = await page.evaluate(() => performance.now())
-    if (sun !== undefined && sun.x > 0 && sun.y > 0 && sun.x < 1280 && sun.y < 800) {
+    if (sun.x > 0 && sun.y > 0 && sun.x < 1280 && sun.y < 800) {
       await page.mouse.click(sun.x, sun.y)
       report.starBy = 'sun'
     } else {
@@ -247,8 +247,8 @@ try {
           const crumbs = page.locator('.crumb')
           await crumbs.nth((await crumbs.count()) - 2).click()
         } else {
-          const sun = how === 'map' ? await hook(page, (h, b: Body) => h.camDrawn(b), starBody) : (await hook(page, (h) => h.camSuns())).find((x) => x.id === starId)
-          if (sun === undefined || !(sun.x > 0 && sun.y > 0 && sun.x < 1280 && sun.y < 800)) throw new Error(`no ${how} star on screen ${JSON.stringify(await hook(page, (h) => h.camSuns()))}`)
+          const sun = await hook(page, (h, b: Body) => h.camDrawn(b), starBody)
+          if (!(sun.x > 0 && sun.y > 0 && sun.x < 1280 && sun.y < 800)) throw new Error(`no ${how} star on screen ${JSON.stringify(sun)}`)
           if (how === 'dbl') {
             await page.mouse.dblclick(sun.x, sun.y)
           } else {

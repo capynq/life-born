@@ -6,6 +6,7 @@ import { rateLabel, rateShort } from './rateLabel'
 import { EraLatch, eraLabel, eraRank } from './eras'
 import { lifeTipText } from './describeLife'
 import { guideButton } from './guideButton'
+import { AGE_WORD, spaceNote } from './hudText'
 import { YEARS_PER_GAME_SECOND } from '../systems/star'
 
 export { EraLatch, eraLabel, eraRank }
@@ -28,8 +29,6 @@ export interface HudInfo {
   lifeWorlds?: number
   lifeIce?: number
   lifeMinds?: number
-  civCount?: number
-  civTip?: string
   rogueCount?: number
   galaxyCount: number
   galaxyForming?: number
@@ -90,19 +89,11 @@ export function highlightLine(markedStars: number): string {
   return markedStars === 0 ? 'Green rings · none yet' : `Green rings · ${formatCount(markedStars)} ${markedStars === 1 ? 'star' : 'stars'}`
 }
 
-export function civLine(count: number): string {
-  return `Civilisations ${formatCount(count)}`
-}
-
-/* The tally's hover (design 5, HUD): starfaring, lights settled and ended. */
-export function civTipText(starfaring: number, lights: number, ended: number): string {
-  return `${formatCount(starfaring)} starfaring · ${formatCount(lights)} ${lights === 1 ? 'light' : 'lights'} settled · ${formatCount(ended)} ended`
-}
-
 export function remnantsLine(count: number): string {
   return `Dead stars ${formatCount(count)}`
 }
 
+/* The top line (LB-135): the age and the era, always; the pick, the space and the counts drop down under it on hover or focus; what is only true for a while (the end, the clock of the end, the statistics, the dark matter view, the green rings) stands under it while it lasts. */
 export class Hud {
   private readonly clock: HTMLDivElement
   private readonly era: HTMLDivElement
@@ -115,7 +106,6 @@ export class Hud {
   private readonly moons: HTMLDivElement
   private readonly rogues: HTMLDivElement
   private readonly galaxies: HTMLDivElement
-  private readonly civs: HTMLDivElement
   private readonly galaxyText: HTMLSpanElement
   private readonly galaxyForming: HTMLSpanElement
   private galaxyKey = Number.NaN
@@ -132,6 +122,7 @@ export class Hud {
   private lastWrite = Number.NEGATIVE_INFINITY
   private readonly saved: HTMLDivElement
   private readonly space: HTMLDivElement
+  private readonly spaceNote: HTMLDivElement
   private spaceWritten = Number.NEGATIVE_INFINITY
   private dustFlashTimer: ReturnType<typeof setTimeout> | null = null
   private savedFlashTimer: ReturnType<typeof setTimeout> | null = null
@@ -160,8 +151,6 @@ export class Hud {
     this.galaxyForming.className = 'hud-dim'
     this.galaxyForming.hidden = true
     this.galaxies.append(this.galaxyText, this.galaxyForming)
-    this.civs = element('line hud-civs is-link')
-    this.civs.hidden = true
     this.speed = element('line')
     this.fateLine = element('line fate-clock')
     this.perf = element('line')
@@ -179,22 +168,20 @@ export class Hud {
     this.space = element('line')
     this.space.hidden = true
     this.space.dataset.tip = SCALE_TIP
+    this.spaceNote = element('line hud-space')
+    this.spaceNote.hidden = true
     this.counts = element('hud-counts')
     this.debugLines = [this.debugHead, this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf]
-    this.counts.append(this.stars, this.planets, this.galaxies)
-    this.counts.insertBefore(this.space, this.stars)
-    panel.append(this.clock, this.era, this.focus, this.civs, this.speed, this.fateLine, this.counts, this.debugHead, this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf, this.dark, this.marks, this.saved)
+    this.counts.append(this.focus, this.space, this.stars, this.planets, this.galaxies)
+    const top = element('hud-top')
+    top.append(this.clock, this.era, this.spaceNote, this.saved)
+    panel.append(top, this.counts, this.speed, this.fateLine, this.debugHead, this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf, this.dark, this.marks)
     panel.append(guideButton('hud', true))
     root.append(panel)
   }
 
   get galaxyLine(): HTMLElement {
     return this.galaxies
-  }
-
-  /* The civilisation count, always shown once a civ exists (LB-124). */
-  get civLine(): HTMLElement {
-    return this.civs
   }
 
   get scaleElement(): HTMLElement {
@@ -231,7 +218,7 @@ export class Hud {
     this.planets.hidden = !started
     this.galaxies.hidden = !started
     this.speed.hidden = !started || info.ended !== true
-    this.clock.textContent = info.fineYears === undefined ? `Age ${formatYears(yearsOf(info.time))}` : fineAgeText(info.fineYears, (info.fineRate ?? info.speed) * YEARS_PER_GAME_SECOND)
+    this.clock.textContent = info.fineYears === undefined ? formatYears(yearsOf(info.time)) : fineAgeText(info.fineYears, (info.fineRate ?? info.speed) * YEARS_PER_GAME_SECOND).replace(AGE_WORD, '')
     this.clock.dataset.ageSeconds = String(info.time)
     if (started) {
       this.eraLatch.observe(info)
@@ -262,20 +249,14 @@ export class Hud {
     const forming = info.galaxyForming ?? 0
     this.galaxyForming.hidden = forming === 0
     this.galaxyForming.textContent = forming === 0 ? '' : ` (+${formatCount(forming)} forming)`
-    const civCount = info.civCount ?? 0
-    this.civs.hidden = !started || civCount === 0
-    this.civs.textContent = civCount === 0 ? '' : civLine(civCount)
-    if (info.civTip === undefined || civCount === 0) {
-      delete this.civs.dataset.tip
-    } else {
-      this.civs.dataset.tip = `${info.civTip} · click or J for the next one`
-    }
     this.speed.textContent = speedReadout(info.speed, info.effectiveSpeed, info.lagging === true, info.ended === true)
     this.space.hidden = !started || info.scale === undefined
     if (info.scale !== undefined && now - this.spaceWritten >= SCALE_INTERVAL_MS) {
       this.spaceWritten = now
       this.space.textContent = scaleReadout(info.scale, info.scaleNote)
     }
+    this.spaceNote.hidden = !started || info.scaleNote === undefined
+    this.spaceNote.textContent = info.scaleNote === undefined ? '' : spaceNote(info.scaleNote)
     this.perf.textContent = `FPS ${Math.round(info.fps)} · frame time ${info.stepMs.toFixed(2)} ms`
     this.dark.hidden = !started || !info.darkMatter
     this.dark.textContent = info.darkMatter ? 'Dark matter view' : ''

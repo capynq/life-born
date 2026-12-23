@@ -25,6 +25,9 @@ import type { HandWiring } from '../handWiring'
 import type { Opening } from '../opening'
 import type { SelectionControl } from '../selectionControl'
 import type { TickContext } from '../tickContext'
+import type { CameraControl } from '../cameraControl'
+import type { CloseUp } from '../closeUp'
+import { StarHeirs } from '../starHeirs'
 
 const STAR_FLASH_RADIUS = 12
 const STAR_FLASH_DURATION = 0.9
@@ -54,15 +57,19 @@ export interface EventsPhaseDeps {
   titleCard: TitleCard
   rogueCauses: RogueCauses
   selector: SelectionControl
+  cam: CameraControl
+  closeUp: CloseUp
   planetResume: Pick<PlanetResume, 'restore'>
   input: Pick<Input, 'noteBang'>
 }
 
 export class EventsPhase {
+  private readonly heirs: StarHeirs
   private readonly d: EventsPhaseDeps
 
   constructor(deps: EventsPhaseDeps) {
     this.d = deps
+    this.heirs = new StarHeirs(deps)
   }
 
   pollBang(c: TickContext): void {
@@ -104,7 +111,9 @@ export class EventsPhase {
     const { at, realTime } = c
     const fastEffects = (client.latest?.effectiveSpeed ?? 0) > FAST_EFFECT_SPEED
     remnantBook.clock(client.latest?.time ?? 0)
-    for (const event of client.drainEvents()) {
+    for (const raw of client.drainEvents()) {
+      const event = intake.pairs.note(raw)
+      this.heirs.note(raw)
       remnantBook.note(event, realTime)
       if (event.type === 'cosmicFate') {
         opening.onEvent(event.kind)

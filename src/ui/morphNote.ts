@@ -1,14 +1,14 @@
 import { shownLookOf, type LookLatch, type MorphCause, type WorldLook } from '../surface/morph'
-import { glyphPath } from './icons'
+import { tonePaths } from './cardGlyphs'
 import { element, setText } from './dom'
 
-/* The small picture of why a world is changing (LB-125): a comet for an impact, a bright star for a brightening one, a swollen star for a giant, a small cold star for a dead one, a sprout for life. 8x8 glyphs, as the HUD icons. */
-const GLYPH: Record<MorphCause, readonly string[]> = {
-  impact: ['#.......', '.##.....', '.###....', '..####..', '...####.', '....####', '....####', '.....##.'],
-  star: ['#..#..#.', '.#.#.#..', '..###...', '#######.', '..###...', '.#.#.#..', '#..#..#.', '........'],
-  giant: ['..####..', '.######.', '########', '########', '########', '########', '.######.', '..####..'],
-  death: ['........', '........', '...##...', '..####..', '..####..', '...##...', '........', '........'],
-  life: ['...##...', '..#..#..', '..#.##..', '...##...', '#..##..#', '.#.##.#.', '..####..', '...##...'],
+/* The small picture of why a world is changing (LB-125): a comet for an impact, a bright star for a brightening one, a swollen star for a giant, a small cold star for a dead one, a sprout for life. 8 x 8, in the icon tones: it stands on a line of small text. */
+export const MORPH_GLYPHS: Record<MorphCause, readonly string[]> = {
+  impact: ['py......', 'oyy.....', '.royy...', '..royyo.', '...rywzz', '....ozzx', '.y..rzxx', '......x.'],
+  star: ['...y....', '.y.p..y.', '..pyyo..', 'ypywyyoy', '..yyyo..', '..yyoo..', '.y..o.y.', '....y...'],
+  giant: ['..oorr..', '.oyyorr.', 'oyppyorr', 'oypyyorR', 'ooyyorrR', 'roorrrRR', '.rrrrRR.', '..rRRR..'],
+  death: ['........', '...i....', '..wwi...', '.wwiiB..', '.iwiBb..', '..iBb...', '...b....', '........'],
+  life: ['.ll..lg.', 'llg.lggf', '.lggggf.', '...gf...', '...gf...', '..DDOO..', '.DDOOCC.', 'DOOCCCCC'],
 }
 
 const HOT = new Set(['desert', 'greenhouse', 'lava', 'barren'])
@@ -66,7 +66,7 @@ export function morphLine(cause: MorphCause, from: WorldLook, to: WorldLook): st
 /* The card's change note: on a planet card its line is kept under the portrait (LB-127), empty while the look is settled, so a change that starts or ends moves nothing on the card; a close-up card, with no portrait, drops the empty line; hidden on any other card. */
 export class MorphNote {
   readonly node: HTMLDivElement
-  private readonly icon: SVGPathElement
+  private readonly icon: SVGSVGElement
   private readonly text: HTMLSpanElement
   private allowed = false
   private latch: LookLatch | null = null
@@ -75,8 +75,8 @@ export class MorphNote {
   constructor() {
     this.node = element('div', 'card-morph')
     this.node.hidden = true
-    this.node.innerHTML = '<svg class="art" style="--art-w:8;--art-h:8" viewBox="0 0 8 8" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true" focusable="false"><path d=""/></svg>'
-    this.icon = this.node.querySelector('path') as SVGPathElement
+    this.node.innerHTML = '<svg class="art" style="--art-w:8;--art-h:8" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true" focusable="false"></svg>'
+    this.icon = this.node.querySelector('svg') as SVGSVGElement
     this.text = element('span', 'card-morph-text')
     this.node.append(this.text)
   }
@@ -104,8 +104,7 @@ export class MorphNote {
     const key = `${latch.cause}|${line}`
     if (key !== this.key) {
       this.key = key
-      this.icon.setAttribute('d', glyphPath(GLYPH[latch.cause]))
-      this.node.dataset.cause = latch.cause
+      this.icon.innerHTML = tonePaths(MORPH_GLYPHS[latch.cause])
       setText(this.text, line)
     }
   }

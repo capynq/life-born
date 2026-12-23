@@ -11,8 +11,9 @@ import { systemOfStar } from '../systems'
 import { type SelectionView } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { GalaxyWatch } from './galaxies'
+import type { SunIndex } from '../systems/pairStars'
 import type { FlightLink } from './closeUp'
-import { bodyKey, focusKeyOf, type FlightJob, type Focus, type FollowProbe } from './focus'
+import { bodyKey, focusKeyOf, type FlightJob, type Focus } from './focus'
 import type { FrameIntake } from './frameIntake'
 import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
@@ -20,11 +21,11 @@ import { ReturnPoint } from './returnPoint'
 import { FocusResolver } from './focusResolver'
 import { CameraRide } from './cameraRide'
 import { ViewFit } from './viewFit'
-import type { ProbeStats } from '../render/followProbe'
+import { FollowSampler } from './followSampler'
+import { heirOf } from './focus'
 
-/* What the camera needs to know of the close-up: the pinned body, whether its glide runs, and the three ways to stop or finish it. */
+/* What the camera needs to know of the close-up: whether its glide runs, and the three ways to stop or finish it. */
 export interface CloseLink {
-  body(): CloseBody | null
   glideActive(): boolean
   cancelGlide(): void
   cancelMotion(): void
@@ -71,7 +72,7 @@ export class CameraControl implements FlightLink {
   private screenOfFocus: { x: number; y: number } | null = null
   private readonly ride: CameraRide
   private touchedAt = Number.NEGATIVE_INFINITY
-  private sampling: FollowProbe | null = null
+  readonly sampler = new FollowSampler()
   readonly back: ReturnPoint
   private readonly d: CameraControlDeps
 
@@ -79,8 +80,8 @@ export class CameraControl implements FlightLink {
     this.d = deps
     this.back = new ReturnPoint(deps.camera, deps.client, deps.fate)
     this.size = new ViewFit({ camera: deps.camera, client: deps.client, worldScale: deps.worldScale })
-    this.focus = new FocusResolver({ seed: deps.seed, camera: deps.camera, client: deps.client, selection: deps.selection, selector: deps.selector, galaxyWatch: deps.galaxyWatch, galaxies: deps.galaxies, lookup: deps.lookup, size: this.size, anchorOf: deps.anchorOf, closeBody: () => deps.close.body() })
-    this.framing = new ViewFraming(deps.camera, () => deps.galaxies.list, () => this.size.fitZoom(), deps.resumeSelected)
+    this.focus = new FocusResolver({ seed: deps.seed, camera: deps.camera, client: deps.client, selection: deps.selection, selector: deps.selector, galaxyWatch: deps.galaxyWatch, galaxies: deps.galaxies, lookup: deps.lookup, size: this.size, anchorOf: deps.anchorOf })
+    this.framing = new ViewFraming(deps.camera, () => deps.galaxies.list, (covered) => this.size.fitZoom(covered), deps.resumeSelected)
     this.ride = new CameraRide({ camera: deps.camera, client: deps.client, selection: deps.selection, selector: deps.selector, galaxyWatch: deps.galaxyWatch, galaxies: deps.galaxies, lookup: deps.lookup, focus: this.focus, size: this.size })
   }
 
@@ -102,10 +103,6 @@ export class CameraControl implements FlightLink {
 
   get lastTouchAt(): number {
     return this.touchedAt
-  }
-
-  get probe(): FollowProbe | null {
-    return this.sampling
   }
 
   get followingKey(): string | null {
@@ -137,14 +134,6 @@ export class CameraControl implements FlightLink {
     this.touchedAt = realTime
   }
 
-  armProbe(wanted: number, mode: FollowProbe['mode'], from: number, resolve: (stats: ProbeStats) => void): void {
-    this.sampling = { wanted, mode, from, samples: [], resolve }
-  }
-
-  endProbe(): void {
-    this.sampling = null
-  }
-
   cancelFlight(): void {
     this.glide.cancel()
     this.current = null
@@ -168,6 +157,22 @@ export class CameraControl implements FlightLink {
 
   stepFraming(at: number, epoch: string | null, busy: boolean): void {
     this.framing.step(at, epoch, busy || this.ride.target !== null)
+  }
+
+  /* The star at the focus is another body now, or the one left of its pair. With `sun` it is where that star was, so the view stays on it; without, the follow goes over to it. */
+  passFocus(id: number, sun: SunIndex | null, to: number): void {
+    const was = this.attachedKey()
+    const next = this.anchored === null ? null : heirOf(this.anchored, id, to)
+    this.anchored = sun === null && next !== this.anchored ? null : next
+    if (this.current !== null) {
+      this.current = { ...this.current, from: this.current.from === null ? null : heirOf(this.current.from, id, to), to: heirOf(this.current.to, id, to) }
+    }
+    if (sun !== null && was !== '') {
+      const key = this.attachedKey()
+      this.attachCarry.rename(was, key)
+      this.followMemory.rename(was, key)
+      this.followCentre.rename(was, key)
+    }
   }
 
   releaseFollow(selectionFollowing: boolean, galaxyFollowing: boolean, closeActive: boolean): void {
@@ -202,15 +207,6 @@ export class CameraControl implements FlightLink {
     }
   }
 
-  /* A body the wheel grows or hands the follow: no flight and no ride, the camera is only attached to it, so the carry keeps it where it is on screen from the next frame on (marked at its drawn place). */
-  hold(body: CloseBody): void {
-    this.current = null
-    this.glide.cancel()
-    this.ride.end()
-    this.anchored = { kind: 'body', body }
-    this.attachCarry.mark(this.attachedKey(), this.drawnAt(this.anchored, this.carryAt) ? this.carryAt : null)
-  }
-
   attachClose(goal: CloseBody | null): void {
     this.ride.end()
     this.anchored = goal === null ? null : { kind: 'body', body: goal }
@@ -232,7 +228,7 @@ export class CameraControl implements FlightLink {
     if (flying === null) {
       return false
     }
-    if (!this.focus.resolve(flying.to, view, systemTime, this.flyGoal)) {
+    if (!this.focus.resolve(flying.to, view, systemTime, this.flyGoal, flying.zoom * this.glide.wheelScale)) {
       this.cancelMotion()
       return false
     }
@@ -267,7 +263,7 @@ export class CameraControl implements FlightLink {
   }
 
   keepZoomPoint(): void {
-    this.followCentre.keepOffset(this.d.camera, this.d.now())
+    this.followCentre.keepOffset(this.d.camera)
     this.back.forgetIfBeyond()
   }
 
@@ -280,24 +276,22 @@ export class CameraControl implements FlightLink {
   }
 
   followStar(at: number, view: BodyView, index: number, starId: number, systemTime: number): void {
-    const { camera, selection, selector, lookup, close } = this.d
+    const { camera, selection, selector, close } = this.d
     if (!selection.following || this.glide.active || close.glideActive()) {
       return
     }
-    let tx = view.x[index]
-    let ty = view.y[index]
-    let key = `s${selection.id}`
-    let focus: Focus = { kind: 'star', id: starId }
-    const body = selection.followsBody ? (close.body() ?? selector.bodyOfSelection()) : null
-    if (body !== null && lookup.focusWorld(body, view, systemTime, this.focusAt)) {
-      tx = this.focusAt.x
-      ty = this.focusAt.y
-      key = bodyKey(body)
-      focus = { kind: 'body', body }
+    const star: Focus = selector.starFocus() ?? { kind: 'star', id: starId }
+    const wanted = this.focus.followed() ?? star
+    const focus = this.focus.resolve(wanted, view, systemTime, this.focusAt) ? wanted : star
+    if (focus !== wanted && !this.focus.resolve(star, view, systemTime, this.focusAt)) {
+      this.focusAt.x = view.x[index]
+      this.focusAt.y = view.y[index]
     }
+    const { x: tx, y: ty } = this.focusAt
+    const key = focusKeyOf(focus)
     if (this.followMemory.fresh(key) && this.size.offScreenAt(tx, ty)) {
       this.followMemory.set(key)
-      this.startFlight({ from: this.anchored, to: focus, zoom: this.focus.diveZoomOf(focus), arrive: 'follow', swap: null })
+      this.startFlight({ from: this.anchored, to: focus, zoom: this.size.inViewAt(tx, ty) ? camera.zoom : this.focus.diveZoomOf(focus), arrive: 'follow', swap: null })
     } else {
       if (this.followMemory.fresh(key)) {
         this.span = flightMs(panPathLength((Math.hypot(tx - camera.x, ty - camera.y) * camera.zoom) / this.size.viewMinPx()))
@@ -447,7 +441,7 @@ export class CameraControl implements FlightLink {
     const home = this.back.pose
     if (home === null) {
       this.cancelMotion()
-      camera.zoomAt(camera.viewW / 2, camera.viewH / 2, 1 / ZOOM_STEP)
+      camera.zoomAt(camera.viewW / 2, camera.centreY, 1 / ZOOM_STEP)
       return
     }
     this.startFlight({ from: this.attachedNow(), to: { kind: 'place', x: home.x, y: home.y, scale: this.back.scale }, zoom: home.zoom, arrive: 'return', swap: null })
@@ -466,15 +460,16 @@ export class CameraControl implements FlightLink {
     this.resetView()
   }
 
-  frameHome(): void {
+  frameHome(covered?: number): void {
     this.cancelMotion()
     this.back.clear()
-    this.framing.home()
+    this.framing.home(covered)
   }
 
   resetView(): void {
     const { selection, galaxyWatch, selector } = this.d
-    this.frameHome()
+    /* The reset closes the card. */
+    this.frameHome(0)
     if (selection.id !== null || galaxyWatch.sel !== null) {
       selector.clear('reset-view')
     }

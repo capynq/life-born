@@ -1,9 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { STYLE_CSS } from './helpers/styleSheet'
 import { anchorPlacement, attachElementTip, BodyTooltip, pointFlips, refreshElementTip, TipLayer, TOOLTIP_EDGE_PX, TOOLTIP_OFFSET_PX, Z_SCALE } from '../src/ui/tooltip'
 
 const VIEW = { width: 1280, height: 800 }
-const STYLE_CSS = readFileSync(new URL('../src/ui/style.css', import.meta.url), 'utf8')
 
 type Listener = () => void
 
@@ -89,10 +88,10 @@ describe('z-order scale', () => {
     expect(Object.fromEntries(declared)).toEqual(Z_SCALE)
   })
 
-  test('only scale tokens and the internals of the speed track and the watch strip use z-index', () => {
+  test('only scale tokens use z-index, and inside one window: the speed track, the life line, the card, the rail and a settings row', () => {
     const values = [...STYLE_CSS.matchAll(/z-index:\s*([^;]+);/g)].map((match) => match[1].trim())
     const literal = values.filter((value) => !value.startsWith('var(--z-'))
-    expect(literal).toEqual(['1', '2', '1', '2'])
+    expect(literal).toEqual(['1', '2', '1', '2', '1', '1', '2', '4', '3', '1'])
   })
 
   test('the ::after tooltip rules are gone', () => {

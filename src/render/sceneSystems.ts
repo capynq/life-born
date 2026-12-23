@@ -1,14 +1,17 @@
 import { namedVisible } from '../names/namedSystem'
 import { ACCRETION } from '../config'
 import { effectiveSpec, hostsSystem, systemReachWorld, visibleSpec, type SystemSpec } from '../systems'
-import { companionRadius, pairAt, type PairDisplay } from '../systems/pairDisplay'
+import { pairAt, type PairDisplay } from '../systems/pairDisplay'
+import { drawnShapeOf, farthestOf } from '../systems/pairOrbit'
 import { hostClimate } from '../systems/handRows'
 import { ageHost, habitabilityLight, hostTimeOf } from '../systems/habitability'
 import { drawComets } from './cometDraw'
-import { drawSystemFront, type SystemAnchor, type SystemVisibility } from './planets'
+import { drawSystemBack, drawSystemFront, type SystemAnchor, type SystemVisibility } from './planets'
 import type { Camera } from './camera'
 import type { Framebuffer } from './framebuffer'
 import { askWorldsOver } from './frontWorlds'
+import { drawPairGround } from './pairDraw'
+import { pairNowOf, placePair } from './pairNow'
 import { focusDimFor, SYSTEM_SCREEN_MARGIN_PX, systemCollectRadiusPx } from './sceneMath'
 import type { ActiveSystem, SceneState, SystemRoster } from './sceneState'
 import { swarmBasePx } from './swarmSize'
@@ -56,15 +59,16 @@ export function collectSystems(
     const forming = view.sysForming ? view.sysForming[i] : 0
     const spec = visibleSpec(full, view.sysMask ? view.sysMask[i] : 0, view.sysCut ? view.sysCut[i] : 0, undefined, forming)
     const starId = view.id ? view.id[i] : i
-    const pair = pairAt(worldSeed, view, i, starId)
-    const reachWorld = pair !== null && pair.regime !== 'close' ? Math.max(systemReachWorld(full), companionRadius(pair)) : systemReachWorld(full)
+    const now = view.pairs?.of(starId)
+    const pair = now?.pair ?? pairAt(worldSeed, view, i, starId)
+    const reachWorld = pair !== null && pair.regime !== 'close' ? Math.max(systemReachWorld(full), farthestOf(now?.motion.shape ?? drawnShapeOf(pair))) : systemReachWorld(full)
     const reach = reachWorld * camera.zoom + SYSTEM_SCREEN_MARGIN_PX
     if (sx + reach < 0 || sx - reach > vw || sy + reach < 0 || sy - reach > vh) {
       continue
     }
     const bodyMass = view.mass ? view.mass[i] : ACCRETION.starMass
     const host = ageHost(bodyMass, pair, hostTimeOf(view, i))
-    const dist = Math.hypot(sx - vw / 2, sy - vh / 2)
+    const dist = Math.hypot(sx - vw / 2, sy - camera.centreY)
     offerSystem(roster, i, id, sysId, sx, sy, dist, spec, full, host.mass, host.pair, view.x[i], view.y[i], forming, view.radius[i], swarmBasePx(view.kind[i], view.flags?.[i] ?? 0, pair, view.life?.[i]))
   }
   let withPlanets = false
@@ -136,6 +140,21 @@ function offerSystem(
   slot.pair = pair
   slot.forming = forming === 0 ? null : { planets: full.planets, bits: forming }
   slot.light = habitabilityLight(mass, pair)
+}
+
+/* The dim ground of every drawn system, a pair's paths among it, under all stars and worlds. */
+export function drawSystemBacks(fb: Framebuffer, roster: SystemRoster, view: BodyView, camera: Camera, state: SceneState, alpha: number, worldSeed: number): void {
+  const { zoom } = camera
+  const t = state.systemTime ?? 0
+  for (let k = 0; k < roster.count; k++) {
+    const sys = roster.slots[k]
+    const shown = alpha * focusDimFor(sys.id, state.focusStarId)
+    drawSystemBack(fb, sys.sx, sys.sy, zoom, sys.spec, sys.light, t, sys.sysId, shown, sys.pair, sys.forming ?? null, sys.full)
+    const now = sys.pair === null ? null : pairNowOf(view, sys.index, sys.id, zoom, worldSeed, t)
+    if (now !== null && placePair(now, view, sys.index, zoom, worldSeed)) {
+      drawPairGround(fb, { pair: now.pair, motion: now.motion, discs: now.discs, ppw: zoom, cx: sys.sx - now.places.cx * zoom, cy: sys.sy - now.places.cy * zoom }, shown)
+    }
+  }
 }
 
 export function drawSystemFronts(

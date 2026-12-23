@@ -14,7 +14,9 @@ import { systemLight } from '../src/systems/binary'
 import { pairDisplayOf, pairKeepsPlanet, equivalentMass, lightMassAt, isDisruption } from '../src/systems/pairDisplay'
 import { orbitOf, pairOf, stableRange, keepsPlanet } from '../src/systems/binary'
 import { summarizeSystem } from '../src/render/planetOverlay'
-import { drawPairSuns, pairPoints } from '../src/render/pairs'
+import { drawPairCell } from '../src/bench/pairCell'
+import { newPairNow, placeDiscs } from '../src/render/pairNow'
+import { emptyPlaces } from '../src/systems/pairOrbit'
 import { BINARY, TDE } from '../src/config'
 import type { PlanetSpec } from '../src/systems/types'
 
@@ -339,11 +341,9 @@ describe('pair model helpers', () => {
 
   test('close suns sit on opposite sides of the centre, weighted by mass', () => {
     const pair = { regime: 'close', stage: 'pair', mA: 12, mB: 4, sep: 0.1, lum: 1, lightMass: 12, a0: 0.05, e: 0, omega: 0, m0: 0 } as const
-    const p = pairPoints({ ...pair } as never, 100, 100, 200, 0, { a: 2, b: 2, giant: false })
-    const dxA = p.ax - 100
-    const dxB = p.bx - 100
-    expect(12 * dxA + 4 * dxB).toBeCloseTo(0, 6)
-    expect(Math.hypot(p.ax - p.bx, p.ay - p.by)).toBeCloseTo(0.1 * 200, 6)
+    const p = placeDiscs(newPairNow(7, pair, 0, true), 200, { a: 2, b: 2, giant: false }, { a: 0, b: 0 }, emptyPlaces())
+    expect(12 * p.ax + 4 * p.bx).toBeCloseTo(0, 6)
+    expect(Math.hypot(p.ax - p.bx, p.ay - p.by)).toBeCloseTo(0.1, 6)
   })
 
   test('two suns are drawn at the close-pair points', () => {
@@ -352,7 +352,7 @@ describe('pair model helpers', () => {
       throw new Error('expected a pair')
     }
     const fb = new Framebuffer(120, 120)
-    drawPairSuns(fb, 60, 60, 400, { ...pair, regime: 'close' }, { a: 2, b: 2, giant: false }, undefined, 0, 2, 0, 1)
+    drawPairCell(fb, 60, 60, 400, { ...pair, regime: 'close' }, 2, 0, 0)
     const lit = fb.pixels.reduce((a, b) => a + (b === 0 ? 0 : 1), 0)
     expect(lit).toBeGreaterThan(2)
   })

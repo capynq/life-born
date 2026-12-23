@@ -2,7 +2,7 @@ import { artBox, SPRITE_ART } from './artUnit'
 import { element } from './dom'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 
-/* The watch strip's world lane (LB-124 W4b): under the stage blocks, the home world's own chronicle (wars, unions, breakaways, collapses, plague, famine, the first city, a moved capital, one government) as small pictures at their years, already thinned so none covers another. Hover or focus names the event, its countries or towns and when; a click looks back at the world as it stood then. A war being fought now is a small beating mark in its two colours; its click turns the globe to it (LB-133). Shown only while the civ watched lives on the world the page watches. */
+/* The life line's home world row (LB-124 W4b): under the stage blocks, the home world's own chronicle (wars, unions, breakaways, collapses, plague, famine, the first city, a moved capital, one government) as small pictures at their years, already thinned so none covers another. Hover or focus names the event, its countries or towns and when; a click looks back at the world as it stood then. A war being fought now is a small beating mark in its two colours; its click turns the globe to it (LB-133). Shown only while the civ watched lives on the world the page watches. */
 export interface LaneIcon {
   key: string
   icon: string

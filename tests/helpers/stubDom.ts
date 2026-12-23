@@ -1,10 +1,14 @@
-/* The suite has no DOM library: a stand-in element that keeps what is written to it, enough to build the HUD's civilisation parts and read back the pictures they were given. A canvas's data URL names the pixels filled into it, so two different pictures never share one. */
+/* The suite has no DOM library: a stand-in element that keeps what is written to it, enough to build the HUD's civilisation parts, press their keys, follow the focus and read back the pictures they were given. A canvas's data URL names the pixels filled into it, so two different pictures never share one. */
 export class StubElement {
   className = ''
   textContent = ''
   innerHTML = ''
   type = ''
   hidden = false
+  disabled = false
+  parentElement: StubElement | null = null
+  /* The page's own root. */
+  isPage = false
   width = 0
   height = 0
   offsetWidth = 10
@@ -18,6 +22,7 @@ export class StubElement {
   readonly style = { backgroundImage: '', transform: '', visibility: '', top: '', setProperty: (name: string, value: string): void => void (this.attributes[name] = value) }
   private readonly classes = new Set<string>()
   private drawn = ''
+  private readonly heard: [string, (event: unknown) => void][] = []
 
   constructor(readonly tag = 'div') {}
 
@@ -35,20 +40,75 @@ export class StubElement {
     return this.children[this.children.length - 1]
   }
 
+  get isConnected(): boolean {
+    return this.isPage || this.parentElement?.isConnected === true
+  }
+
+  get tagName(): string {
+    return this.tag.toUpperCase()
+  }
+
   append(...nodes: StubElement[]): void {
-    this.children.push(...nodes)
+    for (const node of nodes) {
+      if (node instanceof StubElement) {
+        node.remove()
+        node.parentElement = this
+      }
+      this.children.push(node)
+    }
   }
 
   replaceChildren(...nodes: StubElement[]): void {
+    for (const child of [...this.children]) {
+      if (child instanceof StubElement) {
+        child.remove()
+      }
+    }
     this.children.length = 0
-    this.children.push(...nodes)
+    this.append(...nodes)
   }
 
-  remove(): void {}
+  /* A focused node that leaves the page takes the focus along, as a browser does. */
+  remove(): void {
+    const home = this.parentElement
+    if (home === null) {
+      return
+    }
+    const page = (globalThis as { document?: { activeElement?: unknown } }).document
+    if (page !== undefined && this.contains(page.activeElement)) {
+      page.activeElement = null
+    }
+    home.children.splice(home.children.indexOf(this), 1)
+    this.parentElement = null
+  }
+  focus(): void {
+    const page = (globalThis as { document?: { activeElement?: unknown } }).document
+    if (page !== undefined && this.isConnected) {
+      page.activeElement = this
+    }
+  }
+  click(): void {
+    if (!this.disabled) {
+      this.heard.filter(([type]) => type === 'click').forEach(([, act]) => act({ target: this }))
+    }
+  }
   setAttribute(name: string, value: string): void {
     this.attributes[name] = value
   }
-  addEventListener(): void {}
+  removeAttribute(name: string): void {
+    delete this.attributes[name]
+  }
+  addEventListener(type?: string, act?: (event: unknown) => void): void {
+    if (type !== undefined && act !== undefined) {
+      this.heard.push([type, act])
+    }
+  }
+  matches(): boolean {
+    return false
+  }
+  contains(node?: unknown): boolean {
+    return node === this || this.children.some((child) => child instanceof StubElement && child.contains(node))
+  }
   querySelector(): null {
     return null
   }
@@ -56,9 +116,27 @@ export class StubElement {
     return []
   }
 
-  getContext(): { fillStyle: string; fillRect(x: number, y: number): void; clearRect(): void } {
+  after(...nodes: StubElement[]): void {
+    const home = this.parentElement
+    for (const node of nodes) {
+      node.remove()
+      home?.children.splice(home.children.indexOf(this) + 1, 0, node)
+      node.parentElement = home
+    }
+  }
+
+  get nextElementSibling(): StubElement | null {
+    const row = this.parentElement?.children ?? []
+    return row[row.indexOf(this) + 1] ?? null
+  }
+
+  getAttribute(name: string): string | null {
+    return this.attributes[name] ?? null
+  }
+
+  getContext(): { fillStyle: string; fillRect(x: number, y: number): void; clearRect(): void; createImageData(w: number, h: number): unknown; putImageData(image: { data: Uint8ClampedArray }): void } {
     const note = (text: string): void => void (this.drawn += text)
-    const context = { fillStyle: '', fillRect: (x: number, y: number): void => note(`${x},${y}${context.fillStyle};`), clearRect: (): void => {} }
+    const context = { fillStyle: '', fillRect: (x: number, y: number): void => note(`${x},${y}${context.fillStyle};`), clearRect: (): void => {}, createImageData: (w: number, h: number): unknown => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: (image: { data: Uint8ClampedArray }): void => void (this.drawn = String(Bun.hash(image.data))) }
     return context
   }
 
@@ -67,17 +145,22 @@ export class StubElement {
   }
 
   find(match: (node: StubElement) => boolean): StubElement[] {
-    return [...(match(this) ? [this] : []), ...this.children.flatMap((child) => child.find(match))]
+    return [...(match(this) ? [this] : []), ...this.children.flatMap((child) => (child instanceof StubElement ? child.find(match) : []))]
   }
 }
 
 export function withStubDom<T>(run: (root: StubElement) => T): T {
-  const g = globalThis as { document?: unknown }
+  const g = globalThis as { document?: unknown; HTMLElement?: unknown }
   const held = g.document
-  g.document = { createElement: (tag: string) => new StubElement(tag), createElementNS: (_: string, tag: string) => new StubElement(tag), querySelector: () => null, querySelectorAll: () => [] }
+  const heldClass = g.HTMLElement
+  g.HTMLElement = StubElement
+  g.document = { createElement: (tag: string) => new StubElement(tag), createElementNS: (_: string, tag: string) => new StubElement(tag), querySelector: () => null, querySelectorAll: () => [], activeElement: null, body: null }
   try {
-    return run(new StubElement())
+    const root = new StubElement()
+    root.isPage = true
+    return run(root)
   } finally {
     g.document = held
+    g.HTMLElement = heldClass
   }
 }

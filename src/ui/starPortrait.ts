@@ -10,8 +10,10 @@ import { gatheredOf, starSizePx } from '../render/starSize'
 import { STAR_SIZE } from '../render/star.constants'
 import { artCanvas, PORTRAIT_ART } from './artUnit'
 import { renderCometPortrait } from './cometPortrait'
+import { renderGasPortrait } from './gasPortrait'
 import type { CometLook } from '../render/cometBody'
 import type { PlateLook } from '../render/plateShell'
+import { paintPairPaths, pairSpotsOf, pairWayOf, type PairTurn } from './pairPortrait'
 import { paintPlates, swarmKey } from './swarmPortrait'
 import { CORE_SHARE } from '../render/swarmSize.constants'
 import { SWARM_COMPANION_MIN, SWARM_FRAME_SHARE, SWARM_PAIR_GAP, SWARM_PAIR_TILT, SWARM_TWIN_FILL } from './swarmPortrait.constants'
@@ -27,7 +29,7 @@ const DWARF_RADIUS = 5
 const ROGUE_RADIUS = 11
 const YOUNG_RADIUS = 4.4
 
-export type StarPortraitKind = 'star' | 'giant' | 'white' | 'neutron' | 'black' | 'rogue' | 'comet'
+export type StarPortraitKind = 'star' | 'giant' | 'white' | 'neutron' | 'black' | 'rogue' | 'comet' | 'gas'
 
 export interface StarLook {
   kind: StarPortraitKind
@@ -39,12 +41,14 @@ export interface StarLook {
   /* A black hole's or a neutron star's own picture, as the map and the close-up draw it. */
   hole?: HolePicture
   neutron?: NeutronPicture
-  /* A binary's companion (LB-127), drawn beside this star in the same frame at its own size and colour; `close` for a pair in one shared envelope, drawn touching; `inside` for a pair close enough to share one swarm. */
-  pair?: { look: StarLook; close: boolean; inside?: boolean }
+  /* A binary's companion (LB-127), drawn beside this star in the same frame at its own size and colour; `close` for a pair in one shared envelope, drawn touching; `inside` for a pair close enough to share one swarm; with `turn` both stand where they are on their paths. */
+  pair?: { look: StarLook; close: boolean; inside?: boolean; turn?: PairTurn }
   /* The plates of its swarm, which the star is drawn inside (swarmPortrait.ts). */
   swarm?: PlateLook
   /* A comet's card picture (LB-129): drawn by drawCometBody, not by this file. */
   comet?: CometLook & { key: number }
+  /* A gas cloud's id, which its shape comes from (gasPortrait.ts). */
+  gas?: number
 }
 
 /* The gap between a pair's two stars and the frame's margin, in art pixels of the 48-pixel frame. */
@@ -67,6 +71,9 @@ const PLAIN: StarFacts = { id: 0, omega: 0, disc: null }
 /* The look of a body's card portrait (a hole's and a neutron star's are drawn by their own renderers, small enough that their light fits the frame): the surface, spots and flattening its close-up has, a star's size by its mass, a white dwarf's colour by its cooling. Without an age a star is grown. */
 export function starLook(kind: number, flags: number, mass: number, age?: number, lambda = 0, facts: StarFacts = PLAIN): StarLook {
   const { id, omega, disc } = facts
+  if (kind === Kind.Dust) {
+    return { kind: 'gas', radius: 0, gas: id }
+  }
   if (kind === Kind.Planet) {
     return { kind: 'rogue', radius: ROGUE_RADIUS, rogue: 'rock' }
   }
@@ -104,6 +111,10 @@ export function renderStar(look: StarLook, px: Uint8ClampedArray, art: number = 
     renderCometPortrait(look.comet, px, art)
     return
   }
+  if (look.gas !== undefined) {
+    renderGasPortrait(look.gas, px, art)
+    return
+  }
   const k = art / STAR_PORTRAIT_ART
   const centre = art / 2
   if (look.hole !== undefined) {
@@ -125,6 +136,13 @@ export function renderStar(look: StarLook, px: Uint8ClampedArray, art: number = 
   }
   const rA = look.radius
   const rB = pair.look.radius
+  if (pair.turn !== undefined) {
+    const at = pairSpotsOf(pair.turn, rA, rB, art, k)
+    paintPairPaths(pair.turn, rA, rB, px, art, k)
+    paintBody(pair.look, px, art, at.bx, at.by, at.rb)
+    paintBody(look, px, art, at.ax, at.ay, at.ra)
+    return
+  }
   const between = rA + rB + (pair.close ? -0.5 * Math.min(rA, rB) : PAIR_GAP)
   const s = k * Math.min(1, (STAR_PORTRAIT_ART - 2 * PAIR_MARGIN) / (between + rA + rB))
   const offA = ((between + rB - rA) / 2) * s
@@ -143,7 +161,8 @@ function renderSwarmed(look: StarLook, swarm: PlateLook, px: Uint8ClampedArray, 
   if (pair?.inside === true) {
     const s = (SWARM_TWIN_FILL * full) / (look.radius + pair.look.radius)
     const [offA, offB] = [pair.look.radius * s, look.radius * s]
-    const [ux, uy] = [Math.cos(PAIR_TILT), -Math.sin(PAIR_TILT)]
+    const way = pair.turn === undefined ? -PAIR_TILT : pairWayOf(pair.turn)
+    const [ux, uy] = [Math.cos(way), Math.sin(way)]
     paintPlates(swarm, px, art, centre, centre, full, look.radius * s, () => {
       paintBody(pair.look, px, art, centre + ux * offB, centre + uy * offB, pair.look.radius * s)
       paintBody(look, px, art, centre - ux * offA, centre - uy * offA, look.radius * s)
@@ -171,6 +190,19 @@ function paintBody(look: StarLook, px: Uint8ClampedArray, art: number, cx: numbe
   } else if (look.face !== undefined) {
     paintStar(look.face, px, art, cx, cy, radius)
   }
+}
+
+/* A pair is drawn anew when one of its stars has moved by a pixel. */
+function turnKey(look: StarLook, art: number): string {
+  const { pair } = look
+  if (pair?.turn === undefined) {
+    return ''
+  }
+  if (look.swarm !== undefined) {
+    return pair.inside === true ? `|${pairWayOf(pair.turn)}` : ''
+  }
+  const at = pairSpotsOf(pair.turn, look.radius, pair.look.radius, art, art / STAR_PORTRAIT_ART)
+  return `|${at.ax},${at.ay},${at.bx},${at.by}${pair.turn.flow ? 'f' : ''}`
 }
 
 function faceKey({ face, rogue, radius }: StarLook): string {
@@ -210,8 +242,8 @@ export class StarPortrait {
     const at = realTime === undefined ? REMNANT_START_S : motionTime(realTime)
     const time = motionStill() ? motionTime(at) : Math.floor(at * REMNANT_FPS) / REMNANT_FPS
     const remnant = look.hole !== undefined ? `${holePictureKey(look.hole)}|${time}` : look.neutron !== undefined ? `${neutronPictureKey(look.neutron)}|${time}` : ''
-    const pair = look.pair === undefined ? '' : `${faceKey(look.pair.look)}|${look.pair.close ? 1 : 0}${look.pair.inside === true ? 1 : 0}`
-    const key = `${look.kind}|${remnant === '' ? faceKey(look) : ''}|${swarmKey(look.swarm)}|${remnant}|${pair}|${look.comet === undefined ? '' : `${look.comet.key}|${Math.round(look.comet.tailX * 8)}|${Math.round(look.comet.tailY * 8)}|${Math.round(Math.log2(look.comet.rAU + 1) * 8)}`}`
+    const pair = look.pair === undefined ? '' : `${faceKey(look.pair.look)}|${look.pair.close ? 1 : 0}${look.pair.inside === true ? 1 : 0}${turnKey(look, this.art)}`
+    const key = `${look.kind}${look.gas ?? ''}|${remnant === '' ? faceKey(look) : ''}|${swarmKey(look.swarm)}|${remnant}|${pair}|${look.comet === undefined ? '' : `${look.comet.key}|${Math.round(look.comet.tailX * 8)}|${Math.round(look.comet.tailY * 8)}|${Math.round(Math.log2(look.comet.rAU + 1) * 8)}`}`
     if (key === this.key) {
       return
     }

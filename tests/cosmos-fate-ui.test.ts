@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { fateMilestones } from '../src/features/fate'
 import { Camera } from '../src/render/camera'
-import { openingLook, reddened, redshiftTint, shiftedTint } from '../src/render/opening'
+import { reddened, redshiftTint, shiftedTint } from '../src/render/opening'
 import { Framebuffer } from '../src/render/framebuffer'
 import { SceneRenderer } from '../src/render/scene'
 import { CONTROLS, COSMOS_CONTROLS } from '../src/ui/help'
@@ -194,37 +194,7 @@ describe('end screen', () => {
   })
 })
 
-describe('big bang flash', () => {
-  test('the Nebulae-off flash paints palette white-hot at its peak, so it reads bright rather than brown', () => {
-    const at = (bangFlash: number) => {
-      const scene = new SceneRenderer(WIDTH, HEIGHT, 7)
-      scene.cloudLevel = 'off'
-      const camera = new Camera()
-      camera.setView(WIDTH, HEIGHT)
-      camera.zoom = 0.25
-      const look = { cool: 0, hot: { r: 0, g: 0, b: 0, a: 0 }, afterglow: { r: 0, g: 0, b: 0, a: 0 }, mottle: 0, bangFlash }
-      scene.draw(EMPTY_VIEW, camera, { epoch: 'cosmos', time: 40, realTime: 2, showDarkMatter: false, opening: look, simTime: 40 })
-      return Uint8Array.from(scene.fb.pixels)
-    }
-    const dark = (() => {
-      const scene = new SceneRenderer(WIDTH, HEIGHT, 7)
-      scene.cloudLevel = 'off'
-      const camera = new Camera()
-      camera.setView(WIDTH, HEIGHT)
-      camera.zoom = 0.25
-      scene.draw(EMPTY_VIEW, camera, { epoch: 'cosmos', time: 40, realTime: 2, showDarkMatter: false, opening: openingLook(40), simTime: 40 })
-      return Uint8Array.from(scene.fb.pixels)
-    })()
-    const flash = at(0.25)
-    const changed = new Set<number>()
-    for (let i = 0; i < flash.length; i++) {
-      if (flash[i] !== dark[i]) {
-        changed.add(flash[i])
-      }
-    }
-    expect([...changed].sort()).toEqual([23, 24])
-  })
-
+describe('light on the picture', () => {
   test('emitting a colour adds it, scaled by strength, to the pixel', () => {
     const rgb: readonly number[] = [1, 230 / 255, 180 / 255]
     const fb = new Framebuffer(4, 4)
@@ -264,7 +234,7 @@ describe('cosmos off is unchanged', () => {
     const camera = new Camera()
     camera.setView(WIDTH, HEIGHT)
     camera.zoom = 0.25
-    scene.draw(EMPTY_VIEW, camera, { epoch: 'cosmos', time: 40, realTime: 2, showDarkMatter: false, opening: openingLook(40), simTime: 40 })
+    scene.draw(EMPTY_VIEW, camera, { epoch: 'cosmos', time: 40, realTime: 2, showDarkMatter: false, simTime: 40 })
     expect(fnv(scene.fb.pixels)).toBe(SCENE_OFF_FB)
     expect(fnv(scene.bloom.rgba)).toBe(SCENE_OFF_BLOOM)
   })

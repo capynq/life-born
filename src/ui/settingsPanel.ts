@@ -1,17 +1,22 @@
 import { NEBULAE_LEVELS, type NebulaeLevel } from '../render/cloudLayer'
+import { CLOSE_TIP } from './actions'
 import { element, iconButton } from './dom'
+import { guideButton } from './guideButton'
+import { inGuide } from './guideZone'
 import { MOTION_SETTINGS, setMotionSetting, type MotionSetting } from './motion'
 import type { KeyValueStorage } from './onboarding'
-import { actionButton, autosaveRow, onOffRow, quietRow, row, segments, statusRow, tipButtons, type Segment } from './settingsControls'
+import { HAZE_PICTURES, NOTE_FADE_MS, NOTE_HOLD_MS } from './settings.constants'
+import { settingsChoice } from './settingsChoice'
+import { settingsGroup } from './settingsGroup'
+import { settingsKey } from './settingsKey'
 import { applyUiScale, directorOf, loadSettings, nebulaeOf, selectGasOf, tourWorldsOf, UI_SCALES, updateSettings, type SaveControls, type Settings, type StatsControl, type Toggle } from './settingsModel'
-import { DIRECTOR_HELP, DIRECTOR_TIP, EXPORT_HELP, motionLabel, NEBULAE_HELP, NEBULAE_LABELS, NEBULAE_TIP, OPEN_HELP, SELECT_GAS_HELP, SELECT_GAS_TIP, TOUR_WORLDS_HELP, TOUR_WORLDS_TIP, uiScaleLabel } from './settingsText'
+import { settingsRow } from './settingsRow'
+import { SettingsSaves } from './settingsSaves'
+import { settingsSwitch } from './settingsSwitch'
+import { HIDDEN_NOTE, motionLabel, NEBULAE_LABELS, nebulaeTip, SETTING_KEYS, SETTING_LABELS, SETTING_TIPS, SETTINGS_TITLE, uiScaleLabel } from './settingsText'
 import { attachElementTip, type TipLayer } from './tooltip'
-import { CLOSE_TIP } from './actions'
-import { inGuide } from './guideZone'
-import { guideButton } from './guideButton'
 
-const NOTE_HOLD_MS = 2000
-const NOTE_FADE_MS = 400
+/* The settings (LB-135): a low window on the bottom bar in four columns, so every setting is in sight at once; it stands where the card stands, which steps aside while it is open (settings.css). */
 
 export class SettingsPanel {
   private readonly root: HTMLElement
@@ -19,7 +24,7 @@ export class SettingsPanel {
   private readonly stats: StatsControl
   private readonly anchorFor: () => HTMLElement | null
   private readonly quiet: Toggle | null
-  private readonly saves: SaveControls | null
+  private readonly saves: SettingsSaves | null
   private readonly tips: TipLayer | null
   private readonly panel: HTMLDivElement
   private readonly note: HTMLDivElement
@@ -51,16 +56,16 @@ export class SettingsPanel {
     this.stats = stats
     this.anchorFor = anchorFor
     this.quiet = quiet
-    this.saves = saves
+    this.saves = saves === null ? null : new SettingsSaves(saves, tips, () => this.refresh())
     this.tips = tips
     this.settings = loadSettings(store)
     applyUiScale(root, this.settings.uiScale)
     setMotionSetting(this.settings.motion)
     this.panel = element('div', 'panel settings')
     this.panel.setAttribute('role', 'dialog')
-    this.panel.setAttribute('aria-label', 'Settings')
+    this.panel.setAttribute('aria-label', SETTINGS_TITLE)
     this.panel.hidden = true
-    this.note = element('div', 'ui-note', 'U shows UI')
+    this.note = element('div', 'ui-note', HIDDEN_NOTE)
     this.note.hidden = true
     root.append(this.panel, this.note)
   }
@@ -92,7 +97,9 @@ export class SettingsPanel {
     }
     this.open = false
     this.panel.hidden = true
+    this.light(false)
     this.anchor = null
+    this.saves?.close()
     this.tips?.clear()
     document.removeEventListener('pointerdown', this.onPointer, true)
   }
@@ -132,67 +139,76 @@ export class SettingsPanel {
   private show(): void {
     this.anchor = this.anchorFor()
     this.open = true
+    this.light(true)
     this.render()
     this.panel.hidden = false
-    this.position()
     document.addEventListener('pointerdown', this.onPointer, true)
   }
 
-  private position(): void {
-    const rect = this.anchor?.getBoundingClientRect()
-    if (rect === undefined || rect.width === 0) {
-      this.panel.style.right = ''
-      return
-    }
-    this.panel.style.right = `${Math.max(0, window.innerWidth - rect.right)}px`
+  /* The bar's gear stays lit while its window is open. */
+  private light(on: boolean): void {
+    this.anchor?.classList.toggle('is-open', on)
+    this.anchor?.setAttribute('aria-expanded', String(on))
   }
 
   private render(): void {
+    const active = document.activeElement
+    const held = active instanceof HTMLElement && this.panel.contains(active) ? active.dataset.setting : undefined
     this.tips?.clear()
-    const head = element('div', 'card-head')
+    const head = element('div', 'panel-head')
     const close = iconButton('close', CLOSE_TIP)
     close.dataset.tip = CLOSE_TIP
     if (this.tips !== null) {
       attachElementTip(this.tips, close)
     }
-    close.addEventListener('click', () => {
-      this.close()
-    })
-    head.append(element('div', 'title', 'Settings'), guideButton('settings'), close)
-    const scales = segments(UI_SCALES.map((scale): Segment => [uiScaleLabel(scale), scale === this.settings.uiScale, () => this.setScale(scale)]))
-    const motion = segments(MOTION_SETTINGS.map((setting): Segment => [motionLabel(setting), setting === this.settings.motion, () => this.setMotion(setting)]))
-    const hide = actionButton('Hide (U)', () => this.setHidden(true))
-    const stats = actionButton(this.stats.get() ? 'On (I)' : 'Off (I)', () => this.toggleStats())
-    const nebulae = segments(NEBULAE_LEVELS.map((level): Segment => [NEBULAE_LABELS[level], level === nebulaeOf(this.settings), () => this.setNebulae(level)]))
-    tipButtons(nebulae, NEBULAE_TIP, this.tips)
-    const look = [row('UI scale', scales), row('Nebulae', nebulae, NEBULAE_HELP), row('Hide UI', hide)]
-    const comfort = [row('Reduce motion', motion)]
-    const quiet = this.quiet
-    if (quiet !== null) {
-      comfort.push(quietRow(quiet, (on) => this.setQuiet(quiet, on), this.tips))
+    close.addEventListener('click', () => this.close())
+    head.append(element('div', 'title', SETTINGS_TITLE), close)
+    const columns = element('div', 'settings-columns')
+    columns.append(settingsGroup('look', this.look()), settingsGroup('comfort', this.comfort()), settingsGroup('saves', this.saves?.rows() ?? []), settingsGroup('advanced', this.advanced()))
+    const top = this.panel.querySelector('.settings-body')?.scrollTop ?? 0
+    const body = element('div', 'settings-body')
+    body.append(head, columns)
+    this.panel.replaceChildren(body, guideButton('settings', true))
+    body.scrollTop = top
+    if (held !== undefined) {
+      this.panel.querySelector<HTMLElement>(`[data-setting="${held}"]`)?.focus({ preventScroll: true })
     }
-    comfort.push(onOffRow('Idle tour', directorOf(this.settings), (on) => this.setSetting({ director: on }), DIRECTOR_TIP, DIRECTOR_HELP, this.tips))
-    comfort.push(onOffRow('Tour worlds', tourWorldsOf(this.settings), (on) => this.setSetting({ tourWorlds: on }), TOUR_WORLDS_TIP, TOUR_WORLDS_HELP, this.tips))
-    const saves = this.saves
-    const saveRows = saves !== null ? [autosaveRow(saves, (on) => this.setAutosave(saves, on), () => this.forgetSaves(saves), this.tips), row('Export universe', statusRow('Export', () => saves.exportUniverse()), EXPORT_HELP), row('Open universe', statusRow('Open…', () => saves.openUniverse()), OPEN_HELP)] : []
-    const advanced = [
-      onOffRow('Select gas clouds', selectGasOf(this.settings), (on) => this.setSetting({ selectGas: on }), SELECT_GAS_TIP, SELECT_GAS_HELP, this.tips),
-      row('Stats', stats),
-    ]
-    this.panel.replaceChildren(
-      head,
-      this.group('Look', look, 'look'),
-      this.group('Comfort', comfort, 'comfort'),
-      this.group('Saves', saveRows, 'saves'),
-      this.group('Advanced', advanced, 'advanced'),
-    )
   }
 
-  private group(title: string, rows: HTMLElement[], part: string): HTMLElement {
-    const section = element('div', 'settings-section')
-    section.dataset.guidePart = part
-    section.append(element('div', 'settings-group', title), ...rows)
-    return section
+  private look(): HTMLElement[] {
+    const { tips, settings } = this
+    const scales = settingsChoice('scale', UI_SCALES.map((scale) => ({ text: uiScaleLabel(scale), on: scale === settings.uiScale, pick: () => this.setScale(scale) })), tips)
+    const nebulae = settingsChoice(
+      'nebulae',
+      NEBULAE_LEVELS.map((level) => ({ text: NEBULAE_LABELS[level], on: level === nebulaeOf(settings), pick: () => this.setNebulae(level), picture: HAZE_PICTURES[level], tip: nebulaeTip(level) })),
+      tips,
+    )
+    const hide = settingsKey({ name: 'hide', icon: 'hide', tip: SETTING_TIPS.hide, run: () => this.setHidden(true), tips })
+    return [
+      settingsRow({ id: 'scale', label: SETTING_LABELS.uiScale, tip: SETTING_TIPS.uiScale, control: scales, tips }),
+      settingsRow({ id: 'nebulae', label: SETTING_LABELS.nebulae, tip: SETTING_TIPS.nebulae, control: nebulae, tips }),
+      settingsRow({ id: 'hide', label: SETTING_LABELS.hide, tip: SETTING_TIPS.hide, control: hide, hint: SETTING_KEYS.hide, tips }),
+    ]
+  }
+
+  private comfort(): HTMLElement[] {
+    const { tips, settings, quiet } = this
+    const motion = settingsChoice('motion', MOTION_SETTINGS.map((setting) => ({ text: motionLabel(setting), on: setting === settings.motion, pick: () => this.setMotion(setting) })), tips)
+    return [
+      settingsRow({ id: 'motion', label: SETTING_LABELS.motion, tip: SETTING_TIPS.motion, control: motion, tips }),
+      ...(quiet === null ? [] : [this.onOff('quiet', quiet.get(), (on) => this.turn(quiet, on))]),
+      this.onOff('director', directorOf(settings), (on) => this.setSetting({ director: on })),
+      this.onOff('tourWorlds', tourWorldsOf(settings), (on) => this.setSetting({ tourWorlds: on })),
+    ]
+  }
+
+  private advanced(): HTMLElement[] {
+    return [this.onOff('selectGas', selectGasOf(this.settings), (on) => this.setSetting({ selectGas: on })), this.onOff('stats', this.stats.get(), (on) => this.turn(this.stats, on))]
+  }
+
+  private onOff(name: 'quiet' | 'director' | 'tourWorlds' | 'selectGas' | 'stats', on: boolean, set: (on: boolean) => void): HTMLElement {
+    const hint = name === 'quiet' || name === 'stats' ? SETTING_KEYS[name] : undefined
+    return settingsRow({ id: name, label: SETTING_LABELS[name], tip: SETTING_TIPS[name], control: settingsSwitch(name, on, set), hint, tips: this.tips })
   }
 
   private setSetting(patch: Partial<Settings>): void {
@@ -201,18 +217,8 @@ export class SettingsPanel {
     this.render()
   }
 
-  private setQuiet(quiet: Toggle, on: boolean): void {
-    quiet.set(on)
-    this.render()
-  }
-
-  private setAutosave(saves: SaveControls, on: boolean): void {
-    saves.autosave.set(on)
-    this.render()
-  }
-
-  private forgetSaves(saves: SaveControls): void {
-    saves.forget()
+  private turn(toggle: Toggle, on: boolean): void {
+    toggle.set(on)
     this.render()
   }
 
@@ -231,11 +237,6 @@ export class SettingsPanel {
   private setMotion(motion: MotionSetting): void {
     this.settings = updateSettings(this.store, { motion })
     setMotionSetting(motion)
-    this.render()
-  }
-
-  private toggleStats(): void {
-    this.stats.set(!this.stats.get())
     this.render()
   }
 

@@ -106,7 +106,7 @@ async function awaitAsk(page: Page): Promise<boolean> {
   }
   await hook(page, 'setYears', 11e6)
   try {
-    await waitFor(page, "[...document.querySelectorAll('.ask-panel')].some((n) => n.getClientRects().length > 0)", Number(env.ASK_MS ?? 240000))
+    await waitFor(page, "[...document.querySelectorAll('.ask-card')].some((n) => n.getClientRects().length > 0)", Number(env.ASK_MS ?? 240000))
     return true
   } catch {
     return false

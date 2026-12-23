@@ -1,8 +1,10 @@
 import type { CloseBody } from '../render/closeup'
+import type { SunIndex } from '../systems/pairStars'
 import type { ProbeSample, ProbeStats } from '../render/followProbe'
 
 export type Focus =
-  | { kind: 'star'; id: number }
+  /* A star; one star of a pair (`sun`); or a pair as a whole, whose close-up is of `lead` (LB-137). */
+  | { kind: 'star'; id: number; sun?: SunIndex; lead?: SunIndex }
   | { kind: 'body'; body: CloseBody }
   | { kind: 'galaxy'; uid: number }
   | { kind: 'place'; x: number; y: number; scale: number }
@@ -40,8 +42,25 @@ export interface FollowProbe {
   resolve: (stats: ProbeStats) => void
 }
 
-export const bodyKey = (b: CloseBody): string => (b.comet !== undefined ? `c${b.starId}:${b.planetIndex}:${b.comet}` : b.moonIndex === null ? `p${b.starId}:${b.planetIndex}` : `m${b.starId}:${b.planetIndex}:${b.moonIndex}`)
+export const bodyKey = (b: CloseBody): string => (b.comet !== undefined ? `c${b.starId}:${b.planetIndex}:${b.comet}` : b.moonIndex === null ? `p${b.starId}:${b.planetIndex}${b.sun === undefined ? '' : `:s${b.sun}`}` : `m${b.starId}:${b.planetIndex}:${b.moonIndex}`)
 
-export const focusKeyOf = (f: Focus): string => (f.kind === 'star' ? `s${f.id}` : f.kind === 'body' ? bodyKey(f.body) : f.kind === 'galaxy' ? `g${f.uid}` : 'place')
+export const focusKeyOf = (f: Focus): string => (f.kind === 'star' ? `s${f.id}${f.sun !== undefined ? `:${f.sun}` : f.lead === undefined ? '' : `~${f.lead}`}` : f.kind === 'body' ? bodyKey(f.body) : f.kind === 'galaxy' ? `g${f.uid}` : 'place')
 
-export const sameBody = (a: CloseBody, b: CloseBody): boolean => a.starId === b.starId && a.planetIndex === b.planetIndex && a.moonIndex === b.moonIndex && a.comet === b.comet
+export const sameBody = (a: CloseBody, b: CloseBody): boolean => a.starId === b.starId && a.planetIndex === b.planetIndex && a.moonIndex === b.moonIndex && a.comet === b.comet && a.sun === b.sun
+
+/* A star of the pair `id`, or a world of its, once the body `to` stands for that pair. */
+export function heirBody(b: CloseBody, id: number, to: number): CloseBody {
+  if (b.starId !== id) {
+    return b
+  }
+  return b.planetIndex === null ? { starId: to, planetIndex: null, moonIndex: null } : to === id ? b : { ...b, starId: to }
+}
+
+/* The focus on a star of the pair `id`, or on that pair, once the pair is gone and the body `to` stands for it. */
+export function heirOf(f: Focus, id: number, to: number): Focus {
+  if (f.kind === 'star') {
+    return f.id === id && (f.sun !== undefined || f.lead !== undefined || to !== id) ? { kind: 'star', id: to } : f
+  }
+  const body = f.kind === 'body' ? heirBody(f.body, id, to) : null
+  return f.kind !== 'body' || body === null || body === f.body ? f : { kind: 'body', body }
+}

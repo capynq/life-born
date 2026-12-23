@@ -3,7 +3,7 @@ import { Kind } from '../sim/bodies'
 import { DEATH_INTRO_S, DEATH_S } from './death.constants'
 import { deathSeed, shapeOfEnd, type StarEnd } from './deathShape'
 import type { DeathEffect } from './deathStore'
-import { lingerOf } from './linger'
+import { lifeOf } from './linger'
 import { LIFE_MAX_S } from './linger.constants'
 import type { BodyView } from './view'
 
@@ -34,7 +34,7 @@ export function cloudsOfBodies(view: BodyView, known: ReadonlySet<number>, time:
     }
     const end = endOf(kind[i], progenitor[i])
     const seed = deathSeed(id[i])
-    if (end === null || age[i] >= lingerOf(seed).lifeS) {
+    if (end === null || age[i] >= lifeOf(seed)) {
       continue
     }
     found.push({ kind: 'death', x: view.x[i], y: view.y[i], born: time - Math.max(DEATH_INTRO_S, age[i]), duration: DEATH_S, shape: shapeOfEnd(end, seed), seed, mass: progenitor[i], bodyId: id[i], fast: false, simAge: age[i] })

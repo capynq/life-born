@@ -39,7 +39,7 @@ export function restoreView(plan: BootPlan, camera: Camera, speed: SpeedControl,
     return null
   }
   const view = plan.record.page.view
-  /* Past Z0 only a locked body comes back deep (PlanetResume); a held body is not saved, so its view comes back at Z0. */
+  /* Past Z0 only a followed body comes back deep (PlanetResume); any other view comes back at Z0. */
   camera.place(view.x, view.y, Math.min(view.zoom, Z0))
   const rate = resumeSpeed(view.speed)
   if (rate > 0) {

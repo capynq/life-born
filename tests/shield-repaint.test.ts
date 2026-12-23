@@ -18,7 +18,7 @@ describe('news of a people', () => {
       const book = { civs, epitaphs, homeSysOf: () => -1, worldYear: 0 }
       const hues = { hueOf: () => 2, patternOf: () => 1 }
       const shields = new CivShields(as<CivShieldsDeps>({ seed: 3, book, hues } as unknown as StubElement))
-      const presence = new CivPresence(as<CivPresenceDeps>({ seed: 3, ui: root, layer: { book, hues }, shields, storage: { get: () => null, set: () => {} } } as unknown as StubElement))
+      const presence = new CivPresence(as<CivPresenceDeps>({ seed: 3, ui: root, layer: { book, hues, tally: () => ({ live: 0, starfaring: 0, lights: 0, ended: 0 }) }, shields, storage: { get: () => null, set: () => {} } } as unknown as StubElement))
       let shown: RailView | undefined
       const news = { civ: 7, at: 1, title: 'title', text: 'text', icon: 'rising' }
       Object.assign(presence, { roster: { rows: () => [], troubled: () => 0, news }, rail: { render: (view: RailView) => void (shown = view), flash: () => {} } })
@@ -39,13 +39,13 @@ describe('news of a people', () => {
 })
 
 describe('an open list, tag or card repaints when a shield changes', () => {
-  const row: RailRowView = { civ: 7, name: 'name', hue: '#fff', emblem: 'one', stageIcon: '', stageText: 'stage', count: '', badge: '', badgeIcon: '', tone: 'calm', trouble: false, ended: false, history: [], peak: 0, rev: 0 }
-  const news: RailNewsView = { key: 'k', hue: '#fff', emblem: 'one', title: 'title', text: 'text' }
-  const view = (emblem: string): RailView => ({ rows: [{ ...row, emblem }], head: '', news: { ...news, emblem }, view: false, selected: -1, watching: -1 })
+  const row: RailRowView = { civ: 7, name: 'name', hue: '#fff', emblem: 'one', stageIcon: '', stageText: 'stage', stars: 0, badge: '', badgeIcon: '', tone: 'calm', trouble: false, ended: false }
+  const news: RailNewsView = { key: 'k', civ: 7, hue: '#fff', emblem: 'one', title: 'title', text: 'text' }
+  const view = (emblem: string): RailView => ({ rows: [{ ...row, emblem }], count: 1, countTip: '', news: { ...news, emblem }, view: false, selected: -1, watching: -1 })
 
   test('the rail row, and the news line without announcing it again', () => {
     withStubDom((root) => {
-      const rail = new CivRail(as<HTMLElement>(root), { pick: () => {}, toggleView: () => {}, collapsed: () => {} }, true)
+      const rail = new CivRail(as<HTMLElement>(root), { pick: () => {}, next: () => {}, toggleView: () => {}, collapsed: () => {} }, true)
       rail.render(view('one'))
       const [line] = root.find((n) => n.className === 'civ-news')
       expect(emblems(root)).toEqual(['url(one)', 'url(one)'])

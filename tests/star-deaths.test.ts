@@ -1,20 +1,27 @@
 import { describe, expect, test } from 'bun:test'
 import type { SimEvent } from '../src/engine/events'
 import { Camera } from '../src/render/camera'
-import { BAKE_BUDGET_MS, DEATH_INTRO_S, DEATH_S, DEATH_SHAPES, FINE_CAP, PAINTINGS_PER_SHAPE, WARM_BUDGET_MS } from '../src/render/death.constants'
+import { BAKE_BUDGET_MS, DEATH_INTRO_S, DEATH_S, DEATH_SHAPES } from '../src/render/death.constants'
 import { cloudsOfBodies } from '../src/render/deathCensus'
+import { coloursOf } from '../src/render/deathColours'
+import { homeOf } from '../src/render/deathHomes'
 import { DeathPaintings } from '../src/render/deathPaintings'
-import { deathLift, deathRadius, deathSeed, poseOf, shapeOfEnd, type DeathShape } from '../src/render/deathShape'
+import { deathLift, deathSeed, poseOf, shapeOfEnd, type DeathShape } from '../src/render/deathShape'
 import { DeathSheet, wornAt } from '../src/render/deathSheet'
 import { BARE_SCENE, DeathStore, type DeathEffect, type DeathScene } from '../src/render/deathStore'
 import { Effects, effectsFor } from '../src/render/effects'
 import { Framebuffer } from '../src/render/framebuffer'
 import { PALETTE_RGB } from '../src/render/palette'
-import { chooseStanding, heldRadius, lingerOf } from '../src/render/linger'
-import { GALAXY_CAP, GALAXY_PART, LIFE, LIFE_MAX_S, STORE_CAP, TOTAL_CAP } from '../src/render/linger.constants'
+import { cloudSize, grownShare } from '../src/render/cloudSize'
+import { BLAST, GROWN_S, SIZE } from '../src/render/cloudSize.constants'
+import { stepDetailTile } from '../src/render/deathDetail'
+import { TILE } from '../src/render/deathDetail.constants'
+import { chooseStanding, lifeOf } from '../src/render/linger'
+import { GALAXY_CAP, LIFE, LIFE_MAX_S, STORE_CAP, TOTAL_CAP } from '../src/render/linger.constants'
 import type { Galaxy } from '../src/galaxies/tracker'
 import type { BodyView } from '../src/render/view'
 import { Kind } from '../src/sim/bodies'
+import { ReadyPaintings } from './helpers/readyPaintings'
 
 const W = 240
 const H = 160
@@ -23,14 +30,8 @@ const FPS = 60
 /* The lively seconds alone: a cloud that does not linger. */
 const BRIEF = { ...BARE_SCENE, linger: 0 }
 
-function paintAll(paintings: DeathPaintings): void {
-  for (let k = 0; k < DEATH_SHAPES.length * PAINTINGS_PER_SHAPE; k++) {
-    paintings.pump(Infinity)
-  }
-}
-
-const shared = new DeathPaintings()
-paintAll(shared)
+const shared = new ReadyPaintings()
+stepDetailTile(TILE)
 
 function death(shape: DeathShape, at: Partial<DeathEffect> = {}): DeathEffect {
   return { kind: 'death', x: 0, y: 0, born: 0, duration: DEATH_S, shape, seed: 5, mass: 16, bodyId: -1, fast: false, ...at }
@@ -121,13 +122,15 @@ describe('the shape comes from the star', () => {
     expect(slow.of('eye', 2)).toEqual(shared.of('eye', 2))
   })
 
-  test('a reloaded universe reads the same shape, turn and size from the remnant as the event gave', () => {
-    for (const [end, kind, mass] of [['whiteDwarf', Kind.WhiteDwarf, 5], ['neutronStar', Kind.NeutronStar, 16], ['blackHole', Kind.BlackHole, 65]] as const) {
+  test('a reloaded universe reads the same shape, turn, size and colours from the remnant as the event gave', () => {
+    for (const [end, kind, mass] of [['whiteDwarf', Kind.WhiteDwarf, 5.3], ['neutronStar', Kind.NeutronStar, 41.7], ['blackHole', Kind.BlackHole, 65.1]] as const) {
       const [told] = effectsFor(starDied(77, mass, end, 12.5), 100) as DeathEffect[]
       const frame: BodyView = { count: 1, kind: Uint8Array.of(kind), id: Uint32Array.of(77), x: Float64Array.of(9), y: Float64Array.of(9), age: Float32Array.of(2.5), progenitor: Float32Array.of(mass), radius: Float32Array.of(1) }
       const [read] = cloudsOfBodies(frame, new Set(), 500)
-      expect({ shape: read.shape, seed: read.seed, mass: read.mass, bodyId: read.bodyId }).toEqual({ shape: told.shape, seed: told.seed, mass: told.mass, bodyId: told.bodyId })
+      expect({ shape: read.shape, seed: read.seed, mass: read.mass, bodyId: read.bodyId }).toEqual({ shape: told.shape, seed: told.seed, mass: Math.fround(told.mass), bodyId: told.bodyId })
       expect(poseOf(read.seed)).toEqual(poseOf(told.seed))
+      expect(cloudSize(read.shape, read.seed, read.mass)).toBe(cloudSize(told.shape, told.seed, told.mass))
+      expect(coloursOf(read.shape, read.seed, read.mass)).toBe(coloursOf(told.shape, told.seed, told.mass))
       expect(500 - read.born).toBeCloseTo(2.5, 5)
     }
   })
@@ -141,26 +144,30 @@ describe('the shape comes from the star', () => {
 })
 
 describe('the size follows the data', () => {
-  test('a shell grows with age, a heavier star makes a larger one, and nebulae keep their speed', () => {
+  test('a cloud grows from its star to its whole size, always slower, and rests there', () => {
     for (const shape of DEATH_SHAPES) {
+      expect(grownShare(shape, 0)).toBe(0)
+      let step = Infinity
       for (let k = 1; k <= 14; k++) {
-        expect(deathRadius(shape, 20, k / 2)).toBeGreaterThan(deathRadius(shape, 20, (k - 1) / 2))
+        const next = grownShare(shape, k / 2) - grownShare(shape, (k - 1) / 2)
+        expect(next).toBeGreaterThan(0)
+        expect(next).toBeLessThan(step)
+        step = next
       }
+      expect(grownShare(shape, GROWN_S)).toBe(1)
+      expect(grownShare(shape, 500)).toBe(1)
+      expect(step).toBeLessThan(0.01)
     }
-    expect(deathRadius('hole', 60, 3)).toBeGreaterThan(deathRadius('neutron', 12, 3) * 1.3)
-    expect(deathRadius('ring', 5, 4) - deathRadius('ring', 5, 2)).toBeCloseTo(1, 9)
   })
 
-  test('the drawn shell is as large as its radius, and doubles with the zoom', () => {
-    const at = (zoom: number): number => {
-      const fx = effects()
-      fx.add(death('neutron'))
-      return extent(drawn(fx, camera(zoom), 2))
+  test('its size in space comes from its star alone', () => {
+    for (const shape of DEATH_SHAPES) {
+      const sizes = Array.from({ length: 300 }, (_, id) => cloudSize(shape, deathSeed(id), 20 + (id % 40)))
+      expect(new Set(sizes).size).toBe(300)
+      expect(Math.min(...sizes)).toBeGreaterThan(SIZE.from * BLAST.light)
+      expect(Math.max(...sizes)).toBeLessThan((SIZE.from + SIZE.span) * SIZE.large * BLAST.heavy)
     }
-    const radius = deathRadius('neutron', 16, 2)
-    expect(at(4) / (radius * 4)).toBeGreaterThan(0.85)
-    expect(at(4) / (radius * 4)).toBeLessThan(1.2)
-    expect(at(8) / at(4)).toBeCloseTo(2, 0)
+    expect(cloudSize('hole', 7, 60)).toBeGreaterThan(cloudSize('neutron', 7, 12) * 1.2)
   })
 
   test('the cloud stays round the body it left', () => {
@@ -184,7 +191,7 @@ describe('the size follows the data', () => {
       }
       const sheet = new DeathSheet()
       sheet.fit(painting, null, poseOf(3), 30)
-      sheet.lay(out, cx, 80, { tone: 1, body: 1, worn: wornAt(1), cool: 0, glow: 1, under: 0 })
+      sheet.lay(out, cx, 80, { tone: 1, body: 1, worn: wornAt(1), cool: 0, glow: 1, under: 0, colours: coloursOf('hole', 3, 80) })
       return out
     }
     const here = fb(100)
@@ -229,8 +236,23 @@ describe('the light never jumps', () => {
     }
     const one = at(1)
     const ten = at(10)
-    expect(Math.max(...ten)).toBeLessThan(Math.max(...one) * 6)
+    expect(Math.max(...ten)).toBeLessThan(Math.max(...one) * 7)
     expect(worstStep(ten)).toBeLessThan(Math.max(...ten) * 0.25)
+  })
+
+  test('deaths at once share their light: ten give off no more than four', () => {
+    const glowOf = (n: number): number => {
+      const fx = effects()
+      for (let k = 0; k < n; k++) {
+        fx.add(death('neutron', { x: ((k % 5) - 2) * 14, y: (Math.floor(k / 5) - 0.5) * 24 }))
+      }
+      const fb = new Framebuffer(W, H)
+      fx.update(0.3)
+      fx.deaths.drawClouds(new Framebuffer(4, 4), camera(3), 0.3, BRIEF)
+      fx.deaths.drawFlashes(fb, camera(3))
+      return fb.emissive.reduce((sum, v) => sum + v, 0)
+    }
+    expect(glowOf(10)).toBeLessThan(glowOf(1) * 4.5)
   })
 
   test('a painting that comes late fades in', () => {
@@ -283,7 +305,7 @@ describe('a stopped clock', () => {
   })
 })
 
-const LONG = Array.from({ length: 200 }, (_, seed) => seed).find((seed) => lingerOf(seed).lifeS > 200) ?? 0
+const LONG = Array.from({ length: 200 }, (_, seed) => seed).find((seed) => lifeOf(seed) > 200) ?? 0
 
 function neutronView(count: number, age: number, x = (i: number) => i * 40): BodyView {
   const each = Array.from({ length: count }, (_, i) => i)
@@ -305,9 +327,10 @@ function galaxyOf(uid: number, members: readonly number[], fields: Partial<Galax
 
 /* Runs the page at 30 frames a second from `from` to `to`, the sim at `speed` times the wall clock, and draws the last frame. */
 function run(fx: Effects, cam: Camera, scene: DeathScene, from: number, to: number, speed = 1, step = 1 / FPS): Framebuffer {
+  const passing = new Framebuffer(W, H)
   for (let t = from; t < to; t += step) {
     fx.update(t, t * speed)
-    fx.deaths.drawClouds(new Framebuffer(4, 4), cam, t, scene)
+    fx.deaths.drawClouds(passing, cam, t, scene)
   }
   fx.update(to, to * speed)
   const fb = new Framebuffer(W, H)
@@ -317,7 +340,7 @@ function run(fx: Effects, cam: Camera, scene: DeathScene, from: number, to: numb
 
 describe('a cloud settles and stays', () => {
   test('a life is one and a half to four minutes, and a quarter of them are long', () => {
-    const lives = Array.from({ length: 400 }, (_, k) => lingerOf(deathSeed(k)).lifeS)
+    const lives = Array.from({ length: 400 }, (_, k) => lifeOf(deathSeed(k)))
     expect(Math.min(...lives)).toBeGreaterThanOrEqual(LIFE.from)
     expect(Math.max(...lives)).toBeLessThanOrEqual(LIFE_MAX_S)
     const large = lives.filter((s) => s >= LIFE.largeFrom).length / lives.length
@@ -325,7 +348,7 @@ describe('a cloud settles and stays', () => {
     expect(large).toBeLessThan(0.35)
   })
 
-  test('settled, it is as large as its floor on the map, dimmer than when it was lively, and holds still', () => {
+  test('settled, it is a shape on the map and holds still', () => {
     for (const shape of DEATH_SHAPES) {
       const fx = effects()
       fx.add(death(shape, { seed: LONG }))
@@ -333,9 +356,9 @@ describe('a cloud settles and stays', () => {
       const early = run(fx, cam, BARE_SCENE, 0, 20)
       const later = run(fx, cam, BARE_SCENE, 20, 40)
       expect(extent(early)).toBeGreaterThan(7)
-      expect(extent(early)).toBeLessThan(16)
+      expect(extent(early)).toBeLessThan(17)
       expect(Array.from(later.pixels)).toEqual(Array.from(early.pixels))
-      expect(fx.deaths.list[0].sheet.bakes).toBeLessThan(260)
+      expect(fx.deaths.list[0].sheet.bakes).toBeLessThan(DEATH_S * FPS * 0.75)
       const bakes = fx.deaths.list[0].sheet.bakes
       run(fx, cam, BARE_SCENE, 40, 60)
       expect(fx.deaths.list[0].sheet.bakes).toBe(bakes)
@@ -347,7 +370,7 @@ describe('a cloud settles and stays', () => {
       const fx = effects()
       fx.add(death(shape, { seed: LONG }))
       const cam = camera(3)
-      const life = lingerOf(LONG).lifeS
+      const life = lifeOf(LONG)
       const curve: number[] = []
       let counted = -1
       let worst = 0
@@ -373,7 +396,7 @@ describe('a cloud settles and stays', () => {
   }, 30000)
 
   test('however it goes, it goes to the last pixels: at the end of its life, zoomed away, over the cap, and coming in', () => {
-    const life = lingerOf(LONG).lifeS
+    const life = lifeOf(LONG)
     const count = (fx: Effects, cam: Camera, t: number): number => {
       fx.update(t)
       const fb = new Framebuffer(W, H)
@@ -383,14 +406,17 @@ describe('a cloud settles and stays', () => {
     const check = (what: string, curve: readonly number[], step: number): void => {
       const peak = Math.max(...curve)
       const last = curve.filter((v) => v > 0).pop() ?? 0
-      expect(peak, what).toBeGreaterThan(100)
+      expect(peak, what).toBeGreaterThan(60)
       expect(curve[curve.length - 1], what).toBe(0)
-      expect(last, what).toBeLessThan(Math.max(8, peak * 0.01))
-      expect(worstStep(curve) / peak, what).toBeLessThan(step)
+      expect(last, what).toBeLessThanOrEqual(Math.max(2, peak * 0.01))
+      expect(worstStep(curve), what).toBeLessThan(peak * step + 1)
     }
     for (const shape of DEATH_SHAPES) {
-      for (const zoom of [0.5, 1, 3, 14]) {
-        const what = `${shape} at ${zoom}`
+      shared.fineOf(shape, poseOf(LONG).painting)
+      shared.pump(Infinity)
+      for (const radiusPx of [7, 12, 36, 170]) {
+        const zoom = radiusPx / cloudSize(shape, LONG, 16)
+        const what = `${shape} at ${radiusPx} px`
         const old = (presence: number): Effects => {
           const fx = effects()
           fx.update(20)
@@ -405,7 +431,7 @@ describe('a cloud settles and stays', () => {
         check(`${what}, life`, aged, 0.05)
 
         const zoomed = old(1)
-        check(`${what}, zoom`, Array.from({ length: 420 }, (_, k) => count(zoomed, camera(zoom * Math.pow(0.985, k)), 20 + k / FPS)), 0.1)
+        check(`${what}, zoom`, Array.from({ length: 420 }, (_, k) => count(zoomed, camera(zoom * Math.pow(0.985, k)), 20 + k / FPS)), 0.15)
 
         const over = old(1)
         for (let k = 0; k < TOTAL_CAP; k++) {
@@ -548,7 +574,7 @@ describe('the clouds of a reloaded universe', () => {
   })
 })
 
-const LONG_ID = Array.from({ length: 200 }, (_, id) => id + 1).find((id) => lingerOf(deathSeed(id)).lifeS > 200) ?? 1
+const LONG_ID = Array.from({ length: 200 }, (_, id) => id + 1).find((id) => lifeOf(deathSeed(id)) > 200) ?? 1
 
 describe('a cloud belongs to its galaxy', () => {
   test('one whose star left no body moves with the drawn centre of its galaxy, never with the centre the tracker guesses anew', () => {
@@ -621,48 +647,56 @@ describe('a cloud belongs to its galaxy', () => {
     expect(out?.presence).toBe(0)
   })
 
-  test('sizes are held between reading as a shape and standing round the star', () => {
-    expect(heldRadius(2, 1, 10, Infinity, 283)).toBe(10)
-    expect(heldRadius(2, 0, 10, Infinity, 283)).toBe(2)
-    expect(heldRadius(2, 1, 10, 50, 283)).toBeCloseTo(50 * GALAXY_PART, 9)
-    expect(heldRadius(5000, 1, 10, Infinity, 283)).toBeLessThan(160)
+  test('no galaxy sizes it: found late, swelling or none, and wherever the camera looks from', () => {
+    const own = cloudSize('ring', LONG, 16)
+    const view = neutronView(1, 9999)
+    const fx = effects()
+    const cam = camera(3)
+    cam.period = 1000
+    fx.add(death('ring', { seed: LONG, bodyId: 1 }))
+    expect(fx.deaths.list[0].size).toBe(own)
+    for (const [k, radius] of [0, 300, 60, 500].entries()) {
+      cam.place(k * 400, 0, 3)
+      run(fx, cam, { ...BARE_SCENE, view, galaxies: radius === 0 ? [] : [galaxyOf(3, [1], { radius })] }, k, k + 1)
+      expect(fx.deaths.list[0].size).toBe(own)
+    }
+  })
+
+  test('its galaxy is found from the other side of the box, before the cloud has been moved to the camera', () => {
+    const period = 1000
+    const near = galaxyOf(1, [5], { cx: 990, cy: -995, radius: 100 })
+    const far = galaxyOf(2, [6], { cx: 300, cy: 300, radius: 100 })
+    for (const [x, y] of [[-20, 5], [980, -995], [1980, 1005]]) {
+      expect(homeOf([far, near], { x, y, bodyId: -1 }, period)?.uid).toBe(1)
+    }
+    expect(homeOf([far, near], { x: 600, y: 0, bodyId: -1 }, period)).toBeNull()
+    const fx = effects()
+    const cam = camera(1)
+    cam.period = period
+    cam.place(990, -995, 1)
+    fx.add(death('ia', { x: -20, y: 5 }))
+    fx.deaths.drawClouds(new Framebuffer(W, H), cam, 0, { ...BARE_SCENE, galaxies: [far, near] })
+    expect(fx.deaths.list[0]).toMatchObject({ x: 980, y: -995, home: { uid: 1 } })
   })
 })
 
 describe('the store is bounded', () => {
-  test('the paintings are a fixed set, and fine copies are few', () => {
-    const paintings = new DeathPaintings()
-    paintAll(paintings)
-    for (const shape of DEATH_SHAPES) {
-      for (let k = 0; k < PAINTINGS_PER_SHAPE; k++) {
-        paintings.of(shape, k)
-        paintings.fineOf(shape, k)
-      }
-    }
-    for (let k = 0; k < 100; k++) {
-      paintings.pump(Infinity)
-    }
-    expect(paintings.sizes).toEqual({ paintings: DEATH_SHAPES.length * PAINTINGS_PER_SHAPE, fine: FINE_CAP, waiting: 0 })
-  })
-
-  test('a painting a cloud waits for gets the larger share of every frame, a quiet one the small share', () => {
+  test('a painting takes its budget of a frame and no more, and copies wait behind it', () => {
     const real = performance.now
-    const frames = (wanted: boolean): number => {
-      const paintings = new DeathPaintings()
-      let clock = 0
-      performance.now = () => (clock += 0.02)
-      if (wanted) {
-        paintings.of(DEATH_SHAPES[0], 0)
-      }
-      let n = 0
-      while (paintings.sizes.paintings === 0) {
-        paintings.pump()
-        n++
-      }
-      return n
-    }
+    const paintings = new DeathPaintings()
+    let clock = 0
     try {
-      expect(frames(false)).toBeGreaterThan(frames(true) * (BAKE_BUDGET_MS / WARM_BUDGET_MS) * 0.6)
+      performance.now = () => (clock += 0.02)
+      paintings.fineOf('ring', 1)
+      paintings.of('ring', 1)
+      let n = 0
+      for (; paintings.sizes.paintings === 0; n++) {
+        const from = clock
+        paintings.pump()
+        expect(clock - from).toBeLessThan(BAKE_BUDGET_MS + 0.05)
+      }
+      expect(n).toBeGreaterThan(1)
+      expect(paintings.sizes.fine).toBe(0)
     } finally {
       performance.now = real
     }

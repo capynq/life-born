@@ -29,14 +29,17 @@ export interface Scene {
   hide?: string
 }
 
+/* The picture of the place the card shows, in its row of pictures: a click opens its own side. */
+const HERE = ".card-system [aria-current='true']"
+
 /* J flies to each civilisation's capital in turn, biggest first: a star for a people among the stars, a world for one that stayed home. */
 async function civPlace(page: Page, world: boolean, needs: string | null): Promise<void> {
   await escapeAll(page)
   for (let k = 0; k < 20; k++) {
     await press(page, 'j', 3000)
-    const word = await page.evaluate(() => document.querySelector('#card-tab-main')?.textContent ?? '')
+    const onWorld = await page.evaluate(() => document.querySelector(".card-system .strip-slot[aria-current='true']") !== null)
     const has = needs === null || (await page.evaluate((s) => (document.querySelector(s)?.childElementCount ?? 0) > 0, needs))
-    if ((await shown(page, '#card-tab-civ')) && (!world || word === 'World') && has) {
+    if ((await shown(page, '#card-tab-civ')) && (!world || onWorld) && has) {
       return
     }
   }
@@ -50,7 +53,7 @@ async function civPlace(page: Page, world: boolean, needs: string | null): Promi
 async function civWorld(page: Page, tab: 'main' | 'civ', world = true, needs: string | null = null): Promise<void> {
   await civPlace(page, world, needs)
   if (tab === 'main') {
-    await page.locator('#card-tab-main').click()
+    await page.locator(HERE).first().click()
   } else {
     await page.locator('#card-tab-civ').click()
   }
@@ -109,8 +112,8 @@ async function homeWorld(page: Page): Promise<void> {
   const war = '.world-bar:not([hidden]) .world-war:not([hidden])'
   const mainTab = async (): Promise<void> => {
     await settle(page, 600)
-    if (await shown(page, '#card-tab-main')) {
-      await page.locator('#card-tab-main').click()
+    if (await shown(page, HERE)) {
+      await page.locator(HERE).first().click()
     }
   }
   for (const row of pool.slice(0, 3)) {
@@ -362,7 +365,7 @@ export const SCENES: readonly Scene[] = [
   {
     img: 'home',
     guide: 'home',
-    hide: '.watch-strip',
+    hide: '.life-card',
     setup: homeWorld,
   },
   {
@@ -416,7 +419,7 @@ export const SCENES: readonly Scene[] = [
     img: 'past',
     guide: 'past',
     setup: lookBack,
-    crop: (page) => unionBox(page, ['.watch-strip', '.look-back']),
+    crop: (page) => unionBox(page, ['.life-card', '.look-back']),
   },
   {
     img: 'saved',
@@ -477,7 +480,7 @@ export const SCENES: readonly Scene[] = [
     img: 'ask',
     guide: 'ask',
     setup: async (page) => {
-      if (!(await shown(page, '.ask-panel'))) {
+      if (!(await shown(page, '.ask-card'))) {
         throw new Error('no question is waiting')
       }
       await settle(page)

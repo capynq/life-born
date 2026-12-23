@@ -23,4 +23,29 @@ export const ICONS = {
   hold: ['...wwww...', '..wm..mh..', '..w....h..', '..w....h..', '.pyyyyyyo.', '.yyynnyyo.', '.yyynnyyo.', '.yyynnyyo.', '.yooooooo.', '..........'],
   eye: ['..........', '...wwww...', '.wwccccww.', 'wwccbbccww', 'w.cbnwbc.w', 'w.cbnnbc.m', 'wwccbbccmm', '.mmccccmm.', '...mmmm...', '..........'],
   lag: ['....pp....', '....py....', '...pyyo...', '...pnny...', '..pynnyo..', '..yynnyo..', '.pyyyyyyo.', '.yyynnyyo.', 'pyyynnyyyo', 'oooooooooo'],
+  up: ['....ww....', '...wwmm...', '..wwwmmm..', '.wwwwmmmh.', 'wwmwwmmhhh', 'wm.wwmm.hh', '...wwmm...', '...wwmm...', '...wmmh...', '...hhhh...'],
+  pin: ['...rrrr...', '..PPrrrR..', '.PrrwwrrR.', '.PrwmmhrR.', '.rrwmmhRR.', '.rrrhhrRR.', '..rrrrRR..', '...rrRR...', '....rR....', '..dSSSSd..'],
+  more: ['..........', '..........', '..........', 'ww..ww..ww', 'wm..wm..wm', 'mh..mh..mh', '..........', '..........', '..........', '..........'],
+  glass: ['.hhhhhhhh.', 'hlgfkorrRS', 'hgffkrrRRS', 'hffkpykRRS', 'hkkpywykkS', 'hsskyokqvS', 'hsbbkkqvvS', 'hbbbukvvVS', 'hbbuukvVVS', '.SSSSSSSS.'],
+  export: ['....wm....', '...wwmm...', '..wwwmmh..', '.wwwwmmhh.', '...wwmm...', 'S..wwmm..S', 'hS.mmhh.Sd', 'hhS....SSd', 'hhhhSSSSSd', 'SSSSSSdddd'],
+  open: ['...wwmm...', '...wwmm...', '...wwmm...', '.wwwwmmhh.', '..wwmmhh..', 'S..wmmh..S', 'hS..mh..Sd', 'hhS....SSd', 'hhhhSSSSSd', 'SSSSSSdddd'],
+  bin: ['...wwmm...', '.wwwmmmhh.', 'hhhhhhSSSS', '..........', '.wwmmmmhh.', '.wnmnmnhS.', '.wnmnmnhS.', '.wnmnmnhS.', '.wwmmmhhS.', '..mhhhSS..'],
+  hide: ['wwwwwwwwwo', 'wcccccctor', 'wuuuuuuorS', 'wuuuuuorhS', 'wuuuuorbuh', 'wuuuorbbuh', 'wuuorbbbuh', 'mhorhhhhhh', '.or.......', 'or........'],
+  clouds: ['....www...', '.ww.wwwm..', 'wwwwwwwmm.', 'wwwwwwmmmm', 'wwmmwmmmmh', '.mmmmhhhh.', '..........', '..sggssb..', '.sgglgsbb.', 'sggfgbbbbu'],
+  starCount: ['....w.....', '....w.....', '...wwi....', 'wwwwwiiiB.', '.wwwwiiB..', '..wwwiB...', '..wwiiB...', '.wwi.iBB..', '.wi...BB..', '..........'],
+  rise: ['..........', '..........', '....ll....', '...lggf...', '..lgggff..', '.lgggggff.', 'lggggggfff', '..........', '..........', '..........'],
+  fall: ['..........', '..........', '..........', 'PrrrrrrrRR', '.PrrrrrRR.', '..PrrrRR..', '...PrRR...', '....RR....', '..........', '..........'],
+  chevron: ['..........', '..........', '.ww....mm.', '.wwm..mmh.', '..wwmmmh..', '...wmmh...', '....mh....', '..........', '..........', '..........'],
+  next: ['..........', '...ww.....', '...www....', '....mww...', '.....mmm..', '.....mmh..', '....mmh...', '...mmh....', '...mh.....', '..........'],
+  back: ['..........', '.....ww...', '....www...', '...wwm....', '..mmm.....', '..hmm.....', '...hmm....', '....hmm...', '.....hm...', '..........'],
+} as const
+
+/* The settings' wide pictures, in the same letters: the switch, 18 x 10, and the haze at its four strengths, 20 x 10. pixelUrl (civIcons.ts) draws them; they are not button icons. */
+export const WIDE_ICONS = {
+  switchOn: ['.cccccccccccccccc.', 'cuuuuuuuuwwwwwwwwc', 'cutttttttwwwwwwwmc', 'cttttttttwwwwwwmmc', 'cttttttttwwwwwwmmc', 'cttttttttwwwwwmmmc', 'cttttttttwwwwmmmmc', 'cttttttttwwmmmmmhc', 'ctttttttsmhhhhhhhc', '.cccccccccccccccc.'],
+  switchOff: ['.dddddddddddddddd.', 'dmmmmmmmhkkkkkkkkd', 'dmmmmmmhhknnnnnnnd', 'dmmmmmmhhnnnnnnnnd', 'dmmmmmhhhnnnnnnnnd', 'dmmmmhhhhnnnnnnnnd', 'dmmmhhhhhnnnnnnnnd', 'dmmhhhhhSnnnnnnnnd', 'dhSSSSSSSnnnnnnnnd', '.dddddddddddddddd.'],
+  hazeOff: ['....................', '..h.................', '..........w.......h.', '....................', '......h.............', '....................', '....................', '...w.............w..', '..............h.....', '....................'],
+  hazeLow: ['............v.V.v...', '..h..........V......', '......V.V.w.v.v.V.h.', '...........V.V.V....', 'V.V.v.h.v.v.qVv.v.V.', '.....V.V.v.V.v......', '..v.v.vVv.v.v.v.....', '...w...V...V.....w..', 'V.V.v.v.v.v.v.h.....', '....................'],
+  hazeNormal: ['............v.v.v...', '..h......V.V.v.V.V..', '..V.V.v.v.wVvVqVv.h.', '...V.V.v.v.v.vVv.V..', 'V.v.qVhVqvqvqvqVq.v.', '.V.V.v.vVqVvVq.v.V..', 'V.v.vVqvqVqvq.v.V.V.', '...w.vVv.v.v.V...w..', 'V.v.qVqVqVv.v.h.....', '.....v.V.v..........'],
+  hazeVivid: ['..........V.vVv.v.V.', '..h......v.v.q.v.v..', '..V.v.v.vVwvqvqvqVh.', '...v.v.vVqvqqqqqVv.V', 'v.vVqvhvqqqqqqqvqvv.', '.v.vvqvqqqqqqqvq.v..', 'V.qvqqqqqqqqqvqVv.v.', '.V.wVqvqvqVq.v.V.w..', 'v.vVqvqvqvqVq.h.....', '...V.v.vVv.V........'],
 } as const

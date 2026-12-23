@@ -1,4 +1,5 @@
-import { CIV_ICONS, pixelUrl, type CivIcon } from './civIcons'
+import { pixelUrl, type CivIcon } from './civIcons'
+import { CIV_ICONS } from './civIcons.constants'
 
 export interface TrimmedIcon {
   url: string

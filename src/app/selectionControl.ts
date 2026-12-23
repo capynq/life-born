@@ -8,6 +8,7 @@ import type { SimClient } from '../worker/client'
 import type { GalaxyWatch } from './galaxies'
 import type { Focus, PlanetSel, SelectionSnapshot } from './focus'
 import type { WorldLookup } from './worldLookup'
+import { leadSunOf, type SunIndex } from '../systems/pairStars'
 
 const CLEAR_LOG_MAX = 200
 
@@ -24,10 +25,15 @@ export interface SelectionControlDeps {
   model: Selection
   galaxyWatch: GalaxyWatch
   milestones: Pick<Milestones, 'markDone'>
-  lookup: Pick<WorldLookup, 'systemAround'>
+  lookup: Pick<WorldLookup, 'systemAround'> & Partial<Pick<WorldLookup, 'pairOf'>>
   names: Pick<NameBook, 'endingOf'>
   client: Pick<SimClient, 'latest'>
   now: () => number
+}
+
+/* A star as a close-up subject. */
+export function starBody(starId: number, sun: SunIndex | null = null): CloseBody {
+  return { starId, planetIndex: null, moonIndex: null, ...(sun === null ? {} : { sun }) }
 }
 
 /* The one owner of what is selected and followed: a star, a planet or moon of it, or a galaxy. It composes the star `Selection` model and the galaxy selection that GalaxyWatch keeps, and holds the planet and moon choice and the log of why selections were cleared. Every write of a follow flag (star, body or galaxy) goes through it; other modules see the model as a SelectionView. */
@@ -36,6 +42,12 @@ export class SelectionControl {
   readonly clearLog: ClearRecord[] = []
   private chosen: PlanetSel | null = null
   private selfChosen = false
+  /* The star of a pair the player chose, null for the pair as a whole, and the one its close-up is of, which for a whole pair is the star that shines (LB-137). */
+  private sunPick: SunIndex | null = null
+  private selfSun: SunIndex | null = null
+  private passed: { from: number; to: number } | null = null
+  /* Something was just selected, so its card is about to open. */
+  onSelect: () => void = () => {}
   private readonly d: SelectionControlDeps
 
   constructor(deps: SelectionControlDeps) {
@@ -51,20 +63,57 @@ export class SelectionControl {
     return this.selfChosen
   }
 
-  dropPlanet(): void {
+  /* The star of a pair that is looked at: the chosen one, or in the close-up of a whole pair the one shown. */
+  get sun(): SunIndex | null {
+    return this.selfChosen ? this.selfSun : this.sunPick
+  }
+
+  /* Whether a star of a pair is chosen, not the pair. */
+  get sunChosen(): boolean {
+    return this.sunPick !== null
+  }
+
+  private setSelf(on: boolean): void {
+    this.selfChosen = on
+    this.selfSun = on ? (this.sunPick ?? this.leadOf(this.model.id)) : null
+  }
+
+  private leadOf(id: number | null): SunIndex | null {
+    const pair = id === null ? null : (this.d.lookup.pairOf?.(id) ?? null)
+    return pair === null ? null : leadSunOf(pair)
+  }
+
+  private dropBody(): void {
     this.chosen = null
     this.selfChosen = false
+    this.sunPick = null
+    this.selfSun = null
+  }
+
+  dropPlanet(): void {
+    this.dropBody()
+  }
+
+  /* From one star of a pair up to the pair; its close-up stays on that star for as long as it is on screen. */
+  choosePair(): void {
+    this.sunPick = null
+  }
+
+  /* The pair is one star now. */
+  dropSun(): void {
+    this.sunPick = null
+    this.selfSun = null
   }
 
   /* The selected body itself as the close-up subject (a star, remnant, hole or rogue planet), as a planet's close-up is for a planet. */
   chooseSelf(): void {
-    if (this.model.id !== null && this.chosen === null) {
-      this.selfChosen = true
+    if (this.model.id !== null && this.chosen === null && !this.selfChosen) {
+      this.setSelf(true)
     }
   }
 
   dropSelf(): void {
-    this.selfChosen = false
+    this.setSelf(false)
   }
 
   snapshot(): SelectionSnapshot {
@@ -87,8 +136,7 @@ export class SelectionControl {
 
   clear(reason: string, before?: SelectionSnapshot): void {
     this.noteClear(reason, before)
-    this.chosen = null
-    this.selfChosen = false
+    this.dropBody()
     this.d.galaxyWatch.drop()
     this.model.clear()
   }
@@ -150,13 +198,39 @@ export class SelectionControl {
     return this.model.following || (this.d.galaxyWatch.sel?.following ?? false)
   }
 
-  selectStar(id: number): void {
+  /* `sun`: one star of a pair, else the pair as a whole. */
+  selectStar(id: number, sun?: SunIndex): void {
     const keepFollow = this.followKept()
     const same = this.selfChosen && this.model.id === id
-    this.chosen = null
+    const shown = this.selfSun
+    this.dropBody()
     this.selfChosen = same
+    this.sunPick = sun === undefined || this.leadOf(id) === null ? null : sun
+    this.selfSun = same ? (this.sunPick ?? shown) : null
     this.d.galaxyWatch.drop()
     retarget(this.model, id, keepFollow, same)
+    this.onSelect()
+  }
+
+  /* The star the close-up or the choice was on, or was a world of, has died and left another body: the choice goes on with that, as near as it was. */
+  passTo(id: number): void {
+    const from = this.model.id
+    this.passed = from === null ? null : { from, to: id }
+    const { selfChosen, chosen } = this
+    const onBody = this.model.followsBody
+    this.selectStar(id)
+    this.chosen = chosen
+    if (selfChosen) {
+      this.setSelf(true)
+    }
+    if (selfChosen || chosen !== null) {
+      this.model.setFollowBody(onBody)
+    }
+  }
+
+  /* The body the choice passed on from to `id`, null when it did not come by a pass. */
+  passedFrom(id: number): number | null {
+    return this.passed?.to === id ? this.passed.from : null
   }
 
   /* A slot that is not there (still forming, never formed, lost, rogue or no such planet) has nothing to select: every way of choosing a planet comes through here. */
@@ -173,8 +247,9 @@ export class SelectionControl {
     const keepFollow = this.followKept()
     this.d.galaxyWatch.drop()
     retarget(this.model, starId, keepFollow, true)
-    this.selfChosen = false
+    this.dropBody()
     this.chosen = { index: planetIndex, name, moon: null }
+    this.onSelect()
   }
 
   selectMoon(starId: number, planetIndex: number, moonIndex: number): void {
@@ -185,8 +260,9 @@ export class SelectionControl {
     this.d.galaxyWatch.drop()
     const planet = this.d.lookup.systemAround(starId).planets[planetIndex]
     retarget(this.model, starId, keepFollow, true)
-    this.selfChosen = false
+    this.dropBody()
     this.chosen = { index: planetIndex, name: planet.name, moon: moonIndex }
+    this.onSelect()
   }
 
   /* An impactor aimed at a planet of the star, selected in place of the planet (LB-129 P2): the planet's slot is kept so its star and system stay the context, and `comet` is the row key. */
@@ -198,8 +274,9 @@ export class SelectionControl {
     this.d.galaxyWatch.drop()
     const planet = this.d.lookup.systemAround(starId).planets.find((p) => p.index === planetIndex)
     retarget(this.model, starId, keepFollow, true)
-    this.selfChosen = false
+    this.dropBody()
     this.chosen = { index: planetIndex, name: planet?.name ?? '', moon: null, comet: key }
+    this.onSelect()
   }
 
   /* The comet landed or left: the planet it was aimed at is selected in its place, the follow kept. */
@@ -214,18 +291,18 @@ export class SelectionControl {
     if (this.model.id !== null) {
       this.noteClear('select-galaxy')
     }
-    this.chosen = null
-    this.selfChosen = false
+    this.dropBody()
     this.model.clear()
     this.d.galaxyWatch.select(uid)
     this.d.milestones.markDone('galaxy')
+    this.onSelect()
   }
 
   applyBody(b: CloseBody): void {
     if (b.comet !== undefined && b.planetIndex !== null) {
       this.selectComet(b.starId, b.planetIndex, b.comet)
     } else if (b.planetIndex === null) {
-      this.selectStar(b.starId)
+      this.selectStar(b.starId, b.sun)
       this.chooseSelf()
     } else if (b.moonIndex === null) {
       this.selectPlanet(b.starId, b.planetIndex, this.d.lookup.systemAround(b.starId).planets[b.planetIndex].name)
@@ -239,14 +316,14 @@ export class SelectionControl {
       return null
     }
     if (this.chosen === null) {
-      return this.selfChosen ? { starId: this.model.id, planetIndex: null, moonIndex: null } : null
+      return this.selfChosen ? starBody(this.model.id, this.selfSun) : null
     }
     const { comet } = this.chosen
     return { starId: this.model.id, planetIndex: this.chosen.index, moonIndex: this.chosen.moon, ...(comet === undefined ? {} : { comet }) }
   }
 
   starOfSelection(): TipBody | null {
-    return this.model.id === null || this.chosen !== null || this.selfChosen ? null : { starId: this.model.id, planetIndex: null, moonIndex: null }
+    return this.model.id === null || this.chosen !== null || this.selfChosen ? null : starBody(this.model.id, this.sunPick)
   }
 
   starIndex(): number {
@@ -288,6 +365,16 @@ export class SelectionControl {
     if (body !== null) {
       return { kind: 'body', body }
     }
-    return this.model.id === null ? null : { kind: 'star', id: this.model.id }
+    return this.starFocus()
+  }
+
+  /* The selected star, one star of a pair, or a pair as a whole with the star its close-up would be of. */
+  starFocus(): Focus | null {
+    const { id } = this.model
+    if (id === null) {
+      return null
+    }
+    const lead = this.sunPick === null ? this.leadOf(id) : null
+    return { kind: 'star', id, ...(this.sunPick === null ? {} : { sun: this.sunPick }), ...(lead === null ? {} : { lead }) }
   }
 }

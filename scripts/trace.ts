@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { Kind } from '../src/sim/bodies'
 import { systemOfStar } from '../src/systems/seed'
-import { TIMEOUT, focusRadius, frames, settle, pillPaused, waitPaused, settleHud, waitFocusPaused, storyOpenOf, storyBadgeCleared, labelsOf, linesOf, panelOpen, layersOf, layerClosed, kindOf, centredOnTarget, crumbCount, cardFirstLines, cardRowKeys, zoomBucket, fleshed, hasHabitable, shownTexts, shownAny, watchToasts, pickLargest, categoryOf, isGalaxyKind, labelOf, uniqueSorted, type Win, type Facts } from './traceLib'
+import { TIMEOUT, focusRadius, frames, settle, pillPaused, waitPaused, settleHud, waitFocusPaused, storyOpenOf, storyBadgeCleared, labelsOf, linesOf, panelOpen, layersOf, layerClosed, kindOf, centredOnTarget, crumbCount, cardFirstLines, cardRowKeys, zoomBucket, fleshed, hasHabitable, shownTexts, shownAny, watchToasts, pickLargest, categoryOf, isGalaxyKind, labelOf, uniqueSorted, pressUntilPaused, type Win, type Facts } from './traceLib'
 
 const SAVE_KEY = 'lifeborn.saves'
 
@@ -54,23 +54,20 @@ try {
 
   await page.waitForFunction(() => (window as unknown as Win).__lifeborn.frame() !== null, undefined, { timeout: TIMEOUT })
   const epochBefore = await page.evaluate(() => (window as unknown as Win).__lifeborn.frame()?.epoch ?? null)
-  const bangAt = Date.now()
   await page.keyboard.press('Space')
   await page.waitForFunction(() => (window as unknown as Win).__lifeborn.frame()?.epoch !== 'singularity', undefined, { timeout: TIMEOUT })
   const epochAfter = await page.evaluate(() => (window as unknown as Win).__lifeborn.frame()?.epoch ?? null)
   record('bang', { epochBefore, epochChanged: epochAfter !== epochBefore, leftSingularity: epochAfter !== 'singularity' })
 
-  await page.waitForTimeout(Math.max(0, 500 - (Date.now() - bangAt)))
+  await frames(page)
   await page.keyboard.press('Space')
   await settleHud(page)
-  const pausedAt05 = await pillPaused(page)
-  await page.waitForTimeout(Math.max(0, 3000 - (Date.now() - bangAt)))
-  await page.keyboard.press('Space')
-  await waitPaused(page, true)
-  const pausedAt3 = await pillPaused(page)
+  const pausedInLock = await pillPaused(page)
+  await pressUntilPaused(page)
+  const pausedAfterLock = await pillPaused(page)
   await page.keyboard.press('Space')
   await waitPaused(page, false)
-  record('bang-space-lock', { pausedAfterSpaceAt0_5s: pausedAt05, pausedAfterSpaceAt3s: pausedAt3, pausedAfterSecondSpace: await pillPaused(page) })
+  record('bang-space-lock', { pausedAfterSpaceRightAfterBang: pausedInLock, pausedAfterSpaceOnceUnlocked: pausedAfterLock, pausedAfterSecondSpace: await pillPaused(page) })
 
   await page.evaluate(() => (window as unknown as Win).__lifeborn.setSpeed(16))
   await page.waitForFunction(() => (window as unknown as Win).__lifeborn.simTime() >= 120, undefined, { timeout: TIMEOUT })
@@ -264,20 +261,24 @@ try {
   const row = await page.evaluate((id) => (window as unknown as Win).__lifeborn.galaxies().find((g) => g.id === id) ?? null, chosen)
   record('galaxy-outline', { selectedRowFound: row !== null, outlined: row?.outlined ?? null, labelShown: row?.labelShown ?? null })
 
-  const cardLabels = uniqueSorted((await shownTexts(page, '.panel.card .line:not(.card-history-row)')).map(labelOf))
+  if (await shownAny(page, '.card-more-toggle[aria-expanded="false"]')) {
+    await page.locator('.card-more-toggle').click()
+    await settle(page)
+  }
+  const cardLabels = uniqueSorted((await shownTexts(page, ':is(.panel.card, .card-more) .line:not(.card-history-row)')).map(labelOf))
   record('galaxy-card', { cardOpen: await shownAny(page, '.panel.card'), labels: cardLabels })
 
   const link = await page.evaluate((id) => {
     const hook = (window as unknown as Win).__lifeborn
     const key = hook.galaxies().find((g) => g.id === id)?.key
     const record = hook.galaxyRecords().find((r) => r.key === key)
-    const line = [...document.querySelectorAll('.panel.card .line')].map((node) => (node.textContent ?? '').trim()).find((text) => /^ABOUT [\d,]+ STARS?$/i.test(text))
+    const line = [...document.querySelectorAll<HTMLElement>('.panel.card .card-fact')].map((node) => node.dataset.tip ?? '').find((text) => /^ABOUT [\d,]+ STARS?$/i.test(text))
     const shown = Number(/^ABOUT ([\d,]+) STARS?$/i.exec(line ?? '')?.[1]?.replace(/,/g, ''))
     return { linked: key !== undefined, recordFound: record !== undefined, cardStarsAreRecord: record !== undefined && shown === record.stars }
   }, chosen)
   record('galaxy-link', link)
 
-  const historyRows = await shownTexts(page, '.panel.card .card-history-row')
+  const historyRows = await shownTexts(page, '.card-more .card-history-row')
   record('galaxy-chronicle', { historyNonEmpty: historyRows.length > 0 })
 
   await page.keyboard.press('f')

@@ -1,7 +1,8 @@
 import { element } from './dom'
 import { GUIDES, guideTip, type GuideId } from './guides'
+import { iconSvg } from './icons'
 
-/* The [?] button every window carries (LB-124 guides); the style sheet draws its mark, so it adds no text to its window. It only names its guide in `data-guide`; the guide control on #ui answers clicks, tips and the / key for all of them. A picture-heavy window's [?] pulses once per session, the first time it shows. */
+/* The [?] button every window carries (LB-124 guides); its mark is the bar's own [?] picture, so it adds no text to its window. It only names its guide in `data-guide`; the guide control on #ui answers clicks, tips and the / key for all of them. A picture-heavy window's [?] pulses once per session, the first time it shows. */
 
 const pulsed = new Set<GuideId>()
 
@@ -13,6 +14,7 @@ function freshen(button: HTMLButtonElement, id: GuideId): void {
 export function guideButton(id: GuideId, corner = false): HTMLButtonElement {
   const button = element('button', corner ? 'guide-btn is-corner' : 'guide-btn')
   button.type = 'button'
+  button.innerHTML = iconSvg('help')
   button.setAttribute('aria-haspopup', 'dialog')
   button.addEventListener('animationend', () => {
     const shown = button.dataset.guide

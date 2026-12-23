@@ -1,4 +1,3 @@
-import { Kind } from '../sim/bodies'
 import type { Camera, Point2 } from '../render/camera'
 import { type CloseBody } from '../render/closeup'
 import { buildCloseScene, CloseRigs, type CloseScene } from '../render/closeScene'
@@ -63,20 +62,20 @@ export class CloseScenes {
     const { camera, lookup } = this.d
     const placed = lookup.focusWorld(b, view, systemTime, this.shift)
     const shiftX = placed ? (this.shift.x - camera.x) * camera.zoom : 0
-    const shiftY = placed ? (this.shift.y - camera.y) * camera.zoom : 0
+    const shiftY = (placed ? (this.shift.y - camera.y) * camera.zoom : 0) - camera.lift
     if (b.comet !== undefined) {
       const item = lookup.comets(b.comet)
       return item === undefined ? null : buildCometScene({ input: this.systemInput(frame, at, -1, -1, systemTime, viewLon), item, rigs: this.rigs, shiftX, shiftY })
     }
     if (b.planetIndex === null) {
-      const focus = this.d.self.focusAt(frame, at, systemTime)
+      const focus = this.d.self.focusAt(frame, at, b.sun)
       if (focus === null) {
         return null
       }
       const system = this.d.self.hosts(b.starId) ? this.systemInput(frame, at, -1, -1, systemTime, viewLon) : undefined
-      return buildSelfScene({ focus, starId: b.starId, zoom: camera.zoom, viewW: camera.viewW, viewH: camera.viewH, shiftX, shiftY, realTime, time: systemTime, rigs: this.selfRigs, globes: this.rigs, viewLon, system })
+      return buildSelfScene({ focus, starId: b.starId, zoom: camera.zoom, viewW: camera.viewW, viewH: camera.viewH, freeH: camera.freeH, shiftX, shiftY, realTime, time: systemTime, rigs: this.selfRigs, globes: this.rigs, viewLon, system, now: view.pairs?.of(b.starId), stray: view.pairs?.strays?.get(b.starId) })
     }
-    const scene = buildCloseScene(this.rigs, { ...this.systemInput(frame, at, b.planetIndex, b.moonIndex ?? -1, systemTime, viewLon + spin), shiftX, shiftY })
+    const scene = buildCloseScene(this.rigs, { ...this.systemInput(frame, at, b.planetIndex, b.moonIndex ?? -1, systemTime, viewLon + spin), shiftX, shiftY, now: view.pairs?.of(b.starId) })
     const struck = scene === null ? undefined : lookup.landed(b.planetIndex)
     if (scene !== null && struck !== undefined) {
       scene.impact = { ...impactFaceOf(struck.inX, struck.inY), phase: 1 - struck.glow, tier: struck.tier, planetIndex: b.planetIndex }
@@ -87,7 +86,7 @@ export class CloseScenes {
   warm(b: CloseBody): void {
     const frame = this.d.client.latest
     const index = frame !== null && b.planetIndex === null ? indexOfId(frame.id, frame.count, b.starId) : -1
-    const focus = frame !== null && index >= 0 ? this.d.self.focusAt(frame, index, frame.time) : null
+    const focus = frame !== null && index >= 0 ? this.d.self.focusAt(frame, index, b.sun) : null
     if (focus !== null) {
       warmSelf(this.selfRigs, focus)
     }
@@ -104,17 +103,16 @@ export class CloseScenes {
       planetIndex,
       moonIndex,
       mass: aged.pair === null ? aged.mass : aged.pair.lightMass,
-      sunKind: frame.kind[at] === Kind.Star ? 'star' : frame.kind[at] === Kind.WhiteDwarf ? 'dwarf' : undefined,
       metals: frame.z[at],
       age: frame.age[at],
       zoom: camera.zoom,
       time,
       viewW: camera.viewW,
       viewH: camera.viewH,
+      freeH: camera.freeH,
       viewLon,
       clouds: this.d.clouds(),
       pair: aged.pair,
-      swarmed: this.d.self.swarmed(frame, at),
       slots: { mask: hostMask(frame, at), cut: hostCut(frame, at), forming: hostForming(frame, at) },
       ...(this.d.world === undefined ? {} : { world: (slot: number) => this.d.world?.(starId, slot) }),
       ...(lookup.hasLife ? { life: (planetIndex: number): number => lookup.lifeRungOf(starId, planetIndex), civ: (planetIndex: number) => lookup.civOf(frame, at, planetIndex) } : {}),

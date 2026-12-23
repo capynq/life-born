@@ -26,7 +26,7 @@ function familyReachPx({ full, light }: ActiveSystem, p: PlanetSpec, zoom: numbe
   return Math.max(worldReachPx(px, ringSpecFor(p, planetStateFor(p, light).cls)), px + RING_MARK_PAD_PX + 1, p.moons.length === 0 ? 0 : Math.max(...moonPathsPx(full, p, zoom, paths)) + 1)
 }
 
-/* Notes on each drawn system which of its worlds stand over its star now, a bit per slot. A swarm keeps its star clear of them, and a close-up draws its own star. */
+/* Notes on each drawn system which of its worlds stand over its star now, a bit per slot. A swarm keeps its star clear of them, and a close-up draws its star under its own worlds. */
 export function markWorldsOver(roster: SystemRoster, view: BodyView, camera: Camera, state: SceneState, worldSeed: number, swarmed: ReadonlyMap<number, unknown>): void {
   for (let k = 0; k < roster.count; k++) {
     const sys = roster.slots[k]

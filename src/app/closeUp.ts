@@ -6,13 +6,15 @@ import { type Point } from '../render/planets'
 import { selectionMove, type SelectionMove } from '../render/selectionMove'
 import type { BodyView } from '../render/view'
 import { wrapDelta } from '../sim/period'
-import { indexOfId, type SelectionView } from '../ui/selection'
+import { type SelectionView } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { FrameData } from '../worker/protocol'
 import type { FlightJob } from './focus'
-import { sameBody } from './focus'
+import { heirBody, sameBody } from './focus'
 import type { FrameIntake } from './frameIntake'
 import type { SelectionControl } from './selectionControl'
+import { systemZoomAt } from './pairFraming'
+import { PairSteps } from './pairSteps'
 import type { WorldLookup } from './worldLookup'
 import { CloseTargets } from './closeTargets'
 import { FAR_SCREENS } from './closeUp.constants'
@@ -22,11 +24,11 @@ import { reachedSystemStop } from './systemStop'
 import { CloseWheel } from './closeWheel'
 import type { CitySurface } from './citySurface'
 
-/* What the close-up asks of the camera: start a flight, drop the current one, hold an unselected body in view, or take the dive and back-out steps of the path. */
+/* What the close-up asks of the camera: start a flight, drop the current one, fly to the selection, or take the dive and back-out steps of the path. */
 export interface FlightLink {
   startFlight(job: FlightJob): void
   cancelFlight(): void
-  hold(body: CloseBody): void
+  flyToSelection(zoom?: number): void
   dive(): void
   backOut(): void
   remember(): void
@@ -55,17 +57,16 @@ export interface CloseUpDeps {
   city?: CitySurface
 }
 
-/* Seamless zoom past Z0: the body the wheel grows (the selected one, locked and followed, or an unselected one held under the pointer), the frame Enter flies to, the step Esc takes back to the system view, the close glide and the turn of the view. It owns the held body, the glide goal, the turn and the scene last drawn. */
+/* Seamless zoom past Z0: what a click does with a body, the frame Enter flies to, the step Esc takes back to the system view, the close glide and the turn of the view. The one body it shows is the selected one; it owns the glide goal, the turn and the scene last drawn. */
 export class CloseUp {
   readonly glide = new CloseGlide()
   private readonly scenes: CloseScenes
   private readonly wheel: CloseWheel
   private readonly self: SelfClose
   readonly targets: CloseTargets
+  readonly pairs: PairSteps
   private readonly fixed: Point2 = { x: 0, y: 0 }
   private readonly focusAt: Point = { x: 0, y: 0 }
-  private heldBody: CloseBody | null = null
-  private heldUnder = ''
   private goalBody: CloseBody | null = null
   private family: CloseBody | null = null
   private turned = 0
@@ -80,7 +81,8 @@ export class CloseUp {
     this.self = new SelfClose({ seed: deps.seed, client: deps.client, camera: deps.camera, selection: deps.selection, selector: deps.selector, lookup: deps.lookup, flying: () => deps.flight.busy(), centres: deps.centres })
     this.targets = new CloseTargets({ client: deps.client, camera: deps.camera, selector: deps.selector, lookup: deps.lookup, self: this.self, artW: deps.artW, artH: deps.artH })
     this.scenes = new CloseScenes({ seed: deps.seed, client: deps.client, camera: deps.camera, lookup: deps.lookup, self: this.self, clouds: deps.clouds, world: deps.world })
-    this.wheel = new CloseWheel({ camera: deps.camera, intake: deps.intake, lookup: deps.lookup, selection: deps.selection, selector: deps.selector, targets: this.targets, self: this.self, flight: deps.flight, blocked: deps.blocked, close: this })
+    this.wheel = new CloseWheel({ camera: deps.camera, intake: deps.intake, lookup: deps.lookup, selection: deps.selection, selector: deps.selector, self: this.self, flight: deps.flight, blocked: deps.blocked, close: this })
+    this.pairs = new PairSteps({ camera: deps.camera, lookup: deps.lookup, selection: deps.selection, selector: deps.selector, flight: deps.flight, frame: (b) => this.frame(b) })
     deps.city?.bind(this)
   }
 
@@ -91,15 +93,6 @@ export class CloseUp {
   /* The surface level holds the view still on the globe while a city is shown. */
   holdTurn(rad: number): void {
     this.turned += rad
-  }
-
-  /* The body grown past Z0: the held one, else the locked selection. */
-  get body(): CloseBody | null {
-    return this.heldBody ?? (this.inLock() ? this.d.selector.bodyOfSelection() : null)
-  }
-
-  get held(): CloseBody | null {
-    return this.heldBody
   }
 
   get goal(): CloseBody | null {
@@ -115,7 +108,7 @@ export class CloseUp {
   }
 
   get deep(): boolean {
-    return this.inLock() || (this.heldBody !== null && this.d.camera.zoom > Z0) || this.travel !== null
+    return this.inLock() || this.travel !== null
   }
 
   moveTo(starId: number): SelectionMove {
@@ -130,25 +123,6 @@ export class CloseUp {
 
   get traveling(): boolean {
     return this.travel !== null
-  }
-
-  /* A selection made while a body is held takes over from it; the one there when the hold began does not. */
-  observeSelection(): void {
-    const frame = this.d.client.latest
-    const gone = this.heldBody !== null && frame !== null && indexOfId(frame.id, frame.count, this.heldBody.starId) < 0
-    if (this.heldBody !== null && this.travel === null && (gone || this.selectionKey() !== this.heldUnder)) {
-      this.release()
-    }
-  }
-
-  private selectionKey(): string {
-    const planet = this.d.selector.planet
-    return `${this.d.selection.id ?? ''}|${planet?.index ?? ''}|${planet?.moon ?? ''}`
-  }
-
-  private release(): void {
-    this.heldBody = null
-    this.syncMaxZoom()
   }
 
   resumeAt(body: CloseBody, zoom: number, locked: boolean, at: Point2 | null): void {
@@ -184,7 +158,7 @@ export class CloseUp {
     }
   }
 
-  /* The body the close scene is built around: the subject, or while the camera flies from a planet or moon to its own star, the family it left, so a click on the sun keeps the scene (its globe, its moons, the sky sun fading as the star comes into view) instead of dropping it to the map (LB-122). The family is let go on the first frame it is not kept, so a later flight on the star never builds it. */
+  /* The body the close scene is built around: the subject. A jump from a planet or moon to its own star (the story, the codex, the civilisation list) selects the star as a star, which is no subject: while the camera flies there the scene stays round the family it left instead of dropping to the map (LB-122). A click on the drawn star takes it as the subject and does not come this way. The family is let go on the first frame it is not kept, so a later flight on the star never builds it. */
   sceneSubject(): CloseBody | null {
     const s = this.subject()
     const f = this.family
@@ -205,10 +179,7 @@ export class CloseUp {
   }
 
   settle(locked: boolean, moving: boolean): void {
-    this.turned = settledTurn(this.turned, locked || this.heldBody !== null, moving)
-    if (this.heldBody !== null && !moving && this.d.camera.zoom <= Z0) {
-      this.release()
-    }
+    this.turned = settledTurn(this.turned, locked, moving)
     if (!locked && !moving && this.d.selector.self) {
       this.d.selector.dropSelf()
       this.d.selector.unlockBody()
@@ -246,6 +217,11 @@ export class CloseUp {
     return this.d.selector.bodyOfSelection() !== null && this.d.selection.followsBody && this.d.camera.zoom > Z0
   }
 
+  /* A drag and the arrow keys turn the globe of a close-up; anywhere else they pan and drop the follow. */
+  get turns(): boolean {
+    return this.inLock() && !this.atSystemStop()
+  }
+
   stop(): Stop {
     return this.glide.active ? this.goalStop : this.deep ? 'close' : 'system'
   }
@@ -257,20 +233,20 @@ export class CloseUp {
 
   syncMaxZoom(): void {
     const { camera, selection } = this.d
-    const b = this.heldBody ?? (selection.followsBody ? this.d.selector.bodyOfSelection() : null)
-    camera.maxZoom = b !== null ? this.targets.maxOf(b) : Z0
-    if (b !== null && b.planetIndex === null && !this.glide.active && camera.zoom > camera.maxZoom) {
+    const b = selection.followsBody ? this.d.selector.bodyOfSelection() : null
+    camera.maxZoom = b !== null ? this.targets.capOf(b) : Z0
+    if (b !== null && b.planetIndex === null && !this.glide.active && !this.d.flight.busy() && camera.zoom > camera.maxZoom) {
       camera.zoomTo(camera.maxZoom)
     }
   }
 
   glideGoal(view: BodyView, systemTime: number): Point2 {
-    return this.goalBody !== null && this.d.lookup.focusWorld(this.goalBody, view, systemTime, this.focusAt) ? this.focusAt : this.fixed
+    return this.goalBody !== null && this.d.lookup.focusWorld(this.goalBody, view, systemTime, this.focusAt, this.glide.endZoom) ? this.focusAt : this.fixed
   }
 
-  /* The body drawn in detail at the centre of the close scene: the held one, else the selected one. */
+  /* The body drawn in detail at the centre of the close scene: the selected one. */
   subject(): CloseBody | null {
-    return this.heldBody ?? this.d.selector.bodyOfSelection()
+    return this.d.selector.bodyOfSelection()
   }
 
   buildFocus(frame: FrameData, view: BodyView, systemTime: number, realTime: number, spin = 0): CloseScene | null {
@@ -288,7 +264,6 @@ export class CloseUp {
   dropLock(): void {
     this.d.selector.unlockBody()
     this.d.selector.dropSelf()
-    this.heldBody = null
     this.syncMaxZoom()
   }
 
@@ -299,7 +274,7 @@ export class CloseUp {
     this.parentOnArrival = false
     this.goalBody = goal
     this.goalStop = goalStop
-    if (goal !== null && intake.drawn !== null && lookup.focusWorld(goal, intake.drawn.pick, intake.drawn.systemTime, this.focusAt)) {
+    if (goal !== null && intake.drawn !== null && lookup.focusWorld(goal, intake.drawn.pick, intake.drawn.systemTime, this.focusAt, toZoom)) {
       this.fixed.x = this.focusAt.x
       this.fixed.y = this.focusAt.y
     } else {
@@ -308,6 +283,25 @@ export class CloseUp {
     }
     const offScreens = (Math.hypot(this.fixed.x - camera.x, this.fixed.y - camera.y) * camera.zoom) / this.d.viewMinPx()
     this.glide.start(camera.pose(), this.fixed.x, this.fixed.y, toZoom, this.d.now(), flightMs(zoomPathLength(camera.zoom, toZoom, offScreens)), true)
+  }
+
+  /* A click on a body selects it and follows it, which brings it to the free centre. The zoom stays, unless the view is past the body's closest stop: then it is framed. */
+  pick(b: CloseBody): void {
+    const { selector, camera } = this.d
+    this.cancelMotion()
+    if (b.planetIndex === null && camera.zoom <= Z0) {
+      selector.selectStar(b.starId, b.sun)
+    } else {
+      selector.applyBody(b)
+      if (b.planetIndex === null) {
+        this.scenes.warm(b)
+      }
+    }
+    selector.setFollowing(true)
+    if (camera.zoom > Z0 && camera.zoom > this.targets.maxOf(b)) {
+      this.startClose(b, this.frameZoomOf(b), 'close')
+    }
+    this.syncMaxZoom()
   }
 
   /* Enter: fly to the body and frame it, a planet or moon with its moons around it, a body with no system at its own end size. Nothing happens once the camera is already as close. */
@@ -320,7 +314,6 @@ export class CloseUp {
     }
     const deep = this.deep
     this.travel = null
-    this.heldBody = null
     if (b.planetIndex === null) {
       selector.chooseSelf()
       this.scenes.warm(b)
@@ -372,7 +365,8 @@ export class CloseUp {
       this.d.flight.backOut()
       return
     }
-    this.startClose(b, this.systemZoomOf(b), 'system')
+    const out = b.planetIndex === null ? this.pairs.whole(b.starId) : b
+    this.startClose(out, this.systemZoomOf(out), 'system')
     this.parentOnArrival = b.moonIndex !== null
   }
 
@@ -390,34 +384,45 @@ export class CloseUp {
 
   private systemZoomOf(b: CloseBody): number {
     const { camera, lookup } = this.d
-    return b.planetIndex === null && !this.self.hosts(b.starId) ? camera.systemViewZoom() : camera.systemFrameZoom(lookup.systemAround(b.starId))
+    if (b.planetIndex !== null) {
+      return camera.systemFrameZoom(lookup.systemAround(b.starId))
+    }
+    return this.self.hosts(b.starId) ? systemZoomAt(camera, lookup, b.starId) : camera.systemViewZoom()
+  }
+
+  /* The body a glide goes to is another now. */
+  passGoal(id: number, to: number): void {
+    this.goalBody = this.goalBody && heirBody(this.goalBody, id, to)
+    this.travel = this.travel && { ...this.travel, to: heirBody(this.travel.to, id, to) }
+  }
+
+  /* The body in view has become one that cannot be seen from this near: a glide out to where it can. With `over` it is gone and another one is chosen in its place: a flight there. */
+  easeToCap(over = false): void {
+    const b = this.d.selection.followsBody ? this.d.selector.bodyOfSelection() : null
+    if (b === null || this.glide.active || this.d.flight.busy()) {
+      return
+    }
+    if (over && this.d.camera.zoom > Z0) {
+      this.travel = { to: b, close: true }
+      this.d.flight.startFlight({ from: null, to: { kind: 'body', body: b }, zoom: this.frameZoomOf(b), arrive: 'close', swap: null })
+    } else if (this.d.camera.zoom > this.targets.capOf(b)) {
+      this.startClose(b, this.targets.capOf(b), 'close')
+    }
   }
 
   arrived(_done: FlightJob): void {
     this.travel = null
-    this.heldBody = null
     this.enterLock()
   }
 
-  /* A pick past Z0 is one flight from the body in view to the picked one, framed as Enter frames it. Within one system the pick selects at once: the scene is one layout, so only the camera moves (LB-122); a body of another system takes the selection at the widest point of the path, where both are smallest. Picking the held body itself selects it where it is. */
+  /* A pick past Z0 is one flight from the body in view to the picked one, framed as Enter frames it (the moon strip, the card and the next-world key; a click on a drawn body is `pick`). Within one system the pick selects at once: the scene is one layout, so only the camera moves (LB-122); a body of another system takes the selection at the widest point of the path, where both are smallest. Nothing to do for the body already shown. */
   travelTo(target: CloseBody): boolean {
-    const held = this.heldBody
-    const from = this.d.selector.bodyOfSelection() ?? held
-    if (from === null || (this.travel === null && !this.deep)) {
+    const from = this.d.selector.bodyOfSelection()
+    if (from === null || (this.travel === null && !this.deep) || (this.travel === null && sameBody(from, target))) {
       return false
-    }
-    if (this.travel === null && sameBody(from, target)) {
-      if (held === null || !sameBody(held, target)) {
-        return false
-      }
-      this.heldBody = null
-      this.d.selector.applyBody(target)
-      this.enterLock()
-      return true
     }
     this.travel = { to: target, close: true }
     this.parentOnArrival = false
-    this.heldBody = null
     const inSystem = from.starId === target.starId
     if (inSystem && !sameBody(from, target)) {
       this.d.selector.applyBody(target)
@@ -453,14 +458,6 @@ export class CloseUp {
     this.wheel.zoomBy(ax, ay, factor, pointed)
   }
 
-  /* An unselected body the wheel grows is held: the camera carries it and the zoom keeps it where it is on screen. */
-  hold(b: CloseBody): void {
-    this.heldBody = b
-    this.heldUnder = this.selectionKey()
-    this.d.flight.hold(b)
-    this.syncMaxZoom()
-  }
-
   warm(b: CloseBody): void {
     this.scenes.warm(b)
   }
@@ -470,6 +467,10 @@ export class CloseUp {
     const b = this.d.selector.bodyOfSelection()
     if (b !== null) {
       this.frame(b)
+      return
+    }
+    const star = this.d.selector.starOfSelection()
+    if (star !== null && this.pairs.into(star)) {
       return
     }
     const subject = this.self.subject()
@@ -487,6 +488,9 @@ export class CloseUp {
     }
     if (this.stop() === 'close' && this.subject() !== null && !this.atSystemStop()) {
       this.leave()
+      return
+    }
+    if (this.pairs.out()) {
       return
     }
     this.d.flight.backOut()

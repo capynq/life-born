@@ -1,6 +1,6 @@
 import type { StarSample } from './civTimeline'
 
-/* The watch strip's star count (LB-124 watch): stars won and lost are not pictograms but a running count with a tick for the last change, and a thin area line of the count inside the stage the civ is in, on the same axis as that stage's pictograms. In a stage placed by year a sample sits at its year; in an open-ended stage (among the stars), whose pictograms sit in order rather than by year, a sample sits between the pictograms that came before and after it, so a turning point lands where the count was when it came. */
+/* The life line's star count (LB-124 watch): stars won and lost are not pictograms but a running count with a tick for the last change, and a thin area line of the count inside the stage the civ is in, on the same axis as that stage's pictograms. In a stage placed by year a sample sits at its year; in an open-ended stage (among the stars), whose pictograms sit in order rather than by year, a sample sits between the pictograms that came before and after it, so a turning point lands where the count was when it came. */
 
 /* The lowest count shown sits this high, so the line spans the band between the lowest and highest counts and a few stars won or lost still show. */
 const FLOOR = 0.15

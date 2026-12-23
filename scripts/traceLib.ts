@@ -64,6 +64,19 @@ export const waitPaused = (page: Page, paused: boolean): Promise<unknown> =>
     { timeout: TIMEOUT },
   )
 
+const SPACE_RETRY_MS = 500
+
+/* Space does nothing for a while after the Big Bang, and nothing on the page says for how long: press until it takes. */
+export const pressUntilPaused = async (page: Page): Promise<void> => {
+  const until = Date.now() + TIMEOUT
+  let took = false
+  while (!took && Date.now() < until) {
+    await page.keyboard.press('Space')
+    took = await page.waitForFunction(() => document.querySelector<HTMLElement>('.speed-pill')?.hidden === false, undefined, { timeout: SPACE_RETRY_MS }).then(() => true, () => false)
+  }
+  if (!took) throw new Error('Space never paused after the Big Bang')
+}
+
 export const hudSnapshot = (page: Page): Promise<string> =>
   page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('.hud .line, .speed-pill, .controls .speed')].map((el) => `${el.hidden}:${el.hidden ? '' : (el.textContent ?? '').replace(/[\d.,]+/g, '#')}`).join('|'),
@@ -154,9 +167,9 @@ export const crumbCount = (page: Page): Promise<number> =>
     return nav === null || nav.hidden ? 0 : nav.querySelectorAll('.crumb').length
   })
 
-export const cardFirstLines = (page: Page): Promise<string[]> => linesOf(page, '.panel.card .line')
+export const cardFirstLines = (page: Page): Promise<string[]> => linesOf(page, ':is(.panel.card, .card-more) .line')
 
-export const cardRowKeys = async (page: Page): Promise<string[]> => labelsOf(page, '.panel.card .line')
+export const cardRowKeys = async (page: Page): Promise<string[]> => labelsOf(page, ':is(.panel.card, .card-more) .line')
 
 export const zoomBucket = (zoom: number): number => Number(zoom.toPrecision(2))
 

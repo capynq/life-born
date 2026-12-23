@@ -1,56 +1,52 @@
-import { cardIconUrl, type CardIcon } from './cardIcons'
-import { CardTabs, type CardTab } from './cardTabs'
 import { artBox, SPRITE_ART } from './artUnit'
+import { cardIconUrl, type CardIcon } from './cardIcons'
+import { CARD_TEXT } from './cardText'
+import { CardTabs, type CardTab } from './cardTabs'
 import { CivTab, type CivTabHandlers, type CivTabView } from './civTab'
 import { element } from './dom'
 import { guideButton, setGuide } from './guideButton'
-import { HandBar, type HandAction, type HandBarView } from './handBar'
 import { cardGuideOf } from './guides'
+import { HandBar, type HandAction, type HandBarView } from './handBar'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import { WorldPictures } from './worldTab'
 
-/* The card's frame (LB-124 card): the kind picture in the title row, the [?] guide button that follows the open tab and the kind of body, the tab row, the World pictures in the body's own pane and the Civilisation pane. The card phase names the place each tick; the frame decides the tab and draws the panes. */
+/* What the card's two sides share (LB-124 card, LB-135): which side is open, the [?] on its corner that follows it and the kind of body, the world's pictures, the hand and the people's parts. The card phase names the place each tick; the frame decides the side and draws the people. */
 
 export interface CardPlace {
   key: string
   sys: number
   planet: number | null
-  word: string
-  icon: CardIcon
 }
 
 export class CardFrame {
   readonly tabs: CardTabs
   readonly world: WorldPictures
   readonly civ: CivTab
-  readonly kindIcon: HTMLSpanElement
   readonly hand: HandBar
   /* A small hand by the title of a world your hand changed; its tip says how. */
   readonly handMark: HTMLSpanElement
-  /* Holds the [?]: its guide follows the open tab and the kind of body. */
-  readonly guideSlot: HTMLSpanElement
-  private readonly guide: HTMLButtonElement
-  private kind = ''
+  readonly guide: HTMLButtonElement
   private icon: CardIcon | null = null
   private shown: CivTabView | null = null
   private cleared = false
+  private side: CardTab = 'main'
 
   constructor(
     private readonly tips: TipLayer,
     handlers: CivTabHandlers,
     onTab: (tab: CardTab) => void,
-    hand: (action: HandAction) => void = () => {},
+    private readonly act: (action: HandAction) => void = () => {},
   ) {
     this.tabs = new CardTabs((tab) => {
       if (tab === 'civ' && this.shown !== null) {
         this.civ.show(this.shown)
       }
+      this.turnTo(tab)
       this.syncGuide()
       onTab(tab)
     })
     this.world = new WorldPictures(tips)
-    this.hand = new HandBar(tips, hand)
-    this.world.root.append(this.hand.root)
+    this.hand = new HandBar(tips, this.act)
     this.handMark = element('span', 'card-pic card-hand-mark')
     artBox(this.handMark, SPRITE_ART)
     this.handMark.style.backgroundImage = `url(${cardIconUrl('hand')})`
@@ -59,17 +55,31 @@ export class CardFrame {
     this.handMark.hidden = true
     attachElementTip(tips, this.handMark)
     this.civ = new CivTab(tips, handlers)
+    const { face } = this.civ
+    face.addEventListener('click', () => this.tabs.open('civ'))
+    face.addEventListener('keydown', (event) => {
+      if (event.target === face && (event.key === 'Enter' || event.key === ' ')) {
+        event.preventDefault()
+        event.stopPropagation()
+        this.tabs.open('civ')
+      }
+    })
+    attachElementTip(tips, face)
     this.tabs.civPane.append(this.civ.root)
-    this.kindIcon = element('span', 'civ-icon card-kind')
-    artBox(this.kindIcon, SPRITE_ART)
-    this.kindIcon.setAttribute('aria-hidden', 'true')
-    this.kindIcon.hidden = true
-    this.guideSlot = element('span', 'card-guide-slot')
-    this.guide = guideButton('star')
-    this.guideSlot.append(this.guide)
+    this.guide = guideButton('star', true)
   }
 
-  /* The hand row and mark of the world shown; null for any other card. */
+  /* The kind of body shown, as its picture. */
+  get kind(): CardIcon | null {
+    return this.icon
+  }
+
+  /* The people of the place shown, or null. */
+  get people(): CivTabView | null {
+    return this.shown
+  }
+
+  /* The hand and the mark of the world shown; null for any other card. */
   setHand(bar: HandBarView | null, mark: string | null): void {
     this.hand.show(bar)
     this.handMark.hidden = mark === null
@@ -81,42 +91,70 @@ export class CardFrame {
   }
 
   setKind(icon: CardIcon | null): void {
-    const key = icon ?? ''
-    if (key === this.kind) {
-      return
+    if (icon !== this.icon) {
+      this.icon = icon
+      this.syncGuide()
     }
-    this.kind = key
-    this.icon = icon
-    this.syncGuide()
-    this.kindIcon.hidden = icon === null
-    this.kindIcon.style.backgroundImage = icon === null ? '' : `url(${cardIconUrl(icon)})`
   }
 
-  /* The place shown and its civ, if any; returns the open tab. */
-  place(place: CardPlace | null, civ: CivTabView | null): CardTab {
+  /* The place shown and its civ, if any; `faced` while the people's portrait stands in for the world's. Returns the open side. */
+  place(place: CardPlace | null, civ: CivTabView | null, faced = false): CardTab {
     if (place === null) {
-      if (this.cleared) {
-        return 'main'
+      if (!this.cleared) {
+        this.cleared = true
+        this.shown = null
+        this.tabs.reset()
+        this.tabs.sync('', -1, null, false)
+        this.syncGuide()
       }
-      this.cleared = true
-      this.shown = null
-      this.tabs.reset()
-      const cleared = this.tabs.sync('', -1, null, false, null)
-      this.syncGuide()
-      return cleared
+      return 'main'
     }
     this.cleared = false
-    const labels = civ === null ? null : { main: place.word, mainIcon: cardIconUrl(place.icon), civ: 'Civilisation', civIcon: civ.emblem, civHue: civ.hue }
     this.shown = civ
-    const tab = this.tabs.sync(place.key, place.sys, place.planet, civ !== null, labels)
+    const tab = this.tabs.sync(place.key, place.sys, place.planet, civ !== null)
     if (civ !== null && tab === 'civ') {
       this.civ.show(civ)
+    } else if (civ !== null && faced) {
+      this.civ.showFace(civ)
     }
+    this.turnTo(tab)
     this.syncGuide()
     return tab
   }
 
+  /* A power's preview belongs to the world's side: turning to its people closes it. */
+  private turnTo(tab: CardTab): void {
+    if (tab !== this.side) {
+      this.side = tab
+      if (tab === 'civ' && this.hand.previewing) {
+        this.act('cancel')
+      }
+    }
+  }
+
+  /* The portrait is a key while it opens the people's side, a picture once that is open. */
+  private syncFace(): void {
+    const { face } = this.civ
+    const opens = this.shown !== null && this.tabs.current !== 'civ'
+    if (opens === (face.dataset.tip !== undefined)) {
+      return
+    }
+    if (opens) {
+      face.dataset.tip = CARD_TEXT.portraitOfPeople
+      face.setAttribute('role', 'button')
+      face.setAttribute('aria-label', CARD_TEXT.portraitOfPeople)
+      face.tabIndex = 0
+    } else {
+      delete face.dataset.tip
+      face.removeAttribute('role')
+      face.removeAttribute('aria-label')
+      face.removeAttribute('tabindex')
+    }
+    refreshElementTip(this.tips, face)
+  }
+
   private syncGuide(): void {
-    setGuide(this.guide, cardGuideOf(this.tabs.current === 'civ' && this.shown !== null ? 'civ' : 'main', this.icon))
+    this.syncFace()
+    setGuide(this.guide, cardGuideOf(this.tabs.current, this.icon))
   }
 }

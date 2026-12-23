@@ -250,6 +250,8 @@ describe('the civ timeline and the strip', () => {
 describe('Esc while watching', () => {
   test('stops watching after the panels and before stepping out', () => {
     expect(escapeStep({ helpOpen: false, logOpen: false, following: true, watching: true, closeUp: true })).toBe('stopWatching')
+    expect(escapeStep({ helpOpen: false, logOpen: false, following: true, watching: true, previewOpen: true, ended: true, closeUp: true, asking: true })).toBe('stay')
+    expect(escapeStep({ helpOpen: false, logOpen: false, galaxiesOpen: true, following: true, asking: true })).toBe('closeGalaxies')
     expect(escapeStep({ helpOpen: true, logOpen: false, following: true, watching: true })).toBe('closeHelp')
     expect(escapeStep({ helpOpen: false, logOpen: false, following: true, watching: false, closeUp: true })).toBe('leaveCloseUp')
   })

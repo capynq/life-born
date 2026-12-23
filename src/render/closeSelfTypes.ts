@@ -1,14 +1,13 @@
 import type { PairDisplay } from '../systems/pairDisplay'
+import type { SunIndex } from '../systems/pairStars'
+import type { Sun } from './closeSun'
 import type { PlanetSpec } from '../systems/types'
+import type { ClosePoint } from './closeup'
+import type { PairReach } from './pairMotion'
 import type { PairPoints } from './pairs'
+import type { PairFacts } from './sunFacts'
 import type { SelfKind } from './selfKind'
 import type { SelfRigs } from './closeSelfRigs'
-
-export interface SelfCompanion {
-  mass: number
-  dwarf: boolean
-  angle: number
-}
 
 export type DiscPhase = 'gas' | 'belt'
 
@@ -40,17 +39,25 @@ export interface SelfFocus {
   wind: boolean
   axis: number
   disc: DiscPhase | null
-  companion: SelfCompanion | null
   rogue: SelfRogue | null
+  /* It is one star of a pair. */
+  pair?: PairFacts
   /* A swarm's plates stand round it: its close-up is framed to hold them, and both suns of a close `pair` inside. */
   swarm?: { pair: PairDisplay | null }
 }
 
-/* Both suns of a close pair inside one swarm, where the system view has them, grown with the zoom: A at (ax, ay), its companion at (bx, by) at radius r. */
-export interface SelfTwin extends PairPoints {
-  r: number
-  mass: number
-  accreting: boolean
+/* Both stars of a pair on screen: their middles, their radii, the discs that keep them apart, and how far they have sunk into one envelope. */
+export interface SelfSuns {
+  facts: PairFacts
+  at: PairPoints
+  r: readonly [number, number]
+  reach: PairReach
+  sunk: number
+}
+
+/* `rig` is the surface it is drawn with, the one it had in its pair. */
+export interface SelfGhost extends Sun {
+  rig: SunIndex
 }
 
 export interface SelfScene {
@@ -62,7 +69,11 @@ export interface SelfScene {
   rigs: SelfRigs
   fade: number
   viewLon: number
-  /* The radius of the plates round it, when it has a swarm. */
+  /* The middle of the paths of its worlds, where plates and a forming disc stand, when that is not the body itself. */
+  heart?: ClosePoint
+  /* The radius of the plates, when there is a swarm. */
   plates?: number
-  twin?: SelfTwin
+  suns?: SelfSuns
+  /* Stars on their way into it, once those of a pair that has ended (strays.ts). */
+  ghosts?: readonly SelfGhost[]
 }

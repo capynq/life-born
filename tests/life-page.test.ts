@@ -7,7 +7,7 @@ import { LIFE_CAUSE } from '../src/systems/life'
 import { BIOME, generateClimate, generateSurface, samplePlanet, type Climate } from '../src/surface'
 import { GATE_BARE, GATE_FULL, GATE_NONE, GATE_PALE, lifeGateOf } from '../src/surface/lifeGate'
 import { lifeCardLines, lifeIceLine, lifeMindsLine, lifeOnSuffix, lifeStory, lifeTallyLine, lifeTintOf, lifeTipText } from '../src/ui/describeLife'
-import { shownRows } from '../src/ui/cardRows'
+import { planetFacts } from '../src/ui/cardFacts'
 import type { FeedDraft, PinKey } from '../src/ui/feedTypes'
 import type { Message } from '../src/ui/messages'
 import type { FrameData } from '../src/worker/protocol'
@@ -74,10 +74,11 @@ describe('the words of a world with life', () => {
     expect(lifeCardLines(undefined, undefined, 1, 1)).toEqual({})
   })
 
-  test('the planet card shows the life story by default and the details under More', () => {
-    expect(shownRows('planet', false)).toContain('life')
-    expect(shownRows('planet', false)).not.toContain('lifeStep')
-    expect(shownRows('planet', true)).toEqual(expect.arrayContaining(['lifeStep', 'lifeSpan']))
+  test('the panel behind more lists the life story and its details', () => {
+    const lines = { cls: 'Cold world', zone: 'In habitable zone', life: 'Minds have risen', lifeStep: 'Life step 7 of 7', lifeSpan: 'Habitable for 7.7 Gyr', host: 'Orbits Joron', mass: 'Mass 0.54 Earth', radius: 'Radius 0.85 Earth', orbit: 'Orbit 0.27', year: 'Year 0.21 Earth years', temp: 'Temp 255 K', moons: 'Moons 1' }
+    const facts = planetFacts(lines as never)
+    expect(facts.word).toBe('Cold world')
+    expect(facts.more.map((row) => row.text)).toEqual(expect.arrayContaining(Object.values(lines)))
   })
 })
 

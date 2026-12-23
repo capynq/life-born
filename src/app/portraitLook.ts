@@ -11,7 +11,8 @@ import { holeFactsOf, neutronFactsOf } from '../render/remnantFacts'
 import { holeAxis } from '../systems/holeAxis'
 import type { FrameData } from '../worker/protocol'
 import type { CivLayer } from './civLayer'
-import { COMPANION_SALT, PAIR_DWARF_COOLING_AGE } from '../render/pairs'
+import { COMPANION_SALT } from '../render/pairs'
+import { PAIR_DWARF_COOLING_AGE } from '../systems/pairOrbit.constants'
 import { rogueKindAt } from '../render/smallBodies'
 import { hostForming, hostSystemId } from '../systems/lost'
 import { systemOfStar } from '../systems'
@@ -21,7 +22,11 @@ import { hueOrFixed } from './swarmScene'
 
 /* The card portrait of a body, drawn as its close-up draws it (a swarmed star inside its plates, plain until their tables are built, so a card never waits on them): a pair shows its primary component (a white dwarf where the stage says it died, else the star at its own mass, not the pair's total) with its companion beside it at the companion's own mass (LB-127), touching inside a shared envelope; a remnant its cooling age, a rogue planet its cold globe. */
 export function portraitLookOf(seed: number, frame: FrameData, index: number, civs?: Pick<CivLayer, 'swarms' | 'hues'>, realTime = performance.now() / 1000): StarLook {
-  const look = bodyLookOf(seed, frame, index, realTime)
+  return swarmed(bodyLookOf(seed, frame, index, realTime), seed, frame, index, civs)
+}
+
+/* The same look inside the plates of its swarm, if it has one. */
+export function swarmed(look: StarLook, seed: number, frame: FrameData, index: number, civs?: Pick<CivLayer, 'swarms' | 'hues'>): StarLook {
   const id = frame.id[index]
   const mark = civs?.swarms.of(id)
   if (civs === undefined || mark === undefined || !holdsSwarm(frame.kind[index]) || !PLATE_TABLES.ready) {

@@ -1,4 +1,5 @@
 import { element } from './dom'
+import { iconSvg } from './icons'
 
 const MAX_VISIBLE = 2
 const LIFETIME_MS = 5500
@@ -93,6 +94,10 @@ export class Toasts {
     if (onClick !== undefined) {
       node.classList.add('is-action')
       node.style.cursor = 'pointer'
+      const next = element('span', 'toast-next')
+      next.setAttribute('aria-hidden', 'true')
+      next.innerHTML = iconSvg('next')
+      node.append(next)
       node.addEventListener('click', onClick)
     }
     this.root.append(node)

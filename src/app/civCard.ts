@@ -11,9 +11,8 @@ import type { CivBook, CivInfo, Epitaph } from './civBook'
 import type { CivChronicle } from './civChronicle'
 import { STAGE_LOOK, STATUS_LOOK, type CivStatus } from './civRoster'
 import { capitalise } from '../ui/sentence'
-import type { OpenAsk } from './civWatch'
 
-/* The Civilisation tab's facts (LB-124 card): which civ a selected world or star belongs to and in what role, and everything the tab draws, from the page's civ book (the frame's civ rows and lights), the roster's state and star history, the turning points heard this session and the open asks. Cohesion and prosperity are the frame's K and P; tension is not shipped, so it has no gauge. */
+/* The Civilisation tab's facts (LB-124 card): which civ a selected world or star belongs to and in what role, and everything the tab draws, from the page's civ book (the frame's civ rows and lights), the roster's state and star history and the turning points heard this session. Cohesion and prosperity are the frame's K and P; tension is not shipped, so it has no gauge. */
 
 export type CivRole = 'seat' | 'home' | 'lost' | 'colony' | 'capitalStar' | 'homeStar' | 'settled' | 'ended'
 
@@ -28,7 +27,6 @@ export interface CivCardDeps {
   book: CivBook
   chronicle: CivChronicle
   worldYear: number
-  asks: readonly OpenAsk[]
   statusOf(civ: number, info: CivInfo | undefined): CivStatus
   historyOf(civ: number): { values: readonly number[]; peak: number; rev: number } | null
   hueOf(civ: number, ended: boolean): string
@@ -266,7 +264,7 @@ function relationsOf(d: CivCardDeps, info: CivInfo): CivRelation[] {
   for (const [civ, word] of words) {
     const ended = !book.civs.has(civ)
     const hue = d.hueOf(civ, ended)
-    out.push({ civ, name: capitalise(civWord(d.seed, civ)), hue, emblem: d.emblemOf(civ, ended), word: ended ? 'Gone' : word })
+    out.push({ civ, name: capitalise(civWord(d.seed, civ)), hue, emblem: d.emblemOf(civ, ended), crest: d.emblemOf(civ, ended, true), word: ended ? 'Gone' : word })
   }
   return out.slice(0, MAX_RELATIONS)
 }
@@ -278,7 +276,7 @@ function endedView(d: CivCardDeps, place: CivPlace): CivTabView {
   if (e !== undefined) {
     lines.push(capitalise(endLine(e.cause).toLowerCase()), `They lasted ${formatYears(Math.max(0, e.ended - e.born))} and held ${e.peak} ${e.peak === 1 ? 'star' : 'stars'} at most`)
   }
-  return { civ: place.civ, name: capitalise(civWord(d.seed, place.civ)), hue, emblem: d.emblemOf(place.civ, true), crest: d.emblemOf(place.civ, true, true), ended: true, stage: { icon: iconUrl('ended', true), text: 'Ended', tip: 'This civilisation has ended' }, badge: null, ladder: [], holds: [], history: d.historyOf(place.civ), meters: [], lines, turns: e === undefined ? [] : [{ icon: iconUrl('ended', true), when: when(e.ended), text: 'Ended' }, { icon: iconUrl('rising', true), when: when(e.born), text: 'Minds rose' }], relations: [], ask: null }
+  return { civ: place.civ, name: capitalise(civWord(d.seed, place.civ)), hue, emblem: d.emblemOf(place.civ, true), crest: d.emblemOf(place.civ, true, true), ended: true, stage: { icon: iconUrl('ended', true), text: 'Ended', tip: 'This civilisation has ended' }, badge: null, ladder: [], holds: [], history: d.historyOf(place.civ), meters: [], lines, turns: e === undefined ? [] : [{ icon: iconUrl('ended', true), when: when(e.ended), text: 'Ended' }, { icon: iconUrl('rising', true), when: when(e.born), text: 'Minds rose' }], relations: [] }
 }
 
 export function civTabView(d: CivCardDeps, place: CivPlace): CivTabView {
@@ -295,7 +293,6 @@ export function civTabView(d: CivCardDeps, place: CivPlace): CivTabView {
   if (ice) {
     lines.push('They live beneath the ice')
   }
-  const ask = d.asks.find((a) => a.civ === info.id)
   return {
     civ: info.id,
     name: capitalise(civWord(d.seed, info.id)),
@@ -312,7 +309,6 @@ export function civTabView(d: CivCardDeps, place: CivPlace): CivTabView {
     lines,
     turns: turnsOf(d, info),
     relations: relationsOf(d, info),
-    ask: ask === undefined ? null : { key: `${ask.civ}:${ask.tp}`, icon: iconUrl(TP_ICON[ask.tp] ?? 'brink'), text: `A question waits: ${tpTitle(ask.tp).toLowerCase()}` },
   }
 }
 

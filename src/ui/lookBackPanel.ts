@@ -1,12 +1,13 @@
 import { artBox, SPRITE_ART } from './artUnit'
 import { cardIconUrl, type CardIcon } from './cardIcons'
 import { EMBLEM_SMALL } from './civIcons'
-import { element, setText } from './dom'
+import { CLOSE_TIP } from './actions'
+import { element, iconButton, setText } from './dom'
 import { guideShown, inGuide } from './guideZone'
 import { PlanetPortrait } from './portrait'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 
-/* Look back (LB-124 W4b, design 6.2 and 7): a small window over the watch strip that shows the home world as one of its snapshots holds it, its real borders, towns and ruins on a globe turned to face them, never touching the sim or the camera. Its head is pictures: the era's glyph, the years it covers, then its countries, cities and ruins; under the globe one chip per snapshot (an era's glyph, a dot for a keyframe) to step through them (also with the arrow keys). Esc, a click elsewhere or the cross closes it; a guide open over it takes Esc first (and the arrows while focus is in it), and a click in a guide or on a [?] is not elsewhere. */
+/* Look back (LB-124 W4b, design 6.2 and 7): a small window over the life line that shows the home world as one of its snapshots holds it, its real borders, towns and ruins on a globe turned to face them, never touching the sim or the camera. Its head is pictures: the era's glyph, the years it covers, then its countries, cities and ruins; under the globe one chip per snapshot (an era's glyph, a dot for a keyframe) to step through them (also with the arrow keys). Esc, a click elsewhere or the cross closes it; a guide open over it takes Esc first (and the arrows while focus is in it), and a click in a guide or on a [?] is not elsewhere. */
 export interface LookBackChip {
   key: string
   icon: string
@@ -60,7 +61,7 @@ export class LookBackPanel {
   private opened = false
   private anchor: HTMLElement | null = null
 
-  /* `parent` is the HUD root (the window floats over hints and toasts); `strip` the watch strip it sits on. */
+  /* `parent` is the HUD root (the window floats over hints and toasts); `strip` the life line it sits on. */
   constructor(
     parent: HTMLElement,
     private readonly strip: HTMLElement,
@@ -91,10 +92,8 @@ export class LookBackPanel {
       counts.append(node)
       this.nums.set(kind, { node, num })
     }
-    const close = element('button', 'look-back-close', '×')
-    close.type = 'button'
-    close.dataset.tip = 'Close (Esc)'
-    close.setAttribute('aria-label', 'Close (Esc)')
+    const close = iconButton('close', CLOSE_TIP, 'btn look-back-close')
+    close.dataset.tip = CLOSE_TIP
     attachElementTip(tips, close)
     close.addEventListener('click', () => this.close())
     head.append(this.era, this.band, counts, close)

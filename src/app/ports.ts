@@ -30,7 +30,6 @@ export interface CameraMotion {
   flightMs: number | null
   flightFrom: string | null
   lock: boolean
-  held: boolean
   targetScreen: [number, number] | null
 }
 
@@ -60,6 +59,7 @@ export interface SelectionPort {
   following(): boolean
   followsBody(): boolean
   followKey(): string | null
+  sun?(): number | null
   planet(): PlanetSelection | null
   selectStar(id: number): void
   selectPlanet(starId: number, planetIndex: number, name: string): void
@@ -129,6 +129,8 @@ export interface CrumbPort {
   galaxyOfStarUid(starId: number): number | undefined
   galaxyOfStarName(starId: number): string | null
   bodyTitle(starId: number): string
+  /* The star of a pair the view is on (LB-137), or null. */
+  sunTitle?(starId: number): string | null
   moonName(starId: number, planetIndex: number, moonIndex: number): string | null
   planetName(): string
   stop(): Stop

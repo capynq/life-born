@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import { Flag, Kind } from '../src/sim/bodies'
-import { cardLines, pairStageText, tagLivingStar, type CardNaming } from '../src/ui/describe'
+import { cardLines, pairStageText, type CardNaming } from '../src/ui/describe'
 import { starClassOf } from '../src/ui/starClass'
-import { GAME_MASS_PER_SUN, YEARS_PER_GAME_SECOND, starLifetimeYears } from '../src/systems/star'
-import { formatYears } from '../src/ui/timeScale'
+import { GAME_MASS_PER_SUN, YEARS_PER_GAME_SECOND } from '../src/systems/star'
+import { starFacts } from '../src/ui/cardFacts'
 import type { PairDisplay } from '../src/systems/pairDisplay'
 
 const NAMING: CardNaming = { name: 'Vela', tag: 'LB-1', generated: 'Vela', editable: true }
@@ -31,17 +31,18 @@ describe('star classes', () => {
 })
 
 describe('remnant ages', () => {
-  test('a white dwarf shows its age since birth and the time it has been a dwarf', () => {
+  test('a white dwarf with a star behind it shows the time it has been a dwarf and claims no age', () => {
     const remnantGameS = 170e6 / YEARS_PER_GAME_SECOND
     const lines = cardLines(Kind.WhiteDwarf, sun(0.6), 0, remnantGameS, 0, NAMING, { progenitor: sun(2.6) })
-    expect(lines.age).toBe(`Age ${formatYears(170e6 + starLifetimeYears(sun(2.6)))}`)
+    expect(lines.age).toBeUndefined()
+    expect(starFacts(lines, false, undefined).chips.map((c) => c.label)).not.toContain('Age')
     expect(lines.stage).toBe('Stage white dwarf for 170 million years')
     expect(lines.mass).toBe('Mass 1.4 Sun · 5.7 Sun when a star')
   })
 
   test('a remnant of unknown progenitor keeps its own age and no stage', () => {
     const lines = cardLines(Kind.WhiteDwarf, sun(0.6), 0, 5, 0, NAMING)
-    expect(lines.age.startsWith('Age ')).toBe(true)
+    expect(lines.age).toStartWith('Age ')
     expect(lines.stage).toBeUndefined()
   })
 })
@@ -58,27 +59,5 @@ describe('pair stage lines', () => {
 
   test('a pair of two living stars keeps the single-star stage', () => {
     expect(pairStageText(pairOf('pair'), false)).toBeUndefined()
-  })
-})
-
-describe('the rows of a pair whose a has died (LB-78)', () => {
-  function row(stage: PairDisplay['stage']): { life?: string; spin?: string } {
-    const lines = { life: 'About 80 billion years left', spin: 'Turns every 24 days' }
-    tagLivingStar(lines, pairOf(stage))
-    return lines
-  }
-
-  test('a white dwarf and a star, and a star feeding a white dwarf, name B on the time left and the turning', () => {
-    for (const stage of ['wdStar', 'accreting'] as const) {
-      expect(row(stage)).toEqual({ life: 'About 80 billion years left · star B', spin: 'Turns every 24 days · star B' })
-    }
-  })
-
-  test('two living stars, a common envelope and a row that is not there stay as they were', () => {
-    expect(row('pair')).toEqual({ life: 'About 80 billion years left', spin: 'Turns every 24 days' })
-    expect(row('commonEnvelope')).toEqual({ life: 'About 80 billion years left', spin: 'Turns every 24 days' })
-    const none = {}
-    tagLivingStar(none, pairOf('wdStar'))
-    expect(none).toEqual({})
   })
 })

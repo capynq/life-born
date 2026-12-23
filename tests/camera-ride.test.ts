@@ -1,3 +1,4 @@
+import { starWorld } from './helpers/starWorld'
 import { describe, expect, test } from 'bun:test'
 import { CameraControl } from '../src/app/cameraControl'
 import { CameraPhase } from '../src/app/phases/cameraPhase'
@@ -69,6 +70,7 @@ function rig(): Rig {
     systemIdOfBody: (id: number) => id,
     systemAround: () => spec,
     hostAt: () => spec,
+    starWorld,
     slotAt: (frame: FrameData, at: number, index: number) => readSlot(frame, at, spec, index),
     focusWorld: (body: CloseBody, _view: unknown, _time: number, out: { x: number; y: number }) => {
       if (gone.value) {
@@ -95,7 +97,7 @@ function rig(): Rig {
     galaxyWatch: galaxyWatch as never,
     galaxies: { find: (uid: number) => (uid === GALAXY_UID && !gone.value ? ({ cx: target.x, cy: target.y, radius: 150 } as never) : undefined), list: [] },
     lookup: lookup as never,
-    close: { body: () => null, glideActive: () => false, cancelGlide: () => undefined, cancelMotion: () => undefined, arrived: () => undefined },
+    close: { glideActive: () => false, cancelGlide: () => undefined, cancelMotion: () => undefined, arrived: () => undefined },
     anchorOf: (uid: number) => (uid === GALAXY_UID && !gone.value ? { x: target.x, y: target.y } : undefined),
     familyArrived: () => undefined,
     now: () => clock.ms,

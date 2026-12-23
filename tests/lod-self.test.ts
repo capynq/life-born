@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { Kind } from '../src/sim/bodies'
 import { Camera } from '../src/render/camera'
 import { CloseRigs } from '../src/render/closeScene'
-import { Z0, wheelHandoff, type CloseBody } from '../src/render/closeup'
+import { Z0 } from '../src/render/closeup'
 import { buildSelfScene } from '../src/render/closeSelfBuild'
 import type { SelfFocus } from '../src/render/closeSelfTypes'
 import { DETAIL_CAP, LAYER_NEIGHBOUR, LOD_TABLES } from '../src/render/lod'
@@ -13,7 +13,7 @@ const SYS = 21
 const STAR = 1
 
 const focus: SelfFocus = {
-  kind: 'star', id: STAR, mass: 12, age: 100, giant: false, protostar: false, omega: 1, periodS: 6, pulsar: false, beam: 0, lambda: 0, jet: false, wind: false, axis: 0, disc: null, companion: null, rogue: null,
+  kind: 'star', id: STAR, mass: 12, age: 100, giant: false, protostar: false, omega: 1, periodS: 6, pulsar: false, beam: 0, lambda: 0, jet: false, wind: false, axis: 0, disc: null, rogue: null,
 }
 
 function starScene(zoom: number, view: number, withSystem = true) {
@@ -52,23 +52,5 @@ describe('one level-of-detail rule around a body seen up close', () => {
     expect(hit?.kind).toBe('planet')
     const far = pickWithClose(view, camera, scene.self!.cx - world.r - 3, scene.self!.cy, 0, 1, false, { ...close, self: { ...scene.self!, r: world.r * 4 } })
     expect(far?.kind).toBe('body')
-  })
-})
-
-describe('the wheel hands the subject over deep in', () => {
-  const star: CloseBody = { starId: 4, planetIndex: null, moonIndex: null }
-  const planet: CloseBody = { starId: 4, planetIndex: 1, moonIndex: null }
-  const room = () => 20000
-
-  test('a wheel in past Z0 over another body hands it the subject', () => {
-    expect(wheelHandoff({ factor: 1.25, zoom: 3000, pointed: planet, current: star, roomOf: room })).toBe(true)
-  })
-
-  test('not over the subject itself, empty space, on the way out, below Z0, or past the body’s own end size', () => {
-    expect(wheelHandoff({ factor: 1.25, zoom: 3000, pointed: { ...star }, current: star, roomOf: room })).toBe(false)
-    expect(wheelHandoff({ factor: 1.25, zoom: 3000, pointed: null, current: star, roomOf: room })).toBe(false)
-    expect(wheelHandoff({ factor: 0.8, zoom: 3000, pointed: planet, current: star, roomOf: room })).toBe(false)
-    expect(wheelHandoff({ factor: 1.25, zoom: Z0, pointed: planet, current: star, roomOf: room })).toBe(false)
-    expect(wheelHandoff({ factor: 1.25, zoom: 3000, pointed: planet, current: star, roomOf: () => 2000 })).toBe(false)
   })
 })

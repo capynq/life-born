@@ -8,7 +8,7 @@ import type { ChainLink } from './worldChain'
 import { RETURNED_COPY } from './worldChain.constants'
 import { sinceText } from './worldTimeText'
 
-/* The earlier peoples of a world, as the watch strip shows them before the current one (LB-132 slice B): per people, its name and one picture per era it had (its era snapshots and its end; keyframes, falls and land changes are not eras), each pointing at its snapshot so a click opens the look-back there. Built from the chain and the snapshot answers; a people whose answer has not come has no pictures yet. */
+/* The earlier peoples of a world, as the life line shows them before the current one (LB-132 slice B): per people, its name and one picture per era it had (its era snapshots and its end; keyframes, falls and land changes are not eras), each pointing at its snapshot so a click opens the look-back there. Built from the chain and the snapshot answers; a people whose answer has not come has no pictures yet. */
 export interface EarlierEra {
   key: string
   /* The record whose snapshot it is (the look-back asks by it) and its people. */

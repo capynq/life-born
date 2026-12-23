@@ -5,6 +5,8 @@ import { installCivHooks } from '../dev/civHooks'
 import { installHandHooks } from '../dev/handHooks'
 import { installWorldHooks } from '../dev/worldHooks'
 import { installImpactHooks } from '../dev/impactHooks'
+import { installRoomHooks } from '../dev/roomHooks'
+import type { ViewRoom } from './viewRoom'
 import { installTripHooks } from '../dev/tripHooks'
 import type { ImpactWiring } from './impactWiring'
 import type { HandWiring } from './handWiring'
@@ -33,6 +35,8 @@ import type { CivLayer } from './civLayer'
 import type { WorldViews } from './worldViews'
 import { installCityHooks } from '../dev/cityHooks'
 import { installDeathHooks } from '../dev/deathHooks'
+import { installBangHooks } from '../dev/bangHooks'
+import type { BangStage } from './bangStage'
 
 export interface DevWiring {
   seed: number
@@ -52,11 +56,13 @@ export interface DevWiring {
   loop: FrameLoop
   now: () => number
   finale: FinaleController
+  bang: BangStage
   pace: PaceControl
   civs: CivLayer
   hand: HandWiring
   worldViews: WorldViews
   impacts: ImpactWiring
+  room: ViewRoom
 }
 
 /* The `window.__lifeborn` hooks of the dev build: ports onto the controllers for tests and probes. */
@@ -88,13 +94,12 @@ export function wireDevHooks(w: DevWiring): void {
         flightMs: cam.job === null || !cam.glide.planned ? null : cam.glide.durationMs,
         flightFrom: cam.job === null || cam.job.from === null ? null : focusKeyOf(cam.job.from),
         lock: closeUp.inLock(),
-        held: closeUp.held !== null,
         targetScreen: cam.focusScreen === null ? null : [cam.focusScreen.x * ART_SCALE, cam.focusScreen.y * ART_SCALE],
       }),
       pose: () => ({ x: camera.x, y: camera.y, zoom: camera.zoom }),
       setPose: (x: number, y: number, zoom: number) => { camera.place(x, y, zoom) },
       maxZoom: () => camera.maxZoom,
-      viewSize: () => ({ width: camera.viewW, height: camera.viewH }),
+      viewSize: () => ({ width: camera.viewW, height: camera.freeH }),
       worldToScreen: (x: number, y: number) => ({ x: camera.worldToScreenX(x), y: camera.worldToScreenY(y) }),
       systemZoom: (spec: SystemSpec) => camera.systemFrameZoom(spec),
       galaxyZoom: (radius: number) => cam.size.galaxyFitZoom(radius),
@@ -104,6 +109,7 @@ export function wireDevHooks(w: DevWiring): void {
     },
     selection: {
       starId: () => selection.id,
+      sun: () => selector.sun,
       following: () => selection.following,
       followsBody: () => selection.followsBody,
       followKey: () => (selection.following ? cam.followingKey : null),
@@ -126,7 +132,7 @@ export function wireDevHooks(w: DevWiring): void {
       speed: () => speed.speed,
       step: (direction: 'faster' | 'slower') => input.dispatch(direction),
     },
-    probe: { arm: (wanted, mode, from, resolve) => { cam.armProbe(wanted, mode, from, resolve) } },
+    probe: { arm: (wanted, mode, from, resolve) => { cam.sampler.arm(wanted, mode, from, resolve) } },
   }
   installDevHooks(ports, {
     seed,
@@ -175,7 +181,9 @@ export function wireDevHooks(w: DevWiring): void {
   })
   installTripHooks(w.impacts.trips)
   installDeathHooks(scene, now)
+  installBangHooks(w.bang)
   installCityHooks(() => closeUp.city?.readout() ?? null)
+  installRoomHooks(w.room)
   const worldSource = { worlds: client.worlds, watchWorld: (world: { sysId: number; slot: number } | null) => w.worldViews.watch.pin(world), worldLookBack: (rec: number) => client.worldLookBack(rec) }
   installWorldHooks(worldSource, (hostId, slot) => {
     const frame = client.latest

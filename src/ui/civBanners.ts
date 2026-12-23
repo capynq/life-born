@@ -1,5 +1,7 @@
-import { artBox, SPRITE_ART } from './artUnit'
-import { EMBLEM_SMALL } from './civIcons'
+import { artBox, SPRITE_ART, wholePx } from './artUnit'
+import { cardSprite } from './cardSprite'
+import { EMBLEM_SMALL, pixelUrl } from './civIcons'
+import { ICONS } from './icons.constants'
 import { element } from './dom'
 
 /* Civilisation banners on the map (LB-124 map A): a DOM label per civ near its capital (emblem, name, stage icon, star count), and at system zoom a small label beside each capital, home and colony world. A civ in view whose capital is off screen gets its banner at the screen's edge with an arrow toward the capital; a click on it jumps there. Banners never pile up: `placeBanners` takes them biggest first and drops any that would cover one already placed or a galaxy name; inside a system the tag board places them (app/systemTags.ts). Nodes are pooled and written only when their content changes. */
@@ -19,6 +21,8 @@ export interface BannerItem {
   /* The icon's height in art pixels, a sprite's when left out. */
   iconRows?: number
   count: string
+  /* The count is of stars: their picture stands after it. */
+  stars?: boolean
   warn: boolean
   ended: boolean
   /* Bigger civs first; also sets the font step. */
@@ -37,9 +41,10 @@ export interface Box {
 
 /* A banner's pictures at the HUD's unit (emblem, stage icon, gaps and padding: PAD_PX) beside its words, one row of the unit's sprites tall. */
 const CHAR_PX = 7.4
-const PAD_PX = 60
-const HEIGHT_PX = 22
-const SMALL_HEIGHT_PX = 22
+const PAD_PX = 62
+const STAR_PX = 22
+const HEIGHT_PX = 24
+const SMALL_HEIGHT_PX = 24
 const LIFT_PX = 16
 const GAP_PX = 2
 
@@ -47,7 +52,7 @@ type SizeOf = (item: BannerItem) => { w: number; h: number }
 
 /* What a banner takes at UI scale 1, for a page that lays nothing out (a test's). */
 export function bannerSize(item: BannerItem): { w: number; h: number } {
-  const w = PAD_PX + item.name.length * CHAR_PX + item.count.length * CHAR_PX * 0.8
+  const w = PAD_PX + item.name.length * CHAR_PX + item.count.length * CHAR_PX * 0.8 + (item.stars === true ? STAR_PX : 0)
   return { w, h: item.small ? SMALL_HEIGHT_PX : HEIGHT_PX }
 }
 
@@ -103,6 +108,7 @@ interface Node {
   name: HTMLSpanElement
   icon: HTMLSpanElement
   count: HTMLSpanElement
+  star: HTMLSpanElement
   sig: string
   pos: string
 }
@@ -146,10 +152,12 @@ export class CivBanners {
     const icon = element('span', 'civ-icon')
     artBox(icon, SPRITE_ART)
     const count = element('span', 'civ-banner-count')
+    const star = cardSprite(pixelUrl('starCount', ICONS.starCount))
+    star.classList.add('civ-banner-star')
     arrow.hidden = true
-    root.append(arrow, emblem, name, icon, count)
+    root.append(arrow, emblem, name, icon, count, star)
     this.layer.append(root)
-    return { root, arrow, emblem, name, icon, count, sig: '', pos: '' }
+    return { root, arrow, emblem, name, icon, count, star, sig: '', pos: '' }
   }
 
   private node(k: number): Node {
@@ -160,7 +168,7 @@ export class CivBanners {
 
   private fill(n: Node, item: BannerItem): void {
     const edge = !Number.isNaN(item.edge)
-    const sig = `${item.key}|${item.name}|${item.hue}|${item.emblem}|${item.icon}|${item.count}|${item.warn ? 1 : 0}|${item.ended ? 1 : 0}|${item.small ? 1 : 0}|${edge ? Math.round(item.edge * 16) : 'n'}`
+    const sig = `${item.key}|${item.name}|${item.hue}|${item.emblem}|${item.icon}|${item.count}${item.stars === true ? '*' : ''}|${item.warn ? 1 : 0}|${item.ended ? 1 : 0}|${item.small ? 1 : 0}|${edge ? Math.round(item.edge * 16) : 'n'}`
     if (sig === n.sig) {
       return
     }
@@ -176,6 +184,7 @@ export class CivBanners {
     n.icon.hidden = item.icon === ''
     artBox(n.icon, SPRITE_ART, item.iconRows)
     n.count.textContent = item.count
+    n.star.hidden = item.stars !== true
   }
 
   render(placed: readonly { item: BannerItem; box: Box }[]): void {
@@ -183,10 +192,10 @@ export class CivBanners {
       const { item, box } = placed[k]
       const n = this.node(k)
       this.fill(n, item)
-      const pos = `${Math.round(box.x)},${Math.round(box.y)}`
+      const pos = `translate(${wholePx(box.x)}px, ${wholePx(box.y)}px)`
       if (pos !== n.pos) {
         n.pos = pos
-        n.root.style.transform = `translate(${Math.round(box.x)}px, ${Math.round(box.y)}px)`
+        n.root.style.transform = pos
       }
       n.root.hidden = false
     }

@@ -82,6 +82,7 @@ describe('a saved close-up of a body itself', () => {
       },
       lookup: {
         systemAround: () => ({ planets: [] }),
+        pairOf: () => null,
         focusWorld: (_b: unknown, _f: unknown, _t: number, out: { x: number; y: number }): boolean => {
           out.x = 1
           out.y = 2

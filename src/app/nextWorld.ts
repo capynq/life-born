@@ -1,4 +1,4 @@
-import type { Camera } from '../render/camera'
+import { FRAMING_TOLERANCE, type Camera } from '../render/camera'
 import type { WorldBody } from '../render/closeup'
 import { nearImage } from '../render/period'
 import { isHabitable } from '../systems/habitability'
@@ -10,7 +10,8 @@ import type { SimClient } from '../worker/client'
 import type { FrameData } from '../worker/protocol'
 import type { CameraControl } from './cameraControl'
 import type { CloseUp } from './closeUp'
-import type { SelectionControl } from './selectionControl'
+import { systemZoomAt } from './pairFraming'
+import { starBody, type SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
 
 export interface NextWorldDeps {
@@ -78,6 +79,9 @@ export class NextWorld {
       toasts.hint(NO_HABITABLE_WORLDS)
       return
     }
+    if (this.nextSun()) {
+      return
+    }
     const candidates = this.candidatesOf(frame)
     const pick = this.choose(candidates)
     if (pick === null) {
@@ -85,6 +89,26 @@ export class NextWorld {
       return
     }
     this.fly({ starId: pick.id, planetIndex: pick.bestIndex, moonIndex: null })
+  }
+
+  /* In the open system of a pair with no world chosen: A, then B, as near as the view is, and then the worlds. */
+  private nextSun(): boolean {
+    const { camera, closeUp, cam, selector, lookup } = this.d
+    const starId = selector.snapshot().star
+    if (starId === null || selector.planet !== null || lookup.pairOf(starId) === null || camera.zoom < systemZoomAt(camera, lookup, starId) * FRAMING_TOLERANCE) {
+      return false
+    }
+    const { sun } = selector
+    if (sun === 1 && selector.sunChosen) {
+      return false
+    }
+    const next = starBody(starId, sun === 0 ? 1 : 0)
+    if (!closeUp.travelTo(next)) {
+      selector.selectStar(starId, next.sun)
+      cam.back.rememberOnce()
+      cam.flyToSelection(camera.zoom)
+    }
+    return true
   }
 
   private fly(world: WorldBody): void {

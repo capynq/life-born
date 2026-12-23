@@ -18,7 +18,6 @@ export const SYSTEM_SCREEN_MARGIN_PX = 4
 export const SYSTEM_PAIR_MIN_ALPHA = 0.5
 export const FOCUS_DIM = 0.35
 export const BORDER_HIDE_SYSTEM_ALPHA = 0.8
-const STEP_EDGE = 0.15
 
 export function memberTintOf(galaxies: readonly Galaxy[] | undefined, uid: number | null | undefined): ReadonlySet<number> | undefined {
   if (galaxies === undefined || uid === null || uid === undefined) {
@@ -103,14 +102,6 @@ export function frameHash(x: number, y: number, k: number): number {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(k, 2246822519)
   h = Math.imul(h ^ (h >>> 13), 1274126177)
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295
-}
-
-export function stepIndex(ramp: readonly number[], t: number, x: number, y: number, k: number): number {
-  const s = Math.min(1, Math.max(0, t)) * (ramp.length - 1)
-  const i = Math.min(ramp.length - 2, Math.floor(s))
-  const f = s - i
-  const edge = f > 1 - STEP_EDGE ? (f - (1 - STEP_EDGE)) / STEP_EDGE : 0
-  return edge > frameHash(x, y, k) ? ramp[i + 1] : ramp[i]
 }
 
 export function fadeSet(fb: Framebuffer, x: number, y: number, index: number, alpha: number): void {

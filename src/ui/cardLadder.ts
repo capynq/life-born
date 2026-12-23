@@ -10,6 +10,8 @@ export interface LadderStepView {
   icon: string
   tip: string
   state: LadderState
+  /* A drawn picture in the icon's place. */
+  picture?: HTMLCanvasElement
 }
 
 const WORD: Record<LadderState, string> = { now: ' (now)', on: ' (reached)', off: ' (not yet)' }
@@ -34,7 +36,7 @@ export class CardLadder {
 
   /* Rebuilt only when a step's picture, state or tip changes; `tail` (a cause mark) sits at the row's end. */
   show(steps: readonly LadderStepView[], tail: HTMLElement | null = null): void {
-    const key = steps.map((s) => `${s.icon}|${s.state}|${s.tip}`).join(',')
+    const key = steps.map((s) => `${s.picture === undefined ? s.icon : 'drawn'}|${s.state}|${s.tip}`).join(',')
     if (key === this.key) {
       if (tail !== null && tail.parentElement !== this.root) {
         this.root.append(tail)
@@ -48,8 +50,13 @@ export class CardLadder {
         nodes.push(element('span', `card-ladder-link${s.state === 'off' ? '' : ' is-on'}`))
       }
       const node = element('span', `card-ladder-step is-${s.state}`)
-      artBox(node, SPRITE_ART)
-      node.style.backgroundImage = s.icon === '' ? '' : `url(${s.icon})`
+      if (s.picture === undefined) {
+        artBox(node, SPRITE_ART)
+        node.style.backgroundImage = s.icon === '' ? '' : `url(${s.icon})`
+      } else {
+        node.classList.add('is-picture')
+        node.append(s.picture)
+      }
       node.tabIndex = 0
       node.setAttribute('role', 'img')
       node.dataset.tip = s.tip

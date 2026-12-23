@@ -1,4 +1,8 @@
 import './ui/style.css'
+import './ui/lowCard.css'
+import './ui/cardSides.css'
+import './ui/rail.css'
+import './ui/settings.css'
 import { Camera } from './render/camera'
 import { Presenter } from './render/present'
 import { SceneRenderer } from './render/scene'
@@ -46,6 +50,7 @@ import type { BootPlan } from './save/boot'
 import { bootSaves, type StartEnv } from './save/startup'
 import { showBootError } from './ui/bootError'
 import { Opening } from './app/opening'
+import { bakedFirst } from './app/bangBake'
 import { openingPortOf } from './app/openingPort'
 import { GalaxyWatch } from './app/galaxies'
 import { Input } from './app/input'
@@ -69,6 +74,7 @@ import { wireDevHooks } from './app/devWiring'
 import { WorldLookup } from './app/worldLookup'
 import { Markers } from './app/markers'
 import { CameraControl } from './app/cameraControl'
+import { ViewRoom } from './app/viewRoom'
 import { NextWorld } from './app/nextWorld'
 import { TourWorlds } from './app/tourWorlds'
 import { FeedFocus } from './app/feedFocus'
@@ -152,7 +158,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     skipParent: hints.extra,
     fate,
     seed: params.seed,
-    reducedMotion: reducedMotion(),
+    speed,
     clock: hud.fateLine,
     port: openingPortOf(() => ({ speed, syncSpeed, toasts, client, camera, cam, intake, galaxies, selection, galaxyWatch, nextWorld, feed, input: inputClock })),
   })
@@ -160,11 +166,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const fatePicker = opening.picker
   const fateDirector = opening.director
   const fateEnd = opening.end
-  const card = new InfoCard(
-    ui,
-    createCardHandlers(() => ({ seed: params.seed, client, camera, naming, selection, selector, lookup, cam, closeUp, settingsUi, ended: () => ended, civs: civPage, hand, dispatch: (action) => { input.dispatch(action) } })),
-    tips,
-  )
+  const card = new InfoCard(ui, createCardHandlers(() => ({ seed: params.seed, client, camera, naming, selection, selector, lookup, cam, closeUp, settingsUi, ended: () => ended, civs: civPage, hand, dispatch: (action) => { input.dispatch(action) } })), tips)
   const tooltip = new BodyTooltip(tips)
   const breadcrumb = new Breadcrumb(ui, (level) => {
     crumbAct(crumbPort, level)
@@ -267,7 +269,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const lifeBook = new LifeBook()
   const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses, life: lifeBook, civ: { markOf: (host, sys, planet) => civPage.looks.markOf(host, sys, planet), dwellersAt: (host, planet) => civPage.dwellersAt(host, planet) } })
   const lifeWatch = new LifeWatch({ book: lifeBook, log: feed.log, toasts, world: feedWorld, saved: savedBook })
-  const civPage = new CivPage({ seed: params.seed, ui, client, storage, saved: savedBook, systemOf: (id) => lookup.systemIdOfBody(id), log: feed.log, toasts, galaxies: () => galaxies.list, autopilot: () => galaxyTour.tour.autopilot || opening.busy, focus: (target) => feedFocus.focusEntry(target), lifeRung: (hostId, slot) => lifeBook.rungOf(hostId, slot), covered: () => floating.anyOpen || help.isOpen, pace, hudLine: hud.civLine, civTab: (sysId, planet) => card.requestCiv(sysId, planet) })
+  const civPage = new CivPage({ seed: params.seed, ui, client, storage, saved: savedBook, systemOf: (id) => lookup.systemIdOfBody(id), log: feed.log, toasts, galaxies: () => galaxies.list, autopilot: () => galaxyTour.tour.autopilot || opening.busy, focus: (target) => feedFocus.focusEntry(target), lifeRung: (hostId, slot) => lifeBook.rungOf(hostId, slot), covered: () => floating.anyOpen || help.isOpen, pace, civTab: (sysId, planet) => card.requestCiv(sysId, planet) })
   const civs = civPage.layer
   resumeGate.attach({ latest: () => client.latest, read: () => civs.book.readFrame, now: () => now() })
   const hand = new HandWiring({ seed, ui, client, restored: plan.kind === 'resume' ? handRestored(plan.record) : undefined, resumed: plan.kind === 'resume', log: feed.log, saved: savedBook, life: lifeBook, civs: civs.book, lookup, emblemOf: (civ) => civPage.presence.emblemOf(civ, false), planetName: (hostId, slot) => feedWorld.planetName(hostId, slot), toasts, paused: () => speed.paused })
@@ -295,7 +297,6 @@ function start(plan: BootPlan, env: StartEnv): void {
     galaxies,
     lookup,
     close: {
-      body: () => closeUp.body,
       glideActive: () => closeUp.glide.active,
       cancelGlide: () => {
         closeUp.glide.cancel()
@@ -337,7 +338,8 @@ function start(plan: BootPlan, env: StartEnv): void {
   const tourWorlds = new TourWorlds({ client, camera, habitability, lookup, saved: savedBook, civs: civs.book, life: lifeBook, civLine: (hostId, slot) => civPage.savedLine(hostId, slot), now })
   const galaxyTour = wireGalaxyTour({ gate: tourGate, forms: scene.forms, toasts, ui, tips, storage, search: location.search, reduced: reducedMotion(), now, camera, galaxies, galaxyWatch, tourWorlds, selector, cam, anchorOf: (uid) => scene.borders.anchorOf(uid), client, lookup, hudLine: hud.galaxyLine, hints, openFinder: () => { input.dispatch('galaxies') } })
   const feedFocus = new FeedFocus({ feedWorld, names, selector, lookup, cam })
-  civPage.attachWatch({ tips, speed, syncSpeed, selector, cam, camera, controls, lifeWatch, reduced: reducedMotion, now, world: worldViews })
+  civPage.attachWatch({ tips, speed, syncSpeed, selector, cam, camera, controls, lifeWatch, reduced: reducedMotion, now, world: worldViews, card, showUi: () => settingsPanel.setHidden(false) })
+  opening.stage.hold.join({ pace, speed, controls, client, civ: () => civPage.hold })
   const settingsUi = new SettingsUi({
     ui,
     storage,
@@ -346,9 +348,6 @@ function start(plan: BootPlan, env: StartEnv): void {
     quiet: { get: () => flags.quiet, set: (on) => flags.setQuiet(on) },
     saves: persist,
     motion: {
-      bang: (reduced) => {
-        bangFx.setReducedMotion(reduced)
-      },
       flights: (reduced) => {
         cam.glide.setInstant(reduced)
         closeUp.glide.setInstant(reduced)
@@ -362,6 +361,9 @@ function start(plan: BootPlan, env: StartEnv): void {
     },
   })
   const settingsPanel = settingsUi.panel
+  const room = new ViewRoom({ camera, whole: () => settingsPanel.uiHidden || opening.busy || (client.latest?.epoch ?? 'singularity') === 'singularity', still: reducedMotion, selected: () => selector.snapshot().star !== null || selector.snapshot().galaxy !== null })
+  card.spot.onCover = (px) => room.coverBottom(px)
+  selector.onSelect = () => room.expect()
 
   client.onFeed = (records: readonly FeedRecord[]) => {
     persist.noteFeed(records)
@@ -420,7 +422,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     devLog: params.debug === true,
     now,
   })
-  const input = new Input({ canvas, camera, client, intake, cam, closeUp, selector, lookup, markers, borders: scene.borders, opening, bangFx, onboarding, toasts, help, actions, now })
+  const input = new Input({ canvas, camera, client, intake, cam, closeUp, selector, markers, borders: scene.borders, opening, bangFx, onboarding, help, actions, now })
 
   const loop = new FrameLoop(
     {
@@ -429,7 +431,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       client,
       intake,
       persist,
-      camera,
+      camera, room,
       scene,
       presenter,
       selection,
@@ -489,9 +491,9 @@ function start(plan: BootPlan, env: StartEnv): void {
     },
   )
   if (import.meta.env.DEV) {
-    wireDevHooks({ seed: params.seed, client, intake, camera, scene, selection, selector, galaxyWatch, speed, cam, closeUp, input, markers, lookup, loop, now, finale: opening.finale, pace, civs, hand, worldViews, impacts })
+    wireDevHooks({ seed: params.seed, client, intake, camera, scene, selection, selector, galaxyWatch, speed, cam, closeUp, input, markers, lookup, loop, now, finale: opening.finale, bang: opening.stage, pace, civs, hand, worldViews, impacts, room })
   }
   loop.start()
 }
 
-void bootSaves(start).catch(showBootError)
+void bootSaves(bakedFirst(start, showBootError)).catch(showBootError)

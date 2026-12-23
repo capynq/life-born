@@ -4,16 +4,16 @@ import type { CloseBody, CloseTarget } from '../render/closeup'
 import { rogueBasePx } from '../render/smallBodies'
 import { selfTarget } from '../render/closeSelfSize'
 import type { SelfFocus } from '../render/closeSelfTypes'
-import { pairRoles, selfKindOf } from '../render/selfKind'
+import { selfKindOf } from '../render/selfKind'
 import { holdsSwarm } from '../render/swarmSize'
 import { hostForming, hostsSystem } from '../systems'
-import { pairAt } from '../systems/pairDisplay'
+import type { SunIndex } from '../systems/pairStars'
 import { indexOfId, type SelectionView } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { FrameData } from '../worker/protocol'
 import { SwarmIndex, type SwarmRows } from './civSwarms'
-import { discPhaseOf, selfFocusOf } from './selfFocus'
-import type { SelectionControl } from './selectionControl'
+import { discPhaseOf, pairFactsAt, platesHold, selfFocusOf } from './selfFocus'
+import { starBody, type SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
 
 export interface SelfCloseDeps {
@@ -42,9 +42,9 @@ export class SelfClose {
     this.d = deps
   }
 
-  focusAt(frame: FrameData, index: number, systemTime: number): SelfFocus | null {
-    const focus = selfFocusOf({ seed: this.d.seed, specOf: (f, i) => this.d.lookup.hostAt(f, i), centres: this.d.centres }, frame, index, systemTime)
-    return focus !== null && this.swarmed(frame, index) ? { ...focus, swarm: { pair: pairAt(this.d.seed, frame, index, focus.id) } } : focus
+  /* `sun`: which star of a pair, else the one that shines. */
+  focusAt(frame: FrameData, index: number, sun?: SunIndex): SelfFocus | null {
+    return selfFocusOf({ seed: this.d.seed, specOf: (f, i) => this.d.lookup.hostAt(f, i), centres: this.d.centres }, frame, index, sun, this.swarmed(frame, index))
   }
 
   /* Whether the body at a frame index has a swarm round it. */
@@ -58,21 +58,23 @@ export class SelfClose {
     return this.swarms.of(frame.id[index]) !== undefined
   }
 
-  targetAt(frame: FrameData, index: number): CloseTarget | null {
+  targetAt(frame: FrameData, index: number, sun?: SunIndex): CloseTarget | null {
     const kind = selfKindOf(frame.kind[index], frame.flags[index])
     if (kind === null) {
       return null
     }
     const forming = kind === 'star' ? hostForming(frame, index) : 0
-    const pair = kind === 'star' ? pairAt(this.d.seed, frame, index, frame.id[index]) : null
-    const swarm = this.swarmed(frame, index) ? { pair } : undefined
+    const plated = this.swarmed(frame, index)
+    const pair = pairFactsAt(this.d.seed, frame, index, sun, plated)
+    const star = pair === null ? null : pair.suns[pair.sun]
     const focus = {
-      kind: pair !== null && pairRoles(pair.stage).a === 'whiteDwarf' ? ('whiteDwarf' as const) : kind,
-      giant: (frame.flags[index] & Flag.Giant) !== 0 && kind === 'star',
-      mass: pair === null ? frame.mass[index] : pair.mA,
-      age: frame.age[index],
-      life: frame.life[index],
-      ...(swarm === undefined ? {} : { swarm }),
+      kind: star?.dwarf === true ? ('whiteDwarf' as const) : kind,
+      giant: star?.giant ?? ((frame.flags[index] & Flag.Giant) !== 0 && kind === 'star'),
+      mass: star?.mass ?? frame.mass[index],
+      age: star?.age ?? frame.age[index],
+      life: star?.life ?? frame.life[index],
+      ...(pair === null ? {} : { pair }),
+      ...(plated && platesHold(pair) ? { swarm: { pair: pair?.pair ?? null } } : {}),
       protostar: false,
       disc: forming === 0 ? null : discPhaseOf(this.d.lookup.hostAt(frame, index), forming),
     }
@@ -91,18 +93,12 @@ export class SelfClose {
     if (index < 0 || selfKindOf(frame.kind[index], frame.flags[index]) === null) {
       return null
     }
-    return { body: { starId: id, planetIndex: null, moonIndex: null }, index, hosts: hostsSystem(frame.kind[index], frame.sysId[index]) }
+    return { body: starBody(id, this.d.selector.sun), index, hosts: hostsSystem(frame.kind[index], frame.sysId[index]) }
   }
 
   hosts(starId: number): boolean {
     const frame = this.d.client.latest
     const index = frame ? indexOfId(frame.id, frame.count, starId) : -1
     return frame !== null && index >= 0 && hostsSystem(frame.kind[index], frame.sysId[index])
-  }
-
-  /* A host star is dived when the camera follows it and frames its system: the next Enter goes into the star itself. */
-  dived(subject: SelfSubject): boolean {
-    const { camera, selection, lookup, flying } = this.d
-    return selection.following && !selection.followsBody && !flying() && camera.framesSystem(lookup.systemAround(subject.body.starId))
   }
 }

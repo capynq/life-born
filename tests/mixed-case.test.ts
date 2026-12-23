@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
+import { STYLE_CSS } from './helpers/styleSheet'
 import { ERA_NAMES, ERA_TITLES } from '../src/ui/eras'
 import { galaxyCardLines } from '../src/ui/describe'
 import { morphLabel, type Morphology, type SizeClass } from '../src/galaxies/morphology'
@@ -13,7 +14,7 @@ const shouting = (text: string): string[] => (text.match(/[A-Z]{2,}/g) ?? []).fi
 describe('player text is written in mixed case at the source', () => {
   test('there is no card case converter and no uppercase transform in the style sheet', () => {
     expect(existsSync(new URL('../src/ui/cardCase.ts', import.meta.url).pathname)).toBe(false)
-    expect(readFileSync(new URL('../src/ui/style.css', import.meta.url), 'utf8')).not.toMatch(/text-transform:\s*uppercase/)
+    expect(STYLE_CSS).not.toMatch(/text-transform:\s*uppercase/)
   })
 
   test('era titles, era names and the pause line do not shout', () => {

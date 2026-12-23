@@ -6,7 +6,6 @@ import { FORMING_PHRASE, LOSS_PHRASE } from './messages'
 import { lowerFirst } from './sentence'
 
 export const STRIP_MAX_SLOTS = 8
-export const STRIP_COLS = 4
 
 export type SlotStatus = 'present' | 'forming' | 'lost' | 'engulfed' | 'stripped' | 'supernova' | 'blackHole'
 export type GhostStatus = 'stripped' | 'engulfed'
@@ -56,10 +55,6 @@ export function lostSlotStatus(lost: SlotCondition | null, cause: string | undef
 
 export function slotCount(planets: number): number {
   return Math.max(0, Math.min(planets, STRIP_MAX_SLOTS))
-}
-
-export function slotPlacement(index: number, cols = STRIP_COLS): { row: number; col: number } {
-  return { row: Math.floor(index / cols), col: index % cols }
 }
 
 export function habitableMark(state: Pick<PlanetState, 'inHabitableZone' | 'cls'>, status: SlotStatus = 'present'): HabitableMark {
@@ -129,9 +124,6 @@ export class UpgradeSchedule {
   }
 }
 
-export const STRIP_LEGEND = '× lost · hollow = rogue'
-export const FORMING_LEGEND = 'dashed = forming'
-
 export type SlotPaint = 'none' | 'globe' | 'disc'
 
 export function refreshPaint(same: boolean, sameBody: boolean, status: SlotStatus): SlotPaint {
@@ -139,12 +131,6 @@ export function refreshPaint(same: boolean, sameBody: boolean, status: SlotStatu
     return same ? 'none' : 'disc'
   }
   return sameBody ? 'globe' : 'disc'
-}
-
-export function legendFor(statuses: readonly SlotStatus[]): string {
-  const forming = statuses.some((status) => status === 'forming')
-  const lost = statuses.some((status) => status !== 'present' && status !== 'forming')
-  return [lost ? STRIP_LEGEND : '', forming ? FORMING_LEGEND : ''].filter((part) => part !== '').join(' · ')
 }
 
 /* A strip slot's place in the strip is not the planet's place in its system: slots that never formed are left out of the strip, so the click selects by the planet's own index. */

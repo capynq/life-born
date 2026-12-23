@@ -1,5 +1,8 @@
 import { starLifetimeYears } from '../systems/star'
+import { formatCount } from './formatCount'
 import { formatYears } from './timeScale'
+
+export { formatCount }
 
 const SECONDS_PER_MINUTE = 60
 
@@ -12,7 +15,7 @@ export const MINUS = '−'
 /* Two significant figures, no trailing zeros, and whole numbers from 100 up: the one format for a size, mass or distance on a card. */
 export function formatSignificant(value: number): string {
   if (value >= 100) {
-    return String(Math.round(value))
+    return formatCount(value)
   }
   return String(Number(value.toPrecision(2)))
 }
@@ -28,10 +31,6 @@ export function formatAge(seconds: number): string {
   const minutes = Math.floor(total / SECONDS_PER_MINUTE)
   const secs = total % SECONDS_PER_MINUTE
   return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
-}
-
-export function formatCount(value: number): string {
-  return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 }
 
 export function formatMagnitude(value: number): string {

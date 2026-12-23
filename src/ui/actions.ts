@@ -57,6 +57,8 @@ export interface EscapeState {
   closeUp?: boolean
   systemStop?: boolean
   ended?: boolean
+  /* A people's question covers the card (LB-135): Esc still shuts the windows over it, and leaves what lies under it alone. */
+  asking?: boolean
   /* Watching a civilisation (LB-124): Esc stops watching before it steps out. */
   watching?: boolean
 }
@@ -70,6 +72,7 @@ export type EscapeStep =
   | 'closeCalendar'
   | 'closeLog'
   | 'closeGalaxies'
+  | 'stay'
   | 'dismissEnded'
   | 'stopWatching'
   | 'leaveCloseUp'
@@ -98,6 +101,9 @@ export function escapeStep(state: EscapeState): EscapeStep {
   }
   if (state.galaxiesOpen) {
     return 'closeGalaxies'
+  }
+  if (state.asking) {
+    return 'stay'
   }
   if (state.previewOpen) {
     return 'closePreview'

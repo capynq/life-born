@@ -8,11 +8,6 @@ import { emitDisc } from './raster'
 
 export type RGB = readonly [number, number, number]
 
-export const SEDOV_EXPONENT = 0.4
-export const REMNANT_START_WORLD = 0.6
-export const REMNANT_MAX_WORLD = 10
-export const PLANETARY_START_WORLD = 2
-export const PLANETARY_SPEED_WORLD = 0.5
 export const NOVA_MAX_WORLD = 3
 export const SHELL_FADE_PX = 3
 export const INTERIOR_CAP_PX = 48
@@ -70,15 +65,6 @@ interface Geometry {
 }
 
 const scratch: Shade = { rim: 0, core: 0, fil: 0 }
-
-export function sedovRadius(age: number, duration: number, maxWorld: number): number {
-  const p = duration > 0 ? clamp01(age / duration) : 1
-  return REMNANT_START_WORLD + (maxWorld - REMNANT_START_WORLD) * Math.pow(p, SEDOV_EXPONENT)
-}
-
-export function planetaryRadius(age: number): number {
-  return PLANETARY_START_WORLD + PLANETARY_SPEED_WORLD * Math.max(0, age)
-}
 
 export function novaRadius(p: number, maxWorld: number): number {
   const q = clamp01(p)

@@ -7,7 +7,10 @@ import { systemViewAlpha, type Camera } from './camera'
 import { lodGrow } from './closeup'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
-import { drawPairSuns, pairPoints } from './pairs'
+import { drawPairStars } from './pairDraw'
+import { emptyPlaces } from '../systems/pairOrbit'
+import { pairNowOf, pairStarsOf, placeDiscs } from './pairNow'
+import type { PairReach } from './pairMotion'
 import { hasLayout, layoutOf } from './plateLattice'
 import { drawPlates, type PlateLook } from './plateShell'
 import { LAYOUTS_A_DRAW, NEAR_PUMP_MS, SPECS_KEPT } from './plates.constants'
@@ -19,10 +22,13 @@ import { giantMostPx } from './starSize'
 import { drawGiant, drawStar, drawWhiteDwarf, starCorePx } from './stars'
 import { DERELICT_FLUX_CUT, PLATED_FROM, SWARM_FLUX_CUT } from './swarmSize.constants'
 import { swarmBasePx, swarmCorePx, swarmedDiscs, swarmRadiusPx, swarmTone } from './swarmSize'
+import { strayAt } from './strays'
 import type { CivScene, SwarmLook } from './territoryScene'
 import type { BodyView } from './view'
 
 const NONE: ReadonlyMap<number, SwarmLook> = new Map()
+const places = emptyPlaces()
+const reach: PairReach = { a: 0, b: 0 }
 
 /* The share of a star's halo that gets past its plates. */
 export function swarmGlow(look: Pick<PlateLook, 'swarm' | 'hue'>): number {
@@ -155,17 +161,24 @@ export class SwarmStars {
       rampCircle(fb, sx, sy, R + 1, [C.void], 0, dim)
     }
     const discs = pair === null ? null : swarmedDiscs(pair, zoom, size, giant)
-    const twin = pair !== null && discs !== null && pair.regime === 'close' && alpha >= SYSTEM_PAIR_MIN_ALPHA ? { ...pairPoints(pair, 0, 0, zoom, state.systemTime ?? 0, discs), r: discs.b * grow } : null
+    const now = pair === null || alpha < SYSTEM_PAIR_MIN_ALPHA ? null : pairNowOf(view, i, starId, zoom, this.worldSeed, state.systemTime ?? 0)
+    if (now !== null && discs !== null) {
+      placeDiscs(now, zoom, discs, reach, places)
+    }
+    const twin = now !== null && now.pair.regime === 'close' ? { ax: places.ax * zoom, ay: places.ay * zoom, bx: places.bx * zoom, by: places.by * zoom, r: reach.b } : null
+    /* The plates stay with the worlds while the star left of a pair is on its way to them. */
+    const stray = sys === null ? undefined : strayAt(view, i)
+    const [ox, oy] = [sx + (stray?.dx ?? 0) * zoom, sy + (stray?.dy ?? 0) * zoom]
     this.count++
     this.pixels += drawPlates(fb, sx, sy, R, core * grow, look, dim, () => {
-      if (pair !== null && discs !== null && alpha >= SYSTEM_PAIR_MIN_ALPHA) {
-        drawPairSuns(fb, sx, sy, zoom, pair, discs, undefined, state.realTime, starId, state.systemTime ?? 0, dim, grow, glow)
+      if (now !== null && discs !== null) {
+        drawPairStars(fb, { id: starId, pair: now.pair, motion: now.motion, places, discs, cx: sx - places.cx * zoom, cy: sy - places.cy * zoom, ppw: zoom, stars: pairStarsOf(view, i, now.pair), realTime: state.realTime, dim, glow })
       } else if (dwarf && !living) {
-        drawWhiteDwarf(fb, sx, sy, view.age?.[i], grow)
+        drawWhiteDwarf(fb, ox, oy, view.age?.[i], grow)
       } else if (giant) {
-        drawGiant(fb, sx, sy, core, state.realTime, starId, dim, grow, glow)
+        drawGiant(fb, ox, oy, core, state.realTime, starId, dim, grow, glow)
       } else {
-        drawStar(fb, sx, sy, core, mass, state.realTime, starId, dim, mass, grow, dim, 0, glow)
+        drawStar(fb, ox, oy, core, mass, state.realTime, starId, dim, mass, grow, dim, 0, glow)
       }
     }, twin)
     return true
@@ -183,7 +196,7 @@ export class SwarmStars {
     return marker
   }
 
-  /* The plates of the star a close-up is built on, for its own and for its sun in a world's sky: all but the star's tone, which the close-up knows; null for none. */
+  /* The plates of the star a close-up is built on, for its own close-up: all but the star's tone, which the close-up knows; null for none. */
   closeLook(starId: number): PlateLook | null {
     const swarm = this.swarms.get(starId)
     return this.civ === undefined || swarm === undefined || !PLATE_TABLES.ready ? null : plateLookOf(this.civ, starId, swarm, 0)

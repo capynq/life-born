@@ -66,14 +66,15 @@ export class CardTitle {
       this.namingKey = key
       this.place(beneath, naming)
     }
-    this.dom.titleText.hidden = !beneath
-    setText(this.dom.titleText, beneath ? title : '')
+    const plain = beneath || !naming.editable
+    this.dom.titleText.hidden = !plain
+    setText(this.dom.titleText, plain ? title : '')
     if (beneath) {
       setText(this.dom.beneathText, ` · ${naming.beneath ?? ''}`)
     }
-    const written = nameWriteOf(this.dom.edit.active, naming.name)
-    if (written !== undefined) {
-      setText(this.dom.nameText, written)
+    const typed = nameWriteOf(this.dom.edit.active, naming.name)
+    if (typed !== undefined) {
+      setText(this.dom.nameText, typed)
     }
     setText(this.dom.tagNode, naming.tag)
   }

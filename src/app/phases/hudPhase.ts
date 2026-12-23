@@ -17,7 +17,7 @@ import type { EventFeed } from '../../ui/eventFeed'
 import type { FateDirector, FateEndLatch } from '../../ui/fate'
 import type { FatePicker } from '../../ui/fatePanels'
 import type { Hints } from '../../ui/hints'
-import { civTipText, type Hud } from '../../ui/hud'
+import type { Hud } from '../../ui/hud'
 import type { Opening } from '../opening'
 import type { PaceControl } from '../paceControl'
 import type { Milestones } from '../../ui/milestones'
@@ -96,7 +96,6 @@ export class HudPhase {
     const rate = lagging && frame ? effective : pace.rate
     const showDarkMatter = flags.darkMatter
     const quietOn = flags.quiet
-    const civ = this.d.civs.tally()
     const askLine = this.d.civPage.tick(frame)
     const fineRate = pace.rate > 0 ? pace.rate : speed.effective
     updateHud({
@@ -109,8 +108,6 @@ export class HudPhase {
         lifeWorlds: life.worlds,
         lifeIce: life.ice,
         lifeMinds: life.minds,
-        civCount: civ.live,
-        civTip: civTipText(civ.starfaring, civ.lights, civ.ended),
         galaxyCount: established,
         galaxyForming: galaxies.list.length - established,
         time: this.age.read(speed.paused, frame ? worldSecondsOf(frame) : c.sceneState.time),
@@ -151,7 +148,7 @@ export class HudPhase {
         dormant: !frame || frame.epoch === 'singularity',
         speed: speed.effective,
         rate: pace.rate,
-        hold: this.d.civPage.hold?.view ?? null,
+        hold: opening.stage.hold.view ?? this.d.civPage.hold?.view ?? null,
         effective,
         paused: speed.paused,
         darkMatter: showDarkMatter,

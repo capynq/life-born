@@ -1,0 +1,643 @@
+/* The low card's two other faces (LB-135): a question of a people, and the life line of the one watched. Both have the card's box, picture and heading (lowCard.css). */
+
+/* A question covers whatever card is open, which stays as it was under it. */
+#ui.is-asking > :is(.card:not(.ask-card), .card-more) {
+  display: none;
+}
+
+.ask-card {
+  --frame-top: var(--civ-hue);
+}
+
+.ask-card .card-body {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+/* A name is always whole: a head too short for its row gives up the word on the watching key, then the words of the state (headFit.ts). */
+.card-head:is([data-fit='1'], [data-fit='2']) :is(.watch-stop-text, .card-civ-watch-text),
+.card-head[data-fit='2'] .civ-badge > :last-child {
+  display: none;
+}
+
+.card-head[data-fit='2'] .civ-badge {
+  padding-right: var(--s2);
+}
+
+.ask-card:focus {
+  outline: none;
+}
+
+.ask-voice {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* Seen only while the UI is hidden: a question that holds the clock. */
+.ask-sign {
+  position: fixed;
+  z-index: var(--z-hint);
+  right: var(--gutter);
+  bottom: var(--gutter);
+  display: none;
+  align-items: center;
+  gap: var(--s6);
+  width: auto;
+  height: auto;
+  padding: var(--s4) var(--s8);
+  border-color: var(--attn);
+  pointer-events: auto;
+}
+
+#ui.ui-hidden > .ask-sign:not([hidden]) {
+  display: flex;
+}
+
+.ask-title {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s6);
+  color: var(--attn);
+  white-space: nowrap;
+}
+
+.ask-head > .civ-badge {
+  flex: none;
+  gap: var(--s4);
+  padding: 0 var(--s8) 0 var(--s2);
+}
+
+.ask-others {
+  flex: none;
+  display: flex;
+  gap: var(--s3);
+}
+
+.ask-other {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: calc(var(--s28) + var(--odd-u));
+  height: var(--s28);
+}
+
+.card .ask-other {
+  border-color: var(--civ-hue, var(--border));
+}
+
+.ask-left {
+  flex: none;
+  margin-left: auto;
+  color: var(--attn);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ask-show {
+  flex: none;
+}
+
+/* A hint that does not fit beside the question falls to a second line, which is never shown. */
+.ask-say {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  height: 1lh;
+  overflow: hidden;
+  gap: 0 var(--s12);
+  min-width: 0;
+}
+
+.card .ask-say {
+  font-size: var(--fs);
+}
+
+.ask-question {
+  flex: none;
+  color: var(--ink-strong);
+}
+
+.ask-hint {
+  flex: none;
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+/* What became of the question stays in sight; the question gives way instead. */
+.ask-say:has(.ask-hint.is-sent) {
+  align-content: flex-end;
+  row-gap: var(--s6);
+}
+
+.ask-hint.is-sent {
+  color: var(--accent);
+}
+
+.ask-answers {
+  display: flex;
+  gap: var(--s8);
+  padding-bottom: var(--s2);
+}
+
+.ask-answer {
+  flex: none;
+  width: round(down, calc((100% - (var(--answers) - 1) * var(--s8)) / (var(--answers) - 0.3) * var(--share, 1)), var(--dp));
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: var(--s8);
+  padding: 0 var(--s8);
+  font-family: var(--font-body);
+  text-align: left;
+}
+
+/* "Let them decide" has the fewest words. */
+.ask-answer:last-child {
+  --share: 0.7;
+}
+
+/* Four answers on a narrow card take the picture's place, so their words stay whole. */
+.ask-card.is-many.is-narrow .card-view {
+  display: none;
+}
+
+/* The number over its picture, in the middle on whole device pixels. */
+.ask-mark {
+  --mark-h: calc(1lh + var(--s4) + var(--unit) * 10);
+  position: relative;
+  top: round(down, calc((100% - var(--mark-h)) / 2), var(--dp));
+  height: var(--mark-h);
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: var(--s4);
+}
+
+.ask-key {
+  width: calc(var(--unit) * 10);
+  color: var(--accent);
+  text-align: center;
+}
+
+.ask-words {
+  align-self: center;
+  min-width: 0;
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+}
+
+:is(.ask-label, .ask-effect, .ask-alone) {
+  display: block;
+}
+
+/* No word alone on a line. */
+.ask-effect {
+  text-wrap: balance;
+}
+
+.ask-label {
+  color: var(--ink-strong);
+  font-size: var(--fs);
+}
+
+.ask-answer:disabled :is(.ask-key, .ask-label, .ask-words) {
+  color: inherit;
+}
+
+.ask-card .ask-answer:focus-visible {
+  outline: var(--line-frame) solid var(--ink-strong);
+  outline-offset: calc(-2 * var(--line-frame));
+}
+
+/* The life line of the people watched (LB-124 watch, LB-135): a card over the one of what is selected; two small keys in the head switch between them. */
+#ui.is-life > .card:not(.life-card, .ask-card),
+#ui:not(.is-life) > .life-card,
+#ui.is-lone > .card-more {
+  display: none;
+}
+
+.life-card {
+  --frame-top: var(--civ-hue);
+  transition: opacity 0.9s ease;
+}
+
+.life-card.is-leaving {
+  opacity: 0;
+}
+
+.life-card.is-ended {
+  --frame-top: #6b7180;
+}
+
+.life-card .card-body {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.life-who {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s10);
+}
+
+.life-emblem,
+.life-heir {
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  cursor: pointer;
+}
+
+.life-from {
+  flex: none;
+  opacity: 0.7;
+}
+
+.life-tally {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  color: var(--ink-strong);
+}
+
+.life-pic {
+  display: flex;
+}
+
+.life-tick {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--fs-sm);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.life-tick.is-up {
+  color: #8fe39a;
+  opacity: 1;
+}
+
+.life-tick.is-down {
+  color: #ff9f8f;
+  opacity: 1;
+}
+
+.life-heirs {
+  flex: none;
+  display: flex;
+  gap: var(--s4);
+}
+
+.life-who > .civ-badge {
+  flex: none;
+  gap: var(--s4);
+  padding: 0 var(--s8) 0 var(--s2);
+}
+
+/* The keys at the end of a card's head. */
+.card-ends,
+.life-keys,
+.life-pair {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+
+.card-ends,
+.life-keys {
+  gap: var(--s8);
+}
+
+.life-pair > .btn + .btn {
+  margin-left: calc(-1 * var(--line-frame));
+}
+
+.watch-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s6);
+  padding: 0 var(--s8) 0 var(--s6);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+/* On the card of what is selected the eye alone. */
+.card:not(.is-civ) .watch-stop-text {
+  display: none;
+}
+
+.life-pane {
+  --life-h: calc(var(--unit) * 35);
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--unit);
+}
+
+.watch-track {
+  position: relative;
+  isolation: isolate;
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--life-h);
+}
+
+.life-pane.has-world {
+  --life-h: calc(var(--unit) * 47);
+}
+
+/* In the middle of the room under the head, on whole device pixels. */
+.life-pane > * {
+  position: relative;
+  top: max(0px, round(down, calc((100% - var(--life-h)) / 2), var(--dp)));
+}
+
+.watch-segs {
+  position: absolute;
+  inset: calc(var(--unit) * 13) 0 auto 0;
+  height: calc(var(--unit) * 22);
+}
+
+/* Each block stands at its own share of the track, on whole units, with a unit's gap after it: the marks, the now line and the area line use the same shares, so what happened in a stage stands over its block. */
+.watch-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: round(calc(var(--from, 0) * 100%), var(--unit));
+  width: calc(round(calc(var(--to, 1) * 100%), var(--unit)) - round(calc(var(--from, 0) * 100%), var(--unit)) - var(--unit));
+  box-sizing: border-box;
+  background: rgba(20, 26, 46, 0.7);
+  border: var(--line-rule) solid #2a3350;
+}
+
+.watch-seg:last-child {
+  right: 0;
+  width: auto;
+}
+
+.watch-seg.is-off {
+  opacity: 0.5;
+}
+
+.watch-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: color-mix(in srgb, var(--civ-hue) 38%, transparent);
+  transition: width 0.25s linear;
+}
+
+.watch-seg.is-now {
+  border-color: var(--civ-hue);
+}
+
+.watch-seg-icon {
+  position: absolute;
+  left: var(--unit);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.watch-area {
+  position: absolute;
+  inset: calc(var(--unit) * 19) auto auto 0;
+  pointer-events: none;
+}
+
+.watch-area:focus-visible {
+  outline: var(--line-frame) solid var(--accent);
+}
+
+.watch-area-fill {
+  fill: rgba(230, 243, 247, 0.22);
+  pointer-events: auto;
+}
+
+.watch-area-line {
+  fill: var(--ink-strong);
+  fill-opacity: 0.8;
+}
+
+.watch-now {
+  position: absolute;
+  top: calc(var(--unit) * 12);
+  height: calc(var(--unit) * 24);
+  width: var(--unit);
+  left: round(down, clamp(0px, calc(var(--at, 0) * 100% - var(--unit) / 2), calc(100% - var(--unit))), var(--dp));
+  background: #ffffff;
+  box-shadow: 0 0 calc(var(--unit) * 2) var(--civ-hue);
+  pointer-events: none;
+}
+
+/* A pictogram is one sprite at the unit in a rule-line box; a rare one wears the frame line in the civ's hue instead of growing. */
+.watch-mark {
+  --bw: var(--line-rule);
+  --cut: var(--line-rule);
+  position: absolute;
+  top: 0;
+  display: block;
+  left: round(down, clamp(0px, calc(var(--at, 0) * 100% - (var(--unit) * 10 + var(--bw) * 2) / 2), calc(100% - var(--unit) * 10 - var(--bw) * 2)), var(--dp));
+  padding: 0;
+  background: rgba(5, 6, 11, 0.85);
+  border: var(--line-rule) solid #2a3350;
+  cursor: pointer;
+}
+
+.watch-mark .civ-icon {
+  display: block;
+}
+
+.watch-mark.is-rare {
+  --bw: var(--line-frame);
+  top: calc(var(--line-rule) - var(--line-frame));
+  border: var(--line-frame) solid var(--civ-hue);
+  z-index: 1;
+}
+
+.watch-mark.is-past {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.watch-mark.is-open,
+.watch-mark.is-ask {
+  border-color: var(--attn);
+}
+
+.watch-mark:hover,
+.watch-mark:focus-visible {
+  border-color: var(--ink-strong);
+  outline: none;
+  z-index: 2;
+}
+
+.watch-mark.is-new {
+  animation: watch-in 0.45s ease-out, watch-glow 1.4s ease-out;
+}
+
+.watch-mark.is-bump {
+  animation: watch-glow 0.8s ease-out;
+}
+
+.watch-count {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--unit) * -1);
+  min-width: calc(var(--unit) * 5);
+  padding: 0 var(--unit);
+  font-size: var(--fs-xs);
+  --lh: 1;
+  color: var(--ink-strong);
+  background: #141a2e;
+  border: var(--line-rule) solid var(--civ-hue);
+}
+
+@keyframes watch-in {
+  from {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+}
+
+@keyframes watch-glow {
+  from {
+    box-shadow: inset 0 0 0 var(--unit) #ffffff, inset 0 0 calc(var(--unit) * 5) calc(var(--unit) * 2) var(--civ-hue);
+  }
+}
+
+/* The home world's lane (LB-124 W4b): one row of pictures under the stage blocks, shown only while the civ lives on the world the page watches. */
+.watch-world {
+  position: absolute;
+  inset: calc(var(--unit) * 37) 0 0 0;
+}
+.watch-world[hidden] {
+  display: none;
+}
+.watch-world-icon {
+  position: absolute;
+  top: 0;
+  left: round(down, clamp(0px, calc(var(--at, 0) * 100% - var(--unit) * 5), calc(100% - var(--unit) * 10)), var(--dp));
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.watch-world-icon .civ-icon {
+  display: block;
+}
+.watch-world-icon[data-rank='1'],
+.watch-world-icon[data-rank='2'] {
+  opacity: 0.75;
+}
+.watch-world-icon:hover,
+.watch-world-icon:focus-visible {
+  outline: var(--line-rule) solid var(--ink-strong);
+}
+
+.watch-world-war {
+  position: absolute;
+  top: 0;
+  left: round(down, clamp(0px, calc(var(--at, 0) * 100% + var(--unit) * 6), calc(100% - var(--unit) * 10)), var(--dp));
+  display: block;
+  box-sizing: border-box;
+  width: calc(var(--unit) * 10);
+  height: calc(var(--unit) * 10);
+  padding: var(--unit);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.watch-world-war[hidden] {
+  display: none;
+}
+
+.watch-world-war-pair {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, var(--war-a) 0 50%, var(--war-b) 50% 100%);
+  box-shadow: 0 0 0 var(--unit) #0a0c14;
+  animation: watch-war-beat 1.2s steps(2, jump-none) infinite;
+}
+
+.watch-world-war:hover,
+.watch-world-war:focus-visible {
+  outline: var(--line-rule) solid var(--ink-strong);
+}
+
+@keyframes watch-war-beat {
+  from {
+    box-shadow: 0 0 0 var(--unit) #0a0c14;
+  }
+  to {
+    box-shadow: 0 0 0 var(--unit) #f03428;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .watch-world-war-pair {
+    animation: none;
+  }
+}
+.watch-seg.is-look {
+  cursor: pointer;
+}
+.watch-seg.is-look:hover {
+  border-color: var(--ink-strong);
+}
+
+/* The peoples before the watched one (LB-132 slice B): a dim block left of the track. One grey shield per earlier people at the stage blocks' height, then the strata mark (new ground over an old buried layer) where the next people begins. */
+.watch-earlier {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--unit);
+  height: var(--life-h);
+  padding-top: calc(var(--unit) * 18);
+  box-sizing: border-box;
+}
+.watch-earlier[hidden] {
+  display: none;
+}
+.watch-earlier > .watch-earlier-chip {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--unit);
+  box-sizing: border-box;
+  height: calc(var(--unit) * 12);
+  padding: calc(var(--unit) - var(--line-rule)) calc(var(--unit) - var(--line-rule)) 0;
+  background: rgba(34, 38, 50, 0.6);
+  border-color: #30364a;
+}
+.watch-earlier-chip .civ-emblem {
+  display: block;
+  margin-top: var(--unit);
+}
+.watch-earlier-chip .civ-icon {
+  display: block;
+}
+.watch-earlier > .watch-earlier-chip:disabled {
+  cursor: default;
+}
+.watch-earlier-mark {
+  display: block;
+  margin-top: var(--unit);
+}
+.watch-earlier-mark:focus-visible {
+  outline: var(--line-rule) solid var(--accent);
+}
+
+.life-card.is-still :is(.watch-mark, .watch-fill),
+#ui.reduce-motion :is(.life-card, .watch-mark, .watch-fill, .life-tick) {
+  animation: none;
+  transition: none;
+}

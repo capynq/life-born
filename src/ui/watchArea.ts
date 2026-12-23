@@ -3,9 +3,9 @@ import { attachElementTip, type TipLayer } from './tooltip'
 import { DASH_ART } from './watchArea.constants'
 import { areaTip } from './watchAreaText'
 
-/* The watch strip's area line (LB-124 watch): the watched civ's star count inside the stage it is in, at the HUD's unit (LB-127). Its art is as many pixels wide as the track holds whole units (read on a resize only) and WATCH_AREA_H tall; the line and the fill under it are runs of whole art pixels, so it is as crisp as every other picture. Only the filled shape takes the pointer, so the stage icons under it keep their tips. */
+/* The life line's area (LB-124 watch): the watched civ's star count inside the stage it is in, at the HUD's unit (LB-127). Its art is as many pixels wide as the track holds whole units (read on a resize only) and WATCH_AREA_H tall; the line and the fill under it are runs of whole art pixels, so it is as crisp as every other picture. Only the filled shape takes the pointer, so the stage icons under it keep their tips. */
 
-export const WATCH_AREA_H = 11
+export const WATCH_AREA_H = 16
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
 export interface AreaView {

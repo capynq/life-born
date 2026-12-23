@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { finaleEnd } from '../src/app/finaleTiming'
 import { FIRST_LIGHT_SIM_S, FirstLightSkip, SKIP_RATE, firstLightEta } from '../src/app/firstLightSkip'
-import { GLOW_FLOOR, GLOW_GRAIN, glowFalloff, glowGrain } from '../src/render/bangGlow'
 import { COOL_S } from '../src/render/opening'
 import { FATE_CHOICES } from '../src/ui/fate'
 import { FATE_HEADING, FATE_NOTE, fatePromise } from '../src/ui/fatePromise'
@@ -144,35 +143,12 @@ describe('dark-ages skip', () => {
 })
 
 describe('bang look', () => {
-  test('the glow is brightest at the Singularity and floors at the far corners', () => {
-    const origin = { x: 30, y: 20 }
-    const centre = glowFalloff(29, 19, 60, 40, origin)
-    const corner = glowFalloff(0, 0, 60, 40, origin)
-    expect(centre).toBeGreaterThan(corner)
-    expect(corner).toBeGreaterThanOrEqual(GLOW_FLOOR)
-    expect(corner).toBeLessThan(0.7)
-  })
-
-  test('an off-screen Singularity still leaves the view lit at the floor, never black', () => {
-    expect(glowFalloff(0, 0, 60, 40, { x: -900, y: -900 })).toBe(GLOW_FLOOR)
-    expect(glowFalloff(59, 39, 60, 40, { x: 4000, y: 40 })).toBe(GLOW_FLOOR)
-  })
-
-  test('the grain is static per cell and stays within its band', () => {
-    for (let x = 0; x < 20; x++) {
-      for (let y = 0; y < 20; y++) {
-        expect(glowGrain(x, y)).toBe(glowGrain(x, y))
-        expect(Math.abs(glowGrain(x, y) - 1)).toBeLessThanOrEqual(GLOW_GRAIN + 1e-9)
-      }
-    }
-  })
-
   test('the Big Bang beats carry the contrast flag, and no other beat does', () => {
     expect(BIG_BANG.bang).toBe(true)
     expect(FIRST_STAR.bang).toBeUndefined()
   })
 
-  test('the glow cools faster than before (cool_s 12 to 9)', () => {
+  test('the dark ages line comes 9 s after the bang', () => {
     expect(COOL_S).toBe(9)
   })
 })

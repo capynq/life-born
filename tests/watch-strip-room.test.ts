@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { STYLE_CSS } from './helpers/styleSheet'
 import type { StarSample } from '../src/app/civTimeline'
 import { areaOf, type AreaAxis } from '../src/app/watchStripArea'
 import { markLimit, spreadMarks, thinEntries } from '../src/app/watchStripRoom'
@@ -9,14 +9,14 @@ import { LATE_FLIP } from '../src/ui/calendar.constants'
 import { areaColumns } from '../src/ui/watchArea'
 import { areaTip } from '../src/ui/watchAreaText'
 
-const css = readFileSync('src/ui/style.css', 'utf8')
+const css = STYLE_CSS
 const track = { width: 400, scale: 1 }
 
-describe('the pictograms keep inside the watch strip', () => {
+describe('the pictograms keep inside the life line', () => {
   test('a crowded stage keeps its newest entry and its rare beats, in order', () => {
     const entries = Array.from({ length: 18 }, (_, k) => ({ k, rare: k % 6 === 0 }))
     const limit = markLimit(track, 0.5)
-    expect(limit).toBe(12)
+    expect(limit).toBe(7)
     const kept = thinEntries(entries, limit, (e) => e.rare)
     expect(kept.length).toBe(limit)
     expect(kept.filter((e) => e.rare).map((e) => e.k)).toEqual([0, 6, 12])
@@ -27,8 +27,24 @@ describe('the pictograms keep inside the watch strip', () => {
   })
 
   test('a larger UI scale and a narrower track hold fewer', () => {
-    expect(markLimit({ width: 400, scale: 1.5 }, 0.5)).toBe(8)
+    expect(markLimit({ width: 400, scale: 1.5 }, 0.5)).toBe(5)
     expect(markLimit({ width: 60, scale: 1.5 }, 0.5)).toBe(MARK_ROOM.least)
+  })
+
+  test('as many as the limit lets through never touch, at every scale and width', () => {
+    for (const scale of [1, 1.25, 1.5]) {
+      for (const width of [420, 700, 940]) {
+        const size = { width, scale }
+        const count = markLimit(size, 1)
+        for (const left of [0, 0.5, 1]) {
+          const marks = Array.from({ length: count }, (_, key) => ({ key, left }))
+          spreadMarks(marks, size)
+          for (let k = 1; k < count; k++) {
+            expect((marks[k].left - marks[k - 1].left) * width).toBeGreaterThanOrEqual(24 * scale)
+          }
+        }
+      }
+    }
   })
 
   test('marks that all fall at the end stand apart, each whole inside the track', () => {
@@ -89,9 +105,9 @@ describe('the star count line of the stage they are in', () => {
 })
 
 describe('words that were cut', () => {
-  test('the id on a card never takes room from the name: it wraps whole to a line that is not shown', () => {
-    expect(css).toMatch(/\.card \.title:has\(> \.name-host\):not\(:has\(\.name-edit:not\(\[hidden\]\)\)\) \{\s*flex-wrap: wrap;\s*height: 1lh;\s*overflow: hidden;/)
-    expect(css).toMatch(/\.card \.title \.name-tag \{\s*flex: none;/)
+  test('the id on a card gives way before the name, and what is cut has its words in a tip', () => {
+    expect(css).toMatch(/\.card \.title \.name-tag \{\s*flex: 0 1000 auto;/)
+    expect(css).toMatch(/\.card \.name-text \{[^}]*text-overflow: ellipsis;/)
   })
 
   test('the late story words turn to the left of their line past the middle of the axis', () => {

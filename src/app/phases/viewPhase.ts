@@ -16,6 +16,7 @@ import { VisualClock } from '../visualClock'
 import { GalaxyReader } from '../galaxyReader'
 import type { ImpactSlow } from '../impactSlow'
 import type { TickContext } from '../tickContext'
+import type { ViewRoom } from '../viewRoom'
 import { stepStarTime } from '../../render/starTime'
 
 export interface ViewPhaseDeps {
@@ -30,6 +31,7 @@ export interface ViewPhaseDeps {
   galaxyLabels: GalaxyLabels
   flags: Pick<PageFlags, 'selectGas'>
   impacts: { slow: Pick<ImpactSlow, 'takeCut'> }
+  room: Pick<ViewRoom, 'step'>
   params: { seed: number }
 }
 
@@ -45,11 +47,12 @@ export class ViewPhase {
   build(c: TickContext): void {
     const { intake, camera, cam, closeUp, selection, galaxyWatch, flags } = this.d
     const { at, frame } = c
+    this.d.room.step(at)
     let view: BodyView = EMPTY_VIEW
     let systemTime = 0
     let renderAlpha = 1
     if (frame) {
-      if (frame.period > 0 && !cam.glide.active && !closeUp.glide.active && !cam.riding && closeUp.held === null && !selection.following && (galaxyWatch.sel === null || !galaxyWatch.sel.following)) {
+      if (frame.period > 0 && !cam.glide.active && !closeUp.glide.active && !cam.riding && !selection.following && (galaxyWatch.sel === null || !galaxyWatch.sel.following)) {
         camera.wrapToBox(frame.originX, frame.originY, frame.period)
       }
       camera.setPeriod(frame.period)
@@ -61,6 +64,8 @@ export class ViewPhase {
       }
       systemTime = this.visual.step(frame, rendered.epochTime, at, reducedMotion())
       renderAlpha = rendered.alpha
+      const chosen = selection.id ?? -1
+      intake.pairs.step(rendered.view, camera, { seed: this.d.params.seed, t: systemTime, wall: c.elapsedMs / 1000, still: reducedMotion(), chosen })
       intake.noteDrawn(view, frame, at, systemTime, flags.selectGas)
       cam.carry(view, systemTime, frame.period)
     }
@@ -82,7 +87,7 @@ export class ViewPhase {
     }
     scene.borders.update(view, galaxiesImaged, galaxies.linkWorld, at, galaxyWatch.sel?.uid ?? galaxyLabels.hovered, frame ? frame.period : 0)
     const galaxyFollowing = galaxyWatch.sel !== null && galaxyWatch.sel.following
-    cam.releaseFollow(selection.following, galaxyFollowing, closeUp.glide.active || closeUp.held !== null)
+    cam.releaseFollow(selection.following, galaxyFollowing, closeUp.glide.active)
     c.galaxiesImaged = galaxiesImaged
   }
 }

@@ -1,6 +1,6 @@
 import { MARK_ROOM } from './watchStripRoom.constants'
 
-/* How many pictograms the watch strip has room for and where they stand (LB-134): the track is narrow at a large UI scale, so the count follows its measured width. */
+/* How many pictograms the life line has room for and where they stand (LB-134): the track is narrow at a large UI scale, so the count follows its measured width. */
 export interface TrackSize {
   width: number
   scale: number
@@ -8,7 +8,7 @@ export interface TrackSize {
 
 /* How many pictograms a stage block `share` of the track wide holds. */
 export function markLimit(track: TrackSize, share: number): number {
-  return Math.max(MARK_ROOM.least, Math.floor((track.width * share) / (MARK_ROOM.step * track.scale)))
+  return Math.max(MARK_ROOM.least, Math.floor((track.width * share) / (MARK_ROOM.gap * track.scale)))
 }
 
 /* At most `limit` of the entries, still in order: the oldest patterns give way first, then the oldest rare beats; the newest entry always stays. */

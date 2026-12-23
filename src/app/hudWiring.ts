@@ -18,6 +18,7 @@ export function crumbSourceOf(port: CrumbPort): CrumbSource {
   return {
     galaxy: port.galaxyOfStarName(starId),
     star: port.bodyTitle(starId),
+    sun: port.sunTitle?.(starId) ?? null,
     planet: planet === null ? null : port.planetName(),
     moon,
     city: port.city?.() ?? null,

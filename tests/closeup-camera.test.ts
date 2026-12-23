@@ -7,13 +7,11 @@ import {
   closeFillPx,
   deepEndPx,
   doubleClickStep,
-  dropsLock,
   endShare,
   familyZoom,
   lockedMaxZoom,
   lostBodyExit,
   glideDurationMs,
-  wheelSubject,
 } from '../src/render/closeup'
 import { handoffMs, selectionMove, stripMove } from '../src/render/selectionMove'
 import { FLIGHT_MAX_MS, FLIGHT_MIN_MS, flightMs, zoomPathLength } from '../src/render/camera'
@@ -61,30 +59,6 @@ describe('close lock zoom gate', () => {
     expect(selection.followsBody).toBe(true)
   })
 
-  test('wheel-in at the cap grows the pointed body, else the selected one, and nothing without either', () => {
-    expect(wheelSubject({ factor: 1.25, zoom: Z0, deep: false, selected: 'sel', pointed: 'ptr' })).toBe('ptr')
-    expect(wheelSubject({ factor: 1.25, zoom: Z0, deep: false, selected: 'sel', pointed: null })).toBe('sel')
-    expect(wheelSubject({ factor: 1.25, zoom: Z0, deep: false, selected: null, pointed: 'ptr' })).toBe('ptr')
-    expect(wheelSubject({ factor: 1.25, zoom: Z0, deep: false, selected: null, pointed: null })).toBeNull()
-    expect(wheelSubject({ factor: 1.25, zoom: Z0, deep: true, selected: 'sel', pointed: 'ptr' })).toBeNull()
-    expect(wheelSubject({ factor: 1.25, zoom: Z0 * 0.5, deep: false, selected: 'sel', pointed: 'ptr' })).toBeNull()
-    expect(wheelSubject({ factor: 0.8, zoom: Z0, deep: false, selected: 'sel', pointed: 'ptr' })).toBeNull()
-  })
-
-  test('wheel-out below Z0 drops the lock and keeps the follow', () => {
-    const selection = new Selection()
-    selection.select(7)
-    lockFollowBody(selection)
-    expect(dropsLock(Z0 * 3, Z0 * 0.9, selection.followsBody)).toBe(true)
-    selection.setFollowBody(false)
-    expect(selection.following).toBe(true)
-    expect(selection.followsBody).toBe(false)
-  })
-
-  test('a system-stop wheel-out below Z0 with a body follow is not a lock drop', () => {
-    expect(dropsLock(Z0 * 0.5, Z0 * 0.4, true)).toBe(false)
-    expect(dropsLock(Z0 * 3, Z0 * 3.1, true)).toBe(false)
-  })
 })
 
 describe('close-up glide', () => {

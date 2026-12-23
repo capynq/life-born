@@ -1,6 +1,7 @@
 import { element } from './dom'
+import { iconSvg } from './icons'
 
-export type CrumbLevel = 'universe' | 'galaxy' | 'star' | 'planet' | 'moon' | 'city'
+export type CrumbLevel = 'universe' | 'galaxy' | 'star' | 'sun' | 'planet' | 'moon' | 'city'
 
 export interface Crumb {
   level: CrumbLevel
@@ -10,6 +11,8 @@ export interface Crumb {
 export interface CrumbSource {
   galaxy: string | null
   star: string | null
+  /* One star of a pair, whose pair `star` then is (LB-137). */
+  sun?: string | null
   planet: string | null
   moon: string | null
   /* The city the surface level shows (LB-133 step 5). */
@@ -42,6 +45,9 @@ export function breadcrumbParts(source: CrumbSource): Crumb[] {
   if (source.star !== null) {
     parts.push({ level: 'star', label: source.star })
   }
+  if (source.sun !== undefined && source.sun !== null) {
+    parts.push({ level: 'sun', label: source.sun })
+  }
   if (source.planet !== null) {
     parts.push({ level: 'planet', label: source.planet })
   }
@@ -69,7 +75,9 @@ export class Breadcrumb {
     this.root = element('nav', 'breadcrumb')
     this.root.setAttribute('aria-label', 'Where you are')
     this.root.hidden = true
-    parent.append(this.root)
+    const row = element('div', 'crumb-row')
+    row.append(this.root)
+    parent.append(row)
   }
 
   update(parts: readonly Crumb[]): void {
@@ -85,7 +93,10 @@ export class Breadcrumb {
     }
     parts.forEach((part, index) => {
       if (index > 0) {
-        this.root.append(element('span', 'crumb-sep', '›'))
+        const next = element('span', 'crumb-sep')
+        next.setAttribute('aria-hidden', 'true')
+        next.innerHTML = iconSvg('next')
+        this.root.append(next)
       }
       if (index === parts.length - 1) {
         const current = element('span', 'crumb is-current', part.label)

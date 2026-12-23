@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { formatSignificant } from '../src/ui/describeFormat'
 import { STELLAR } from '../src/config'
 import { lifetimeOf } from '../src/features/stellarEvolution'
 import { formatOrbit, formatYears, formatYearsShort, keplerYears, yearsOf } from '../src/ui/timeScale'
@@ -53,6 +54,16 @@ describe('formatYears', () => {
     expect(formatYears(9.96e9)).toBe('10 billion years')
     expect(formatYears(999.6e6)).toBe('1 billion years')
   })
+
+  test('trillions from a thousand billion on', () => {
+    expect(formatYears(994e9)).toBe('990 billion years')
+    expect(formatYears(999.6e9)).toBe('1 trillion years')
+    expect(formatYears(995e9)).toBe('1 trillion years')
+    expect(formatYears(1.13e12)).toBe('1.1 trillion years')
+    expect(formatYears(13000e9)).toBe('13 trillion years')
+    expect(formatYears(13000e12)).toBe('13,000 trillion years')
+    expect(formatYearsShort(13000e9)).toBe('13 Tyr')
+  })
 })
 
 describe('formatYearsShort', () => {
@@ -76,6 +87,14 @@ describe('formatOrbit', () => {
     expect(formatOrbit(1)).toBe('1 Earth year')
     expect(formatOrbit(3.4)).toBe('3.4 Earth years')
     expect(formatOrbit(12.34)).toBe('12 Earth years')
+    expect(formatOrbit(2000)).toBe('2,000 Earth years')
+    expect(formatOrbit(37200)).toBe('37,000 Earth years')
+  })
+})
+
+describe('formatSignificant', () => {
+  test('groups its thousands as formatCount does', () => {
+    expect([formatSignificant(917), formatSignificant(1083.4)]).toEqual(['917', '1,083'])
   })
 })
 

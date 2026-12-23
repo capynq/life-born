@@ -13,7 +13,7 @@ export interface SettingsDeps {
   stats: { get(): boolean; set(on: boolean): void }
   quiet: { get(): boolean; set(on: boolean): void }
   saves: Pick<SavePersistence, 'autosaveOn' | 'setAutosave' | 'status' | 'forget' | 'exportNow' | 'store'>
-  motion: { bang(reduced: boolean): void; flights(reduced: boolean): void }
+  motion: { flights(reduced: boolean): void }
   applied(settings: Settings): void
 }
 
@@ -27,7 +27,6 @@ export class SettingsUi {
     this.cloudsOn = loadSettings(deps.storage).clouds
     onMotionChange((reduced) => {
       deps.ui.classList.toggle('reduce-motion', reduced)
-      deps.motion.bang(reduced)
       deps.motion.flights(reduced)
       setTwinkleStill(reduced)
     })

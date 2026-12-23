@@ -3,7 +3,9 @@ import type { FrameData } from '../worker/protocol'
 import { reloadWith } from '../save/persist'
 import { isSlow } from './visualClock'
 import { randomSeed } from '../save/startup'
-import { BangFx } from '../render/bangFx'
+import type { BangFx } from '../render/bangFx'
+import type { SpeedControl } from '../ui/speed'
+import { BangStage, rollKeyFrom } from './bangStage'
 import { firstLightPose, type FirstLightMark } from '../render/opening'
 import { takeCensus } from '../ui/census'
 import { FateDirector, FateEndLatch, fateEndView, fateSearch, fateStatLines, restartSearch, type FateBeat, type PageEnd } from '../ui/fate'
@@ -13,7 +15,7 @@ import { FatePicker, showFateEnd } from '../ui/fatePanels'
 import { FirstLightSkipView } from '../ui/firstLightSkipView'
 import { FirstLightSkip } from './firstLightSkip'
 import { MessagePacer } from '../ui/messagePacer'
-import { withSeed } from '../ui/params'
+import { parseParams, withSeed } from '../ui/params'
 import type { FirstKind } from '../ui/milestones'
 import { countPlanets } from '../systems'
 import { FinaleController } from './finaleController'
@@ -28,7 +30,7 @@ export interface OpeningDeps {
   skipParent: HTMLElement
   fate: Fate
   seed: number
-  reducedMotion: boolean
+  speed: Pick<SpeedControl, 'effective' | 'pickCount'>
   port: OpeningPort
   clock: HTMLElement
 }
@@ -36,7 +38,7 @@ export interface OpeningDeps {
 type FateKind = Parameters<FateDirector['onEvent']>[0]
 
 export class Opening {
-  readonly bang: BangFx
+  readonly stage: BangStage
   readonly director: FateDirector
   readonly end: FateEndLatch
   readonly picker: FatePicker
@@ -58,7 +60,11 @@ export class Opening {
     this.pacer = new MessagePacer((messages) => {
       deps.port.toast(messages)
     })
-    this.bang = new BangFx(deps.reducedMotion)
+    this.stage = new BangStage(rollKeyFrom(location.search), deps.speed, parseParams(location.search, () => 0).autobang)
+  }
+
+  get bang(): BangFx {
+    return this.stage.fx
   }
 
   get busy(): boolean {

@@ -1,7 +1,6 @@
 import { Flag, Kind } from '../sim/bodies'
-import { starLifetimeYears } from '../systems/star'
 import { AU_PER_X } from '../systems/constants'
-import { livingIsB, type PairDisplay } from '../systems/pairDisplay'
+import type { PairDisplay } from '../systems/pairDisplay'
 import type { PairStageLabel } from '../systems/binary'
 import { starClassOf } from './starClass'
 import { formatYears, yearsOf } from './timeScale'
@@ -47,15 +46,19 @@ export function pairMassText(pair: PairDisplay): string {
   return `${sunsText(a + b)} Sun · A + B`
 }
 
+/* Which of the two its planets go round. */
+export function pairPlanetsLine(pair: PairDisplay): string {
+  return pair.regime === 'close' ? 'Planets orbit both' : 'Planets orbit A'
+}
+
 export function pairCardLine(pair: PairDisplay): string {
   const note = PAIR_STAGE_NOTE[pair.stage]
-  const orbit = pair.regime === 'close' ? 'Planets orbit both' : 'Planets orbit A'
   const { a, b } = pairSuns(pair)
   const parts = [`Binary · A ${sunsText(a)} Sun + B ${sunsText(b)} Sun`]
   if (note !== undefined) {
     parts.push(note)
   }
-  parts.push(`${formatMagnitude(pair.a0 * AU_PER_X)}× Earth's orbit`, orbit)
+  parts.push(`${formatMagnitude(pair.a0 * AU_PER_X)}× Earth's orbit`, pairPlanetsLine(pair))
   return parts.join(' · ')
 }
 
@@ -68,19 +71,6 @@ export function pairStageText(pair: PairDisplay, giant: boolean): string | undef
     return `Stage A white dwarf, B ${giant ? 'red giant' : 'main sequence'}`
   }
   return undefined
-}
-
-/* Once A has died, the time-left and TURNS rows come from B's fuel and spin; they say so, since the pair's name and mass rows are for both. Metals are the one cloud's, shared by both stars, so that row is left as it is. */
-export function tagLivingStar(lines: Pick<CardLines, 'life' | 'spin'>, pair: PairDisplay): void {
-  if (!livingIsB(pair)) {
-    return
-  }
-  if (lines.life !== undefined) {
-    lines.life = `${lines.life} · star B`
-  }
-  if (lines.spin !== undefined) {
-    lines.spin = `${lines.spin} · star B`
-  }
 }
 
 const SOLAR_MASS_KINDS: ReadonlySet<number> = new Set<number>([Kind.Star, Kind.BlackHole, Kind.WhiteDwarf, Kind.NeutronStar, Kind.Dust])
@@ -110,15 +100,12 @@ export interface CardSource {
   central?: boolean
 }
 
-/* A remnant's own age counts from its birth as a remnant; the body is older by the years its star lived. */
-function remnantAge(kind: number, flags: number, age: number, progenitor: number): { age: string; stage?: string } {
+/* The page knows when a remnant formed, not how long its star had lived by then, so one that had a star behind it is given no age: only how long it has been what it is. */
+function remnantAge(kind: number, flags: number, age: number, progenitor: number): { age?: string; stage?: string } {
   if (!PROGENITOR_KINDS.has(kind) || !(progenitor > 0)) {
     return { age: `Age ${formatYears(yearsOf(age))}` }
   }
-  return {
-    age: `Age ${formatYears(yearsOf(age) + starLifetimeYears(progenitor))}`,
-    stage: `Stage ${lowerFirst(kindName(kind, flags))} for ${formatYears(yearsOf(age))}`,
-  }
+  return { stage: `Stage ${lowerFirst(kindName(kind, flags))} for ${formatYears(yearsOf(age))}` }
 }
 
 export function cardLines(kind: number, mass: number, flags = 0, age = 0, life = 0, naming?: CardNaming, source: CardSource = {}): CardLines {
@@ -127,7 +114,9 @@ export function cardLines(kind: number, mass: number, flags = 0, age = 0, life =
   const lines: CardLines = {
     title: naming === undefined ? kindName(kind, flags) : naming.name,
     mass: source.pair === undefined ? massLine(kind, mass, source.progenitor ?? 0, source.central === true) : `Mass ${pairMassText(source.pair)}`,
-    age: remnant.age,
+  }
+  if (remnant.age !== undefined) {
+    lines.age = remnant.age
   }
   const stage = stageOf(kind, flags)
   if (remnant.stage !== undefined) {

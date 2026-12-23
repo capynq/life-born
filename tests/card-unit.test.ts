@@ -3,7 +3,6 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { BAND_H, BAND_W, GLOBE_W, SHIFT_W, TEMP_H, TEMP_W } from '../src/ui/cardPictures'
 import { applyArtUnit, ART_UNIT, artUnitPx, PORTRAIT_ART, SMALL_ART, SPRITE_ART } from '../src/ui/artUnit'
 import { CELL_H, CELL_W, CIV_SPARK_H, CIV_SPARK_W } from '../src/ui/civTab'
-import { RAIL_SPARK_H, RAIL_SPARK_W } from '../src/ui/civRail'
 import { EMBLEM_LARGE, EMBLEM_SMALL } from '../src/ui/civIcons'
 import { GALAXY_SPARK_H, GALAXY_SPARK_W } from '../src/ui/infoCardHistory'
 import { SLOT_ART_SIZE } from '../src/ui/planetStrip'
@@ -13,7 +12,8 @@ import { areaColumns, WATCH_AREA_H } from '../src/ui/watchArea'
 
 /* The HUD's one pixel unit (LB-127): every picture in every window is its art size times one unit, the unit is whole device pixels at every UI scale and ratio, the picture sizes are few and named, and the windows share the line tokens, the one attention gold and the three type sizes. */
 
-const CSS = readFileSync(new URL('../src/ui/style.css', import.meta.url), 'utf8').replace(new RegExp('/\\*[\\s\\S]*?\\*/', 'g'), '')
+const SHEETS = ['style.css', ...readdirSync(new URL('../src/ui', import.meta.url)).filter((f) => f.endsWith('.css') && f !== 'style.css')]
+const CSS = SHEETS.map((f) => readFileSync(new URL(`../src/ui/${f}`, import.meta.url), 'utf8')).join('\n').replace(new RegExp('/\\*[\\s\\S]*?\\*/', 'g'), '')
 const read = (file: string): string => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8')
 const list = (dir: string): string[] => readdirSync(new URL(`../src/${dir}`, import.meta.url)).filter((f) => f.endsWith('.ts')).map((f) => `${dir}/${f}`)
 
@@ -21,7 +21,7 @@ const list = (dir: string): string[] => readdirSync(new URL(`../src/${dir}`, imp
 const MODULES = [...list('ui').filter((f) => !f.startsWith('ui/guide')), ...list('app'), ...list('app/phases')]
 
 /* Where code sets a size for a reason other than a picture's box: the unit's own helpers, the small pictures drawn once at their art size, the camera's view size, and the watch strip's fill bars (percentages). */
-const SIZE_SETTERS: Record<string, number> = { 'ui/artUnit.ts': 2, 'ui/pixelCanvas.ts': 2, 'app/viewFit.ts': 2, 'ui/watchStrip.ts': 2 }
+const SIZE_SETTERS: Record<string, number> = { 'ui/artUnit.ts': 2, 'ui/pixelCanvas.ts': 2, 'app/viewFit.ts': 2, 'ui/lifeTrack.ts': 2 }
 
 interface Rule {
   selector: string
@@ -41,7 +41,7 @@ function rules(): Rule[] {
 }
 
 /* A selector whose subject is a picture: its last compound names an .art element, a canvas, an svg or an img, a picture class by name, or a class named for one (emblem, icon, pic, spark, portrait, pip, glyph). The guide's screenshots are photographs of the HUD, not art. */
-const PICTURE_NAMES = ['strip-canvas', 'card-portrait', 'star-portrait', 'galaxy-portrait', 'card-orbit', 'card-temp', 'card-spark', 'card-civ-spark', 'card-pic', 'card-ladder-step', 'card-tab-icon', 'card-kind', 'card-hand-mark', 'hand-pic', 'hand-pip', 'card-civ-emblem', 'card-civ-pic', 'strip-pip', 'hand-emblem', 'civ-spark', 'civ-emblem', 'civ-icon', 'watch-area', 'saved-pip', 'story-kind']
+const PICTURE_NAMES = ['strip-canvas', 'card-portrait', 'star-portrait', 'galaxy-portrait', 'card-orbit', 'card-temp', 'card-spark', 'card-civ-spark', 'card-pic', 'card-ladder-step', 'card-tab-icon', 'card-hand-mark', 'hand-pic', 'hand-pip', 'card-civ-emblem', 'card-civ-pic', 'strip-pip', 'hand-emblem', 'civ-spark', 'civ-emblem', 'civ-icon', 'watch-area', 'saved-pip', 'story-kind']
 /* A pseudo-element (a marker drawn beside a picture) is its own box, not the picture. */
 const PICTURE_CLASS = /\.[\w-]*(emblem|icon|-pic|spark|portrait|pip|glyph)(?![\w-])/
 const NOT_ART = /guide-(img|shot)/
@@ -98,12 +98,12 @@ describe('the HUD unit', () => {
   })
 
   test('the picture sizes are few, named and whole', () => {
-    expect([PORTRAIT_ART, SMALL_ART, SPRITE_ART]).toEqual([72, 21, 9])
+    expect([PORTRAIT_ART, SMALL_ART, SPRITE_ART]).toEqual([72, 21, 10])
     expect(CARD_PORTRAIT_ART).toBe(PORTRAIT_ART)
     expect(CARD_STAR_ART).toBe(PORTRAIT_ART)
     expect(SLOT_ART_SIZE).toBe(SMALL_ART)
     expect(EMBLEM_LARGE).toEqual([EMBLEM_SMALL[0] * 2, EMBLEM_SMALL[1] * 2])
-    const sizes = [BAND_W, BAND_H, TEMP_W, TEMP_H, SHIFT_W, GLOBE_W, GALAXY_SPARK_W, GALAXY_SPARK_H, CIV_SPARK_W, CIV_SPARK_H, RAIL_SPARK_W, RAIL_SPARK_H, CELL_W, CELL_H, WATCH_AREA_H, ...EMBLEM_SMALL, ...EMBLEM_LARGE]
+    const sizes = [BAND_W, BAND_H, TEMP_W, TEMP_H, SHIFT_W, GLOBE_W, GALAXY_SPARK_W, GALAXY_SPARK_H, CIV_SPARK_W, CIV_SPARK_H, CELL_W, CELL_H, WATCH_AREA_H, ...EMBLEM_SMALL, ...EMBLEM_LARGE]
     for (const size of sizes) {
       expect(Number.isInteger(size)).toBe(true)
       expect(size).toBeGreaterThan(0)
@@ -159,7 +159,7 @@ describe('the HUD unit', () => {
 })
 
 describe('whole device pixels', () => {
-  const PICTURE_HOLDERS = ['.controls', '.watch-strip', '.watch-mark', '.watch-now', '.watch-seg']
+  const PICTURE_HOLDERS = ['.controls', '.life-card', '.watch-mark', '.watch-now', '.watch-seg']
 
   test('no length is a bare scale product: each is a --s token rounded to the device pixel grid', () => {
     const loose = CSS.replace(/--s\d+:[^;]*;/g, '').replace(/--(fs|unit)[\w-]*:[^;]*;/g, '')
@@ -223,8 +223,8 @@ describe('one HUD design', () => {
       }
     }
     expect(bad).toEqual([])
-    expect(CSS).toMatch(/--line-frame: 2px/)
-    expect(CSS).toMatch(/--line-rule: 1px/)
+    expect(CSS).toMatch(/--line-frame: max\(var\(--dp\), round\(down, 2\.01px, var\(--dp\)\)\)/)
+    expect(CSS).toMatch(/--line-rule: max\(var\(--dp\), round\(down, 1\.01px, var\(--dp\)\)\)/)
     expect(CSS).toMatch(/--attn: #ffd27a/)
   })
 
@@ -241,14 +241,14 @@ describe('one HUD design', () => {
   })
 })
 
-describe('the watch strip area line', () => {
+describe('the area of the life line', () => {
   test('is whole art pixels: one row per column inside the stage, none outside', () => {
     const rows = areaColumns({ xs: [0.25, 0.5, 0.75], ys: [0, 1, 0.5], low: 0, top: 9 }, 41)
     expect(rows.length).toBe(41)
     expect(rows.slice(0, 10).every((y) => y === -1)).toBe(true)
     expect(rows[10]).toBe(WATCH_AREA_H - 1)
-    expect(rows[20]).toBe(0)
-    expect(rows[30]).toBe(Math.round(0.5 * (WATCH_AREA_H - 1)))
+    expect(rows[21]).toBe(0)
+    expect(rows[30]).toBe(7)
     expect(rows.slice(31).every((y) => y === -1)).toBe(true)
     expect(rows.every((y) => Number.isInteger(y) && y < WATCH_AREA_H)).toBe(true)
   })

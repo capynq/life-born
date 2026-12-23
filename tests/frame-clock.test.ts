@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { FrameClock, KEY_COUNT, type FrameSource } from '../src/render/frameClock'
+import { FRAME_MS, FrameClock, KEY_COUNT, LAG_FRAMES, type FrameSource } from '../src/render/frameClock'
 import { RUNG_SCALE } from '../src/worker/pace'
 
 const STEP = 1 / 30
@@ -107,5 +107,100 @@ describe('frame clock with sparse steps', () => {
     const plain = walk(900, undefined, 6000)
     const cosmic = walk(900, 1, 6000)
     expect(cosmic.xs).toEqual(plain.xs)
+  })
+})
+
+interface Row {
+  id: number
+  x: number
+  stage?: number
+}
+
+function rows(time: number, list: Row[], rate: number, period?: number): FrameSource {
+  return {
+    time,
+    epochTime: time,
+    effectiveSpeed: rate,
+    count: list.length,
+    id: Uint32Array.from(list, (b) => b.id),
+    x: Float64Array.from(list, (b) => b.x),
+    y: Float64Array.from(list, () => 0),
+    pairStage: Uint8Array.from(list, (b) => b.stage ?? 0),
+    period,
+  }
+}
+
+/* One frame at each whole time from 0, sampled once with the playhead at `s`. */
+function at(s: number, frames: Row[][], period?: number): Map<number, number> {
+  const newest = frames.length - 1
+  const rate = (newest - s) / ((LAG_FRAMES * FRAME_MS) / 1000)
+  const clock = new FrameClock()
+  frames.forEach((list, t) => clock.push(rows(t, list, rate, period)))
+  const sample = clock.sample(0)!
+  expect(sample.time).toBeCloseTo(s, 9)
+  expect(sample.count).toBe(frames[newest].length)
+  return new Map(frames[newest].map((b, i) => [b.id, sample.x[i]]))
+}
+
+const moving = (id: number, t: number): Row => ({ id, x: id * 100 + t * 10 })
+
+describe('frame clock by body id', () => {
+  /* The sim swaps the last body into a dead one's row. */
+  const dying = (death: number) => [0, 1, 2, 3].map((t) => (t < death ? [1, 2, 3, 4] : [1, 4, 3]).map((id) => moving(id, t)))
+
+  /* Before the first key read, between the two, and after both. */
+  test('a grain dying at any point round the playhead leaves every other body on its path', () => {
+    for (const death of [1, 2, 3]) {
+      const got = at(1.5, dying(death))
+      expect(got.get(4)).toBeCloseTo(415, 9)
+      expect(got.get(1)).toBeCloseTo(115, 9)
+      expect(got.get(3)).toBeCloseTo(315, 9)
+      expect(got.has(2)).toBe(false)
+    }
+  })
+
+  test('a playhead older than every key still finds each body by its id', () => {
+    const clock = new FrameClock()
+    clock.push(rows(5, [1, 2, 3].map((id) => moving(id, 5)), 1000))
+    clock.push(rows(6, [1, 3].map((id) => moving(id, 6)), 1000))
+    const sample = clock.sample(0)!
+    expect(sample.time).toBeLessThan(5)
+    expect(Array.from(sample.x.subarray(0, sample.count))).toEqual([150, 350])
+  })
+
+  test('a newborn stands at its birth until the playhead gets there', () => {
+    for (const birth of [2, 3]) {
+      const got = at(1.5, [0, 1, 2, 3, 4].map((t) => (t < birth ? [1] : [1, 9]).map((id) => moving(id, t))))
+      expect(got.get(9)).toBe(900 + birth * 10)
+      expect(got.get(1)).toBeCloseTo(115, 9)
+    }
+  })
+
+  test('a pair that has ended stands at once where the sim set it down', () => {
+    for (const end of [2, 3]) {
+      const frames = [0, 1, 2, 3, 4].map((t) => [{ id: 1, x: 100 + t * 10 + (t < end ? 0 : 900), stage: t < end ? 1 : 0 }, moving(2, t)])
+      for (const s of [0.5, 1.5, end - 0.25]) {
+        expect(at(s, frames).get(1)).toBe(100 + end * 10 + 900)
+      }
+      expect(at(end + 0.5, frames).get(1)).toBeCloseTo(100 + end * 10 + 900 + 5, 9)
+      expect(at(1.5, frames).get(2)).toBeCloseTo(215, 9)
+    }
+  })
+
+  test('any other change of stage leaves a body on its path', () => {
+    for (const [before, after] of [[0, 1], [1, 3], [3, 4]]) {
+      const got = at(1.5, [0, 1, 2, 3].map((t) => [{ ...moving(1, t), stage: t < 2 ? before : after }]))
+      expect(got.get(1)).toBeCloseTo(115, 9)
+    }
+  })
+
+  test('a body crossing the edge of the box goes the short way, a death beside it or not', () => {
+    const frames = [0, 1, 2, 3].map((t) => {
+      const crossing = { id: 3, x: (97 + t * 2) % 100 }
+      return t < 3 ? [{ id: 1, x: 10 }, { id: 2, x: 20 }, crossing] : [{ id: 1, x: 10 }, crossing]
+    })
+    const got = at(1.25, frames, 100)
+    expect(got.get(3)).toBeCloseTo(99.5, 9)
+    expect(at(1.75, frames, 100).get(3)).toBeCloseTo(100.5, 9)
   })
 })

@@ -33,5 +33,6 @@ export function snapshotForPick(view: BodyView, frame: FrameData): PickView {
     sysCut: frame.sysCut.slice(0, n),
     sysForming: frame.sysForming.slice(0, n),
     rogueIdx: frame.rogueIdx.slice(0, n),
+    pairs: view.pairs,
   }
 }

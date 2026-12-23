@@ -1,10 +1,10 @@
 import { PICTURE_BOTTOM, STOP_ROW, STRIP_H } from '../src/ui/clockStrip.constants'
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
 import { BANDS, SPEED_LADDER } from '../src/speedLadder'
 import { ASK_RATE, ClockDock, type ClockState } from '../src/ui/clockDock'
 import { rateLabel } from '../src/ui/rateLabel'
 import type { TipLayer } from '../src/ui/tooltip'
+import { STYLE_CSS } from './helpers/styleSheet'
 
 /* LB-128: the dock's clock keeps one size in every state. The suite has no DOM library, so a small stub document stands in: it checks that every state only rewrites text, classes, data and positions, never adds, removes or hides a part, and that the readout is always the rate the clock runs at. The style sheet check below pins the sizes. */
 
@@ -163,7 +163,7 @@ describe('the clock keeps one shape in every state', () => {
 })
 
 describe('the clock sizes in the style sheet', () => {
-  const css = readFileSync(new URL('../src/ui/style.css', import.meta.url), 'utf8').replace(new RegExp('/\\*[\\s\\S]*?\\*/', 'g'), '')
+  const css = STYLE_CSS.replace(new RegExp('/\\*[\\s\\S]*?\\*/', 'g'), '')
   const rulesFor = (pattern: RegExp): string[] => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => pattern.test(m[1])).map((m) => `${m[1].trim()} { ${m[2].trim()} }`)
 
   test('the readout and the track have one fixed width each, and the mark is a plain button', () => {
@@ -177,17 +177,12 @@ describe('the clock sizes in the style sheet', () => {
     expect(css).not.toMatch(/\.speed-theirs\s*\{[^}]*width/)
   })
 
-  test('the dock never sits under an open card: beside it while it fits there, the track shrinking first down to a floor, else across the bottom with the card stopping above it', () => {
+  test('the dock keeps the middle of the bottom edge, its track shrinking to a floor, and an open card stands on it', () => {
     const track = rulesFor(/^\s*\.speed-track\s*$/)[0]
     expect(track).toContain('flex: 0 1 auto')
     expect(track).toContain('min-width: calc(var(--unit) * 56)')
-    const beside = rulesFor(/^\s*#ui:has\(> \.card\) \.controls\s*$/)
-    expect(beside.length).toBe(1)
-    expect(beside[0]).toContain('--dock-r: clamp(0px, var(--dock-beside), calc(var(--gutter) + var(--col) + var(--s16)))')
-    const card = rulesFor(/^\s*#ui:has\(> \.controls\) > \.card\s*$/)
-    expect(card.length).toBe(1)
-    expect(card[0]).toContain('clamp(0px, -1 * var(--dock-beside), var(--dock) - var(--gutter))')
-    expect(rulesFor(/^\s*\.controls\s*$/)[0]).toContain('max-width: calc(100% - max(var(--dock-l), var(--s10)) - max(var(--dock-r), var(--s10)))')
+    expect(rulesFor(/^\s*\.controls\s*$/)[0]).toContain('max-width: calc(100% - 2 * var(--s10))')
+    expect(rulesFor(/^\s*\.card\s*$/).some((rule) => rule.includes('bottom: calc(var(--dock) - var(--s4))'))).toBe(true)
   })
 
   test('the band buttons stop above the row of stops, which is the slider\'s', () => {

@@ -292,11 +292,11 @@ describe('where a nod shows', () => {
     expect(page.missed.size).toBe(0)
   })
 
-  test('its line stands under the head of the card, and the row is gone for every other people', () => {
+  test('its line stands in the panel behind the more key, and the row is gone for every other people', () => {
     withStubDom(() => {
-      const tab = new CivTab({ owns: () => false } as unknown as ConstructorParameters<typeof CivTab>[0], { pickCiv: () => {}, pickAsk: () => {} })
-      const line = (tab.root as unknown as StubElement).find((n) => n.className === 'card-civ-motto')[0]
-      const view: CivTabView = { civ: 1, name: 'The Dolfinks', hue: '#fff', emblem: '', crest: '', ended: false, stage: { icon: '', text: '', tip: '' }, badge: null, ladder: [], holds: [], history: null, meters: [], lines: [], turns: [], relations: [], ask: null }
+      const tab = new CivTab({ owns: () => false } as unknown as ConstructorParameters<typeof CivTab>[0], { pickCiv: () => {} })
+      const line = (tab.more as unknown as StubElement).find((n) => n.className.includes('card-civ-motto'))[0]
+      const view: CivTabView = { civ: 1, name: 'The Dolfinks', hue: '#fff', emblem: '', crest: '', ended: false, stage: { icon: '', text: '', tip: '' }, badge: null, ladder: [], holds: [], history: null, meters: [], lines: [], turns: [], relations: [] }
       tab.show({ ...view, motto: NOD_TEXT.dolphin.line })
       expect([line.hidden, line.textContent]).toEqual([false, NOD_TEXT.dolphin.line])
       tab.show({ ...view, civ: 2 })

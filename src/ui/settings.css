@@ -1,0 +1,164 @@
+/* The settings (LB-135, layout B): a low window on the bottom bar, four columns wide (two where it is narrow), on a solid ground so nothing reads through it. */
+.settings {
+  position: fixed;
+  z-index: var(--z-popover);
+  /* The card's own place: the bar's edges, clear of the rail. */
+  left: round(up, max(var(--bar-l, var(--gutter)), calc(var(--rail-r, 0px) + var(--gap))), var(--dp));
+  right: round(up, calc(100vw - var(--bar-r, calc(100vw - var(--gutter)))), var(--dp));
+  bottom: calc(var(--dock) - var(--s4));
+  box-sizing: border-box;
+  padding: 0;
+  font-size: var(--fs);
+  background: var(--shade);
+  container-type: inline-size;
+}
+
+/* The scroller is inside, so the [?] on the corner is not cut. It stops below the breadcrumb and the Paused pill (LB-130). */
+.settings-body {
+  box-sizing: border-box;
+  max-height: calc(100dvh - var(--dock) - var(--top-clear));
+  padding: var(--s8) var(--s10) var(--s10);
+  overflow-y: auto;
+}
+
+/* The card stands in the same place: it steps aside, and keeps its room so the view does not move. */
+#ui:has(> .settings:not([hidden])) > :is(.card, .card-more) {
+  visibility: hidden;
+}
+
+.settings-columns {
+  /* What the columns share, each cut to whole device pixels. */
+  --room: calc(100cqw - 2 * var(--s10) - 3 * var(--s12));
+  display: grid;
+  grid-template-columns: round(down, calc(var(--room) * 0.301), var(--dp)) round(down, calc(var(--room) * 0.297), var(--dp)) round(down, calc(var(--room) * 0.204), var(--dp)) round(down, calc(var(--room) * 0.198), var(--dp));
+  gap: var(--s6) var(--s12);
+}
+
+@container (max-width: 50em) {
+  .settings-columns {
+    --half: round(down, calc((100cqw - 2 * var(--s10) - var(--s12)) / 2), var(--dp));
+    grid-template-columns: var(--half) var(--half);
+  }
+}
+
+.settings-section {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.settings-group {
+  margin-bottom: var(--s3);
+  padding-bottom: var(--s4);
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+  border-bottom: var(--line-rule) solid var(--rule);
+}
+
+.settings-row,
+.settings-files {
+  display: flex;
+  align-items: center;
+  gap: var(--s6);
+  min-height: var(--tap);
+}
+
+.settings-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: #c0cbdc;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.settings-row:hover > .settings-label {
+  color: var(--ink-strong);
+}
+
+.settings-row.is-armed > .settings-label {
+  color: var(--attn);
+}
+
+.settings-hint {
+  flex: none;
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+}
+
+.settings-seg {
+  flex: none;
+  display: flex;
+}
+
+.settings-seg > .btn {
+  width: auto;
+  padding: 0 var(--s6);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.settings-seg > .btn:not(:first-child) {
+  margin-left: calc(-1 * var(--line-frame));
+}
+
+.settings-seg > .btn:is([aria-pressed='true'], :hover, :focus-visible) {
+  position: relative;
+  z-index: 1;
+}
+
+.settings-seg > .btn.is-picture {
+  height: auto;
+  padding: var(--s2) 0;
+}
+
+.settings-switch {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: var(--tap);
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.settings-switch:hover > .art {
+  filter: brightness(1.2);
+}
+
+.settings-switch:focus-visible {
+  outline: none;
+}
+
+.settings-switch:focus-visible > .art {
+  outline: var(--line-rule) solid var(--accent);
+  outline-offset: var(--line-rule);
+}
+
+.settings-key.has-words {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--s4);
+  width: auto;
+  padding: 0 var(--s4) 0 var(--s2);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.settings-note {
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+@supports (width: calc-size(fit-content, size)) {
+  .settings-key.has-words,
+  .settings-hint,
+  .settings-seg > .btn:not(.is-picture) {
+    width: calc-size(fit-content, round(up, size, var(--dp)));
+  }
+}

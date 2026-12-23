@@ -385,14 +385,14 @@ describe('the portrait on the card', () => {
   test('the card shows it with its name for a screen reader, and works without a face', () => {
     withStubDom(() => {
       const tips = { owns: () => false } as unknown as TipLayer
-      const tab = new CivTab(tips, { pickCiv: () => {}, pickAsk: () => {} })
-      const view: CivTabView = { civ: 4, name: 'The Cakali', hue: '#fff', emblem: '', crest: '', ended: false, stage: { icon: '', text: 'Among the stars', tip: '' }, badge: null, ladder: [], holds: [], history: null, meters: [], lines: [], turns: [], relations: [], ask: null }
+      const tab = new CivTab(tips, { pickCiv: () => {} })
+      const view: CivTabView = { civ: 4, name: 'The Cakali', hue: '#fff', emblem: '', crest: '', ended: false, stage: { icon: '', text: 'Among the stars', tip: '' }, badge: null, ladder: [], holds: [], history: null, meters: [], lines: [], turns: [], relations: [] }
       const shown = spyOn(CivPortrait.prototype, 'show')
       tab.show(view)
       tab.show({ ...view, paused: true })
       expect(shown.mock.calls.map((call) => call[4] === true)).toEqual([false, true])
       shown.mockRestore()
-      const canvas = (tab.root as unknown as StubElement).find((node) => node.className === 'card-civ-face')
+      const canvas = (tab.face as unknown as StubElement).find((node) => node.className === 'card-civ-face')
       expect(canvas.map((node) => [node.attributes['aria-label'], node.attributes.role])).toEqual([['Portrait of the Cakali', 'img']])
     })
   })

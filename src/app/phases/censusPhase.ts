@@ -65,7 +65,7 @@ export class CensusPhase {
     const systemAlpha = systemViewAlpha(camera.zoom * ART_SCALE)
     const census = takeCensus(frame)
     const starCount = census.stars
-    const overSingularity = pointer !== null && epoch === 'singularity' && opening.singularityDistance(pointer.x, pointer.y) <= SINGULARITY_REACH_ART
+    const overSingularity = pointer !== null && epoch === 'singularity' && !opening.bang.pressed && opening.singularityDistance(pointer.x, pointer.y) <= SINGULARITY_REACH_ART
     c.systemAlpha = systemAlpha
     c.census = census
     c.starCount = starCount

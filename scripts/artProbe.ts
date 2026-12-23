@@ -1,7 +1,8 @@
 import { mkdirSync, rmdirSync, writeFileSync } from 'node:fs'
 import { chromium, type Browser, type Page } from 'playwright-core'
+import { askNow, stageAsks, type StagedAsk } from './artProbeAsk'
 
-/* The HUD's pictures on whole device pixels (LB-127 follow-up). Boots a saved universe, brings each HUD window and each card kind and tab on screen, and lists every `.art` element and every canvas in #ui whose left, top, width or height times the device pixel ratio is not a whole number (tolerance 0.01 device px, 0.06 at a fractional ratio, where layout units of 1/64 px cannot hold a device pixel exactly). Toasts, hints, the breadcrumb and the speed pill are hidden for the probe, and the ask panel is not opened.
+/* The HUD's pictures on whole device pixels (LB-127 follow-up). Boots a saved universe, brings each HUD window and each card kind and tab on screen, and lists every `.art` element and every canvas in #ui whose left, top, width or height times the device pixel ratio is not a whole number (tolerance 0.01 device px, 0.06 at a fractional ratio, where layout units of 1/64 px cannot hold a device pixel exactly). Toasts, hints and the speed pill are hidden for the probe. Questions are staged (artProbeAsk.ts), and the watch states also fail when two marks of a row touch.
    bun scripts/artProbe.ts --url http://127.0.0.1:5289
    Env: SAVE=<file.lifeborn> (required); DPRS (1,1.5,2), VIEWS (1280x800,1440x900), SCALES (1,1.25,1.5): the combinations; ONLY=state,state limits the states; OUT=<file.json> keeps the offenders and the notes (a state that failed to open is a note, not a pass); WHY=1 adds the fractional ancestors of each offender; ART_LOCK=<dir> is taken (mkdir, retried every 30 s) before the browser starts and removed after; CHROME_PATH as in shoot.ts. Exits 1 when anything is left. */
 
@@ -9,7 +10,7 @@ const env = process.env
 const base = process.argv[process.argv.indexOf('--url') + 1]
 const csv = (name: string, fallback: string): string[] => (env[name] ?? fallback).split(',')
 const only = env.ONLY === undefined ? null : new Set(env.ONLY.split(','))
-const HIDE = '.toasts, .hint, .title-card, .speed-pill, .tooltip, .breadcrumb { visibility: hidden !important; } #ui * { transition: none !important; animation: none !important; caret-color: transparent; }'
+const HIDE = '.toasts, .hint, .title-card, .speed-pill, .tooltip { visibility: hidden !important; } #ui * { transition: none !important; animation: none !important; caret-color: transparent; }'
 
 type Win = Window & { __lifeborn: Record<string, (...args: never[]) => unknown> }
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
@@ -39,13 +40,19 @@ async function idle(page: Page): Promise<void> {
   await settle(page, 700)
 }
 
+/* States that measure nothing when the card did not open. */
+const CARD_STATES = new Set(['world', 'world-hand', 'civ', 'civ-more', 'star', 'moon', 'planet', 'planet-more', 'hole', 'neutron', 'dwarf', 'rogue', 'binary', 'binary-sun', 'galaxy', 'watch', 'watch-card', 'look-back', 'ask', 'ask-two', 'ask-gone'])
+
+/* The picture of the place the card shows, in its row of pictures: a click opens its own side. */
+const HERE = ".card-system [aria-current='true']"
+
 /* J flies to each civilisation's capital in turn until one sits on a world (the card then has a Civilisation tab). */
 async function civPlace(page: Page): Promise<void> {
   await escapeAll(page)
   for (let k = 0; k < 20; k++) {
     await keys(page, 'j', 2500)
-    const word = await page.evaluate(() => document.querySelector('#card-tab-main')?.textContent ?? '')
-    if ((await shown(page, '#card-tab-civ')) && word === 'World') {
+    const onWorld = await page.evaluate(() => document.querySelector(".card-system .strip-slot[aria-current='true']") !== null)
+    if ((await shown(page, '#card-tab-civ')) && onWorld) {
       return
     }
   }
@@ -53,6 +60,7 @@ async function civPlace(page: Page): Promise<void> {
 }
 
 async function boot(page: Page): Promise<void> {
+  await stageAsks(page)
   await page.goto(`${base}/?threads=2&resume=0&director=0`, { waitUntil: 'load', timeout: 120000 })
   await page.waitForFunction('window.__lifeborn?.frame() != null', undefined, { timeout: 90000 })
   await page.keyboard.press(',')
@@ -70,8 +78,11 @@ async function boot(page: Page): Promise<void> {
 
 async function setScale(page: Page, scale: number): Promise<void> {
   await escapeAll(page)
-  await keys(page, ',', 600)
-  await page.locator('#ui button').filter({ hasText: new RegExp(`^${scale}×$`) }).first().click()
+  const button = page.locator('#ui button').filter({ hasText: new RegExp(`^${scale}×$`) }).first()
+  for (let k = 0; k < 3 && !(await button.isVisible()); k++) {
+    await keys(page, ',', 900)
+  }
+  await button.click()
   await settle(page, 400)
   await escapeAll(page)
 }
@@ -136,13 +147,46 @@ const selectBody = (what: string, find: (page: Page) => Promise<number | undefin
   await settle(page, 1200)
 }
 
+/* The panel behind the card's more key, opened or closed. */
+const more = async (p: Page): Promise<void> => {
+  await p.locator('.card-more-toggle').click()
+  await idle(p)
+}
+
+/* No two pictures of a row of the life line touch. */
+async function apart(p: Page): Promise<void> {
+  const touching = await p.evaluate(() =>
+    ['.watch-mark', '.watch-world-icon, .watch-world-war'].flatMap((row) => {
+      const boxes = [...document.querySelectorAll(row)].map((n) => n.getBoundingClientRect()).filter((r) => r.width > 0).sort((a, b) => a.left - b.left)
+      return boxes.slice(1).flatMap((r, k) => (r.left <= boxes[k].right ? [`${row} at ${Math.round(r.left)}`] : []))
+    }),
+  )
+  if (touching.length > 0) {
+    throw new Error(`marks touch: ${touching.join(', ')}`)
+  }
+}
+
+/* Lets the clock run a moment with these questions waiting (or none), then stops it again. */
+async function ask(p: Page, tps: readonly number[]): Promise<void> {
+  const civs = (await hook<{ civs: { id: number }[] }>(p, 'civs')).civs
+  await askNow(p, tps.map((tp, k): StagedAsk => [civs[(k + 1) % civs.length].id, tp, civs[0].id, 38 + k]))
+  await keys(p, 'Space', 400)
+  await hook(p, 'setYears', 0.25)
+  await settle(p, 1200)
+  await keys(p, 'Space', 400)
+  await idle(p)
+  if ((await shown(p, '.ask-card')) !== tps.length > 0) {
+    throw new Error(tps.length > 0 ? 'no question' : 'the question stayed')
+  }
+}
+
 const STATES: State[] = [
   { name: 'base', run: closed('Escape', 600) },
   {
     name: 'world',
     run: async (p) => {
       await civPlace(p)
-      await p.locator('#card-tab-main').click()
+      await p.locator(HERE).first().click()
       await idle(p)
     },
   },
@@ -164,11 +208,41 @@ const STATES: State[] = [
       await idle(p)
     },
   },
-  { name: 'watch', run: (p) => keys(p, 'w', 5000) },
+  { name: 'civ-more', run: more },
+  {
+    name: 'watch',
+    run: async (p) => {
+      if (await shown(p, '.card-more')) {
+        await more(p)
+      }
+      if (!(await shown(p, '.card'))) {
+        await civPlace(p)
+      }
+      await keys(p, 'w', 5000)
+      await idle(p)
+      if (!(await shown(p, '.life-card'))) {
+        throw new Error('no life line')
+      }
+      await apart(p)
+    },
+  },
+  { name: 'watch-card', run: async (p) => { await p.locator('.life-other').click(); await idle(p) } },
   {
     name: 'look-back',
     run: async (p) => {
       const looks = p.locator('.watch-seg.is-look')
+      const homes = (await hook<{ worlds: { host: number; slot: number; ended: number }[] }>(p, 'worlds')).worlds.filter((w) => w.ended < 0)
+      for (const home of homes) {
+        await escapeAll(p)
+        if (!(await hook<boolean>(p, 'selectWorld', home.host, home.slot))) {
+          continue
+        }
+        await settle(p, 800)
+        await keys(p, 'w', 1500)
+        if ((await looks.count()) > 0) {
+          break
+        }
+      }
       if ((await looks.count()) === 0) {
         throw new Error('no stage to look back at')
       }
@@ -179,11 +253,31 @@ const STATES: State[] = [
       }
     },
   },
+  { name: 'ask', run: async (p) => { await keys(p, 'Escape', 300); await ask(p, [4]) } },
+  { name: 'ask-two', run: (p) => ask(p, [2, 3]) },
+  {
+    name: 'ask-hidden',
+    run: async (p) => {
+      await keys(p, 'u', 600)
+      if (!(await shown(p, '.ask-sign'))) {
+        throw new Error('no sign')
+      }
+    },
+  },
+  {
+    name: 'ask-gone',
+    run: async (p) => {
+      if (await shown(p, '.ask-sign')) {
+        await keys(p, 'u', 400)
+      }
+      await ask(p, [])
+    },
+  },
   {
     name: 'star',
     run: async (p) => {
       await civPlace(p)
-      await p.locator('.back-link').click()
+      await p.locator('.sys-star').click()
       await idle(p)
     },
   },
@@ -198,8 +292,19 @@ const STATES: State[] = [
     },
   },
   { name: 'planet', run: async (p) => { await escapeAll(p); await hook(p, 'selectPlanet', false); await settle(p, 1500) } },
+  { name: 'planet-more', run: more },
   { name: 'hole', run: selectBody('black hole', async (p) => (await hook<{ id: number; kind: number }[]>(p, 'bodies')).find((b) => b.kind === 3)?.id) },
+  { name: 'neutron', run: selectBody('neutron star', async (p) => (await hook<{ id: number; kind: number }[]>(p, 'bodies')).find((b) => b.kind === 8)?.id) },
+  { name: 'dwarf', run: selectBody('white dwarf', async (p) => (await hook<{ id: number; kind: number }[]>(p, 'bodies')).find((b) => b.kind === 7)?.id) },
+  { name: 'rogue', run: selectBody('rogue planet', async (p) => (await hook<{ id: number; kind: number }[]>(p, 'bodies')).find((b) => b.kind === 1)?.id) },
   { name: 'binary', run: selectBody('binary', async (p) => (await hook<{ id: number }[]>(p, 'pairs'))[0]?.id) },
+  {
+    name: 'binary-sun',
+    run: async (p) => {
+      await p.locator('.sys-sun').last().click()
+      await settle(p, 1500)
+    },
+  },
   { name: 'galaxy', run: async (p) => { await escapeAll(p); await hook(p, 'selectGalaxy'); await settle(p, 1500) } },
   {
     name: 'saved',
@@ -228,37 +333,48 @@ interface Row {
   why: string[]
 }
 
-async function probe(browser: Browser, found: Record<string, Row>, notes: string[]): Promise<void> {
+/* The flag makes the ratio a real one: an emulated ratio lays the page out in CSS px, where a 1 px line is 1.5 device px and rounding adds up; a screen at 150% lays it out in device px. */
+const launch = (dpr: number): Promise<Browser> =>
+  chromium.launch({ ...(env.CHROME_PATH === undefined ? { channel: 'chrome' } : { executablePath: env.CHROME_PATH }), headless: true, args: [`--force-device-scale-factor=${dpr}`] })
+
+async function probe(found: Record<string, Row>, notes: string[]): Promise<void> {
   for (const dpr of csv('DPRS', '1,1.5,2').map(Number)) {
-    const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: dpr })).newPage()
-    page.on('pageerror', (e) => notes.push(`page error: ${e.message}`))
-    await boot(page)
-    for (const scale of csv('SCALES', '1,1.25,1.5').map(Number)) {
-      await setScale(page, scale)
-      for (const view of csv('VIEWS', '1280x800,1440x900')) {
-        const [w, h] = view.split('x').map(Number)
-        await page.setViewportSize({ width: w, height: h })
-        await settle(page, 600)
-        const combo = `dpr${dpr}/s${scale}/${w}`
-        for (const state of STATES.filter((s) => only === null || only.has(s.name))) {
-          try {
-            await state.run(page)
-          } catch (error) {
-            notes.push(`${combo} ${state.name}: ${(error as Error).message.split('\n')[0]}`)
-            continue
-          }
-          for (const o of await page.evaluate(measure, env.WHY === '1')) {
-            const row = (found[o.sel] ??= { sel: o.sel, states: [], combos: [], worst: {}, why: o.why })
-            row.states = [...new Set([...row.states, state.name])]
-            row.combos = [...new Set([...row.combos, combo])]
-            for (const [axis, v] of Object.entries(o.off)) {
-              row.worst[axis] = Math.max(row.worst[axis] ?? 0, v)
+    const browser = await launch(dpr)
+    try {
+      const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: dpr })).newPage()
+      page.on('pageerror', (e) => notes.push(`page error: ${e.message}`))
+      await boot(page)
+      for (const scale of csv('SCALES', '1,1.25,1.5').map(Number)) {
+        await setScale(page, scale)
+        for (const view of csv('VIEWS', '1280x800,1440x900')) {
+          const [w, h] = view.split('x').map(Number)
+          await page.setViewportSize({ width: w, height: h })
+          await settle(page, 600)
+          const combo = `dpr${dpr}/s${scale}/${w}`
+          for (const state of STATES.filter((s) => only === null || only.has(s.name))) {
+            try {
+              await state.run(page)
+              if (CARD_STATES.has(state.name) && !(await shown(page, '.card'))) {
+                throw new Error('no card')
+              }
+            } catch (error) {
+              notes.push(`${combo} ${state.name}: ${(error as Error).message.split('\n')[0]}`)
+              continue
+            }
+            for (const o of await page.evaluate(measure, env.WHY === '1')) {
+              const row = (found[o.sel] ??= { sel: o.sel, states: [], combos: [], worst: {}, why: o.why })
+              row.states = [...new Set([...row.states, state.name])]
+              row.combos = [...new Set([...row.combos, combo])]
+              for (const [axis, v] of Object.entries(o.off)) {
+                row.worst[axis] = Math.max(row.worst[axis] ?? 0, v)
+              }
             }
           }
         }
       }
+    } finally {
+      await browser.close()
     }
-    await page.context().close()
   }
 }
 
@@ -275,12 +391,7 @@ async function main(): Promise<void> {
     }
   }
   try {
-    const browser = await chromium.launch(env.CHROME_PATH === undefined ? { channel: 'chrome', headless: true } : { executablePath: env.CHROME_PATH, headless: true })
-    try {
-      await probe(browser, found, notes)
-    } finally {
-      await browser.close()
-    }
+    await probe(found, notes)
   } finally {
     if (lock !== undefined) {
       rmdirSync(lock)

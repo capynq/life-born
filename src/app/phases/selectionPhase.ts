@@ -8,7 +8,6 @@ import type { RogueCauses } from '../../ui/rogueCauses'
 import type { SelectionView } from '../../ui/selection'
 import type { ToastSink } from '../../ui/toastPolicy'
 import type { Naming } from '../naming'
-import type { CloseUp } from '../closeUp'
 import type { ImpactWiring } from '../impactWiring'
 import type { EndedStar } from '../endedStar'
 import type { SelectionControl } from '../selectionControl'
@@ -24,7 +23,6 @@ export interface SelectionPhaseDeps {
   rogueCauses: RogueCauses
   selector: SelectionControl
   lookup: WorldLookup
-  closeUp: CloseUp
   ended: EndedStar
   impacts: Pick<ImpactWiring, 'step'>
 }
@@ -48,6 +46,9 @@ export class SelectionPhase {
         selector.selectStar(successor)
         index = indexOfId(frame.id, frame.count, successor)
       }
+    }
+    if (index >= 0 && selector.sun !== null && !(frame.pairStage[index] > 0)) {
+      selector.dropSun()
     }
     const reading = selector.planet === null || index < 0 ? null : lookup.slotAt(frame, index, selector.planet.index)
     if (selector.planet !== null && reading !== null && reading.state !== 'present' && reading.state !== 'absent') {
@@ -85,7 +86,7 @@ export class SelectionPhase {
   }
 
   observe(c: TickContext): void {
-    const { selection, naming, selector, closeUp, ended } = this.d
+    const { selection, naming, selector, ended } = this.d
     const { at, index } = c
     const status = selection.observe(index >= 0)
     ended.observe(status, at)
@@ -93,7 +94,6 @@ export class SelectionPhase {
     if (selection.id === null) {
       selector.dropPlanet()
     }
-    closeUp.observeSelection()
     c.status = status
   }
 }

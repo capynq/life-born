@@ -1,5 +1,6 @@
 import type { SimEvent } from '../engine/events'
 import { effectsFor } from '../render/effects'
+import { worldRadius } from '../render/deathStore'
 import type { SceneRenderer } from '../render/scene'
 
 /* A death to look at: `end` 'typeIa' is a white dwarf's explosion, `age` how many seconds ago it was. */
@@ -26,6 +27,10 @@ export interface DeathReadout {
   shape: string
   mass: number
   bodyId: number
+  /* Its half span in world units once grown, and now; its galaxy's radius. */
+  size: number
+  radius: number
+  galaxyRadius: number
 }
 
 export interface DeathHooks {
@@ -50,6 +55,6 @@ export function installDeathHooks(scene: Pick<SceneRenderer, 'effects'>, now: ()
         }
       }
     },
-    deaths: () => store.list.map((s) => ({ x: s.x, y: s.y, age: s.age, lived: s.lived, life: s.linger.lifeS, shown: s.chosen, galaxy: s.home?.uid ?? -1, shape: s.death.shape, mass: s.death.mass, bodyId: s.bodyId })),
+    deaths: () => store.list.map((s) => ({ x: s.x, y: s.y, age: s.age, lived: s.lived, life: s.lifeS, shown: s.chosen, galaxy: s.home?.uid ?? -1, shape: s.death.shape, mass: s.death.mass, bodyId: s.bodyId, size: s.size, radius: worldRadius(s), galaxyRadius: s.home?.radius ?? 0 })),
   } satisfies DeathHooks)
 }

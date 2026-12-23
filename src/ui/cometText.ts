@@ -22,7 +22,7 @@ export function cometCardLines(input: CometCardInput): CardLines {
   const lines: CardLines = {
     title: COMET_TITLE,
     kind: `${input.tier >= GIANT_TIER ? GIANT_KIND : COMET_KIND} · falls on ${input.targetName}`,
-    mass: `About ${Math.round(input.sizeKm).toLocaleString('en-US')} km across`,
+    mass: `Size ${Math.round(input.sizeKm).toLocaleString('en-US')} km across`,
     age: input.years < 1 ? WITHIN_A_YEAR : `Falls in ${formatYears(input.years)}`,
   }
   if (input.shielded) {

@@ -1,14 +1,16 @@
-import { PAIR_DWARF_COOLING_AGE } from '../render/pairs'
 import { STAR_GROWTH } from '../config'
-import { Flag, Kind } from '../sim/bodies'
+import { Flag } from '../sim/bodies'
 import type { SelfFocus, DiscPhase, SelfRogue } from '../render/closeSelfTypes'
-import { pairRoles, selfKindOf } from '../render/selfKind'
+import { selfKindOf } from '../render/selfKind'
+import { pairFactsOf, type PairFacts } from '../render/sunFacts'
 import { hostForming, hostSystemId, starSystemSeed } from '../systems'
 import { hasEnvelope } from '../systems/formation'
 import { holeAxis } from '../systems/holeAxis'
-import { pairAt, pairPhase, type PairDisplay } from '../systems/pairDisplay'
+import { pairAt } from '../systems/pairDisplay'
+import { leadSunOf, type SunIndex } from '../systems/pairStars'
 import { rotationNow } from '../systems/spin'
 import { beamStrength, holeFactsOf } from '../render/remnantFacts'
+import { pairDeaths } from './pairDeaths'
 import type { SystemSpec } from '../systems/types'
 import { ambientAt } from '../render/ambient'
 import type { FrameData } from '../worker/protocol'
@@ -40,8 +42,12 @@ export function discPhaseOf(spec: SystemSpec, forming: number): DiscPhase | null
   return rocky ? 'belt' : null
 }
 
-function companionOf(pair: PairDisplay | null, time: number): SelfFocus['companion'] {
-  return pair === null ? null : { mass: pair.mB, dwarf: pairRoles(pair.stage).b === 'whiteDwarf', angle: pairPhase(pair, time) }
+/* The pair a star is one of, with what is known of both; `sun` which of them is looked at, the one that shines when it is not said. */
+export function pairFactsAt(seed: number, frame: FrameData, index: number, sun: SunIndex | undefined, plated: boolean): PairFacts | null {
+  const id = frame.id[index]
+  const pair = selfKindOf(frame.kind[index], frame.flags[index]) === 'star' ? pairAt(seed, frame, index, id) : null
+  const body = { id, age: frame.age[index], life: frame.life[index], giant: (frame.flags[index] & Flag.Giant) !== 0, diedAt: pairDeaths.diedAt(id), rot: frame.rot[index], rotAge: frame.rotAge[index] }
+  return pair === null ? null : pairFactsOf(pair, sun ?? leadSunOf(pair), body, plated)
 }
 
 export function rogueOf(source: SelfSource, frame: FrameData, index: number): SelfRogue | null {
@@ -49,30 +55,27 @@ export function rogueOf(source: SelfSource, frame: FrameData, index: number): Se
   return spec === undefined ? null : { spec, light: ambientToward(source, frame, index), starSeed: starSystemSeed(source.seed, hostSystemId(frame, index)), index: frame.rogueIdx[index] }
 }
 
-/* The body at a frame index as a close-up subject: its own rotation from the stored reference and age, a pair drawn component by component (a white dwarf primary as a white dwarf of a fixed young cooling age, since the sim does not record when it died, a star companion as a sun at the edge), a young star's disc from its forming slots, and a hole's feeding, jet and axis. Reads only. */
-export function selfFocusOf(source: SelfSource, frame: FrameData, index: number, systemTime: number): SelfFocus | null {
+/* The body at a frame index as a close-up subject: its own rotation from the stored reference and age, either star of a pair with its own facts, a young star's disc from its forming slots, and a hole's feeding, jet and axis. Reads only. */
+export function selfFocusOf(source: SelfSource, frame: FrameData, index: number, sun?: SunIndex, plated = false): SelfFocus | null {
   const id = frame.id[index]
   const flags = frame.flags[index]
   const kind = selfKindOf(frame.kind[index], flags)
   if (kind === null) {
     return null
   }
-  const pair = kind === 'star' ? pairAt(source.seed, frame, index, id) : null
-  const dwarfPrimary = pair !== null && pairRoles(pair.stage).a === 'whiteDwarf'
-  const mass = pair === null ? frame.mass[index] : pair.mA
-  const age = dwarfPrimary ? PAIR_DWARF_COOLING_AGE : frame.age[index]
-  const spin = dwarfPrimary
-    ? rotationNow(Kind.WhiteDwarf, mass, age, 0, 0, 0)
-    : rotationNow(frame.kind[index], mass, age, frame.life[index], frame.rot[index], frame.rotAge[index])
+  const pair = pairFactsAt(source.seed, frame, index, sun, plated)
+  const star = pair === null ? null : pair.suns[pair.sun]
+  const mass = frame.mass[index]
+  const spin = star === null ? rotationNow(frame.kind[index], mass, frame.age[index], frame.life[index], frame.rot[index], frame.rotAge[index]) : { ...star, pulsar: false }
   const forming = kind === 'star' ? hostForming(frame, index) : 0
   const hole = holeFactsOf(frame, index, kind === 'hole' ? holeAxis(source.seed, id, frame.epochTime) : 0)
   return {
-    kind: dwarfPrimary ? 'whiteDwarf' : kind,
-    id,
-    mass,
-    age,
-    giant: (flags & Flag.Giant) !== 0,
-    life: frame.life[index],
+    kind: star?.dwarf === true ? 'whiteDwarf' : kind,
+    id: star?.id ?? id,
+    mass: star?.mass ?? mass,
+    age: star?.age ?? frame.age[index],
+    giant: star?.giant ?? (flags & Flag.Giant) !== 0,
+    life: star?.life ?? frame.life[index],
     protostar: kind === 'star' && frame.age[index] <= STAR_GROWTH.protostarAge,
     omega: spin.omega,
     periodS: spin.periodS,
@@ -81,7 +84,13 @@ export function selfFocusOf(source: SelfSource, frame: FrameData, index: number,
     progenitor: frame.progenitor[index],
     ...hole,
     disc: forming === 0 ? null : discPhaseOf(source.specOf(frame, index), forming),
-    companion: companionOf(pair, systemTime),
     rogue: kind === 'rogue' ? rogueOf(source, frame, index) : null,
+    ...(pair === null ? {} : { pair }),
+    ...(plated && platesHold(pair) ? { swarm: { pair: pair?.pair ?? null } } : {}),
   }
+}
+
+/* The far star of a mid or wide pair stands outside the plates round A. */
+export function platesHold(pair: Pick<PairFacts, 'sun' | 'pair'> | null): boolean {
+  return pair === null || pair.sun === 0 || pair.pair.regime === 'close'
 }

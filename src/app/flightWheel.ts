@@ -2,6 +2,7 @@ import type { Camera } from '../render/camera'
 import { Z0, type CloseBody, type CloseGlide } from '../render/closeup'
 import type { ViewGlide } from '../render/flight'
 import type { FlightJob } from './focus'
+import { starBody } from './selectionControl'
 
 export interface FlightWheelPorts {
   camera: Pick<Camera, 'minZoom'>
@@ -16,7 +17,7 @@ function capOf(p: FlightWheelPorts, job: FlightJob): number {
     return p.closeUp.targets.maxOf(to.body)
   }
   if (to.kind === 'star') {
-    return p.closeUp.targets.maxOf({ starId: to.id, planetIndex: null, moonIndex: null })
+    return p.closeUp.targets.maxOf(starBody(to.id, to.sun ?? to.lead))
   }
   return Math.max(Z0, job.zoom)
 }

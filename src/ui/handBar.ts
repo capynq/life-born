@@ -7,7 +7,7 @@ import { BUDGET_TIP, POWER_NAME } from './handText'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import type { PlanetClass } from '../systems/types'
 
-/* The World tab's hand row (LB-8 page), picture first: the sparks you hold, then one picture button per power with its cost in spark pips, then small marks for what your hand already did here. Pressing a power opens its preview under the row: the world before and after as pictures, a line where a picture cannot say it, the cost, Do it and Cancel. Built once; each part redraws only when its own view changes, so focus, tips and clicks survive the ticks. */
+/* The card's hand (LB-8 page, LB-135), picture first: the sparks you hold beside one picture key per power with its cost in spark pips; `chips` are small marks for what your hand already did here. Pressing a power opens its preview beside the keys, in place of the world's other pictures: the world before and after as pictures, a line where a picture cannot say it, the cost, Do it and Cancel. Built once; each part redraws only when its own view changes, so focus, tips and clicks survive the ticks. */
 
 export type HandBarKey = 'comet' | 'shield' | 'warmer' | 'cooler'
 export type HandAction = { press: HandBarKey } | 'confirm' | 'cancel'
@@ -47,7 +47,7 @@ export interface HandPreviewView {
   busy: boolean
   /* Cancel is offered: always before Do it, and while Do it still asks; not once the command has left the page. */
   cancel: boolean
-  /* The power has landed: the box keeps the pictures and lines it showed and only its foot says so (LB-127), so the card does not shrink as it lands. */
+  /* The power has landed: the box keeps the pictures and lines it showed and only its foot says so (LB-127). */
   keep?: boolean
 }
 
@@ -90,11 +90,9 @@ function pips(cost: number): HTMLSpanElement {
   return box
 }
 
-export const PREVIEW_CLOSE_MS = 280
-
-/* A hand preview box is on screen under `root`: shown, not folding away, and its card tab open. */
+/* A hand preview box is on screen under `root`: shown, and its side of the card open. */
 export function handPreviewShown(root: ParentNode): boolean {
-  return [...root.querySelectorAll<HTMLElement>('.hand-preview')].some((node) => !node.hidden && !node.classList.contains('is-closing') && node.getClientRects().length > 0)
+  return [...root.querySelectorAll<HTMLElement>('.hand-preview')].some((node) => !node.hidden && node.getClientRects().length > 0)
 }
 
 export class HandBar {
@@ -102,7 +100,7 @@ export class HandBar {
   private readonly budget: HTMLSpanElement
   private readonly count: HTMLSpanElement
   private readonly buttons = new Map<HandBarKey, { node: HTMLButtonElement; cost: HTMLSpanElement }>()
-  private readonly chips: HTMLSpanElement
+  readonly chips: HTMLSpanElement
   private readonly preview: HTMLDivElement
   private readonly pics: HTMLDivElement
   private readonly lines: HTMLDivElement
@@ -110,11 +108,10 @@ export class HandBar {
   private readonly doIt: HTMLButtonElement
   private readonly cancel: HTMLButtonElement
   private readonly state: HTMLSpanElement
+  /* The power whose preview is open, which has the focus back when it closes. */
+  private opener: HTMLButtonElement | null = null
+  private enter = false
   private keys = { budget: '', buttons: '', chips: '', pics: '', lines: '', foot: '' }
-  /* The card's hold (LB-127): told before the row's marks or preview change while the pointer is on the card. */
-  steady: { readonly active: boolean; hold(node: HTMLElement): void; release(node: HTMLElement): void } | null = null
-  private shape = ''
-  private closing: ReturnType<typeof setTimeout> | null = null
 
   constructor(
     private readonly tips: TipLayer,
@@ -131,7 +128,8 @@ export class HandBar {
     this.count = element('span', 'hand-num')
     this.budget.append(pic('spark'), this.count)
     attachElementTip(tips, this.budget)
-    row.append(this.budget)
+    const powers = element('span', 'hand-powers')
+    row.append(this.budget, powers)
     for (const key of ['comet', 'shield', 'warmer', 'cooler'] as const) {
       const node = element('button', 'hand-power')
       node.type = 'button'
@@ -143,10 +141,10 @@ export class HandBar {
       })
       attachElementTip(tips, node)
       this.buttons.set(key, { node, cost })
-      row.append(node)
+      powers.append(node)
     }
     this.chips = element('span', 'hand-chips')
-    row.append(this.chips)
+    this.chips.hidden = true
     this.preview = element('div', 'hand-preview')
     this.preview.hidden = true
     this.preview.setAttribute('role', 'region')
@@ -168,24 +166,21 @@ export class HandBar {
     })
     this.state = element('span', 'hand-state')
     foot.append(this.cost, this.doIt, this.cancel, this.state)
-    const body = element('div', 'hand-preview-body')
-    body.append(this.pics, this.lines, foot)
-    this.preview.append(body)
-    this.root.append(row, this.preview)
+    this.preview.append(this.pics, this.lines, foot)
+    this.root.append(this.preview, row)
+  }
+
+  /* A power's preview is open. */
+  get previewing(): boolean {
+    return !this.preview.hidden
   }
 
   show(view: HandBarView | null): void {
-    if (this.steady?.active === true) {
-      const shape = view === null ? '' : JSON.stringify([view.chips, view.preview])
-      if (shape !== this.shape && view !== null && view.preview === null) {
-        this.steady.release(this.root)
-      } else if (shape !== this.shape) {
-        this.steady.hold(this.root)
-      }
-      this.shape = shape
-    }
     this.root.hidden = view === null
     if (view === null) {
+      this.chips.hidden = true
+      this.keys.chips = ''
+      this.showPreview(null)
       return
     }
     const budget = String(view.budget)
@@ -226,6 +221,7 @@ export class HandBar {
       return
     }
     this.keys.chips = key
+    this.chips.hidden = chips.length === 0
     this.chips.replaceChildren(
       ...chips.map((chip) => {
         const node = element('span', 'hand-chip')
@@ -240,34 +236,21 @@ export class HandBar {
     )
   }
 
-  /* The preview opens at once; it closes (Done gone, a preview withdrawn) by folding up over PREVIEW_CLOSE_MS (none under reduced motion), so what sits below the card's row slides instead of jumping. */
-  private setOpen(open: boolean): void {
-    if (open) {
-      if (this.closing !== null) {
-        clearTimeout(this.closing)
-        this.closing = null
-      }
-      this.preview.classList.remove('is-closing')
-      this.preview.hidden = false
-      return
-    }
-    if (this.preview.hidden || this.closing !== null) {
-      return
-    }
-    this.preview.classList.add('is-closing')
-    this.closing = setTimeout(() => {
-      this.closing = null
-      this.preview.classList.remove('is-closing')
-      this.preview.hidden = true
-    }, PREVIEW_CLOSE_MS)
-  }
-
   private showPreview(p: HandPreviewView | null): void {
-    this.setOpen(p !== null)
+    const opening = this.preview.hidden && p !== null
+    const inside = p === null && !this.preview.hidden && this.preview.contains(document.activeElement)
+    this.preview.hidden = p === null
     if (p === null) {
       this.keys.pics = ''
       this.keys.lines = ''
+      if (inside) {
+        this.opener?.focus({ preventScroll: true })
+      }
       return
+    }
+    if (opening) {
+      this.opener = this.buttons.get(p.key)?.node ?? null
+      this.enter = this.opener?.matches(':focus-visible') === true
     }
     if (p.keep === true && this.keys.pics !== '') {
       this.showFoot(p)
@@ -300,6 +283,15 @@ export class HandBar {
     this.showFoot(p)
   }
 
+  /* By the keyboard, a preview's own keys are next: Do it, or Cancel while it cannot be done. */
+  private enterPreview(): void {
+    if (this.enter) {
+      this.enter = false
+      const key = this.doIt.hidden || this.doIt.disabled ? this.cancel : this.doIt
+      key.focus({ preventScroll: true })
+    }
+  }
+
   private showFoot(p: HandPreviewView): void {
     const footKey = JSON.stringify([p.cost, p.can, p.reason, p.state, p.busy, p.cancel])
     if (footKey !== this.keys.foot) {
@@ -314,6 +306,7 @@ export class HandBar {
       setText(this.state, p.state)
       this.state.hidden = p.state === ''
     }
+    this.enterPreview()
   }
 
   private picOf(item: HandPic): HTMLElement {

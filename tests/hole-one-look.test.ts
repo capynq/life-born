@@ -181,7 +181,7 @@ describe('one hole look from a dot to the close-up', () => {
     expect(Buffer.compare(Buffer.from(map.pixels), Buffer.from(direct.pixels))).toBe(0)
 
     const rigs = new SelfRigs()
-    const focus = { kind: 'hole', id: 1, mass: 300, age: 0, giant: false, protostar: false, omega: 0, periodS: Infinity, pulsar: false, beam: 0, lambda: 0.3, jet: false, wind: false, axis: DEFAULT_AXIS + 0.5, disc: null, companion: null, rogue: null } as SelfFocus
+    const focus = { kind: 'hole', id: 1, mass: 300, age: 0, giant: false, protostar: false, omega: 0, periodS: Infinity, pulsar: false, beam: 0, lambda: 0.3, jet: false, wind: false, axis: DEFAULT_AXIS + 0.5, disc: null, rogue: null } as SelfFocus
     const scene: SelfScene = { focus, cx: CX, cy: CY, r, realTime: 0.6, rigs, fade: 1, viewLon: 0 }
     const self = new Framebuffer(W, H)
     self.clear(C.void)

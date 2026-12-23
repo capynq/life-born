@@ -4,6 +4,7 @@ import { guideBase, type GuideManifest } from './guideManifest'
 import { clampMark, frameSizeFor, frameView, type Rect, type Size } from './guidePlace'
 import { guideLines } from './guideText'
 import { GUIDES, type GuideId } from './guides'
+import { iconSvg, type IconName } from './icons'
 import { attachElementTip, type TipLayer } from './tooltip'
 
 /* The guide panel (LB-124 guides): the guide's title, a picture frame that shows the window's real screenshot at its own size with one part outlined, one or two lines of words, and arrows and dots to step. Arrow keys, Home and End step while focus is inside; the dots and arrows are buttons. It draws only when it opens or steps. */
@@ -46,6 +47,7 @@ export class GuidePanel {
     const head = element('div', 'card-head guide-head')
     const badge = element('span', 'guide-badge')
     badge.setAttribute('aria-hidden', 'true')
+    badge.innerHTML = iconSvg('help')
     this.title = element('div', 'title')
     this.title.id = 'guide-title'
     const close = iconButton('close', CLOSE_TIP)
@@ -64,8 +66,8 @@ export class GuidePanel {
     this.words = element('div', 'guide-words')
     this.words.setAttribute('aria-live', 'polite')
     const nav = element('div', 'guide-nav')
-    this.prev = this.navButton('‹', 'Back', -1)
-    this.next = this.navButton('›', 'Next', 1)
+    this.prev = this.navButton('back', 'Back', -1)
+    this.next = this.navButton('next', 'Next', 1)
     this.dots = element('div', 'guide-dots')
     this.count = element('span', 'guide-count')
     nav.append(this.prev, this.dots, this.next, this.count)
@@ -104,7 +106,9 @@ export class GuidePanel {
     this.more.hidden = next === undefined
     if (next !== undefined) {
       this.more.dataset.guide = next
-      setText(this.more, `Next guide: ${GUIDES[next].title.charAt(0).toLowerCase()}${GUIDES[next].title.slice(1)} ›`)
+      const icon = element('span', 'guide-more-next')
+      icon.innerHTML = iconSvg('next')
+      this.more.replaceChildren(element('span', '', `Next guide: ${GUIDES[next].title.charAt(0).toLowerCase()}${GUIDES[next].title.slice(1)}`), icon)
     }
     this.dots.replaceChildren(
       ...GUIDES[id].steps.map((_, k) => {
@@ -199,10 +203,8 @@ export class GuidePanel {
     return frameSizeFor(images, marks, FRAME_MAX, FRAME_CAP)
   }
 
-  private navButton(text: string, label: string, delta: number): HTMLButtonElement {
-    const button = element('button', 'btn guide-step', text)
-    button.type = 'button'
-    button.setAttribute('aria-label', label)
+  private navButton(icon: IconName, label: string, delta: number): HTMLButtonElement {
+    const button = iconButton(icon, label, 'btn guide-step')
     button.addEventListener('click', () => this.go(this.at + delta))
     return button
   }

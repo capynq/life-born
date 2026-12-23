@@ -1,0 +1,31 @@
+import { ICONS } from './icons.constants'
+
+/* The civilisation pictures, 10 x 10 art pixels, one letter a pixel (iconTones.constants.ts), '.' clear: the stages, the states and the turning points of a people. A picture another set also shows is drawn once and named there. */
+export const CIV_ICONS = {
+  rising: ['.....r....', '....or....', '...roo.r..', '...oyorr..', '..royyoor.', '.rooypyor.', '.royppyor.', '..oyppyo..', '.aDDooDDO.', 'aDOCCCCDOO'],
+  farms: ['...oor....', '..oorrr...', '.ooorrrR..', 'oorrrrrRR.', '.wwmmmmh..', '.wyymOOh..', '.wyymOxh.g', 'llggglggff', 'yDyDyDyDyD', 'gfgfgfgfgf'],
+  cities: ['....wi....', '....ib....', '...issb...', '...iyyb.ic', '.mhissbcct', 'wmhiyybcyt', 'wyhissbcct', 'wmhiyybcyt', 'wyhissbcct', 'hSSSSSSSSd'],
+  space: ['....wm....', '...wwmh...', '...wibh...', '...wbuh...', '..rwwmhR..', '.rrwwmhRR.', '.r.hyoS.R.', '...oypo...', 'h.moyyom.S', 'hSSSooSSSd'],
+  stars: ['.i......y.', 'iwi....ypy', '.i.t..t.y.', '....pt....', '...ppyt...', '..t.yo..i.', '.o.....iwi', 'opo.....i.', '.o........', '..........'],
+  home: ['...wmms...', '..isggsb..', '.isgglgsb.', '.sggglgfb.', 'isgggfgbbb', 'ssgffbbbbu', 'ssbbbsgfbu', '.sbbbgfju.', '..bbbbfu..', '...buuu...'],
+  ended: ['...wwmm...', '..wmmmmh..', '.wmmSSmhh.', '.wmSmmShh.', '.wmSmmShh.', '.wmmSSmhh.', '.wmmmmmkh.', '.wmmmhkmS.', 'gwmmmkhhSg', 'fgffjjffgf'],
+  ice: ['...www....', '.wwwiiiic.', 'wwiiiiiccc', 'iiiicicccs', 'sbscsbsbbb', 'bbbihiibbu', 'bbimyhmsbu', 'bbhyhymsbu', 'bimhyhyhsu', 'uSSSSSSSSu'],
+  contact: ['wwiiiic...', 'winininc..', 'wiiiiicc..', '.iicccc...', '.ic.pyyyyy', '.c..yOOOOo', '....yyyyyo', '....yOOOyo', '....oooooo', '.......oo.'],
+  brink: ['...pyyo...', '.ypppyyor.', 'yppwwpyyor', 'ypwwppyooR', '.oyyyoorR.', '.r..po..R.', '..rrporRR.', '....po....', '..oyppyoR.', 'oorroorRRR'],
+  golden: ['....yy....', '.y..oo..o.', '..y....o..', '....py....', '...pppy...', 'yo.pwppy.o', '..ppppyy..', 'aaaaaDDDDD', '.yOyOyOyO.', 'OyOyOyOyOx'],
+  boom: ['......ppyo', '......yooO', '......ppyo', '...ppoyooO', '...yoOppyo', '...ppoyooO', 'ppoyoOppyo', 'yoOppoyooO', 'ppoyoOppyo', 'yoOyoOyooO'],
+  stagnation: ICONS.hourglass,
+  dark: ['....hS....', '.....hS...', '....hS....', '....rS....', '...wwaD...', '...waaD...', '...awaD...', '...waaD...', '.SwaaaDSS.', '..hSSSSd..'],
+  famine: ['....aDD...', '...aD.aD..', '..aD..DaD.', '..D..aDaDO', '..D..DaDaO', '..O...DaO.', 'D.O..D.O.D', '.DO.......', 'aaODaCaaDD', 'aDDCDDCDDO'],
+  plague: ['.q.....v..', '...wwmm.q.', '..wwwwmh..', '.wwwwwmmh.', '.wVVwwVVh.', '.wVqwwVqh.', '.mwwVwmhh.', 'q.mwmwmh..', '..wVmVmh.v', '...h.h.h..'],
+  war: ['w........m', 'ww..y...mm', '.ww..r.mm.', '..wwr.mm..', '...wwmh...', '..y.wm.o..', '...yhhmo..', '..hyo.yoh.', '.Oh.....hO', 'OO.......O'],
+  uprising: ['.aPRaPRaP.', '.PPRPPRPeR', '.PPRPPRPeR', '.PeRPeReeR', '.RRRRRRReR', 'aPPPPPReeR', '.PPPPeReeR', '..PPPPeeR.', '..yoorrR..', '..orrrrR..'],
+  crown: ['..........', '....pp....', 'y...yy...y', 'yp.pyyo.yo', 'yypyyyoyyo', 'yyyyyyyyoo', 'yrrysbyrRo', 'yyyyyyyooo', 'OoooooooOO', '..........'],
+  filter: ['hS......hS', 'mhS....mhS', 'wmhS..mhhS', 'wmhhSpmhSS', 'wmmhSywmhS', 'wmmhypwmhS', 'wmhSypmmhS', 'wmhypwpmhS', 'hhSypppoSS', 'SSyypppyoS'],
+  probe: ['..wmmmmh..', '...wmmh...', '....mh....', 'isb.yo.isb', 'bsbyyoObsu', 'isbyyoOisb', 'bsu.oO.bsu', '....mh....', '...m..h...', '..h....S..'],
+  watch: ICONS.eye,
+  trade: ['......p...', '......yy..', 'ppyyyyyyy.', 'oyyyyyyyyo', '......oo..', '...i......', '..ii......', '.iicccccc.', 'sccccccccs', '..ss......'],
+  border: ['wm.mh.hS.S', 'wmmmhhhSSS', 'zzxzzzxzzx', 'mhSmhhSmhS', 'zxzzzxzzxz', 'hhSmhSmhhS', 'xzzxzzzxzz', 'mhhSmhhSmh', 'gfgfgfgfgf', '..........'],
+  union: ['.ppyy.....', 'py..yo....', 'y....o....', 'y..iiyc...', 'y.iy.o.c..', 'yoi.oo.cs.', '.oioo...s.', '..i.....s.', '..cc...ss.', '...ccsss..'],
+  crisis: ['...wm.....', '..isgk.rR.', '.isggkrogR', '.sggfkoyrf', 'isggkoygfb', 'ssgfkyoffu', 'ssbbbkyrbu', '.sbbkorbu.', '..bbkrbu..', '...bk.u...'],
+} as const

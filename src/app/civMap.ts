@@ -156,7 +156,7 @@ export class CivMapBuilder {
     this.drawn.length = 0
     out.at = input.at
     out.pose.x = camera.x
-    out.pose.y = camera.y
+    out.pose.y = camera.screenToWorldY(camera.viewH / 2)
     out.pose.zoom = camera.zoom
     out.stale = this.settled ? 0 : 1
     this.look(input)
@@ -207,7 +207,7 @@ export class CivMapBuilder {
   private placeAnchors(input: CivSceneInput): void {
     const { held } = this.scene
     this.seen = false
-    const inside = (k: number): boolean => held.x[k] >= -ANCHOR_PAD_PX && held.y[k] >= -ANCHOR_PAD_PX && held.x[k] <= input.camera.viewW + ANCHOR_PAD_PX && held.y[k] <= input.camera.viewH + ANCHOR_PAD_PX
+    const inside = (k: number): boolean => held.x[k] >= -ANCHOR_PAD_PX && held.y[k] >= -ANCHOR_PAD_PX && held.x[k] <= input.camera.viewW + ANCHOR_PAD_PX && held.y[k] <= input.camera.freeH + ANCHOR_PAD_PX
     for (let from = 0; from < held.n; ) {
       const civ = held.civ[from]
       let to = from
@@ -250,14 +250,14 @@ export class CivMapBuilder {
     if (at === null) {
       return null
     }
-    const { viewW, viewH } = input.camera
+    const { viewW, freeH, centreY } = input.camera
     const dx = at.x - viewW / 2
-    const dy = at.y - viewH / 2
-    const reach = Math.min(Math.abs(dx) > 0 ? (viewW / 2 - EDGE_INSET_PX) / Math.abs(dx) : Infinity, Math.abs(dy) > 0 ? (viewH / 2 - EDGE_INSET_PX) / Math.abs(dy) : Infinity)
+    const dy = at.y - centreY
+    const reach = Math.min(Math.abs(dx) > 0 ? (viewW / 2 - EDGE_INSET_PX) / Math.abs(dx) : Infinity, Math.abs(dy) > 0 ? (freeH / 2 - EDGE_INSET_PX) / Math.abs(dy) : Infinity)
     if (!Number.isFinite(reach) || reach >= 1) {
       return null
     }
-    return { civ, x: viewW / 2 + dx * reach, y: viewH / 2 + dy * reach, stars, ended: false, edge: Math.atan2(dy, dx), crown: null }
+    return { civ, x: viewW / 2 + dx * reach, y: centreY + dy * reach, stars, ended: false, edge: Math.atan2(dy, dx), crown: null }
   }
 
   private endedAnchors(input: CivSceneInput): void {

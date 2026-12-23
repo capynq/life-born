@@ -64,7 +64,7 @@ function flatActor(layer: number, sx: number, sy: number, r: number, colour: num
 }
 
 function flatScene(actors: CloseActor[], rings: { cx: number; cy: number; r: number }[] = []): CloseScene {
-  return { starId: 1, planetIndex: 0, moonIndex: -1, frame: closeFrameFor(0, 0, { dx: 0, dy: 0 }, 1, VIEW_W, VIEW_H), actors, rings, suns: [] }
+  return { starId: 1, planetIndex: 0, moonIndex: -1, frame: closeFrameFor(0, 0, { dx: 0, dy: 0 }, 1, VIEW_W, VIEW_H), actors, rings }
 }
 
 function countIndex(fb: Framebuffer, index: number, cx: number, cy: number, r: number): number {
@@ -147,7 +147,6 @@ function buildShifted(zoom: number, moonIndex: number, shiftX: number, shiftY: n
     planetIndex: PLANET,
     moonIndex,
     mass: MASS,
-    sunKind: 'star',
     zoom,
     time: 0,
     viewW: VIEW_W,
@@ -202,7 +201,7 @@ describe('one layout for a planet and its moons (LB-122)', () => {
     expect(moon.actors.some((a) => a.layer === 0 && a.moonIndex === null && a.planetIndex === PLANET)).toBe(false)
   })
 
-  test('the moon rings and the sky sun hang off the planet, whichever body is the subject', () => {
+  test('the moon rings hang off the planet, whichever body is the subject, and the scene draws no sun of its own', () => {
     const { planet, moon } = bothSubjects(moonZoomForRadius(30))
     expect(moon.rings.length).toBe(planet.rings.length)
     moon.rings.forEach((ring, i) => {
@@ -210,10 +209,7 @@ describe('one layout for a planet and its moons (LB-122)', () => {
       expect(Math.abs(ring.cy - planet.rings[i].cy)).toBeLessThanOrEqual(1)
       expect(ring.r).toBeCloseTo(planet.rings[i].r, 9)
     })
-    expect(moon.suns.length).toBe(1)
-    expect(Math.abs(moon.suns[0].x - planet.suns[0].x)).toBeLessThanOrEqual(1)
-    expect(Math.abs(moon.suns[0].y - planet.suns[0].y)).toBeLessThanOrEqual(1)
-    expect(moon.suns[0].radius).toBe(planet.suns[0].radius)
+    expect([moon.self, planet.self]).toEqual([undefined, undefined])
   })
 })
 

@@ -26,7 +26,7 @@ describe('SceneRenderer', () => {
   test('singularity is drawn at the origin with a palette-only framebuffer', () => {
     const scene = new SceneRenderer(WIDTH, HEIGHT, 1)
     const camera = centredCamera()
-    scene.draw(EMPTY_VIEW, camera, { epoch: 'singularity', time: 0, realTime: 0.3, showDarkMatter: false })
+    scene.draw(EMPTY_VIEW, camera, { epoch: 'singularity', time: 0, realTime: 0.3, showDarkMatter: false, singularity: { x: 100, y: 60, t: 0.3, hover: 0, toX: 0, toY: 0, gather: 0, calm: false } })
 
     expect(scene.fb.get(100, 60)).toBe(C.white)
 

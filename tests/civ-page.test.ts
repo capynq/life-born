@@ -358,7 +358,6 @@ describe('civ card facts', () => {
     book,
     chronicle,
     worldYear: 2e9,
-    asks: [],
     statusOf: (_civ, info) => (info === undefined ? 'ended' : info.pattern === PATTERN.boom ? 'boom' : 'none'),
     historyOf: () => ({ values: [1, 2, 3], peak: 3, rev: 1 }),
     hueOf: () => '#6aa8ff',

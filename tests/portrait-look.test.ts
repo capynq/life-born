@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { Flag, Kind } from '../src/sim/bodies'
 import { portraitLookOf } from '../src/app/portraitLook'
-import { PAIR_DWARF_COOLING_AGE } from '../src/render/pairs'
+import { PAIR_DWARF_COOLING_AGE } from '../src/systems/pairOrbit.constants'
 import { dwarfSurfaceLook, starKindOf, starSurfaceLook } from '../src/render/closeStarLook'
 import { whiteDwarfTempK } from '../src/render/closeRemnant'
 import { PAIR_STAGE_CODE } from '../src/systems/binary'
@@ -89,5 +89,24 @@ describe('portrait look follows the close-up', () => {
   test('a single body is read as itself', () => {
     expect(portraitLookOf(1, frameOf(Kind.Star, Flag.Giant, 12, 5), 0).kind).toBe('giant')
     expect(portraitLookOf(1, frameOf(Kind.Planet, Flag.Rogue, 0, 5), 0).kind).toBe('rogue')
+  })
+})
+
+describe('the portrait of a gas cloud (LB-135)', () => {
+  test('it is a cloud of its own shape, never a star', () => {
+    const draw = (id: number) => {
+      const look = starLook(Kind.Dust, 0, 0.1, 500, 0, { id, omega: 0, disc: null })
+      expect(look.kind).toBe('gas')
+      expect(look.face).toBeUndefined()
+      const px = new Uint8ClampedArray(64 * 64 * 4)
+      renderStar(look, px, 64)
+      return px
+    }
+    const a = draw(11)
+    const lit = a.filter((v, k) => k % 4 === 3 && v > 0).length / (64 * 64)
+    expect(lit).toBeGreaterThan(0.25)
+    expect(lit).toBeLessThan(0.85)
+    expect(draw(11)).toEqual(a)
+    expect(draw(12)).not.toEqual(a)
   })
 })

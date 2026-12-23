@@ -10,7 +10,7 @@ import { Framebuffer } from '../src/render/framebuffer'
 import { encodePNG } from '../src/render/png'
 import { C, PALETTE_ABGR, PALETTE_HEX, PALETTE_RGB, PALETTE_SIZE, RAMP } from '../src/render/palette'
 import { rampIndex } from '../src/render/dither'
-import { circle, ditherCircle, fillCircle, line, ring } from '../src/render/raster'
+import { circle, fillCircle, line, ring } from '../src/render/raster'
 import { Bodies, Kind } from '../src/sim/bodies'
 import { Rng } from '../src/sim/rng'
 
@@ -133,7 +133,6 @@ describe('palette invariant', () => {
     new DustLayer().draw(fb, bodies, cam)
     fillCircle(fb, 50, 50, 8, C.ember)
     ring(fb, 120, 60, 10, 20, C.teal, 0.7)
-    ditherCircle(fb, 150, 30, 12, C.lava, C.lavaBright, 0.4)
 
     const effects = new Effects()
     effects.add({ kind: 'shockwave', x: 0, y: 0, born: 0, duration: 2, maxRadius: 80, color: C.haze })

@@ -1,11 +1,10 @@
 import { layoutGalaxyLabels } from '../../galaxies/labels'
 import { Z0 } from '../../render/closeup'
-import { darkAgesLine, openingLook } from '../../render/opening'
+import { darkAgesLine } from '../../render/opening'
 import { cloudClock } from '../../render/relief/cloudClock'
 import { driftClock } from '../../render/relief/deckDrift'
 import { type SceneState, farZoomOf, memberTintOf, starLodAlpha } from '../../render/scene'
 import type { GalaxyTracker } from '../../galaxies/tracker'
-import type { BangFx } from '../../render/bangFx'
 import { Camera } from '../../render/camera'
 import type { HabitabilityCache, OverlayPrefs } from '../../render/planetOverlay'
 import type { Presenter } from '../../render/present'
@@ -21,6 +20,8 @@ import type { GalaxyWatch } from '../galaxies'
 import type { Opening } from '../opening'
 import type { CameraControl } from '../cameraControl'
 import type { CloseUp } from '../closeUp'
+import type { Input } from '../input'
+import type { PaceControl } from '../paceControl'
 import type { SelectionControl } from '../selectionControl'
 import type { WorldLookup } from '../worldLookup'
 import type { PageFlags } from '../pageFlags'
@@ -49,7 +50,8 @@ export interface DrawPhaseDeps {
   selection: SelectionView
   toasts: ToastSink
   opening: Opening
-  bangFx: BangFx
+  pace: Pick<PaceControl, 'rate'>
+  input: Pick<Input, 'pointer'>
   fateDirector: FateDirector
   galaxies: GalaxyTracker
   galaxyWatch: GalaxyWatch
@@ -104,12 +106,13 @@ export class DrawPhase {
   }
 
   compose(c: TickContext): void {
-    const { camera, cam, selection, opening, bangFx, fateDirector, galaxyWatch, galaxyLabels, habitability, overlayPrefs, milestones, flags, closeUp } = this.d
+    const { camera, cam, selection, opening, fateDirector, galaxyWatch, galaxyLabels, habitability, overlayPrefs, milestones, flags, closeUp } = this.d
     const { at, realTime, frame, epoch, haloRows, view, systemTime, galaxiesImaged, selected, hover, labelStarId, overSingularity } = c
     const showDarkMatter = flags.darkMatter
     const still = reducedMotion()
     driftClock.step(systemTime, realTime, still)
     cloudClock.step(systemTime, realTime, still)
+    opening.stage.step(frame, realTime, this.d.pace.rate)
     closeUp.beginFrame()
     const closeScene = frame !== null && closeUp.sceneSubject() !== null && (closeUp.deep || closeUp.glide.active || (cam.glide.active && camera.zoom > Z0)) ? closeUp.buildFocus(frame, view, systemTime, realTime, c.spin) : null
     const cosmicOn = epoch === 'cosmos'
@@ -137,9 +140,9 @@ export class DrawPhase {
       ride: cam.rideMarker(view, systemTime) ?? undefined,
       planetMarks: habitability,
       planetHighlight: overlayPrefs.enabled,
-      singularity: epoch === 'singularity' ? bangFx.singularity(at, overSingularity) : undefined,
+      singularity: epoch === 'singularity' ? opening.stage.point(at, overSingularity, this.d.input.pointer, camera, c.elapsedMs / 1000, still) : undefined,
       galaxies: galaxiesImaged,
-      opening: cosmicOn ? openingLook(cosmicAge) : undefined,
+      opening: cosmicOn ? opening.stage.scene(camera, still) : undefined,
       firstLight: firstLightNow ?? undefined,
       darkAges: cosmicOn && !milestones.has('star'),
       redshift: cosmicOn && frame ? frame.hubble * frame.scale : undefined,
@@ -162,9 +165,9 @@ export class DrawPhase {
   }
 
   mark(c: TickContext): void {
-    const { cam, selection, selector, closeUp } = this.d
+    const { cam, selection, selector } = this.d
     const { frame, view, systemTime } = c
-    cam.mark(view, systemTime, frame && closeUp.held !== null ? closeUp.held : selection.followsBody && frame ? (closeUp.body ?? selector.bodyOfSelection()) : null)
+    cam.mark(view, systemTime, selection.followsBody && frame ? selector.bodyOfSelection() : null)
   }
 
   draw(c: TickContext): void {
@@ -203,7 +206,7 @@ export class DrawPhase {
     if (strip !== null) {
       boxes.push(strip)
     }
-    systemLabels.update(this.d.civPage.presence.labels(frame, c.realTime, { ...bands, surface: this.d.closeUp.city?.depth ?? 0 }, boxes, camera.viewW * ART_SCALE, camera.viewH * ART_SCALE, scene.tags))
+    systemLabels.update(this.d.civPage.presence.labels(frame, c.realTime, { ...bands, surface: this.d.closeUp.city?.depth ?? 0 }, boxes, camera.viewW * ART_SCALE, camera.freeH * ART_SCALE, scene.tags))
     toasts.push(planetToasts.observe(scene.systemVisibility, client.latest?.time ?? 0))
     if (client.latest) {
       toasts.push(toastPolicy.onPairs(client.latest))

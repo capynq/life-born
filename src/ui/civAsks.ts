@@ -38,7 +38,7 @@ function withOdds(drafts: readonly Draft[]): AskOption[] {
 }
 
 const BRINK_DRAFTS: Record<number, Omit<Draft, 'weight'>> = {
-  [OPTION.endure]: { option: OPTION.endure, label: 'Endure', effect: 'A dark age · they live on', did: 'endured' },
+  [OPTION.endure]: { option: OPTION.endure, label: 'Endure', effect: 'Survive in a dark age', did: 'endured' },
   [OPTION.ascend]: { option: OPTION.ascend, label: 'Ascend', effect: 'They end by their own choice', did: 'ascended' },
   [OPTION.scatter]: { option: OPTION.scatter, label: 'Scatter', effect: 'New peoples · the old one ends', did: 'scattered into new peoples' },
   [OPTION.fall]: { option: OPTION.fall, label: 'Fall', effect: 'They end', did: 'fell' },
@@ -69,7 +69,7 @@ export function askOptions(c: AskContext): AskOption[] {
         { option: OPTION.border, label: 'A border', effect: `No settling toward ${c.otherWord}`, did: `closed the border to ${c.otherWord}`, weight: CIV.contact[1] },
       ]
       if (union) {
-        drafts.push({ option: OPTION.union, label: 'Union', effect: `Join ${c.otherWord} · they end as a people`, did: `joined ${c.otherWord}`, weight: CIV.contact[2] })
+        drafts.push({ option: OPTION.union, label: 'Union', effect: `They end, as part of ${c.otherWord}`, did: `joined ${c.otherWord}`, weight: CIV.contact[2] })
       }
       return withOdds(drafts)
     }

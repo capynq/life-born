@@ -1,10 +1,9 @@
+import type { LifeHost } from '../ui/lifeCard'
 import type { SimEvent } from '../engine/events'
 import type { Command } from '../engine/commands'
-import { civTitle, civWord, giveCivNames } from '../names/civNames'
+import { civWord, giveCivNames } from '../names/civNames'
 import type { SavedRef } from '../save/format'
-import { AskPanel, type AskItemView } from '../ui/askPanel'
-import { stagePhrase, tpQuestion, TP_TITLE, yearsLeftText } from '../ui/civText'
-import { say } from '../ui/messages'
+import { stagePhrase, TP_TITLE } from '../ui/civText'
 import { CIV_FLAG } from '../features/civs/frame'
 import type { FeedDraft, FocusTarget, PinKey } from '../ui/feedTypes'
 import type { KeyValueStorage } from '../ui/onboarding'
@@ -12,7 +11,10 @@ import type { ToastSink } from '../ui/toastPolicy'
 import type { FrameData } from '../worker/protocol'
 import type { CivTabView } from '../ui/civTab'
 import type { ShareView } from '../ui/shareBar'
-import { civNoteOf, civPlaceOf, dwellersOf, civTabView, galaxyCivLine } from './civCard'
+import { AskDesk } from './askDesk'
+import { civNoteOf, civPlaceOf, dwellersOf, galaxyCivLine } from './civCard'
+import { CivPeople } from './civPeople'
+import { CARD_FRESH_S } from './civWiring.constants'
 import { galaxyShares } from './civShare'
 import { CivChronicle } from './civChronicle'
 import { CivFaces } from './civFaces'
@@ -28,7 +30,7 @@ import { NOD_HUE } from './civNods.constants'
 import { NOD_TEXT } from '../ui/nodText'
 import { CivPresence } from './civRosterUi'
 import { CivHold } from './civHold'
-import { CivWatch, type OpenAsk } from './civWatch'
+import { CivWatch } from './civWatch'
 import { CivTimeline } from './civTimeline'
 import type { SwarmRows } from './civSwarms'
 import { swarmCardOf, type SwarmCardView } from './swarmCard'
@@ -56,8 +58,6 @@ export interface CivPageDeps {
   /* A panel (Settings, Help, the Codex, the log) covers the view: number keys belong to it, not the ask. */
   covered(): boolean
   pace: { attachPlayer(player: () => boolean): void; attachHold(hold: () => number | null, about: () => { civ: number } | null): void; sync(): void; dropAtOnce(): void }
-  /* The HUD's civilisation count: a click flies to the next civ. */
-  hudLine?: HTMLElement
   /* A jump to a civ asks the card to open on Civilisation there. */
   civTab?(sysId: number, planet: number | null): void
 }
@@ -65,6 +65,9 @@ export interface CivPageDeps {
 /* What watch mode needs from the page beyond the civ page itself, handed over once the camera and selection exist (main.ts). */
 export type WatchWiring = Pick<WatchDeps, 'tips' | 'speed' | 'syncSpeed' | 'selector' | 'cam' | 'camera' | 'reduced' | 'now' | 'world'> & {
   controls: { onTheirPace(action: () => void): void; onRelease(action: () => void): void }
+  /* The card (LB-135): a question or the life line of the people watched takes its place, and a question waits while a name is typed on it. */
+  card: { readonly renaming: boolean; readonly spot: { measure(): void }; readonly life: LifeHost }
+  showUi(): void
   lifeWatch: { setMindsAction(action: (host: number, slot: number, where: FocusTarget) => void): void }
 }
 
@@ -78,15 +81,15 @@ export interface CivCardFacts {
   dwellers?: string | undefined
 }
 
-const askKey = (ask: OpenAsk): string => `${ask.civ}:${ask.tp}`
-
-/* The page side of civilisations (LB-9): the C4 map layer, and C5's watch, firsts, ask panel and card lines, built here so main.ts wires one object. It hands the pace control the player flag, and re-syncs the pace when the tab hides or shows (no tick runs in a hidden tab). */
+/* The page side of civilisations (LB-9): the C4 map layer, and C5's watch, firsts, questions and card lines, built here so main.ts wires one object. It hands the pace control the player flag, and re-syncs the pace when the tab hides or shows (no tick runs in a hidden tab). */
 export class CivPage {
   readonly layer = new CivLayer()
   readonly looks: CivLooks
   readonly watch: CivWatch
   readonly firsts: CivFirsts
-  readonly panel: AskPanel
+  readonly people: CivPeople
+  /* The questions on the card, once attachWatch ran. */
+  desk: AskDesk | null = null
   readonly presence: CivPresence
   private readonly faces: CivFaces
   readonly chronicle = new CivChronicle()
@@ -95,13 +98,16 @@ export class CivPage {
   watching: WatchMode | null = null
   /* The hold for the civilisation looked at (LB-128), once attachWatch ran. */
   hold: CivHold | null = null
-  private picked: string | null = null
+  /* The people the card last showed: turning to another brings its question up. */
+  private facing = -1
   private cardKey = ''
   private trafficKey = ''
   private trafficView: TrafficView | null = null
   /* The wall time of the event being heard, for the first megastructure's pulse. */
   private eventAt = 0
   private cardFacts: CivCardFacts = { view: null }
+  /* The wall time (ms) of the tick the card last asked for its people. */
+  private cardAt = Number.NEGATIVE_INFINITY
 
   constructor(private readonly d: CivPageDeps) {
     const book = this.layer.book
@@ -112,28 +118,8 @@ export class CivPage {
     this.looks = new CivLooks({ book, hues: this.layer.hues, phase: this.layer.fx.phase })
     this.watch = new CivWatch({ seed: d.seed, book, client: d.client, saved: d.saved, systemOf: d.systemOf, hueOf: (civ) => this.layer.hues.hueOf(civ), log: d.log, toasts: d.toasts, storage: d.storage, autopilot: d.autopilot, visible: () => document.visibilityState === 'visible' })
     this.firsts = new CivFirsts({ seed: d.seed, book, log: d.log, toasts: d.toasts, galaxies: d.galaxies, hueOf: (civ) => this.layer.hues.hueOf(civ), whereOf: (civ, frame) => this.watch.whereOf(civ, frame), swarms: this.layer.swarms, pulse: (sysId, civ) => this.layer.fx.pulse(sysId, civ, 'found', this.eventAt) })
-    this.panel = new AskPanel(d.ui, {
-      choose: (key, option) => {
-        const ask = this.askOf(key)
-        if (ask !== undefined) {
-          this.watch.choose(ask, option)
-        }
-      },
-      show: (key) => {
-        const ask = this.askOf(key)
-        const frame = d.client.latest
-        const where = ask === undefined || frame === null ? null : this.watch.whereOf(ask.civ, frame)
-        if (where !== null) {
-          d.focus(where)
-        }
-      },
-      pick: (key) => {
-        this.picked = key
-      },
-      keysOff: () => d.covered(),
-    })
-    this.presence = new CivPresence({ seed: d.seed, ui: d.ui, layer: this.layer, shields, storage: d.storage, focus: (target) => d.focus(target), civTab: (sysId, planet) => d.civTab?.(sysId, planet), watch: (civ) => this.toggleWatch(civ), watching: () => this.watching?.watched ?? -1 })
-    d.hudLine?.addEventListener('click', () => this.nextCiv())
+    this.presence = new CivPresence({ seed: d.seed, ui: d.ui, layer: this.layer, shields, storage: d.storage, focus: (target) => d.focus(target), civTab: (sysId, planet) => d.civTab?.(sysId, planet), watch: (civ) => this.toggleWatch(civ), watching: () => this.watching?.watched ?? -1, shown: (at) => this.shownCiv(at), askOf: (civ) => this.questionOf(civ) })
+    this.people = new CivPeople({ seed: d.seed, layer: this.layer, book, chronicle: this.chronicle, presence: this.presence, faces: this.faces, watched: () => this.watching?.watched ?? -1 })
     d.pace.attachPlayer(() => this.watch.player())
     document.addEventListener('visibilitychange', () => {
       d.pace.sync()
@@ -160,9 +146,15 @@ export class CivPage {
 
   attachWatch(w: WatchWiring): void {
     const d = this.d
-    const mode = new WatchMode({ ...w, seed: d.seed, ui: d.ui, book: this.layer.book, timeline: this.timeline, client: d.client, presence: this.presence, focus: (target) => d.focus(target), civTab: (sysId, planet) => d.civTab?.(sysId, planet), held: () => this.held, dropAtOnce: () => d.pace.dropAtOnce() })
+    const mode = new WatchMode({ ...w, seed: d.seed, ui: d.ui, book: this.layer.book, timeline: this.timeline, client: d.client, presence: this.presence, focus: (target) => d.focus(target), civTab: (sysId, planet) => d.civTab?.(sysId, planet), held: () => this.held, peopleOf: (civ, frame) => this.people.of(civ, frame, w.now()), dropAtOnce: () => d.pace.dropAtOnce() })
     this.watching = mode
     this.presence.setTips(w.tips)
+    this.desk = new AskDesk({ seed: d.seed, ui: d.ui, tips: w.tips, watch: this.watch, latest: () => d.client.latest, focus: (target) => d.focus(target), peopleOf: (civ, frame) => this.people.of(civ, frame, w.now()), hueOf: (civ) => this.presence.hueOf(civ, false), emblemOf: (civ) => this.presence.emblemOf(civ, false), covered: () => d.covered(), hidden: () => d.ui.classList.contains('ui-hidden'), showUi: () => w.showUi(), renaming: () => w.card.renaming, moved: (on) => {
+      if (on) {
+        mode.shutLook()
+      }
+      w.card.spot.measure()
+    }, now: w.now })
     const world = w.world
     if (world !== undefined) {
       this.presence.setWorlds(() => world.watch.rows)
@@ -192,6 +184,11 @@ export class CivPage {
     return this.watching?.active === true
   }
 
+  /* A question stands over the card (LB-135). */
+  get questionUp(): boolean {
+    return this.desk?.isUp === true
+  }
+
   stopWatch(): void {
     this.watching?.stop()
   }
@@ -211,8 +208,15 @@ export class CivPage {
     return this.watch.asking && this.watch.player()
   }
 
-  private askOf(key: string): OpenAsk | undefined {
-    return this.watch.asks.find((ask) => askKey(ask) === key)
+  /* Whose people the card shows at a tick's wall second, -1 when it shows none: the row the rail lights. */
+  private shownCiv(at: number): number {
+    return at - this.cardAt / 1000 < CARD_FRESH_S ? (this.cardFacts.view?.civ ?? -1) : -1
+  }
+
+  /* The question a civ waits on, in words, or ''. */
+  private questionOf(civ: number): string {
+    const ask = this.watch.asks.find((open) => open.civ === civ && this.watch.sentOf(open, this.layer.book.worldYear) === null)
+    return ask === undefined ? '' : (TP_TITLE[ask.tp] ?? '')
   }
 
   observe(frame: FrameData, at: number): void {
@@ -248,27 +252,12 @@ export class CivPage {
     this.presence.next(this.d.client.latest)
   }
 
-  /* Every tick: the ask panel, and the HUD focus line while an ask is open (undefined otherwise). */
+  /* Every tick: the question on the card, and the HUD focus line while an ask is open (undefined otherwise). */
   tick(frame: FrameData | null): string | undefined {
     const year = frame?.worldYear ?? 0
-    const items = this.watch.asks.map((ask) => this.viewOf(ask, year))
-    const current = items.find((item) => item.key === this.picked) ?? items[0] ?? null
-    this.panel.render(items, current, this.watch.firstAsk ? say('civAskHint').text : undefined)
+    this.desk?.tick(frame)
     this.watching?.render()
     return this.watch.focusLine(year)
-  }
-
-  private viewOf(ask: OpenAsk, year: number): AskItemView {
-    const { seed } = this.d
-    return {
-      key: askKey(ask),
-      civ: civTitle(seed, ask.civ),
-      title: TP_TITLE[ask.tp] ?? '',
-      question: tpQuestion(ask.tp, ask.cause, ask.cause >= 0 ? civWord(seed, ask.cause) : 'another civilisation'),
-      options: this.watch.optionsOf(ask),
-      left: yearsLeftText(ask.deadline, year),
-      sent: this.watch.sentOf(ask, year),
-    }
   }
 
   /* The living people on a world now, in words. */
@@ -279,47 +268,25 @@ export class CivPage {
 
   /* The card's civ facts for the selected star (planet null) or world, rebuilt only when the book, the roster, the heard turning points, the asks, the map hues, the pause, the place or the wall second changes. `at` is the tick's wall time in ms. */
   cardFor(frame: FrameData, index: number, planet: number | null, at: number): CivCardFacts {
+    this.cardAt = at
     const sysId = frame.sysId[index] >= 0 ? frame.sysId[index] : frame.id[index]
     const hostId = frame.id[index]
     const book = this.layer.book
     const rung = planet === null ? 0 : this.d.lifeRung(hostId, planet)
     const saved = planet !== null && this.d.saved.planetSaved(sysId, planet)
-    const asks = this.watch.asks
-    const watched = this.watching?.watched ?? -1
-    const key = `${sysId}|${hostId}|${planet}|${rung}|${saved}|${book.rev}|${this.presence.roster.version}|${this.chronicle.rev}|${asks.length}|${Math.floor(at / 1000)}|${watched}|${this.layer.swarms.rev}|${this.layer.hues.size}|${this.layer.hues.changes}|${frame.speed === 0}`
+    const key = `${sysId}|${hostId}|${planet}|${rung}|${saved}|${this.people.keyOf(frame, at)}|${this.layer.swarms.rev}`
     if (key === this.cardKey) {
       return this.cardFacts
     }
     this.cardKey = key
     const place = civPlaceOf(book, sysId, hostId, planet)
-    const roster = this.presence.roster
-    this.cardFacts = place === null
-      ? { view: null, note: civNoteOf(this.d.seed, book, sysId, planet, rung, saved) }
-      : {
-          view: civTabView(
-            {
-              seed: this.d.seed,
-              book,
-              chronicle: this.chronicle,
-              worldYear: frame.worldYear,
-              asks,
-              statusOf: (civ, info) => roster.statusOf(civ, info, at / 1000),
-              historyOf: (civ) => roster.historyOf(civ),
-              hueOf: (civ, ended) => this.presence.hueOf(civ, ended),
-              emblemOf: (civ, ended, large) => this.presence.emblemOf(civ, ended, large),
-              stageIconOf: (civ, stage) => this.presence.stageIcon(civ, stage),
-            },
-            place,
-          ),
-        }
+    this.cardFacts = place === null ? { view: null, note: civNoteOf(this.d.seed, book, sysId, planet, rung, saved) } : { view: this.people.at(place, frame, at) }
     this.cardFacts.dwellers = planet === null ? undefined : this.dwellersAt(hostId, planet)
     this.cardFacts.swarm = planet === null ? this.swarmOf(frame, index) : null
-    if (this.cardFacts.view !== null) {
-      const nod = this.layer.nods?.nodOf(this.cardFacts.view.civ) ?? null
-      this.cardFacts.view.face = this.faces.lookOf(this.cardFacts.view.civ, this.cardFacts.view.ended)
-      this.cardFacts.view.paused = frame.speed === 0
-      this.cardFacts.view.motto = nod === null ? '' : NOD_TEXT[nod].line
-      this.cardFacts.view.watching = this.cardFacts.view.civ === watched
+    const civ = this.cardFacts.view?.civ ?? -1
+    if (civ !== this.facing) {
+      this.facing = civ
+      this.desk?.turnTo(civ)
     }
     return this.cardFacts
   }
@@ -331,11 +298,6 @@ export class CivPage {
     }
     const tone = swarmTone(frame.kind[index] === Kind.WhiteDwarf, (frame.flags[index] & Flag.Giant) !== 0, frame.mass[index])
     return swarmCardOf(this.d.seed, mark, (civ) => this.presence.hueOf(civ, false), { ink: (civ) => hueOrFixed(this.layer.hues, civ), tone })
-  }
-
-  /* The card's question button: the ask panel shows that ask. */
-  pickAsk(key: string): void {
-    this.picked = key
   }
 
   /* The galaxy card's civ line for a galaxy's member ids, or null. */

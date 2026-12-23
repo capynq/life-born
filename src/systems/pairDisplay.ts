@@ -1,5 +1,4 @@
 import { TDE } from '../config'
-import { drawnOrbitRadius } from './drawn'
 import { planetPeriod } from './kepler'
 import { keepsPlanet, orbitOf, PAIR_STAGE_CODE, regimeOf, stableRange, systemLight, type PairOrbit, type PairStageLabel, type Regime } from './binary'
 import { AU_PER_X, ORBIT_CACHE_CAP } from './constants'
@@ -31,7 +30,7 @@ export function stageOfCode(code: number): PairStageLabel {
 }
 
 /* Whether A has died and B is the living star whose fuel the pair body carries. */
-export function livingIsB(pair: PairDisplay): boolean {
+export function livingIsB(pair: Pick<PairDisplay, 'stage'>): boolean {
   return pair.stage === 'wdStar' || pair.stage === 'accreting'
 }
 
@@ -116,10 +115,6 @@ export function lightMassAt(seed: number, view: PairColumns, index: number, star
 
 export function pairKeepsPlanet(pair: PairDisplay, p: PlanetSpec): boolean {
   return keepsPlanet(stableRange(pair.a0, pair.e, pair.regime), p.x)
-}
-
-export function companionRadius(pair: PairDisplay): number {
-  return drawnOrbitRadius(pair.a0)
 }
 
 export function companionStrength(pair: PairDisplay): number {

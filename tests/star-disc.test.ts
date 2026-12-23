@@ -7,10 +7,10 @@ import { Camera, systemViewAlpha } from '../src/render/camera'
 import { lodGrow, Z0 } from '../src/render/closeup'
 import { Framebuffer } from '../src/render/framebuffer'
 import { drawMapStar } from '../src/render/mapStar'
-import { mapPairPoints, pairPoints } from '../src/render/pairs'
+import { newPairNow, placeDiscs } from '../src/render/pairNow'
+import { emptyPlaces } from '../src/systems/pairOrbit'
 import { pickBody } from '../src/render/pick'
 import { drawnPlanetPx } from '../src/render/planetSize'
-import { SYSTEM_PAIR_MIN_ALPHA } from '../src/render/sceneMath'
 import { drawRogue, lostWorldPx } from '../src/render/smallBodies'
 import { SPRITE_MAX_PX } from '../src/render/star.constants'
 import { bodyDiscPx, starDiscs, starReachPx } from '../src/render/starDisc'
@@ -74,33 +74,6 @@ function drawn(host: Host, zoom: number): Framebuffer {
 describe('a pair between the map and the system view', () => {
   const pair: PairDisplay = { regime: 'close', stage: 'pair', mA: 14, mB: 7, sep: 0.05, lum: 1, lightMass: 14, a0: 0.05, e: 0, omega: 0, m0: 1 }
 
-  test('never jumps, at any zoom of the way and at any time', () => {
-    for (let zoom = 14; zoom < 60; zoom *= 1.05) {
-      const shown = systemViewAlpha(zoom * ART_SCALE) / SYSTEM_PAIR_MIN_ALPHA
-      const discs = { a: 5.5, b: 4.5, giant: false }
-      const own = pairPoints(pair, 0, 0, zoom, 0, discs, { ax: 0, ay: 0, bx: 0, by: 0 })
-      const reach = Math.hypot(own.bx, own.by)
-      let before: { x: number; y: number } | null = null
-      for (let t = 0; t < 40; t += 0.01) {
-        const p = mapPairPoints(pair, 0, 0, zoom, t, shown, discs)
-        if (before !== null) {
-          expect(Math.hypot(p.bx - before.x, p.by - before.y)).toBeLessThan(0.1 * reach)
-        }
-        before = { x: p.bx, y: p.by }
-      }
-    }
-  })
-
-  test('is the system view\'s pair where that takes over', () => {
-    const discs = { a: 5.5, b: 4.5, giant: false }
-    for (const t of [0, 3.3, 987]) {
-      const map = { ...mapPairPoints(pair, 0, 0, 40, t, 1, discs) }
-      const system = pairPoints(pair, 0, 0, 40, t, discs)
-      expect(map.bx).toBeCloseTo(system.bx, 9)
-      expect(map.ay).toBeCloseTo(system.ay, 9)
-    }
-  })
-
   test('has a companion that is never lost inside a giant', () => {
     for (const mA of [3, 14, 30, 60]) {
       for (const mB of [1, 3, 14]) {
@@ -111,8 +84,8 @@ describe('a pair between the map and the system view', () => {
           if (b === 0) {
             continue
           }
-          const p = pairPoints(host, 0, 0, zoom, 0, { a, b, giant: true })
-          expect(Math.hypot(p.ax - p.bx, p.ay - p.by) + b).toBeGreaterThan(a + 0.5)
+          const p = placeDiscs(newPairNow(7, host, 0, true), zoom, { a, b, giant: true }, { a: 0, b: 0 }, emptyPlaces())
+          expect(p.sep * zoom + b).toBeGreaterThan(a + 0.5)
         }
       }
     }

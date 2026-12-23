@@ -7,7 +7,7 @@ import type { SimClient } from '../worker/client'
 
 export const HELD_LIMIT = 5
 
-export type GateCamera = Pick<Camera, 'x' | 'y' | 'viewW' | 'viewH' | 'worldToScreenX' | 'worldToScreenY'>
+export type GateCamera = Pick<Camera, 'x' | 'y' | 'viewW' | 'viewH' | 'worldToScreenX' | 'worldToScreenY'> & { readonly freeH?: number }
 
 /* While the idle tour runs, a toast about a place off the screen waits (a first or a saved-body toast, a few) or is dropped; one with no place, or about what is in view, shows as usual. */
 export class TourToastGate implements ToastGate {
@@ -42,7 +42,7 @@ export class TourToastGate implements ToastGate {
     const period = client.latest === null ? 0 : client.latest.period
     const sx = camera.worldToScreenX(nearImage(x, camera.x, period))
     const sy = camera.worldToScreenY(nearImage(y, camera.y, period))
-    return sx >= 0 && sx < camera.viewW && sy >= 0 && sy < camera.viewH
+    return sx >= 0 && sx < camera.viewW && sy >= 0 && sy < (camera.freeH ?? camera.viewH)
   }
 
   keep(held: HeldToast): void {

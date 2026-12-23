@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { BangFx, GATHER_MS, TOOLTIP_QUIET_MS, SINGULARITY_REACH_ART } from '../src/render/bangFx'
+import { BangFx, TOOLTIP_QUIET_MS, SINGULARITY_REACH_ART } from '../src/render/bangFx'
 import { parseWorldParams } from '../src/ui/params'
 import { Milestones, PROMPT_HOLD_MS, STAR_PROMPT_AFTER_MS, type FirstKind } from '../src/ui/milestones'
 import { Onboarding, ONBOARDING_KEY, type KeyValueStorage } from '../src/ui/onboarding'
@@ -15,47 +15,47 @@ function memoryStorage(initial: Record<string, string> = {}): KeyValueStorage {
   }
 }
 
+const GATHER_MS = 1000
+const DARK_MS = 300
+const WAIT_MS = GATHER_MS + DARK_MS
+
 describe('bang gather and send', () => {
-  test('a press sends the bang once, after 350 ms', () => {
-    const fx = new BangFx(false)
+  test('a press sends the bang once, after the gather and the dark', () => {
+    const fx = new BangFx(GATHER_MS, DARK_MS)
     expect(fx.press(1000)).toBe(true)
-    expect(fx.poll(1000 + GATHER_MS - 1)).toBe(false)
-    expect(fx.poll(1000 + GATHER_MS)).toBe(true)
-    expect(fx.poll(1000 + GATHER_MS + 1)).toBe(false)
+    expect(fx.poll(1000 + WAIT_MS - 1)).toBe(false)
+    expect(fx.poll(1000 + WAIT_MS)).toBe(true)
+    expect(fx.poll(1000 + WAIT_MS + 1)).toBe(false)
   })
 
   test('presses while gathering or after the bang are ignored', () => {
-    const fx = new BangFx(false)
+    const fx = new BangFx(GATHER_MS, DARK_MS)
     fx.press(0)
     expect(fx.press(100)).toBe(false)
-    fx.poll(GATHER_MS)
-    fx.bang(400)
-    expect(fx.press(500)).toBe(false)
+    fx.poll(WAIT_MS)
+    fx.bang(1400)
+    expect(fx.press(1500)).toBe(false)
   })
 
-  test('gather progress runs 0 to 1 over the gather window', () => {
-    const fx = new BangFx(false)
+  test('the gather runs 0 to 1 and stays drawn in until the bang is back from the worker', () => {
+    const fx = new BangFx(GATHER_MS, DARK_MS)
     fx.press(0)
-    expect(fx.gatherProgress(0)).toBe(0)
-    expect(fx.gatherProgress(GATHER_MS / 2)).toBeCloseTo(0.5, 9)
-    expect(fx.gatherProgress(10 * GATHER_MS)).toBe(1)
+    expect(fx.gathered(0)).toBe(0)
+    expect(fx.gathered(GATHER_MS / 2)).toBeCloseTo(0.5, 9)
+    expect(fx.gathered(10 * GATHER_MS)).toBe(1)
+    fx.poll(WAIT_MS)
+    expect(fx.gathered(WAIT_MS + 50)).toBe(1)
+    fx.bang(WAIT_MS + 60)
+    expect(fx.gathered(WAIT_MS + 70)).toBe(0)
   })
 
-  test('the singularity hover reach is set and the ring period eases between idle and hover', () => {
+  test('the singularity hover reach is set', () => {
     expect(SINGULARITY_REACH_ART).toBe(20)
-    const fx = new BangFx(false)
-    for (let t = 0; t <= 5000; t += 16) {
-      fx.singularity(t, true)
-    }
-    expect(fx.singularity(5016, true).ringPeriod).toBeCloseTo(1.5, 3)
-    for (let t = 5032; t <= 10000; t += 16) {
-      fx.singularity(t, false)
-    }
-    expect(fx.singularity(10016, false).ringPeriod).toBeCloseTo(3, 3)
   })
+
 
   test('body tooltips are quiet for 3 s after the bang', () => {
-    const fx = new BangFx(false)
+    const fx = new BangFx(GATHER_MS, DARK_MS)
     expect(fx.tooltipQuiet(0)).toBe(false)
     fx.bang(1000)
     expect(fx.tooltipQuiet(1000 + TOOLTIP_QUIET_MS - 1)).toBe(true)

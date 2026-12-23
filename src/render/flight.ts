@@ -229,6 +229,12 @@ export class ViewGlide {
     this.running = false
   }
 
+  /* The path waits this long, up to now: see LongFrame. */
+  delay(ms: number, nowMs: number): void {
+    this.startMs = Math.min(nowMs, this.startMs + ms)
+    this.lastMs = Math.min(nowMs, this.lastMs + ms)
+  }
+
   step(nowMs: number, goal: ViewPose, env?: FlyEnv, anchor: Point2 | null = null): ViewPose | null {
     this.goalSeen.x = goal.x
     this.goalSeen.y = goal.y

@@ -1,5 +1,8 @@
-import { BAKE_BUDGET_MS, DEATH_SHAPES, FINE_CAP, FINE_PX, PAINTING_LEVELS, PAINTING_PX, PAINTING_SPAN, PAINTINGS_PER_SHAPE, WARM_BUDGET_MS } from './death.constants'
-import { brushOf, paintTexel, type Brush, type Texel } from './deathPaint'
+import { BAKE_BUDGET_MS, DEATH_SHAPES, FINE_CAP, FINE_PX, LARGE_CAP, PAINTING_CAP, PAINTING_LEVELS, PAINTING_PX, PAINTING_SPAN, PAINTINGS_PER_SHAPE, RANK, YOUNG_ROOM } from './death.constants'
+import { DeathCopies } from './deathCopies'
+import { stepDetailTile } from './deathDetail'
+import type { Paint, Texel } from './deathForms'
+import { brushOf, paintTexel } from './deathPaint'
 import type { DeathShape } from './deathShape'
 
 /* One size of a painting: value in the low byte, colour ramp in the high one. */
@@ -13,10 +16,13 @@ export type Painting = readonly PaintingLevel[]
 
 interface Job {
   key: number
-  fine: boolean
-  /* A cloud on the page waits for it. */
-  wanted: boolean
-  brush: Brush
+  /* A star that has just died waits for it. */
+  young: boolean
+  /* The last frame a cloud asked for it. */
+  asked: number
+  /* The fine copy this one is drawn up from. */
+  from: PaintingLevel | null
+  brush: Paint
   size: number
   row: number
   texels: Uint16Array
@@ -53,53 +59,76 @@ function levelsOf(top: PaintingLevel): Painting {
   return levels
 }
 
-/* The set of death paintings: a few per shape, painted row by row inside a small budget each frame, the ones a death waits for first and the rest quietly after, and kept for the life of the page. The fine copies for a close look are painted on demand and only the last few are kept. */
+/* The death paintings on the page: each is painted row by row, inside a small budget a frame, once a star needs it, and kept until its place is needed by another. The fine copies for a close look are painted the same way, and only a few are kept. */
 export class DeathPaintings {
-  private readonly done = new Map<number, Painting>()
-  private readonly fine = new Map<number, PaintingLevel>()
+  private readonly done = new DeathCopies<Painting>(PAINTING_CAP)
+  private readonly fine = new DeathCopies<PaintingLevel>(FINE_CAP)
+  private readonly large = new DeathCopies<PaintingLevel>(LARGE_CAP)
   private readonly queue: Job[] = []
-  private warmNext = 0
+  /* Counts the pumps, one a frame. */
+  private frame = 0
 
-  get sizes(): { paintings: number; fine: number; waiting: number } {
-    return { paintings: this.done.size, fine: this.fine.size, waiting: this.queue.length }
+  get sizes(): { paintings: number; fine: number; large: number; waiting: number } {
+    return { paintings: this.done.count, fine: this.fine.count, large: this.large.count, waiting: this.queue.length }
   }
 
-  /* The painting, or null while it is still being made; asking for it moves it to the front. */
-  of(shape: DeathShape, painting: number): Painting | null {
+  /* The painting, or null while it is still being made or there is no room for it. `young` is a star that has just died: its painting is made before all others and has room beyond the cap, for its shell stands only for seconds. */
+  of(shape: DeathShape, painting: number, young = false): Painting | null {
     const key = keyOf(shape, painting)
-    const ready = this.done.get(key)
-    if (ready !== undefined) {
-      return ready
+    const { level, make } = this.done.ask(key, this.frame, young ? YOUNG_ROOM : 0)
+    if (make) {
+      this.queue.push(jobOf(key, PAINTING_PX, null))
     }
-    this.ask(key, false, true)
-    return null
+    if (level === null) {
+      const job = this.queue.find((waiting) => waiting.key === key && waiting.size === PAINTING_PX)
+      if (job !== undefined) {
+        job.asked = this.frame
+        job.young ||= young
+      }
+    }
+    return level
   }
 
+  /* The fine copy, or null while it is being made or there is no room for it. */
   fineOf(shape: DeathShape, painting: number): PaintingLevel | null {
     const key = keyOf(shape, painting)
-    const ready = this.fine.get(key)
-    if (ready === undefined) {
-      this.ask(key, true, false)
-      return null
+    const { level, make } = this.fine.ask(key, this.frame)
+    if (make) {
+      this.queue.push(jobOf(key, FINE_PX, null))
     }
-    this.fine.delete(key)
-    this.fine.set(key, ready)
-    return ready
+    return level
   }
 
-  /* One frame's share of the work: more while a cloud waits for the painting in hand than for the quiet rest. */
-  pump(budgetMs?: number): void {
-    const total = DEATH_SHAPES.length * PAINTINGS_PER_SHAPE
-    while (this.queue.length === 0 && this.warmNext < total) {
-      this.ask(this.warmNext++, false, false)
+  /* The fine copy at twice its size with its texels blended, so a cloud that fills the view can be read off it texel by texel. */
+  largeOf(shape: DeathShape, painting: number): PaintingLevel | null {
+    const from = this.fineOf(shape, painting)
+    const key = keyOf(shape, painting)
+    if (from === null && !this.large.holds(key)) {
+      return null
     }
-    const job = this.queue[0]
+    const { level, make } = this.large.ask(key, this.frame)
+    if (make && from !== null) {
+      this.queue.push(jobOf(key, from.size * 2, from))
+    }
+    return level
+  }
+
+  /* One frame's share of the work; the tile of threads is made while no cloud waits. */
+  pump(budgetMs = BAKE_BUDGET_MS): void {
+    this.frame++
+    this.dropUnwanted()
+    const job = this.next()
     if (job === undefined) {
+      stepDetailTile()
       return
     }
-    const until = performance.now() + (budgetMs ?? (job.wanted ? BAKE_BUDGET_MS : WARM_BUDGET_MS))
+    const until = performance.now() + budgetMs
     do {
-      paintRow(job)
+      if (job.from === null) {
+        paintRow(job)
+      } else {
+        doubleRow(job.from, job)
+      }
     } while (job.row < job.size && performance.now() < until)
     if (job.row === job.size) {
       this.queue.splice(this.queue.indexOf(job), 1)
@@ -107,47 +136,64 @@ export class DeathPaintings {
     }
   }
 
-  private ask(key: number, fine: boolean, wanted: boolean): void {
-    if (!fine && this.done.has(key)) {
-      return
-    }
-    const waiting = this.queue.findIndex((job) => job.key === key && job.fine === fine)
-    if (waiting >= 0) {
-      const job = this.queue[waiting]
-      if (wanted && !job.wanted) {
-        job.wanted = true
-        this.queue.unshift(...this.queue.splice(waiting, 1))
+  /* The most urgent job by RANK, the longest waiting first; a cloud in view asks every frame. */
+  private next(): Job | undefined {
+    const rank = (job: Job): number => {
+      if (job.size !== PAINTING_PX) {
+        return RANK.copy
       }
-      return
+      const seen = job.asked >= this.frame - 1
+      if (job.young) {
+        return seen ? RANK.young : RANK.youngAway
+      }
+      return seen ? RANK.seen : RANK.away
     }
-    const size = fine ? FINE_PX : PAINTING_PX
-    const brush = brushOf(DEATH_SHAPES[Math.floor(key / PAINTINGS_PER_SHAPE)], key % PAINTINGS_PER_SHAPE, PAINTINGS_PER_SHAPE)
-    const job: Job = { key, fine, wanted, brush, size, row: 0, texels: new Uint16Array(size * size) }
-    if (wanted) {
-      this.queue.unshift(job)
-    } else {
-      this.queue.push(job)
+    return this.queue.reduce<Job | undefined>((best, job) => (best === undefined || rank(job) < rank(best) ? job : best), undefined)
+  }
+
+  private dropUnwanted(): void {
+    for (let i = this.queue.length - 1; i >= 0; i--) {
+      const { key, from, size } = this.queue[i]
+      if (!(size === PAINTING_PX ? this.done : from === null ? this.fine : this.large).awaits(key)) {
+        this.queue.splice(i, 1)
+      }
     }
   }
 
   private keep(job: Job): void {
     const level = { size: job.size, texels: job.texels }
-    if (!job.fine) {
-      this.done.set(job.key, levelsOf(level))
-      return
-    }
-    this.fine.set(job.key, level)
-    if (this.fine.size > FINE_CAP) {
-      for (const oldest of this.fine.keys()) {
-        this.fine.delete(oldest)
-        break
-      }
+    if (job.from !== null) {
+      this.large.keep(job.key, level)
+    } else if (job.size === FINE_PX) {
+      this.fine.keep(job.key, level)
+    } else {
+      this.done.keep(job.key, levelsOf(level))
     }
   }
 }
 
+function jobOf(key: number, size: number, from: PaintingLevel | null): Job {
+  const brush = brushOf(DEATH_SHAPES[Math.floor(key / PAINTINGS_PER_SHAPE)], key % PAINTINGS_PER_SHAPE)
+  return { key, young: false, asked: -1, from, brush, size, row: 0, texels: new Uint16Array(size * size) }
+}
+
 function keyOf(shape: DeathShape, painting: number): number {
   return DEATH_SHAPES.indexOf(shape) * PAINTINGS_PER_SHAPE + painting
+}
+
+/* Two texels of the large copy lie in each of the fine one's, a quarter to each side of its middle; the colour is the nearest's. */
+function doubleRow(from: PaintingLevel, job: Job): void {
+  const { size, texels } = from
+  const near = job.row >> 1
+  const other = Math.min(size - 1, Math.max(0, near + ((job.row & 1) === 0 ? -1 : 1)))
+  for (let i = 0; i < job.size; i++) {
+    const x = i >> 1
+    const beside = Math.min(size - 1, Math.max(0, x + ((i & 1) === 0 ? -1 : 1)))
+    const own = texels[near * size + x]
+    const value = (9 * (own & FULL) + 3 * (texels[near * size + beside] & FULL) + 3 * (texels[other * size + x] & FULL) + (texels[other * size + beside] & FULL)) / 16
+    job.texels[job.row * job.size + i] = Math.round(value) | (own & 0xff00)
+  }
+  job.row++
 }
 
 function paintRow(job: Job): void {

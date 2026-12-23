@@ -8,6 +8,7 @@ import { CivBanners, placeBanners, type BannerItem, type Box } from '../ui/civBa
 import { iconUrl, type CivIcon } from '../ui/civIcons'
 import { trimmedIcon } from '../ui/trimmedIcon'
 import { CivRail, type RailRowView, type RailWorldView } from '../ui/civRail'
+import { civTipText, countTip, homeWorldTip } from '../ui/railText'
 import { eraIconUrl, eraName } from '../ui/worldIcons'
 import { ShareBar, type ShareView } from '../ui/shareBar'
 import type { TipLayer } from '../ui/tooltip'
@@ -32,7 +33,7 @@ import { RULES, type Bands } from './zoomLadder'
 import { rungInputOf, rungOf } from './civRung'
 import { galaxyRowsOf } from '../features/galaxyRecords/frame'
 
-/* The page's civ presence (LB-124): the roster rail, the map banners and the civilisations view flag. It owns the view flag and the rail's open state (kept in its own storage key, like the help groups); a pick goes through `focus`, the same jump the ask panel and the Story use (FeedFocus: SelectionControl selects, CameraControl flies), so it adds no pose or follow writer. */
+/* The page's civ presence (LB-124): the roster rail, the map banners and the civilisations view flag. It owns the view flag and the rail's open state (kept in its own storage key, like the help groups); a pick goes through `focus`, the same jump the question card and the Story use (FeedFocus: SelectionControl selects, CameraControl flies), so it adds no pose or follow writer. */
 
 export interface CivPresenceDeps {
   seed: number
@@ -47,6 +48,9 @@ export interface CivPresenceDeps {
   /* The rail's Watch button (LB-124 watch), and which civ is watched now (-1 for none). */
   watch?(civ: number): void
   watching?(): number
+  /* Whose people the open card shows at this tick (-1 for none), and the question a civ waits on ('' for none). */
+  shown?(at: number): number
+  askOf?(civ: number): string
 }
 
 export const CIV_RAIL_KEY = 'lifeborn.civRail'
@@ -62,7 +66,7 @@ const STRIP_W = 132
 const STRIP_H = 14
 const STRIP_HOLD_S = 0.6
 const SHARE_MEMO = 8
-const PANEL_SELECTOR = ':scope > .panel, :scope > .controls, :scope > .breadcrumb, :scope > .codex-dock'
+const PANEL_SELECTOR = ':scope > .panel, .rail-plate.is-held, .civ-news, :scope > .controls, :scope > .crumb-row > .breadcrumb, :scope > .codex-dock'
 
 interface Place {
   x: number
@@ -101,7 +105,7 @@ export class CivPresence {
     this.roster = new CivRoster(d.seed)
     this.banners = new CivBanners(d.ui, (civ) => this.pick(civ))
     this.ruler = new TagRuler(d.ui, this.banners)
-    this.rail = new CivRail(d.ui, { pick: (civ) => this.pick(civ), watch: (civ) => d.watch?.(civ), toggleView: () => this.toggleView(), collapsed: (open) => d.storage.set(CIV_RAIL_KEY, open ? 'open' : 'closed') }, d.storage.get(CIV_RAIL_KEY) !== 'closed')
+    this.rail = new CivRail(d.ui, { pick: (civ) => this.pick(civ), next: () => this.next(this.frame), watch: (civ) => d.watch?.(civ), toggleView: () => this.toggleView(), collapsed: (open) => d.storage.set(CIV_RAIL_KEY, open ? 'open' : 'closed') }, d.storage.get(CIV_RAIL_KEY) !== 'closed')
     this.mapShare = new ShareBar('share-map', null, (civ) => this.pick(civ))
     this.mapShare.root.addEventListener('pointerenter', () => { this.stripHover = true })
     this.mapShare.root.addEventListener('pointerleave', () => { this.stripHover = false })
@@ -224,8 +228,7 @@ export class CivPresence {
     if (w === null) {
       return null
     }
-    const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
-    return { eraIcon: eraIconUrl(w.era), countries: w.countries, cities: w.cities, tip: `Home world: ${eraName(w.era)}, ${count(w.countries, 'country', 'countries')}, ${count(w.cities, 'city', 'cities')}` }
+    return { eraIcon: eraIconUrl(w.era), countries: w.countries, cities: w.cities, tip: homeWorldTip(eraName(w.era), w.countries, w.cities) }
   }
 
   /* Who holds a galaxy, as its share bar shows it (null when no civ does); kept until the book, the star count or the hues change. */
@@ -335,7 +338,8 @@ export class CivPresence {
         hue,
         emblem: this.emblemOf(a.civ, a.ended),
         icon: iconUrl(a.ended ? 'ended' : this.stageIcon(a.civ, info?.stage ?? 0), a.ended),
-        count: a.ended ? (ruinShown(book.epitaphs.get(a.civ)?.ended ?? book.worldYear, book.worldYear) ? 'ruins' : '') : `${a.stars}★`,
+        count: a.ended ? (ruinShown(book.epitaphs.get(a.civ)?.ended ?? book.worldYear, book.worldYear) ? 'ruins' : '') : String(a.stars),
+        stars: !a.ended,
         warn: status === 'war' || status === 'brink',
         ended: a.ended,
         size: a.ended ? 0 : a.stars,
@@ -365,7 +369,7 @@ export class CivPresence {
     const book = this.d.layer.book
     const rows = this.roster.rows(book, at)
     const stars = this.galaxyStars()
-    const live = rows.filter((r) => !r.ended).length
+    const tally = this.d.layer.tally()
     const trouble = this.roster.troubled(book, at)
     const news = this.roster.news
     const newsGone = news !== null && !book.civs.has(news.civ)
@@ -378,10 +382,11 @@ export class CivPresence {
     }
     this.rail.render({
       rows: rows.map((r) => this.rowView(r, stars)),
-      head: `${live} alive${trouble > 0 ? ` · ${trouble} in trouble` : ''}`,
-      news: news === null ? null : { key: newsKey, hue: this.hueOf(news.civ, newsGone), emblem: this.emblemOf(news.civ, newsGone, true), title: news.title, text: news.text },
+      count: tally.live,
+      countTip: countTip(civTipText(tally.starfaring, tally.lights, tally.ended), trouble),
+      news: news === null ? null : { key: newsKey, civ: news.civ, hue: this.hueOf(news.civ, newsGone), emblem: this.emblemOf(news.civ, newsGone, true), title: news.title, text: news.text },
       view: this.view,
-      selected: this.lastPicked,
+      selected: this.d.shown?.(at) ?? this.lastPicked,
       watching: this.d.watching?.() ?? -1,
     })
   }
@@ -398,15 +403,13 @@ export class CivPresence {
       emblem: this.emblemOf(r.civ, r.ended, true),
       stageIcon: iconUrl(r.ended ? 'ended' : this.stageIcon(r.civ, r.stage), r.ended),
       stageText: stage?.text ?? '',
-      count: r.ended ? `peak ${r.peak}★` : `${r.stars}★`,
+      stars: r.ended ? r.peak : r.stars,
       badge: r.status === 'home' ? '' : status.text,
       badgeIcon: status.icon === null ? '' : iconUrl(status.icon),
       tone: status.tone,
       trouble: status.trouble,
       ended: r.ended,
-      history: r.history,
-      peak: r.peak,
-      rev: r.rev,
+      ask: r.ended ? '' : (this.d.askOf?.(r.civ) ?? ''),
       world: r.ended ? null : this.worldOf(r.civ),
       rung: info === undefined ? undefined : rungOf(rungInputOf(info, this.d.layer.swarms, stars)),
     }

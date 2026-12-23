@@ -23,9 +23,15 @@ import type { SceneState } from './sceneState'
 import type { BodyView } from './view'
 import type { MemberYield } from './memberYield'
 import { SWARM_KEEP } from './swarmSize.constants'
+import { drawGhosts, strayAt } from './strays'
 import type { SwarmStars } from './swarmStars'
 
 const FAR_HALO_KEEP = 0.3
+
+/* The bodies whose stars a close-up keeps on screen where they truly are (LB-136): the scene draws them ahead of a world's close scene, so its worlds pass over them, and leaves them out of the pass after it. A pair is one body here, both its stars drawn or left out together (LB-137). */
+export function hostStarsOf(close: SceneState['close']): readonly number[] {
+  return close === undefined ? [] : [close.starId]
+}
 
 export function drawBodies(
   fb: Framebuffer,
@@ -41,20 +47,30 @@ export function drawBodies(
   yields: MemberYield,
   swarms: SwarmStars,
   hidden: Set<number>,
+  only?: readonly number[],
 ): void {
-  hidden.clear()
+  if (only === undefined) {
+    hidden.clear()
+  }
   const realTime = state.realTime
   const focusStarId = state.focusStarId
-  const hiddenId = state.close?.self !== undefined ? state.close.starId : undefined
+  /* A close-up's own stars are not among the rest: a star or remnant draws itself close up, and a world's hosts are drawn alone ahead of the scene (`only`). */
+  const closeStars = only === undefined ? hostStarsOf(state.close) : []
   const grow = lodGrow(camera.zoom)
   const systemTime = state.systemTime ?? 0
   const star: MapStar = { seed: worldSeed, id: 0, sx: 0, sy: 0, zoom: camera.zoom, pair: null, dim: 1, haloDim: 1, lift: 0, realTime, systemTime, systemAlpha }
+  if (only === undefined && view.pairs?.gone !== undefined) {
+    drawGhosts(fb, view.pairs.gone, 0, 0, camera, realTime)
+  }
   for (let i = 0; i < view.count; i++) {
     const kind = view.kind[i]
     if (kind === Kind.Dust || kind === Kind.DarkMatter || kind === Kind.Probe || kind === Kind.Halo) {
       continue
     }
-    if (hiddenId !== undefined && view.id !== undefined && view.id[i] === hiddenId) {
+    if (view.id !== undefined && closeStars.includes(view.id[i])) {
+      continue
+    }
+    if (only !== undefined && !only.includes(view.id?.[i] ?? -1)) {
       continue
     }
     const lod = starAlpha < 1 && kind !== Kind.Star ? starAlpha : 1
@@ -64,8 +80,12 @@ export function drawBodies(
     if (lod < 1 && kind !== Kind.Star && lod <= bayer(Math.floor(camera.worldToScreenX(view.x[i])), Math.floor(camera.worldToScreenY(view.y[i])))) {
       continue
     }
-    const sx = camera.worldToScreenX(view.x[i])
-    const sy = camera.worldToScreenY(view.y[i])
+    const stray = strayAt(view, i)
+    const sx = camera.worldToScreenX(view.x[i] + (stray?.dx ?? 0))
+    const sy = camera.worldToScreenY(view.y[i] + (stray?.dy ?? 0))
+    if (stray !== undefined && stray.ghosts.length > 0) {
+      drawGhosts(fb, stray.ghosts, view.x[i], view.y[i], camera, realTime)
+    }
     const size = Math.max(1, view.radius[i] * camera.zoom)
     switch (kind) {
       case Kind.Star: {
@@ -84,7 +104,7 @@ export function drawBodies(
         }
         const dim = focusDimFor(starId, focusStarId) === 1 ? 1 : starDim
         const farMix = starAlpha < 1 && !isBrightStar(view, i) ? 1 - starAlpha : 0
-        const pair = pairAt(worldSeed, view, i, starId)
+        const pair = view.pairs?.of(starId)?.pair ?? pairAt(worldSeed, view, i, starId)
         const haloDim = 1 - farMix * (1 - FAR_HALO_KEEP)
         const plated = swarm > 0 && swarms.draw(fb, view, i, starId, sx, sy, camera.zoom, state, systemAlpha, dim, haloDim)
         if (plated) {

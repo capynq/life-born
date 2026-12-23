@@ -3,14 +3,17 @@ import type { PlanetLook } from '../surface/look'
 import type { CivLook } from '../surface/civLook'
 import { moonAnchorInto, type Point } from '../render/planets'
 import { moonWorldOrbit } from '../render/closeScene'
-import type { CloseBody } from '../render/closeup'
+import { Z0, type CloseBody } from '../render/closeup'
 import { ageHost, habitabilityLight, hostTimeOf, type AgedHost } from '../systems/habitability'
 import type { GalaxyTracker } from '../galaxies/tracker'
 import type { NameBook, NameRecord } from '../names/book'
 import { displayName } from '../names/book'
 import { conceivedPlanets, drawnOffsetInto, effectiveSpec, findRogue, hostBornAt, hostForming, hostHit, hostSystemId, hostTraits, planetStateFor, readSlot, slotStatus, starSystemSeed, systemOfStar, type SlotReading, type Offset, type PlanetSpec, type PlanetState, type StarLight } from '../systems'
 import type { ImpactItem } from '../render/impactTypes'
-import { lightMassAt, pairAt } from '../systems/pairDisplay'
+import { lightMassAt, pairAt, type PairDisplay } from '../systems/pairDisplay'
+import type { SunIndex } from '../systems/pairStars'
+import { bodyPlaceInto } from '../render/strays'
+import { pairStarPlace } from '../render/pairPlace'
 import { hostClimate, hostHandOf } from '../systems/handRows'
 import type { SystemSpec } from '../systems/types'
 import { kindName, namedHoverText } from '../ui/describe'
@@ -24,22 +27,24 @@ import { remnantWords } from '../ui/remnantWords'
 import { remnantBook } from '../render/remnantBook'
 import { QUIET_NEUTRON_FLAG } from '../ui/describeKind'
 import { isCentralHoleState } from '../galaxies/haloRows'
-import { Kind } from '../sim/bodies'
+import { Flag, Kind } from '../sim/bodies'
+import { pairFactsAt } from './selfFocus'
+import { sunName } from './sunName'
 import { rotationNow } from '../systems/spin'
 import { endingLine, livingLine } from '../ui/yourStars'
 import type { SimClient } from '../worker/client'
 import { clockOf } from './frameIntake'
 import type { FrameData } from '../worker/protocol'
 import type { Naming } from './naming'
-import { bodyDiscPx } from '../render/starDisc'
+import { bodyDiscPx, type StarView } from '../render/starDisc'
 import type { BodyView } from '../render/view'
 import type { LifeBook, LifeFall, LifeTally } from './lifeBook'
 import type { LifeRow } from '../features/life/frame'
 import { lifeCardLines, lifeStory, peopledLife, type LifeCardLines, type LifeLoss } from '../ui/describeLife'
 
-export interface Positions {
+/* With a frame's or a view's other columns, a pair's two stars each have a place of their own. */
+export interface Positions extends Partial<StarView> {
   count: number
-  id?: ArrayLike<number>
   x: ArrayLike<number>
   y: ArrayLike<number>
 }
@@ -204,36 +209,62 @@ export class WorldLookup {
   /* How large a body of the view is drawn. */
   readonly discPx = (view: BodyView, index: number, zoom: number): number => bodyDiscPx(view, index, zoom, this.d.seed)
 
-  readonly focusWorld = (b: CloseBody, view: Positions, systemTime: number, out: Point): boolean => {
+  /* The pair a body is, by its id, null for a lone star or a body that is gone. */
+  readonly pairOf = (bodyId: number): PairDisplay | null => {
+    const frame = this.d.client.latest
+    const at = frame ? indexOfId(frame.id, frame.count, bodyId) : -1
+    return frame && at >= 0 ? pairAt(this.d.seed, frame, at, bodyId) : null
+  }
+
+  /* Where a star is, one of a pair (`sun`) or the pair as a whole; `zoom` when it is asked for another zoom than the view's, as by a flight for its end. A star the pair no longer has is the one that is left. */
+  readonly starWorld = (starId: number, view: Positions, systemTime: number, out: Point, zoom = view.pairs?.zoom ?? 0, sun?: SunIndex, lead?: SunIndex): boolean => {
+    const at = view.id === undefined ? -1 : indexOfId(view.id, view.count, starId)
+    if (at < 0) {
+      return false
+    }
+    if (view.radius !== undefined && (view.pairStage?.[at] ?? 0) > 0) {
+      pairStarPlace(out, view as Positions & StarView, at, starId, { sun, lead, zoom, seed: this.d.seed, t: systemTime, spec: this.systemAround(starId) })
+      return true
+    }
+    bodyPlaceInto(out, view, at)
+    return true
+  }
+
+  /* What a star's worlds circle. The page's view has it as the star's place; a frame as the sim sent it has a pair on its common centre, though the worlds of a mid or wide one circle A. */
+  private worldsMiddle(starId: number, at: number, view: Positions, systemTime: number, out: Point, zoom = Z0): void {
+    out.x = view.x[at]
+    out.y = view.y[at]
+    if (view.pairs === undefined && (view.pairStage?.[at] ?? 0) > 0 && this.pairOf(starId)?.regime !== 'close') {
+      this.starWorld(starId, view, systemTime, out, zoom, 0)
+    }
+  }
+
+  readonly focusWorld = (b: CloseBody, view: Positions, systemTime: number, out: Point, zoom?: number): boolean => {
+    if (b.planetIndex === null) {
+      return this.starWorld(b.starId, view, systemTime, out, zoom, b.sun)
+    }
     if (view.id === undefined) {
       return false
     }
     const at = indexOfId(view.id, view.count, b.starId)
-    if (b.planetIndex === null) {
-      if (at < 0) {
-        return false
-      }
-      out.x = view.x[at]
-      out.y = view.y[at]
-      return true
-    }
     const spec = this.systemAround(b.starId)
     const planet = spec.planets[b.planetIndex]
     if (at < 0 || planet === undefined || this.slotOfStar(b.starId, b.planetIndex).state !== 'present') {
       return false
     }
+    this.worldsMiddle(b.starId, at, view, systemTime, out, zoom)
     if (b.comet !== undefined) {
       const item = this.comets(b.comet)
       if (item === undefined) {
         return false
       }
-      out.x = view.x[at] + item.dx
-      out.y = view.y[at] + item.dy
+      out.x += item.dx
+      out.y += item.dy
       return true
     }
     drawnOffsetInto(this.followOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
-    out.x = view.x[at] + this.followOffset.dx
-    out.y = view.y[at] + this.followOffset.dy
+    out.x += this.followOffset.dx
+    out.y += this.followOffset.dy
     const moonIndex = b.moonIndex
     const moon = moonIndex === null ? undefined : planet.moons[moonIndex]
     if (moon !== undefined && moonIndex !== null) {
@@ -246,13 +277,14 @@ export class WorldLookup {
 
   readonly quietFlag = (frame: FrameData, index: number): number => (frame.kind[index] === Kind.NeutronStar && !rotationNow(Kind.NeutronStar, frame.mass[index], frame.age[index], 0, frame.rot[index], frame.rotAge[index]).pulsar ? QUIET_NEUTRON_FLAG : 0)
 
-  readonly hoverOf = (frame: FrameData, index: number): string => {
-    const base = hoverTextOf(frame.kind[index], frame.mass[index], frame.flags[index] | this.quietFlag(frame, index), frame.progenitor[index], pairAt(this.d.seed, frame, index, frame.id[index]), isCentralHoleState(frame.holeState[index]), remnantWords.nameOf(frame.id[index], { hole: remnantBook.shownHole(frame.id[index]), neutron: remnantBook.shownNeutron(frame.id[index]) }))
+  readonly hoverOf = (frame: FrameData, index: number, sun?: SunIndex): string => {
+    const star = sun === undefined ? undefined : pairFactsAt(this.d.seed, frame, index, sun, false)?.suns[sun]
+    const base = star !== undefined ? hoverTextOf(star.dwarf ? Kind.WhiteDwarf : Kind.Star, star.mass, star.giant ? Flag.Giant : 0) : hoverTextOf(frame.kind[index], frame.mass[index], frame.flags[index] | this.quietFlag(frame, index), frame.progenitor[index], pairAt(this.d.seed, frame, index, frame.id[index]), isCentralHoleState(frame.holeState[index]), remnantWords.nameOf(frame.id[index], { hole: remnantBook.shownHole(frame.id[index]), neutron: remnantBook.shownNeutron(frame.id[index]) }))
     const rec = this.d.names.recordOfBody(frame.id[index])
     if (rec === undefined) {
       return base
     }
-    return namedHoverText({ name: displayName(rec), tag: systemOfStar(this.d.seed, rec.origin).designation }, base)
+    return namedHoverText({ name: star === undefined || sun === undefined ? displayName(rec) : sunName(displayName(rec), sun), tag: systemOfStar(this.d.seed, rec.origin).designation }, base)
   }
 
   readonly stateOfStar = (rec: NameRecord): string => {

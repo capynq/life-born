@@ -41,7 +41,7 @@ const BRINK_QUESTION: Record<number, string> = {
   [BRINK_CAUSE.home]: 'Their home world is dying. Stay, or flee?',
 }
 
-/* The one question the ask panel puts; `other` names the civ met at contact. */
+/* The one question the question card puts; `other` names the civ met at contact. */
 export function tpQuestion(tp: number, cause: number, other: string): string {
   switch (tp) {
     case TP.filter:
@@ -110,7 +110,7 @@ export function endLine(cause: number): string {
   return END_LINE[cause] ?? 'They are gone'
 }
 
-/* "42 years left" on the ask panel and the HUD; a year past the deadline the civ decides. */
+/* "42 years left" on the question card and the HUD; a year past the deadline the civ decides. */
 export function yearsLeftText(deadline: number, year: number): string {
   const left = Math.max(0, Math.ceil(deadline - year))
   return left === 1 ? '1 year left' : `${left} years left`

@@ -10,10 +10,11 @@ What a player has today, all on `main`:
 
 - **The cosmos:** an expanding periodic box, halos, galaxies (model A), stars and their deaths, black holes, planets, moons, rogues, impacts on a schedule.
 - **Life and civilisations in the sim:** a life ladder per world; civilisations that rise, spread among stars or stay home, meet, fall and end; turning points that ask the player.
-- **Countries, cities and wars on every home world, in the sim** (`src/features/worlds`, rules version 14), drawn on the globe in three views (Countries, Cities, Natural), on the card, on the watch strip (history icons, look back at past eras) and on the left rail.
+- **Countries, cities and wars on every home world, in the sim** (`src/features/worlds`, rules version 14), drawn on the globe in three views (Countries, Cities, Natural), on the card (history icons, look back at past eras) and on the left rail.
 - **Powers:** comet, shield, warmer, cooler, paid for with sparks from seven firsts of life and civilisations.
 - **The clock:** 28 stops from 3 months a second to 180 million years a second in four bands; it holds itself at a civilisation's pace while you look at one in its fast ages.
-- **A HUD of pictures:** one card with tabs, a roster rail, watch mode, `[?]` guides with screenshots for every window, one pixel unit across the interface.
+- **Double stars as two bodies** on their own orbits, each one selectable, and a Big Bang that is different at every start (LB-137, LB-139).
+- **A HUD of pictures:** one low card on the bottom bar with picture keys, a rail of flags, watch mode, `[?]` guides with screenshots for every window, one pixel unit across the interface.
 
 Milestone 1's scope, state and exit check are in `docs/milestone-1-playable.md`. It was reached on 2026-11-28; what waits on the owner is in section 6.
 

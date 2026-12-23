@@ -1,14 +1,18 @@
 import { GAME_MASS_PER_SUN, YEARS_PER_GAME_SECOND } from '../systems/star'
+import { formatCount } from './formatCount'
 
 const DAYS_PER_YEAR = 365.25
 const THOUSAND = 1e3
 const MILLION = 1e6
 const BILLION = 1e9
+const TRILLION = 1e12
 const THOUSANDS_BELOW = MILLION - THOUSAND / 2
 const MILLIONS_BELOW = 995 * MILLION
+const BILLIONS_BELOW = 995 * BILLION
 
 function twoSignificant(value: number): string {
-  return String(Number(value.toPrecision(2)))
+  const two = Number(value.toPrecision(2))
+  return two < THOUSAND ? String(two) : formatCount(two)
 }
 
 export interface CosmicClock {
@@ -40,7 +44,10 @@ function scaleOf(years: number): { number: string; long: string; short: string }
   if (value < MILLIONS_BELOW) {
     return { number: twoSignificant(value / MILLION), long: 'million years', short: 'Myr' }
   }
-  return { number: twoSignificant(value / BILLION), long: 'billion years', short: 'Gyr' }
+  if (value < BILLIONS_BELOW) {
+    return { number: twoSignificant(value / BILLION), long: 'billion years', short: 'Gyr' }
+  }
+  return { number: twoSignificant(Math.max(1, value / TRILLION)), long: 'trillion years', short: 'Tyr' }
 }
 
 export function formatYears(years: number): string {

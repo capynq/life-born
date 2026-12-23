@@ -1,32 +1,34 @@
 import type { StarLook, StarPortrait } from './starPortrait'
-import { type CardLines, type GalaxyCardLines, type GalaxyHistory, type MoonCardLines, type PlanetCardLines } from './describe'
-import { element, setText } from './dom'
-import type { NameEditOutcome } from './nameEdit'
+import type { CardIcon } from './cardIcons'
+import type { LadderStepView } from './cardLadder'
+import { LifeHostOf } from './lifeHost'
+import { type CardFacts, galaxyFacts, moonFacts, planetFacts, starFacts } from './cardFacts'
+import type { CardPlace } from './cardFrame'
+import { CardSpot } from './cardSpot'
+import { SMALL_ART } from './artUnit'
+import { ABSORBED_NAME_TIP, followTip, RENAME_TIP } from './cardText'
 import { CardTitle } from './cardTitle'
-import type { PlanetPortrait } from './portrait'
-import type { PlanetStrip, StripSystem } from './planetStrip'
-import type { TipLayer } from './tooltip'
-import type { RenameCheck } from '../names/book'
-import { ABSORBED_NAME_TIP, buildCardDom, GALAXY_TYPE_ROW, PLANET_OPTIONAL_ROWS, RENAME_TIP, SAVE_TIP, UNSAVE_TIP, type CardDom } from './infoCardDom'
+import type { CityCardView } from './cityRow'
+import type { CivTabView } from './civTab'
+import type { CardLines, GalaxyCardLines, GalaxyHistory, MoonCardLines, PlanetCardLines } from './describe'
+import { element, setText } from './dom'
+import type { HandAction, HandBarView } from './handBar'
+import { buildCardDom, type CardDom } from './infoCardDom'
 import { paintHistory } from './infoCardHistory'
 import { paintMetalStrip } from './infoCardMetals'
-import { CardMore } from './cardMore'
-import { CardSteady } from './cardSteady'
-import type { CardIcon } from './cardIcons'
-import type { CardPlace } from './cardFrame'
-import type { CardTab } from './cardTabs'
-import type { CivTabView } from './civTab'
-import type { WorldPicture } from './worldFacts'
-import type { HandAction, HandBarView } from './handBar'
+import type { NameEditOutcome } from './nameEdit'
+import type { PlanetStrip, StripSystem } from './planetStrip'
+import { PlanetPortrait } from './portrait'
 import type { ShareView } from './shareBar'
-import type { GalaxyModel } from '../render/galaxyPicture'
+import type { SwarmCardView } from './swarmRow'
+import type { SystemRowView } from './systemRow'
+import { refreshElementTip, type TipLayer } from './tooltip'
+import type { TrafficView } from './trafficRow'
 import type { HomeWorldCard } from './worldBar'
+import type { WorldPicture } from './worldFacts'
 import { WorldPortraitTip, type NameAtCell } from './worldPortraitTip'
-import { SwarmRow, type SwarmCardView } from './swarmRow'
-import { TrafficRow, type TrafficView } from './trafficRow'
-import { CityRow, type CityCardView } from './cityRow'
-
-export { PORTRAIT_TIP, RELEASE_TIP, RENAME_TIP } from './infoCardDom'
+import type { RenameCheck } from '../names/book'
+import type { GalaxyModel } from '../render/galaxyPicture'
 
 export interface InfoCardHandlers {
   onFollow(): void
@@ -36,6 +38,8 @@ export interface InfoCardHandlers {
   onSelectPlanet(index: number): void
   onSelectMoon(index: number): void
   onBack(): void
+  /* One star of a pair (LB-137). */
+  onSelectSun?(sun: 0 | 1): void
   onBackToPlanet(): void
   onFrame(): void
   onToggleClouds(): void
@@ -44,10 +48,9 @@ export interface InfoCardHandlers {
   onRename(text: string): NameEditOutcome
   onRelease(): void
   onPickCiv(civ: number): void
-  onPickAsk(key: string): void
-  /* The Civilisation tab's Watch button (LB-124 watch). */
+  /* The people's Watch key (LB-124 watch). */
   onWatchCiv?(civ: number): void
-  /* The World tab's hand row (LB-8): a power pressed, Do it or Cancel. */
+  /* The hand (LB-8): a power pressed, Do it or Cancel. */
   onHand?(action: HandAction): void
 }
 
@@ -58,73 +61,51 @@ export interface CloseCardView {
 
 type Mode = 'star' | 'planet' | 'galaxy' | 'moon'
 
-function setOptionalLine(node: HTMLDivElement, text: string | undefined): void {
-  node.hidden = text === undefined
-  setText(node, text ?? '')
-}
+const NO_FACTS: CardFacts = { word: '', story: [], chips: [], more: [] }
 
+/* The one card of everything you can select (LB-124 card), low on the bottom bar since LB-135. The card phase calls `show…` for the kind of body, then the setters for what belongs to it, and `setPlace` last. */
 export class InfoCard {
   private readonly parent: HTMLElement
-  private readonly handlers: InfoCardHandlers
   private readonly dom: CardDom
+  private readonly tips: TipLayer
   private readonly title: CardTitle
+  private readonly homeTip: WorldPortraitTip
   private shownHistory: GalaxyHistory | undefined
-  private moonListKey = ''
-  private backTarget: 'star' | 'planet' = 'star'
-  private closeKey = ''
   private mode: Mode = 'star'
   private compact = false
   private portraitLook: StarLook | null = null
   private portraitTime: number | undefined
   private ended = false
-  private tab: CardTab = 'main'
-  private hasMore = false
+  private facts = NO_FACTS
+  private storyKey = ''
+  private pathOn = false
   readonly portrait: PlanetPortrait
   readonly starPortrait: StarPortrait
+  /* The world a comet falls on, small, for the comet's path. */
+  readonly target = new PlanetPortrait(SMALL_ART)
   readonly strip: PlanetStrip
-  private readonly more: CardMore
-  private readonly steady: CardSteady
-  private readonly homeTip: WorldPortraitTip
-  private readonly swarm: SwarmRow
-  private readonly traffic: TrafficRow
-  private readonly city: CityRow
+  readonly spot: CardSpot
+  /* What the life line of a watched people needs of this card. */
+  readonly life: LifeHostOf
 
   constructor(parent: HTMLElement, handlers: InfoCardHandlers, tips: TipLayer) {
     this.parent = parent
-    this.handlers = handlers
-    this.dom = buildCardDom(handlers, tips, () => this.title.begin(), () => this.backTarget, (tab) => {
-      this.tab = tab
-      this.showMore(this.hasMore)
-    })
+    this.tips = tips
+    this.dom = buildCardDom(handlers, tips, () => this.title.begin(), () => this.settle())
     this.title = new CardTitle(this.dom, handlers)
-    this.more = new CardMore(this.dom.moreToggle, this.dom.moreBox)
     this.portrait = this.dom.portrait
-    const [impact, life] = PLANET_OPTIONAL_ROWS.map((k) => this.dom.planetRows[k])
-    this.steady = new CardSteady(this.dom.root, [impact, life, this.dom.frame.hand.root], [impact])
-    this.dom.frame.hand.steady = this.steady
     this.starPortrait = this.dom.starPortrait
     this.strip = this.dom.strip
     this.homeTip = new WorldPortraitTip(this.portrait, tips)
-    this.swarm = new SwarmRow(tips)
-    this.dom.civ.before(this.swarm.root)
-    this.traffic = new TrafficRow(tips)
-    this.swarm.root.after(this.traffic.root)
-    this.city = new CityRow(tips)
-    this.dom.subtitle.after(this.city.root)
+    this.spot = new CardSpot(parent, this.dom.root, this.dom.more.root)
+    this.life = new LifeHostOf(this.dom, () => this.title.naming?.name ?? '')
   }
 
   setCloseUp(view: CloseCardView): void {
     this.setCompact(view.inClose)
     this.portrait.canvas.hidden = view.inClose || (this.mode !== 'planet' && this.mode !== 'moon')
-    this.dom.cloudsButton.hidden = !view.inClose || this.mode === 'moon' || this.portrait.deck
-    this.dom.closeRow.hidden = !view.inClose || this.mode === 'moon'
-    const key = `${view.inClose}|${view.clouds}`
-    if (key === this.closeKey) {
-      return
-    }
-    this.closeKey = key
-    setText(this.dom.cloudsButton, view.clouds ? 'Clouds · on' : 'Clouds · off')
-    this.dom.cloudsButton.setAttribute('aria-pressed', String(view.clouds))
+    this.dom.acts.clouds.hidden = !view.inClose || this.mode === 'moon' || this.portrait.deck
+    this.dom.acts.setClouds(view.clouds)
   }
 
   /* Once the universe has ended the card says so in one tag, and drops what looks ahead: the years a star has left, and Follow. */
@@ -133,10 +114,10 @@ export class InfoCard {
     this.dom.ended.hidden = !ended
   }
 
-  /* The card of a body itself (a star, remnant, hole or rogue planet) turns compact while that body is grown past Z0; false for any other card puts it back to its full size. */
+  /* The card of a body itself (a star, remnant, hole or rogue planet) drops its picture while that body is grown past Z0; false for any other card puts it back. */
   setSelfClose(inClose: boolean): void {
     this.setCompact(inClose)
-    this.dom.closeRow.hidden = true
+    this.dom.acts.clouds.hidden = true
   }
 
   get renaming(): boolean {
@@ -149,28 +130,25 @@ export class InfoCard {
 
   showEnded(ending: string, by: { name: string } | null = null): void {
     this.attach()
-    this.setMode('star', 'star')
-    for (const node of this.dom.starRows) {
-      node.hidden = true
-    }
-    this.dom.spin.hidden = true
-    for (const node of this.dom.noteRows) {
-      node.hidden = true
-    }
-    this.hideStrip()
-    this.dom.moonList.hidden = true
-    this.showMore(false)
+    this.setMode('star')
+    this.setSystem(undefined, null)
+    this.setFacts({ ...NO_FACTS, word: ending })
     this.setStatus(false, true)
-    this.dom.status.hidden = false
-    setText(this.dom.status, ending)
     this.dom.byButton.hidden = by === null
-    setText(this.dom.byButton, by === null ? '' : `Follow ${by.name}`)
+    setText(this.dom.byButton, by === null ? '' : followTip(by.name))
   }
 
   setStarPortrait(look: StarLook | null, realTime?: number): void {
     this.portraitLook = look
     this.portraitTime = realTime
     this.paintStarPortrait()
+  }
+
+  /* A lost world's own globe, without a sun, in the place of its small picture. */
+  setAdrift(): void {
+    this.setStarPortrait(null)
+    this.portrait.canvas.hidden = this.compact
+    this.dom.root.classList.add('is-adrift')
   }
 
   private setCompact(on: boolean): void {
@@ -195,27 +173,57 @@ export class InfoCard {
     this.starPortrait.canvas.hidden = false
   }
 
-  /* Last each tick (LB-124 card): the place shown, its Civilisation tab or the one civ line for a place without one, and a galaxy's civ line; the frame picks the open tab. */
+  /* Last each tick (LB-124 card): the place shown, its people or the one line on peoples for a place without any; the frame picks the open side. */
   setPlace(place: CardPlace | null, civ: CivTabView | null, note?: string, galaxy?: string): void {
-    setOptionalLine(this.dom.civ, note)
-    setOptionalLine(this.dom.galaxyCiv, galaxy)
-    this.tab = this.dom.frame.place(place, civ)
-    this.showMore(this.hasMore)
+    this.say(this.dom.note, note ?? galaxy ?? '')
+    this.dom.frame.place(place, civ, this.compact)
+    this.settle()
   }
 
-  /* A star's swarm row (W5): light captured and who built it, or none. */
+  /* What hangs on the open side and on every part being known: the row of pictures, the panel, the card's arrangement. */
+  private settle(): void {
+    const { root, frame, row, more, foot, tale, story, note, metalStrip, low, releaseButton } = this.dom
+    const lowPlace = this.mode === 'star' || root.classList.contains('is-narrow') ? foot : tale
+    if (low.parentElement !== lowPlace) {
+      lowPlace.append(low)
+    }
+    low.hidden = this.dom.traffic.root.hidden && frame.hand.chips.hidden
+    this.dom.path.root.hidden = !this.pathOn || !this.dom.swarm.root.hidden
+    const noteHome = !row.root.hidden && (frame.world.laddered || !this.dom.path.root.hidden) ? foot : tale
+    if (note.parentElement !== noteHome) {
+      noteHome.append(note, ...(low.parentElement === noteHome ? [low] : []))
+    }
+    const tab = frame.tabs.current
+    const civ = frame.people
+    root.classList.toggle('is-civ', tab === 'civ')
+    root.classList.toggle('has-face', civ !== null)
+    row.settle(civ, tab)
+    more.show(tab === 'civ' || this.facts.more.length > 0 || !releaseButton.hidden, tab === 'civ')
+    const bare = [row.root, metalStrip.strip, metalStrip.band, ...(lowPlace === foot ? [low] : [])].every((node) => node.hidden)
+    foot.hidden = bare
+    root.classList.toggle('no-foot', bare)
+    tale.hidden = this.mode !== 'galaxy' && this.mode !== 'planet' && story.childElementCount === 0 && this.dom.path.root.hidden && (note.hidden || noteHome === foot)
+  }
+
+  /* Where a star, what a star left or a lost world stands on its way; a swarm takes the place. */
+  setPath(steps: readonly LadderStepView[]): void {
+    this.pathOn = this.mode === 'star' && steps.length > 0
+    this.dom.path.show(steps)
+  }
+
+  /* A star's swarm (W5): light captured and who built it, or none. */
   setSwarm(view: SwarmCardView | null): void {
-    this.swarm.show(this.mode === 'star' ? view : null)
+    this.dom.swarm.show(this.mode === 'star' ? view : null)
   }
 
-  /* The Traffic row of a star or a people's seat world (LB-133 step 6): a glyph and count per kind of craft, or none. */
+  /* The craft round a star or a people's seat world (LB-133 step 6): a glyph and count per kind, or none. */
   setTraffic(view: TrafficView | null): void {
-    this.traffic.show(this.mode === 'star' || this.mode === 'planet' ? view : null)
+    this.dom.traffic.show(this.mode === 'star' || this.mode === 'planet' ? view : null)
   }
 
   /* The city the surface level shows (LB-133 step 5), on a home world's card, or none. */
   setCity(view: CityCardView | null): void {
-    this.city.show(this.mode === 'planet' ? view : null)
+    this.dom.city.show(this.mode === 'planet' ? view : null)
   }
 
   /* The galaxy card's share bar (who holds it), or none. */
@@ -223,27 +231,27 @@ export class InfoCard {
     this.dom.share.render(this.mode === 'galaxy' ? view : null)
   }
 
-  /* A jump from the rail or J: the card for that place opens on Civilisation. */
+  /* A jump from the rail or J: the card for that place opens on its people. */
   requestCiv(sysId: number, planet: number | null): void {
     this.dom.frame.tabs.requestCiv(sysId, planet)
   }
 
-  /* The World tab's pictures for a planet, or none. */
+  /* A planet's pictures, or its world's orbit on a moon's card, or none. */
   setWorld(picture: WorldPicture | null): void {
-    this.dom.frame.world.show(this.mode === 'planet' ? picture : null)
+    this.dom.frame.world.show(this.mode === 'planet' || this.mode === 'moon' ? picture : null, this.mode === 'moon')
   }
 
   /* A home world's row of views and counts, and the names its portrait gives under the pointer (LB-124 W4); null for any other card. */
   setHome(card: HomeWorldCard | null, nameAt: NameAtCell | null): void {
     const home = this.mode === 'planet' ? card : null
     this.dom.frame.world.showHome(home)
+    this.dom.root.classList.toggle('is-home', home !== null)
     this.homeTip.show(home === null ? null : nameAt, home === null ? '' : home.largest.map((c) => c.name).join(', '))
   }
 
-  /* The hand row and mark for a planet the hand can reach, or none. */
+  /* The hand and its mark for a planet the hand can reach, or none. */
   setHand(card: { bar: HandBarView | null; mark: string | null } | null): void {
     const planet = this.mode === 'planet'
-    this.steady.sync(planet && card?.bar?.preview?.busy === true)
     this.dom.frame.setHand(planet ? (card?.bar ?? null) : null, planet ? (card?.mark ?? null) : null)
   }
 
@@ -251,210 +259,141 @@ export class InfoCard {
     this.dom.frame.setKind(icon)
   }
 
-  private showMore(hasMore: boolean): void {
-    this.hasMore = hasMore
-    this.more.show(hasMore && this.tab === 'main')
-  }
-
   setBookmarked(on: boolean): void {
-    this.dom.bookmark.setAttribute('aria-pressed', String(on))
-    this.dom.bookmark.classList.toggle('is-on', on)
-    this.dom.bookmark.dataset.tip = on ? UNSAVE_TIP : SAVE_TIP
+    this.dom.acts.setBookmark(on)
   }
 
-  show(lines: CardLines | null, following: boolean, absorbed: boolean, summary?: string, system?: StripSystem): void {
+  /* The row of pictures round the place shown, or none. */
+  setSystem(system: StripSystem | undefined, row: SystemRowView | null): void {
+    if (system === undefined) {
+      this.strip.hide()
+    } else {
+      this.strip.setSystem(system)
+    }
+    this.dom.row.show(row)
+  }
+
+  show(lines: CardLines | null, following: boolean, absorbed: boolean, summary?: string): void {
     this.attach()
-    this.setMode('star', 'star')
+    this.setMode('star')
     if (lines) {
       this.title.showNaming(lines.title, lines.naming)
-      setOptionalLine(this.dom.kind, lines.kind)
-      setOptionalLine(this.dom.mass, lines.mass)
-      setText(this.dom.age, lines.age)
-      setOptionalLine(this.dom.stage, lines.stage)
-      setOptionalLine(this.dom.life, this.ended ? undefined : lines.life)
-      setOptionalLine(this.dom.feed, lines.feed)
-      setOptionalLine(this.dom.pair, lines.pair)
-      setOptionalLine(this.dom.remnant, lines.remnant)
-      setOptionalLine(this.dom.metals, lines.metals)
-      this.dom.metals.dataset.tip = lines.metalsTip ?? ''
-      setOptionalLine(this.dom.barren, lines.barren)
-      setOptionalLine(this.dom.spin, lines.spin)
-      this.showNotes(lines.notes ?? [])
+      this.setFacts(starFacts(lines, this.ended, summary))
     } else {
       this.cancelRename()
     }
-    setOptionalLine(this.dom.summary, summary)
-    this.setSiblings(system)
-    this.showMore(lines !== null)
     this.setStatus(following, absorbed)
   }
 
-  showPlanet(lines: PlanetCardLines, following: boolean, backLabel: string, moons: readonly string[], system?: StripSystem): void {
+  showPlanet(lines: PlanetCardLines, following: boolean): void {
     this.attach()
-    this.setMode('planet', 'star')
+    this.setMode('planet')
     this.title.show(lines.title, lines.naming)
-    setText(this.dom.backLink, `↑ ${backLabel}`)
-    const values = [lines.cls, lines.zone, lines.mass, lines.radius, lines.orbit, lines.year, lines.temp, lines.moons, lines.host, lines.impact ?? '', lines.life ?? '', lines.lifeStep ?? '', lines.lifeSpan ?? '']
-    this.dom.planetRows.forEach((node, k) => {
-      setText(node, values[k])
-    })
-    for (const k of PLANET_OPTIONAL_ROWS) {
-      this.dom.planetRows[k].hidden = values[k] === ''
-    }
-    this.setSiblings(system)
-    this.setMoonList(moons)
-    this.showMore(true)
+    this.setFacts(planetFacts(lines), lines.impact)
     this.setStatus(following, false)
   }
 
-  showMoon(lines: MoonCardLines, following: boolean, parentLabel: string, system?: StripSystem): void {
+  showMoon(lines: MoonCardLines, following: boolean): void {
     this.attach()
-    this.setMode('moon', 'planet')
+    this.setMode('moon')
     this.title.show(lines.title, lines.naming)
-    setText(this.dom.backLink, `↑ ${parentLabel}`)
-    const values = [lines.type, lines.parent, lines.size, lines.period]
-    this.dom.moonRows.forEach((node, k) => {
-      setText(node, values[k])
-    })
-    this.setSiblings(system)
-    this.showMore(true)
+    this.setFacts(moonFacts(lines))
     this.setStatus(following, false)
   }
 
   showGalaxy(lines: GalaxyCardLines, following: boolean): void {
     this.attach()
-    this.hideStrip()
-    this.setMode('galaxy', 'star')
+    this.setMode('galaxy')
+    this.setSystem(undefined, null)
     this.title.show(lines.title, lines.naming)
-    const values = [lines.habitable, lines.type, lines.members, lines.halo, lines.mass, lines.dark, lines.hole, lines.planets, lines.age, lines.stars, lines.ice, lines.minds]
-    this.dom.galaxyRows.forEach((node, k) => {
-      setOptionalLine(node, values[k])
-    })
-    this.dom.galaxyRows[GALAXY_TYPE_ROW].dataset.tip = lines.typeTip ?? ''
+    this.setFacts(galaxyFacts(lines))
+    this.dom.word.dataset.tip = lines.typeTip ?? this.facts.word
     paintMetalStrip(this.dom.metalStrip, lines.metals, lines.band)
-    this.showHistory(lines.history)
-    this.showMore(true)
+    if (lines.history !== this.shownHistory) {
+      this.shownHistory = lines.history
+      paintHistory(this.dom, lines.history)
+    }
     this.setStatus(following, false)
   }
-
 
   /* The galaxy card's portrait, each tick while it shows a galaxy. */
   setGalaxyModel(model: GalaxyModel | null): void {
     this.dom.galaxyPortrait.show(this.mode === 'galaxy' ? model : null)
   }
 
-  private showHistory(history: GalaxyHistory | undefined): void {
-    if (history === this.shownHistory) {
-      return
-    }
-    this.shownHistory = history
-    paintHistory(this.dom, history)
-  }
-
   hide(): void {
     this.cancelRename()
-    this.hideStrip()
+    this.setSystem(undefined, null)
     this.dom.frame.place(null, null)
-    this.dom.root.remove()
+    if (this.dom.root.isConnected) {
+      this.dom.root.remove()
+      this.dom.more.root.remove()
+      this.spot.measure()
+    }
   }
 
-  private showNotes(notes: readonly string[]): void {
-    this.dom.noteRows.forEach((row, k) => {
-      setOptionalLine(row, notes[k])
-    })
+  private setFacts(facts: CardFacts, alert?: string): void {
+    this.facts = facts
+    this.say(this.dom.word, facts.word)
+    this.say(this.dom.alert, alert ?? '')
+    const galaxy = this.mode === 'galaxy'
+    this.dom.tallies.show(galaxy ? facts.chips : [])
+    this.dom.chips.show(galaxy ? [] : facts.chips)
+    const key = facts.story.join('\n')
+    if (key !== this.storyKey) {
+      this.storyKey = key
+      this.dom.story.replaceChildren(...facts.story.map((line) => element('div', 'line', line)))
+    }
+    this.dom.more.setRows(facts.more)
+  }
+
+  /* A line of the head: cut when there is no room, so its tip has it whole. */
+  private say(node: HTMLElement, text: string): void {
+    node.hidden = text === ''
+    if (node.textContent !== text) {
+      setText(node, text)
+      node.dataset.tip = text
+      refreshElementTip(this.tips, node)
+    }
   }
 
   private attach(): void {
     if (!this.dom.root.isConnected) {
-      this.parent.append(this.dom.root)
+      this.parent.append(this.dom.root, this.dom.more.root)
+      this.spot.measure()
     }
   }
 
-  private setMode(mode: Mode, back: 'star' | 'planet'): void {
-    this.backTarget = back
+  private setMode(mode: Mode): void {
     this.mode = mode
-    if (mode !== 'planet') {
+    this.dom.root.dataset.kind = mode
+    const galaxy = mode === 'galaxy'
+    this.pathOn = false
+    this.dom.root.classList.remove('is-adrift')
+    if (mode !== 'planet' && mode !== 'moon') {
       this.dom.frame.world.show(null)
     }
-    this.dom.bookmark.hidden = mode === 'galaxy'
+    this.dom.acts.bookmark.hidden = galaxy
+    this.dom.acts.clouds.hidden = true
     this.portrait.canvas.hidden = (mode !== 'planet' && mode !== 'moon') || this.compact
     this.portrait.note.allow(mode === 'planet')
-    this.dom.closeRow.hidden = true
-    this.dom.backLink.hidden = mode !== 'planet' && mode !== 'moon'
-    for (const node of this.dom.starRows) {
-      node.hidden = mode !== 'star'
-    }
-    this.dom.spin.hidden = mode !== 'star'
-    for (const node of this.dom.planetRows) {
-      node.hidden = mode !== 'planet'
-    }
-    this.dom.moonList.hidden = mode !== 'planet' || this.dom.moonList.childElementCount === 0
-    for (const node of this.dom.galaxyRows) {
-      node.hidden = mode !== 'galaxy'
-    }
-    this.dom.historyBox.hidden = mode !== 'galaxy' || this.shownHistory === undefined
-    if (mode !== 'galaxy') {
+    if (!galaxy) {
       this.dom.galaxyPortrait.show(null)
-    }
-    this.dom.historyMore.hidden = this.dom.historyBox.hidden
-    if (mode !== 'galaxy') {
+      this.dom.spark.hidden = true
+      this.dom.historyBox.hidden = true
       this.dom.metalStrip.strip.hidden = true
       this.dom.metalStrip.band.hidden = true
+      this.shownHistory = undefined
     }
-    for (const node of this.dom.moonRows) {
-      node.hidden = mode !== 'moon'
-    }
-    for (const node of this.dom.noteRows) {
-      node.hidden = mode !== 'star' || node.textContent === ''
-    }
-  }
-
-  private setSiblings(system: StripSystem | undefined): void {
-    if (system) {
-      this.strip.setSystem(system)
-    } else {
-      this.hideStrip()
-    }
-  }
-
-  private hideStrip(): void {
-    this.strip.hide()
-    this.dom.strip.history.hidden = true
-  }
-
-  private setMoonList(moons: readonly string[]): void {
-    const key = moons.join('|')
-    if (key !== this.moonListKey) {
-      this.moonListKey = key
-      this.dom.moonList.replaceChildren(
-        ...moons.map((name, index) => {
-          const button = element('button', 'btn-text moon-link', name)
-          button.type = 'button'
-
-          button.addEventListener('click', () => {
-            this.handlers.onSelectMoon(index)
-          })
-          return button
-        }),
-      )
-    }
-    this.dom.moonList.hidden = moons.length === 0
   }
 
   private setStatus(following: boolean, absorbed: boolean): void {
-    this.dom.followButton.setAttribute('aria-pressed', String(following))
-    this.dom.followButton.classList.toggle('active', following)
-    setText(this.dom.followButton, following ? 'Following (F stops)' : 'Follow (F)')
-    this.dom.followButton.disabled = absorbed || this.ended
-    this.dom.followButton.hidden = absorbed || this.ended
+    this.dom.acts.setFollow(following, absorbed || this.ended)
     this.dom.nameButton.disabled = absorbed
     const naming = this.title.naming
     const name = naming === undefined ? '' : naming.tag === '' ? naming.name : `${naming.name} ${naming.tag}`
     this.dom.nameButton.dataset.tip = absorbed ? ABSORBED_NAME_TIP : name === '' ? RENAME_TIP : `${name} · ${RENAME_TIP}`
-    this.dom.releaseButton.hidden = absorbed || this.mode !== 'star' || this.title.naming?.adopted !== true
-    this.dom.status.hidden = true
-    setText(this.dom.status, '')
+    this.dom.releaseButton.hidden = absorbed || this.mode !== 'star' || naming?.adopted !== true
     this.dom.byButton.hidden = true
   }
-
 }

@@ -1,5 +1,6 @@
-import { bayer, ditherPick, rampIndex } from './dither'
+import { bayer, rampIndex } from './dither'
 import type { Framebuffer } from './framebuffer'
+import { PALETTE_RGB } from './palette'
 
 export function fillRect(fb: Framebuffer, x: number, y: number, w: number, h: number, index: number): void {
   const x0 = Math.max(0, Math.round(x))
@@ -129,34 +130,6 @@ export function ring(
   }
 }
 
-export function ditherCircle(
-  fb: Framebuffer,
-  cx: number,
-  cy: number,
-  r: number,
-  indexA: number,
-  indexB: number,
-  t: number,
-): void {
-  const ccx = Math.round(cx)
-  const ccy = Math.round(cy)
-  const reach = Math.ceil(r)
-  const rr = r * r
-  const x0 = Math.max(0, ccx - reach)
-  const x1 = Math.min(fb.width - 1, ccx + reach)
-  const y0 = Math.max(0, ccy - reach)
-  const y1 = Math.min(fb.height - 1, ccy + reach)
-  for (let py = y0; py <= y1; py++) {
-    const dy = py - ccy
-    for (let px = x0; px <= x1; px++) {
-      const dx = px - ccx
-      if (dx * dx + dy * dy <= rr) {
-        fb.pixels[py * fb.width + px] = ditherPick(indexA, indexB, t, px, py)
-      }
-    }
-  }
-}
-
 export function rampCircle(fb: Framebuffer, cx: number, cy: number, r: number, ramp: readonly number[], t: number, dim = 1): void {
   const ccx = Math.round(cx)
   const ccy = Math.round(cy)
@@ -188,16 +161,24 @@ export function emitDisc(fb: Framebuffer, cx: number, cy: number, r: number, ind
   const x1 = Math.min(fb.width - 1, ccx + reach)
   const y0 = Math.max(0, ccy - reach)
   const y1 = Math.min(fb.height - 1, ccy + reach)
+  const { emissive, width } = fb
+  const red = PALETTE_RGB[index * 3] / 255
+  const green = PALETTE_RGB[index * 3 + 1] / 255
+  const blue = PALETTE_RGB[index * 3 + 2] / 255
   for (let py = y0; py <= y1; py++) {
     const dy = py - ccy
-    for (let px = x0; px <= x1; px++) {
+    let o = (py * width + x0) * 3
+    for (let px = x0; px <= x1; px++, o += 3) {
       const dx = px - ccx
       const d = Math.sqrt(dx * dx + dy * dy)
       if (d >= r) {
         continue
       }
       const f = 1 - d / r
-      fb.emit(px, py, index, strength * f * f)
+      const glow = strength * f * f
+      emissive[o] += red * glow
+      emissive[o + 1] += green * glow
+      emissive[o + 2] += blue * glow
     }
   }
 }

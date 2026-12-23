@@ -10,6 +10,11 @@ import { bodyDiscPx, starReachPx } from './starDisc'
 import { lodGrow } from './closeup'
 import { hostsSystem, slotStatus, systemOfStar } from '../systems'
 import type { ImpactDrawSet } from './impactTypes'
+import type { PairsNow } from './pairNow'
+import { drawnSunInto, sunsParted } from './pairPlace'
+import type { PairPoints } from './pairs'
+import type { SunIndex } from '../systems/pairStars'
+import { bodyPlaceInto } from './strays'
 
 export interface PickView {
   count: number
@@ -32,6 +37,8 @@ export interface PickView {
   sysForming?: ArrayLike<number>
   selectGas?: boolean
   rogueIdx?: ArrayLike<number>
+  /* The pairs of the drawn frame: either star is hit where it is seen. */
+  pairs?: PairsNow | undefined
   /* The bodies the last frame left to a galaxy's paint: what is not seen is not picked. */
   hidden?: ReadonlySet<number>
   /* The plates drawn round the swarmed stars, by body id: `px` is their radius on screen. */
@@ -39,7 +46,8 @@ export interface PickView {
 }
 
 export type PickHit =
-  | { kind: 'body'; index: number }
+  /* `sun`: one star of a pair, else the pair as a whole. */
+  | { kind: 'body'; index: number; sun?: SunIndex }
   | { kind: 'planet'; starIndex: number; starId: number; planetIndex: number }
   | { kind: 'moon'; starIndex: number; starId: number; planetIndex: number; moonIndex: number }
   | { kind: 'comet'; starIndex: number; starId: number; planetIndex: number; key: number }
@@ -91,6 +99,46 @@ function bodyReachPx(view: PickView, i: number, zoom: number, worldSeed: number)
   return Math.max(MIN_BODY_PICK_PX, reach + PICK_RADIUS_PAD_PX)
 }
 
+interface Reached {
+  distance: number
+  /* In the reach of what is hit: 1 and less is a hit. */
+  ratio: number
+  /* The star of a pair, where its two are drawn apart. */
+  sun?: SunIndex
+}
+
+const sunAt: Point = { x: 0, y: 0 }
+
+/* The nearer star of a pair whose two are drawn apart, by its own reach. */
+function nearerSun(view: PickView, i: number, camera: Camera, sx: number, sy: number): Reached | null {
+  const now = view.kind[i] === Kind.Star && (view.pairStage?.[i] ?? 0) > 0 ? view.pairs?.of(view.id[i]) : undefined
+  if (!sunsParted(now, view, i, camera.zoom)) {
+    return null
+  }
+  let best: Reached | null = null
+  for (const sun of [0, 1] as const) {
+    const { x, y } = drawnSunInto(sunAt, now, view, i, camera.zoom, sun)
+    const distance = Math.hypot(camera.worldToScreenX(x) - sx, camera.worldToScreenY(y) - sy)
+    const ratio = distance / Math.max(MIN_BODY_PICK_PX, (sun === 0 ? now.reach.a : now.reach.b) + STAR_PICK_PAD_PX)
+    if (best === null || ratio < best.ratio) {
+      best = { distance, ratio, sun }
+    }
+  }
+  return best
+}
+
+/* How far the pointer is from a body, or from the nearer star of a pair: between the two of a close pair it is on the pair. */
+function hitAt(view: PickView, i: number, camera: Camera, sx: number, sy: number, worldSeed: number): Reached {
+  const star = nearerSun(view, i, camera, sx, sy)
+  if (star !== null && star.ratio <= 1) {
+    return star
+  }
+  const { x, y } = bodyPlaceInto(sunAt, view, i)
+  const distance = Math.hypot(camera.worldToScreenX(x) - sx, camera.worldToScreenY(y) - sy)
+  const near = view.kind[i] !== Kind.Star || distance <= STAR_PICK_BOUND_PX * lodGrow(camera.zoom) + (view.pairSep?.[i] ?? 0) * camera.zoom
+  return { distance, ratio: near ? distance / bodyReachPx(view, i, camera.zoom, worldSeed) : Infinity }
+}
+
 export function pickBody(view: PickView, camera: Camera, sx: number, sy: number, worldSeed: number): number {
   let best = -1
   let bestPriority = -1
@@ -100,11 +148,8 @@ export function pickBody(view: PickView, camera: Camera, sx: number, sy: number,
     if (priority < 0 || (view.kind[i] === Kind.Dust && view.selectGas !== true) || view.hidden?.has(view.id[i]) === true) {
       continue
     }
-    const distance = Math.hypot(camera.worldToScreenX(view.x[i]) - sx, camera.worldToScreenY(view.y[i]) - sy)
-    if (view.kind[i] === Kind.Star && distance > STAR_PICK_BOUND_PX * lodGrow(camera.zoom) + (view.pairSep?.[i] ?? 0) * camera.zoom) {
-      continue
-    }
-    if (distance > bodyReachPx(view, i, camera.zoom, worldSeed)) {
+    const { distance, ratio } = hitAt(view, i, camera, sx, sy, worldSeed)
+    if (ratio > 1) {
       continue
     }
     const wins =
@@ -131,26 +176,34 @@ export interface CloseHitActor {
   alpha?: number
 }
 
-export interface CloseHitSun {
-  x: number
-  y: number
-  radius: number
-  id: number
-  alpha?: number
-  plates?: { x: number; y: number; r: number }
-}
-
 export interface CloseHitScene {
   starId: number
   planetIndex: number | null
   actors: readonly CloseHitActor[]
-  suns?: readonly CloseHitSun[]
-  self?: { cx: number; cy: number; r: number; plates?: number }
+  self?: { cx: number; cy: number; r: number; plates?: number; heart?: Point; suns?: { facts: { sun: SunIndex }; at: PairPoints; r: readonly [number, number] } }
+}
+
+/* The body a close-up is of, or either star of its pair where the close-up has it; the plates round them count as the star they stand round. */
+function hitSelf({ cx, cy, r, plates, heart, suns }: NonNullable<CloseHitScene['self']>, index: number, sx: number, sy: number, touch: boolean): PickHit | null {
+  const over = (x: number, y: number, px: number): boolean => Math.hypot(x - sx, y - sy) <= planetHitReachPx(px, touch)
+  const plated = plates !== undefined && over(heart?.x ?? cx, heart?.y ?? cy, plates)
+  if (suns === undefined) {
+    return plated || over(cx, cy, r) ? { kind: 'body', index } : null
+  }
+  const { at, facts } = suns
+  if (over(cx, cy, r)) {
+    return { kind: 'body', index, sun: facts.sun }
+  }
+  const [x, y] = facts.sun === 0 ? [at.bx, at.by] : [at.ax, at.ay]
+  const other = facts.sun === 0 ? 1 : 0
+  if (over(x, y, suns.r[other])) {
+    return { kind: 'body', index, sun: other }
+  }
+  return plated ? { kind: 'body', index, sun: Math.hypot(at.ax - sx, at.ay - sy) <= Math.hypot(at.bx - sx, at.by - sy) ? 0 : 1 } : null
 }
 
 /* At the family and close stops the close-up scene draws the selected planet, its moons and, around a moon, the parent
-   in its own layout. Those bodies are hit exactly where that scene drew them (top-most first) and nowhere else, a swarmed star over the whole of its plates. The host's sun
-   is drawn in the sky on the light side, so it is hit there too, and not at the star's own position, which is far off screen. */
+   in its own layout. Those bodies are hit exactly where that scene drew them (top-most first) and nowhere else. The star is drawn once, where it is, under them, so it is hit as on the map wherever none of them is. */
 export function pickWithClose(
   view: PickView,
   camera: Camera,
@@ -178,17 +231,9 @@ export function pickWithClose(
       top = a
     }
   }
-  const overSelf = close.self !== undefined && starIndex >= 0 && Math.hypot(close.self.cx - sx, close.self.cy - sy) <= planetHitReachPx(Math.max(close.self.r, close.self.plates ?? 0), touch)
-  if (overSelf && (top === null || top.layer !== LAYER_NEIGHBOUR)) {
-    return { kind: 'body', index: starIndex }
-  }
-  if (top === null && starIndex >= 0 && close.suns !== undefined) {
-    for (const sun of close.suns) {
-      const { x, y, r } = sun.plates !== undefined && sun.alpha !== 0 ? sun.plates : { x: sun.x, y: sun.y, r: sun.radius }
-      if (sun.id === close.starId && Math.hypot(x - sx, y - sy) <= planetHitReachPx(r, touch)) {
-        return { kind: 'body', index: starIndex }
-      }
-    }
+  const own = close.self === undefined || starIndex < 0 ? null : hitSelf(close.self, starIndex, sx, sy, touch)
+  if (own !== null && (top === null || top.layer !== LAYER_NEIGHBOUR)) {
+    return own
   }
   if (top !== null && starIndex >= 0) {
     return top.moonIndex === null
@@ -220,10 +265,11 @@ export function pickTarget(
   if (index < 0) {
     return planet === null ? pickPlates(view, camera, sx, sy) : planet.hit
   }
-  if (planet !== null && planet.ratio <= bodyRatio(view, camera, index, sx, sy, worldSeed)) {
+  const { ratio, sun } = hitAt(view, index, camera, sx, sy, worldSeed)
+  if (planet !== null && planet.ratio <= ratio) {
     return planet.hit
   }
-  return { kind: 'body', index }
+  return { kind: 'body', index, ...(sun === undefined ? {} : { sun }) }
 }
 
 /* Where no body or world is: the swarmed star whose plates are under the pointer. */
@@ -238,11 +284,6 @@ function pickPlates(view: PickView, camera: Camera, sx: number, sy: number): Pic
     }
   }
   return null
-}
-
-function bodyRatio(view: PickView, camera: Camera, index: number, sx: number, sy: number, worldSeed: number): number {
-  const distance = Math.hypot(camera.worldToScreenX(view.x[index]) - sx, camera.worldToScreenY(view.y[index]) - sy)
-  return distance / bodyReachPx(view, index, camera.zoom, worldSeed)
 }
 
 function pickPlanet(

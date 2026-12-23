@@ -39,7 +39,7 @@ describe('the portrait of a compact card', () => {
     const canvas = { hidden: true }
     const card = Object.assign(Object.create(InfoCard.prototype) as object, {
       compact: false,
-      dom: { root: { classList: { toggle: () => {} } }, closeRow: { hidden: false } },
+      dom: { root: { classList: { toggle: () => {} } }, acts: { clouds: { hidden: false } } },
       starPortrait: { canvas, show: () => drawn++, forget: () => forgotten++ },
     }) as unknown as InfoCard
     const look: StarLook = { kind: 'white', radius: 3 }

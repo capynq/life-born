@@ -12,18 +12,17 @@ import { axialTiltRad, planetSeed } from '../surface'
 import { civKeyOf, CIV_KEYS, type CivLook } from '../surface/civLook'
 import { NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
 import type { PlanetClass, PlanetSpec, PlanetState } from '../systems/types'
-import { moonNumeral } from '../systems/generate'
 import { planetLetter } from './describe'
 import { element, setText } from './dom'
 import { artCanvas, SMALL_ART } from './artUnit'
-import { glyphSvg, SAVED_PIP } from './cardGlyphs'
+import { glyphSvg, LOST_CROSS, ROGUE_RING, SAVED_PIP } from './cardGlyphs'
 import { FORMING_PHRASE } from './messages'
 import { BodyTooltip, type TipLayer } from './tooltip'
 import { lifeTintOf } from './describeLife'
 import { lifeCodeOf } from '../surface/lifeGate'
 import type { HabitableMark } from './stripSlots'
-import { STRIP_MAX_SLOTS, slotStyleFor, slotCount, slotPlacement, habitableMark, slotTooltip, isPickable, ghostTooltip, isGhostStatus, UpgradeSchedule, refreshPaint, legendFor, planetIndexOfSlot, type SlotStatus } from './stripSlots'
-export { STRIP_COLS, STRIP_MAX_SLOTS, slotStyleFor, lostSlotStatus, slotCount, slotPlacement, habitableMark, slotTooltip, isPickable, ghostTooltip, isGhostStatus, UpgradeSchedule, STRIP_LEGEND, FORMING_LEGEND, refreshPaint, legendFor, planetIndexOfSlot } from './stripSlots'
+import { STRIP_MAX_SLOTS, slotStyleFor, slotCount, habitableMark, slotTooltip, isPickable, ghostTooltip, isGhostStatus, UpgradeSchedule, refreshPaint, planetIndexOfSlot, type SlotStatus } from './stripSlots'
+export { STRIP_MAX_SLOTS, slotStyleFor, lostSlotStatus, slotCount, habitableMark, slotTooltip, isPickable, ghostTooltip, isGhostStatus, UpgradeSchedule, refreshPaint, planetIndexOfSlot } from './stripSlots'
 export type { SlotStatus, GhostStatus, HabitableMark, SlotStyle, SlotPaint } from './stripSlots'
 
 /* A slot's globe in art pixels, shown at the card's unit (LB-127). */
@@ -34,7 +33,6 @@ const SLOT_RADIUS = SLOT_CENTER - 0.5
 const SLOT_RADIUS_SQ = SLOT_RADIUS * SLOT_RADIUS
 const SLOT_RIM_SQ = (SLOT_RADIUS - 1) * (SLOT_RADIUS - 1)
 const LIT_TERMINATOR = -0.2
-const CROSS_REACH = 3
 const CLIMATE_BUCKET_K = 5
 const NO_SEED = -1
 const NO_CURRENT = -1
@@ -50,7 +48,6 @@ export interface StripSystem {
   notes?: readonly string[]
   history?: string
   current?: number
-  moons?: boolean
   tips?: readonly string[]
   saved?: readonly boolean[]
   life?: readonly number[]
@@ -64,7 +61,8 @@ function dashOn(dx: number, dy: number): boolean {
 
 interface Slot {
   button: HTMLButtonElement
-  cap: HTMLSpanElement
+  letter: string
+  gone: HTMLSpanElement
   canvas: HTMLCanvasElement
   presenter: Presenter
   fb: Framebuffer
@@ -81,12 +79,11 @@ interface Slot {
   stamp: number
 }
 
+/* The worlds of a system in the card's row of pictures (LB-135): a small globe each, a green line under one in the habitable zone, a saved mark; a lost world is a small cross and one that left its star a small ring, each with its tip. The one shown is framed. */
 export class PlanetStrip {
   readonly node: HTMLDivElement
-  private readonly legend: HTMLDivElement
   readonly history: HTMLDivElement
   private readonly onSelect: (index: number) => void
-  private readonly onSelectMoon: (index: number) => void
   private readonly tooltip: BodyTooltip
   /* The map of a planet of a host star, where it is the home world the page watches: its real towns light its globe. */
   homeOf: (starId: number, planetIndex: number) => { map: WorldMap } | undefined = () => undefined
@@ -104,28 +101,49 @@ export class PlanetStrip {
   private lives: readonly number[] = []
   private civs: readonly (CivLook | undefined)[] = []
   private lifeWords: readonly string[] = []
-  private moons = false
+  private current = NO_CURRENT
   private key = Number.NaN
   private starSeed = 0
   private count = 0
   private queued = false
 
-  constructor(tips: TipLayer, onSelect: (index: number) => void, onSelectMoon: (index: number) => void = onSelect) {
+  constructor(tips: TipLayer, onSelect: (index: number) => void) {
     this.onSelect = onSelect
-    this.onSelectMoon = onSelectMoon
     this.node = element('div', 'strip')
     this.node.hidden = true
-    this.legend = element('div', 'strip-legend')
     this.history = element('div', 'strip-history')
     this.history.hidden = true
     this.tooltip = new BodyTooltip(tips)
   }
 
-  private syncLegend(): void {
-    this.node.append(this.legend)
-    const text = legendFor(this.statuses.slice(0, this.count))
-    setText(this.legend, text)
-    this.legend.hidden = text === ''
+  /* How many worlds it shows now. */
+  get size(): number {
+    return this.node.hidden ? 0 : this.count
+  }
+
+  /* The picture of the planet with this index, or null. */
+  slotOf(planetIndex: number): HTMLButtonElement | null {
+    const at = this.planets.findIndex((p) => p.index === planetIndex)
+    return this.node.hidden || at < 0 || at >= this.count ? null : this.slots[at].button
+  }
+
+  /* The first world somebody lives on, or null. */
+  peopledSlot(): HTMLButtonElement | null {
+    const at = this.civs.findIndex((civ) => civ !== undefined)
+    return this.node.hidden || at < 0 || at >= this.count ? null : this.slots[at].button
+  }
+
+  /* The place shown is one of these worlds and its picture is framed, unless the people's side of the card is open. */
+  mark(shown: boolean, framed: boolean): void {
+    this.slots.forEach((slot, i) => {
+      const here = shown && i === this.current
+      slot.button.classList.toggle('is-current', here && framed)
+      if (here) {
+        slot.button.setAttribute('aria-current', 'true')
+      } else {
+        slot.button.removeAttribute('aria-current')
+      }
+    })
   }
 
   setSystem(system: StripSystem): void {
@@ -151,26 +169,23 @@ export class PlanetStrip {
     this.lives = system.life ?? []
     this.civs = system.civ ?? []
     this.lifeWords = system.lifeWords ?? []
-    this.moons = system.moons === true
     setText(this.history, system.history ?? '')
     this.history.hidden = system.history === undefined
     for (let k = 0; k < STRIP_MAX_SLOTS; k++) {
       this.statuses[k] = system.statuses?.[k] ?? 'present'
     }
     this.count = count
-    const current = system.current ?? NO_CURRENT
+    this.current = system.current ?? NO_CURRENT
     while (this.slots.length < count) {
       this.slots.push(this.createSlot(this.slots.length))
     }
     this.slots.forEach((slot, i) => {
       slot.button.hidden = i >= count
-      slot.button.classList.toggle('is-current', i === current)
       if (i < count) {
         this.refresh(i)
       }
     })
     this.node.hidden = false
-    this.syncLegend()
     this.kick()
   }
 
@@ -181,7 +196,6 @@ export class PlanetStrip {
     this.statuses[index] = status
     if (index < this.count) {
       this.refresh(index)
-      this.syncLegend()
       this.kick()
     }
   }
@@ -199,15 +213,17 @@ export class PlanetStrip {
     const canvas = document.createElement('canvas')
     canvas.className = 'strip-canvas'
     canvas.setAttribute('aria-hidden', 'true')
-    const cap = element('span', 'strip-cap')
+    const gone = element('span', 'strip-gone')
+    gone.setAttribute('aria-hidden', 'true')
     const pip = element('span', 'strip-pip')
     pip.innerHTML = glyphSvg(SAVED_PIP)
-    button.append(canvas, cap, pip)
+    button.append(canvas, gone, pip)
     const presenter = new Presenter(canvas)
     artCanvas(canvas, SLOT_ART_SIZE)
     const slot: Slot = {
       button,
-      cap,
+      letter: '',
+      gone,
       canvas,
       presenter,
       fb: new Framebuffer(SLOT_ART_SIZE, SLOT_ART_SIZE),
@@ -222,18 +238,10 @@ export class PlanetStrip {
       view: new MorphSurface(),
       stamp: -1,
     }
-    const { row, col } = slotPlacement(index)
-    button.style.gridRow = String(row + 1)
-    button.style.gridColumn = String(col + 1)
     button.addEventListener('click', () => {
       this.tooltip.hide()
       if (isPickable(this.statuses[index])) {
-        const slotIndex = planetIndexOfSlot(this.planets, index)
-        if (this.moons) {
-          this.onSelectMoon(slotIndex)
-        } else {
-          this.onSelect(slotIndex)
-        }
+        this.onSelect(planetIndexOfSlot(this.planets, index))
       }
     })
     const showTip = (event: PointerEvent): void => {
@@ -241,8 +249,16 @@ export class PlanetStrip {
     }
     button.addEventListener('pointerenter', showTip)
     button.addEventListener('pointermove', showTip)
-    button.addEventListener('pointerleave', () => {
-      this.tooltip.hide()
+    for (const leave of ['pointerleave', 'blur'] as const) {
+      button.addEventListener(leave, () => {
+        this.tooltip.hide()
+      })
+    }
+    button.addEventListener('focus', () => {
+      if (button.matches(':focus-visible')) {
+        const box = button.getBoundingClientRect()
+        this.tooltip.show(this.tipText(index), box.left + box.width / 2, box.top, button)
+      }
     })
     this.node.append(button)
     return slot
@@ -272,10 +288,10 @@ export class PlanetStrip {
     const status = this.statuses[index]
     const seed = planetSeed(this.starSeed, planet.index)
     const bucket = Math.round(state.tempK / CLIMATE_BUCKET_K)
-    const letter = this.moons ? moonNumeral(planet.index) : planetLetter(planet.index)
-    if (slot.cap.textContent !== letter) {
-      setText(slot.cap, letter)
-      slot.button.setAttribute('aria-label', `${this.moons ? 'Moon' : 'Planet'} ${letter}`)
+    const letter = planetLetter(planet.index)
+    if (slot.letter !== letter) {
+      slot.letter = letter
+      slot.button.setAttribute('aria-label', `Planet ${letter}`)
     }
     slot.button.dataset.saved = this.saved[index] === true ? '1' : '0'
     const mark = habitableMark(state, status)
@@ -311,7 +327,9 @@ export class PlanetStrip {
       slot.cls = state.cls
       slot.wet = planet.wet
       slot.status = status
-      slot.button.classList.toggle('is-lost', !isPickable(status))
+      const gone = !isPickable(status) && status !== 'forming'
+      slot.button.classList.toggle('is-lost', gone)
+      slot.gone.innerHTML = gone ? glyphSvg(slotStyleFor(status).cross ? LOST_CROSS : ROGUE_RING) : ''
       slot.button.classList.toggle('is-forming', status === 'forming')
       slot.button.setAttribute('aria-disabled', String(!isPickable(status)))
     }
@@ -337,22 +355,14 @@ export class PlanetStrip {
         }
       }
     } else {
-      const style = slotStyleFor(status)
       for (let y = 0; y < SLOT_ART_SIZE; y++) {
         for (let x = 0; x < SLOT_ART_SIZE; x++) {
           const dx = x + 0.5 - SLOT_CENTER
           const dy = y + 0.5 - SLOT_CENTER
           const d2 = dx * dx + dy * dy
-          if (d2 <= SLOT_RADIUS_SQ && d2 >= SLOT_RIM_SQ && (status !== 'forming' || dashOn(dx, dy))) {
+          if (d2 <= SLOT_RADIUS_SQ && d2 >= SLOT_RIM_SQ && dashOn(dx, dy)) {
             fb.set(x, y, C.slate)
           }
-        }
-      }
-      if (style.cross) {
-        const c = Math.floor(SLOT_CENTER)
-        for (let k = -CROSS_REACH; k <= CROSS_REACH; k++) {
-          fb.set(c + k, c + k, C.rust)
-          fb.set(c + k, c - k, C.rust)
         }
       }
     }
@@ -379,7 +389,7 @@ export class PlanetStrip {
   }
 
   private mapOf(planet: PlanetSpec): WorldMap | null {
-    return this.moons ? null : (this.homeOf(this.key, planet.index)?.map ?? null)
+    return this.homeOf(this.key, planet.index)?.map ?? null
   }
 
   private lookAt(index: number): PlanetLook {

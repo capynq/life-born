@@ -54,7 +54,7 @@ function recorder(calls: string[], name: string, state: Record<string, unknown> 
   })
 }
 
-function escRig(previewOpen: () => boolean) {
+function escRig(previewOpen: () => boolean, asking: () => boolean = () => false) {
   const calls: string[] = []
   const closed = { preview: 0 }
   const hand = {
@@ -74,7 +74,7 @@ function escRig(previewOpen: () => boolean) {
     selector: recorder(calls, 'selector', { snapshot: () => ({ star: 5, planet: 'b', following: true, galaxy: null }) }),
     ended: recorder(calls, 'ended', { active: false }),
     settingsPanel: recorder(calls, 'settingsPanel', { isOpen: false, uiHidden: false }),
-    civs: recorder(calls, 'civs', { watchActive: false }),
+    civs: recorder(calls, 'civs', { watchActive: asking(), get questionUp() { return asking() } }),
     closeUp: recorder(calls, 'closeUp', { stop: () => 'close', atSystemStop: () => false }),
     camera: recorder(calls, 'camera', { inSystemRange: () => true, viewW: 427, viewH: 267 }),
     cam: recorder(calls, 'cam', { returning: () => false }),
@@ -96,6 +96,22 @@ describe('Esc with a preview open, through the action table', () => {
     r.actions.deselect()
     expect(r.closed.preview).toBe(1)
     expect(r.calls).toEqual(['closeUp.leave'])
+  })
+
+  test('while a question covers the card, Esc and the card keys leave alone what lies under it', () => {
+    let up = true
+    const r = escRig(() => true, () => up)
+    for (const act of [r.actions.deselect, r.actions.follow, r.actions.bookmark, r.actions.watchCiv]) {
+      act()
+    }
+    expect([r.closed.preview, r.calls]).toEqual([0, []])
+    r.actions.civView()
+    expect(r.calls).toEqual(['civs.toggleView'])
+    up = false
+    r.actions.follow()
+    r.actions.watchCiv()
+    r.actions.deselect()
+    expect([r.closed.preview, r.calls.slice(1)]).toEqual([1, ['selector.toggleFollow', 'civs.toggleWatch']])
   })
 })
 

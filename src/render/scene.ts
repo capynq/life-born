@@ -16,25 +16,24 @@ import { drawGalaxyHint } from './galaxyHint'
 import { Framebuffer } from './framebuffer'
 import { C } from './palette'
 import { drawPlanetMarks } from './planetMarks'
-import { drawSystemBack, type SystemVisibility } from './planets'
+import type { SystemVisibility } from './planets'
 import { addStarDiscs } from './sceneTags'
 import { stepBallTable } from './ballTable'
 import { TABLE_LINES_AHEAD } from './closeStar.constants'
 import { drawWorldsOver, markWorldsOver } from './frontWorlds'
-import { starDiscs } from './starDisc'
 import type { SceneTags } from './systemTag'
 import { systemViewAlpha, type Camera } from './camera'
-import { focusDimFor, farZoomOf, galaxyBorderFade, otherStarDim, starLodAlpha } from './sceneMath'
-import { drawBodies } from './sceneBodies'
+import { farZoomOf, galaxyBorderFade, otherStarDim, starLodAlpha } from './sceneMath'
+import { drawBodies, hostStarsOf } from './sceneBodies'
 import { stepStarTime } from './starTime'
 import { GalaxyForms } from './galaxyFormDraw'
 import { MemberYield } from './memberYield'
 import { SwarmStars } from './swarmStars'
 import { FarZoomEase } from './farZoomEase'
-import { drawHover, drawRide, drawSelected, drawSingularity } from './sceneOverlays'
-import { drawBangFlash, drawFirstLight, drawHotFallback } from './sceneOpening'
+import { drawHover, drawRide, drawSelected } from './sceneOverlays'
+import { drawFirstLight, drawWaiting } from './sceneOpening'
 import { drawGhzRing } from './ghzRing'
-import { collectSystems, drawSystemFronts, SYSTEM_DRAW_CAP } from './sceneSystems'
+import { collectSystems, drawSystemBacks, drawSystemFronts, SYSTEM_DRAW_CAP } from './sceneSystems'
 import { drawHomeRings } from './sceneSwarms'
 import { drawSystemTraffic, drawTrafficOver } from './sceneTraffic'
 import type { BodyMarker, SceneState, SystemRoster } from './sceneState'
@@ -133,21 +132,22 @@ export class SceneRenderer {
     return this.cloudLevel === 'off' ? null : this.clouds
   }
 
+  private drawDust(view: BodyView, camera: Camera, clouds: CloudLayer | null): void {
+    this.dust.draw(this.fb, view, camera, undefined, clouds)
+    this.rockyDust.draw(this.fb, view, camera, undefined, clouds)
+  }
+
   draw(view: BodyView, camera: Camera, state: SceneState): StreakStats | null {
     const { fb } = this
     stepStarTime(state.systemTime, state.realTime)
     fb.clear(C.void)
     this.tintMarks.length = 0
-    const glowOrigin = { x: camera.worldToScreenX(0), y: camera.worldToScreenY(0) }
     const clouds = this.activeClouds()
     if (clouds !== null) {
       clouds.ensure(fb.width, fb.height)
       clouds.clear()
       clouds.setLevel(this.cloudLevel)
       clouds.setThreads(state.darkAges === true, state.realTime)
-      if (state.opening !== undefined) {
-        clouds.setBackdrop(state.opening, glowOrigin)
-      }
     }
     const lens = state.close?.self
     if (holeBends(lens)) {
@@ -157,21 +157,26 @@ export class SceneRenderer {
     if (lens !== undefined) {
       drawSelfSky(fb, lens)
     }
-    if (state.epoch === 'singularity') {
-      drawSingularity(fb, camera, state.realTime, state.singularity)
+    if (state.singularity !== undefined) {
+      drawWaiting(fb, state.singularity)
     }
     if (state.showDarkMatter) {
       this.darkMatter.draw(fb, view, camera, state.halos)
     }
+    const bang = state.opening
+    /* Gas drawn as dots (Nebulae off) lies under the plasma and comes into view as that clears. */
+    const dotsUnder = bang !== undefined && clouds === null
+    if (dotsUnder) {
+      this.drawDust(view, camera, clouds)
+    }
+    bang?.show.under(fb, bang.view, bang.age, bang.calm)
     const alpha = systemViewAlpha(camera.zoom * ART_SCALE)
     const close = lens === undefined ? closeAlpha(camera.zoom) : lens.fade
     collectSystems(this.roster, view, camera, alpha, this.resolveSystem, this.worldSeed, this.systemVisibility)
-    for (let k = 0; k < this.roster.count; k++) {
-      const sys = this.roster.slots[k]
-      drawSystemBack(fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, state.systemTime ?? 0, sys.sysId, alpha * close * focusDimFor(sys.id, state.focusStarId), sys.pair, sys.forming ?? null, sys.full, sys.pair === null ? undefined : starDiscs(view, sys.index, camera.zoom, this.worldSeed, sys.pair))
+    drawSystemBacks(fb, this.roster, view, camera, state, alpha * close, this.worldSeed)
+    if (!dotsUnder) {
+      this.drawDust(view, camera, clouds)
     }
-    this.dust.draw(fb, view, camera, undefined, clouds)
-    this.rockyDust.draw(fb, view, camera, undefined, clouds)
     const starAlpha = starLodAlpha(camera.zoom, this.farZoom.of(farZoomOf(state.galaxies), state.realTime))
     this.forms.update(state.galaxies, state.realTime)
     this.forms.draw(fb, camera, 1, 1 - alpha, clouds, state.redshift)
@@ -201,15 +206,19 @@ export class SceneRenderer {
     }
     drawHomeRings(fb, this.roster, camera, state, alpha)
     this.craftDots = civ === undefined ? 0 : drawSystemTraffic(fb, this.roster, camera, state, civ.craftAlpha * close)
+    this.holes.begin()
+    this.yields.begin(this.forms.shares, state, camera, this.forms.areas)
+    const bodies = (only?: readonly number[]): void => drawBodies(fb, view, camera, state, otherStarDim(alpha), alpha, starAlpha, this.worldSeed, this.tintMarks, this.holes, this.yields, this.swarms, this.hidden, only)
     if (state.close !== undefined) {
       if (state.galaxies !== undefined) {
         drawGalaxyHint(fb, state.galaxies, camera, 1 - close, clouds)
       }
+      if (state.close.self === undefined) {
+        bodies(hostStarsOf(state.close))
+      }
       drawCloseScene(fb, state.close, close, clouds, this.swarms.closeLook(state.close.starId))
     }
-    this.holes.begin()
-    this.yields.begin(this.forms.shares, state, camera, this.forms.areas)
-    drawBodies(fb, view, camera, state, otherStarDim(alpha), alpha, starAlpha, this.worldSeed, this.tintMarks, this.holes, this.yields, this.swarms, this.hidden)
+    bodies()
     drawWorldsOver(fb, this.roster, camera, state, alpha)
     drawHomeRings(fb, this.roster, camera, state, alpha, true)
     drawTrafficOver(fb, this.roster, camera, state, (civ?.craftAlpha ?? 0) * close)
@@ -221,7 +230,7 @@ export class SceneRenderer {
         this.stepBack.apply(fb, civ.glass.dim)
       })
     }
-    this.holes.flush(fb, state.realTime, MapHoles.capLeft(state.close))
+    this.holes.flush(fb, state.realTime, MapHoles.capLeft(state.close), camera.lift)
     const streaks = state.streaks === undefined ? null : drawRipStreaks(fb, view, camera, state.streaks)
     if (state.twinkle !== undefined) {
       drawTwinkle(fb, view, camera, state.twinkle)
@@ -249,9 +258,7 @@ export class SceneRenderer {
     }
     if (clouds !== null) {
       clouds.finish()
-    } else if (state.opening !== undefined) {
-      drawHotFallback(fb, state.opening, grain, glowOrigin)
-      drawBangFlash(fb, state.opening.bangFlash, grain, glowOrigin)
+      bang?.show.soft(clouds)
     }
     this.platePixels = this.swarms.pixels
     this.plateCount = this.swarms.count

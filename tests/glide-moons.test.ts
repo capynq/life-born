@@ -98,7 +98,7 @@ class Flight {
       selector: selector as never,
       lookup: lookup as never,
       clouds: () => true,
-      flight: { startFlight: () => {}, cancelFlight: () => {}, hold: () => {}, dive: () => {}, backOut: () => {}, remember: () => {}, busy: () => false, keepZoomPoint: () => {} },
+      flight: { startFlight: () => {}, cancelFlight: () => {}, flyToSelection: () => {}, dive: () => {}, backOut: () => {}, remember: () => {}, busy: () => false, keepZoomPoint: () => {} },
       artW: () => viewW,
       artH: () => viewH,
       viewMinPx: () => Math.min(viewW, viewH),
@@ -249,7 +249,7 @@ describe('a neighbour that joins the close scene', () => {
         drawSystemFront(map, W / 2 + shiftX - centre.dx * zoom, H / 2 + shiftY - centre.dy * zoom, zoom, { ...spec, planets: [p] }, starLight(MASS), 0, 1, { emissive: false, names: null, discs: null, visibility: null, gapSpec: spec })
         const close = new Framebuffer(W, H)
         close.clear(C.void)
-        drawCloseScene(close, { ...scene, suns: [], actors: scene.actors.filter((a) => a.planetIndex === k), rings: scene.rings.filter((r) => r.cx === at.sx) }, 1)
+        drawCloseScene(close, { ...scene, actors: scene.actors.filter((a) => a.planetIndex === k), rings: scene.rings.filter((r) => r.cx === at.sx) }, 1)
         let lit = 0
         for (let y = 0; y < H; y++) {
           for (let x = 0; x < W; x++) {

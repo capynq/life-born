@@ -78,6 +78,13 @@ describe('thinning the pictures', () => {
     expect(moreText([])).toBe('')
   })
 
+  test('a picture that would stand under the war mark folds into its neighbour', () => {
+    const items: ChronicleItem[] = [10, 50].map((year) => ({ key: `k${year}`, kind: 'war', icon: 'war', year, rank: 2, text: '' }))
+    const placed = thinChronicle(items, (year) => year / 100, 200, 20, 0.52)
+    expect(placed.map((p) => p.item.year)).toEqual([10])
+    expect(placed[0].more.map((m) => m.year)).toEqual([50])
+  })
+
   test('items with no place on the track are left out, and kept pictures are at least the room apart', () => {
     const items = Array.from({ length: 40 }, (_, k) => item('war', k, 2))
     const placed = thinChronicle(items, (year) => (year < 5 ? null : year / 40), 400, 20)

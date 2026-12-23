@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { cosmicHubble, cosmicScale } from '../src/features/cosmos'
 import { Camera } from '../src/render/camera'
-import { COOL_S, DARK_AGES_TEXT, FIRST_LIGHT_PEAK, FIRST_LIGHT_S, REDSHIFT_CAP, darkAgesLine, firstLightAlpha, firstLightLines, firstLightPose, openingLook, redshiftTint, type FirstLightPose, type OpeningLook } from '../src/render/opening'
+import { COOL_S, DARK_AGES_TEXT, FIRST_LIGHT_PEAK, FIRST_LIGHT_S, REDSHIFT_CAP, darkAgesLine, firstLightAlpha, firstLightLines, firstLightPose, redshiftTint, type FirstLightPose } from '../src/render/opening'
 import { CloudLayer } from '../src/render/cloudLayer'
 import { SceneRenderer } from '../src/render/scene'
 import { MESSAGE_TEXT } from '../src/ui/messages'
@@ -53,86 +53,7 @@ function camera(zoom: number): Camera {
   return cam
 }
 
-function luminance(c: { r: number; g: number; b: number; a: number }): number {
-  return c.a * (c.r + c.g + c.b) / 3
-}
-
 describe('cosmos opening', () => {
-  test('the glow cools from gold to near-black and then holds a dim afterglow', () => {
-    const at = (t: number) => openingLook(t)
-    const samples = [1, 3, 5, 7, 9, 11, COOL_S].map((t) => luminance(at(t).hot))
-    for (let k = 1; k < samples.length; k++) {
-      expect(samples[k]).toBeLessThanOrEqual(samples[k - 1] + 1e-9)
-    }
-    const gold = at(1).hot
-    expect(gold.r).toBeGreaterThan(0.9)
-    expect(gold.g).toBeGreaterThan(0.78)
-    expect(gold.b).toBeGreaterThan(0.5)
-    const orange = at(0.35 * COOL_S).hot
-    expect(orange.g).toBeGreaterThan(0.4)
-    expect(orange.g).toBeLessThan(0.6)
-    expect(orange.b).toBeLessThan(0.2)
-    const red = at(0.7 * COOL_S).hot
-    expect(red.r).toBeGreaterThan(0.4)
-    expect(red.g).toBeLessThan(0.1)
-    expect(red.b).toBeLessThan(0.05)
-    expect(at(COOL_S).hot.a).toBeLessThan(0.01)
-    expect(at(COOL_S + 30).hot.a).toBe(0)
-    const after = at(40).afterglow
-    expect(after.a).toBeGreaterThan(0.05)
-    expect(after.a).toBeLessThanOrEqual(0.1)
-    expect(at(0).afterglow.a).toBe(0)
-  })
-
-  test('the glow is brightest at the Singularity and falls off to the corners without going out', () => {
-    const scene = new SceneRenderer(240, 160, 3)
-    const cam = camera(0.9)
-    scene.draw(view, cam, { epoch: 'cosmos', time: 2, realTime: 1, showDarkMatter: false, opening: openingLook(2) })
-    const { backdrop, width } = scene.clouds
-    const alphaAt = (x: number, y: number) => backdrop[(y * width + x) * 4 + 3]
-    expect(scene.clouds.hasBackdrop).toBe(true)
-    const centre = alphaAt(Math.round(cam.worldToScreenX(0) / 4), Math.round(cam.worldToScreenY(0) / 4))
-    const corner = alphaAt(0, 0)
-    expect(centre).toBeGreaterThan(corner)
-    expect(corner).toBeGreaterThan(120)
-  })
-
-  test('Nebulae Off shows a dithered glow at the bang, with no haze layer', () => {
-    const drawWith = (level: 'off' | 'normal', opening: OpeningLook | undefined) => {
-      const scene = new SceneRenderer(240, 160, 3)
-      scene.cloudLevel = level
-      scene.draw(view, camera(0.9), { epoch: 'cosmos', time: 2, realTime: 1, showDarkMatter: false, opening })
-      return { pixels: Uint8Array.from(scene.fb.pixels), backdrop: scene.clouds.hasBackdrop }
-    }
-    const plain = drawWith('off', undefined)
-    const glow = drawWith('off', openingLook(4))
-    expect(glow.backdrop).toBe(false)
-    let changed = 0
-    for (let i = 0; i < plain.pixels.length; i++) {
-      if (glow.pixels[i] !== plain.pixels[i]) {
-        changed++
-      }
-    }
-    expect(changed / plain.pixels.length).toBeGreaterThan(0.5)
-    expect(drawWith('off', openingLook(COOL_S + 1)).pixels).toEqual(plain.pixels)
-    expect(drawWith('normal', openingLook(2)).backdrop).toBe(true)
-  })
-
-  test('the afterglow is mottled but dim', () => {
-    const scene = new SceneRenderer(240, 160, 3)
-    scene.draw(view, camera(0.9), { epoch: 'cosmos', time: 40, realTime: 1, showDarkMatter: false, opening: openingLook(40) })
-    const { backdrop, width, height } = scene.clouds
-    let lo = 1
-    let hi = 0
-    for (let i = 0; i < width * height; i++) {
-      const a = backdrop[i * 4 + 3] / 255
-      lo = Math.min(lo, a)
-      hi = Math.max(hi, a)
-    }
-    expect(hi).toBeLessThan(0.15)
-    expect(hi - lo).toBeGreaterThan(0)
-  })
-
   test('the dark-ages hint shows after the glow and before the first star', () => {
     expect(darkAgesLine(COOL_S - 1, false)).toBeNull()
     expect(darkAgesLine(COOL_S, false)).toEqual({ text: DARK_AGES_TEXT, prompt: false })
@@ -208,69 +129,6 @@ describe('cosmos opening', () => {
     expect(b.x).not.toBe(a.x)
   })
 
-  test('Nebulae Off cosmos bang paints a brief white-hot flash over the whole view that ends by 3 s', () => {
-    const flashOnly = (bangFlash: number): OpeningLook => ({ cool: 0, hot: { r: 0, g: 0, b: 0, a: 0 }, afterglow: { r: 0, g: 0, b: 0, a: 0 }, mottle: 0, bangFlash })
-    const render = (opening?: OpeningLook) => {
-      const scene = new SceneRenderer(240, 160, 3)
-      scene.cloudLevel = 'off'
-      scene.draw(view, camera(0.9), { epoch: 'cosmos', time: 0.5, realTime: 1, showDarkMatter: false, opening })
-      return { pixels: Uint8Array.from(scene.fb.pixels), width: scene.fb.width, height: scene.fb.height, backdrop: scene.clouds.hasBackdrop }
-    }
-    const plain = render()
-    const early = render(flashOnly(0.25))
-    expect(early.backdrop).toBe(false)
-    expect(openingLook(0).bangFlash).toBe(0)
-    expect(openingLook(0.5).bangFlash).toBeGreaterThan(0.2)
-    expect(openingLook(3).bangFlash).toBe(0)
-    const quadrants = [0, 0, 0, 0]
-    const totals = [0, 0, 0, 0]
-    let changed = 0
-    for (let y = 0; y < early.height; y++) {
-      for (let x = 0; x < early.width; x++) {
-        const i = y * early.width + x
-        const q = (y < early.height / 2 ? 0 : 2) + (x < early.width / 2 ? 0 : 1)
-        totals[q]++
-        if (early.pixels[i] !== plain.pixels[i]) {
-          quadrants[q]++
-          changed++
-          expect([24, 23, 22]).toContain(early.pixels[i])
-        }
-      }
-    }
-    expect(changed / (early.width * early.height)).toBeGreaterThan(0.9)
-    for (let q = 0; q < 4; q++) {
-      expect(quadrants[q] / totals[q]).toBeGreaterThan(0.1)
-    }
-  })
-
-  test('the Nebulae-off flash is white-hot at its peak and amber as it fades', () => {
-    const at = (bangFlash: number) => {
-      const scene = new SceneRenderer(240, 160, 3)
-      scene.cloudLevel = 'off'
-      const look: OpeningLook = { cool: 0, hot: { r: 0, g: 0, b: 0, a: 0 }, afterglow: { r: 0, g: 0, b: 0, a: 0 }, mottle: 0, bangFlash }
-      scene.draw(view, camera(0.9), { epoch: 'cosmos', time: 2, realTime: 1, showDarkMatter: false, opening: look })
-      return Uint8Array.from(scene.fb.pixels)
-    }
-    const plain = (() => {
-      const scene = new SceneRenderer(240, 160, 3)
-      scene.cloudLevel = 'off'
-      scene.draw(view, camera(0.9), { epoch: 'cosmos', time: 2, realTime: 1, showDarkMatter: false })
-      return Uint8Array.from(scene.fb.pixels)
-    })()
-    const diffs = (px: Uint8Array) => {
-      const out = new Set<number>()
-      for (let i = 0; i < px.length; i++) {
-        if (px[i] !== plain[i]) {
-          out.add(px[i])
-        }
-      }
-      return out
-    }
-    expect([...diffs(at(0.25))].sort()).toEqual([23, 24])
-    expect([...diffs(at(0.125))].sort()).toEqual([22, 23])
-    expect([...diffs(at(0.1))]).toEqual([])
-  })
-
   test('the cosmic web threads join neighbouring knots only where the density bridges them', () => {
     const cloudsAt = (blobs: [number, number][]) => {
       const layer = new CloudLayer()
@@ -312,8 +170,8 @@ describe('cosmos opening', () => {
 
   test('cosmos off: the help rows and scene are unchanged', () => {
     expect(CONTROLS.some((entry) => ['Space ×1.3', 'Afterglow', 'Fate'].includes(entry.keys))).toBe(false)
-    expect(fnv(JSON.stringify(CONTROLS))).toBe(3108655724)
-    expect(fnv(JSON.stringify(LEGEND))).toBe(3860750380)
+    expect(fnv(JSON.stringify(CONTROLS))).toBe(3821827574)
+    expect(fnv(JSON.stringify(LEGEND))).toBe(942944450)
     const expected: [string, string, number, number, number][] = [
       ['off', 'zoom 0.5', 2560418748, 2166136261, 2166136261],
       ['normal', 'zoom 0.5', 4283381967, 3543839899, 241023941],

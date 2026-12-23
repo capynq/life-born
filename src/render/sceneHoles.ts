@@ -64,13 +64,13 @@ export class MapHoles {
     return Math.max(0, DETAIL_CAP - used)
   }
 
-  flush(fb: Framebuffer, realTime: number, cap: number): void {
+  flush(fb: Framebuffer, realTime: number, cap: number, lift = 0): void {
     if (this.count === 0) {
       return
     }
     holeLadder.want(rungIndexFor(HOLE_SHADOW_MAX_PX))
     const cx = fb.width / 2
-    const cy = fb.height / 2
+    const cy = fb.height / 2 - lift
     const eligible = this.eligible
     eligible.length = 0
     for (let k = 0; k < this.count; k++) {

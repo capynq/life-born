@@ -1,3 +1,5 @@
+import type { PairsNow } from './pairNow'
+
 export interface BodyView {
   count: number
   kind: ArrayLike<number>
@@ -28,4 +30,6 @@ export interface BodyView {
   holeState?: ArrayLike<number>
   progenitor?: ArrayLike<number>
   rogueIdx?: ArrayLike<number>
+  /* The pairs on screen as they are drawn now (app/pairBook.ts); the places above already hold each at the middle of its planets' paths. */
+  pairs?: PairsNow
 }

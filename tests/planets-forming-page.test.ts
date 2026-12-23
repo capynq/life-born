@@ -12,7 +12,7 @@ import { Kind } from '../src/sim/bodies'
 import { countPlanetsAndMoons, formedPlanets, formingCount, formsAt, slotStatus, systemOfStar, visibleSpec, type SystemSpec } from '../src/systems'
 import { GAME_MASS_PER_SUN } from '../src/systems/star'
 import { systemSummary } from '../src/ui/describePlanet'
-import { legendFor, lostSlotStatus, slotStyleFor, slotTooltip } from '../src/ui/planetStrip'
+import { lostSlotStatus, slotStyleFor, slotTooltip } from '../src/ui/planetStrip'
 import { Selection } from '../src/ui/selection'
 import { formingNote, systemHistory } from '../src/ui/systemHistory'
 import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
@@ -74,9 +74,6 @@ describe('slotStatus', () => {
   test('the strip reads a forming condition as the forming status, dashed and not pickable', () => {
     expect(lostSlotStatus('forming', undefined, false)).toBe('forming')
     expect(slotStyleFor('forming')).toEqual({ filled: false, cross: false, note: 'forming' })
-    expect(legendFor(['present', 'forming'])).toBe('dashed = forming')
-    expect(legendFor(['present', 'lost', 'forming'])).toBe('× lost · hollow = rogue · dashed = forming')
-    expect(legendFor(['present', 'present'])).toBe('')
     expect(slotTooltip('x b', { cls: 'barren', tempK: 300 }, 'forming')).toContain('forming')
   })
 })

@@ -4,16 +4,19 @@ import { SwarmIndex } from '../src/app/civSwarms'
 import { HueBook } from '../src/render/civHues'
 import { ART_SCALE, BINARY } from '../src/config'
 import { Camera, systemViewAlpha } from '../src/render/camera'
-import { sunsFor } from '../src/render/closeSceneDraw'
 import { CloseRigs } from '../src/render/closeRigs'
 import { buildSelfScene } from '../src/render/closeSelfBuild'
 import { drawSelf } from '../src/render/closeSelfDraw'
 import { SelfRigs } from '../src/render/closeSelfRigs'
+import { pairFactsOf } from '../src/render/sunFacts'
+import { platesHold } from '../src/app/selfFocus'
+import type { SunIndex } from '../src/systems/pairStars'
 import { selfTarget } from '../src/render/closeSelfSize'
 import type { SelfFocus, SelfScene } from '../src/render/closeSelfTypes'
 import { closeFrameZoom, closeMaxZoom, DEEP_MAX_PX, Z0 } from '../src/render/closeup'
 import { Framebuffer } from '../src/render/framebuffer'
-import { pairPoints } from '../src/render/pairs'
+import { newPairNow, placeDiscs } from '../src/render/pairNow'
+import { emptyPlaces } from '../src/systems/pairOrbit'
 import { fillInk, routeInk } from '../src/render/civInk'
 import { pickWithClose, type CloseHitScene, type PickHit } from '../src/render/pick'
 import { LAYER_NEIGHBOUR } from '../src/render/lod'
@@ -48,7 +51,7 @@ function pairOf(regime: PairDisplay['regime'], sep: number, code = PAIR, mA = 14
 }
 
 function focusOf(over: Partial<SelfFocus>): SelfFocus {
-  return { kind: 'star', id: 101, mass: 14, age: 10, giant: false, protostar: false, omega: 0.2, periodS: 30, pulsar: false, beam: 0, lambda: 0, jet: false, wind: false, axis: 0, disc: null, companion: null, rogue: null, ...over }
+  return { kind: 'star', id: 101, mass: 14, age: 10, giant: false, protostar: false, omega: 0.2, periodS: 30, pulsar: false, beam: 0, lambda: 0, jet: false, wind: false, axis: 0, disc: null, rogue: null, ...over }
 }
 
 function sceneAt(focus: SelfFocus, zoom: number, time = 3): ReturnType<typeof buildSelfScene> {
@@ -63,14 +66,20 @@ function selfOf(focus: SelfFocus, zoom: number, time = 3): SelfScene {
   return self
 }
 
+/* A star of a swarmed pair as the close-up has it, A unless told. */
+function starOfPair(pair: PairDisplay, giant = false, sun: SunIndex = 0): SelfFocus {
+  const facts = pairFactsOf(pair, sun, { id: 101, age: 10, life: 0.5, giant, rot: 0, rotAge: 0 }, true)
+  const star = facts.suns[sun]
+  return focusOf({ kind: star.dwarf ? 'whiteDwarf' : 'star', mass: star.mass, giant: star.giant, pair: facts, ...(platesHold(facts) ? { swarm: { pair } } : {}) })
+}
+
 const SEPS = [BINARY.separation.close.min, 0.04, 0.06, BINARY.separation.close.max]
 const pairs = SEPS.flatMap((sep) => [pairOf('close', sep), pairOf('close', sep, PAIR, 12, 12), pairOf('close', sep, WD_STAR, 4, 12)])
-const kindOf = (pair: PairDisplay): 'star' | 'whiteDwarf' => (pair.stage === 'wdStar' ? 'whiteDwarf' : 'star')
 
 describe('a swarmed close pair', () => {
   test('its plates fit the view at the frame stop and end at DEEP_MAX_PX, both suns inside them at every zoom', () => {
     for (const pair of pairs) {
-      const focus = focusOf({ kind: kindOf(pair), swarm: { pair }, companion: { mass: pair.mB, dwarf: false, angle: 0 } })
+      const focus = starOfPair(pair)
       const target = selfTarget(focus)
       const frame = closeFrameZoom(target, W, H)
       const deep = closeMaxZoom(target, W, H)
@@ -78,18 +87,17 @@ describe('a swarmed close pair', () => {
       for (const zoom of [Z0 * 1.001, Z0 * 3, frame, deep]) {
         const s = selfOf(focus, zoom)
         const plates = s.plates ?? 0
-        const twin = s.twin
-        expect(twin).toBeDefined()
-        if (twin !== undefined) {
-          expect(Math.hypot(twin.ax - s.cx, twin.ay - s.cy) + s.r).toBeLessThan(plates)
-          expect(Math.hypot(twin.bx - s.cx, twin.by - s.cy) + twin.r).toBeLessThan(plates)
+        const { suns, heart } = s
+        expect(suns).toBeDefined()
+        if (suns !== undefined && heart !== undefined) {
+          expect(Math.hypot(suns.at.ax - heart.x, suns.at.ay - heart.y) + suns.r[0]).toBeLessThan(plates)
+          expect(Math.hypot(suns.at.bx - heart.x, suns.at.by - heart.y) + suns.r[1]).toBeLessThan(plates)
         }
       }
       const framed = selfOf(focus, frame).plates ?? 0
       expect(2 * framed).toBeLessThan(0.95 * H)
       expect(framed).toBeGreaterThan(0.35 * H)
       expect(selfOf(focus, deep).plates).toBeLessThanOrEqual(DEEP_MAX_PX + 1e-6)
-      expect(sceneAt(focus, frame).suns).toEqual([])
     }
   })
 
@@ -97,13 +105,15 @@ describe('a swarmed close pair', () => {
     for (const pair of pairs) {
       const dwarf = pair.stage === 'wdStar'
       const system = { radius: 0.4, base: swarmBasePx(Kind.Star, Flag.Giant, pair), spec: null, pair }
-      const s = selfOf(focusOf({ kind: kindOf(pair), giant: true, swarm: { pair } }), Z0 * 1.0001)
+      const s = selfOf(starOfPair(pair, true), Z0 * 1.0001)
       expect(s.plates).toBeCloseTo(swarmRadiusPx(system, Z0, 1), 1)
       expect(s.r).toBeCloseTo(dwarf ? 1 : 5, 2)
-      const at = pairPoints(pair, s.cx, s.cy, Z0, 3, swarmedDiscs(pair))
-      expect(Math.hypot((s.twin?.ax ?? 0) - at.ax, (s.twin?.ay ?? 0) - at.ay)).toBeLessThan(0.1)
-      expect(Math.hypot((s.twin?.bx ?? 0) - at.bx, (s.twin?.by ?? 0) - at.by)).toBeLessThan(0.1)
-      expect(s.twin?.r).toBeCloseTo(swarmedDiscs(pair).b, 2)
+      const own = placeDiscs(newPairNow(1, pair, 3, true), Z0, swarmedDiscs(pair, Z0, Infinity, true), { a: 0, b: 0 }, emptyPlaces())
+      const heart = s.heart ?? { x: 0, y: 0 }
+      const at = { ax: heart.x + own.ax * Z0, ay: heart.y + own.ay * Z0, bx: heart.x + own.bx * Z0, by: heart.y + own.by * Z0 }
+      expect(Math.hypot((s.suns?.at.ax ?? 0) - at.ax, (s.suns?.at.ay ?? 0) - at.ay)).toBeLessThan(0.1)
+      expect(Math.hypot((s.suns?.at.bx ?? 0) - at.bx, (s.suns?.at.by ?? 0) - at.by)).toBeLessThan(0.1)
+      expect(s.suns?.r[1]).toBeCloseTo(swarmedDiscs(pair, Z0, Infinity, true).b, 2)
     }
   })
 
@@ -132,16 +142,18 @@ describe('the bound the screen test uses', () => {
 })
 
 describe('a companion further out', () => {
-  test('is a sun clear of the plates, not on top of them', () => {
+  test('stands clear of the plates, whichever of the two the view is on', () => {
     for (const regime of ['mid', 'wide'] as const) {
       const pair = pairOf(regime, 0)
-      const focus = focusOf({ swarm: { pair }, companion: { mass: pair.mB, dwarf: false, angle: 0.4 } })
-      const target = selfTarget(focus)
-      for (const zoom of [Z0 * 1.001, closeFrameZoom(target, W, H), closeMaxZoom(target, W, H)]) {
-        const { self, suns } = sceneAt(focus, zoom)
-        expect(self?.twin).toBeUndefined()
-        expect(suns).toHaveLength(1)
-        expect(Math.hypot(suns[0].x - (self?.cx ?? 0), suns[0].y - (self?.cy ?? 0)) - suns[0].radius).toBeGreaterThan(self?.plates ?? 0)
+      for (const sun of [0, 1] as const) {
+        const focus = starOfPair(pair, false, sun)
+        const target = selfTarget(focus)
+        for (const zoom of [Z0 * 1.001, closeFrameZoom(target, W, H), closeMaxZoom(target, W, H)]) {
+          const { suns, heart, plates } = selfOf(focus, zoom)
+          expect(plates ?? 0).toBeGreaterThan(0)
+          expect(Math.hypot((suns?.at.ax ?? 0) - (heart?.x ?? 0), (suns?.at.ay ?? 0) - (heart?.y ?? 0))).toBeLessThan(1e-6)
+          expect(Math.hypot((suns?.at.bx ?? 0) - (heart?.x ?? 0), (suns?.at.by ?? 0) - (heart?.y ?? 0)) - (suns?.r[1] ?? 0)).toBeGreaterThan(plates ?? 0)
+        }
       }
     }
   })
@@ -156,7 +168,7 @@ function plated(fb: Framebuffer): number {
 
 describe('every body that can hold a swarm keeps it close up', () => {
   test('a star, a giant, a white dwarf and a pair whose primary has died', () => {
-    const kinds: Partial<SelfFocus>[] = [{}, { giant: true }, { kind: 'whiteDwarf', mass: 4 }, { kind: 'whiteDwarf', mass: 4, swarm: { pair: pairOf('close', 0.06, WD_STAR, 4, 12) } }, { kind: 'whiteDwarf', mass: 4, swarm: { pair: pairOf('wide', 0, WD_STAR, 4, 12) } }]
+    const kinds: Partial<SelfFocus>[] = [{}, { giant: true }, { kind: 'whiteDwarf', mass: 4 }, starOfPair(pairOf('close', 0.06, WD_STAR, 4, 12)), starOfPair(pairOf('wide', 0, WD_STAR, 4, 12))]
     for (const over of kinds) {
       const focus = focusOf({ swarm: { pair: null }, ...over })
       const target = selfTarget(focus)
@@ -204,28 +216,16 @@ describe('a click on the plates close up', () => {
     expect(at(100, { self, actors: [world] })).toMatchObject({ kind: 'planet', planetIndex: 2 })
   })
 
-  test('is a click on the sun of a world\'s sky, whose close companion stands inside them; a world in front still wins', () => {
-    const pair = pairOf('close', 0.06)
-    const input = { starId: 101, mass: 14, time: 3, viewW: W, viewH: H, sunKind: 'star', zoom: 8000 } as const
-    const light = { x: 1, y: 0 }
-    for (const p of [null, pair]) {
-      const suns = sunsFor({ ...input, swarmed: true, pair: p } as never, W / 2, H / 2, 50, light)
-      const plates = suns[0].plates
-      expect(plates).toBeDefined()
-      if (plates === undefined) {
-        continue
-      }
-      expect(plates.both).toBe(p !== null)
-      for (const sun of suns) {
-        expect(Math.hypot(sun.x - plates.x, sun.y - plates.y) + sun.radius).toBeLessThan(plates.r)
-      }
-      const rim = plates.x + plates.r - 0.2 - W / 2
-      const planet = { layer: 2, sx: W / 2, sy: H / 2, r: 50, planetIndex: 1, moonIndex: null }
-      expect(at(rim, { planetIndex: 1, suns, actors: [planet] })).toEqual(star)
-      const moon = { ...planet, layer: 3, sx: W / 2 + rim, r: 5, moonIndex: 0 }
-      expect(at(rim, { planetIndex: 1, suns, actors: [planet, moon] })).toMatchObject({ kind: 'moon', moonIndex: 0 })
-    }
-    expect(sunsFor({ ...input, pair } as never, W / 2, H / 2, 50, light)[0].plates).toBeUndefined()
+  test('from a world\'s close-up the plates round the real star are its own, and a world over them wins (LB-136)', () => {
+    const far = new Camera()
+    far.setView(W, H)
+    far.zoom = 10
+    const planet = { layer: 2, sx: W / 2 - 200, sy: H / 2, r: 50, planetIndex: 1, moonIndex: null }
+    const plated = { ...view, plates: new Map([[101, { x: 0, y: 0, r: 0, px: 126 }]]) }
+    const over = (seen: typeof view, dx: number, actors: CloseHitScene['actors']): PickHit | null => pickWithClose(seen as never, far, W / 2 + dx, H / 2, 0, 5, false, { starId: 101, planetIndex: 1, actors })
+    expect(over(view, 100, [planet])).toBeNull()
+    expect(over(plated, 100, [planet])).toEqual(star)
+    expect(over(plated, 100, [{ ...planet, sx: W / 2 + 100 }])).toMatchObject({ kind: 'planet', planetIndex: 1 })
   })
 })
 

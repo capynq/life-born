@@ -91,3 +91,17 @@ describe('one sender of the watched impacts (LB-129)', () => {
     expect(hits(/\bIMPACT_WATCH_YEARS_PER_SECOND\b/, ['src/app/impactSlow.ts', 'src/app/impact.constants.ts'])).toEqual([])
   })
 })
+
+describe('one writer for the view centre (LB-135)', () => {
+  test('only ViewRoom gives the camera its room, from one line', () => {
+    expect(hits(/\.holdRoom\(/, ['src/app/viewRoom.ts'])).toEqual([])
+    const own = readFileSync(join(ROOT, 'src/app/viewRoom.ts'), 'utf8').split('\n').filter((line) => /\.holdRoom\(/.test(line))
+    expect(own.length).toBe(1)
+  })
+
+  test('inside the Camera only holdRoom() assigns the room', () => {
+    const source = readFileSync(join(ROOT, 'src/render/camera.ts'), 'utf8')
+    const writes = source.split('\n').filter((line) => /this\.(?:liftRows|coverRows)\s*[-+*/]?=(?!=)/.test(line))
+    expect(writes.map((line) => line.trim())).toEqual(['this.liftRows = eased / 2', 'this.coverRows = settled'])
+  })
+})

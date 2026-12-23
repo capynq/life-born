@@ -34,11 +34,20 @@ export interface CardNaming {
   adopted?: boolean
 }
 
+export interface PairFactsText {
+  masses: readonly [string, string]
+  apart: string
+  turn: string
+  story: readonly string[]
+  /* The distance and the turn in one line. */
+  line: string
+}
+
 export interface CardLines {
   title: string
   kind?: string
   mass?: string
-  age: string
+  age?: string
   stage?: string
   life?: string
   metals?: string
@@ -48,6 +57,10 @@ export interface CardLines {
   spin?: string
   feed?: string
   pair?: string
+  /* The surface of one star of a pair. */
+  heat?: string
+  /* A pair as a whole: what is known of the two together. */
+  two?: PairFactsText
   naming?: CardNaming
   notes?: string[]
 }

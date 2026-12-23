@@ -6,6 +6,7 @@ import { ImagedPositions } from '../render/period'
 import type { PickView } from '../render/pick'
 import { snapshotForPick } from '../render/pickSnapshot'
 import type { BodyView } from '../render/view'
+import { PairBook, type OwnView } from './pairBook'
 import { indexOfId } from '../ui/selection'
 import type { CosmicClock } from '../ui/timeScale'
 import type { SimClient } from '../worker/client'
@@ -26,7 +27,7 @@ export interface DrawnFrame {
 }
 
 export interface RenderedFrame {
-  view: BodyView
+  view: OwnView
   epochTime: number
   alpha: number
 }
@@ -39,7 +40,7 @@ export function clockOf(frame: (PacedFrame & { time: number; epochTime: number }
   return { time: frame.time + (world - frame.epochTime), epochTime: world }
 }
 
-function viewOf(frame: FrameData, xs: ArrayLike<number>, ys: ArrayLike<number>): BodyView {
+function viewOf(frame: FrameData, xs: Float64Array, ys: Float64Array): OwnView {
   return {
     count: frame.count,
     kind: frame.kind,
@@ -82,6 +83,7 @@ export interface HoleFeedReading {
 /* The page side of a worker frame. The client keeps the latest frame and recycles the previous one's buffers, so nothing here keeps frame arrays: the clock copies positions and `drawn` is an owned snapshot. Lookups read `client.latest` live. */
 export class FrameIntake {
   readonly clock = new FrameClock()
+  readonly pairs = new PairBook()
   drawn: DrawnFrame | null = null
   private readonly client: Pick<SimClient, 'latest' | 'onFrame'>
   private readonly images = new ImagedPositions()
@@ -100,11 +102,9 @@ export class FrameIntake {
     const ys = sample !== null && live ? sample.y : frame.y
     const epochTime = sample !== null && live ? sample.epochTime : frame.epochTime
     const alpha = sample !== null && live ? sample.alpha : 1
-    if (frame.period > 0) {
-      this.images.take(frame.count, xs, ys, cameraX, cameraY, frame.period)
-      return { view: viewOf(frame, this.images.x, this.images.y), epochTime, alpha }
-    }
-    return { view: viewOf(frame, xs, ys), epochTime, alpha }
+    /* Always the page's own copy, as the pairs are moved in it. */
+    this.images.take(frame.count, xs, ys, cameraX, cameraY, frame.period)
+    return { view: viewOf(frame, this.images.x, this.images.y), epochTime, alpha }
   }
 
   noteDrawn(view: BodyView, frame: FrameData, at: number, systemTime: number, selectGas: boolean): void {

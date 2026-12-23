@@ -73,7 +73,8 @@ export function effectsFor(event: SimEvent, born: number, context: EffectContext
     ]
   }
   if (event.type === 'typeIa') {
-    return [{ kind: 'death', x: event.x, y: event.y, born, duration: DEATH_S, shape: 'ia', seed: deathSeed(event.id), mass: event.core, bodyId: -1, fast: context.fast }]
+    /* It leaves no body, but the star beside it keeps the pair's id and its course, and the cloud goes along at its distance. */
+    return [{ kind: 'death', x: event.x, y: event.y, born, duration: DEATH_S, shape: 'ia', seed: deathSeed(event.id), mass: event.core, bodyId: event.id, beside: true, fast: context.fast }]
   }
   if (event.type === 'blackHoleCapture') {
     const tidal = (event as Partial<TidalFields> & typeof event).tidal
@@ -96,7 +97,7 @@ export function effectsFor(event: SimEvent, born: number, context: EffectContext
   if (event.type === 'starDied') {
     const seed = deathSeed(event.remnantId)
     return [
-      { kind: 'death', x: event.x, y: event.y, born, duration: DEATH_S, shape: shapeOfEnd(event.end, seed), seed, mass: event.mass, bodyId: event.remnantId, fast: context.fast },
+      { kind: 'death', x: event.x, y: event.y, born, duration: DEATH_S, shape: shapeOfEnd(event.end, seed), seed, mass: event.mass, bodyId: event.remnantId, was: event.id, fast: context.fast },
     ]
   }
   return []

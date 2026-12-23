@@ -17,7 +17,7 @@ import type { GalaxyWatch } from '../galaxies'
 import type { CameraControl } from '../cameraControl'
 import type { CloseUp } from '../closeUp'
 import type { Markers } from '../markers'
-import type { SelectionControl } from '../selectionControl'
+import { starBody, type SelectionControl } from '../selectionControl'
 import type { WorldLookup } from '../worldLookup'
 import type { TickContext } from '../tickContext'
 
@@ -57,7 +57,7 @@ export class HoverPhase {
   sample(c: TickContext, frame: FrameData): void {
     const { params, camera, scene, cam, selection, galaxyWatch, selector, markers } = this.d
     const { at, index, view, systemTime, renderAlpha, elapsedMs } = c
-    if (cam.probe !== null && at >= cam.probe.from && index >= 0 && selection.following && !cam.glide.active && firstFormed(params.seed, frame, index) >= 0) {
+    if (cam.sampler.probe !== null && at >= cam.sampler.probe.from && index >= 0 && selection.following && !cam.glide.active && firstFormed(params.seed, frame, index) >= 0) {
       const k = selector.planet !== null ? selector.planet.index : firstFormed(params.seed, frame, index)
       const pm = markers.planetMarker(view, index, hostSystemId(frame, index), k, systemTime).marker
       const starX = camera.worldToScreenX(view.x[index])
@@ -69,42 +69,42 @@ export class HoverPhase {
         starY,
         planetX,
         planetY,
-        targetX: cam.probe.mode === 'planet' ? planetX : starX,
-        targetY: cam.probe.mode === 'planet' ? planetY : starY,
+        targetX: cam.sampler.probe.mode === 'planet' ? planetX : starX,
+        targetY: cam.sampler.probe.mode === 'planet' ? planetY : starY,
         camX: camera.x,
         camY: camera.y,
         alpha: renderAlpha,
         simTime: systemTime,
         dtMs: elapsedMs,
       }
-      cam.probe.samples.push(sample)
-      if (cam.probe.samples.length >= cam.probe.wanted) {
-        cam.probe.resolve(followStats(cam.probe.samples))
-        cam.endProbe()
+      cam.sampler.probe.samples.push(sample)
+      if (cam.sampler.probe.samples.length >= cam.sampler.probe.wanted) {
+        cam.sampler.probe.resolve(followStats(cam.sampler.probe.samples))
+        cam.sampler.end()
       }
     }
 
-    if (cam.probe !== null && cam.probe.mode === 'galaxy' && at >= cam.probe.from && galaxyWatch.sel !== null && galaxyWatch.sel.following && !cam.glide.active) {
+    if (cam.sampler.probe !== null && cam.sampler.probe.mode === 'galaxy' && at >= cam.sampler.probe.from && galaxyWatch.sel !== null && galaxyWatch.sel.following && !cam.glide.active) {
       const anchor = scene.borders.anchorOf(galaxyWatch.sel.uid)
       if (anchor !== undefined) {
         const gx = camera.worldToScreenX(anchor.x)
         const gy = camera.worldToScreenY(anchor.y)
-        cam.probe.samples.push({
+        cam.sampler.probe.samples.push({
           starX: gx,
           starY: gy,
           planetX: gx,
           planetY: gy,
           targetX: camera.viewW / 2,
-          targetY: camera.viewH / 2,
+          targetY: camera.centreY,
           camX: camera.x,
           camY: camera.y,
           alpha: renderAlpha,
           simTime: systemTime,
           dtMs: elapsedMs,
         })
-        if (cam.probe.samples.length >= cam.probe.wanted) {
-          cam.probe.resolve(followStats(cam.probe.samples))
-          cam.endProbe()
+        if (cam.sampler.probe.samples.length >= cam.sampler.probe.wanted) {
+          cam.sampler.probe.resolve(followStats(cam.sampler.probe.samples))
+          cam.sampler.end()
         }
       }
     }
@@ -149,12 +149,12 @@ export class HoverPhase {
           tooltip.show(word === '' ? hovered.name : `${hovered.name} · ${word}`, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
         }
       } else if (hit !== null) {
-        c.hover = markers.bodyMarker(view, hit.index)
+        c.hover = markers.bodyMarker(view, hit.index, hit.sun)
         c.hoverIndex = hit.index
-        if (hidesFocusTip(selector.starOfSelection() ?? (selector.self ? selector.bodyOfSelection() : null), { starId: frame.id[hit.index], planetIndex: null, moonIndex: null }, cam.glidingToward(at) || (selector.self && closeUp.inLock()))) {
+        if (hidesFocusTip(selector.starOfSelection() ?? (selector.self ? selector.bodyOfSelection() : null), starBody(frame.id[hit.index], hit.sun), cam.glidingToward(at) || (selector.self && closeUp.inLock()))) {
           tooltip.hide()
         } else {
-          tooltip.show(lookup.hoverOf(frame, hit.index), pointer.x * ART_SCALE, pointer.y * ART_SCALE)
+          tooltip.show(lookup.hoverOf(frame, hit.index, hit.sun), pointer.x * ART_SCALE, pointer.y * ART_SCALE)
         }
       } else {
         galaxy = scene.borders.galaxyAt(camera, pointer.x, pointer.y)

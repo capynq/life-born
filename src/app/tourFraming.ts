@@ -17,6 +17,7 @@ export interface FramingCamera {
   y: number
   viewW: number
   viewH: number
+  readonly freeH?: number
   worldToScreenX(x: number): number
   worldToScreenY(y: number): number
 }
@@ -30,7 +31,7 @@ export function starsInView(frame: FramingFrame, members: ReadonlySet<number>, c
     }
     const sx = camera.worldToScreenX(nearImage(frame.x[i], camera.x, frame.period))
     const sy = camera.worldToScreenY(nearImage(frame.y[i], camera.y, frame.period))
-    if (sx >= 0 && sx < camera.viewW && sy >= 0 && sy < camera.viewH) {
+    if (sx >= 0 && sx < camera.viewW && sy >= 0 && sy < (camera.freeH ?? camera.viewH)) {
       found++
     }
   }

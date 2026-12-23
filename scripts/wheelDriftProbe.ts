@@ -1,11 +1,12 @@
 import { writeFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { Kind } from '../src/sim/bodies'
-import { type Body, type Entry, bootProbe, clickPlanet, hook, pickSystem, round, settle, systemView } from './camProbeLib'
+import { type Body, type Entry, bootProbe, clickPlanet, followedStar, hook, pickSystem, round, settle, systemView } from './camProbeLib'
 import { frames } from './traceLib'
 
-/* The wheel drift probe (LB-130): how far the wheel's target moves on screen across each notch, with time running at the default stop, at a fast stop and paused. The pointer is put once on the target and never moved; 12 notches in, then 12 out, 350 ms apart (longer than the follow's wheel hold).
-   bun scripts/wheelDriftProbe.ts --url http://127.0.0.1:<port> [--seed 2] [--only star,planet] [--clocks default,fast,paused] [--out f.json] */
+/* The wheel drift probe (LB-130): how far the wheel's target moves on screen across each notch, with time running at the default stop, at a fast stop and paused. The pointer is put once on the target and never moved; 12 notches in, then 12 out, 350 ms apart.
+   The middle is the middle of what the low card leaves free; --no-card hides the card, to measure with nothing covered.
+   bun scripts/wheelDriftProbe.ts --url http://127.0.0.1:<port> [--seed 2] [--only star,planet] [--clocks default,fast,paused] [--no-card] [--out f.json] */
 
 const argv = process.argv
 const flag = (name: string, fallback?: string): string => {
@@ -21,6 +22,7 @@ const seed = Number(flag('seed', '2'))
 const only = flag('only', '').split(',').filter((x) => x !== '')
 const clocks = flag('clocks', 'default,fast,paused').split(',')
 const outFile = flag('out', '')
+const noCard = argv.includes('--no-card')
 const NOTCHES = 12
 const GAP_MS = 350
 const NOTCH_DELTA = 240
@@ -154,6 +156,9 @@ const report: Record<string, unknown> = { seed }
 const booted = await bootProbe(base, seed, '')
 const { browser, page, errors } = booted
 await page.setViewportSize({ width: VIEW.w, height: VIEW.h })
+if (noCard) {
+  await page.addStyleTag({ content: '.card { display: none !important; }' })
+}
 const holeId = async (): Promise<number | null> => {
   const bodies = await hook(page, (h) => h.bodies())
   return bodies.find((b) => b.kind === Kind.BlackHole)?.id ?? null
@@ -186,12 +191,7 @@ const SETUPS: Record<string, () => Promise<Setup>> = {
     await hook(page, (h, id: number) => h.camView(id, 1, -40, -25), sid)
     await page.evaluate((id) => (window as unknown as { __lifeborn: { selectBody(i: number, f: boolean): boolean } }).__lifeborn.selectBody(id, true), sid)
     await settle(page)
-    await page
-      .waitForFunction((id) => {
-        const d = (window as unknown as { __lifeborn: { camDrawn(b: Body): { x: number; y: number } } }).__lifeborn.camDrawn({ starId: id, planetIndex: null, moonIndex: null })
-        return Math.hypot(d.x - innerWidth / 2, d.y - innerHeight / 2) < 3
-      }, sid, { timeout: 8000 })
-      .catch(() => undefined)
+    await followedStar(page, sid).catch(() => undefined)
     return { body: star(sid), galaxy: null, at: await drawnAt(star(sid)) }
   },
   planet: async () => {
@@ -234,6 +234,8 @@ const SETUPS: Record<string, () => Promise<Setup>> = {
   },
   none: async () => {
     await hook(page, (h, id: number) => h.camView(id, 1, 0, 0), sid)
+    /* The card closes with the selection: the view's centre eases back before the anchor is read. */
+    await page.waitForTimeout(500)
     await frames(page, 6)
     return { body: null, galaxy: null, at: { x: 500, y: 300 } }
   },
@@ -247,6 +249,8 @@ for (const clock of clocks) {
     try {
       await setClock(page, 'default')
       const s = await SETUPS[name]()
+      /* With --no-card the cover planned for the hidden card lapses first: the centre stands still when the notches start. */
+      await page.waitForTimeout(900)
       await setClock(page, clock)
       await frames(page, 2)
       if (s.body !== null) {

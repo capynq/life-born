@@ -131,7 +131,7 @@ function rig(zoom: number): Rig {
   const flight: FlightLink = {
     startFlight: (job: FlightJob) => jobs.push(job),
     cancelFlight: () => {},
-    hold: () => {},
+    flyToSelection: () => {},
     dive: () => {},
     backOut: () => {},
     remember: () => {},

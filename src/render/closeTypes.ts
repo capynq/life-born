@@ -3,6 +3,7 @@ import type { WorldPaintSource } from './worldGlobe'
 import { type CloseFrame } from './closeup'
 import { type SystemSpec } from '../systems'
 import { type PairDisplay } from '../systems/pairDisplay'
+import type { PairNow } from './pairNow'
 import { type CivLook } from '../surface/civLook'
 import { CloseBodyRig } from './closeBodyRig'
 import type { Light } from './closeFrame'
@@ -40,25 +41,6 @@ export interface CloseRing {
   alpha?: number
 }
 
-export interface CloseSun {
-  x: number
-  y: number
-  mass: number
-  dwarf: boolean
-  id: number
-  radius: number
-  alpha?: number
-  /* The plates round a swarmed host, and whether its companion stands inside them too (a close pair). */
-  plates?: SunPlates
-}
-
-export interface SunPlates {
-  x: number
-  y: number
-  r: number
-  both: boolean
-}
-
 /* The comet a close-up is built around (LB-129 P2): where its nucleus sits on screen, its radius there, what the picture reads and the light toward the star. `key` is the row key, so the system view skips the head drawn here. */
 export interface CometScene {
   key: number
@@ -76,7 +58,6 @@ export interface CloseScene {
   frame: CloseFrame
   actors: CloseActor[]
   rings: CloseRing[]
-  suns: CloseSun[]
   self?: SelfScene
   comet?: CometScene
   /* A landing on the planet in this scene, in its face coordinates (LB-129 P3); drawn over the planet's actor. */
@@ -91,17 +72,19 @@ export interface CloseInput {
   planetIndex: number
   moonIndex: number
   mass: number
-  sunKind?: 'star' | 'dwarf'
-  swarmed?: boolean
   metals?: number
   age?: number
   zoom: number
   time: number
   viewW: number
   viewH: number
+  /* The height above a card, which sizes and places what is framed; the whole view when absent. */
+  freeH?: number
   viewLon?: number
   clouds?: boolean
   pair?: PairDisplay | null
+  /* The pair as the map draws it now. */
+  now?: PairNow | undefined
   shiftX?: number
   shiftY?: number
   slots?: { mask: number; cut: number; forming: number }

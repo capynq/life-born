@@ -1,0 +1,508 @@
+/* The top line and the rail of flags (LB-135, layout B). The parts they share with the card, the strip and the map's banners (.civ-badge, .civ-emblem, .civ-rung, the civ-* keyframes) are in style.css. */
+#ui {
+  --rail-w: var(--s116);
+  /* How far an open codex rises to stand clear of the low card (cardSpot.ts); nothing while they are side by side or no card is open. */
+  --codex-lift: clamp(0px, calc((var(--gutter) + var(--col-codex) + var(--gap) - max(var(--bar-l, 100vw), var(--rail-r, 0px))) * 1000), calc(var(--card-lift, 0px) - var(--tap) - var(--s6)));
+}
+
+.codex {
+  margin-bottom: var(--codex-lift);
+  /* In a low window the list and the codex share the height. */
+  max-height: max(var(--s160), calc(100dvh - var(--civ-rail-top, 48px) - var(--dock) - var(--tap) - var(--s28) - var(--s112) - var(--codex-lift)));
+}
+
+.hud {
+  position: absolute;
+  z-index: var(--z-panel);
+  top: var(--gutter);
+  left: var(--gutter);
+  width: fit-content;
+  max-width: calc(100vw - 2 * var(--gutter));
+  box-sizing: border-box;
+  padding: var(--s5) var(--s14) var(--s5) var(--s12);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The counts drop down beside the rail, over its plate. */
+.hud:hover,
+.hud:focus-within {
+  z-index: var(--z-codex);
+}
+
+/* Before the bang the top line has nothing to say: no empty box (LB-130). */
+.hud:not(:has(.line:not([hidden]):not(:empty))) {
+  display: none;
+}
+
+.hud .line {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hud-top {
+  display: flex;
+  align-items: center;
+  gap: var(--s12);
+}
+
+.hud-age {
+  color: var(--ink-strong);
+}
+
+.hud-era {
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+}
+
+.hud-space {
+  color: var(--attn);
+  font-size: var(--fs-sm);
+}
+
+.hud-focus {
+  color: var(--accent);
+}
+
+.hud .hud-marks {
+  color: #8fd18a;
+}
+
+.hud-counts {
+  display: none;
+  position: absolute;
+  z-index: var(--z-panel);
+  top: 100%;
+  left: calc(var(--rail-w) + var(--s18));
+  box-sizing: border-box;
+  width: var(--col);
+  margin-top: var(--s4);
+  padding: var(--s6) var(--s12);
+}
+
+/* Bridges the gap, so the pointer can go down to them. */
+.hud-counts::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--s12)) 0 100% calc(-1 * (var(--rail-w) + var(--s18)));
+}
+
+#ui:not(:has(> .civ-rail:not([hidden]))) .hud-counts {
+  left: 0;
+}
+
+.hud:hover .hud-counts,
+.hud:focus-within .hud-counts {
+  display: block;
+}
+
+.hud-counts .line {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+}
+
+.hud .saved {
+  display: flex;
+  align-items: center;
+  gap: var(--s6);
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  transition: opacity 500ms linear;
+}
+
+.hud .saved.is-fading {
+  opacity: 0;
+}
+
+.civ-rail {
+  position: absolute;
+  z-index: var(--z-panel);
+  left: var(--gutter);
+  top: calc(var(--civ-rail-top, 48px) + var(--s10));
+  width: var(--rail-w);
+  /* It ends above the codex key in the corner. */
+  max-height: calc(100dvh - var(--civ-rail-top, 48px) - var(--s10) - var(--dock) - var(--tap) - var(--s10));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: var(--s4);
+  font-size: var(--fs);
+}
+
+/* An open codex stands in the corner under it. */
+#ui:has(.codex-toggle.is-open) .civ-rail {
+  max-height: calc(100dvh - var(--civ-rail-top, 48px) - var(--dock) - var(--tap) - var(--s28) - min(60dvh, var(--s316), max(var(--s160), calc(100dvh - var(--civ-rail-top, 48px) - var(--dock) - var(--tap) - var(--s28) - var(--s112) - var(--codex-lift)))) - var(--codex-lift));
+}
+
+.civ-rail-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(var(--tap) + var(--s4));
+}
+
+.civ-rail-count {
+  height: var(--tap);
+  padding: 0 var(--s6);
+  color: var(--ink-strong);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.civ-rail-count:is(:hover, :focus-visible) {
+  color: var(--accent);
+  outline: var(--line-rule) solid var(--accent);
+  outline-offset: calc(-1 * var(--line-rule));
+}
+
+.civ-rail.is-collapsed .civ-rows-box {
+  display: none;
+}
+
+.civ-rows-box {
+  position: relative;
+  display: flex;
+  min-height: 0;
+}
+
+.civ-rows {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+/* More above or below: the list's end goes dark there. */
+.civ-rows-box::before,
+.civ-rows-box::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  height: var(--s14);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.civ-rows-box::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--shade), transparent);
+}
+
+.civ-rows-box::after {
+  bottom: 0;
+  background: linear-gradient(to top, var(--shade), transparent);
+}
+
+.civ-rows-box.has-above::before,
+.civ-rows-box.has-below::after {
+  opacity: 1;
+}
+
+.civ-row-wrap {
+  --civ-hue: #9fe0e6;
+  flex: none;
+  position: relative;
+  padding-bottom: var(--line-rule);
+}
+
+/* The first people who wait on an answer stay in sight, wherever the list is scrolled to; the others scroll, so none covers another. */
+.civ-row-wrap.is-asking:not(.is-asking ~ .is-asking) {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+}
+
+.civ-row {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: calc(var(--unit) * 20);
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--unit) * 3);
+  padding: calc(var(--unit) * 2);
+  color: var(--ink-strong);
+  background: #0a0d18;
+  border: 0;
+  cursor: pointer;
+}
+
+.civ-row.is-selected,
+.civ-row.is-selected:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--civ-hue) 28%, #0a0d18);
+  box-shadow: inset 0 0 0 var(--unit) var(--civ-hue);
+}
+
+/* Only an idle row takes a new edge; the others keep the one that says what they are. */
+.civ-row:is(:hover, :focus-visible) {
+  box-shadow: inset 0 0 0 var(--line-rule) var(--civ-hue);
+}
+
+#ui .civ-row:focus-visible {
+  outline: var(--line-rule) solid var(--ink-strong);
+  outline-offset: calc(-1 * var(--line-rule));
+}
+
+.civ-row.is-watching:not(.is-selected) {
+  box-shadow: inset var(--unit) 0 0 var(--civ-hue);
+}
+
+.civ-row.is-ended > :not(.civ-row-stage) {
+  opacity: 0.6;
+}
+
+.civ-row > .civ-badge {
+  margin-top: calc(var(--unit) * 3 - var(--line-frame));
+  padding: 0;
+  border-width: var(--line-frame);
+}
+
+.civ-row > .civ-badge[hidden] {
+  display: none;
+}
+
+.civ-row > .civ-row-count {
+  align-self: center;
+  margin-left: auto;
+  font-size: var(--fs);
+}
+
+.civ-row > .civ-row-stage {
+  margin: calc(var(--unit) * 3) 0 0 auto;
+}
+
+.civ-row.is-trouble > .civ-badge {
+  animation: civ-pulse 1.2s ease-in-out infinite;
+}
+
+.civ-row-wrap.is-asking > .civ-row {
+  box-shadow: inset 0 0 0 var(--unit) var(--attn);
+}
+
+.civ-row-wrap.is-asking > .civ-row > .civ-badge {
+  background: #3a2f16;
+  border-color: var(--attn);
+  animation: civ-pulse 0.9s ease-in-out infinite;
+}
+
+.civ-row.is-new {
+  animation: civ-slide 0.6s ease-out;
+}
+
+.civ-row.is-flash {
+  animation: civ-flash 1.4s ease-out;
+}
+
+.civ-rail-fold {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--unit) * 8);
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.civ-rail-fold > .art {
+  opacity: 0.6;
+}
+
+.civ-rail-fold[aria-disabled='true'] {
+  cursor: default;
+}
+
+.civ-rail-fold[aria-disabled='true'] > .art {
+  opacity: 0.3;
+}
+
+.civ-rail-fold[aria-expanded='true'] > .art {
+  transform: scaleY(-1);
+}
+
+.civ-rail-fold:is(:not([aria-disabled='true']):hover, :focus-visible) {
+  background: var(--row-hot);
+  outline: none;
+}
+
+.civ-rail-fold:not([aria-disabled='true']):is(:hover, :focus-visible) > .art {
+  opacity: 1;
+}
+
+/* The newest moment slides out beside the head. */
+.civ-news {
+  --cut: var(--line-rule);
+  --civ-hue: #9fe0e6;
+  position: absolute;
+  z-index: 4;
+  left: calc(100% + var(--s14));
+  top: 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: var(--s296);
+  color: #c0cbdc;
+  font-size: var(--fs-xs);
+  background: color-mix(in srgb, var(--civ-hue) 16%, var(--shade));
+  border: var(--line-rule) solid var(--civ-hue);
+}
+
+.civ-news-go {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--unit) * 3);
+  width: 100%;
+  padding: calc(var(--unit) * 2) calc(var(--unit) * 4) calc(var(--unit) * 2) calc(var(--unit) * 2);
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.civ-news-go:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--civ-hue) 16%, transparent);
+  outline: none;
+}
+
+.civ-news-title {
+  display: block;
+  color: var(--ink-strong);
+  font-family: var(--font-title);
+  font-size: var(--fs-sm);
+  font-weight: normal;
+}
+
+.civ-news.is-in {
+  animation: civ-slide 0.5s ease-out;
+}
+
+/* The plate beside a row. It is fixed, so the list that scrolls does not cut it; the rail places it (railPlace.ts). */
+.rail-plate {
+  --frame-top: var(--civ-hue);
+  position: fixed;
+  z-index: 3;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s12);
+  width: max-content;
+  padding: var(--s6) var(--s6) var(--s6) var(--s14);
+  font-size: var(--fs);
+}
+
+/* Its people's colour on the side it slides out of, and a bridge back to the row for the pointer. */
+.rail-plate::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--unit) * 2);
+  background: var(--civ-hue);
+}
+
+.rail-plate::before {
+  content: '';
+  position: absolute;
+  inset: 0 100% 0 calc(-1 * var(--s14));
+}
+
+.rail-plate.is-out {
+  animation: rail-out 0.14s ease-out;
+}
+
+@keyframes rail-out {
+  from {
+    opacity: 0;
+    margin-left: calc(-1 * var(--s14));
+  }
+}
+
+.rail-plate-facts {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s12);
+  height: var(--tap);
+}
+
+.rail-plate-facts > :not(.art) {
+  height: var(--tap);
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.rail-plate-facts > .art {
+  margin-top: round(down, calc((var(--tap) - var(--unit) * 10) / 2), var(--dp));
+}
+
+.rail-plate-facts > .civ-rung {
+  height: auto;
+  margin-top: round(down, calc((var(--tap) - 1lh) / 2 - var(--line-rule)), var(--dp));
+  display: block;
+  font-size: var(--fs-xs);
+}
+
+.rail-plate-facts > .civ-badge {
+  gap: calc(var(--unit) * 2);
+  height: calc(var(--unit) * 10 + 2 * var(--line-rule));
+  margin-top: round(down, calc((var(--tap) - var(--unit) * 10) / 2 - var(--line-rule)), var(--dp));
+  padding-right: calc(var(--unit) * 3);
+}
+
+.rail-plate-facts > [hidden],
+.rail-plate > [hidden] {
+  display: none;
+}
+
+.rail-plate-name {
+  color: var(--ink-strong);
+  font-family: var(--font-title);
+  -webkit-font-smoothing: none;
+}
+
+.rail-plate-count {
+  gap: calc(var(--unit) * 2);
+  color: var(--ink-strong);
+}
+
+/* The selected people's plate stays, so it gives way to a window that opens over the map. */
+#ui:has(> :is(.galaxy-list, .help, .feed, .calendar):not([hidden])) .rail-plate.is-held {
+  display: none;
+}
+
+#ui.reduce-motion :is(.civ-row, .civ-row .civ-badge, .civ-news, .rail-plate) {
+  animation: none;
+}
+
+#ui.tour-fade .hud .saved,
+#ui.tour-fade .hud .hud-marks,
+#ui.tour-fade .rail-plate {
+  display: none;
+}
+
+#ui.tour-fade :is(.hud, .civ-rail) {
+  opacity: 0.2;
+  transition: opacity 2s ease;
+}
+
+/* Boxes as wide as their words end on a whole device pixel, so the pictures after them do too. */
+@supports (width: calc-size(fit-content, size)) {
+  .hud,
+  .hud-age,
+  .hud-era,
+  .hud-space,
+  .rail-plate-name,
+  .rail-plate-count > :not(.art),
+  .rail-plate-facts > .civ-badge > :not(.art) {
+    width: calc-size(fit-content, round(up, size, var(--dp)));
+  }
+}

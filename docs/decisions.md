@@ -2,6 +2,17 @@
 
 The owner's decisions, newest first, one bullet each. The reason is given when a source states it. Task status lives in [tasks/BOARD.md](../tasks/BOARD.md); advisory reports live in [docs/design/](design/). A later change is recorded as a new bullet under its own date, not by editing the old one.
 
+## 2026-12-23
+
+- **Window icons and window parts are one set, at the level of the bottom bar** (owner: "Let's update all of them in complex with common windows blocks so be consistent"; LB-135).
+- **What is selected shows on one low card on the bottom bar** (owner: "You can totally simplify and redraw layout", then "build recommended" on layout B of two; LB-135). A people, a world, a star, watching, a question and the settings all open there; the right side stays open; the rail is a column of flags with star counts, and a name slides out when pointed at. A row of pictures (star, worlds, the people's shield, moons) replaces the World and Civilisation tabs of 2026-11-28. The view centres on the part of the screen the card leaves free. Pictures: [design/2026-12-23-low-card](design/2026-12-23-low-card/README.md).
+
+- **The Big Bang looks natural and is never the same twice** (owner, playing: "reimagine big bang animation so it looks more natural and realistic and impressive, add random factor here so it's always unique"; LB-139). Its ripples sit where the universe's own matter is, and each start also draws its own character on the page, so the sim and the saves do not change.
+- **One focus, and it is the selection** (owner, playing: "we shouldn't change focus when our cursor is looking in some other planet ... rework and simplify this camera focusing system"; LB-136). The wheel and the pointer never change it, and the focused body is always brought to the centre. This replaces the held body under the pointer and "a pointed star still wins" (LB-102, LB-107, LB-122, LB-130).
+- **A star is drawn once, where it really is** (owner: "let it be in single instance"; LB-136). No copy of the sun in a planet's sky; both stars of a pair.
+- **Double stars are two bodies on real orbits** (owner: "draw their more-less real gravity and trajectories as two separated body"; LB-137), each one selectable.
+- **A dead star's cloud grows with the zoom** (owner: "we shouldn't use such ... approach of pseudo parallax"; LB-138). No size on screen is held.
+
 ## 2026-12-22
 
 - **Milestone 2 is version 1.0, ready to publish** (owner: "Write it down"). Five stages: the living universe (LB-133), the owner's play-check, more to do as a player, beauty and polish, then 1.0. The stages, their tasks and the exit check are in [milestone-2-version-1.md](milestone-2-version-1.md). From 1.0 on, saves survive updates.

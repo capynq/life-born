@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { STYLE_CSS } from './helpers/styleSheet'
 
-const STYLE_CSS = readFileSync(new URL('../src/ui/style.css', import.meta.url), 'utf8')
 
 const SAVED_ROW_PX = 45
 const SAVED_GAP_PX = 6

@@ -1,4 +1,5 @@
 import type { Offset } from '../systems/types'
+import type { SunIndex } from '../systems/pairStars'
 import { smoothstep } from './camera'
 
 export const Z0 = 400
@@ -153,6 +154,8 @@ export interface CloseBody {
   moonIndex: number | null
   /* LB-129: the row key of an impactor aimed at planetIndex, when the body is the comet itself. */
   comet?: number
+  /* LB-137: which star of a pair, with no planet; absent for a lone star and for a pair as a whole. */
+  sun?: SunIndex
 }
 
 export type WorldBody = CloseBody & { planetIndex: number }
@@ -198,6 +201,11 @@ export class CloseGlide {
     return this.running
   }
 
+  /* Where the wheel has taken the end zoom. */
+  get endZoom(): number {
+    return this.toZoom * this.wheel
+  }
+
   /* The end zoom the glide was started for, before the wheel. */
   get baseZoom(): number {
     return this.toZoom
@@ -228,6 +236,10 @@ export class CloseGlide {
     this.running = false
   }
 
+  delay(ms: number, nowMs: number): void {
+    this.startMs = Math.min(nowMs, this.startMs + ms)
+  }
+
   /* A glide launched between frames starts from the pose of the last frame; the camera carried since then, when given,
      moves the start with it, so a body that orbits thousands of px per frame at deep zoom does not lurch on the first step. */
   step(nowMs: number, tx: number, ty: number, carried?: { x: number; y: number }): GlidePose | null {
@@ -255,28 +267,6 @@ export class CloseGlide {
     const k = this.wheel
     return k === 1 ? pose : { x: tx + (pose.x - tx) / k, y: ty + (pose.y - ty) / k, zoom: pose.zoom * k }
   }
-}
-
-/* Which body the wheel grows past Z0 when none is grown yet: the body the pointer is on, else the selected one; with neither the zoom stays at Z0. */
-export function wheelSubject<B>(state: { factor: number; zoom: number; deep: boolean; selected: B | null; pointed: B | null }): B | null {
-  if (state.factor <= 1 || state.deep || state.zoom < Z0 * (1 - 1e-9)) {
-    return null
-  }
-  return state.pointed ?? state.selected
-}
-
-/* Deep in, a wheel in over a drawn body other than the subject hands that body the subject, so the zoom goes on into it under the pointer; not when the body would already be past its own end size. */
-export function wheelHandoff(state: { factor: number; zoom: number; pointed: CloseBody | null; current: CloseBody | null; roomOf: (b: CloseBody) => number }): boolean {
-  const { pointed, current } = state
-  if (state.factor <= 1 || state.zoom <= Z0 || pointed === null) {
-    return false
-  }
-  const same = current !== null && current.starId === pointed.starId && current.planetIndex === pointed.planetIndex && current.moonIndex === pointed.moonIndex
-  return !same && state.roomOf(pointed) >= state.zoom
-}
-
-export function dropsLock(zoomBefore: number, zoomAfter: number, deep: boolean): boolean {
-  return deep && zoomBefore > Z0 && zoomAfter <= Z0
 }
 
 export function lostBodyExit(wasLocked: boolean, nowLocked: boolean, zoom: number): boolean {
@@ -310,12 +300,13 @@ export interface TipBody {
   starId: number
   planetIndex: number | null
   moonIndex: number | null
+  sun?: SunIndex
 }
 
-export function isFocusBody(focus: TipBody | null, starId: number, planetIndex: number | null, moonIndex: number | null): boolean {
-  return focus !== null && focus.starId === starId && focus.planetIndex === planetIndex && focus.moonIndex === moonIndex
+export function isFocusBody(focus: TipBody | null, starId: number, planetIndex: number | null, moonIndex: number | null, sun?: SunIndex): boolean {
+  return focus !== null && focus.starId === starId && focus.planetIndex === planetIndex && focus.moonIndex === moonIndex && focus.sun === sun
 }
 
 export function hidesFocusTip(focus: TipBody | null, hit: TipBody, gliding: boolean): boolean {
-  return gliding && isFocusBody(focus, hit.starId, hit.planetIndex, hit.moonIndex)
+  return gliding && isFocusBody(focus, hit.starId, hit.planetIndex, hit.moonIndex, hit.sun)
 }

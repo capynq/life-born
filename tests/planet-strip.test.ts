@@ -4,7 +4,6 @@ import { cardLines, planetLetter } from '../src/ui/describe'
 import {
   habitableMark,
   slotCount,
-  slotPlacement,
   slotStyleFor,
   slotTooltip,
   STRIP_MAX_SLOTS,
@@ -20,13 +19,6 @@ describe('slot count and wrapping', () => {
     expect(slotCount(3)).toBe(3)
     expect(slotCount(8)).toBe(STRIP_MAX_SLOTS)
     expect(slotCount(11)).toBe(STRIP_MAX_SLOTS)
-  })
-
-  test('slots fill rows of four in orbit order', () => {
-    expect(slotPlacement(0)).toEqual({ row: 0, col: 0 })
-    expect(slotPlacement(3)).toEqual({ row: 0, col: 3 })
-    expect(slotPlacement(4)).toEqual({ row: 1, col: 0 })
-    expect(slotPlacement(7)).toEqual({ row: 1, col: 3 })
   })
 })
 

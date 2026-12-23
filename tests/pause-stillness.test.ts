@@ -5,8 +5,6 @@ import type { FlightJob } from '../src/app/focus'
 import { layoutGalaxyLabels, LABEL_BOX_PX, type LabelView } from '../src/galaxies/labels'
 import type { Galaxy } from '../src/galaxies/tracker'
 import { Camera } from '../src/render/camera'
-import { CloudLayer } from '../src/render/cloudLayer'
-import { openingLook } from '../src/render/opening'
 import { RemnantBook } from '../src/render/remnantBook'
 import type { NeutronFacts } from '../src/render/remnantLook'
 import { motionTime } from '../src/render/stars'
@@ -113,20 +111,6 @@ describe('canvas labels and hints', () => {
 })
 
 describe('the far flight costs', () => {
-  test('a backdrop with the bang glow gone is composed once', () => {
-    const clouds = new CloudLayer()
-    clouds.ensure(360, 240)
-    const draw = (x: number): void => {
-      clouds.clear()
-      clouds.setBackdrop(openingLook(1000), { x, y: 0 })
-      clouds.finish()
-    }
-    draw(0)
-    clouds.backdrop[0] = 7
-    draw(50)
-    expect(clouds.backdrop[0]).toBe(7)
-  })
-
   test('the adopted names are read once however many records ask', async () => {
     let reads = 0
     const book = new SavedBook(() => {

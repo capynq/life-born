@@ -1,17 +1,32 @@
 import { ART_SCALE } from '../config'
-import { BANG_FLASH_PEAK, FIRST_LIGHT_RADIUS_PX, FIRST_LIGHT_RGB, firstLightAlpha, type FirstLightPose, type OpeningLook } from './opening'
-import { glowFalloff, type GlowOrigin } from './bangGlow'
+import { FIRST_LIGHT_RADIUS_PX, FIRST_LIGHT_RGB, firstLightAlpha, type FirstLightPose } from './opening'
+import type { BangShow } from './bang/bangShow'
+import type { BangView } from './bang/bangView'
+import { bangTiles } from './bang/bangTiles'
+import { drawSingularityPoint, pullSky, type SingularityPose } from './bang/singularity'
 import type { Camera } from './camera'
 import type { CloudLayer } from './cloudLayer'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
-import { fadeSet, frameHash, stepIndex } from './sceneMath'
+import { fadeSet, frameHash } from './sceneMath'
 
 const FIRST_LIGHT_STAR_EMIT = 2
-const FLASH_EDGE_SHADE = 1.25
-const HOT_RAMP: readonly number[] = [C.starYellow, C.starOrange, C.starRed, C.starDeepRed, C.maroon, C.void]
-const BANG_FLASH_RAMP: readonly number[] = [C.starPale, C.starYellow, C.starOrange]
-const FLASH_SOLID_MIN = 0.5
+
+/* The Big Bang as this frame shows it: nothing of it is drawn once it is over. */
+export interface BangScene {
+  show: BangShow
+  view: BangView
+  age: number
+  calm: boolean
+}
+
+/* The waiting point; with only the far sky drawn, so a press can pull that in. */
+export function drawWaiting(fb: Framebuffer, pose: SingularityPose): void {
+  if (!pose.calm) {
+    pullSky(fb, pose.x, pose.y, pose.gather)
+  }
+  drawSingularityPoint(fb, pose, bangTiles.smooth)
+}
 
 export function drawFirstLight(fb: Framebuffer, camera: Camera, pose: FirstLightPose, clouds: CloudLayer | null, grain: number): void {
   const alpha = firstLightAlpha(pose.age)
@@ -34,32 +49,6 @@ export function drawFirstLight(fb: Framebuffer, camera: Camera, pose: FirstLight
     }
   }
   fb.emit(px, py, C.starPale, alpha * FIRST_LIGHT_STAR_EMIT)
-}
-
-export function drawHotFallback(fb: Framebuffer, look: OpeningLook, grain: number, origin: GlowOrigin): void {
-  if (look.hot.a <= 0) {
-    return
-  }
-  for (let y = 0; y < fb.height; y++) {
-    for (let x = 0; x < fb.width; x++) {
-      const coverage = look.hot.a * glowFalloff(x, y, fb.width, fb.height, origin)
-      if (coverage > frameHash(x, y, grain)) {
-        fb.set(x, y, stepIndex(HOT_RAMP, look.cool, x, y, grain))
-      }
-    }
-  }
-}
-
-export function drawBangFlash(fb: Framebuffer, alpha: number, grain: number, origin: GlowOrigin): void {
-  if (alpha < BANG_FLASH_PEAK * FLASH_SOLID_MIN) {
-    return
-  }
-  for (let y = 0; y < fb.height; y++) {
-    for (let x = 0; x < fb.width; x++) {
-      const falloff = glowFalloff(x, y, fb.width, fb.height, origin)
-      fb.set(x, y, stepIndex(BANG_FLASH_RAMP, 1 - alpha / BANG_FLASH_PEAK + (1 - falloff) * FLASH_EDGE_SHADE, x, y, grain))
-    }
-  }
 }
 
 function ditherGlow(fb: Framebuffer, cx: number, cy: number, radius: number, index: number, strength: number, grain: number): void {

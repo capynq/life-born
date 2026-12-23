@@ -9,7 +9,7 @@ import { habitabilityOf } from '../systems/habitability'
 import { lightTowardStarInto, planetOffsetInto, moonOffsetInto } from './closeFrame'
 import { CloseRigs } from './closeRigs'
 import { pushMoons } from './closeMoons'
-import { scratchLight, planetKey, focusDrawOptions, hostInViewShare, sunsFor, lookOf } from './closeSceneDraw'
+import { scratchLight, planetKey, focusDrawOptions, lookOf } from './closeSceneDraw'
 import { capDetail, pushNeighbours } from './closeNeighbours'
 import { marksGlobe } from './worldGlobe'
 import type { CloseActor, CloseRing, CloseScene, CloseInput } from './closeTypes'
@@ -30,10 +30,7 @@ const scratchPlanet: Offset = { dx: 0, dy: 0 }
 
 const scratchPlanetAt: ClosePoint = { x: 0, y: 0 }
 
-const scratchPoint: ClosePoint = { x: 0, y: 0 }
-
-
-/* One layout per planet family, whichever of its bodies is the subject: the planet, each moon and the neighbours sit where the system puts them, at their own size, the moon orbits ring the planet and the sky sun hangs off the planet. Picking the planet or one of its moons only moves the view and changes which body is the focus; nothing is redrawn at another place or size. */
+/* One layout per planet family, whichever of its bodies is the subject: the planet, each moon and the neighbours sit where the system puts them, at their own size, and the moon orbits ring the planet. The star is not part of the scene: the map's own drawing of it stays, where it is. Picking the planet or one of its moons only moves the view and changes which body is the focus; nothing is redrawn at another place or size. */
 export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene | null {
   const { spec, planetIndex, moonIndex, zoom, time } = input
   const planet = spec.planets[planetIndex]
@@ -61,7 +58,7 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
   const py = scratchPlanetAt.y
   const actors: CloseActor[] = []
   const rings: CloseRing[] = []
-  const draw = focusDrawOptions(input, time)
+  const draw = focusDrawOptions(input, time, scratchPlanet)
 
   const planetR = drawnPlanetPx(spec, planet, zoom)
   const planetRig = rigs.acquire(
@@ -75,16 +72,8 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
   const world = input.world?.(planet.index)
   actors.push({ layer: LAYER_FOCUS, sx: px, sy: py, r: planetR, planetIndex, moonIndex: null, rig: planetRig, fallback: lookFor(state.cls), light: planetLight, time, alpha, flat: !wearsGlobe(planetR, zoom, alpha), draw: world === undefined ? draw : { ...draw, clouds: marksGlobe(world) ? false : draw?.clouds, world } })
 
-  const suns = sunsFor(input, px, py, planetR, planetLight, state.aAU)
-  closeScreenInto(scratchPoint, frame, 0, 0)
-  const hostShare = hostInViewShare(scratchPoint.x, scratchPoint.y, input.viewW, input.viewH)
-  if (hostShare > 0) {
-    for (const sun of suns) {
-      sun.alpha = 1 - hostShare
-    }
-  }
   pushMoons(actors, rings, rigs, input, frame, planetIndex, px, py, planetR, alpha, { back: LAYER_BACK, front: LAYER_FRONT, focus: moon === undefined ? null : { moonIndex, layer: LAYER_FOCUS_MOON, draw } })
   const drawnPlanets = (1 << planetIndex) | pushNeighbours(actors, rings, rigs, input, frame, planetIndex)
-  capDetail(actors, FOCUS_LAYERS, input.viewW, input.viewH)
-  return { starId: input.starId, planetIndex, moonIndex, frame, actors, rings, suns, drawnPlanets }
+  capDetail(actors, FOCUS_LAYERS, input.viewW, input.freeH ?? input.viewH)
+  return { starId: input.starId, planetIndex, moonIndex, frame, actors, rings, drawnPlanets }
 }

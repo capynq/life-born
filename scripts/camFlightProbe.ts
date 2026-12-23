@@ -143,8 +143,8 @@ async function setup(kind: Kind, moonBody: Body): Promise<{ watch: Body[]; go: (
     return {
       watch: [starBody],
       go: async () => {
-        const sun = (await hook(page, (h) => h.camSuns())).find((s) => s.id === sys.starId)
-        if (sun === undefined || !inView(sun)) {
+        const sun = await hook(page, (h, b: Body) => h.camDrawn(b), starBody)
+        if (!inView(sun)) {
           const crumbs = page.locator('.crumb')
           await crumbs.nth((await crumbs.count()) - 2).click()
           return

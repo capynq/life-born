@@ -1,13 +1,18 @@
+import { CivBadge, type CivBadgeView } from './civBadge'
 import { CardLadder, type LadderStepView } from './cardLadder'
-import { artBox, artCanvas, SPRITE_ART } from './artUnit'
+import { artBox, artCanvas } from './artUnit'
+import { cardSprite } from './cardSprite'
+import { CARD_TEXT, meterTip } from './cardText'
 import { EMBLEM_LARGE, EMBLEM_SMALL, iconUrl } from './civIcons'
 import { CivPortrait } from './civPortrait'
-import { drawSparkline } from './sparkline'
+import { drawSparkline, flatLine } from './sparkline'
 import { element, setText } from './dom'
+import { HeadFit } from './headFit'
+import { NeighbourShields } from './neighbourShields'
 import type { FaceLook } from './faces/kit'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 
-/* The Civilisation tab (LB-124 card): a portrait of its people, the emblem and name in the civ's map hue, its stage as the rail's picture, its state now as the rail's badge, the stage ladder, what it holds with a growth line, gauges for its cohesion, prosperity and how built-up its home is, a few plain lines, its turning points newest first, the civs it has met (each a jump), and an open question. Each block is rewritten only when its own signature changes. */
+/* The people's side of the card (LB-124 card, LB-135) in the parts the low card lays out: `face`, a portrait of its people; `head`, the crest and name in the civ's map hue, its state now (or its stage) as a badge, and the Watch key; `root`, the stage ladder over what it holds with a growth line, beside gauges for its cohesion, prosperity and how built-up its home is (for an ended people, its last lines beside its two dates); `neighbours`, the shields of the civs it has met; and `more`, for the panel: its turning points newest first, a few plain lines and the civs met by name. Each block is rewritten only when its own signature changes. */
 
 export type CivStep = LadderStepView
 
@@ -31,6 +36,8 @@ export interface CivRelation {
   name: string
   hue: string
   emblem: string
+  /* The same emblem drawn larger. */
+  crest: string
   word: string
 }
 
@@ -43,7 +50,7 @@ export interface CivTabView {
   crest: string
   ended: boolean
   stage: { icon: string; text: string; tip: string }
-  badge: { icon: string; text: string; tone: string; tip: string } | null
+  badge: CivBadgeView | null
   ladder: CivStep[]
   holds: { icon: string; text: string; tip: string }[]
   history: { values: readonly number[]; peak: number; rev: number } | null
@@ -51,7 +58,6 @@ export interface CivTabView {
   lines: string[]
   turns: CivTurnRow[]
   relations: CivRelation[]
-  ask: { key: string; icon: string; text: string } | null
   /* This civ is the one watched now (LB-124 watch). */
   watching?: boolean
   /* The calm line under the head of a people that is a nod (nodText.ts); absent or empty for the others. */
@@ -64,7 +70,6 @@ export interface CivTabView {
 
 export interface CivTabHandlers {
   pickCiv(civ: number): void
-  pickAsk(key: string): void
   watch?(civ: number): void
 }
 
@@ -74,51 +79,27 @@ const CELLS = 10
 export const CELL_W = 4
 export const CELL_H = 4
 
-function sprite(cls = 'civ-icon'): HTMLSpanElement {
-  const node = element('span', cls)
-  artBox(node, SPRITE_ART)
-  return node
-}
-
-function pic(tips: TipLayer, cls = 'civ-icon card-civ-pic'): HTMLSpanElement {
-  const node = sprite(cls)
-  node.tabIndex = 0
-  node.setAttribute('role', 'img')
-  attachElementTip(tips, node)
-  return node
-}
-
-function setPic(tips: TipLayer, node: HTMLElement, url: string, tip: string): void {
-  node.style.backgroundImage = url === '' ? '' : `url(${url})`
-  if (node.dataset.tip !== tip) {
-    node.dataset.tip = tip
-    node.setAttribute('aria-label', tip)
-    refreshElementTip(tips, node)
-  }
-}
-
 export class CivTab {
   readonly root: HTMLDivElement
+  readonly head: HTMLDivElement
+  readonly more: HTMLDivElement
+  private readonly shields: NeighbourShields
   private readonly portrait = new CivPortrait()
   private readonly emblem: HTMLSpanElement
   private readonly name: HTMLElement
-  private readonly stageIcon: HTMLSpanElement
-  private readonly stageText: HTMLSpanElement
-  private readonly badge: HTMLSpanElement
-  private readonly badgeIcon: HTMLSpanElement
-  private readonly badgeText: HTMLSpanElement
+  private readonly badge: CivBadge
   private readonly motto: HTMLDivElement
   private readonly ladder: CardLadder
   private readonly holds: HTMLDivElement
   private readonly spark: HTMLCanvasElement
   private readonly meters: HTMLDivElement
   private readonly lines: HTMLDivElement
+  private readonly moreLines: HTMLDivElement
   private readonly turns: HTMLDivElement
   private readonly relations: HTMLDivElement
-  private readonly ask: HTMLButtonElement
   private readonly watch: HTMLButtonElement
+  private readonly fit: HeadFit
   private civ = -1
-  private askKey = ''
   private sigs: Record<string, string> = {}
 
   constructor(
@@ -126,100 +107,117 @@ export class CivTab {
     private readonly h: CivTabHandlers,
   ) {
     this.root = element('div', 'card-civ')
-    const head = element('div', 'card-civ-head')
+    this.head = element('div', 'card-civ-head')
     this.emblem = element('span', 'civ-emblem card-civ-emblem')
     artBox(this.emblem, EMBLEM_LARGE[0], EMBLEM_LARGE[1])
-    const words = element('div', 'card-civ-words')
     this.name = element('b', 'card-civ-name')
-    const meta = element('span', 'card-civ-stage')
-    this.stageIcon = pic(tips)
-    this.stageText = element('span')
-    meta.append(this.stageIcon, this.stageText)
-    this.badge = element('span', 'civ-badge')
-    this.badgeIcon = sprite()
-    this.badgeText = element('span')
-    this.badge.append(this.badgeIcon, this.badgeText)
-    this.badge.tabIndex = 0
-    attachElementTip(tips, this.badge)
-    this.watch = element('button', 'btn card-civ-watch')
+    this.badge = new CivBadge(tips)
+    this.watch = element('button', 'btn-text card-civ-watch')
     this.watch.type = 'button'
     this.watch.hidden = h.watch === undefined
-    const eye = sprite()
-    eye.style.backgroundImage = `url(${iconUrl('watch')})`
-    this.watch.append(eye, element('span', 'card-civ-watch-text', 'Watch'))
+    this.watch.append(cardSprite(iconUrl('watch')), element('span', 'card-civ-watch-text'))
     attachElementTip(tips, this.watch)
     this.watch.addEventListener('click', () => {
       if (this.civ >= 0) {
         h.watch?.(this.civ)
       }
     })
-    const signs = element('div', 'card-civ-signs')
-    signs.append(this.emblem, this.badge)
-    words.append(signs, this.name, meta, this.watch)
-    head.append(this.portrait.root, words)
-    this.motto = element('div', 'card-civ-motto')
+    this.motto = element('div', 'line card-civ-motto')
     this.motto.hidden = true
-    this.ladder = new CardLadder(tips, 'card-civ-ladder', 'Stages')
+    this.ladder = new CardLadder(tips, 'card-civ-ladder', CARD_TEXT.stages)
     this.holds = element('div', 'card-civ-holds')
     this.spark = element('canvas', 'card-civ-spark')
     artCanvas(this.spark, CIV_SPARK_W, CIV_SPARK_H)
     this.spark.setAttribute('role', 'img')
-    this.spark.setAttribute('aria-label', 'Stars held over time')
-    this.spark.dataset.tip = 'Stars they held over time; the white dot is now'
+    this.spark.setAttribute('aria-label', CARD_TEXT.sparkLabel)
+    this.spark.dataset.tip = CARD_TEXT.sparkTip
     attachElementTip(tips, this.spark)
     this.meters = element('div', 'card-civ-meters')
     this.lines = element('div', 'card-civ-lines')
     this.turns = element('div', 'card-civ-turns')
-    this.relations = element('div', 'card-civ-rel')
-    this.ask = element('button', 'btn-text card-civ-ask')
-    this.ask.type = 'button'
-    this.ask.hidden = true
-    this.ask.addEventListener('click', () => {
-      if (this.askKey !== '') {
-        h.pickAsk(this.askKey)
-      }
-    })
-    this.root.append(head, this.motto, this.ask, this.ladder.root, this.holds, this.meters, this.lines, this.turns, this.relations)
+    this.relations = element('div', 'card-civ-met')
+    this.shields = new NeighbourShields(tips, (civ) => h.pickCiv(civ))
+    this.head.append(this.emblem, this.name, this.badge.root, this.watch)
+    this.fit = new HeadFit(this.head)
+    const life = element('div', 'card-civ-life')
+    life.append(this.ladder.root, this.holds, this.lines)
+    this.root.append(life, this.meters)
+    this.more = element('div', 'card-more-civ')
+    this.moreLines = element('div', 'card-civ-lines')
+    this.moreLines.append(this.motto)
+    this.more.append(this.turns, this.moreLines, this.relations)
+  }
+
+  get face(): HTMLElement {
+    return this.portrait.root
+  }
+
+  get neighbours(): HTMLElement {
+    return this.shields.root
+  }
+
+  /* The portrait alone: a home world's close-up shows its people while the card is on the world's side. */
+  showFace(v: CivTabView): void {
+    this.portrait.root.style.setProperty('--civ-hue', v.hue)
+    this.portrait.root.classList.toggle('is-ended', v.ended)
+    this.portrait.show(v.civ, v.name, v.face ?? null, undefined, v.paused)
   }
 
   show(v: CivTabView): void {
-    this.root.style.setProperty('--civ-hue', v.hue)
-    this.root.classList.toggle('is-ended', v.ended)
+    this.showFace(v)
+    for (const part of [this.root, this.head, this.more]) {
+      part.style.setProperty('--civ-hue', v.hue)
+      part.classList.toggle('is-ended', v.ended)
+    }
     this.civ = v.civ
-    this.portrait.show(v.civ, v.name, v.face ?? null, undefined, v.paused)
     this.showWatch(v)
-    if (this.changed('head', `${v.civ}|${v.name}|${v.crest}|${v.stage.icon}|${v.stage.text}|${v.stage.tip}`)) {
+    if (this.changed('head', `${v.civ}|${v.name}|${v.crest}`)) {
       this.emblem.style.backgroundImage = v.crest === '' ? '' : `url(${v.crest})`
       setText(this.name, v.name)
-      setPic(this.tips, this.stageIcon, v.stage.icon, v.stage.tip)
-      setText(this.stageText, v.stage.text)
     }
     const motto = v.motto ?? ''
     if (this.changed('motto', motto)) {
       this.motto.hidden = motto === ''
       setText(this.motto, motto)
     }
-    this.showBadge(v.badge)
-    this.showAsk(v.ask)
+    this.badge.show(v.badge ?? { ...v.stage, tone: 'calm' })
+    this.fit.sync(`${v.name}|${(v.badge ?? v.stage).text}|${v.ended}|${v.watching}`)
     this.showLadder(v.ladder)
     this.showHolds(v)
     this.showMeters(v.meters)
-    if (this.changed('lines', v.lines.join('\n'))) {
-      this.lines.replaceChildren(...v.lines.map((line) => element('div', 'line', line)))
+    if (this.changed('lines', `${v.ended}${v.lines.join('\n')}`)) {
+      const rows = v.lines.map((line) => element('div', 'line', line))
+      this.lines.replaceChildren(...(v.ended ? rows : []))
+      this.lines.hidden = !v.ended
+      this.moreLines.replaceChildren(this.motto, ...(v.ended ? [] : rows))
     }
     this.showTurns(v.turns)
+    this.placeTurns(v.ended)
     this.showRelations(v.relations)
+    this.shields.show(v.relations)
+  }
+
+  /* An ended people's two dates stand on the card, in the gauges' place, and its growth line at the end of the row of pictures, where a living one has its neighbours; a living one's turns are in the panel. */
+  private placeTurns(ended: boolean): void {
+    const home = ended ? this.root : this.more
+    if (this.turns.parentElement !== home) {
+      home.append(this.turns)
+    }
+    const line = ended ? this.shields.root.parentElement : this.holds
+    if (line !== null && this.spark.parentElement !== line) {
+      line.append(this.spark)
+    }
   }
 
   private showWatch(v: CivTabView): void {
     if (!this.changed('watch', `${v.ended ? 1 : 0}|${v.watching === true ? 1 : 0}`)) {
       return
     }
-    this.watch.hidden = this.h.watch === undefined || v.ended
+    this.watch.hidden = this.h.watch === undefined || v.ended || v.watching === true
     const on = v.watching === true
     this.watch.setAttribute('aria-pressed', String(on))
-    setText(this.watch.lastElementChild as HTMLElement, on ? 'Watching · stop' : 'Watch them')
-    const tip = on ? 'Stop watching (W)' : 'Watch them: follow them at their pace (W)'
+    setText(this.watch.lastElementChild as HTMLElement, on ? CARD_TEXT.watching : CARD_TEXT.watch)
+    const tip = on ? CARD_TEXT.watchingTip : CARD_TEXT.watchTip
     this.watch.dataset.tip = tip
     this.watch.setAttribute('aria-label', tip)
     refreshElementTip(this.tips, this.watch)
@@ -231,33 +229,6 @@ export class CivTab {
     }
     this.sigs[part] = sig
     return true
-  }
-
-  private showBadge(badge: CivTabView['badge']): void {
-    if (!this.changed('badge', badge === null ? '' : `${badge.icon}|${badge.text}|${badge.tone}|${badge.tip}`)) {
-      return
-    }
-    this.badge.hidden = badge === null
-    if (badge !== null) {
-      this.badge.className = `civ-badge is-${badge.tone}`
-      this.badgeIcon.style.backgroundImage = badge.icon === '' ? '' : `url(${badge.icon})`
-      setText(this.badgeText, badge.text)
-      this.badge.dataset.tip = badge.tip
-      refreshElementTip(this.tips, this.badge)
-    }
-  }
-
-  private showAsk(ask: CivTabView['ask']): void {
-    if (!this.changed('ask', ask === null ? '' : `${ask.key}|${ask.text}`)) {
-      return
-    }
-    this.askKey = ask?.key ?? ''
-    this.ask.hidden = ask === null
-    if (ask !== null) {
-      const icon = sprite()
-      icon.style.backgroundImage = `url(${ask.icon})`
-      this.ask.replaceChildren(icon, element('span', '', ask.text))
-    }
   }
 
   private showLadder(steps: readonly CivStep[]): void {
@@ -274,15 +245,13 @@ export class CivTab {
           chip.dataset.tip = x.tip
           chip.setAttribute('aria-label', x.tip)
           attachElementTip(this.tips, chip)
-          const icon = sprite()
-          icon.style.backgroundImage = `url(${x.icon})`
-          chip.append(icon, element('span', '', x.text))
+          chip.append(cardSprite(x.icon), element('span', '', x.text))
           return chip
         }),
         this.spark,
       )
     }
-    this.spark.hidden = v.history === null || v.history.values.length < 2
+    this.spark.hidden = v.history === null || flatLine(v.history.values, v.history.peak, CIV_SPARK_H)
     if (v.history !== null && this.changed('spark', `${v.history.rev}|${v.hue}|${v.history.values.length}`)) {
       drawSparkline(this.spark, v.history.values, v.hue, v.history.peak)
     }
@@ -296,11 +265,9 @@ export class CivTab {
       ...meters.map((m) => {
         const row = element('div', 'card-civ-meter')
         row.tabIndex = 0
-        row.dataset.tip = m.tip
-        row.setAttribute('aria-label', m.tip)
+        row.dataset.tip = meterTip(m.tip, m.lo, m.hi)
+        row.setAttribute('aria-label', row.dataset.tip)
         attachElementTip(this.tips, row)
-        const icon = sprite()
-        icon.style.backgroundImage = `url(${m.icon})`
         const bar = element('span', 'card-civ-bar')
         const lit = Math.round(Math.min(1, Math.max(0, m.value)) * CELLS)
         for (let k = 0; k < CELLS; k++) {
@@ -308,9 +275,7 @@ export class CivTab {
           artBox(cell, CELL_W, CELL_H)
           bar.append(cell)
         }
-        const ends = element('span', 'card-civ-ends')
-        ends.append(element('span', '', m.lo), element('span', '', m.hi))
-        row.append(icon, element('span', 'card-civ-meter-label', m.label), bar, ends)
+        row.append(cardSprite(m.icon), element('span', 'card-civ-meter-label', m.label), bar)
         return row
       }),
     )
@@ -324,9 +289,7 @@ export class CivTab {
     this.turns.replaceChildren(
       ...turns.map((t) => {
         const row = element('div', 'card-civ-turn')
-        const icon = sprite()
-        icon.style.backgroundImage = `url(${t.icon})`
-        row.append(icon, element('span', 'card-civ-turn-text', t.text), element('span', 'card-civ-when', t.when))
+        row.append(cardSprite(t.icon), element('span', 'card-civ-turn-text', t.text), element('span', 'card-civ-when', t.when))
         return row
       }),
     )

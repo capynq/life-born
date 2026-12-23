@@ -1,0 +1,1579 @@
+/* The low card (LB-135, layout B): the one window for everything you can select, 836 x 164 at UI scale 1, joined to the bottom bar's edges (cardSpot.ts measures them) and standing just above it. A picture at the left; beside it a line of heading, a band of pictures and short facts, and the row of what is around the place. Longer facts are in the panel above it. */
+#ui {
+  --s26: round(calc(26px * var(--ui-scale)), var(--q));
+  --s30: round(calc(30px * var(--ui-scale)), var(--q));
+  --s34: round(calc(34px * var(--ui-scale)), var(--q));
+  --s38: round(calc(38px * var(--ui-scale)), var(--q));
+  --s42: round(calc(42px * var(--ui-scale)), var(--q));
+  --s48: round(calc(48px * var(--ui-scale)), var(--q));
+  --s50: round(calc(50px * var(--ui-scale)), var(--q));
+  --s164: round(calc(164px * var(--ui-scale)), var(--q));
+  --s240: round(calc(240px * var(--ui-scale)), var(--q));
+  /* A picture shown at twice the size where the card has the room. */
+  --unit-1: var(--unit);
+  --unit-2: calc(var(--unit) * 2);
+  --card-lift: 0px;
+  --more-lift: 0px;
+  /* What stands on the bar stands on the card while one is open, and on its panel. */
+  --low: calc(var(--dock) + var(--card-lift) + var(--more-lift));
+}
+
+.card,
+.card-more {
+  position: absolute;
+  z-index: var(--z-panel);
+  box-sizing: border-box;
+  left: round(up, max(var(--bar-l, var(--gutter)), calc(var(--rail-r, 0px) + var(--gap))), var(--dp));
+  right: round(up, calc(100vw - var(--bar-r, calc(100vw - var(--gutter)))), var(--dp));
+}
+
+.card {
+  --col-gap: var(--s12);
+  bottom: calc(var(--dock) - var(--s4));
+  height: var(--s164);
+  display: flex;
+  gap: var(--col-gap);
+  padding: var(--s6) var(--s10);
+}
+
+.card.is-narrow {
+  --col-gap: var(--s8);
+}
+
+.card [hidden] {
+  display: none;
+}
+
+/* Boxes as wide as their text, with a picture in or after them: rounded up to a device pixel, as style.css does for the other windows. */
+@supports (width: calc-size(fit-content, size)) {
+  :where(#ui) :is(.card-fact, .card-traffic-item, .card-civ-name, .card-civ-watch, .hand-pics, .hand-foot, .ask-title, .ask-left, .life-num, .life-tick, .watch-stop) {
+    width: calc-size(fit-content, round(up, size, var(--dp)));
+  }
+}
+
+/* The picture. */
+.card-view {
+  flex: none;
+  align-self: center;
+}
+
+.card.is-tight .card-view,
+.card:not(:has(.card-view > :not([hidden]))) .card-view {
+  display: none;
+}
+
+.card-frame {
+  display: block;
+  box-sizing: content-box;
+  border: var(--line-frame) solid var(--border);
+  background: var(--shade);
+}
+
+.card-portrait.card-frame {
+  cursor: pointer;
+}
+
+/* A lost world is drawn dark; its frame is the picture's place then, so it stays as bright as the others. */
+.card.is-adrift .card-view {
+  box-shadow: inset 0 0 0 var(--line-frame) var(--border);
+}
+
+.card.is-adrift .card-portrait {
+  border-color: transparent;
+  background-clip: padding-box;
+  filter: brightness(0.6) saturate(0.6);
+}
+
+.card-civ-frame {
+  display: none;
+  box-sizing: content-box;
+  border: var(--line-frame) solid var(--civ-hue, var(--border));
+  background: var(--shade);
+}
+
+.card-civ-face {
+  display: block;
+}
+
+.card.is-civ .card-view > .card-frame {
+  display: none;
+}
+
+.card:is(.is-civ, .is-compact.has-face) .card-civ-frame {
+  display: block;
+}
+
+.card:not(.is-civ).is-compact .card-civ-frame {
+  cursor: pointer;
+}
+
+.card.is-tight > .guide-btn {
+  right: calc(-1 * var(--s8));
+}
+
+.card-body {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--s4);
+}
+
+.card.no-foot .card-body {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+/* The heading: the name, what it is, and the keys. */
+.card-head {
+  align-items: center;
+  height: var(--s30);
+  gap: var(--s8);
+}
+
+.card-own,
+.card-civ-head {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s10);
+}
+
+.card.is-civ .card-own,
+.card:not(.is-civ) .card-civ-head {
+  display: none;
+}
+
+.card .title,
+.card .subtitle {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 0 var(--s6);
+  min-width: 0;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.card .title {
+  font-size: var(--fs-xl);
+}
+
+.card .subtitle {
+  color: var(--ink-soft);
+}
+
+.card .title:has(.name-edit:not([hidden])),
+.card .subtitle:has(.name-edit:not([hidden])) {
+  flex: 1 1 auto;
+}
+
+/* The id gives way before a letter of the name does. */
+.card .title .name-tag {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* The name shows whole while there is room for it; the id beside it and what kind of body it is give way first. */
+.card .name-host {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.card .name-button {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.card .name-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.card .name-edit {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--s8);
+}
+
+.card .name-edit .name-input {
+  flex: 0 1 var(--s184);
+  min-width: 0;
+  padding: 0 var(--s4);
+  font-size: var(--fs);
+}
+
+.card .name-edit :is(.name-help, .name-error) {
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-size: var(--fs-xs);
+  text-overflow: ellipsis;
+}
+
+.card .name-edit:has(.name-error:not([hidden])) .name-help,
+.card-own:has(.name-edit:not([hidden])) > :not(.title, .subtitle) {
+  display: none;
+}
+
+.card-word,
+.card-alert,
+.card-morph {
+  flex: 0 10 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.card-alert {
+  color: var(--ink-strong);
+}
+
+.card-morph {
+  color: var(--attn);
+}
+
+.card-morph {
+  display: flex;
+  align-items: center;
+  gap: var(--s6);
+}
+
+.card-morph svg {
+  flex: none;
+}
+
+.card-morph.is-idle {
+  display: none;
+}
+
+.card-morph-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The kind first; what does not fit on its line after it falls to the next, which is cut: the panel has it. */
+.card-kind {
+  flex: 0 10 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s10);
+  height: calc(1lh + var(--s2));
+  overflow: hidden;
+}
+
+.card-kind > * {
+  flex: 0 1 auto;
+}
+
+.card-kind:has(> .card-morph:not([hidden], .is-idle)) > .card-alert {
+  display: none;
+}
+
+.card-ended {
+  flex: none;
+  color: var(--accent);
+  font-size: var(--fs-sm);
+}
+
+.card-ender {
+  flex: none;
+  white-space: nowrap;
+}
+
+.card-hand-mark {
+  flex: none;
+}
+
+.card-actions {
+  flex: none;
+  display: flex;
+  gap: var(--s4);
+}
+
+.card-bookmark[aria-pressed='false'] svg,
+.card-follow[aria-pressed='false'] svg {
+  filter: grayscale(1) brightness(0.62);
+}
+
+/* The band under it: columns with a thin line between them. */
+.card-pane,
+.card-civ {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: var(--col-gap);
+}
+
+.card-civ {
+  flex: 1 1 0;
+}
+
+.card-pane[hidden] {
+  display: none;
+}
+
+.card-pane > :not(.card-civ, .card-tale),
+.card-civ > :not(.card-civ-life) {
+  box-sizing: border-box;
+  padding-left: var(--col-gap);
+  border-left: var(--line-rule) solid var(--rule);
+}
+
+/* A star, a remnant, a moon: its numbers first, then its swarm, then what it is doing. */
+.card:is([data-kind='star'], [data-kind='moon']) .card-facts {
+  order: -1;
+  padding-left: 0;
+  border-left: 0;
+}
+
+.card:is([data-kind='star'], [data-kind='moon']) .card-facts:not([hidden]) ~ .card-swarm,
+.card:is([data-kind='star'], [data-kind='moon']) .card-tale {
+  order: 1;
+}
+
+.card:is([data-kind='star'], [data-kind='moon']):has(.card-facts:not([hidden]), .card-swarm:not([hidden])) .card-tale {
+  padding-left: var(--col-gap);
+  border-left: var(--line-rule) solid var(--rule);
+}
+
+.card .line {
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+}
+
+.card-tale {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s4);
+}
+
+.card-story .line {
+  color: var(--ink-strong);
+}
+
+.card-story .line + .line,
+.card .card-note {
+  color: var(--ink-soft);
+}
+
+.card.is-home .card-story {
+  display: none;
+}
+
+.card-low {
+  display: flex;
+  align-items: center;
+  gap: var(--s4) var(--s12);
+}
+
+/* Beside the row of pictures when a ladder has the note's place. */
+.card-foot > .card-note {
+  flex: 1 1 0;
+  min-width: 0;
+  max-height: 100%;
+  margin-left: auto;
+  overflow: hidden;
+  text-align: right;
+}
+
+/* Round a star, and in the narrow card, the craft stand at the end of the row of pictures. */
+.card-foot > .card-low {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.card-foot > .card-low > .card-traffic {
+  flex-wrap: wrap;
+  gap: 0 var(--s10);
+}
+
+.card.is-civ .card-foot > .card-low {
+  display: none;
+}
+
+/* Short facts: a quiet label and its value, three to a column. */
+.card-facts {
+  flex: none;
+  align-content: center;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(3, auto);
+  gap: var(--s2) var(--s18);
+}
+
+.card.no-foot .card-facts {
+  gap: var(--s8) var(--s24);
+}
+
+.card.no-foot .card-tale {
+  gap: var(--s8);
+}
+
+.card-fact {
+  justify-self: start;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s6);
+  white-space: nowrap;
+  cursor: help;
+}
+
+.card-fact-label {
+  min-width: var(--s46);
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+}
+
+.card-fact-value {
+  max-width: var(--s170);
+  overflow: hidden;
+  color: var(--ink-strong);
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+}
+
+.card:is([data-kind='star'], [data-kind='moon']) .is-few .card-fact-label {
+  font-size: var(--fs-sm);
+}
+
+.card:is([data-kind='star'], [data-kind='moon']) .is-few .card-fact-value {
+  font-size: var(--fs);
+}
+
+.card-facts.is-tally {
+  display: flex;
+  justify-content: flex-start;
+  gap: var(--s18);
+  padding: 0;
+  border: 0;
+}
+
+.is-tally .card-fact {
+  align-items: flex-start;
+  gap: var(--s6);
+}
+
+.is-tally .card-fact-value {
+  align-self: center;
+}
+
+.card[data-kind='planet']:has(.hand:not([hidden])) .card-facts,
+.card[data-kind='planet']:has(.card-city:not([hidden])) :is(.card-world, .card-facts) {
+  display: none;
+}
+
+.card-spark {
+  align-self: center;
+  cursor: help;
+}
+
+.card-pane > .card-spark {
+  box-sizing: content-box;
+}
+
+.share-card {
+  align-self: stretch;
+}
+
+/* A world's pictures: its orbit over its warmth and what it holds. */
+.card-world {
+  flex: none;
+  display: grid;
+  align-content: center;
+  gap: calc(var(--s8) + var(--odd-u));
+}
+
+.card[data-kind='moon'] .card-world {
+  padding-bottom: var(--odd-u);
+}
+
+/* A moon seen close has the room of its picture. */
+.card.is-compact[data-kind='moon'] .card-orbit {
+  --unit: var(--unit-2);
+}
+
+.card-orbit {
+  display: block;
+  cursor: help;
+}
+
+.card-row,
+.card-civ-hold,
+.card-civ-turn,
+.card-civ-other,
+.hand-chip,
+.hand-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--unit-gap);
+  min-height: calc(var(--unit) * 10);
+}
+
+/* Words beside a taller picture stand at its middle; the picture itself stays on whole pixels. */
+:is(.card-row, .card-civ-hold, .card-civ-turn, .card-civ-other, .hand-chip, .world-count, .look-back-who) > span:not(.art) {
+  align-self: center;
+}
+
+.card-elems > .card-pic {
+  flex: none;
+}
+
+.card-kelvin {
+  flex: 1 1 auto;
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+}
+
+.card-temp {
+  margin-bottom: var(--odd-u);
+  align-self: center;
+  cursor: help;
+}
+
+.card-pic {
+  display: inline-block;
+  cursor: help;
+}
+
+.card-pic.is-off {
+  opacity: 0.45;
+}
+
+.card-life {
+  min-width: 0;
+}
+
+/* The ladders: a world's life and a people's stages. */
+.card-ladder-row {
+  display: flex;
+  align-items: center;
+  padding-bottom: calc(var(--unit) * 2);
+  --ladder-hue: #a7e36b;
+}
+
+.card-ladder-row:has(.card-step-mark) {
+  --tail: calc(var(--unit) * 14);
+}
+
+.card-ladder-row[hidden] {
+  display: none;
+}
+
+.card-path {
+  --ladder-hue: var(--accent);
+  max-width: calc(var(--unit) * 22 * var(--n, 4));
+}
+
+.card.no-foot .card-path,
+.card-tale:not(:has(.card-story > .line)) > .card-path {
+  --unit: var(--unit-2);
+}
+
+/* The real world a comet falls on, at the size of the row's globes. */
+.card-path .card-ladder-step.is-picture {
+  --unit: var(--unit-1);
+  width: auto;
+  height: auto;
+  opacity: 1;
+}
+
+.card-path .is-picture > canvas {
+  display: block;
+}
+
+.card-civ-ladder {
+  --ladder-hue: var(--civ-hue, var(--accent));
+}
+
+.card-ladder-step {
+  position: relative;
+  display: inline-block;
+  cursor: help;
+}
+
+.card-ladder-step.is-off {
+  opacity: 0.45;
+}
+
+.card-ladder-step.is-now::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--unit) * -2);
+  height: var(--unit);
+  background: var(--ladder-hue);
+}
+
+.card-ladder-link {
+  flex: none;
+  width: round(down, calc((100% - var(--n, 2) * var(--unit) * 10 - (var(--n, 2) - 1) * var(--unit) * 2 - var(--tail, 0px)) / (var(--n, 2) - 1)), var(--q));
+  min-width: var(--unit);
+  height: var(--unit);
+  margin: 0 var(--unit);
+  background: var(--border);
+}
+
+.card.is-narrow .card-life .card-ladder-link {
+  min-width: calc(var(--unit) * 2);
+  margin: 0;
+}
+
+.card-ladder-link.is-on {
+  background: var(--ladder-hue);
+}
+
+.card-step-mark {
+  margin-left: calc(var(--unit) * 4);
+}
+
+/* A home world's views with their counts, its ruins and its wars. */
+.world-bar {
+  align-items: center;
+  gap: var(--s8);
+}
+
+.card.is-narrow .world-bar {
+  flex-wrap: wrap;
+  gap: var(--s4) var(--s8);
+}
+
+.world-bar[hidden],
+.world-counts[hidden],
+.world-count[hidden] {
+  display: none;
+}
+
+.world-views {
+  display: inline-flex;
+}
+
+.world-view {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s6);
+  height: var(--tap);
+  padding: 0 var(--s5);
+}
+
+.world-view + .world-view {
+  margin-left: calc(-1 * var(--line-frame));
+}
+
+.world-view:is([aria-pressed='true'], :hover, :focus-visible) {
+  position: relative;
+  z-index: 1;
+}
+
+.world-view .world-pic {
+  cursor: inherit;
+}
+
+.world-counts,
+.world-count,
+.world-war {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--unit);
+}
+
+.world-counts {
+  gap: var(--s6);
+}
+
+.world-view.is-bare:not([aria-pressed='true']) .world-pic {
+  opacity: 0.45;
+}
+
+.world-war {
+  gap: 0;
+}
+
+.world-num {
+  color: var(--ink-strong);
+  font-size: var(--fs-sm);
+}
+
+.card-traffic {
+  display: flex;
+  align-items: start;
+  gap: var(--s10);
+  color: var(--ink-soft);
+}
+
+.card-traffic[hidden] {
+  display: none;
+}
+
+.card-traffic-item {
+  display: flex;
+  align-items: center;
+  gap: var(--unit);
+  height: calc(var(--unit) * 10);
+}
+
+.card-traffic-count {
+  white-space: nowrap;
+}
+
+.card-swarm {
+  flex: none;
+  padding-bottom: var(--odd-u);
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+}
+
+.card-swarm[hidden] {
+  display: none;
+}
+
+.card-swarm-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.card-swarm-title {
+  color: var(--ink-strong);
+}
+
+.card-swarm-by {
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+}
+
+/* The city the surface level shows (LB-133 step 5), in the place of the world's own pictures. */
+.card-city {
+  flex: 0 1 var(--s280);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.card-city[hidden] {
+  display: none;
+}
+
+.card-city-head {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--unit) * 3);
+  min-width: 0;
+}
+
+.card-city-flag {
+  flex: none;
+  width: calc(var(--unit) * 4);
+  height: calc(var(--unit) * 4);
+  box-shadow: 0 0 0 var(--unit) #0a0c14;
+}
+
+.card-city-flag[hidden] {
+  display: none;
+}
+
+.card-city-name {
+  color: var(--ink-strong);
+}
+
+.card-city-facts {
+  color: var(--ink-soft);
+}
+
+/* The hand: the sparks you hold beside its four powers; a preview takes the place of the world's pictures. */
+.hand {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--col-gap);
+  isolation: isolate;
+}
+
+.hand-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+}
+
+.hand-budget {
+  flex-direction: column;
+  align-items: center;
+  display: inline-flex;
+  gap: var(--s4);
+  width: calc(var(--unit) * 10);
+  color: var(--attn);
+  font-size: var(--fs-sm);
+  cursor: help;
+}
+
+.hand-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.hand-powers {
+  display: grid;
+  grid-template-columns: repeat(2, var(--s50));
+  gap: var(--s2);
+}
+
+.card.is-narrow .hand-powers {
+  grid-template-columns: repeat(2, var(--s44));
+}
+
+.hand-power {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--s4);
+  height: var(--tap);
+  padding: 0 var(--s4);
+}
+
+.hand-power .hand-pic {
+  cursor: inherit;
+}
+
+.hand-power.is-waiting {
+  cursor: progress;
+}
+
+.hand-cost {
+  display: inline-flex;
+}
+
+.hand-pips {
+  display: inline-grid;
+  grid-template-columns: repeat(2, auto);
+  align-items: center;
+  gap: var(--unit);
+  color: var(--attn);
+  font-size: var(--fs-xs);
+}
+
+.hand-pips:has(> :nth-child(3)) {
+  padding-bottom: var(--odd-u);
+}
+
+.hand-pip {
+  background: var(--attn);
+}
+
+.hand-chips {
+  display: inline-flex;
+  gap: var(--s10);
+}
+
+.hand-chips[hidden] {
+  display: none;
+}
+
+.hand-chip {
+  display: inline-flex;
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  cursor: help;
+}
+
+.card-pane:has(.hand-preview:not([hidden])) > :not(.hand) {
+  display: none;
+}
+
+.card-pane:has(.hand-preview:not([hidden])) > .hand {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-left: 0;
+  border-left: 0;
+}
+
+/* While it is open the row of pictures gives it its place, so its words are whole; the powers stay where they were. */
+.card:not(.is-civ):has(.hand-preview:not([hidden])) .card-foot {
+  display: none;
+}
+
+.card:has(.hand-preview:not([hidden])) .hand {
+  align-items: stretch;
+}
+
+.hand-preview {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  grid-template: 1fr auto / max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s4) var(--s16);
+}
+
+.hand-preview:not([hidden]) + .hand-row {
+  align-self: flex-start;
+  padding-left: var(--col-gap);
+  border-left: var(--line-rule) solid var(--rule);
+}
+
+.hand-pics {
+  flex: none;
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: var(--unit-gap);
+}
+
+.hand-pics .hand-arrow {
+  cursor: default;
+}
+
+.hand-globe {
+  cursor: help;
+}
+
+.hand-lines {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: start;
+  min-width: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  display: grid;
+  gap: var(--unit);
+  color: var(--ink-strong);
+  font-size: var(--fs-sm);
+}
+
+.hand-line {
+  min-height: 0;
+}
+
+.hand-foot {
+  flex: none;
+  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4) var(--s6);
+  padding-bottom: var(--s4);
+}
+
+.hand-pay {
+  display: inline-flex;
+}
+
+/* "Do it" keeps its gold ground in every state, so its dark words can be read. */
+.card .hand-foot .hand-do:not(:disabled, .is-off) {
+  color: var(--shade);
+  background: var(--attn);
+  border-color: var(--attn-line);
+  box-shadow: inset 0 var(--unit) 0 color-mix(in srgb, var(--attn) 50%, #f4f6ff);
+}
+
+.card .hand-foot .hand-do:is(:hover, :focus-visible):not(:disabled, .is-off) {
+  background: color-mix(in srgb, var(--attn) 80%, #f4f6ff);
+  border-color: #f4f6ff;
+}
+
+.card .hand-foot .hand-do:active:not(:disabled, .is-off) {
+  box-shadow: inset 0 var(--unit) 0 var(--attn-line);
+}
+
+.card .hand-foot .hand-do:focus-visible {
+  outline-color: var(--shade);
+}
+
+.hand-state {
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+}
+
+/* The people's side. */
+.card-civ-emblem {
+  flex: none;
+}
+
+.card-civ-name {
+  flex: none;
+  color: color-mix(in srgb, var(--civ-hue, var(--accent)) 55%, var(--ink-strong));
+  font-family: var(--font-title);
+  font-size: var(--fs-xl);
+  font-weight: normal;
+  white-space: nowrap;
+  -webkit-font-smoothing: none;
+}
+
+.card-civ-head .civ-badge {
+  flex: none;
+  gap: var(--s4);
+  padding: 0 var(--s8) 0 var(--s2);
+}
+
+.card-civ-watch {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s6);
+  margin-left: auto;
+  padding: 0 var(--s8) 0 var(--s6);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.card-civ-life {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s6);
+}
+
+.card-civ-holds {
+  display: flex;
+  align-items: center;
+  gap: var(--s12);
+}
+
+.card-civ-holds:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+.card-civ-hold {
+  color: var(--ink-strong);
+  cursor: help;
+}
+
+.card-civ-hold ~ .card-civ-hold {
+  order: 2;
+}
+
+.card-civ-hold:nth-child(2) {
+  margin-left: auto;
+}
+
+.card-civ-spark {
+  order: 1;
+  cursor: help;
+}
+
+.card-civ.is-ended .card-civ-holds {
+  display: none;
+}
+
+.card-foot > .card-civ-spark {
+  margin-left: auto;
+}
+
+.card:not(.is-civ) .card-foot > .card-civ-spark {
+  display: none;
+}
+
+.card-civ-meters {
+  flex: none;
+  width: var(--s240);
+  display: grid;
+  align-content: center;
+  gap: var(--s2);
+}
+
+.card-civ-meters:empty {
+  display: none;
+}
+
+.card-civ-meter {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 0 var(--s8);
+  font-size: var(--fs-sm);
+  cursor: help;
+}
+
+.card.is-narrow .card-civ-meters {
+  width: auto;
+}
+
+.card.is-narrow .card-civ-meter-label {
+  display: none;
+}
+
+.card-civ-bar {
+  grid-column: 3;
+  display: flex;
+  gap: var(--unit);
+}
+
+/* A meter's cells: lit ones are small raised keys in the hue, the rest are wells. */
+.card-civ-bar i {
+  background: #262d45;
+  box-shadow: inset 0 var(--unit) 0 #181e33;
+}
+
+.card-civ-bar i.is-on {
+  background: var(--civ-hue, var(--accent));
+  box-shadow: inset 0 var(--unit) 0 color-mix(in srgb, var(--civ-hue, var(--accent)) 60%, #f4f6ff), inset 0 calc(var(--unit) * -1) 0 color-mix(in srgb, var(--civ-hue, var(--accent)) 60%, var(--shade));
+}
+
+.card-civ > .card-civ-turns {
+  flex: none;
+  align-content: center;
+}
+
+.is-ended :is(.card-civ-emblem, .card-civ-ladder),
+.card-civ-frame.is-ended {
+  filter: grayscale(1);
+}
+
+.is-ended .card-civ-emblem {
+  opacity: 0.7;
+}
+
+/* The row of pictures. */
+.card-foot {
+  min-width: 0;
+  height: var(--s48);
+  display: flex;
+  align-items: center;
+  gap: var(--s12);
+}
+
+.card-system {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.strip {
+  display: contents;
+}
+
+:is(.sys-star, .sys-sun) {
+  width: var(--s34);
+  height: var(--s46);
+}
+
+.sun-keys {
+  display: contents;
+}
+
+.sun-keys[hidden] {
+  display: none;
+}
+
+.sys-shield {
+  width: var(--s38);
+  height: var(--s46);
+}
+
+.card .sys-shield {
+  border-color: var(--civ-hue, var(--border));
+}
+
+.card .sys-shield:is(:hover, :focus-visible, [aria-pressed='true']) {
+  border-color: var(--accent);
+}
+
+.card :is(.sys-star, .sys-sun).is-current {
+  background: var(--key-on);
+  border-color: var(--accent);
+}
+
+.strip-slot {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: calc(var(--s46) + var(--odd-u));
+  height: calc(var(--s46) + var(--odd-u));
+  margin: 0 0 var(--odd-u);
+  padding: 0;
+  background: none;
+  border: var(--line-frame) solid transparent;
+  cursor: pointer;
+}
+
+.strip-slot:hover:not([aria-disabled='true']) {
+  border-color: var(--rule-lit);
+}
+
+.strip-slot.is-current {
+  background: var(--key-on);
+  border-color: var(--accent);
+}
+
+.strip-slot.is-parent {
+  border-color: var(--border);
+}
+
+.strip-slot[aria-disabled='true'] {
+  cursor: default;
+}
+
+.strip-canvas {
+  display: block;
+}
+
+.strip-slot.is-forming .strip-canvas {
+  opacity: 0.45;
+}
+
+.strip-slot.is-lost {
+  width: calc(var(--s16) + var(--odd-u));
+}
+
+.strip-slot.is-lost .strip-canvas,
+.strip-slot:not(.is-lost) .strip-gone {
+  display: none;
+}
+
+.strip-gone {
+  display: block;
+  --lh: 0;
+}
+
+.strip-gone svg {
+  display: block;
+}
+
+/* In the habitable zone: a green line under it, bright where life could stand. */
+.strip-slot:is([data-mark='habitable'], [data-mark='zone'])::after {
+  content: '';
+  position: absolute;
+  left: 25%;
+  right: 25%;
+  bottom: calc(-1 * var(--line-frame));
+  height: var(--unit);
+  background: #4f9e68;
+}
+
+.strip-slot[data-mark='habitable']::after {
+  background: #6fd28a;
+}
+
+.strip-slot[data-life] .strip-canvas {
+  filter: drop-shadow(0 0 var(--s3) var(--life-glow));
+}
+
+.strip-slot[data-life='1'] {
+  --life-glow: rgba(79, 155, 179, 0.7);
+}
+
+.strip-slot[data-life='2'] {
+  --life-glow: rgba(111, 210, 138, 0.7);
+}
+
+.strip-slot[data-life='3'] {
+  --life-glow: rgba(224, 184, 90, 0.8);
+}
+
+.strip-pip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: none;
+  --lh: 0;
+}
+
+.strip-slot[data-saved='1'] .strip-pip {
+  display: block;
+}
+
+.card-moons {
+  display: flex;
+  gap: var(--s3);
+}
+
+.card-moons[hidden] {
+  display: none;
+}
+
+.moon-link {
+  width: var(--s26);
+  height: var(--s26);
+}
+
+.card-moons.is-many {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, auto);
+  gap: var(--s2);
+}
+
+.card-moons.is-many .moon-link {
+  width: var(--s22);
+  height: var(--s22);
+  border-width: var(--line-rule);
+}
+
+.card .moon-link.is-current {
+  background: var(--key-on);
+  border-color: var(--accent);
+}
+
+.card-civ-rel {
+  display: none;
+  align-items: center;
+  gap: var(--s3);
+  margin-left: auto;
+}
+
+.card.is-civ .card-civ-rel:not([hidden]) {
+  display: flex;
+}
+
+.card-civ-rel > .civ-icon {
+  margin-right: var(--s6);
+}
+
+.card .sys-shield.is-other {
+  width: var(--s36);
+  height: var(--s42);
+  background: color-mix(in srgb, var(--civ-hue, var(--border)) 22%, var(--key));
+}
+
+/* A galaxy's metals, zone by zone. */
+.card.is-civ :is(.card-metals, .card-band) {
+  display: none;
+}
+
+.card-metals {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s12);
+}
+
+.card-metals[hidden],
+.card-band[hidden] {
+  display: none;
+}
+
+.card-metals-label {
+  white-space: nowrap;
+  color: var(--accent);
+}
+
+.metal-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.card-metals-zone {
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--ink-soft);
+}
+
+.metal-cell {
+  flex: none;
+  min-width: var(--s46);
+  white-space: nowrap;
+  text-align: center;
+  font-size: var(--fs-sm);
+  border: var(--line-rule) solid var(--border);
+  color: var(--ink-soft);
+}
+
+.metal-cell.is-pristine {
+  color: #6f7f99;
+}
+
+.metal-cell.is-poor {
+  color: #8fc7b0;
+}
+
+.metal-cell.is-sunlike {
+  color: #e6d38a;
+}
+
+.metal-cell.is-rich {
+  color: #f0a868;
+}
+
+.card .card-band {
+  min-width: 0;
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+}
+
+/* Focus always shows inside the box: the stepped corners cut what stands outside it, and a key that is on already has a lit frame. */
+:is(.card, .card-more) :is(.btn, .btn-text, .world-view, .hand-power, .strip-slot, .civ-badge):focus-visible {
+  outline: var(--line-frame) solid var(--ink-strong);
+  outline-offset: calc(-2 * var(--line-frame));
+}
+
+.card .civ-badge:focus-visible {
+  outline-offset: calc(-1 * var(--line-frame));
+}
+
+.card [tabindex]:not(.civ-badge):focus-visible {
+  outline: var(--line-rule) solid var(--accent);
+}
+
+/* The panel behind the "more" key. */
+.card-more {
+  bottom: calc(var(--dock) - var(--s4) + var(--card-lift));
+  max-height: calc(45vh - var(--dock));
+  overflow-y: auto;
+  padding: var(--s10) var(--s14);
+  font-size: var(--fs-sm);
+}
+
+#ui:has(.codex-toggle.is-open) > .card-more {
+  left: round(up, max(var(--bar-l, var(--gutter)), calc(var(--gutter) + var(--s296) + var(--gap))), var(--dp));
+}
+
+.card-more-main,
+.card-more-civ {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s10) var(--s24);
+}
+
+.card-more-main {
+  flex-wrap: wrap;
+}
+
+.card-more-main[hidden],
+.card-more-civ[hidden] {
+  display: none;
+}
+
+.card-more-list {
+  flex: 3 1 var(--s360);
+  columns: var(--s170) 3;
+  column-gap: var(--s24);
+}
+
+.card-more-list .line {
+  break-inside: avoid;
+  padding-bottom: var(--s2);
+}
+
+.card-more-list .line[tabindex='0'] {
+  cursor: help;
+}
+
+.strip-history {
+  flex: 1 1 100%;
+  color: var(--ink-soft);
+}
+
+.card-history {
+  flex: 1 1 var(--s280);
+}
+
+.card-history-title {
+  color: var(--accent);
+}
+
+.card-history-row {
+  color: var(--ink-soft);
+}
+
+.card-history-time {
+  display: inline-block;
+  min-width: var(--s72);
+  color: #c0cbdc;
+}
+
+.card-more-civ > * {
+  flex: 0 0 round(down, calc((100% - 2 * var(--s24)) / 3), var(--dp));
+  min-width: 0;
+}
+
+.card-more-civ .card-civ-motto {
+  color: var(--ink-strong);
+}
+
+.card-more-civ .line:not(.card-civ-motto) {
+  color: var(--ink-soft);
+}
+
+.card-civ-turns {
+  display: grid;
+  gap: var(--s4);
+}
+
+.card-more-civ > .card-civ-turns {
+  order: -1;
+}
+
+.card-civ-turns[hidden] {
+  display: none;
+}
+
+.card-civ-turn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--s8);
+  font-size: var(--fs-sm);
+}
+
+.card-civ-when {
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.card-civ-met {
+  display: grid;
+  gap: var(--s4);
+}
+
+.card-civ-met[hidden] {
+  display: none;
+}
+
+.card-civ-other {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  text-align: left;
+  font-size: var(--fs-sm);
+}
+
+.card-civ-other > .art {
+  margin-top: round(down, calc((var(--tap) - 2 * var(--line-frame) - var(--art-h, 9) * var(--unit)) / 2), var(--dp));
+}
+
+.card-civ-other-name {
+  color: color-mix(in srgb, var(--civ-hue, var(--ink-strong)) 55%, var(--ink-strong));
+}
+
+.card-civ-other-word {
+  color: var(--ink-soft);
+}
+
+.world-count:focus-visible {
+  outline: var(--line-rule) solid var(--accent);
+}
+
+@media (max-width: 520px) {
+  .card {
+    overflow-x: auto;
+  }
+
+  .card-body {
+    min-width: var(--s360);
+  }
+}

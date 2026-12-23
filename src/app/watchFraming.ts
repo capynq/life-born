@@ -28,7 +28,7 @@ export function frameKindOf(info: CivInfo): FrameKind {
 }
 
 /* The capital star and a zoom that fits the civ's stars around it now (the nearest 90%, so one far colony does not shrink the view to nothing), between the box view and the system view. Null while the capital is not in the frame. */
-export function starsFrameOf(book: CivBook, info: CivInfo, frame: FrameData, camera: Pick<Camera, 'viewW' | 'viewH' | 'minZoom' | 'period' | 'systemViewZoom'>): StarsFrame | null {
+export function starsFrameOf(book: CivBook, info: CivInfo, frame: FrameData, camera: Pick<Camera, 'viewW' | 'freeH' | 'minZoom' | 'period' | 'systemViewZoom'>): StarsFrame | null {
   const sys = book.capitalSysOf(info)
   const ci = book.indexOfSys.get(sys)
   if (ci === undefined || ci >= frame.count) {
@@ -52,6 +52,6 @@ export function starsFrameOf(book: CivBook, info: CivInfo, frame: FrameData, cam
   }
   dists.sort((a, b) => a - b)
   const radius = Math.max(MIN_RADIUS, dists.length === 0 ? 0 : dists[Math.min(dists.length - 1, Math.floor((dists.length - 1) * KEEP))])
-  const fit = (Math.min(camera.viewW, camera.viewH) * FIT) / radius
+  const fit = (Math.min(camera.viewW, camera.freeH) * FIT) / radius
   return { host: frame.id[ci], sys, zoom: Math.max(camera.minZoom, Math.min(camera.systemViewZoom(), fit)) }
 }

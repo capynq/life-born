@@ -4,19 +4,18 @@ import { type GalaxyHistory, sparkColumns } from './describe'
 import { element } from './dom'
 import type { CardDom } from './infoCardDom'
 
-/* The galaxy card's star history (LB-127): its stars over its life as a sparkline under the History title, drawn in art pixels at the HUD's unit: each column's count bright, the area under it dithered. */
+/* The galaxy card's star history (LB-127): its stars over its life as a sparkline drawn in art pixels at the HUD's unit: each column's count bright, the area under it dithered. */
 export const GALAXY_SPARK_W = 124
 export const GALAXY_SPARK_H = 24
 
-export function paintHistory(dom: Pick<CardDom, 'historyBox' | 'historyMore' | 'sparkCanvas' | 'historyRows'>, history: GalaxyHistory | undefined): void {
+export function paintHistory(dom: Pick<CardDom, 'historyBox' | 'spark' | 'historyRows'>, history: GalaxyHistory | undefined): void {
   dom.historyBox.hidden = history === undefined
-  dom.historyMore.hidden = history === undefined
-  dom.sparkCanvas.hidden = history === undefined || history.points.length < 2
+  dom.spark.hidden = history === undefined || history.points.length < 2
   if (history === undefined) {
     return
   }
-  artCanvas(dom.sparkCanvas, GALAXY_SPARK_W, GALAXY_SPARK_H)
-  const ctx = dom.sparkCanvas.getContext('2d')
+  artCanvas(dom.spark, GALAXY_SPARK_W, GALAXY_SPARK_H)
+  const ctx = dom.spark.getContext('2d')
   if (ctx !== null) {
     ctx.clearRect(0, 0, GALAXY_SPARK_W, GALAXY_SPARK_H)
     for (const column of sparkColumns(history.points, GALAXY_SPARK_W, GALAXY_SPARK_H)) {

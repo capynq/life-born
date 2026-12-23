@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
+import { STYLE_CSS } from './helpers/styleSheet'
 import { actionForKey, ACTION_LABELS, escapeStep } from '../src/ui/actions'
 import { FLOATING_IDS, FloatingPanels, type FloatingPanel } from '../src/ui/panels'
 import { galaxyRows } from '../src/ui/galaxyList'
 import { isOffScreen } from '../src/app/galaxyFinder'
 import type { Galaxy } from '../src/galaxies/tracker'
 
-const STYLE_CSS = readFileSync(new URL('../src/ui/style.css', import.meta.url), 'utf8')
 const TOASTS_TS = readFileSync(new URL('../src/ui/toasts.ts', import.meta.url), 'utf8')
 
 function galaxy(uid: number, stars: number, morph = 'DISC', established = true): Galaxy {
@@ -92,6 +92,6 @@ describe('galaxy finder keys and panels', () => {
     expect(action).not.toBeNull()
     expect(action![1]).toMatch(/pointer-events:\s*auto;/)
     expect(TOASTS_TS).toContain("classList.add('is-action')")
-    expect(STYLE_CSS).toMatch(/\.toast\.is-action::after \{[^}]*content:\s*' ›';/)
+    expect(TOASTS_TS).toContain("iconSvg('next')")
   })
 })

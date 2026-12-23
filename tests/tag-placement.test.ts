@@ -3,7 +3,7 @@ import { boxesMeet, boxMeetsDisc, TagBoard, type TagAsk, type TagDisc } from '..
 import { CivBanners, type BannerItem, type Box } from '../src/ui/civBanners'
 import { withStubDom, type StubElement } from './helpers/stubDom'
 import { SystemTags, type PlacedTags } from '../src/app/systemTags'
-import { CIV_ICONS } from '../src/ui/civIcons'
+import { CIV_ICONS } from '../src/ui/civIcons.constants'
 import { trimmedIcon } from '../src/ui/trimmedIcon'
 import { HELD_GAP_PX } from '../src/ui/tagPlacement.constants'
 

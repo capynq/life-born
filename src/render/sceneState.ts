@@ -1,9 +1,10 @@
 import type { StarLight, SystemSpec } from '../systems'
 import type { PairDisplay } from '../systems/pairDisplay'
 import type { Galaxy } from '../galaxies/tracker'
-import type { SingularityLook } from './bangFx'
 import type { CloseScene } from './closeScene'
-import type { FirstLightPose, OpeningLook } from './opening'
+import type { FirstLightPose } from './opening'
+import type { SingularityPose } from './bang/singularity'
+import type { BangScene } from './sceneOpening'
 import type { HabitabilityCache } from './planetOverlay'
 import type { FormingRings } from './planets'
 import type { Light } from './closeFrame'
@@ -18,6 +19,8 @@ export interface BodyMarker {
   y: number
   r: number
   px?: number
+  /* The other star of a pair marked as a whole. */
+  twin?: BodyMarker
 }
 
 export interface SceneState {
@@ -35,10 +38,10 @@ export interface SceneState {
   ride?: BodyMarker
   planetMarks?: HabitabilityCache
   planetHighlight?: boolean
-  singularity?: SingularityLook
+  singularity?: SingularityPose
   close?: CloseScene
   galaxies?: readonly Galaxy[]
-  opening?: OpeningLook
+  opening?: BangScene
   firstLight?: FirstLightPose
   darkAges?: boolean
   redshift?: number

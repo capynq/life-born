@@ -70,7 +70,7 @@ export const LEGEND: readonly LegendEntry[] = [
     swatch: `radial-gradient(circle, ${PALETTE_HEX[C.white]}, ${PALETTE_HEX[C.starBlue]})`,
     round: true,
     name: 'Binary star',
-    note: 'two suns, one centre: close pairs share it, wide ones have a companion on its own path',
+    note: 'two suns circling one centre, the lighter one on the wider path; click either one to go to it',
   },
   { swatch: PALETTE_HEX[C.ice], name: 'Debris stream', note: 'a star torn apart by a black hole, or gas pouring onto a white dwarf' },
   { swatch: PALETTE_HEX[C.cyan], ring: PALETTE_HEX[C.teal], round: true, name: 'Nova shell', note: 'a white dwarf flares as a nova: a thin ring spreads out' },

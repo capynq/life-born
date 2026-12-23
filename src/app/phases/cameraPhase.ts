@@ -2,6 +2,7 @@ import { lostBodyExit } from '../../render/closeup'
 import { indexOfId } from '../../ui/selection'
 import type { FrameData } from '../../worker/protocol'
 import { Camera } from '../../render/camera'
+import { LongFrame } from '../../render/longFrame'
 import type { SelectionView } from '../../ui/selection'
 import type { CameraControl } from '../cameraControl'
 import type { CloseUp } from '../closeUp'
@@ -16,6 +17,7 @@ export interface CameraPhaseDeps {
 
 export class CameraPhase {
   private lockWas = false
+  private readonly long = new LongFrame()
   private readonly d: CameraPhaseDeps
 
   constructor(deps: CameraPhaseDeps) {
@@ -30,13 +32,18 @@ export class CameraPhase {
     const { camera, cam, selection, closeUp } = this.d
     const { at, view, systemTime } = c
     let index = c.index
-    const lockNow = closeUp.inLock() || closeUp.held !== null
-    if (!closeUp.glide.active && !cam.glide.active && lostBodyExit(this.lockWas, lockNow, camera.zoom)) {
+    const lockNow = closeUp.inLock()
+    if (!closeUp.glide.active && !cam.glide.active && lostBodyExit(this.lockWas, lockNow, camera.zoom) && (selection.following || !closeUp.atSystemStop())) {
       if (!cam.exitLostBody(view, systemTime)) {
         closeUp.startClose(null, camera.systemViewZoom(), 'system')
       }
     }
     this.lockWas = lockNow
+    const over = this.long.excess(c.elapsedMs)
+    if (over > 0) {
+      closeUp.glide.delay(over, at)
+      cam.glide.delay(over, at)
+    }
     closeUp.settle(lockNow, closeUp.glide.active || cam.glide.active)
     if (closeUp.glide.active) {
       cam.rideClose(closeUp.goal)

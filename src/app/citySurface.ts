@@ -37,7 +37,7 @@ export interface CitySurfaceDeps {
   running(): boolean
   /* The element the picture is laid after (the game canvas), and the view in CSS pixels. */
   mount(): Element
-  viewport(): { w: number; h: number; dpr: number }
+  viewport(): CloserView
 }
 
 interface Here {

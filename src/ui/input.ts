@@ -234,7 +234,6 @@ export function attachInput(canvas: HTMLCanvasElement, handlers: InputHandlers):
     if (gesture && gesture.id === event.pointerId) {
       if (!gesture.dragging && !wasPinching && event.type === 'pointerup') {
         const touch = event.pointerType === 'touch'
-        handlers.onClick(event.clientX / ART_SCALE, event.clientY / ART_SCALE, touch)
         const repeat =
           lastTap !== null &&
           event.timeStamp - lastTap.time <= DOUBLE_TAP_MS &&
@@ -244,6 +243,7 @@ export function attachInput(canvas: HTMLCanvasElement, handlers: InputHandlers):
           handlers.onDoubleClick(event.clientX / ART_SCALE, event.clientY / ART_SCALE, touch)
         } else {
           lastTap = { time: event.timeStamp, x: event.clientX, y: event.clientY }
+          handlers.onClick(event.clientX / ART_SCALE, event.clientY / ART_SCALE, touch)
         }
       }
       gesture = null

@@ -2,7 +2,8 @@ import { ACCRETION } from '../config'
 import { Flag, Kind } from '../sim/bodies'
 import { livingIsB, pairAt, type PairDisplay } from '../systems/pairDisplay'
 import { Z0, lodGrow } from './closeup'
-import { pairPoints, type PairDiscs, type PairPoints } from './pairs'
+import { pairReachPx, pairStanding, type PairReach } from './pairMotion'
+import type { PairDiscs } from './pairs'
 import { PAIR_FROM_PX, SMALLEST_DISC_PX } from './star.constants'
 import { companionSizeAt, drawnGiantRadius, drawnRadius, giantMostPx, giantSizeAt, onScreen, starSizeAt } from './starSize'
 import { starCorePx } from './stars'
@@ -12,7 +13,7 @@ import type { BodyView } from './view'
 
 /* The one owner of how large a star, or each sun of a pair, is drawn at a zoom: the map and the system view draw it, and the ring round it, the pointer, the name tags and the glass of a people read it from here. */
 
-export type StarView = Pick<BodyView, 'radius' | 'flags' | 'mass' | 'age' | 'life' | 'id' | 'sysId' | 'pairStage' | 'pairMassA' | 'pairMassB' | 'pairSep' | 'rogueIdx'>
+export type StarView = Pick<BodyView, 'radius' | 'flags' | 'mass' | 'age' | 'life' | 'id' | 'sysId' | 'pairStage' | 'pairMassA' | 'pairMassB' | 'pairSep' | 'rogueIdx' | 'pairs'>
 
 const idAt = (view: StarView, i: number): number => view.id?.[i] ?? i
 const scratch: PairDiscs = { a: 0, b: 0, giant: false }
@@ -51,7 +52,7 @@ export function starDiscs(view: StarView, i: number, zoom: number, seed: number,
   return out
 }
 
-const points: PairPoints = { ax: 0, ay: 0, bx: 0, by: 0 }
+const reach: PairReach = { a: 0, b: 0 }
 
 /* The radius on screen that holds a star as it is drawn, or both suns of a close pair: for its ring and for the pointer. */
 export function starReachPx(view: StarView, i: number, zoom: number, seed: number): number {
@@ -62,8 +63,9 @@ export function starReachPx(view: StarView, i: number, zoom: number, seed: numbe
     return onScreen(discs.a * grow, discs.giant)
   }
   const dead = livingIsB(pair)
-  pairPoints(pair, 0, 0, zoom, 0, discs, points)
-  return Math.max(Math.hypot(points.ax, points.ay) + onScreen(discs.a * grow, discs.giant && !dead), Math.hypot(points.bx, points.by) + onScreen(discs.b * grow, discs.giant && dead))
+  reach.a = onScreen(discs.a * grow, discs.giant && !dead)
+  reach.b = onScreen(discs.b * grow, discs.giant && dead)
+  return pairReachPx(view.pairs?.of(idAt(view, i))?.motion ?? pairStanding(pair), zoom, reach)
 }
 
 /* The radius on screen of any body as it is drawn. */

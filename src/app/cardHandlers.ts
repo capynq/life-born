@@ -7,11 +7,12 @@ import { indexOfId, type SelectionView } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { FrameData } from '../worker/protocol'
 import type { HandWiring } from './handWiring'
-import { backToStar } from './backToStar'
 import type { CameraControl } from './cameraControl'
 import type { CloseUp } from './closeUp'
 import type { EndedStar } from './endedStar'
 import type { Naming } from './naming'
+import { systemZoomAt } from './pairFraming'
+import { toSun, toWhole } from './pairMoves'
 import type { SelectionControl } from './selectionControl'
 import type { SettingsUi } from './settingsWiring'
 import type { WorldLookup } from './worldLookup'
@@ -29,7 +30,7 @@ export interface CardWorld {
   ended: () => Pick<EndedStar, 'followOffered'>
   settingsUi: Pick<SettingsUi, 'clouds' | 'setClouds'>
   dispatch: (action: Action) => void
-  civs: { presence: { pick(civ: number, frame: FrameData | null): void }; pickAsk(key: string): void; toggleWatch(civ: number): void }
+  civs: { presence: { pick(civ: number, frame: FrameData | null): void }; toggleWatch(civ: number): void }
   hand: Pick<HandWiring, 'act'>
 }
 
@@ -118,15 +119,17 @@ export function createCardHandlers(world: () => CardWorld): InfoCardHandlers {
       settingsUi.setClouds(!settingsUi.clouds)
     },
     onBack: () => {
-      const { selection, selector, cam } = world()
-      backToStar(selection, selector, cam)
+      toWhole(world())
+    },
+    onSelectSun: (sun) => {
+      const w = world()
+      if (w.selection.id !== null) {
+        toSun(w, sun, { zoom: w.camera.zoom, systemZoom: systemZoomAt(w.camera, w.lookup, w.selection.id) })
+      }
     },
     onPickCiv: (civ) => {
       const { civs, client } = world()
       civs.presence.pick(civ, client.latest ?? null)
-    },
-    onPickAsk: (key) => {
-      world().civs.pickAsk(key)
     },
     onWatchCiv: (civ) => {
       world().civs.toggleWatch(civ)

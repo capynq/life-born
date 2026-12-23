@@ -1,11 +1,14 @@
 import { ACCRETION } from '../config'
 import { Kind } from '../sim/bodies'
 import { DAY_S, rotationNow, starTempK } from '../systems/spin'
-import { companionRadius, livingIsB, type PairDisplay } from '../systems/pairDisplay'
+import { livingIsB, type PairDisplay } from '../systems/pairDisplay'
+import { drawnShapeOf, farthestOf } from '../systems/pairOrbit'
 import { spotCoverOf } from './closeStarLook'
 import { lodGrow } from './closeup'
 import type { Framebuffer } from './framebuffer'
-import { drawPairDot, drawPairSuns } from './pairs'
+import { drawPairStars } from './pairDraw'
+import { newPairNow, pairOpenAt, pairStarsOf, placePair } from './pairNow'
+import { drawPairDot } from './pairs'
 import { SYSTEM_PAIR_MIN_ALPHA } from './sceneMath'
 import { drawRogue, lostKindOf } from './smallBodies'
 import { BOOK_MAX, DRESSED_FROM_PX, HALO_TABLE_PX, RAYS_ZOOM, SPOTS_FROM, SPOTS_READ_S } from './star.constants'
@@ -71,7 +74,10 @@ const dress: StarDress = { spotted: 0, gathered: 1, rays: 1 }
 export function drawMapStar(fb: Framebuffer, view: BodyView, i: number, s: MapStar): void {
   const { pair, id, sx, sy, dim, realTime, systemAlpha } = s
   const grow = lodGrow(s.zoom)
-  const reach = HALO_TABLE_PX * grow + (pair === null ? 0 : (pair.regime === 'close' ? pair.sep : companionRadius(pair)) * s.zoom)
+  const held = pair === null ? undefined : view.pairs?.of(id)
+  /* A pair the book leaves out is one dot, or out of sight. */
+  const path = held !== undefined ? held.motion.shape : pair !== null && view.pairs === undefined ? drawnShapeOf(pair) : null
+  const reach = HALO_TABLE_PX * grow + (path === null ? 0 : farthestOf(path) * s.zoom)
   if (sx < -reach || sy < -reach || sx > fb.width + reach || sy > fb.height + reach) {
     return
   }
@@ -86,10 +92,13 @@ export function drawMapStar(fb: Framebuffer, view: BodyView, i: number, s: MapSt
   dress.rays = Math.min(1, Math.max(0, Math.log(s.zoom / RAYS_ZOOM[0]) / RAYS_SPAN))
   dress.spotted = discs.a >= DRESSED_FROM_PX && dress.gathered >= 1 && !(discs.giant || (pair !== null && livingIsB(pair))) ? spotsOf(view, i, id, mass) : 0
   if (pair !== null) {
-    if (systemAlpha >= SYSTEM_PAIR_MIN_ALPHA) {
-      drawPairSuns(fb, sx, sy, s.zoom, pair, discs, dress, realTime, id, s.systemTime, dim, grow)
+    if (discs.b > 0) {
+      const now = held ?? newPairNow(id, pair, s.systemTime, pairOpenAt(s.zoom) > 0)
+      placePair(now, view, i, s.zoom, s.seed)
+      const { motion, places } = now
+      drawPairStars(fb, { id, pair: now.pair, motion, places, discs: now.discs, cx: sx - places.cx * s.zoom, cy: sy - places.cy * s.zoom, ppw: s.zoom, stars: pairStarsOf(view, i, now.pair), realTime, dim, dress })
     } else {
-      drawPairDot(fb, sx, sy, s.zoom, pair, discs, dress, realTime, id, s.systemTime, systemAlpha / SYSTEM_PAIR_MIN_ALPHA, dim, dim * s.haloDim, s.lift)
+      drawPairDot(fb, sx, sy, pair, discs, realTime, id, dim, dim * s.haloDim, s.lift)
     }
     return
   }

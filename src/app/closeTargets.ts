@@ -42,7 +42,7 @@ export class CloseTargets {
       return item === undefined ? null : { basePx: cometBasePx(item.sizeKm), ringOuter: 0 }
     }
     if (b.planetIndex === null) {
-      return frame && at >= 0 ? this.d.self.targetAt(frame, at) : null
+      return frame && at >= 0 ? this.d.self.targetAt(frame, at, b.sun) : null
     }
     const planet = this.worldOf(b)?.planet
     if (!frame || at < 0 || planet === undefined) {
@@ -84,6 +84,13 @@ export class CloseTargets {
 
   maxOf(b: CloseBody): number {
     return lockedMaxZoom(this.targetOf(b), this.d.artW(), this.d.artH())
+  }
+
+  /* The cap the camera holds. A card lowers it with the free height, but a zoom reached without the card stands: a cover alone never moves the zoom. */
+  capOf(b: CloseBody): number {
+    const cap = this.maxOf(b)
+    const covered = this.d.camera.covered
+    return covered > 0 ? Math.max(cap, Math.min(this.d.camera.zoom, lockedMaxZoom(this.targetOf(b), this.d.artW(), this.d.artH() + covered))) : cap
   }
 
   /* Where Enter frames the body: its fill size, short of the wheel's deeper cap. */

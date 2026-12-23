@@ -23,7 +23,6 @@ export const SYSTEM_SHOWN_ALPHA = 0.5
 export const FOLLOW_BLEND_MS = 300
 export const FOLLOW_TRANSFER_MS = 600
 const MIN_CARRY_WEIGHT = 1e-3
-const WHEEL_HOLD_MS = 300
 export const FRAMING_TOLERANCE = 0.95
 export const STRIP_ZOOM_STEP = 1.35
 export const FRAME_FRACTION = 0.38
@@ -54,6 +53,13 @@ export function systemViewAlpha(pxPerWorld: number): number {
   return c * c * (3 - 2 * c)
 }
 
+/* The zoom at which `reach` world units fill their share of a view `span` art pixels across, or closer where the paths of a system's worlds would else run together. What reaches past the worlds has to fit. */
+export function frameZoomFor(spec: SystemSpec, reach: number, span: number): number {
+  const zoom = (FRAME_FRACTION * span) / Math.max(reach, Number.MIN_VALUE)
+  const gap = reach > systemReachWorld(spec) ? 0 : minOrbitGapWorld(spec)
+  return gap > 0 ? Math.max(zoom, SYSTEM_GAP_MIN_PX / gap) : zoom
+}
+
 export class Camera {
   x = 0
   y = 0
@@ -63,6 +69,31 @@ export class Camera {
   minZoom = worldFitZoom(REFERENCE_VIEW_MIN_PX)
   maxZoom = MAX_PX_PER_WORLD_CSS / ART_SCALE
   period = 0
+  private liftRows = 0
+  private coverRows = 0
+
+  /* The rows a card takes off the bottom of the view: `eased` moves the centre, `settled` sizes the fits, so a fit taken while the centre still moves is already right. ViewRoom is the one caller. The pose stays the world point at the centre of the free part. */
+  holdRoom(eased: number, settled: number): void {
+    this.liftRows = eased / 2
+    this.coverRows = settled
+  }
+
+  /* How many rows the centre sits above the middle of the canvas. */
+  get lift(): number {
+    return this.liftRows
+  }
+
+  get covered(): number {
+    return this.coverRows
+  }
+
+  get centreY(): number {
+    return this.viewH / 2 - this.liftRows
+  }
+
+  get freeH(): number {
+    return this.viewH - this.coverRows
+  }
 
   setView(w: number, h: number): void {
     this.viewW = w
@@ -110,7 +141,7 @@ export class Camera {
   }
 
   worldToScreenY(wy: number): number {
-    return (wy - this.y) * this.zoom + this.viewH / 2
+    return (wy - this.y) * this.zoom + this.centreY
   }
 
   screenToWorldX(sx: number): number {
@@ -118,7 +149,7 @@ export class Camera {
   }
 
   screenToWorldY(sy: number): number {
-    return (sy - this.viewH / 2) / this.zoom + this.y
+    return (sy - this.centreY) / this.zoom + this.y
   }
 
   /* A cap below the current zoom (it drops when the selection changes deep in) never snaps the view out: a wheel out goes on from where the camera is, a wheel in holds. */
@@ -126,7 +157,7 @@ export class Camera {
     const wx = this.screenToWorldX(sx)
     const wy = this.screenToWorldY(sy)
     const zoom = Math.min(Math.max(this.maxZoom, Math.min(this.zoom, this.zoom * factor)), Math.max(this.minZoom, this.zoom * factor))
-    this.place(wx - (sx - this.viewW / 2) / zoom, wy - (sy - this.viewH / 2) / zoom, zoom)
+    this.place(wx - (sx - this.viewW / 2) / zoom, wy - (sy - this.centreY) / zoom, zoom)
   }
 
   panBy(dsx: number, dsy: number): void {
@@ -142,20 +173,14 @@ export class Camera {
   }
 
   systemViewZoom(): number {
-    return Math.min(this.maxZoom, Math.max(this.minZoom, Math.min(this.viewW, this.viewH) / 2 / SYSTEM_WORLD_SPAN))
+    return Math.min(this.maxZoom, Math.max(this.minZoom, Math.min(this.viewW, this.freeH) / 2 / SYSTEM_WORLD_SPAN))
   }
 
   systemFrameZoom(spec: SystemSpec): number {
     if (spec.planets.length === 0 && spec.belts.length === 0) {
       return this.systemViewZoom()
     }
-    const reach = Math.max(systemReachWorld(spec), Number.MIN_VALUE)
-    let zoom = (FRAME_FRACTION * Math.min(this.viewW, this.viewH)) / reach
-    const gap = minOrbitGapWorld(spec)
-    if (gap > 0) {
-      zoom = Math.max(zoom, SYSTEM_GAP_MIN_PX / gap)
-    }
-    return Math.min(this.maxZoom, Math.max(this.minZoom, zoom))
+    return Math.min(this.maxZoom, Math.max(this.minZoom, frameZoomFor(spec, systemReachWorld(spec), Math.min(this.viewW, this.freeH))))
   }
 
   /* Systems are drawn at all: the view is deeper than a galaxy or map view, so there is a way out for Esc to take. */
@@ -188,6 +213,11 @@ export class AttachCarry {
     camera.place(camera.x + (period > 0 ? wrapDelta(dx, period) : dx), camera.y + (period > 0 ? wrapDelta(dy, period) : dy))
   }
 
+  /* The same thing under another key. */
+  rename(was: string, key: string): void {
+    this.key = this.key === was ? key : this.key
+  }
+
   mark(key: string, at: Point2 | null): void {
     this.key = at === null ? '' : key
     if (at !== null) {
@@ -214,6 +244,10 @@ export class FollowMemory {
     this.last = null
   }
 
+  rename(was: string, key: string): void {
+    this.last = this.last === was ? key : this.last
+  }
+
   fresh(key: string): boolean {
     return key !== this.last
   }
@@ -232,8 +266,6 @@ export class FollowCentre {
   private targetX = 0
   private targetY = 0
   private weight = 0
-  private heldUntil = Number.NEGATIVE_INFINITY
-  private lastMs = 0
 
   get following(): string {
     return this.key
@@ -246,12 +278,7 @@ export class FollowCentre {
       this.offX = camera.x - tx
       this.offY = camera.y - ty
       this.startMs = nowMs
-      this.lastMs = nowMs
     }
-    if (nowMs < this.heldUntil) {
-      this.startMs += nowMs - this.lastMs
-    }
-    this.lastMs = nowMs
     const w = 1 - smoothstep((nowMs - this.startMs) / this.spanMs)
     this.targetX = tx
     this.targetY = ty
@@ -259,9 +286,8 @@ export class FollowCentre {
     camera.place(w > 0 ? tx + this.offX * w : tx, w > 0 ? ty + this.offY * w : ty)
   }
 
-  /* A wheel step that moved the camera: the blend is held for a moment so the zoomed point stays put while the wheel turns, and the offset is re-taken from the camera as it now is, so the next frame goes on from it instead of putting the old offset back. A blend that is done holds the target and has no offset to keep. */
-  keepOffset(camera: Camera, nowMs: number): void {
-    this.heldUntil = nowMs + WHEEL_HOLD_MS
+  /* A wheel step that moved the camera: the offset is re-taken from the camera as it now is, so the next frame goes on from it instead of putting the old offset back. A blend that is done holds the target and has no offset to keep. */
+  keepOffset(camera: Camera): void {
     if (this.key === '' || this.weight < MIN_CARRY_WEIGHT) {
       return
     }
@@ -271,6 +297,10 @@ export class FollowCentre {
 
   release(): void {
     this.key = ''
+  }
+
+  rename(was: string, key: string): void {
+    this.key = this.key === was ? key : this.key
   }
 
   adopt(key: string): void {

@@ -16,7 +16,7 @@ import type { PlanetClass, PlanetSpec } from '../systems/types'
 import type { PlanetLook } from '../surface/look'
 import { LookBackPanel } from '../ui/lookBackPanel'
 import type { TipLayer } from '../ui/tooltip'
-import type { StripAxis, StripView } from '../ui/watchStrip'
+import type { StripAxis, StripView } from '../ui/lifeLine.types'
 import type { LaneIcon } from '../ui/watchWorldLane'
 import { worldEventUrl } from '../ui/worldIcons'
 import { chainBefore, type ChainLink } from './worldChain'
@@ -28,12 +28,12 @@ import { lookViewOf } from './worldLookView'
 import { bandText, sinceText } from './worldTimeText'
 import type { WorldDetail, WorldSnapshots } from '../worker/worldTables'
 import type { WarLook } from '../render/worldWar'
-import { LIVE_WAR_KEY } from './worldStrip.constants'
+import { LANE_ROOM, LIVE_WAR_KEY } from './worldStrip.constants'
 import type { WorldPlace, WorldRow, WorldWatch } from './worldWatch'
 
 export { bandText, sinceText }
 
-/* The watch strip's home world (LB-124 W4b): while the civ watched lives on the world the page watches, its log becomes the strip's world lane, and its snapshots let a stage block or a lane picture look back at the world as it stood (a small window with a past globe). The snapshots are asked for when watching starts, when the world's era or stage moves, every few seconds while watching, and on each look; the answer comes on a later frame, so a look opens once it is there. Nothing here touches the sim's state or the camera. */
+/* The life line's home world (LB-124 W4b): while the civ watched lives on the world the page watches, its log becomes the strip's world lane, and its snapshots let a stage block or a lane picture look back at the world as it stood (a small window with a past globe). The snapshots are asked for when watching starts, when the world's era or stage moves, every few seconds while watching, and on each look; the answer comes on a later frame, so a look opens once it is there. Nothing here touches the sim's state or the camera. */
 export interface HomePlanet {
   spec: PlanetSpec
   cls: PlanetClass
@@ -78,7 +78,6 @@ const ASK_EVERY_MS = 5000
 /* A look waits this long for the answer to its own ask, then takes the last snapshots already here, and gives up at WAIT_MS. */
 const STALE_OK_MS = 500
 const WAIT_MS = 2000
-const ROOM_PX = 20
 const LOOK_LIGHT = { x: -0.45, y: -0.3 }
 const RETRY_MS = 2000
 
@@ -100,6 +99,12 @@ export function laneLeftOf(axis: readonly StripAxis[], stageYears: ReadonlyMap<n
     const u = Number.isFinite(span) && span > 0 ? Math.min(1, Math.max(0, (year - from[k]) / span)) : 0.5
     return axis[k].left + u * (axis[k].right - axis[k].left)
   }
+}
+
+/* A picture's middle, so that it stays whole inside the row. */
+function keptIn(left: number | null, width: number, scale: number): number | null {
+  const edge = (LANE_ROOM.edge * scale) / Math.max(1, width)
+  return left === null ? null : Math.min(1 - edge, Math.max(edge, left))
 }
 
 function stageYearsOf(log: Float64Array): Map<number, number> {
@@ -212,10 +217,10 @@ export class WorldStrip {
     const farms = view.axis.find((a) => a.stage === STAGE.settled)?.from
     this.epoch = farms !== undefined && Number.isFinite(farms) ? farms : (stageYears.get(STAGE.settled) ?? this.d.born(civ))
     const leftOf = laneLeftOf(view.axis, stageYears)
-    const placed = thinChronicle(this.items.list, leftOf, width, ROOM_PX * scale)
+    const war = liveWarOf(home.map, this.d.port.war?.marks ?? [], view.now)
+    const placed = thinChronicle(this.items.list, (year) => keptIn(leftOf(year), width, scale), width, LANE_ROOM.gap * scale, war === null ? null : keptIn(view.now + (LANE_ROOM.war * scale) / width, width, scale))
     this.placed = new Map(placed.map((p) => [p.item.key, p.item]))
     view.lane = placed.map((p): LaneIcon => ({ key: p.item.key, icon: worldEventUrl(p.item.icon), tip: `${p.item.text} · ${this.when(p.item.year)}${moreText(p.more)}`, left: p.left, rank: p.item.rank }))
-    const war = liveWarOf(home.map, this.d.port.war?.marks ?? [], view.now)
     this.warRegion = war?.region ?? -1
     if (war !== null) {
       view.lane.push(war.icon)
@@ -395,6 +400,12 @@ export class WorldStrip {
       this.panel.portrait.spin = pastSpin(past.face, at)
       this.panel.portrait.frame(0, LOOK_LIGHT, at)
     }
+  }
+
+  /* The window alone: the life line gave way to another side of the card. */
+  shut(): void {
+    this.want = null
+    this.panel.close()
   }
 
   close(): void {

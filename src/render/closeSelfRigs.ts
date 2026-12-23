@@ -8,26 +8,28 @@ const TAU = 2 * Math.PI
 
 /* What a self close-up keeps between frames: the surface renderers with their caches and the clock that must not jump when the sim changes a period (a meal, a giant swelling): the rotation phase is integrated each frame from the display period, on the stars' own clock, so a pause and reduced motion hold it. A hole and a neutron star keep theirs in remnantBook, which the map shares. */
 export class SelfRigs {
-  readonly star = new CloseStar()
-  /* The companion of a swarmed close pair. */
-  readonly twin = new CloseStar()
+  /* A star's surface, or those of A and B of a pair. */
+  readonly suns: readonly [CloseStar, CloseStar] = [new CloseStar(), new CloseStar()]
   readonly hole = new CloseHole()
-  private phaseNow = 0
+  private readonly phases = [0, 0]
   private lastTime: number | null = null
 
-  get phase(): number {
-    return this.phaseNow
+  phaseOf(sun: number): number {
+    return this.phases[sun]
   }
 
-  advance(realTime: number, omega: number, periodTrue: number): void {
+  /* `spins`: the star's own, or those of A and B. */
+  advance(realTime: number, spins: readonly { omega: number; periodS: number }[]): void {
     const now = starTime(realTime)
     const last = this.lastTime
     this.lastTime = now
     const dt = last === null ? 0 : Math.min(MAX_STEP_S, Math.max(0, now - last))
-    const display = displayPeriodS(periodTrue)
-    if (omega !== 0 && Number.isFinite(display)) {
-      this.phaseNow = (this.phaseNow + (Math.sign(omega) * dt * TAU) / display) % TAU
-    }
+    spins.forEach(({ omega, periodS }, k) => {
+      const display = displayPeriodS(periodS)
+      if (omega !== 0 && Number.isFinite(display)) {
+        this.phases[k] = (this.phases[k] + (Math.sign(omega) * dt * TAU) / display) % TAU
+      }
+    })
   }
 
   resetClock(): void {

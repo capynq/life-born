@@ -11,11 +11,12 @@ export interface CloserFrame {
 
 export const CORE_FRAME: CloserFrame = { w: VIEW_W, h: VIEW_H, ox: 0, oy: 0 }
 
-/* The view in CSS pixels and its device pixels per CSS pixel. */
+/* The view in CSS pixels and its device pixels per CSS pixel. `free` is the height above a card: the core fits and centres in it while the picture still reaches the bottom of the view. */
 export interface CloserView {
   w: number
   h: number
   dpr: number
+  free?: number
 }
 
 /* A picture for a view, and where it lies at rest: CSS pixels per city pixel, and its top left corner (0 or less, by under one city pixel). */
@@ -32,7 +33,7 @@ export function sameFrame(a: CloserFrame, b: CloserFrame): boolean {
 
 /* Device pixels per city pixel at rest. */
 function deviceScale(view: CloserView): number {
-  return Math.max(1, Math.floor(Math.min((view.w * view.dpr) / VIEW_W, (view.h * view.dpr) / VIEW_H) + 1e-6))
+  return Math.max(1, Math.floor(Math.min((view.w * view.dpr) / VIEW_W, ((view.free ?? view.h) * view.dpr) / VIEW_H) + 1e-6))
 }
 
 export function restScale(view: CloserView): number {
@@ -40,9 +41,9 @@ export function restScale(view: CloserView): number {
 }
 
 /* One side of the picture, for a side of the view in device pixels (it may end inside one): the town's centre in the middle of the view as far as the core stays whole on screen, then as many city pixels before and after the core as reach both edges. A view smaller than the core (under 256 or 160 device pixels) cuts it instead. */
-function side(view: number, core: number, centre: number, scale: number): { size: number; before: number; start: number } {
-  const spare = Math.floor(view + 1e-6) - core * scale
-  const at = Math.min(Math.max(spare, 0), Math.max(Math.min(spare, 0), Math.round(view / 2 - centre * scale)))
+function side(view: number, core: number, centre: number, scale: number, free = view): { size: number; before: number; start: number } {
+  const spare = Math.floor(free + 1e-6) - core * scale
+  const at = Math.min(Math.max(spare, 0), Math.max(Math.min(spare, 0), Math.round(free / 2 - centre * scale)))
   const before = Math.max(0, Math.ceil(at / scale))
   return { size: before + core + Math.max(0, Math.ceil((Math.ceil(view - 1e-6) - core * scale - at) / scale)), before, start: at - before * scale }
 }
@@ -51,6 +52,6 @@ function side(view: number, core: number, centre: number, scale: number): { size
 export function frameFor(view: CloserView, cx: number, cy: number): PlacedFrame {
   const scale = deviceScale(view)
   const x = side(view.w * view.dpr, VIEW_W, cx, scale)
-  const y = side(view.h * view.dpr, VIEW_H, cy, scale)
+  const y = side(view.h * view.dpr, VIEW_H, cy, scale, (view.free ?? view.h) * view.dpr)
   return { frame: { w: x.size, h: y.size, ox: x.before, oy: y.before }, scale: scale / view.dpr, left: x.start / view.dpr, top: y.start / view.dpr }
 }

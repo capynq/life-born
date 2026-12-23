@@ -36,14 +36,14 @@ export function drawGalaxyHint(fb: Framebuffer, galaxies: readonly Galaxy[], cam
     return
   }
   const cx = fb.width / 2
-  const cy = fb.height / 2
+  const cy = fb.height / 2 - camera.lift
   const dx = host.cx - camera.x
   const dy = host.cy - camera.y
   const len = Math.hypot(dx, dy)
   if (!(len > 0)) {
     return
   }
-  const edge = Math.min(fb.width, fb.height) * HINT_EDGE
+  const edge = Math.min(fb.width, fb.height - camera.covered) * HINT_EDGE
   const x = cx + (dx / len) * edge
   const y = cy + (dy / len) * edge
   const sigma = Math.min(fb.width, fb.height) * HINT_SIGMA_FRACTION

@@ -1,3 +1,4 @@
+import { starWorld } from './helpers/starWorld'
 import { describe, expect, test } from 'bun:test'
 import { CameraControl } from '../src/app/cameraControl'
 import { CameraPhase } from '../src/app/phases/cameraPhase'
@@ -32,7 +33,7 @@ function rig(bodies: Body[]) {
   const clock = { ms: 0 }
   const model = new Selection()
   const galaxyWatch = { sel: null, drop: () => undefined, selected: () => undefined, setFollowing: () => undefined }
-  const lookup = { systemIdOfBody: (id: number) => id, systemAround: () => ({ planets: [] }), focusWorld: () => false }
+  const lookup = { systemIdOfBody: (id: number) => id, systemAround: () => ({ planets: [] }), focusWorld: () => false, starWorld }
   const selector = new SelectionControl({ model, galaxyWatch: galaxyWatch as never, milestones: { markDone: () => undefined }, lookup: lookup as never, names: { endingOf: () => undefined }, client: { latest: null }, now: () => clock.ms })
   const view = { count: bodies.length, id: new Uint32Array(bodies.map((b) => b.id)), x: new Float64Array(bodies.map((b) => b.x)), y: new Float64Array(bodies.map((b) => b.y)), kind: new Uint8Array(bodies.length) }
   const drawn = { pick: view, systemTime: 0 }
@@ -49,7 +50,7 @@ function rig(bodies: Body[]) {
     galaxyWatch: galaxyWatch as never,
     galaxies: { find: () => undefined, list: [] },
     lookup: lookup as never,
-    close: { body: () => null, glideActive: () => false, cancelGlide: () => undefined, cancelMotion: () => undefined, arrived: () => undefined },
+    close: { glideActive: () => false, cancelGlide: () => undefined, cancelMotion: () => undefined, arrived: () => undefined },
     anchorOf: () => undefined,
     familyArrived: () => undefined,
     now: () => clock.ms,

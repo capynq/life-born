@@ -1,3 +1,4 @@
+import { starWorld } from './helpers/starWorld'
 import { describe, expect, test } from 'bun:test'
 import { CameraControl } from '../src/app/cameraControl'
 import { CameraPhase } from '../src/app/phases/cameraPhase'
@@ -6,6 +7,7 @@ import { TickContext } from '../src/app/tickContext'
 import type { Fate } from '../src/features/fate'
 import { Camera, ViewGlide } from '../src/render/camera'
 import { Z0, type CloseBody } from '../src/render/closeup'
+import { LONG_FRAME_MS } from '../src/render/longFrame.constants'
 import { Selection } from '../src/ui/selection'
 import { systemOfStar, systemReachWorld } from '../src/systems'
 import type { FrameData } from '../src/worker/protocol'
@@ -28,6 +30,7 @@ interface Rig {
   ctx: TickContext
   frame: FrameData
   closeGlides: string[]
+  closeDelays: number[]
   planetAt: { x: number; y: number }
   startZoom: number
   frameZoom: number
@@ -52,6 +55,8 @@ function rig(): Rig {
   const lookup = {
     systemIdOfBody: (id: number) => id,
     systemAround: () => spec,
+    starWorld,
+    pairOf: () => null,
     focusWorld: (body: CloseBody, _view: unknown, _time: number, out: { x: number; y: number }) => {
       const at = body.planetIndex === null ? STAR : planetAt
       out.x = at.x
@@ -82,15 +87,16 @@ function rig(): Rig {
     galaxyWatch: galaxyWatch as never,
     galaxies: { find: () => undefined, list: [] },
     lookup: lookup as never,
-    close: { body: () => null, glideActive: () => false, cancelGlide: () => undefined, cancelMotion: () => undefined, arrived: () => undefined },
+    close: { glideActive: () => false, cancelGlide: () => undefined, cancelMotion: () => undefined, arrived: () => undefined },
     anchorOf: () => undefined,
     familyArrived: () => undefined,
     now: () => clock.ms,
   })
   cam.size.set(VIEW_W, VIEW_H)
   const closeGlides: string[] = []
+  const closeDelays: number[] = []
   const closeUp = {
-    glide: { active: false },
+    glide: { active: false, delay: (ms: number) => closeDelays.push(ms) },
     goal: null,
     held: null,
     inLock: () => selector.bodyOfSelection() !== null && model.followsBody && camera.zoom > Z0,
@@ -108,7 +114,7 @@ function rig(): Rig {
   model.toggleFollow()
   selector.selectPlanet(STAR_ID, 0, 'b')
   model.setFollowBody(true)
-  return { camera, cam, selector, phase, ctx, frame, closeGlides, planetAt, startZoom, frameZoom, clock }
+  return { camera, cam, selector, phase, ctx, frame, closeGlides, closeDelays, planetAt, startZoom, frameZoom, clock }
 }
 
 function tick(r: Rig): void {
@@ -161,5 +167,62 @@ describe('flights inside one system', () => {
         expect(lowest).toBeGreaterThanOrEqual(frameZoom * 0.99)
       }
     }
+  })
+})
+
+describe('one long frame during a flight', () => {
+  /* The ticks a flight from the planet to the star takes, with one frame of `long` ms in its middle. */
+  function ticksToLand(long: number): number {
+    const r = rig()
+    tick(r)
+    r.selector.selectStar(STAR_ID)
+    let ticks = 0
+    for (; ticks < 2 || (r.cam.glide.active && ticks < 600); ticks++) {
+      const dt = ticks === 10 ? long : DT
+      r.ctx.elapsedMs = dt
+      r.clock.ms += dt - DT
+      tick(r)
+    }
+    return ticks
+  }
+
+  test('the camera phase gives the excess back to the flight, so it does not leap ahead', () => {
+    const smooth = ticksToLand(DT)
+    expect(smooth).toBeGreaterThan(20)
+    expect(ticksToLand(900)).toBeGreaterThanOrEqual(smooth - 3)
+  })
+
+  test("and to the close-up's glide", () => {
+    const r = rig()
+    for (const elapsed of [DT, DT, 900]) {
+      r.ctx.elapsedMs = elapsed
+      tick(r)
+    }
+    expect(r.closeDelays).toEqual([900 - LONG_FRAME_MS])
+  })
+})
+
+describe('the followed star becomes another body', () => {
+  const HEIR = 90
+
+  test('the camera holds the heir as it held the star: no new flight, no blend, no step left behind', () => {
+    const r = rig()
+    r.selector.selectStar(STAR_ID)
+    const view = (id: number, dx: number) => ({ count: 1, id: new Uint32Array([id]), x: new Float64Array([STAR.x + dx]), y: new Float64Array([STAR.y]), kind: new Uint8Array([0]) }) as never
+    r.camera.place(STAR.x, STAR.y)
+    r.cam.followStar(5000, view(STAR_ID, 0), 0, STAR_ID, 0)
+    r.cam.followStar(9000, view(STAR_ID, 0), 0, STAR_ID, 0)
+    r.cam.mark(view(STAR_ID, 0), 0, null)
+    expect(r.cam.attachedKey()).toBe(`s${STAR_ID}`)
+
+    r.cam.passFocus(STAR_ID, 0, HEIR)
+    expect(r.cam.attachedKey()).toBe(`s${HEIR}`)
+    expect(r.cam.followingKey).toBe(`s${HEIR}`)
+    r.cam.carry(view(HEIR, 5), 0, 0)
+    expect(r.camera.x).toBeCloseTo(STAR.x + 5, 9)
+    r.selector.passTo(HEIR)
+    r.cam.followStar(9016, view(HEIR, 8), 0, HEIR, 0)
+    expect(r.camera.x).toBeCloseTo(STAR.x + 8, 9)
+    expect(r.cam.job).toBeNull()
   })
 })

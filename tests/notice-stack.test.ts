@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { STYLE_CSS } from './helpers/styleSheet'
 import { Hints } from '../src/ui/hints'
 import { type StubElement, withStubDom } from './helpers/stubDom'
 
-const css = readFileSync('src/ui/style.css', 'utf8')
+const css = STYLE_CSS
 
 describe('tips and toasts stack at the bottom', () => {
   test('the tip tells the parent its height while it shows, and takes it back when it goes', () => {
@@ -32,11 +32,11 @@ describe('tips and toasts stack at the bottom', () => {
     })
   })
 
-  test('the toasts stand on the tip, and both keep left of an open card', () => {
+  test('the toasts stand on the tip, and both stand on an open card and its panel', () => {
     expect(css).toContain('calc(var(--tip-low) + var(--hint-lift, 0px) + var(--gap) + var(--hint-h, -100vh)));')
     expect(css).toMatch(/\n\.hint \{[^}]*bottom: calc\(var\(--tip-low\) \+ var\(--hint-lift, 0px\)\);/)
-    expect(css).toContain('#ui:has(> .card) .hint {\n    --hint-full:')
-    expect(css).toContain('#ui:has(> .card) .toasts {\n    --toast-w:')
+    expect(css).toContain('--tip-low: var(--low);')
+    expect(css).toContain('--low: calc(var(--dock) + var(--card-lift) + var(--more-lift));')
   })
 
   test('an open Codex lies under them, a tip takes its own width beside it, and a toast that would leave the top is not drawn', () => {

@@ -214,7 +214,7 @@ describe('dive actions', () => {
       tap(canvas, 1, 100, 100, 1000)
       tap(canvas, 2, 103, 102, 1200)
     })
-    expect(handlers.clicks).toHaveLength(2)
+    expect(handlers.clicks).toHaveLength(1)
     expect(handlers.doubles).toEqual([{ ax: 103 / ART_SCALE, ay: 102 / ART_SCALE }])
   })
 

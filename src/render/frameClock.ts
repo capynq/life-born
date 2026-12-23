@@ -1,4 +1,5 @@
 import { wrapDelta } from '../sim/period'
+import { IdIndex } from './idIndex'
 
 export const MAX_ALPHA = 2
 export const KEY_COUNT = 7
@@ -21,6 +22,8 @@ export interface FrameSource {
   x: Float64Array
   y: Float64Array
   period?: number
+  /* Above 0 while the body is a pair; absent where there are none. */
+  pairStage?: Uint8Array
 }
 
 export interface ClockSample {
@@ -39,30 +42,24 @@ interface Keyframe {
   id: Uint32Array
   x: Float64Array
   y: Float64Array
+  stage: Uint8Array
   period: number
+  index: IdIndex
 }
 
 function emptyKey(): Keyframe {
-  return { time: 0, epochTime: 0, count: 0, id: new Uint32Array(0), x: new Float64Array(0), y: new Float64Array(0), period: 0 }
+  return { time: 0, epochTime: 0, count: 0, id: new Uint32Array(0), x: new Float64Array(0), y: new Float64Array(0), stage: new Uint8Array(0), period: 0, index: new IdIndex() }
 }
 
-function grow<T extends Float64Array | Uint32Array>(array: T, n: number): T {
+function grow<T extends Float64Array | Uint32Array | Uint8Array>(array: T, n: number): T {
   if (array.length >= n) {
     return array
   }
   return new (array.constructor as new (length: number) => T)(Math.max(n, array.length * 2))
 }
 
-function sameBodies(a: Keyframe, b: Keyframe): boolean {
-  if (a.count !== b.count) {
-    return false
-  }
-  for (let i = 0; i < a.count; i++) {
-    if (a.id[i] !== b.id[i]) {
-      return false
-    }
-  }
-  return true
+function rowOf(key: Keyframe, id: number, near: number): number {
+  return key.index.rowOf(key.id, key.count, id, near)
 }
 
 export class FrameClock {
@@ -98,9 +95,16 @@ export class FrameClock {
     key.id = grow(key.id, frame.count)
     key.x = grow(key.x, frame.count)
     key.y = grow(key.y, frame.count)
+    key.stage = grow(key.stage, frame.count)
     key.id.set(frame.id.subarray(0, frame.count))
     key.x.set(frame.x.subarray(0, frame.count))
     key.y.set(frame.y.subarray(0, frame.count))
+    if (frame.pairStage === undefined) {
+      key.stage.fill(0)
+    } else {
+      key.stage.set(frame.pairStage.subarray(0, frame.count))
+    }
+    key.index.forget()
     this.keys.push(key)
     this.arrivals++
   }
@@ -148,41 +152,55 @@ export class FrameClock {
         a = k
       }
     }
-    let from: Keyframe
-    let to: Keyframe
-    let raw: number
-    if (a === -1) {
-      from = this.keys[0]
-      to = this.keys[0]
-      raw = 0
-    } else if (a === n - 1) {
-      from = this.keys[Math.max(0, n - 2)]
-      to = this.keys[n - 1]
-      const span = to.time - from.time
-      raw = span > 0 ? (s - from.time) / span : 0
-    } else {
-      from = this.keys[a]
-      to = this.keys[a + 1]
-      raw = (s - from.time) / (to.time - from.time)
-    }
+    const first = a === -1 ? 0 : a === n - 1 ? Math.max(0, n - 2) : a
+    const second = a === -1 ? 0 : Math.min(n - 1, a + 1)
+    const from = this.keys[first]
+    const to = this.keys[second]
+    const span = to.time - from.time
+    const raw = a !== -1 && span > 0 ? (s - from.time) / span : 0
     const alpha = Math.min(MAX_ALPHA, Math.max(0, raw))
     const epochTime = from.epochTime + (to.epochTime - from.epochTime) * raw
     const latest = this.keys[n - 1]
     const count = latest.count
     this.outX = grow(this.outX, count)
     this.outY = grow(this.outY, count)
-    if (from === to) {
-      this.outX.set(from.x.subarray(0, count))
-      this.outY.set(from.y.subarray(0, count))
-    } else if (sameBodies(from, to) && from.count === latest.count && sameBodies(to, latest)) {
-      for (let i = 0; i < count; i++) {
-        this.outX[i] = from.period > 0 ? from.x[i] + wrapDelta(to.x[i] - from.x[i], from.period) * alpha : from.x[i] + (to.x[i] - from.x[i]) * alpha
-        this.outY[i] = from.period > 0 ? from.y[i] + wrapDelta(to.y[i] - from.y[i], from.period) * alpha : from.y[i] + (to.y[i] - from.y[i]) * alpha
-      }
-    } else {
-      this.outX.set(latest.x.subarray(0, count))
-      this.outY.set(latest.y.subarray(0, count))
-    }
+    this.blend(from, to, second, alpha)
     return { time: s, epochTime, alpha, x: this.outX, y: this.outY, count }
+  }
+
+  /* Every body of the latest frame, in its order, found in the two keys by id: the sim swaps rows as bodies die, so one death must not move the rest. */
+  private blend(from: Keyframe, to: Keyframe, toAt: number, alpha: number): void {
+    const latest = this.keys[this.keys.length - 1]
+    const { outX, outY } = this
+    const { period, x: fx, y: fy, stage } = from
+    const { x: tx, y: ty } = to
+    for (let i = 0; i < latest.count; i++) {
+      const id = latest.id[i]
+      const p = rowOf(from, id, i)
+      const q = rowOf(to, id, i)
+      const setDown = p >= 0 && stage[p] > 0 && latest.stage[i] === 0
+      if (p < 0 || q < 0 || setDown) {
+        this.hold(i, toAt, setDown)
+        continue
+      }
+      const dx = tx[q] - fx[p]
+      const dy = ty[q] - fy[p]
+      outX[i] = fx[p] + (period > 0 ? wrapDelta(dx, period) : dx) * alpha
+      outY[i] = fy[p] + (period > 0 ? wrapDelta(dy, period) : dy) * alpha
+    }
+  }
+
+  /* A body with no path between the two keys stands where the first key from `toAt` on has it: a newborn at its birth, and what a pair ended on where the sim set it down, at once, since the parting (PairEnds) is measured from there. The latest key has every row. */
+  private hold(i: number, toAt: number, setDown: boolean): void {
+    const id = this.keys[this.keys.length - 1].id[i]
+    for (let k = toAt; k < this.keys.length; k++) {
+      const key = this.keys[k]
+      const r = rowOf(key, id, i)
+      if (r >= 0 && !(setDown && key.stage[r] > 0)) {
+        this.outX[i] = key.x[r]
+        this.outY[i] = key.y[r]
+        return
+      }
+    }
   }
 }

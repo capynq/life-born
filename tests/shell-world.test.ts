@@ -7,15 +7,9 @@ import { Framebuffer } from '../src/render/framebuffer'
 import { C } from '../src/render/palette'
 import {
   NOVA_MAX_WORLD,
-  PLANETARY_SPEED_WORLD,
-  PLANETARY_START_WORLD,
-  REMNANT_MAX_WORLD,
-  REMNANT_START_WORLD,
   drawShellAt,
   filamentArcs,
   novaRadius,
-  planetaryRadius,
-  sedovRadius,
   shellLod,
   shellSeed,
   type ShellStyle,
@@ -44,31 +38,6 @@ function drawAt(rPx: number, seed: number, tone = 0.5): Framebuffer {
 }
 
 describe('shell radii in world units', () => {
-  test('a supernova remnant expands monotonically, Sedov-like, from its start radius to its maximum', () => {
-    const duration = MEMORY_S
-    expect(sedovRadius(0, duration, REMNANT_MAX_WORLD)).toBeCloseTo(REMNANT_START_WORLD, 9)
-    expect(sedovRadius(duration, duration, REMNANT_MAX_WORLD)).toBeCloseTo(REMNANT_MAX_WORLD, 9)
-    let prev = -1
-    for (let k = 0; k <= 70; k++) {
-      const r = sedovRadius((k / 70) * duration, duration, REMNANT_MAX_WORLD)
-      expect(r).toBeGreaterThan(prev)
-      prev = r
-    }
-    const quarter = (sedovRadius(duration / 4, duration, REMNANT_MAX_WORLD) - REMNANT_START_WORLD) / (REMNANT_MAX_WORLD - REMNANT_START_WORLD)
-    expect(quarter).toBeCloseTo(Math.pow(0.25, 0.4), 9)
-    const early = sedovRadius(0.1 * duration, duration, REMNANT_MAX_WORLD) - sedovRadius(0, duration, REMNANT_MAX_WORLD)
-    const late = sedovRadius(duration, duration, REMNANT_MAX_WORLD) - sedovRadius(0.9 * duration, duration, REMNANT_MAX_WORLD)
-    expect(early).toBeGreaterThan(late * 2)
-  })
-
-  test('a planetary nebula grows linearly at a constant speed, and stays much smaller than a remnant', () => {
-    expect(planetaryRadius(0)).toBeCloseTo(PLANETARY_START_WORLD, 9)
-    const step = planetaryRadius(2) - planetaryRadius(1)
-    expect(step).toBeCloseTo(PLANETARY_SPEED_WORLD, 9)
-    expect(planetaryRadius(3) - planetaryRadius(2)).toBeCloseTo(step, 9)
-    expect(planetaryRadius(MEMORY_S)).toBeLessThan(sedovRadius(MEMORY_S, MEMORY_S, REMNANT_MAX_WORLD) * 0.7)
-  })
-
   test('a nova shell grows monotonically to its world maximum', () => {
     expect(novaRadius(0, NOVA_MAX_WORLD)).toBeCloseTo(0, 9)
     expect(novaRadius(1, NOVA_MAX_WORLD)).toBeCloseTo(NOVA_MAX_WORLD, 9)

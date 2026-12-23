@@ -18,12 +18,10 @@ import {
   SHELL_HOLD_S,
   SHELL_IN,
   SHELL_LIFT,
-  SHELL_SIZE,
   TURN_SALT,
   VARIANT_SALT,
   VEIL,
 } from './death.constants'
-import { planetaryRadius, REMNANT_MAX_WORLD, sedovRadius } from './shells'
 
 /* What a death leaves shapes its cloud: a filled shell round a neutron star, a hollow lopsided one round a black hole, a round fluffy one with nothing inside where a white dwarf blew up, and four nebulae round a small star's white dwarf. */
 export type DeathShape = 'neutron' | 'hole' | 'ia' | 'ring' | 'lobes' | 'hourglass' | 'eye'
@@ -61,15 +59,6 @@ export function poseOf(seed: number): DeathPose {
   const turn = (TAU * hash32(seed, TURN_SALT)) / UINT32
   const pick = hash32(seed, VARIANT_SALT)
   return { painting: pick % PAINTINGS_PER_SHAPE, cos: Math.cos(turn), sin: Math.sin(turn), mirror: (pick & 0x10000) === 0 ? 1 : -1 }
-}
-
-/* The cloud's radius in world units: today's laws, a blast scaled by the mass of the star that died. */
-export function deathRadius(shape: DeathShape, mass: number, age: number): number {
-  if (!isBlast(shape)) {
-    return planetaryRadius(age)
-  }
-  const size = shape === 'ia' ? SHELL_SIZE.ia : SHELL_SIZE.light + SHELL_SIZE.heavySpan * clamp01((mass - SHELL_SIZE.fromMass) / SHELL_SIZE.massSpan)
-  return size * sedovRadius(age, DEATH_S, REMNANT_MAX_WORLD)
 }
 
 /* The painting's half span in art pixels, in whole steps so a growing shell or a zoom moves it pixel by pixel and never crawls in between; a small one takes finer steps, or each would be a jump in size. */

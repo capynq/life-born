@@ -50,10 +50,10 @@ export function hereUid(galaxies: readonly Galaxy[], camera: Camera, period: num
     galaxyWorldInto(g, camera, period, anchorOf, point)
     const sx = camera.worldToScreenX(point.x)
     const sy = camera.worldToScreenY(point.y)
-    if (isOffScreen(sx, sy, camera.viewW, camera.viewH)) {
+    if (isOffScreen(sx, sy, camera.viewW, camera.freeH)) {
       continue
     }
-    const distance = Math.hypot(sx - camera.viewW / 2, sy - camera.viewH / 2)
+    const distance = Math.hypot(sx - camera.viewW / 2, sy - camera.centreY)
     if (distance < bestDistance) {
       bestDistance = distance
       best = g.uid

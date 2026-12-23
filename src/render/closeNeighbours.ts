@@ -42,7 +42,7 @@ export function pushNeighbours(actors: CloseActor[], rings: CloseRing[], rigs: C
     if (point.x + r < 0 || point.x - r > viewW || point.y + r < 0 || point.y - r > viewH) {
       continue
     }
-    found.push({ index: k, x: point.x, y: point.y, r, dist: Math.hypot(point.x - viewW / 2, point.y - viewH / 2), subject: false })
+    found.push({ index: k, x: point.x, y: point.y, r, dist: Math.hypot(point.x - viewW / 2, point.y - (input.freeH ?? viewH) / 2), subject: false })
   }
   let drawn = 0
   for (const n of detailRanks(found, Math.min(viewW, viewH), DETAIL_CAP - 1)) {

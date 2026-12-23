@@ -58,6 +58,8 @@ export class CivWatch {
   private readonly homes = new Map<number, { host: number; sys: number; slot: number }>()
   private readonly told = new Set<string>()
   private readonly causes = new Map<string, number>()
+  /* The answer an ask closed with, until it opens again. */
+  private readonly closed = new Map<string, number>()
   private hinted = false
 
   constructor(private readonly d: CivWatchDeps) {
@@ -144,6 +146,7 @@ export class CivWatch {
     this.list = list
     for (const ask of list) {
       this.causes.set(keyOfAsk(ask.civ, ask.tp), ask.cause)
+      this.closed.delete(keyOfAsk(ask.civ, ask.tp))
     }
     const open = new Set(list.map((ask) => keyOfAsk(ask.civ, ask.tp)))
     for (const key of [...this.answered.keys()]) {
@@ -165,6 +168,11 @@ export class CivWatch {
       return null
     }
     return sent.option
+  }
+
+  /* The option a closed ask was decided with, by the player or by the people, or null. */
+  decidedOf(ask: OpenAsk): number | null {
+    return this.closed.get(keyOfAsk(ask.civ, ask.tp)) ?? null
   }
 
   /* Sends an answer (an option index of the model, or -1 to let the civ decide at its deadline). */
@@ -189,7 +197,6 @@ export class CivWatch {
     return askOptions({ tp: ask.tp, cause: ask.cause, stage: civ?.stage ?? 0, lights: civ?.lights ?? 0, otherName: known ? civTitle(seed, ask.cause) : 'Another civilisation', otherWord: known ? civWord(seed, ask.cause) : 'another civilisation', otherLights: other?.lights ?? -1 })
   }
 
-  /* The HUD focus line while an ask is open: "Turning point · The Kelani · 42 years left". */
   /* The HUD focus line while an ask is open, short enough for the HUD box: "Choice · Nynolan · 53 yr", or "Choice · 53 yr left" when the name would not fit. */
   focusLine(year: number): string | undefined {
     const ask = this.list[0]
@@ -234,6 +241,9 @@ export class CivWatch {
       const where = this.whereOf(event.civ, frame)
       toasts.push([{ ...say('civAsk', civWord(seed, event.civ), tpWord(event.tp)), where: where ?? undefined }])
       return
+    }
+    if (event.type === 'civTurn' && event.option >= 0 && this.causes.has(keyOfAsk(event.civ, event.tp))) {
+      this.closed.set(keyOfAsk(event.civ, event.tp), event.option)
     }
     if (event.type === 'civTurn' && event.option >= 0 && this.watched(event.civ)) {
       this.tellTurn(event.civ, event.tp, event.option, event.year, frame)

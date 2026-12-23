@@ -71,6 +71,7 @@ export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
     const { star, galaxy } = selector.snapshot()
     return star === null ? galaxy : (galaxyWatch.ofStar(star)?.uid ?? null)
   }
+  const shotView = () => ({ viewW: camera.viewW, viewH: camera.freeH, minZoom: camera.minZoom })
   const finder = new GalaxyFinder(ui, { camera, galaxies, anchorOf, selector, cam, selectedUid, recordStars: (uid) => galaxyWatch.recordOf(uid)?.stars, forms: p.forms })
   const tour = new IdleTour({
     ui,
@@ -98,10 +99,10 @@ export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
     },
     worldAlive: (starId, planetIndex) => tourWorlds.alive(starId, planetIndex),
     flyGalaxy: (uid) => {
-      const shot = galaxyShot(client.latest, galaxies.list, uid, anchorOf, camera)
+      const shot = galaxyShot(client.latest, galaxies.list, uid, anchorOf, shotView())
       cam.rideTo({ kind: 'galaxy', uid }, shot?.zoom, true, shot === undefined ? TOUR_FALLBACK_ZOOM : undefined)
     },
-    thin: (uid) => galaxyShot(client.latest, galaxies.list, uid, anchorOf, camera)?.thin === true,
+    thin: (uid) => galaxyShot(client.latest, galaxies.list, uid, anchorOf, shotView())?.thin === true,
     tourStar: (seen, turn) => {
       const frame = client.latest
       return frame === null || frame.epoch !== 'cosmos' ? null : pickStarStop(frame, galaxies.list.filter((g) => g.established !== false), seen, turn)
