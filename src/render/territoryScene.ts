@@ -62,6 +62,8 @@ export interface CivScene extends CivMarks {
   craftYears: number
   craftPace: number
   craftAlpha: number
+  /* Each people's hue, for the ships of its trips. */
+  civHue: (civ: number) => number
   /* The watched system's real trips (LB-133 sysTrips, src/app/tripScene.ts): drawn one for one on its lanes slow enough to watch. */
   trips: readonly TripCraft[]
   tripSys: number
@@ -78,5 +80,5 @@ const NO_LEGS: readonly CraftLeg[] = []
 const NO_TRIPS: readonly TripCraft[] = []
 
 export function emptyScene(): CivScene {
-  return { swarms: NO_SWARMS, swarmHue: NO_HUES, homeRings: NO_RINGS, swarmSpin: 0, craft: NO_CRAFT, craftLegs: NO_LEGS, craftYears: 0, craftPace: 0, craftAlpha: 0, trips: NO_TRIPS, tripSys: -1, tripLive: false, tripYear: 0, tripPace: 0, held: emptyHeld(), lanes: [], shares: [], glass: { reach: 0, chosen: -1, hovered: -1, flow: 0, crowns: 1, crowned: [], dim: 1, eased: false, rest: false }, view: false, at: 0, pose: { x: 0, y: 0, zoom: 1 }, stale: 0, rings: [], diamonds: [], dots: [], crowns: [], ships: [] }
+  return { swarms: NO_SWARMS, swarmHue: NO_HUES, homeRings: NO_RINGS, swarmSpin: 0, craft: NO_CRAFT, craftLegs: NO_LEGS, craftYears: 0, craftPace: 0, craftAlpha: 0, civHue: () => 0, trips: NO_TRIPS, tripSys: -1, tripLive: false, tripYear: 0, tripPace: 0, held: emptyHeld(), lanes: [], shares: [], glass: { reach: 0, chosen: -1, hovered: -1, flow: 0, crowns: 1, crowned: [], dim: 1, eased: false, rest: false }, view: false, at: 0, pose: { x: 0, y: 0, zoom: 1 }, stale: 0, rings: [], diamonds: [], dots: [], crowns: [], ships: [] }
 }

@@ -9,18 +9,16 @@ import { attachPair, binariesFeature, pairFrameOf, pairRecordOf } from '../src/f
 import { collisionsFeature } from '../src/features/collisions'
 import { dustCapFeature } from '../src/features/dustCap'
 import { lifeDigestOf, lifeFeature, lifeFrame, lifeRowsOf } from '../src/features/life'
-import { backfillHost } from '../src/features/life/backfill'
 import { hostFacts, isCandidate, modeAtAge, modeNow, stateNow } from '../src/features/life/facts'
 import { touchLife } from '../src/features/life/stamp'
 import { METALS } from '../src/features/metals'
 import { captureHost, noteAbsorption, noteImpact, noteStarDeath, planetSystemsFeature, recordOf, SYSTEM_COMPONENT, type SystemRecord } from '../src/features/planetSystems'
 import { noteTraits } from '../src/features/planetSystems/events'
 import { stellarEvolutionFeature } from '../src/features/stellarEvolution'
-import { isOlderUniverse } from '../src/save/migrate'
 import type { SaveRecord } from '../src/save/format'
 import { Flag, Kind } from '../src/sim/bodies'
 import { bodyStateHash } from '../src/sim/stateHash'
-import { buildRow, effectivePlanet, hazardRow, impactsInBin, scratchImpacts } from '../src/systems/bombardment'
+import { buildRow, effectivePlanet } from '../src/systems/bombardment'
 import { ageHost, habitabilityOf, hostTimeOf, modeOfState } from '../src/systems/habitability'
 import { LIFE_CAUSE, ladderOf, openLife, type LifeSlot } from '../src/systems/life'
 import { systemOfStar } from '../src/systems/seed'
@@ -28,7 +26,7 @@ import type { PlanetSpec } from '../src/systems/types'
 import { openSimHost, SimHost } from '../src/worker/simHost'
 import { noWindHooks } from './mass-ledger'
 
-const FIXTURE = new URL('./fixtures/save-0d09c47.v8.gz', import.meta.url).pathname
+const FIXTURE = new URL('./fixtures/save-seed2.600.v8.gz', import.meta.url).pathname
 const STAR_MASS = 12
 const HIT_BIN = 4990
 const TIER4_BIT = 8
@@ -53,7 +51,7 @@ const entryAt = (region: Region, id: number, slot: number): LifeSlot | undefined
 
 function openFixture(): Region {
   const saved = deserialize(gunzipSync(readFileSync(FIXTURE))) as SaveRecord
-  const opened = openSimHost({ seed: saved.seed, threads: 0, resume: { snapshot: saved.snapshot, host: saved.host, tolerant: isOlderUniverse(saved) } })
+  const opened = openSimHost({ seed: saved.seed, threads: 0, resume: { snapshot: saved.snapshot, host: saved.host } })
   if (!opened.ok) {
     throw new Error('fixture refused')
   }
@@ -178,7 +176,7 @@ describe('life hooks (LB-112 and the life review)', () => {
     expect(entryAt(region, id, planet.index)).toMatchObject({ mode: 0, cause: LIFE_CAUSE.star })
   })
 
-  test('a hit whose bin closed before the spell began does not touch the spell (as in the back-fill)', () => {
+  test('a hit whose bin closed before the spell began does not touch the spell', () => {
     let seed = 1
     let x = -1
     for (; x < 0; seed++) {
@@ -197,45 +195,6 @@ describe('life hooks (LB-112 and the life review)', () => {
     expect(entryAt(region, id, x)?.tries).toBe(0)
     noteImpact(region, { hostId: id, record: recordOf(region, id) as SystemRecord, planet, tier: 3, shower: false, bin: 5000, traits: 0, live: true })
     expect(entryAt(region, id, x)?.tries).toBe(1)
-  })
-
-  test('the back-fill applies every hit a bin brings to a slot, as the live hook does, not one per bin', () => {
-    for (let seed = 1; seed < 400; seed++) {
-      const planet = systemOfStar(seed, 1).planets.find((c) => c.composition === 'rocky' && c.massEarth >= 0.5 && modeOfState(habitabilityOf(c, STAR_MASS)) === 1)
-      if (planet === undefined) {
-        continue
-      }
-      const row = hazardRow(seed, 1)
-      const hits = scratchImpacts()
-      let double = -1
-      for (let bin = 0; bin < 300 && double < 0; bin++) {
-        const n = impactsInBin(row, bin, 0, false, hits)
-        if (hits.slice(0, n).filter((hit) => hit.slot === planet.index).length >= 2) {
-          double = bin
-        }
-      }
-      if (double < 0) {
-        continue
-      }
-      const region = regionWith(seed)
-      const id = bornStar(region)
-      const now = double + 3
-      region.time = now
-      region.bodies.age[region.bodies.indexOf(id)] = now
-      const record = setRecord(region, id, { life: undefined, lifeAt: undefined, bornAt: 0, bin: now })
-      backfillHost(region, region.bodies.indexOf(id), record, now)
-      const entry = entryAt(region, id, planet.index) as LifeSlot
-      let expected = 0
-      for (let bin = 0; bin < now; bin++) {
-        const n = impactsInBin(row, bin, 0, false, hits)
-        expected += hits.slice(0, n).filter((hit) => hit.slot === planet.index && bin + 1 > entry.since).length
-      }
-      expect(entry.since).toBeLessThan(double + 1)
-      expect(expected).toBeGreaterThanOrEqual(2)
-      expect(entry.tries).toBe(expected)
-      return
-    }
-    throw new Error('no slot with two hits in one bin')
   })
 
   test('the frame table follows a host that hands its life to a white dwarf or leaves the universe, with no stale rows', () => {
@@ -325,7 +284,7 @@ describe('the pure light curve on a white dwarf with a living giant companion', 
 })
 
 describe('life entries hold their invariants', () => {
-  test('the 0d09c47 fixture back-fills and runs on with every entry in order', () => {
+  test('a resumed universe runs on with every entry in order', () => {
     const region = openFixture()
     for (let i = 0; i < 600; i++) {
       region.step()

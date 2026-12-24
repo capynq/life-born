@@ -1,0 +1,56 @@
+import type { PlanetSpec } from '../systems'
+import { moonBasePx, bodyRadiusPx, Z0 } from './closeup'
+import type { End } from './craftWay'
+import { moonPathsPx } from './moonLayout'
+import { MOON_DOT_PX, moonAnchorInto, planetAnchorInto, planetRadiusPx, type Point } from './planetGeometry'
+import { drawnPlanetPx } from './planetSize'
+import type { ActiveSystem, SceneState } from './sceneState'
+
+/* Where a body of a system stands as it is drawn now, whichever scene draws it: the close-up's own actor, else the map's place (LB-141). One answer, so a craft's lane goes on when the close-up takes its world over. */
+
+const at: Point = { x: 0, y: 0 }
+const orbits: number[] = []
+
+export interface MoonEnd extends End {
+  orbit: number
+}
+
+function actorOf(state: SceneState, sys: ActiveSystem, slot: number, moon: number | null, into: End): boolean {
+  const { close } = state
+  if (close === undefined || close.starId !== sys.id) {
+    return false
+  }
+  for (const a of close.actors) {
+    if (a.planetIndex === slot && a.moonIndex === moon && (a.alpha ?? 1) > 0) {
+      into.x = a.sx
+      into.y = a.sy
+      into.r = a.r
+      return true
+    }
+  }
+  return false
+}
+
+export function planetPlace(state: SceneState, sys: ActiveSystem, p: PlanetSpec, zoom: number, t: number, into: End = { x: 0, y: 0, r: 0 }): End {
+  if (actorOf(state, sys, p.index, null, into)) {
+    return into
+  }
+  planetAnchorInto(at, sys.sx, sys.sy, zoom, p, t)
+  into.x = at.x
+  into.y = at.y
+  into.r = drawnPlanetPx(sys.full, p, zoom)
+  return into
+}
+
+/* A moon's place round its planet at `home`, and how far its path stands from it. */
+export function moonPlace(state: SceneState, sys: ActiveSystem, p: PlanetSpec, home: End, moon: number, zoom: number, t: number, into: MoonEnd = { x: 0, y: 0, r: 0, orbit: 0 }): MoonEnd {
+  into.orbit = moonPathsPx(sys.full, p, zoom, orbits)[moon]
+  if (actorOf(state, sys, p.index, moon, into)) {
+    return into
+  }
+  moonAnchorInto(at, home.x, home.y, into.orbit, p.moons[moon], t)
+  into.x = at.x
+  into.y = at.y
+  into.r = zoom <= Z0 ? MOON_DOT_PX : Math.max(MOON_DOT_PX, bodyRadiusPx(moonBasePx(planetRadiusPx(p.radiusEarth), p.moons[moon].radiusEarth, p.radiusEarth), zoom))
+  return into
+}

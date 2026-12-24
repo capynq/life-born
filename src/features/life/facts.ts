@@ -15,7 +15,7 @@ import type { SystemRecord } from '../planetSystems/types'
 
 const CANDIDATE_CAP = 8192
 const MASK_BITS = 32
-/* A world with no recorded birth that has not been given an age (a white dwarf of an old save) counts as long born, so its impact clock runs at the floor rate. */
+/* A white dwarf with no recorded birth counts as long born, so its impact clock runs at the floor rate. */
 const LONG_BORN = -1e6
 const candidates = new Map<number, { seed: number; mask: number }>()
 
@@ -38,7 +38,7 @@ export function candidatesOf(seed: number, sysId: number): number {
   return mask
 }
 
-/* What the life tick and the back-fill both read of one host, built the way the page and the replay recorder build it: the pair display from the pair record, the aged light from the host's age and giant flag, the forming bits, the impact traits and the hand's climate word (LB-8, 0 until a nudge). */
+/* What the life reads take of one host, built the way the page and the replay recorder build it: the pair display from the pair record, the aged light from the host's age and giant flag, the forming bits, the impact traits and the hand's climate word (LB-8, 0 until a nudge). */
 export interface HostFacts {
   /* The clock these facts were read on (region.time); age and light are as of then. */
   at: number

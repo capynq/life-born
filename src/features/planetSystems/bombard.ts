@@ -23,7 +23,7 @@ function landed(planet: PlanetSpec, tier: ImpactTier, bin: number, shower: boole
   noteImpact(region, { hostId: pass.hostId, record, planet, tier, shower, bin, traits: cursor.traits, live: bin >= pass.toBin - LIVE_BINS })
 }
 
-/* Folds the closed bins of one host, at most `budget` of them, and returns the bins stepped. A record with no cursor starts at its birth, so a save from before the schedule replays its worlds' whole history in stages; a record that never had a birth time starts at the floor rate from now. */
+/* Folds the closed bins of one host, at most `budget` of them, and returns the bins stepped. A record with no cursor starts at its birth; one with no birth time starts at the floor rate from now. */
 function advance(region: Region, hostId: number, record: SystemRecord, toBin: number, budget: number): number {
   const known = record.bornAt !== undefined
   const row = hazardRow(region.seed, record.sysId)

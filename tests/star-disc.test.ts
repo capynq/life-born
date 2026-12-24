@@ -231,7 +231,7 @@ describe('what a painted form hides', () => {
     const hidden = new Set<number>()
     const yields = { modeOf: () => 0, hidesRemnant: () => true, hidesLost: () => true, standsBack: () => false } as unknown as MemberYield
     const swarms = { drawn: new Map(), draw: () => false, drew: () => false, of: () => 0 } as unknown as SwarmStars
-    drawBodies(new Framebuffer(W, H), view as never, camera, { epoch: 'cosmos', time: 0, realTime: 0 } as SceneState, 1, 0, 1, SEED, [], new MapHoles(), yields, swarms, hidden)
+    drawBodies(new Framebuffer(W, H), view as never, camera, { epoch: 'cosmos', time: 0, realTime: 0 } as SceneState, 1, 0, 1, SEED, () => 0, new MapHoles(), yields, swarms, hidden)
     expect([...hidden]).toEqual([1, 3, 4])
     const picked = (seen: ReadonlySet<number>): number[] => view.x.map((x) => pickBody({ ...view, hidden: seen } as never, camera, camera.worldToScreenX(x), camera.worldToScreenY(0), SEED))
     expect(picked(new Set())).toEqual([0, 1, 2, 3])

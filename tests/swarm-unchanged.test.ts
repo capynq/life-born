@@ -75,7 +75,7 @@ describe('no swarm, no ring: drawn as before', () => {
   })
 
   test('a home look with no ring keeps its paint key', () => {
-    const look = { stage: STAGE.starfaring, hue: 3, cover: 0.4, mode: 0, ice: false, colony: false }
-    expect([civKeyOf(look), civKeyOf({ ...look, stage: STAGE.inward, hue: 6 })]).toEqual([15537, 19521])
+    const look = { stage: STAGE.starfaring, hue: 3, cover: 0.4, mode: 0, ice: false }
+    expect([civKeyOf(look), civKeyOf({ ...look, stage: STAGE.inward, hue: 6 })]).toEqual([7769, 9761])
   })
 })

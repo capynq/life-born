@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test'
 import { CIV_LIGHT_COLUMNS, civDigestOf, civFrame, civStateOf } from '../src/features/civs'
-import { originOf, ORIGIN_TOLERANCE } from '../src/features/civs/backfill'
 import { NO_SLOT } from '../src/features/civs/colony'
 import { hostGone, presentPlanets } from '../src/features/civs/refresh'
 import { candidatesOf } from '../src/features/life/facts'
@@ -82,17 +81,6 @@ describe('the sim light graph', () => {
     plainTo(host, host.region.steps + 400)
     plainTo(resumed, host.region.steps)
     expect(outcome(resumed)).toBe(outcome(host))
-  }, TIMEOUT)
-
-  test('an older save is anchored at the bang: the epoch clock sits on a whole step', () => {
-    const host = openSave(FIXTURE_600)
-    const { origin, drift } = originOf(host.region)
-    expect(drift).toBeLessThan(ORIGIN_TOLERANCE)
-    expect(civStateOf(host.region).origin).toBe(origin)
-    const bang = loadRecord(FIXTURE_600).snapshot.commandLog.find((entry) => entry.command.type === 'bang')
-    if (bang !== undefined) {
-      expect(origin).toBe(bang.step)
-    }
   }, TIMEOUT)
 })
 
@@ -217,7 +205,7 @@ describe('civs in the sim, founded by the test', () => {
     expect(cluster.every((light) => w.lights.owner[light] === child.id)).toBe(true)
   }, TIMEOUT)
 
-  test('a resume across the coarsening crossing (seed 3, step 175,833 at 1,502 settled lights and 5,321 links: cadence 4 to 5) equals the uninterrupted run', () => {
+  test('a resume across the coarsening crossing (seed 3, near step 176,970 at about 1,500 settled lights and 5,400 links: cadence 4 to 5) equals the uninterrupted run', () => {
     const straight = openSave(FIXTURE_COARSE)
     const start = straight.region.steps
     const floor = `1/${CIV.load.cMin}`

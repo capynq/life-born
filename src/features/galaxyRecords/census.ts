@@ -45,7 +45,7 @@ function tallyOwners(region: Region, owners: Int32Array, count: number): Tally[]
   return tallies
 }
 
-/* A run of minStars stars that is already there when a record first appears counts from its halo's birth, so a save made before records existed settles its galaxies on the first pass. */
+/* A run of minStars stars that is already there when a record first appears counts from its halo's birth. */
 function settle(rec: GalaxyRecord, tally: Tally, time: number, runStart: number): void {
   rec.stars = tally.stars
   rec.remnants = tally.remnants
@@ -68,7 +68,7 @@ function settle(rec: GalaxyRecord, tally: Tally, time: number, runStart: number)
   }
 }
 
-/* Mergers a halo went through before its record existed (a save made before records) still point their keys at it. */
+/* Mergers a halo went through before its record existed still point their keys at it. */
 function adoptHaloLineage(successor: Record<number, number>, halo: HaloRecord): void {
   for (const merge of halo.mergedFrom) {
     if (!Object.hasOwn(successor, merge.uid)) {

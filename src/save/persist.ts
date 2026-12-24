@@ -102,7 +102,6 @@ export function readLeftAt(key: string): number | undefined {
 }
 
 export interface ResumeFailure {
-  seed: number
   options: UniverseOptions
 }
 
@@ -122,7 +121,7 @@ export function takeResumeFailure(): ResumeFailure | null {
       return null
     }
     const parsed = JSON.parse(raw) as ResumeFailure
-    return typeof parsed.seed === 'number' && typeof parsed.options === 'object' ? parsed : null
+    return typeof parsed.options === 'object' ? parsed : null
   } catch {
     return null
   }

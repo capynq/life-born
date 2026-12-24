@@ -6,7 +6,7 @@ import { BRINK_CAUSE, END, STAGE, TP } from '../src/systems/civ/config'
 import type { Civ } from '../src/systems/civ/types'
 import { MINDS_RUNG } from '../src/systems/life'
 import type { SimHost } from '../src/worker/simHost'
-import { FIXTURE_COARSE, FIXTURE_MINDS, openSave, worldOf } from './helpers/civSim'
+import { FIXTURE_COARSE, FIXTURE_MINDS, foundOnLivingSurface, openSave, worldOf } from './helpers/civSim'
 
 /* The owner default (docs/decisions.md 2026-11-25): a world destroyed before its civ leaves ends the civ, a physics ending; an inward civ that loses its world reaches its brink (powers design 2.4). A home host can leave the universe with its record: a supernova to a neutron star or black hole, the lighter star of a star-star merger, a star swallowed by a black hole. Each case below drives the planet-system hooks in the order their call sites use (stellarEvolution, accretion), then steps once and asks the civ whether it heard. */
 
@@ -29,11 +29,11 @@ function homeOf(host: SimHost, civ: Civ): Home {
   return { host, civ, index }
 }
 
-/* The minds fixture (seed 2, 2,200 game-s) back-fills two civs at RISING on its first step; civ 0 leaves its world 49 steps later, so one step after the loss it must have heard it. */
+/* A people just founded on the minds fixture: it has not left its world, so one step after the loss it must have heard it. */
 function risingHome(): Home {
   const host = openSave(FIXTURE_MINDS)
-  host.region.step()
-  const civ = worldOf(host).civs[0]
+  foundOnLivingSurface(host)
+  const civ = worldOf(host).civs.at(-1)!
   expect(civ.stage).toBe(STAGE.rising)
   return homeOf(host, civ)
 }

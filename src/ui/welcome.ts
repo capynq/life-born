@@ -6,6 +6,8 @@ export interface WelcomeView {
   canContinue: boolean
   seed: number
   exportable?: boolean
+  /* The save is another version's: nothing here may write over it, so the one way on is a new universe. */
+  otherVersion?: boolean
 }
 
 export const NEW_BANG_NOTE = 'Your current universe stays saved.'
@@ -24,10 +26,13 @@ export function welcomeTools(view: WelcomeView): WelcomeTool[] {
 
 export interface WelcomeButtons {
   primary: { label: string; choice: WelcomeChoice }
-  secondary: { label: string; choice: 'new' }
+  secondary?: { label: string; choice: 'new' }
 }
 
 export function welcomeButtons(view: WelcomeView): WelcomeButtons {
+  if (view.otherVersion === true) {
+    return { primary: { label: 'New Big Bang', choice: 'new' } }
+  }
   if (view.canContinue) {
     return { primary: { label: 'Continue', choice: 'continue' }, secondary: { label: 'New Big Bang', choice: 'new' } }
   }
@@ -54,9 +59,16 @@ export function showWelcome(parent: HTMLElement, view: WelcomeView): Promise<Wel
     const actions = element('div', 'welcome-actions')
     const primary = element('button', 'btn-text welcome-primary', buttons.primary.label)
     primary.type = 'button'
-    const secondary = element('button', 'btn-text', buttons.secondary.label)
-    secondary.type = 'button'
-    actions.append(primary, secondary)
+    actions.append(primary)
+    const other = buttons.secondary
+    if (other !== undefined) {
+      const secondary = element('button', 'btn-text', other.label)
+      secondary.type = 'button'
+      secondary.addEventListener('click', () => {
+        finish(other.choice)
+      })
+      actions.append(secondary)
+    }
     const tools = element('div', 'welcome-actions')
     for (const tool of welcomeTools(view)) {
       const button = element('button', 'btn-text', tool.label)
@@ -87,9 +99,6 @@ export function showWelcome(parent: HTMLElement, view: WelcomeView): Promise<Wel
     window.addEventListener('keydown', onKey, true)
     primary.addEventListener('click', () => {
       finish(buttons.primary.choice)
-    })
-    secondary.addEventListener('click', () => {
-      finish(buttons.secondary.choice)
     })
     primary.focus()
   })

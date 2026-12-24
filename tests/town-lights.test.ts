@@ -22,7 +22,7 @@ import type { PlanetClass } from '../src/systems/types'
 
 const R = 80
 const SIZE = 200
-const civ = (stage: number, more: Partial<CivLook> = {}): CivLook => ({ stage, hue: 5, cover: 0.45, mode: 0, ice: false, colony: false, ...more })
+const civ = (stage: number, more: Partial<CivLook> = {}): CivLook => ({ stage, hue: 5, cover: 0.45, mode: 0, ice: false, ...more })
 
 function slotOf(look: Partial<PlanetLook>, cls: PlanetClass = 'temperate'): PortraitSurface {
   const slot = new PortraitSurface()
@@ -66,7 +66,7 @@ describe('the ground under a people', () => {
   test('is the land it was, whatever the people does, and only its scorch and ruins show', () => {
     const bare = slotOf({ life: 7 })
     const plain = cellCodesFor(...landOfSlot(bare))
-    for (const look of [civ(STAGE.settled), civ(STAGE.starfaring, { cover: 0.55 }), civ(STAGE.worldwide, { colony: true })]) {
+    for (const look of [civ(STAGE.settled), civ(STAGE.starfaring, { cover: 0.55 })]) {
       expect(cellCodesFor(...landOfSlot(slotOf({ life: 7, civ: look })))).toEqual(plain)
     }
     const fallen = cellCodesFor(...landOfSlot(slotOf({ life: 7, civ: civ(STAGE.ended) })))

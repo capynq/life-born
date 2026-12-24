@@ -416,6 +416,7 @@ describe('civ card facts', () => {
     expect(civNoteOf(SEED, book, 11, 1, 0, false)).toBe(`Its star belongs to the ${civName(SEED, 1)}`)
     const ended = civPlaceOf(book, 12, 12, null)
     expect(ended).toEqual({ civ: 4, role: 'ended', share: 0 })
+    expect([civPlaceOf(book, 12, 12, 1), civPlaceOf(book, 12, 12, 2)]).toEqual([ended, null])
     const view = civTabView(deps(book), ended!)
     expect(view.ended).toBe(true)
     expect(view.lines).toEqual(['They once lived here', 'They faded', 'They lasted 500 million years and held 9 stars at most'])

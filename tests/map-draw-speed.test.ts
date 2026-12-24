@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Bloom, BLOOM_PEAK, blurPass } from '../src/render/bloom'
 import { Framebuffer } from '../src/render/framebuffer'
-import { reachRing } from '../src/render/galaxyBordersCore'
 import { gaussBlurPlane } from '../src/render/cloudBlur'
 import { CLOUD_BLUR_REACH, CLOUD_BLUR_SIGMA } from '../src/render/cloudBlur.constants'
 import { StepBack } from '../src/render/glass/stepBack'
@@ -104,16 +103,6 @@ test('a halo equals its light summed pixel by pixel', () => {
     }
     expect(got.emissive).toEqual(want.emissive)
   }
-})
-
-test('a reach halo can light only between its ring', () => {
-  const disc = Array.from({ length: 32 }, () => 20 + rnd() * 5)
-  expect(reachRing(disc, disc)).toBeNull()
-  const outer = [...disc]
-  outer[0] = 60
-  const ring = reachRing(disc, outer)!
-  expect(Math.sqrt(ring.from2)).toBeCloseTo(Math.min(disc[31], disc[0], disc[1]), 5)
-  expect(Math.sqrt(ring.to2)).toBeCloseTo(60, 5)
 })
 
 test('the art steps back four pixels at a time as it did one at a time', () => {

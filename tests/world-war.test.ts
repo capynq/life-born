@@ -220,9 +220,6 @@ describe('a war on the watched home world', () => {
     const fresh = markOf(rowed({ push: -1, fought: -1 }).map)
     expect(front).toContain(fresh.region)
     expect(fresh.fought).toBe(false)
-    const older = rowed({ push: -1 })
-    delete older.war.fought
-    expect(markOf(older.map).region).toBe(fresh.region)
     const lost = seen.live!.owner.findIndex((o) => o !== w.a && o !== w.b)
     expect(lost).toBeGreaterThanOrEqual(0)
     expect(markOf(rowed({ push: -1, fought: lost }).map).region).toBe(fresh.region)

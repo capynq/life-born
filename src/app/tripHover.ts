@@ -1,9 +1,9 @@
-import { TRIP_HOLD_PX, TRIP_HOLD_S, TRIP_HOVER_PX } from '../render/sceneTraffic.constants'
-import { tripMarkAt, tripMarks, type TripMark } from '../render/sceneTrips'
+import { tripMarkAt, tripMarks, type TripMark } from '../render/craftMarks'
+import { TRIP_HOLD_PX, TRIP_HOLD_S } from '../render/sceneTraffic.constants'
 import type { WorldLookup } from './worldLookup'
 import { tripTipOf, type TripNames } from './tripTip'
 
-/* The hover of a real trip's craft in the system view (LB-133 sysTrips): the drawn craft nearest the pointer (framebuffer pixels) within TRIP_HOVER_PX, and its row in words, with its worlds and moons named as the system's own hover names them. A craft flies out from under a still pointer within a second at a slow clock, so a caught craft keeps its words for TRIP_HOLD_S while the pointer stays put. A world, a moon, a comet or a star under the pointer wins (`yieldTo`) unless a craft is already held. Null when no craft is under the pointer. */
+/* The hover of a real trip's craft in the system view (LB-133 sysTrips): the drawn craft nearest the pointer (framebuffer pixels) within TRIP_HOVER_PX or on its hull, and its row in words, with its worlds and moons named as the system's own hover names them. A craft flies out from under a still pointer within a second at a slow clock, so a caught craft keeps its words for TRIP_HOLD_S while the pointer stays put. A world, a moon, a comet or a star under the pointer wins (`yieldTo`) unless a craft is already held. Null when no craft is under the pointer. */
 
 const held = { id: -1, x: 0, y: 0, at: 0 }
 
@@ -16,7 +16,7 @@ function heldMark(x: number, y: number, at: number): TripMark | null {
 }
 
 export function tripHoverAt(x: number, y: number, at: number, lookup: Pick<WorldLookup, 'hostSpecOf'>, yieldTo: boolean): { mark: TripMark; text: string } | null {
-  let mark = yieldTo ? null : tripMarkAt(x, y, TRIP_HOVER_PX)
+  let mark = yieldTo ? null : tripMarkAt(x, y)
   if (mark !== null && mark.trip.id !== held.id) {
     Object.assign(held, { id: mark.trip.id, x, y, at })
   } else {

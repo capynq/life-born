@@ -20,6 +20,8 @@ import { isCloudWorld } from '../surface/morphPlan'
 import { sameKey, type FrameKey } from './closeGlobeKey'
 import { marksGlobe, projectGlobeCell, WorldGlobeLayer, type WorldPaintSource } from './worldGlobe'
 import type { WorldMap } from './worldMap'
+import type { ColonyLook } from './colonies/colonyRule'
+import { ColonyView } from './colonies/colonyView'
 import type { LivingLayer } from './living/livingLayer'
 import { fieldsLayerOf } from './towns/townFields'
 import { TownLights } from './towns/townLights'
@@ -92,6 +94,8 @@ export class CloseGlobe {
   overlayVersion = 0
   /* A home world's map as the page holds it, for the sizes and moments its view is not handed over (the system view, a neighbour): the same towns at all of them. */
   home: WorldMap | null = null
+  /* What a people from elsewhere has built on it (LB-143). */
+  colony: ColonyLook | null = null
   /* What happens on the world (LB-142), drawn over it each frame; none for a globe that shows the world alone. */
   living: LivingLayer | null = null
   private readonly useLut: boolean
@@ -115,6 +119,7 @@ export class CloseGlobe {
   private readonly drift: DriftNow = { step: 0, a: 0, b: 0, shareA: 1 }
   private worldLayer: WorldGlobeLayer | null = null
   private readonly towns = new TownLights()
+  private readonly colonies = new ColonyView()
   private fields: PaintLayer | null = null
   /* The map its towns and fields were last read from, the detail those fields lie on, and the draws since they changed. */
   private known: WorldMap | null = null
@@ -161,6 +166,7 @@ export class CloseGlobe {
     const world = options.world !== undefined && known === options.world.map && marksGlobe(options.world) ? options.world : undefined
     if (!sample) {
       this.towns.update(world !== undefined && world.view !== 'natural' ? null : townSitesOf(climate, known, surface.cols, surface.rows, surface.seed), surface.seed)
+      this.colonies.update(surface, climate, this.colony, slot.locked)
     }
     const key: FrameKey = {
       surface,
@@ -185,6 +191,7 @@ export class CloseGlobe {
       dim: options.ambient === undefined ? 100 : Math.round(Math.min(1, Math.max(0, options.ambient)) * 100),
       world: world?.key ?? 0,
       towns: this.towns.stamp,
+      colony: this.colonies.stamp,
       ground: this.ground.stamp,
     }
     let rendered = false
@@ -214,6 +221,7 @@ export class CloseGlobe {
       this.living?.draw(fb, { surface, climate, look, facts: slot.facts, locked: slot.locked, s: this.sh, buf: this.buf, half, halfY: half, ix, iy, clouds: this.ground.clouds, sky: options.sky, marked: world !== undefined })
     }
     this.towns.glow.shine(fb, this.buf, ix, iy)
+    this.colonies.shine(fb, this.buf, ix, iy)
     this.stats.blits++
     world?.traffic?.draw(fb, this.sh, ox, oy, world.view)
     if (hasOrbits) {
@@ -257,6 +265,7 @@ export class CloseGlobe {
     detail.bakeAll()
     this.ground.settle(reliefLookOf(surface, detail.bestClimate), R)
     this.living?.settle()
+    this.colonies.settle(surface, climate, this.colony, slot.locked)
   }
 
   /* The ground's dither rides along as it turns and stands still while the size changes, so it never crawls over the relief. */
@@ -464,7 +473,9 @@ export class CloseGlobe {
     const layer = world === undefined ? null : (this.worldLayer ??= new WorldGlobeLayer())
     s.world = layer === null || world === undefined ? null : layer.prepare(this.buf, map, this.detail, surface, world)
     shadeRelief(table, s, look, this.ground, this.buf)
-    this.towns.draw({ s, buf: this.buf, half: key.half, halfY: key.half, clouds: s.clouds ? this.ground.clouds : null })
+    const built = { s, buf: this.buf, half: key.half, halfY: key.half, clouds: s.clouds ? this.ground.clouds : null }
+    this.towns.draw(built)
+    this.colonies.draw(built)
     if (layer !== null && world !== undefined) {
       layer.apply(s, this.buf, surface, world)
     }

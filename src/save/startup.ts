@@ -2,12 +2,12 @@ import { parseFate, parseParams } from '../ui/params'
 import { MAX_SPEED } from '../ui/speed'
 import { showWelcome, type WelcomeChoice, type WelcomeView } from '../ui/welcome'
 import { awayNote } from './away'
-import { configUniverseDefaults, isLegacyUniverse, isLoadable, LEGACY_UNIVERSE_NOTICE, optionsFromSearch, saveOffer, type BootPlan } from './boot'
+import { configUniverseDefaults, optionsFromSearch, saveOffer, type BootPlan } from './boot'
 import { openSaveStore, readIndex, type SaveStore } from './db'
-import type { SaveRecord } from './format'
-import { isOlderUniverse, upgradeRecord } from './migrate'
+import { isCurrentSave, type SaveRecord } from './format'
 import { downloadRecord, openUniverseBytes, pickUniverseFile } from './universeIO'
 import { isReadableRecord, localIndexStorage, readLeftAt, reloadWith, storiesSince, takeResumeFailure } from './persist'
+import { OTHER_VERSION_LINES, RESUME_FAILED_NOTICE, UNREADABLE_SAVE_LINE } from './save.constants'
 
 export interface StartEnv {
   store: SaveStore | null
@@ -19,8 +19,6 @@ export type StartFn = (plan: BootPlan, env: StartEnv) => void
 const RANDOM_SEED_RANGE = 4294967296
 const MAX_SEED = 4294967295
 const LABS: readonly string[] = ['bench', 'profile', 'gravity', 'stellar', 'systems', 'planets']
-const RESUME_FAILED_NOTICE = 'That saved universe could not be resumed · it began again from the same seed'
-const OLDER_RULES_NOTE = 'This universe was saved by an older version of Life-Born and continues under the current rules.'
 
 async function welcomeChoice(view: WelcomeView, record: SaveRecord | undefined, store: SaveStore | null): Promise<WelcomeChoice> {
   let current = view
@@ -98,7 +96,7 @@ export async function bootSaves(start: StartFn): Promise<void> {
   const notes = ignoredParams(search)
   const failure = takeResumeFailure()
   if (failure !== null) {
-    start({ kind: 'fresh', seed: failure.seed, options: failure.options }, { store: await openSaveStore(), notice: noticeOf(notes, RESUME_FAILED_NOTICE) })
+    start({ kind: 'fresh', seed: randomSeed(), options: failure.options }, { store: await openSaveStore(), notice: noticeOf(notes, RESUME_FAILED_NOTICE) })
     return
   }
   const params = parseParams(search, randomSeed)
@@ -109,39 +107,38 @@ export async function bootSaves(start: StartFn): Promise<void> {
     start({ kind: 'fresh', seed: params.seed, options }, { store, notice: noticeOf(notes, null) })
     return
   }
-  if (isLegacyUniverse(offer)) {
-    start({ kind: 'fresh', seed: params.seed, options }, { store, notice: noticeOf(notes, LEGACY_UNIVERSE_NOTICE) })
+  const current = isCurrentSave(offer)
+  const stored = current && store !== null ? await store.get(offer.key).catch(() => undefined) : undefined
+  const record = stored !== undefined && isReadableRecord(stored) ? stored : undefined
+  if (!current || (stored !== undefined && !isCurrentSave(stored))) {
+    const choice = await welcomeChoice({ heading: 'Welcome back', lines: [...OTHER_VERSION_LINES], canContinue: false, seed: offer.seed, otherVersion: true }, undefined, store)
+    if (choice !== 'open') {
+      start({ kind: 'fresh', seed: randomSeed(), options }, { store, notice: noticeOf(notes, null) })
+    }
     return
   }
-  const loadable = isLoadable(offer)
-  const stored = loadable && store !== null ? await store.get(offer.key).catch(() => undefined) : undefined
-  const record = stored !== undefined && isReadableRecord(stored) ? stored : undefined
-  if (loadable && record !== undefined) {
-    const tolerant = isOlderUniverse(record)
-    const upgraded = upgradeRecord(record).record
+  if (record !== undefined) {
     const away = awayNote({
       nowMs: Date.now(),
       savedAt: record.savedAt,
       leftAt: readLeftAt(offer.key),
-      summary: { ...record.summary, epochTime: record.snapshot.epochElapsed ?? record.summary.epochTime },
+      summary: { ...record.summary, epochTime: record.snapshot.epochElapsed },
       tally: record.page.away,
       stories: storiesSince(record.page.names, record.page.lastSeen.simTime),
       savedSpeed: record.page.view.speed,
     })
-    const lines = tolerant ? [...away.lines, OLDER_RULES_NOTE] : away.lines
-    const choice = await welcomeChoice({ heading: away.heading, lines, canContinue: true, seed: offer.seed, exportable: true }, record, store)
+    const choice = await welcomeChoice({ heading: away.heading, lines: away.lines, canContinue: true, seed: offer.seed, exportable: true }, record, store)
     if (choice === 'open') {
       return
     }
     if (choice === 'continue') {
-      start({ kind: 'resume', record: upgraded, tolerant }, { store, notice: noticeOf(notes, null) })
+      start({ kind: 'resume', record }, { store, notice: noticeOf(notes, null) })
       return
     }
     start({ kind: 'fresh', seed: randomSeed(), options }, { store, notice: noticeOf(notes, null) })
     return
   }
-  const lines = loadable ? ['This saved universe could not be read.'] : ['This saved universe is in a format this version of Life-Born cannot read.']
-  const choice = await welcomeChoice({ heading: 'Welcome back', lines, canContinue: false, seed: offer.seed }, undefined, store)
+  const choice = await welcomeChoice({ heading: 'Welcome back', lines: [UNREADABLE_SAVE_LINE], canContinue: false, seed: offer.seed }, undefined, store)
   if (choice === 'open') {
     return
   }

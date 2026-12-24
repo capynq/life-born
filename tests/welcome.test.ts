@@ -20,6 +20,12 @@ describe('welcome panel', () => {
     expect(welcomeKeyChoice('Enter', UNREADABLE)).toBe('again')
   })
 
+  test("a save of another version offers only a new universe", () => {
+    const view: WelcomeView = { ...UNREADABLE, otherVersion: true }
+    expect(welcomeButtons(view)).toEqual({ primary: { label: 'New Big Bang', choice: 'new' } })
+    expect(welcomeKeyChoice('Enter', view)).toBe('new')
+  })
+
   test('New Big Bang picks a new seed and keeps the old save', () => {
     expect(welcomeButtons(READY).secondary).toEqual({ label: 'New Big Bang', choice: 'new' })
     expect(welcomeButtons(UNREADABLE).secondary).toEqual({ label: 'New Big Bang', choice: 'new' })

@@ -14,7 +14,7 @@ interface Seat {
 /* People A and B round one world (host 5, planet 1); `colony` is the people whose settled light names it. */
 function bookOf(seats: readonly Seat[], colony = -1): CivBook {
   const civs = new Map(seats.map((s) => [s.id, { id: s.id, seatHost: s.seat?.[0] ?? -1, seatSlot: s.seat?.[1] ?? -1, homeHost: s.home?.[0] ?? -1, slot: s.home?.[1] ?? -1, lostHost: s.lost?.[0] ?? -1, lostSlot: s.lost?.[1] ?? -1, lostAt: s.lost === undefined ? -1 : 100 }]))
-  return { civs, epitaphs: new Map(), homeOf: new Map(), count: colony < 0 ? 0 : 1, isMark: () => false, civ: [colony], host: [5], colony: [1], sys: [5], flags: [0], share: [1] } as unknown as CivBook
+  return { civs, epitaphs: new Map(), count: colony < 0 ? 0 : 1, isMark: () => false, civ: [colony], host: [5], colony: [1], sys: [5], flags: [0], share: [1] } as unknown as CivBook
 }
 
 const lostA: Seat = { id: 1, seat: [9, 0], home: [5, 1], lost: [5, 1] }

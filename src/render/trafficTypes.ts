@@ -17,6 +17,8 @@ export interface SystemCraft {
   ring: number
   /* Builders on their way to the swarm at once, 0 when it is not growing. */
   builders: number
+  /* The people that build, and their hue. */
+  builderCiv: number
   builderHue: number
   /* The slot the builders leave from (the builder's seat here), -1 for the system's inner rocky worlds. */
   builderSeat: number
@@ -28,6 +30,7 @@ export interface SystemCraft {
 export interface CraftLeg {
   /* The host star's body id. */
   host: number
+  civ: number
   hue: number
   /* The world it leaves or reaches, -1 for the star. */
   slot: number

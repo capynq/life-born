@@ -11,7 +11,7 @@ const YOUNG_S = BANG_END_S / ROLL_RANGE.tempo[0]
 
 /* A page that bangs on its own, or a universe saved while its plasma still showed: no waiting screen comes before it. */
 function showsPlasmaAtOnce(plan: BootPlan, search: string): boolean {
-  return parseParams(search, () => 0).autobang || (plan.kind === 'resume' && (plan.record.snapshot.epochElapsed ?? plan.record.summary.epochTime) < YOUNG_S)
+  return parseParams(search, () => 0).autobang || (plan.kind === 'resume' && plan.record.snapshot.epochElapsed < YOUNG_S)
 }
 
 type Tiles = Pick<BangTileBake, 'whole' | 'step'>

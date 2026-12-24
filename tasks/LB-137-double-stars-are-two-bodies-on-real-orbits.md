@@ -2,7 +2,7 @@
 id: LB-137
 title: Double stars are two bodies on real orbits
 kind: task
-status: doing
+status: review
 priority: P0
 size: M
 area: [ui]

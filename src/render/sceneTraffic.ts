@@ -1,224 +1,257 @@
 import { ART_SCALE } from '../config'
-import { GAME_MASS_PER_SUN } from '../systems/star'
+import { hash32 } from '../sim/rng'
 import { drawnOrbitRadius, type PlanetSpec } from '../systems'
 import { pairKeepsPlanet } from '../systems/pairDisplay'
-import { hash32 } from '../sim/rng'
+import { GAME_MASS_PER_SUN } from '../systems/star'
 import type { Camera } from './camera'
-import { edgeInk, MAP_INK } from './civInk'
+import { bodyRadiusPx } from './closeup'
+import { drawCraft, drawOnWay, drawTrailPixel, sternPx, trailPx, type Craft } from './craftDraw'
+import { craftLane, forgetLanes, lanesDrawn, placeDiscs, turnedOf, wayOf } from './craftLane'
+import { clearCraftMarks, flowMark } from './craftMarks'
+import { planetPlace } from './craftPlaces'
+import { alongAt, type End } from './craftWay'
+import { smoothstep } from './flight'
 import type { Framebuffer } from './framebuffer'
-import { moonPathsPx } from './moonLayout'
-import { moonAnchorInto, moonVisible, planetAnchorInto, type Point } from './planetGeometry'
-import { drawnPlanetPx } from './planetSize'
+import { pairNowOf, placePair } from './pairNow'
 import { focusDimFor } from './sceneMath'
-import { homeSlotOf, ringHabitatInto, ringMarkHabitats, shellOrbitX, skipped } from './sceneSwarms'
-import { shellRadiusPx } from './swarmStars'
+import { homeSlotOf, shellOrbitX } from './sceneSwarms'
 import type { ActiveSystem, SceneState, SystemRoster } from './sceneState'
-import { RING_MARK_PAD_PX } from './homeRingMark.constants'
-import { BUILDER_DEPTH, BUILDER_GAP_PX, BUILDER_SPREAD, CONVOY_SHARE, CRAFT_MIN_ALPHA, HOP_BEND, LEG_MIN_PX, LEG_REACH, LEG_TAIL_PX, MIN_SPEED_PX, MOON_BEND, SHUTTLE_MIN_PX } from './sceneTraffic.constants'
-import { lanePhase, phaseDrawn } from './trafficPhase'
-import { flowDrawn, handover, handoverDrawn, laneKey, type Handover } from './trafficHandover'
-import { clearTripMarks, drawTrips, staysNear } from './sceneTrips'
-import { addWorld, arc, clearWorlds, craftAt, path, put } from './trafficPath'
-import { LANE, lanesOf, type Lane } from './trafficLanes'
+import { FLOW_BURN, GAP_PX, JITTER, LEG_BURN, LEG_MIN_PX, LEG_REACH, LEG_TRAIL_PX, MIN_SPEED_PX, MOST_LEVELS, SIZE_VARIES } from './sceneTraffic.constants'
+import { drawTrips } from './sceneTrips'
+import { familyOf, type Family } from './ships/family'
+import { shipPx, speedGain } from './ships/shipSize'
+import { forgetShips } from './ships/shipSprite'
+import { PURPOSE } from './ships/ships.constants'
+import { starDiscs, type StarView } from './starDisc'
 import type { CivScene } from './territoryScene'
+import { flowDrawn, handover, handoverDrawn } from './trafficHandover'
+import { LANE, lanesOf, type Lane } from './trafficLanes'
+import { lanePhase, phaseDrawn } from './trafficPhase'
 import type { CraftLeg, SystemCraft } from './trafficTypes'
+import { rungOffset } from './worldTraffic'
 
-/* In-system craft in the system view (builders aim at the shell exactly as shellRadiusPx sizes it) (LB-133 step 6; design 2 and 3): each lane's craft fly a curved path between the drawn places of real bodies, a hop of real length on the traffic's world years when one lasts long enough to see, else as a steady flow on the traffic's seconds; both clocks stand while paused. A craft is a pale dart with a warm tail (trafficPath.ts), solid inks that stand out from its people's coloured arcs and orbits (a dithered moving pixel blinks), clipped at every world's edge so it hides none; builders fly in file on one curve from their world to the shell. Each craft's place on its lane comes from (sysId, lane, craft), never Math.random. A launch's leg is a larger vessel on the true heading of its lane. Returns the pixels written. */
+/* The craft inside a system (LB-133 step 6, LB-141), at every zoom from the system view to the closest globe: each lane's craft fly one way between the drawn places of real bodies (craftLane.ts), on the traffic's seconds, which stand while paused. Drawn once, after the close-up and its worlds, so a craft never ends where another scene takes a world over: it passes behind a world or before it. Each craft's place on its lane comes from (system, lane, craft) and what it is from the trip it is on, never Math.random. At a slow clock the watched system's lanes are its real trips instead (sceneTrips.ts), and a launch flies its leg to the system's edge. A system beside the one looked at has its craft drawn as small as it is dim. */
 
 const UNIT = 1 / 4294967296
-const a: Point = { x: 0, y: 0 }
-const b: Point = { x: 0, y: 0 }
-const moonOrbits: number[] = []
+const stars: End[] = []
+const starEnds: readonly [End, End] = [{ x: 0, y: 0, r: 0 }, { x: 0, y: 0, r: 0 }]
+const legFrom: End = { x: 0, y: 0, r: 0 }
+/* The seed of the universe drawn last. */
+let universe = Number.NaN
+const craft: Craft = { purpose: 0, family: familyOf(0, 0, 0), len: 0, light: 0, burn: 0 }
 
-/* The planets the system view draws round this star now (the close-up's own planets and a pair's lost ones are left out). */
-function presentPlanets(state: SceneState, sys: ActiveSystem): PlanetSpec[] {
-  return sys.spec.planets.filter((p) => !skipped(state, sys, p) && (sys.pair === null || pairKeepsPlanet(sys.pair, p)))
+/* What a draw of the craft reads. */
+export interface TrafficView {
+  roster: SystemRoster
+  camera: Pick<Camera, 'zoom'>
+  view: StarView
+  /* The world's seed, which the peoples' ships are made from. */
+  seed: number
+  /* How far the craft have come in, 0 to 1. */
+  alpha: number
 }
 
-/* The screen speed of a lane's craft in framebuffer pixels a second: its kind's, or its real trip's when that is slower (a slow clock), never under MIN_SPEED_PX. */
+/* The screen speed of a lane's craft in framebuffer pixels a second on the map: its kind's, or its real trip's when that is slower (a slow clock), never under MIN_SPEED_PX. */
 function speedOf(civ: CivScene, l: Lane, len: number): number {
   const real = civ.craftPace > 0 ? (len * ART_SCALE * civ.craftPace) / l.years : Infinity
   return Math.max(MIN_SPEED_PX, Math.min(l.speedPx, real)) / ART_SCALE
 }
 
-/* The flow lane's key in the handover, the same as its rows' (sceneTrips.ts). */
-function flowKey(sysId: number, l: Lane): number {
-  if (l.kind === LANE.hop && l.to !== null) {
-    return laneKey(sysId, l.kind, Math.min(l.from.index, l.to.index), Math.max(l.from.index, l.to.index))
+/* What flies a trip of a lane: builders with a freighter of parts among them; to a moon mostly shuttles; between worlds freighters and miners, and liners once a people reaches every world. */
+function purposeOf(lane: number, hops: number, roll: number): number {
+  const r = roll % 10
+  if (lane === LANE.shuttle) {
+    return PURPOSE.shuttle
   }
-  return laneKey(sysId, l.kind, l.from.index, l.kind === LANE.moon ? l.moon : -1)
+  if (lane === LANE.builders) {
+    return r < 3 ? PURPOSE.freighter : PURPOSE.builder
+  }
+  if (lane === LANE.moon) {
+    return r < 5 ? PURPOSE.shuttle : r < 8 ? PURPOSE.freighter : PURPOSE.miner
+  }
+  return hops >= 2 && r < 3 ? PURPOSE.liner : r < 5 ? PURPOSE.miner : PURPOSE.freighter
 }
 
-function drawLanes(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft, planets: PlanetSpec[], civ: CivScene, zoom: number, t: number, over = 0): number {
-  const shellSlot = homeSlotOf(civ.homeRings.get(sys.id), craft.builderHue)
-  const shellX = shellOrbitX(sys.full, sys.light, shellSlot)
-  const lanes = lanesOf(craft, planets, sys.mass / GAME_MASS_PER_SUN, shellX)
+/* The share of its size a craft of rung `i` has on a lane `lenPx` long that carries `base` craft on the map: the first is always there, each level after it grows in as the lane gains room for it. */
+function rungShare(i: number, lenPx: number, base: number): number {
+  return i === 0 ? 1 : smoothstep(lenPx / (GAP_PX * base * 2 ** (31 - Math.clz32(i))) - 1)
+}
+
+function lightAt(sys: ActiveSystem, p: End): number {
+  return Math.atan2(sys.sy - p.y, sys.sx - p.x)
+}
+
+function drawFlow(fb: Framebuffer, state: SceneState, sys: ActiveSystem, c: SystemCraft, planets: readonly PlanetSpec[], civ: CivScene, v: TrafficView, t: number, alpha: number): number {
+  const { zoom } = v.camera
+  const shellX = shellOrbitX(sys.full, sys.light, homeSlotOf(civ.homeRings.get(sys.id), c.builderHue))
+  const live = civ.tripLive && civ.tripSys === sys.sysId
+  const people = c.civ < 0 ? null : familyOf(v.seed, c.civ, c.hue)
+  const builders = c.builderCiv < 0 ? null : familyOf(v.seed, c.builderCiv, c.builderHue)
   let n = 0
-  for (let li = 0; li < lanes.length; li++) {
-    const l = lanes[li]
-    if (over !== 0 && !staysNear(l.kind, l.from.index, over)) {
+  for (const l of lanesOf(c, planets, sys.mass / GAME_MASS_PER_SUN, shellX)) {
+    const family: Family | null = l.kind === LANE.builders ? builders : people
+    const lane = craftLane(state, sys, l, zoom, t)
+    const { len } = lane.lay
+    const salt = hash32(sys.sysId * 97 + l.kind * 8 + Math.max(0, l.moon), l.from.index * 8 + (l.to?.index ?? 0))
+    const phase = lanePhase(lane.key, civ.swarmSpin, (speedOf(civ, l, len) * speedGain(zoom)) / len, salt * UNIT * 2)
+    const h = handover(lane.key, l.years, civ.tripPace, live, civ.tripYear, phase)
+    if (family === null || lane.shown <= 0) {
       continue
     }
-    planetAnchorInto(a, sys.sx, sys.sy, zoom, l.from, t)
-    const fromPx = drawnPlanetPx(sys.full, l.from, zoom)
-    const key = l.kind * 64 + l.from.index * 8 + Math.max(0, l.moon) + (l.to?.index ?? 0) * 512
-    let phase = 0
-    let h: Handover | null = null
+    craft.family = family
+    craft.light = lightAt(sys, lane.lay.a)
+    craft.burn = FLOW_BURN
+    const turned = turnedOf(l)
+    const rungs = 1 << MOST_LEVELS
+    const span = l.both ? 2 : 1
     for (let k = 0; k < l.count; k++) {
-      let endB = 1
-      let endA = fromPx + 1
-      if (l.kind === LANE.hop && l.to !== null) {
-        planetAnchorInto(b, sys.sx, sys.sy, zoom, l.to, t)
-        arc(a.x, a.y, b.x, b.y, sys.sx, sys.sy, HOP_BEND, false)
-        endB = drawnPlanetPx(sys.full, l.to, zoom) + 1
-      } else if (l.kind === LANE.moon) {
-        const orbit = moonPathsPx(sys.full, l.from, zoom, moonOrbits)[l.moon]
-        if (orbit === undefined || !moonVisible(orbit, fromPx)) {
+      for (let i = 0; i < rungs; i++) {
+        const share = rungShare(i, len, l.count)
+        if (share <= 0) {
           break
         }
-        moonAnchorInto(b, a.x, a.y, orbit, l.from.moons[l.moon], t)
-        arc(a.x, a.y, b.x, b.y, sys.sx, sys.sy, MOON_BEND, true)
-      } else if (l.kind === LANE.shuttle) {
-        const rr = fromPx + RING_MARK_PAD_PX
-        const habitats = ringMarkHabitats(craft.ring, rr)
-        if (rr < SHUTTLE_MIN_PX || habitats === 0) {
-          break
+        const id = k * rungs + i
+        const own = hash32(salt, id)
+        const gap = i === 0 ? 1 : 1 / 2 ** (32 - Math.clz32(i))
+        const lag = (span * (k + rungOffset(i, rungs) + JITTER * gap * own * UNIT)) / l.count
+        const trip = phase - lag
+        if (!flowDrawn(h, trip, lag)) {
+          continue
         }
-        ringHabitatInto(b, a.x, a.y, rr, craft.ring, (k * 5) % habitats, habitats)
-        arc(a.x, a.y, b.x + 0.5, b.y + 0.5, sys.sx, sys.sy, MOON_BEND, true)
-        endA = 0
-        endB = 0
-      } else {
-        const r = shellRadiusPx(sys, zoom) * BUILDER_DEPTH
-        const ang = Math.atan2(a.y - sys.sy, a.x - sys.sx) + BUILDER_SPREAD * (2 * hash32(sys.sysId * 7 + li, 0) * UNIT - 1)
-        arc(a.x, a.y, sys.sx + r * Math.cos(ang), sys.sy + r * Math.sin(ang), sys.sx, sys.sy, HOP_BEND, false)
-        endB = 0
+        const number = Math.floor(trip)
+        const back = (l.both && (number & 1) !== 0) !== turned
+        const u = back ? 1 - trip + number : trip - number
+        const roll = hash32(own, number)
+        craft.purpose = purposeOf(l.kind, c.hops, roll)
+        craft.len = shipPx(craft.purpose, zoom) * (1 + SIZE_VARIES * (2 * hash32(roll, 1) * UNIT - 1)) * share * lane.shown * alpha
+        const way = wayOf(lane, id, number, u, back)
+        if (lane.fade > 0) {
+          craft.len *= lane.fade
+          n += drawOnWay(fb, way, lane.lay, alongAt(way, lane.lay, u, false), back, craft, lane.discs, flowMark(lane.key, id))
+        }
       }
-      const len = Math.max(1, path.len)
-      if (k === 0) {
-        phase = lanePhase(sys.sysId * 8192 + key, civ.swarmSpin, speedOf(civ, l, len) / len, hash32(sys.sysId * 97 + key, 0) * UNIT * 2)
-        h = handover(flowKey(sys.sysId, l), l.years, civ.tripPace, civ.tripLive && civ.tripSys === sys.sysId, civ.tripYear, phase)
-      }
-      if (l.kind === LANE.builders && k * BUILDER_GAP_PX > CONVOY_SHARE * len) {
-        break
-      }
-      const lag = l.kind === LANE.builders ? (k * BUILDER_GAP_PX) / len : (2 * k) / l.count + (0.3 * hash32(sys.sysId * 97 + key, k + 1) * UNIT) / l.count
-      const trip = phase - lag
-      if (h !== null && !flowDrawn(h, trip, lag)) {
-        continue
-      }
-      const u = trip - Math.floor(trip)
-      const back = l.both && (Math.floor(trip) & 1) === 1
-      n += craftAt(fb, back ? 1 - u : u, back, endA, endB)
     }
   }
   return n
 }
 
-/* A launch's vessel on its system's leg: from its world (or the star) out along the heading to the system's edge, a 3 x 3 hull with its people's corners and a trail toward the world it left (an arrival's toward where it came from). */
-function drawLeg(fb: Framebuffer, sys: ActiveSystem, leg: CraftLeg, planets: PlanetSpec[], zoom: number, t: number): number {
-  const p = leg.slot < 0 ? undefined : planets.find((q) => q.index === leg.slot)
+/* A real launch on its system's leg: straight out along its true heading from behind its world (or the star) to the system's edge at an even speed, or in the same way back. A colony ship is the people's own; a probe goes in its smallest hull. */
+function drawLeg(fb: Framebuffer, state: SceneState, sys: ActiveSystem, leg: CraftLeg, planets: readonly PlanetSpec[], v: TrafficView, t: number, alpha: number): number {
+  const { zoom } = v.camera
+  let p: PlanetSpec | undefined
+  for (const q of planets) {
+    if (q.index === leg.slot) {
+      p = q
+    }
+  }
   if (p === undefined) {
-    a.x = sys.sx
-    a.y = sys.sy
+    legFrom.x = sys.sx
+    legFrom.y = sys.sy
   } else {
-    planetAnchorInto(a, sys.sx, sys.sy, zoom, p, t)
+    planetPlace(state, sys, p, zoom, t, legFrom)
   }
   let outer = 0
   for (const q of sys.spec.planets) {
     outer = Math.max(outer, drawnOrbitRadius(q.x) * zoom)
   }
   const reach = Math.max(LEG_MIN_PX, LEG_REACH * outer)
-  const ex = sys.sx + leg.dx * reach
-  const ey = sys.sy + leg.dy * reach
-  const len = Math.hypot(ex - a.x, ey - a.y)
+  const dx = sys.sx + leg.dx * reach - legFrom.x
+  const dy = sys.sy + leg.dy * reach - legFrom.y
+  const len = Math.hypot(dx, dy)
   if (!(len > 0)) {
     return 0
   }
-  const hx = a.x + (ex - a.x) * leg.u
-  const hy = a.y + (ey - a.y) * leg.u
-  const ux = (ex - a.x) / len
-  const uy = (ey - a.y) / len
-  const away = leg.inbound ? 1 : -1
-  const trail = Math.min(LEG_TAIL_PX, leg.inbound ? (1 - leg.u) * len : leg.u * len)
+  const d = len * leg.u
+  const ux = dx / len
+  const uy = dy / len
+  craft.purpose = leg.probe ? PURPOSE.shuttle : PURPOSE.colony
+  craft.family = familyOf(v.seed, leg.civ, leg.hue)
+  craft.len = shipPx(craft.purpose, zoom) * alpha
+  craft.light = lightAt(sys, legFrom)
+  craft.burn = LEG_BURN
+  const trail = trailPx(craft.len, LEG_TRAIL_PX)
   let n = 0
-  for (let k = Math.floor(trail); k >= 3; k--) {
-    n += put(fb, hx + away * ux * k, hy + away * uy * k, k > trail / 2 ? MAP_INK.shared : edgeInk(leg.hue))
-  }
-  const head = leg.probe ? MAP_INK.sharedEdge : MAP_INK.ship
-  for (let j = -1; j <= 1; j++) {
-    for (let i = -1; i <= 1; i++) {
-      n += put(fb, hx + i, hy + j, i !== 0 && j !== 0 ? edgeInk(leg.hue) : head)
+  for (let k = trail - 1; k >= 0; k--) {
+    const s = d + (leg.inbound ? 1 : -1) * (sternPx(craft.len) + k)
+    if (s > 0 && s < len) {
+      n += drawTrailPixel(fb, legFrom.x + ux * s, legFrom.y + uy * s, k / trail)
     }
   }
-  return n
+  return n + drawCraft(fb, craft, legFrom.x + ux * d, legFrom.y + uy * d, Math.atan2(uy, ux) + (leg.inbound ? Math.PI : 0), false)
 }
 
-/* The craft that keep to the worlds drawn over their star (frontWorlds.ts), once more on top of them: moon hops and the ring's shuttles. */
-export function drawTrafficOver(fb: Framebuffer, roster: SystemRoster, camera: Camera, state: SceneState, alpha: number): void {
-  const { civ, systemTime: t = 0 } = state
-  if (civ === undefined || alpha <= 0) {
-    return
-  }
-  for (let k = 0; k < roster.count; k++) {
-    const sys = roster.slots[k]
-    const craft = civ.craft.get(sys.id)
-    const trips = sys.sysId === civ.tripSys && civ.trips.length > 0
-    if (!sys.over || (craft === undefined && !trips) || alpha * focusDimFor(sys.id, state.focusStarId) < CRAFT_MIN_ALPHA) {
-      continue
-    }
-    const planets = placePlanets(state, sys, camera.zoom, t)
-    if (craft !== undefined) {
-      drawLanes(fb, sys, craft, planets, civ, camera.zoom, t, sys.over)
-    }
-    if (trips) {
-      drawTrips(fb, sys, craft, planets, civ, camera.zoom, t, sys.over)
-    }
-  }
+function starAt(k: 0 | 1, x: number, y: number, r: number): void {
+  const s = starEnds[k]
+  s.x = x
+  s.y = y
+  s.r = r
+  stars.push(s)
 }
 
-function placePlanets(state: SceneState, sys: ActiveSystem, zoom: number, t: number): PlanetSpec[] {
-  const planets = presentPlanets(state, sys)
-  clearWorlds()
-  for (const p of planets) {
-    planetAnchorInto(a, sys.sx, sys.sy, zoom, p, t)
-    addWorld(a.x, a.y, drawnPlanetPx(sys.full, p, zoom))
+/* The star's disc, or both of a pair. */
+function starsOf(sys: ActiveSystem, v: TrafficView, t: number): readonly End[] {
+  const { zoom } = v.camera
+  stars.length = 0
+  const now = sys.pair === null ? null : pairNowOf(v.view, sys.index, sys.id, zoom, v.seed, t)
+  if (now !== null && placePair(now, v.view, sys.index, zoom, v.seed)) {
+    const { places, discs } = now
+    const x = sys.sx - places.cx * zoom
+    const y = sys.sy - places.cy * zoom
+    starAt(0, x + places.ax * zoom, y + places.ay * zoom, bodyRadiusPx(discs.a, zoom))
+    starAt(1, x + places.bx * zoom, y + places.by * zoom, bodyRadiusPx(discs.b, zoom))
+  } else {
+    starAt(0, sys.sx, sys.sy, bodyRadiusPx(starDiscs(v.view, sys.index, zoom, v.seed, sys.pair).a, zoom))
   }
-  return planets
+  return stars
 }
 
-/* Every in-system craft of the roster's systems; after the planets and the home rings, so craft fly in front of the worlds. */
-export function drawSystemTraffic(fb: Framebuffer, roster: SystemRoster, camera: Camera, state: SceneState, alpha: number): number {
-  const civ = state.civ
-  clearTripMarks()
-  if (civ === undefined || (civ.craft.size === 0 && civ.craftLegs.length === 0 && civ.trips.length === 0) || alpha <= 0) {
+function hasLeg(legs: readonly CraftLeg[], host: number): boolean {
+  for (let k = 0; k < legs.length; k++) {
+    if (legs[k].host === host) {
+      return true
+    }
+  }
+  return false
+}
+
+/* Every craft of the roster's systems. Returns the pixels written. */
+export function drawSystemTraffic(fb: Framebuffer, state: SceneState, v: TrafficView): number {
+  const { civ } = state
+  clearCraftMarks()
+  if (v.seed !== universe) {
+    universe = v.seed
+    forgetLanes()
+    forgetShips()
+  }
+  if (civ === undefined || (civ.craft.size === 0 && civ.craftLegs.length === 0 && civ.trips.length === 0) || v.alpha <= 0) {
     return 0
   }
   const t = state.systemTime ?? 0
   let n = 0
   phaseDrawn()
   handoverDrawn()
-  for (let k = 0; k < roster.count; k++) {
-    const sys = roster.slots[k]
-    const craft = civ.craft.get(sys.id)
+  lanesDrawn()
+  for (let k = 0; k < v.roster.count; k++) {
+    const sys = v.roster.slots[k]
+    const own = civ.craft.get(sys.id)
     const trips = sys.sysId === civ.tripSys && civ.trips.length > 0
-    let legs = false
-    for (const leg of civ.craftLegs) {
-      legs ||= leg.host === sys.id
-    }
-    if ((craft === undefined && !legs && !trips) || alpha * focusDimFor(sys.id, state.focusStarId) < CRAFT_MIN_ALPHA) {
+    const legs = hasLeg(civ.craftLegs, sys.id)
+    if (own === undefined && !legs && !trips) {
       continue
     }
-    const planets = placePlanets(state, sys, camera.zoom, t)
-    if (craft !== undefined) {
-      n += drawLanes(fb, sys, craft, planets, civ, camera.zoom, t)
+    const alpha = v.alpha * focusDimFor(sys.id, state.focusStarId)
+    const { pair } = sys
+    const planets = pair === null ? sys.spec.planets : sys.spec.planets.filter((p) => pairKeepsPlanet(pair, p))
+    placeDiscs(state, sys, starsOf(sys, v, t), planets, v.camera.zoom, t)
+    if (own !== undefined) {
+      n += drawFlow(fb, state, sys, own, planets, civ, v, t, alpha)
     }
     if (trips) {
-      n += drawTrips(fb, sys, craft, planets, civ, camera.zoom, t)
+      n += drawTrips(fb, state, sys, planets, civ, v.seed, v.camera.zoom, t, alpha)
     }
     for (const leg of civ.craftLegs) {
       if (leg.host === sys.id) {
-        n += drawLeg(fb, sys, leg, planets, camera.zoom, t)
+        n += drawLeg(fb, state, sys, leg, planets, v, t, alpha)
       }
     }
   }

@@ -84,8 +84,8 @@ export const ERA_OF_STAGE: Readonly<Record<number, number>> = {
   [STAGE.starfaring]: ERA.interstellar,
   [STAGE.inward]: ERA.interstellar,
 }
-/* The sizes of scattered towns: from the least by the square of a throw, on a bright cell and any other, and a colony's by the throw itself. */
-export const SCATTER_SIZE = { bright: [12, 60], other: [0.4, 6], colony: [0.5, 1] } as const
+/* The sizes of scattered towns: from the least by the square of a throw, on a bright cell and any other. */
+export const SCATTER_SIZE = { bright: [12, 60], other: [0.4, 6] } as const
 /* How many sets of towns, and of fields, are kept to be found again. */
 export const SITES_KEPT = 12
 export const FIELDS_KEPT = 8

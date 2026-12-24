@@ -31,8 +31,6 @@ export interface MetalLedger {
   escaped: number
   lost: number
   made: Record<MetalChannel, number>
-  /* Sim time from which star metals are known. Absent for a universe traced from the start; a tolerant restore of a save made before the tracer stamps its restore time, since the stars it brought read metal 0 without being pristine. */
-  since?: number
 }
 
 export function metalsOn(region: Region): boolean {
@@ -43,21 +41,12 @@ export function metalLedger(region: Region): MetalLedger {
   return region.state<MetalLedger>(METALS_ID, () => ({ pool: 0, owed: {}, due: {}, hot: {}, escaped: 0, lost: 0, made: { prompt: 0, cc: 0, agb: 0, ia: 0 } }))
 }
 
-export function markMetalsSince(region: Region): void {
-  if (metalsOn(region)) {
-    metalLedger(region).since = region.time
-  }
-}
-
-/* Z/Z☉ of a body for the page, or -1 when it is not known: the tracer is off, or the body is a star born before the tracer reached its save. */
-export function relZ(region: Region, index: number, ledger: MetalLedger | null, stellar: boolean): number {
+/* Z/Z☉ of a body for the page, or -1 when it is not known: the tracer is off. */
+export function relZ(region: Region, index: number, ledger: MetalLedger | null): number {
   if (ledger === null) {
     return -1
   }
   const { bodies } = region
-  if (stellar && ledger.since !== undefined && region.time - bodies.age[index] < ledger.since) {
-    return -1
-  }
   return bodies.mass[index] > 0 ? bodies.metal[index] / bodies.mass[index] / METALS.solar : 0
 }
 

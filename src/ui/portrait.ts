@@ -11,6 +11,8 @@ import { Presenter } from '../render/present'
 import { PortraitSurface } from '../render/surfaceSlot'
 import { MorphSurface } from '../render/morphSlot'
 import { DEFAULT_TILT } from '../render/globe'
+import type { ColonyLook } from '../render/colonies/colonyRule'
+import { ColonyView } from '../render/colonies/colonyView'
 import type { WorldPaintSource } from '../render/worldGlobe'
 import type { WorldMap } from '../render/worldMap'
 import { cellAt, WorldPortraitLayer } from '../render/worldPortrait'
@@ -74,7 +76,11 @@ export class PlanetPortrait {
   private readonly slot = new MorphSurface()
   readonly note = new MorphNote()
   private readonly ground = new GroundView()
-  private readonly globeOptions: GlobeOptions = { rotation: 0, lightDir: { x: 0, y: 0 }, clouds: true, ground: this.ground }
+  private readonly colonies = new ColonyView()
+  private lastColony = 0
+  /* What a people from elsewhere has built on the world it shows. */
+  colony: ColonyLook | null = null
+  private readonly globeOptions: GlobeOptions = { rotation: 0, lightDir: { x: 0, y: 0 }, clouds: true, ground: this.ground, colony: this.colonies }
   readonly living = new LivingLayer()
   private lastLiving = 0
   private once = false
@@ -156,6 +162,7 @@ export class PlanetPortrait {
     const surface = this.slot.current
     if (surface !== null) {
       this.ground.settle(reliefLookOf(surface, this.slot.climateMap ?? undefined), this.radius)
+      this.colonies.settle(surface, this.slot.climateMap ?? undefined, this.colony, this.slot.locked)
       this.once = true
       this.frame(0, light)
       this.once = false
@@ -176,7 +183,8 @@ export class PlanetPortrait {
     const look = reliefLookOf(surface, this.slot.climateMap ?? undefined)
     const sky = look.sky !== null && this.world === undefined ? skyStep(cloudClock.turns, this.radius) : 0
     const drift = look.windy ? driftAt(this.drift, driftClock.phase, this.radius).step : 0
-    const moved = this.living.stepNow() !== this.lastLiving || drift !== this.lastDrift || sky !== this.lastSky || rotation !== this.lastRotation || light.x !== this.lastLightX || light.y !== this.lastLightY
+    this.colonies.update(surface, this.slot.climateMap ?? undefined, this.colony, this.slot.locked)
+    const moved = this.colonies.stamp !== this.lastColony || this.living.stepNow() !== this.lastLiving || drift !== this.lastDrift || sky !== this.lastSky || rotation !== this.lastRotation || light.x !== this.lastLightX || light.y !== this.lastLightY
     if (!this.dirty && !moved) {
       return
     }
@@ -210,6 +218,7 @@ export class PlanetPortrait {
     this.lastDrift = drift
     this.lastSky = sky
     this.lastLiving = this.living.stepNow()
+    this.lastColony = this.colonies.stamp
     this.lastLightX = light.x
     this.lastLightY = light.y
     this.dirty = this.ground.pending

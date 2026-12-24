@@ -371,6 +371,7 @@ describe('the swarm table in the sim', () => {
     const host = openSave(FIXTURE_COARSE)
     host.region.step()
     const w = worldOf(host)
+    w.lights.swarmAt.fill(-1)
     const homes: number[] = []
     for (const id of w.live) {
       const civ = w.civs[id]

@@ -58,7 +58,7 @@ export function noteStarStarMerger(
   }
 }
 
-/* A star-star merger that keeps the heavy record ends every open spell of its worlds (cause merger); the merged star's worlds are then read at once (mergerLife), which opens the ones that are habitable again. A record that predates life stays so. */
+/* A star-star merger that keeps the heavy record ends every open spell of its worlds (cause merger); the merged star's worlds are then read at once (mergerLife), which opens the ones that are habitable again. A record with no life stays so. */
 function mergedLife(region: Region, heavy: HostState, remnantId: number): Partial<SystemRecord> {
   const before = heavy.record?.life
   if (before === undefined) {
@@ -164,7 +164,7 @@ export interface ImpactHit {
   live: boolean
 }
 
-/* The hook life reads (LB-7): every tier 3 or 4 hit on a formed world that is still there comes here once, base stream and showers alike, with `traits` as the world stood before the hit. It counts the hit, gives life the tier it should feel from life's own reading of the world (an under-ice world, companion included, takes a tier 3 as nothing and a tier 4 as tier 3; LB-112) and, for a live bin, emits `planetImpact` with that tier. Replayed bins of an old save are counted, not announced. */
+/* The hook life reads (LB-7): every tier 3 or 4 hit on a formed world that is still there comes here once, base stream and showers alike, with `traits` as the world stood before the hit. It counts the hit, gives life the tier it should feel from life's own reading of the world (an under-ice world, companion included, takes a tier 3 as nothing and a tier 4 as tier 3; LB-112) and, for a live bin, emits `planetImpact` with that tier. Bins replayed late (not `live`) are counted, not announced. */
 export function noteImpact(region: Region, hit: ImpactHit): void {
   const ledger = ledgerOf(region)
   ledger.impacts = (ledger.impacts ?? 0) + 1

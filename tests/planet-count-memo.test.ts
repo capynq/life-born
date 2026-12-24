@@ -2,14 +2,13 @@ import { beforeAll, describe, expect, test } from 'bun:test'
 import { gunzipSync } from 'node:zlib'
 import { deserialize } from 'node:v8'
 import { readFileSync } from 'node:fs'
-import { isOlderUniverse } from '../src/save/migrate'
 import type { SaveRecord } from '../src/save/format'
 import { countMoons, countPlanets, countPlanetsAndMoons, type StarSource } from '../src/systems/host'
 import { hostCut, hostForming, hostMask, hostSystemId, hostsSystem, slotStatus } from '../src/systems/lost'
 import { systemOfStar } from '../src/systems/seed'
 import { openSimHost } from '../src/worker/simHost'
 
-const FIXTURE = new URL('./fixtures/save-f4c5694.v8.gz', import.meta.url).pathname
+const FIXTURE = new URL('./fixtures/save-seed2.600.v8.gz', import.meta.url).pathname
 const MIN_HOSTS = 300
 const CHUNK_STEPS = 300
 const MAX_STEPS = 27_000
@@ -44,7 +43,7 @@ let hosts = 0
 beforeAll(() => {
   const record = deserialize(gunzipSync(readFileSync(FIXTURE))) as SaveRecord
   worldSeed = record.seed
-  const opened = openSimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host, tolerant: isOlderUniverse(record) } })
+  const opened = openSimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host } })
   if (!opened.ok) {
     throw new Error(opened.reason)
   }

@@ -119,10 +119,13 @@ export function drawSmallGlobe(fb: Framebuffer, emissive: Float32Array | undefin
   ensureSprite(sprite, Math.ceil(2 * Math.max(half, halfY)))
   shadeRelief(table, s, look, view, sprite)
   const towns = opts.towns === false ? null : townSitesOf(climate, map, surface.cols, surface.rows, surface.seed)
+  const colony = opts.towns === false ? undefined : opts.colony
+  const built = { s, buf: sprite, half, halfY, clouds: s.clouds && look.sky !== null ? view.clouds : null }
   glow.clear()
   if (towns !== null) {
-    stampTowns({ s, buf: sprite, glow, half, halfY, clouds: s.clouds && look.sky !== null ? view.clouds : null }, towns, 0, 1)
+    stampTowns({ ...built, glow }, towns, 0, 1)
   }
+  colony?.draw(built)
   if (ring !== null) {
     ringPass(ring, R, half, s, sprite, halfY)
   }
@@ -130,5 +133,6 @@ export function drawSmallGlobe(fb: Framebuffer, emissive: Float32Array | undefin
   opts.living?.layer.draw(fb, { surface, climate, look, ...opts.living, s, buf: sprite, half, halfY, ix, iy, clouds: view.clouds, sky: opts.sky, marked: opts.clouds === false })
   if (emissive !== undefined) {
     glow.shine(fb, sprite, ix, iy)
+    colony?.shine(fb, sprite, ix, iy)
   }
 }

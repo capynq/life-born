@@ -195,10 +195,6 @@ export class Region {
     this.accelDirty = true
   }
 
-  hasCommand(type: string): boolean {
-    return this.commandHandlers.has(type)
-  }
-
   /* True for a command type a feature keys by world-year, while a civ loop runs to key it by. */
   yearKeyed(type: string): boolean {
     return this.civ !== null && this.yearKeyedTypes.has(type)
@@ -379,7 +375,7 @@ export class Region {
     }
   }
 
-  restore(s: Snapshot, keepFreshFeatureState = false): void {
+  restore(s: Snapshot): void {
     if (s.version !== 1) {
       throw new Error(`Unsupported snapshot version ${s.version}`)
     }
@@ -392,32 +388,20 @@ export class Region {
     this.seedValue = copy.seed
     this.rng.setState(copy.rngState)
     this.time = copy.time
-    this.epochElapsed = copy.epochElapsed ?? 0
+    this.epochElapsed = copy.epochElapsed
     this.steps = copy.steps
     this.physicsEnabled = copy.physicsEnabled
     this.accelDirty = copy.accelDirty
     this.bodies.importState(copy.bodies)
     this.stepPhase = 0
-    if (this.blocks !== null && copy.bodies.arrays.rung === undefined) {
-      for (let i = 0; i < this.bodies.count; i++) {
-        this.bodies.lastStep[i] = this.steps
-        this.bodies.nextStep[i] = this.steps + 1
-      }
-    }
     for (const [name, table] of this.components) {
       table.importState(copy.components[name] ?? [])
     }
     this.scheduler.importState(copy.scheduler)
-    const fresh = keepFreshFeatureState ? { ...this.featureState } : {}
     for (const key of Object.keys(this.featureState)) {
       delete this.featureState[key]
     }
     Object.assign(this.featureState, copy.featureState)
-    for (const [key, value] of Object.entries(fresh)) {
-      if (!Object.hasOwn(copy.featureState, key)) {
-        this.featureState[key] = value
-      }
-    }
     this.commandLog.length = 0
     this.commandLog.push(...copy.commandLog)
     this.pending = copy.pending

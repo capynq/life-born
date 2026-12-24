@@ -253,8 +253,14 @@ export function paintTide(stamp: Stamp, sprite: TideSprite, look: StampLook, gas
   }
 }
 
+/* The inks a lit galaxy's paint is raised to, on this share of its pixels. */
+export interface Raise {
+  inks: Uint8Array
+  share: number
+}
+
 /* Copies a stamp with its middle at a whole pixel. Returns the pixels written. */
-export function layStamp(out: Pick<Framebuffer, 'pixels' | 'width' | 'height'>, stamp: Stamp, cx: number, cy: number): number {
+export function layStamp(out: Pick<Framebuffer, 'pixels' | 'width' | 'height'>, stamp: Stamp, cx: number, cy: number, raise: Raise | null = null): number {
   const { side, half, pixels } = stamp
   const left = Math.round(cx) - half
   const top = Math.round(cy) - half
@@ -267,7 +273,7 @@ export function layStamp(out: Pick<Framebuffer, 'pixels' | 'width' | 'height'>, 
     for (let x = x0; x < x1; x++) {
       const c = pixels[row + x]
       if (c !== CLEAR) {
-        out.pixels[to + x] = c
+        out.pixels[to + x] = raise !== null && raise.share > BAYER4[(y & 3) * 4 + (x & 3)] ? raise.inks[c] : c
         written++
       }
     }

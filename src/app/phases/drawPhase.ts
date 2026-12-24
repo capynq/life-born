@@ -3,7 +3,7 @@ import { Z0 } from '../../render/closeup'
 import { darkAgesLine } from '../../render/opening'
 import { cloudClock } from '../../render/relief/cloudClock'
 import { driftClock } from '../../render/relief/deckDrift'
-import { type SceneState, farZoomOf, memberTintOf, starLodAlpha } from '../../render/scene'
+import { type SceneState, farZoomOf, starLodAlpha } from '../../render/scene'
 import type { GalaxyTracker } from '../../galaxies/tracker'
 import { Camera } from '../../render/camera'
 import type { HabitabilityCache, OverlayPrefs } from '../../render/planetOverlay'
@@ -106,7 +106,7 @@ export class DrawPhase {
   }
 
   compose(c: TickContext): void {
-    const { camera, cam, selection, opening, fateDirector, galaxyWatch, galaxyLabels, habitability, overlayPrefs, milestones, flags, closeUp } = this.d
+    const { camera, cam, selection, opening, fateDirector, galaxyWatch, habitability, overlayPrefs, milestones, flags, closeUp } = this.d
     const { at, realTime, frame, epoch, haloRows, view, systemTime, galaxiesImaged, selected, hover, labelStarId, overSingularity } = c
     const showDarkMatter = flags.darkMatter
     const still = reducedMotion()
@@ -147,7 +147,6 @@ export class DrawPhase {
       darkAges: cosmicOn && !milestones.has('star'),
       redshift: cosmicOn && frame ? frame.hubble * frame.scale : undefined,
       borderFade: cosmicOn ? fateDirector.borderFade(cosmicAge, at) : undefined,
-      tint: memberTintOf(galaxiesImaged, galaxyWatch.sel?.uid ?? galaxyLabels.hovered),
       streaks: opening.finale.streakLook(frame),
       twinkle: opening.finale.twinkle(realTime),
       civ: civSceneOf(this.d.civs, c, camera, { view: this.d.civPage.view, still, lookup: this.d.lookup }),

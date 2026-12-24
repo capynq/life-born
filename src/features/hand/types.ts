@@ -2,7 +2,7 @@ import type { HandPower } from '../../systems/hand'
 
 export const HAND_ID = 'hand'
 
-/* Why a command missed, beside the rule refusals of HAND_REFUSAL (systems/hand.ts, 0 to 12) that a changed world can now give: `changed`, the world moved on since the preview (its key differs); `catchingUp`, an old save's host still being back-filled; `mindsPending`, a civ founding for this world still waits (MINDS HAVE JUST ARISEN). */
+/* Why a command missed, beside the rule refusals of HAND_REFUSAL (systems/hand.ts, 0 to 12) that a changed world can now give: `changed`, the world moved on since the preview (its key differs); `catchingUp`, a host whose impact schedule is still being folded; `mindsPending`, a civ founding for this world still waits (MINDS HAVE JUST ARISEN). */
 export const HAND_MISS = { changed: 20, catchingUp: 21, mindsPending: 22 } as const
 
 /* `featureState.hand`, created by the first power that lands or misses: sparks spent on applied powers (only grows), and the answer to the last command, [seq, 1 applied or 0 missed, reason]. */

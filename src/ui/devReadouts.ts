@@ -23,7 +23,7 @@ export interface GalaxyInput {
   screenX: number
   screenY: number
   radiusPx: number
-  outlined: boolean
+  lit: boolean
   labelShown: boolean
   key?: number
 }
@@ -40,7 +40,7 @@ export interface GalaxyRow {
   worldX: number
   worldY: number
   radiusPx: number
-  outlined: boolean
+  lit: boolean
   labelShown: boolean
 }
 
@@ -169,7 +169,7 @@ export function galaxyRow(input: GalaxyInput): GalaxyRow {
     worldX: input.worldX,
     worldY: input.worldY,
     radiusPx: input.radiusPx,
-    outlined: input.outlined,
+    lit: input.lit,
     labelShown: input.labelShown,
   }
 }

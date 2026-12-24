@@ -198,3 +198,19 @@ describe('hiding the strip clears its history line', () => {
     }
   })
 })
+
+describe('the world a people is pointed out on', () => {
+  test('is one whose colony can be seen, not one below a deck of cloud', () => {
+    const strip = Object.assign(Object.create(PlanetStrip.prototype), { node: { hidden: false }, count: 3, slots: [0, 1, 2].map((button) => ({ button })) })
+    const colony = { grown: 1, lit: 1, hue: 3, ruined: false }
+    const at = (classes: readonly string[], colonies: readonly unknown[], civs: readonly unknown[] = []): unknown => {
+      Object.assign(strip, { planets: classes, states: classes.map((cls) => ({ cls })), colonies, civs })
+      return strip.peopledSlot()
+    }
+    expect(at(['barren', 'greenhouse', 'frozen'], [null, colony, colony])).toBe(2)
+    expect(at(['barren', 'sub-neptune', 'frozen'], [null, colony, null])).toBeNull()
+    expect(at(['barren', 'desert', 'frozen'], [null, colony, null])).toBe(1)
+    expect(at(['barren', 'desert', 'frozen'], [{ ...colony, ruined: true }, null, null])).toBeNull()
+    expect(at(['temperate', 'desert', 'frozen'], [null, colony, null], [{ stage: 5 }])).toBe(0)
+  })
+})

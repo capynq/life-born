@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Camera } from '../src/render/camera'
-import { Framebuffer } from '../src/render/framebuffer'
 import { GalaxyBorders, OUTLINE_BINS, OUTLINE_LEN, binAngle, profileOf } from '../src/render/galaxyBorders'
-import { C } from '../src/render/palette'
 import { Kind } from '../src/sim/bodies'
 import { GalaxyTracker } from '../src/galaxies/tracker'
 import { MORPH_WINS, settleMorph, type MorphTrack, type Morphology } from '../src/galaxies/morphology'
@@ -61,16 +59,6 @@ function insidePolygon(x: number, y: number, poly: readonly { x: number; y: numb
   return inside
 }
 
-function countIndex(fb: Framebuffer, index: number): number {
-  let n = 0
-  for (let k = 0; k < fb.pixels.length; k++) {
-    if (fb.pixels[k] === index) {
-      n++
-    }
-  }
-  return n
-}
-
 function runFor(borders: GalaxyBorders, stars: Star[], galaxies: readonly Galaxy[], fromMs: number, toMs: number, highlight: number | null = null): number {
   let t = fromMs
   const view = viewOf(stars)
@@ -105,15 +93,12 @@ describe('one smooth outline per galaxy', () => {
     const borders = new GalaxyBorders()
     borders.statsEnabled = true
     runFor(borders, stars, [establishedGalaxy(1, stars)], 0, SETTLE_MS, 1)
-    const fb = new Framebuffer(400, 240)
-    fb.clear(C.void)
-    borders.draw(fb, camera, 1)
+    borders.show(camera, 1)
     const stats = borders.lastStats()
     expect(stats.map((s) => s.contours)).toEqual([1])
-    expect(countIndex(fb, C.cyan)).toBeGreaterThan(0)
   })
 
-  test('a ghost track draws no outline', () => {
+  test('a ghost track has no outline', () => {
     const camera = new Camera()
     camera.setView(300, 300)
     camera.zoom = 2
@@ -122,11 +107,9 @@ describe('one smooth outline per galaxy', () => {
     borders.statsEnabled = true
     const end = runFor(borders, stars, [establishedGalaxy(1, stars)], 0, SETTLE_MS)
     runFor(borders, stars, [], end + STEP_MS, end + STEP_MS + 200)
-    const fb = new Framebuffer(300, 300)
-    fb.clear(C.void)
-    borders.draw(fb, camera, 1)
+    borders.show(camera, 1)
     expect(borders.lastStats().length).toBe(0)
-    expect(countIndex(fb, C.teal) + countIndex(fb, C.cyan)).toBe(0)
+    expect(borders.galaxyAt(camera, 150, 150)).toBeNull()
   })
 
   test('one far runaway star does not spike the curve', () => {
@@ -139,14 +122,14 @@ describe('one smooth outline per galaxy', () => {
     const alone = new GalaxyBorders()
     alone.statsEnabled = true
     runFor(alone, body, [establishedGalaxy(1, body)], 0, SETTLE_MS)
-    alone.draw(new Framebuffer(400, 400), camera, 1)
+    alone.show(camera, 1)
     const withoutStar = alone.lastStats()[0].maxRadiusPx
 
     const stars = [...body, runaway]
     const spiked = new GalaxyBorders()
     spiked.statsEnabled = true
     runFor(spiked, stars, [establishedGalaxy(1, stars)], 0, SETTLE_MS)
-    spiked.draw(new Framebuffer(400, 400), camera, 1)
+    spiked.show(camera, 1)
     const withStar = spiked.lastStats()[0].maxRadiusPx
 
     expect(withStar).toBeLessThan(withoutStar * 1.1)
@@ -162,25 +145,25 @@ describe('one smooth outline per galaxy', () => {
     const target = new GalaxyBorders()
     target.statsEnabled = true
     runFor(target, wide, [establishedGalaxy(1, wide)], 0, SETTLE_MS)
-    target.draw(new Framebuffer(400, 400), camera, 1)
+    target.show(camera, 1)
     const finalRadius = target.lastStats()[0].radiusPx
 
     const borders = new GalaxyBorders()
     borders.statsEnabled = true
     const end = runFor(borders, tight, [establishedGalaxy(1, tight)], 0, SETTLE_MS)
-    borders.draw(new Framebuffer(400, 400), camera, 1)
+    borders.show(camera, 1)
     const before = borders.lastStats()[0].radiusPx
 
     borders.clockMs = () => end + STEP_MS
     borders.update(viewOf(wide), [establishedGalaxy(1, wide)], 10, end + STEP_MS, null)
-    borders.draw(new Framebuffer(400, 400), camera, 1)
+    borders.show(camera, 1)
     const afterOneStep = borders.lastStats()[0].radiusPx
 
     expect(afterOneStep).toBeGreaterThan(before)
     expect((afterOneStep - before) / (finalRadius - before)).toBeLessThan(0.1)
 
     runFor(borders, wide, [establishedGalaxy(1, wide)], end + 2 * STEP_MS, end + 2 * STEP_MS + 4000)
-    borders.draw(new Framebuffer(400, 400), camera, 1)
+    borders.show(camera, 1)
     const settled = borders.lastStats()[0].radiusPx
     expect(Math.abs(settled - finalRadius) / finalRadius).toBeLessThan(0.02)
   })
@@ -215,19 +198,19 @@ describe('morphology hysteresis', () => {
 })
 
 describe('picking a galaxy by its outline', () => {
-  function drawn(zoom: number): { borders: GalaxyBorders; camera: Camera } {
+  function shown(zoom: number): { borders: GalaxyBorders; camera: Camera } {
     const camera = new Camera()
     camera.setView(400, 240)
     camera.zoom = zoom
     const stars = ringOf(0, 0, 30, 10, 1)
     const borders = new GalaxyBorders()
     runFor(borders, stars, [establishedGalaxy(7, stars)], 0, SETTLE_MS)
-    borders.draw(new Framebuffer(400, 240), camera, 1)
+    borders.show(camera, 1)
     return { borders, camera }
   }
 
-  test('a point inside the drawn outline, or just outside it, picks the galaxy; a far point picks nothing', () => {
-    const { borders, camera } = drawn(2)
+  test('a point inside the outline, or just outside it, picks the galaxy; a far point picks nothing', () => {
+    const { borders, camera } = shown(2)
     const cx = camera.worldToScreenX(0)
     const cy = camera.worldToScreenY(0)
     expect(borders.galaxyAt(camera, cx + 4, cy)).toBe(7)
@@ -235,9 +218,9 @@ describe('picking a galaxy by its outline', () => {
     expect(borders.galaxyAt(camera, cx + 150, cy)).toBeNull()
   })
 
-  test('an outline that was not drawn visibly picks nothing', () => {
-    const { borders, camera } = drawn(2)
-    borders.draw(new Framebuffer(400, 240), camera, 0)
+  test('a galaxy that was not shown visibly picks nothing', () => {
+    const { borders, camera } = shown(2)
+    borders.show(camera, 0)
     expect(borders.galaxyAt(camera, camera.worldToScreenX(0), camera.worldToScreenY(0))).toBeNull()
   })
 })

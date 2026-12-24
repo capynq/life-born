@@ -48,7 +48,7 @@ export class HandEarn {
   private total = 0
   private seedOwed: boolean
 
-  /* `restored` is the save's `page.hand`; a resumed save without one (written before the hand, or with nothing earned) is seeded once from what it already holds. */
+  /* `restored` is the save's `page.hand`; a resumed save without one (nothing earned) is seeded once from what it already holds. */
   constructor(restored: HandPageState | undefined, resumed: boolean) {
     for (const key of restored?.earned ?? []) {
       if (!key.startsWith(FIRST_PREFIX) || PAYS_FIRST.has(key.slice(FIRST_PREFIX.length))) {
@@ -104,12 +104,12 @@ export class HandEarn {
     }
   }
 
-  /* An older save, once and quietly: the life of its saved worlds and the turning points of its saved civs, as they stand. Story firsts need no seed: they are read from the Story each time. */
+  /* A resumed save with nothing earned, once and quietly: the life of its saved worlds and the turning points of its saved civs, as they stand. Story firsts need no seed: they are read from the Story each time. */
   get seeding(): boolean {
     return this.seedOwed
   }
 
-  /* While seeding: the saved worlds' life (an older save's rows may still be back-filled for a few seconds) and the saved civs' turning points; endSeed closes it for good. */
+  /* While seeding: the saved worlds' life and the saved civs' turning points; endSeed closes it for good. */
   seed(worlds: readonly SeedWorld[], civs: readonly SeedCiv[]): void {
     if (!this.seedOwed) {
       return

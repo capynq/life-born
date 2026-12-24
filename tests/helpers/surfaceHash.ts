@@ -6,7 +6,7 @@ export const ALL_CLASSES: readonly PlanetClass[] = ['lava', 'desert', 'ocean', '
 
 const FNV_OFFSET = 0x811c9dc5
 const FNV_PRIME = 0x01000193
-const CIV: CivLook = { stage: 3, hue: 4, cover: 0.3, mode: 0, ice: false, colony: false }
+const CIV: CivLook = { stage: 3, hue: 4, cover: 0.3, mode: 0, ice: false }
 
 type Fields = Record<string, unknown>
 

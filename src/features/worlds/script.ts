@@ -65,7 +65,7 @@ function asSeen(civ: Civ): Civ {
   return away(civ) ? { ...civ, stage: STAGE.ended, cause: END.worldLost } : civ
 }
 
-/* A civ that lost its birth world and took it back (a starfaring people's `worldSafe`, or a seatless one's reseat): it lives, it is seated on its birth world, and the latest record it has is the one that ended when the world was lost. The state alone says so, so an older save heals the same way a fresh run does. */
+/* A civ that lost its birth world and took it back (a starfaring people's `worldSafe`, or a seatless one's reseat): it lives, it is seated on its birth world, and the latest record it has is the one that ended when the world was lost. The state alone says so. */
 function resettled(state: WorldsState, record: WorldRecord, civ: Civ): boolean {
   return record.ended >= 0 && civ.stage !== STAGE.ended && !away(civ) && recordOfCiv(state, civ.id) === record
 }
@@ -171,7 +171,7 @@ function adoptNew(region: Region, state: WorldsState, w: CivWorld, year: number)
   }
 }
 
-/* The first read of a civ world: a state with no anchor (a fresh universe, or an older save without worlds) is anchored, and every live minds civ it already holds, still on its birth world, gets its record at the load year, at its current stage. */
+/* The first read of a civ world: a state with no anchor is anchored, and every live minds civ it already holds, still on its birth world, gets its record at that year, at its current stage. */
 function anchor(region: Region, w: CivWorld): void {
   const state = worldsStateOf(region)
   liveOf(state)

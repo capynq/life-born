@@ -41,7 +41,7 @@ function drawn(close: CloseScene | undefined, only?: readonly number[]): number 
   const fb = new Framebuffer(W, H)
   const yields = { modeOf: () => 0, hidesRemnant: () => false, hidesLost: () => false, standsBack: () => false } as unknown as MemberYield
   const swarms = { drawn: new Map(), draw: () => false, drew: () => false, of: () => 0 } as unknown as SwarmStars
-  drawBodies(fb, view as never, camera, { epoch: 'cosmos', time: 0, realTime: 0, close } as SceneState, 1, 0, 1, SYS, [], new MapHoles(), yields, swarms, new Set(), only)
+  drawBodies(fb, view as never, camera, { epoch: 'cosmos', time: 0, realTime: 0, close } as SceneState, 1, 0, 1, SYS, () => 0, new MapHoles(), yields, swarms, new Set(), only)
   return fb.pixels.reduce((n, p) => n + (p === fb.pixels[0] ? 0 : 1), 0)
 }
 

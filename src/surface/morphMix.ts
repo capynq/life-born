@@ -4,10 +4,11 @@ import { MORPH_STEPS } from './morph'
 import { TERRAIN } from './terrain'
 import type { Climate, Surface } from './types'
 
-/* The two sides of a mixed picture and which of its cells show side B's ground (LB-134). A cell that looks the same on both sides turns too when the ground under it differs, in the patches the life paint grows by. */
+/* The two sides of a mixed picture, the one that holds `most` of it, and which of its cells show side B's ground (LB-134). A cell that looks the same on both sides turns too when the ground under it differs, in the patches the life paint grows by. */
 export interface MorphMix {
   a: MorphSide
   b: MorphSide
+  most: MorphSide
   toB: Uint8Array
 }
 
@@ -88,7 +89,7 @@ export function mixAt(plan: MorphPlan, a: MorphSide, b: MorphSide, step: number)
     heat: lerp(ca.heat ?? 0, cb.heat ?? 0, t),
     liquidFraction: lerp(ca.liquidFraction, cb.liquidFraction, t),
     iceFraction: lerp(ca.iceFraction, cb.iceFraction, t),
-    mix: { a, b, toB: ground },
+    mix: { a, b, most: major, toB: ground },
   }
   return { surface, climate }
 }

@@ -53,6 +53,18 @@ function findTarget(host: SimHost, power: HandPower, args: readonly number[], pi
 
 const send = sendPower
 
+/* A lifeless open spell is rare in a grown universe, so every open spell is emptied first. */
+function emptyWorlds(host: SimHost): void {
+  for (const [, record] of host.region.component<SystemRecord>(SYSTEM_COMPONENT).entries()) {
+    for (const entry of record.life ?? []) {
+      if (entry.mode !== 0) {
+        entry.rung = 0
+        entry.banked = 0
+      }
+    }
+  }
+}
+
 /* The slot's mode on the host's pure light curve now, as the grid reads, changeTime bisects and warnHomes forecast it: it must see the nudged climate word. */
 function curveMode(host: SimHost, target: HandTarget): number {
   const { region } = host
@@ -66,6 +78,7 @@ const rowOf = (host: SimHost, target: HandTarget) => lifeRowsOf(lifeFrame(host.r
 describe('a climate nudge reaches the life read', () => {
   test('a nudge that ends a lifeless spell ends it exactly at the nudge, cause hand, and the card says so', () => {
     const host = opened()
+    emptyWorlds(host)
     const found = findTarget(host, 'climate', [-1, 1], (p, entry) => p.refusal === 0 && p.before.mode !== 0 && p.after.mode === 0 && entry !== undefined && entry.mode !== 0 && entry.rung === 0)
     const at = send(host, 1, 'climate', found)
     expect(handStateOf(host.region)).toEqual({ spent: HAND.cost.climate, last: [1, 1, 0] })

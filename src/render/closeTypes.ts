@@ -1,4 +1,5 @@
 import type { CloseDrawOptions } from './closeGlobe'
+import type { ColonyLook } from './colonies/colonyRule'
 import type { WorldPaintSource } from './worldGlobe'
 import type { CloseFrame } from './closeup'
 import type { SystemSpec } from '../systems'
@@ -92,6 +93,8 @@ export interface CloseInput {
   slots?: { mask: number; cut: number; forming: number }
   life?: (planetIndex: number) => number
   civ?: (planetIndex: number) => CivLook | undefined
+  /* The colony on a planet, by its slot (LB-143). */
+  colony?: (slot: number) => ColonyLook | null
   /* A home world's Countries or Cities view on its planet's globe (LB-124 W4), by the planet's slot. */
   world?: (slot: number) => WorldPaintSource | undefined
 }

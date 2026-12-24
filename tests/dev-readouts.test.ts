@@ -75,7 +75,7 @@ describe('galaxy row', () => {
       screenX: 640,
       screenY: 400,
       radiusPx: 55,
-      outlined: true,
+      lit: true,
       labelShown: false,
     })
     expect(row).toEqual({
@@ -89,7 +89,7 @@ describe('galaxy row', () => {
       worldX: 1000,
       worldY: 2000,
       radiusPx: 55,
-      outlined: true,
+      lit: true,
       labelShown: false,
     })
   })

@@ -61,7 +61,7 @@ function planet(index: number, x: number, moons = 0, composition: PlanetSpec['co
   return { name: `p${index}`, index, x, e: 0, omega: 0, m0: 0, period: 100, composition, massEarth: 1, radiusEarth: 1, wet: false, moons: Array.from({ length: moons }, (_, k) => ({ name: `m${k}`, xm: 0.05, e: 0, omega: 0, m0: k, period: 10, radiusEarth: 0.2 })) }
 }
 
-const craftOf = (o: Partial<SystemCraft>): SystemCraft => ({ sysId: 101, civ: 4, hue: 2, seat: 2, hops: 2, busy: 2, habitats: 0, ring: 0, builders: 0, builderHue: 2, builderSeat: -1, swarm: 0, ...o })
+const craftOf = (o: Partial<SystemCraft>): SystemCraft => ({ sysId: 101, civ: 4, hue: 2, seat: 2, hops: 2, busy: 2, habitats: 0, ring: 0, builders: 0, builderCiv: -1, builderHue: 2, builderSeat: -1, swarm: 0, ...o })
 
 describe('lanes between real bodies', () => {
   const worlds = [planet(0, 0.1), planet(1, 0.2, 0, 'gasGiant'), planet(2, 0.37, 2), planet(3, 0.6), planet(4, 1.4, 0, 'iceGiant')]
@@ -181,7 +181,7 @@ describe('the scene\'s craft from the civ tables', () => {
 const W = 360
 const H = 240
 const view = { count: 1, kind: new Uint8Array([Kind.Star]), x: new Float64Array([0]), y: new Float64Array([0]), radius: new Float64Array([0.4]), mass: new Float64Array([12]), id: new Float64Array([101]), flags: new Uint8Array([0]), sysId: new Float64Array([101]) }
-const BUSY = craftOf({ seat: 4, hops: 2, busy: 3, habitats: 12, ring: 1, builders: 10, builderSeat: 4, swarm: 0.4 })
+const BUSY = craftOf({ seat: 4, hops: 2, busy: 3, habitats: 12, ring: 1, builders: 6, builderCiv: 4, builderSeat: 4, swarm: 0.4 })
 
 function civWith(craft: SystemCraft | null, host: number, years: number, flow: number, legs: CraftLeg[] = []): CivScene {
   const civ = emptyScene()
@@ -238,7 +238,7 @@ describe('drawing the craft', () => {
   })
 
   test('a launch\'s vessel flies out from the star along its true heading', () => {
-    const leg: CraftLeg = { host: 101, hue: 3, slot: -1, dx: 1, dy: 0, u: 0.6, inbound: false, probe: false }
+    const leg: CraftLeg = { host: 101, civ: 4, hue: 3, slot: -1, dx: 1, dy: 0, u: 0.6, inbound: false, probe: false }
     const on = render(civWith(null, 101, 0, 0, [leg]))
     const off = render(civWith(null, 101, 0, 0))
     expect(on.craftDots).toBeGreaterThan(4)
@@ -259,10 +259,10 @@ describe('drawing the craft', () => {
   })
 
   test('budget: the busiest system with 16 legs draws in well under a millisecond', () => {
-    const legs: CraftLeg[] = Array.from({ length: 16 }, (_, k) => ({ host: 101, hue: k % 8, slot: k % 2 === 0 ? 4 : -1, dx: Math.cos(k), dy: Math.sin(k), u: (k + 0.5) / 16, inbound: k % 3 === 0, probe: k % 4 === 0 }))
+    const legs: CraftLeg[] = Array.from({ length: 16 }, (_, k) => ({ host: 101, civ: k, hue: k % 8, slot: k % 2 === 0 ? 4 : -1, dx: Math.cos(k), dy: Math.sin(k), u: (k + 0.5) / 16, inbound: k % 3 === 0, probe: k % 4 === 0 }))
     const civ = civWith(BUSY, 101, 0.3, 4, legs)
     const scene = render(civ)
-    const roster = (scene as unknown as { roster: Parameters<typeof drawSystemTraffic>[1] }).roster
+    const roster = (scene as unknown as { roster: Parameters<typeof drawSystemTraffic>[2]['roster'] }).roster
     const camera = new Camera()
     camera.setView(W, H)
     camera.zoom = (SYSTEM_FADE_TO_PX * 5) / ART_SCALE
@@ -270,7 +270,7 @@ describe('drawing the craft', () => {
     for (let k = 0; k < 300; k++) {
       civ.craftYears = 0.3 + k * 0.01
       const t0 = performance.now()
-      drawSystemTraffic(scene.fb, roster, camera, { epoch: 'cosmos', time: 100, realTime: 3, systemTime: 3, showDarkMatter: false, civ }, 1)
+      drawSystemTraffic(scene.fb, { epoch: 'cosmos', time: 100, realTime: 3, systemTime: 3, showDarkMatter: false, civ }, { roster, camera, view, seed: 5, alpha: 1 })
       ms.push(performance.now() - t0)
     }
     ms.sort((p, q) => p - q)

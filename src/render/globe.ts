@@ -3,6 +3,7 @@ import { ORBIT_BACK, ORBIT_FRONT } from '../surface/overlay'
 import { stationPass } from './closeGlobeOrbit'
 import type { Framebuffer } from './framebuffer'
 import type { GroundView } from './relief/groundView'
+import type { ColonyView } from './colonies/colonyView'
 import type { LivingLayer } from './living/livingLayer'
 import type { WorldFacts } from './living/livingWorld'
 import { drawSmallGlobe } from './relief/smallGlobe'
@@ -25,6 +26,8 @@ export interface GlobeOptions {
   sky?: number
   /* The home world's map, where the page holds it: its real towns light the night. */
   map?: WorldMap | null
+  /* What a people from elsewhere has built on it, brought up to date by the picture's owner. */
+  colony?: ColonyView
   /* What happens on the world (living/livingLayer.ts), for a picture that shows it: its layer and what the world is. */
   living?: { layer: LivingLayer; facts: WorldFacts | null; locked: boolean; once: boolean }
   /* Off under a view that marks the towns itself. */

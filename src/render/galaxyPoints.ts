@@ -2,14 +2,14 @@ import { hash32 } from '../sim/rng'
 import type { Framebuffer } from './framebuffer'
 import { BLUE, OLD_DEEP, OLD_PALE, POINT_SALT, POINTS_IN_PX, POINTS_OUT_PX } from './galaxyForm.constants'
 import { smooth } from './galaxyShape'
-import { bulgeTilt, type StampLayer, type StampLook } from './galaxyStamp'
+import { bulgeTilt, type Raise, type StampLayer, type StampLook } from './galaxyStamp'
 
 /* The handover from paint to real stars (LB-134): as a galaxy opens, its paint breaks into points of the same light at the same places, and the points go one by one, in a fixed order, as the stars themselves arrive. */
 export function pointsShareAt(diameterPx: number): number {
   return smooth(POINTS_IN_PX[0], POINTS_IN_PX[1], diameterPx) * (1 - smooth(0, 1, Math.log(Math.max(1, diameterPx) / POINTS_OUT_PX[0]) / Math.log(POINTS_OUT_PX[1] / POINTS_OUT_PX[0])))
 }
 
-export function drawPoints(fb: Framebuffer, layer: StampLayer, look: StampLook, cx: number, cy: number): number {
+export function drawPoints(fb: Framebuffer, layer: StampLayer, look: StampLook, cx: number, cy: number, raise: Raise | null = null): number {
   const { points } = layer.sprite
   const { spec, q, angle } = layer
   const n = Math.round(points.count * look.alpha)
@@ -30,7 +30,8 @@ export function drawPoints(fb: Framebuffer, layer: StampLayer, look: StampLook, 
       continue
     }
     const lift = (hash32(k, POINT_SALT) % 3) - 1
-    pixels[y * width + x] = points.kind[k] === 1 ? BLUE[Math.min(6, Math.max(2, Math.round(points.tone[k] * 6) + lift))] : old[Math.min(5, Math.max(1, Math.round(points.tone[k] * 5) + lift))]
+    const ink = points.kind[k] === 1 ? BLUE[Math.min(6, Math.max(2, Math.round(points.tone[k] * 6) + lift))] : old[Math.min(5, Math.max(1, Math.round(points.tone[k] * 5) + lift))]
+    pixels[y * width + x] = raise !== null && raise.share * 16 > (k & 15) ? raise.inks[ink] : ink
   }
   return n
 }

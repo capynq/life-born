@@ -51,7 +51,7 @@ export interface SystemRecord {
   hit?: number
   /* The bin of the last close pass of a massive neighbour, which turns that bin into a comet shower. */
   showerBin?: number
-  /* Life (LB-7): one entry per planet slot that has ever been habitable, in slot order; absent on a record that predates life, which the first life tick back-fills. See systems/life.ts. */
+  /* Life (LB-7): one entry per planet slot that has ever been habitable, in slot order; absent on a released rogue's record until it has one. See systems/life.ts. */
   life?: LifeSlot[]
   /* The time the entries of `life` are credited to: the last read of this host's worlds, on the tick's grid or by a hook. On a rogue's own record, `life` holds the rogue's one entry (slot rogueDrawSlot(rogueIdx)) and `lifeAt` its last read. */
   lifeAt?: number

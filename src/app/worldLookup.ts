@@ -3,6 +3,7 @@ import type { PlanetLook } from '../surface/look'
 import type { CivLook } from '../surface/civLook'
 import { moonAnchorInto, type Point } from '../render/planets'
 import { moonWorldOrbit } from '../render/closeScene'
+import type { ColonyLook } from '../render/colonies/colonyRule'
 import { Z0, type CloseBody } from '../render/closeup'
 import { ageHost, habitabilityLight, hostTimeOf, type AgedHost } from '../systems/habitability'
 import type { GalaxyTracker } from '../galaxies/tracker'
@@ -57,7 +58,7 @@ export interface WorldLookupDeps {
   galaxies: Pick<GalaxyTracker, 'galaxyNameOfBody'>
   rogueCauses: Pick<RogueCauses, 'get'>
   life?: Pick<LifeBook, 'rowOf' | 'rungOf' | 'lossOf' | 'fallOf' | 'tally'>
-  civ?: { markOf(hostId: number, sysId: number, planet: number): CivLook | undefined; dwellersAt?(hostId: number, planet: number): string | undefined }
+  civ?: { markOf(hostId: number, sysId: number, planet: number): CivLook | undefined; dwellersAt?(hostId: number, planet: number): string | undefined; colonyAt?(hostId: number, sysId: number, planet: number): ColonyLook | null }
 }
 
 /* Stateless reads of the world behind a body id: its system, host spec, light, planet state and the text the tooltips and the Your Stars rows show. Every member is an arrow property so a caller may hold it bare. */
@@ -121,8 +122,11 @@ export class WorldLookup {
     return { ...look, life: this.d.life.rungOf(frame.id[index], planetIndex), ...(civ === undefined ? {} : { civ }) }
   }
 
-  /* How a civilisation shows on this world, or undefined when none does. A settled world shows the colony look on the planet slot the civ lights table names. */
+  /* How a civilisation shows on this world, or undefined when none does. */
   readonly civOf = (frame: FrameData, index: number, planetIndex: number): CivLook | undefined => this.d.civ?.markOf(frame.id[index], hostSystemId(frame, index), planetIndex)
+
+  /* The colony that stands on this world, or its ruins; null for none. */
+  readonly colonyOf = (frame: FrameData, index: number, planetIndex: number): ColonyLook | null => this.d.civ?.colonyAt?.(frame.id[index], hostSystemId(frame, index), planetIndex) ?? null
 
   readonly lifeCardOf = (frame: FrameData, index: number, planetIndex: number): LifeCardLines => {
     const { life } = this.d
@@ -177,7 +181,7 @@ export class WorldLookup {
       key: frame.id[index],
       starSeed: starSystemSeed(this.d.seed, sysId),
       look: this.hostLookOf(frame, index),
-      ...(this.d.civ === undefined ? {} : { civ: host.planets.map((p) => this.civOf(frame, index, p.index)) }),
+      ...(this.d.civ === undefined ? {} : { civ: host.planets.map((p) => this.civOf(frame, index, p.index)), colony: host.planets.map((p) => this.colonyOf(frame, index, p.index)) }),
       ...(this.d.life === undefined ? {} : { life: host.planets.map((p) => this.d.life?.rungOf(frame.id[index], p.index) ?? 0), lifeWords: host.planets.map((p) => this.dwellerWordOf(frame.id[index], p.index)) }),
       planets: host.planets,
       states: host.planets.map((p) => this.worldStateOf(p, frame, index)),

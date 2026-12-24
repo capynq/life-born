@@ -1,4 +1,4 @@
-import { anchoredState, REFRESH_STEPS } from '../../src/features/civs'
+import { civStateOf, REFRESH_STEPS } from '../../src/features/civs'
 import { presentPlanets } from '../../src/features/civs/refresh'
 import { SYSTEM_COMPONENT, type SystemRecord } from '../../src/features/planetSystems'
 import { worldDigestOf, worldsStateOf, type WorldRecord } from '../../src/features/worlds'
@@ -10,10 +10,10 @@ import { digestsOf } from './handPowers'
 
 export const HOMES = 6
 
-/* Test-only founding on rocky worlds (the civSim helper takes each host's first planet, often a gas world): `count` civs at RISING on open lights in a galaxy, every `every`-th by graph index, each on its host's first present rocky or icy world of 0.2 Earth masses or more. */
+/* Test-only founding on rocky worlds (the civSim helper takes each host's first planet, often a gas world): `count` civs at RISING on open lights in a galaxy, every `every`-th by graph index, each on its host's first present wet rocky world of 0.2 Earth masses or more (dry and icy ones can leave a world with a single town). */
 export function foundHomeCivs(host: SimHost, count = HOMES, every = 5): TestHome[] {
   const { region } = host
-  const state = anchoredState(region)
+  const state = civStateOf(region)
   const w = worldOf(host)
   const inGalaxy = (): boolean => w.graph.galaxy.subarray(0, w.graph.n).some((key, j) => key >= 0 && w.graph.open[j] === 1)
   for (let guard = 0; !inGalaxy() && guard < 2 * REFRESH_STEPS; guard++) {
@@ -27,12 +27,14 @@ export function foundHomeCivs(host: SimHost, count = HOMES, every = 5): TestHome
       continue
     }
     const record = records.get(state.host[j])
-    const planet = record === undefined ? undefined : presentPlanets(region, record).find((p) => (p.composition === 'rocky' || p.composition === 'icy') && p.massEarth >= 0.2)
+    const planet = record === undefined ? undefined : presentPlanets(region, record).find((p) => p.composition === 'rocky' && p.wet && p.massEarth >= 0.2)
     if (planet === undefined || seen++ % every !== 0) {
       continue
     }
     homes.push({ light: j, sysId: w.graph.sys[j], slot: planet.index })
   }
+  /* Same-year foundings take ids in sysId order, so sorted homes hold civ i on home i. */
+  homes.sort((a, b) => a.sysId - b.sysId)
   for (const home of homes) {
     queueFound(w, { light: home.light, slot: home.slot, run: 1, ice: false }, w.civYear)
   }

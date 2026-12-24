@@ -13,7 +13,7 @@ import { hostFacts, type HostFacts } from '../life/facts'
 import { SYSTEM_COMPONENT, type SystemRecord } from '../planetSystems/types'
 import { HAND_MISS, type HandCommand, type HandTarget } from './types'
 
-/* How far an old save's bombard cursor may trail now before a power waits for its back-fill (powers design 2, step 2). */
+/* How far a host's bombard cursor may trail now before a power waits for it (powers design 2, step 2). */
 const CATCH_UP_BINS = 2
 
 /* The civ consequence of a comet's fall on a live civ's seat world (powers design 2.4): the civ, homeLost's branch, whether the crisis opens, and the seat it would move to (its system id, or -1). */
@@ -53,9 +53,9 @@ export function recordFor(region: Region, target: HandTarget): { index: number; 
   return record === undefined || record.sysId !== target.sysId ? null : { index, record }
 }
 
-/* An old save's host whose schedule or life is still being back-filled. */
+/* A host whose impact schedule is still being folded. */
 export function catchingUp(region: Region, record: SystemRecord): boolean {
-  return record.bin === undefined || record.bin < Math.floor(region.time / BIN_S) - CATCH_UP_BINS || record.life === undefined
+  return record.bin === undefined || record.bin < Math.floor(region.time / BIN_S) - CATCH_UP_BINS
 }
 
 function queryOf(region: Region, record: SystemRecord, command: Pick<HandCommand, 'power' | 'arg'>, rate: number, preview: boolean): HandQuery {

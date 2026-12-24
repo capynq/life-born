@@ -26,7 +26,7 @@ import { HandEarn } from './handEarn'
 import { barViewOf, chipsOf, type HandWorldFacts } from './handView'
 
 export const FIRSTS_SCAN_MS = 1000
-/* An older save's life rows can still be back-filled for a few seconds after load; its seed reads them that long. */
+/* A resumed save with nothing earned is seeded from the rows that arrive in this long after load. */
 export const SEED_MS = 15000
 export const SEED_EVERY_MS = 1000
 

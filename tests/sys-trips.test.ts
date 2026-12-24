@@ -182,6 +182,8 @@ describe('the table', () => {
     s.civ.stage = STAGE.starfaring
     s.civ.ring = 0.5
     s.civ.ringAt = year
+    /* A full people sends more than one builder a year, so one is in the window whatever the lane's phase. */
+    s.civ.P = 1
     makeBuilding(s, year)
     atYear(s.host, year + EPS)
     watch.refresh(s.host.region, new Float64Array(0))

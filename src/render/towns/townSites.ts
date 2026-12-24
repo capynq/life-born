@@ -112,8 +112,8 @@ function scattered(shade: Uint8Array, { civ }: CivMarks, cols: number, rows: num
     if (first) {
       const kind = kindOf(shade[cell])
       const h = cellHash(seed ^ (SCATTER_SALT + 1), cell)
-      const [least, more] = civ.colony ? SCATTER_SIZE.colony : kind === CIV_KIND.bright ? SCATTER_SIZE.bright : SCATTER_SIZE.other
-      const size = least + more * (civ.colony ? h : h * h)
+      const [least, more] = kind === CIV_KIND.bright ? SCATTER_SIZE.bright : SCATTER_SIZE.other
+      const size = least + more * h * h
       sites.push(siteAt(cell, cols, rows, sizeClass(size), gradeOf(size), era, kind === CIV_KIND.dim ? LIGHT.dim : LIGHT.core, seed))
     }
   }

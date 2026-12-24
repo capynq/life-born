@@ -1,10 +1,8 @@
 import { VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
 import { parseFate, parseParams, parseSpin, parseWorldParams } from '../ui/params'
-import { isLegacyKey, SAVE_FORMAT, universeKey, withoutRemovedOptions, type SaveIndexEntry, type SaveRecord, type UniverseOptions } from './format'
+import { universeKey, type SaveIndexEntry, type SaveRecord, type UniverseOptions } from './format'
 
-export type BootPlan = { kind: 'fresh'; seed: number; options: UniverseOptions } | { kind: 'resume'; record: SaveRecord; tolerant: boolean }
-
-export const LEGACY_UNIVERSE_NOTICE = 'That saved universe was made in the old, non-expanding Life-Born and cannot continue · a new universe began'
+export type BootPlan = { kind: 'fresh'; seed: number; options: UniverseOptions } | { kind: 'resume'; record: SaveRecord }
 
 export function configUniverseDefaults(): UniverseOptions {
   return {
@@ -23,11 +21,6 @@ export function optionsFromSearch(search: string, defaults: UniverseOptions): Un
     spin: parseSpin(search) ?? defaults.spin,
     fate: parseFate(search) ?? defaults.fate,
   }
-}
-
-/* A save of the legacy universe cannot be resumed: the expanding box is the only universe now. */
-export function isLegacyUniverse(entry: Pick<SaveIndexEntry, 'key'>): boolean {
-  return isLegacyKey(entry.key)
 }
 
 function newest(index: readonly SaveIndexEntry[]): SaveIndexEntry | null {
@@ -49,13 +42,6 @@ export function saveOffer(search: string, index: readonly SaveIndexEntry[], defa
     return exact
   }
   return newest(
-    index.filter((entry) => {
-      const entryOptions = withoutRemovedOptions(entry.options)
-      return entry.seed === params.seed && universeKey(params.seed, optionsFromSearch(search, entryOptions)) === universeKey(params.seed, entryOptions)
-    }),
+    index.filter((entry) => entry.seed === params.seed && universeKey(params.seed, optionsFromSearch(search, entry.options)) === universeKey(params.seed, entry.options)),
   )
-}
-
-export function isLoadable(entry: SaveIndexEntry): boolean {
-  return entry.format === SAVE_FORMAT
 }

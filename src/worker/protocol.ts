@@ -5,7 +5,6 @@ import type { SimEvent } from '../engine/events'
 import type { Snapshot } from '../engine/snapshot'
 import type { Fate, FateEnd } from '../features/fate'
 import type { FeedRecord } from './feed'
-import type { MigrationReport } from '../engine/restoreTolerant'
 
 export type Epoch = 'singularity' | 'inflation' | 'cosmos'
 
@@ -49,7 +48,7 @@ export interface FrameData {
   sysCut: Float32Array
   /* One bit per planet slot that has not formed yet, set only for hosts younger than the longest formation window. */
   sysForming: Uint16Array
-  /* Metallicity Z/Z☉ of each body from the tracer, -1 when it is not known (the tracer is off, or a star predates the tracer in an old save). */
+  /* Metallicity Z/Z☉ of each body from the tracer, -1 when it is not known (the tracer is off). */
   z: Float32Array
   /* One bit per slot that never formed because its star was born too poor in metals (also set in the never byte of sysForming). */
   sysBarren: Uint8Array
@@ -134,7 +133,6 @@ export interface HostSaveState {
 export interface ResumeState {
   snapshot: Snapshot
   host: HostSaveState
-  tolerant?: boolean
 }
 
 export interface WorkerSave {
@@ -161,7 +159,7 @@ export type ToWorker =
   | { type: 'watchTrips'; sysId: number | null }
 
 export type FromWorker =
-  | { type: 'ready'; seed: number; resumed: boolean; migrated: MigrationReport | null }
+  | { type: 'ready'; seed: number; resumed: boolean }
   | { type: 'frame'; frame: FrameData; events: SimEvent[]; stats: FrameStats }
   | { type: 'saved'; save: WorkerSave }
   | { type: 'resumeFailed'; reason: string }

@@ -43,7 +43,7 @@ function climb(region: Region, facts: HostFacts, parent: PlanetSpec, entry: Life
   return stepped
 }
 
-/* Reads one host's moons at `to`, as readHost reads its planets, on their own clock (`moonAt`, so a moon read never moves the planets' `lifeAt`): each open ladder banks the time since the last read, capped below minds (moonTopRung), and a spell opens, ends or switches at the time its parent's light curve changed it (a moon opens no earlier than its parent formed). A moon whose parent slot is gone (stripped, engulfed, cut by a companion) loses its entry, its life ending with cause star. With no moon cursor yet (a new host, or an old save) the window is one stride, so an old save's moons start fresh, with no back-fill. Moons take no impacts; their clock is the parent's 10 km clock (moonWorld). Nothing is written to a host whose moons have never been habitable. */
+/* Reads one host's moons at `to`, as readHost reads its planets, on their own clock (`moonAt`, so a moon read never moves the planets' `lifeAt`): each open ladder banks the time since the last read, capped below minds (moonTopRung), and a spell opens, ends or switches at the time its parent's light curve changed it (a moon opens no earlier than its parent formed). A moon whose parent slot is gone (stripped, engulfed, cut by a companion) loses its entry, its life ending with cause star. With no moon cursor yet (a new host) the window is one stride. Moons take no impacts; their clock is the parent's 10 km clock (moonWorld). Nothing is written to a host whose moons have never been habitable. */
 export function readMoons(region: Region, facts: HostFacts, to: number): void {
   const { record } = facts
   const moons = moonsOf(facts.seed, record)

@@ -1,5 +1,7 @@
 import type { Galaxy } from '../galaxies/trackerTypes'
 import type { HaloRow } from '../galaxies/haloRows'
+import { CROWD } from '../render/galaxyBody.constants'
+import { crowdOf, type Crowd } from '../render/galaxyCrowd'
 import { READ, TURN_MOST_S } from '../render/galaxyForm.constants'
 import type { GalaxyForms } from '../render/galaxyFormDraw'
 import type { GalaxyBody, GalaxyReading } from '../render/galaxyReading'
@@ -32,7 +34,7 @@ export class GalaxyReader {
       const last = this.readAt.get(body.key)
       if (last === undefined) {
         if (first++ < READ.firstAtOnce) {
-          this.take(body, frame, atS)
+          this.take(body, bodies, frame, atS)
         }
       } else if (last <= since) {
         since = last
@@ -40,7 +42,7 @@ export class GalaxyReader {
       }
     }
     if (oldest !== null && first === 0) {
-      this.take(oldest, frame, atS)
+      this.take(oldest, bodies, frame, atS)
     }
     if (this.readAt.size > 2 * bodies.length + 8) {
       const now = new Set(bodies.map((b) => b.key))
@@ -52,10 +54,37 @@ export class GalaxyReader {
     }
   }
 
-  private take(body: GalaxyBody, frame: ReadFrame, atS: number): void {
+  private take(body: GalaxyBody, bodies: readonly GalaxyBody[], frame: ReadFrame, atS: number): void {
     this.readAt.set(body.key, atS)
-    this.forms.read(body, readGalaxy(frame, body, this.seed))
+    const beside = bodies.filter((b) => b !== body && b.uid === body.uid).map((b) => this.forms.placeOf(b))
+    this.forms.read(body, readGalaxy(frame, body, this.seed), readCrowd(frame, this.forms.placeOf(body), beside, body.galaxy.members))
   }
+}
+
+type Place = ReturnType<GalaxyForms['placeOf']>
+
+/* How a galaxy's own stars lie about the place it is painted at, in its radii. Where two forms share the stars of one record, each star is counted with the nearer. */
+export function readCrowd(f: ReadFrame, at: Place, beside: readonly Place[], members: ReadonlySet<number>): Crowd {
+  const xs: number[] = []
+  const ys: number[] = []
+  const reach = CROWD.span * at.radius
+  const away = (v: number, from: number): number => (f.period > 0 ? wrapDelta(v - from, f.period) : v - from)
+  for (let i = 0; i < f.count; i++) {
+    if (f.kind[i] !== Kind.Star) {
+      continue
+    }
+    const dx = away(f.x[i], at.x)
+    const dy = away(f.y[i], at.y)
+    if (Math.abs(dx) > reach || Math.abs(dy) > reach || !members.has(f.id[i])) {
+      continue
+    }
+    const d = Math.hypot(dx, dy) / at.radius
+    if (beside.every((o) => Math.hypot(away(f.x[i], o.x), away(f.y[i], o.y)) / o.radius >= d)) {
+      xs.push(dx / at.radius)
+      ys.push(dy / at.radius)
+    }
+  }
+  return crowdOf(xs, ys)
 }
 
 /* One pass over the bodies inside a galaxy's reach. */

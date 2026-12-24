@@ -71,7 +71,7 @@ describe('a remnant remembers its progenitor (CARD-1)', () => {
     expect(region.bodies.progenitor[region.bodies.indexOf(died.remnantId)]).toBe(70)
   })
 
-  test('a save keeps the column, and an older save without it reads 0', () => {
+  test('a save keeps the column', () => {
     const region = handRegion(3)
     const id = region.addBody({ kind: Kind.Star, x: 0, y: 0, mass: 24 })
     setFuel(region, id, 0.9999)
@@ -80,10 +80,6 @@ describe('a remnant remembers its progenitor (CARD-1)', () => {
     const resumed = new Bodies(1)
     resumed.importState(state)
     expect(resumed.progenitor[resumed.indexOf(died.remnantId)]).toBe(died.mass)
-    delete state.arrays.progenitor
-    const older = new Bodies(1)
-    older.importState(state)
-    expect(older.progenitor[older.indexOf(died.remnantId)]).toBe(0)
   })
 
   test('the card and the hover name the progenitor, not the remnant; an unknown progenitor shows only the remnant mass', () => {
@@ -197,18 +193,6 @@ describe('the metals row for remnants (CARD-9)', () => {
     const at = region.bodies.indexOf(died.remnantId)
     expect(region.bodies.kind[at]).toBe(Kind.WhiteDwarf)
     expect(frame.z[at]).toBeCloseTo(1.5, 3)
-  })
-
-  test('a remnant older than the tracer reads unknown, not pristine', () => {
-    const { region } = solarStarDying()
-    const died = stepUntilDeath(region)
-    const remnant = region.bodies.indexOf(died.remnantId)
-    region.bodies.age[remnant] = 5
-    const ledger = region.featureState.metals as { since?: number }
-    ledger.since = region.time
-    const frame = allocateFrame(256)
-    fillFrame(region, frame)
-    expect(frame.z[remnant]).toBe(-1)
   })
 })
 

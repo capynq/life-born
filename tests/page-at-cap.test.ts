@@ -11,12 +11,11 @@ import { Camera } from '../src/render/camera'
 import { wrapCoord } from '../src/render/period'
 import { SceneRenderer } from '../src/render/scene'
 import type { SaveRecord } from '../src/save/format'
-import { isOlderUniverse } from '../src/save/migrate'
 import { Kind } from '../src/sim/bodies'
 import type { FrameData } from '../src/worker/protocol'
 import { openSimHost } from '../src/worker/simHost'
 
-const FIXTURE = new URL('./fixtures/save-0d09c47.v8.gz', import.meta.url).pathname
+const FIXTURE = new URL('./fixtures/save-seed2.600.v8.gz', import.meta.url).pathname
 const WIDTH = 426
 const HEIGHT = 240
 const TIMEOUT = 120_000
@@ -26,7 +25,7 @@ type Column = Exclude<FrameData[keyof FrameData], number | string | boolean | nu
 /* A real frame from the 600 game-s fixture, grown to the body cap by repeating its own rows: LIMITS.maxDust dust, the rest non-dust, every copy with a fresh id, a nudged position inside the box and no planet system. */
 function frameAtCap(): FrameData {
   const record = deserialize(gunzipSync(readFileSync(FIXTURE))) as SaveRecord
-  const opened = openSimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host, tolerant: isOlderUniverse(record) } })
+  const opened = openSimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host } })
   if (!opened.ok) {
     throw new Error(opened.reason)
   }

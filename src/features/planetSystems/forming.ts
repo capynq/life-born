@@ -3,7 +3,7 @@ import { FORMATION_MAX, formsAt } from '../../systems/formation'
 import type { PlanetSpec } from '../../systems/types'
 import type { SystemRecord } from './types'
 
-/* A slot is forming while its host is younger than the slot's formation delay. A record without bornAt, one carried over from a save written before planets formed in real time, is fully formed. */
+/* A slot is forming while its host is younger than the slot's formation delay. A record without bornAt (a released rogue's) is fully formed. */
 export function isForming(region: Region, record: SystemRecord, planet: PlanetSpec): boolean {
   if (record.bornAt === undefined) {
     return false

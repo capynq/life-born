@@ -109,14 +109,13 @@ describe('the plates in the system view', () => {
 })
 
 describe('the home ring (W5)', () => {
-  const look = { stage: STAGE.starfaring, hue: 3, cover: 0.4, mode: 0, ice: false, colony: false }
+  const look = { stage: STAGE.starfaring, hue: 3, cover: 0.4, mode: 0, ice: false }
 
-  test('a ring line and floor(ring x 12) habitats; none without a ring, on a colony', () => {
+  test('a ring line and floor(ring x 12) habitats; none without a ring', () => {
     expect(homeRingSprites(look)).toHaveLength(0)
     expect(homeRingSprites({ ...look, ring: 0.67 })).toHaveLength(1 + 8)
     expect(homeRingSprites({ ...look, ring: 1 })).toHaveLength(1 + 12)
     expect(homeRingSprites({ ...look, ring: 0.02 })).toHaveLength(1)
-    expect(homeRingSprites({ ...look, ring: 1, colony: true })).toHaveLength(0)
     expect(homeRingSprites({ ...look, ring: 1 })[0].glyph).toBe('arc')
   })
 

@@ -44,7 +44,7 @@ export class CraftScene {
     const entry = (host: number, sysId: number): SystemCraft => {
       let c = this.craft.get(host)
       if (c === undefined) {
-        c = { sysId, civ: -1, hue: 0, seat: -1, hops: 0, busy: 0, habitats: 0, ring: 0, builders: 0, builderHue: 0, builderSeat: -1, swarm: 0 }
+        c = { sysId, civ: -1, hue: 0, seat: -1, hops: 0, busy: 0, habitats: 0, ring: 0, builders: 0, builderCiv: -1, builderHue: 0, builderSeat: -1, swarm: 0 }
         this.craft.set(host, c)
       }
       return c
@@ -72,7 +72,7 @@ export class CraftScene {
       }
       const builders = buildersOf(info, home, mark.swarm)
       if (builders > 0) {
-        Object.assign(entry(mark.host, mark.sysId), { builders, builderHue: hueOf(info.id), builderSeat: info.seatHost === mark.host ? info.seatSlot : -1, swarm: mark.swarm })
+        Object.assign(entry(mark.host, mark.sysId), { builders, builderCiv: info.id, builderHue: hueOf(info.id), builderSeat: info.seatHost === mark.host ? info.seatSlot : -1, swarm: mark.swarm })
       }
     }
   }
@@ -99,7 +99,7 @@ export class CraftScene {
         const info = book.civs.get(f.civ)
         const sys = inbound ? f.to : f.from
         const slot = info !== undefined && info.seatHost === host ? info.seatSlot : (this.colony.get(lightKey(sys, f.civ)) ?? -1)
-        this.legs.push({ host, hue: hueOf(f.civ), slot, dx: dx / len, dy: dy / len, u, inbound, probe: f.probe })
+        this.legs.push({ host, civ: f.civ, hue: hueOf(f.civ), slot, dx: dx / len, dy: dy / len, u, inbound, probe: f.probe })
       }
     }
   }

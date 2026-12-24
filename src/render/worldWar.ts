@@ -87,7 +87,7 @@ function unitOf(cell: number, cols: number, rows: number, out: number[]): number
   return out
 }
 
-/* The sides of a war, the one that opened it first; a, b when its row names none (-1: a world saved before the attacker was kept). */
+/* The sides of a war, the one that opened it first; a, b when its row names none. */
 export function warSides(war: Pick<War, 'a' | 'b' | 'attacker'>): [number, number] {
   return war.attacker === war.b ? [war.b, war.a] : [war.a, war.b]
 }

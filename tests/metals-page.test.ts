@@ -1,22 +1,15 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { deserialize } from 'node:v8'
-import { gunzipSync } from 'node:zlib'
 import { GAME_SIM } from '../src/config'
 import { bandOf, blendBands, GalaxyMetals, metalBands, MIN_BIN_STARS, type MetalBands, type MetalSource } from '../src/galaxies/metalBands'
-import { metalLedger } from '../src/features/metals'
 import { Kind } from '../src/sim/bodies'
-import type { SaveRecord } from '../src/save/format'
-import { isOlderUniverse } from '../src/save/migrate'
 import { bandLine, formatZ, galaxyMedianZ, galaxyMetalLines, galaxyMetalsHeading, metalsLine, metalsTip } from '../src/ui/describeMetals'
 import { ghzRingOf } from '../src/render/ghzRing'
 import { FeedLog } from '../src/ui/feedLog'
 import { MetalFirsts, type MetalFrame } from '../src/ui/metalFirsts'
 import type { FeedRecord } from '../src/worker/feed'
 import { allocateFrame, fillFrame } from '../src/worker/frameData'
-import { createGameRegion, openSimHost } from '../src/worker/simHost'
+import { createGameRegion } from '../src/worker/simHost'
 
-const OLD_FIXTURE = new URL('./fixtures/save-0d09c47.v8.gz', import.meta.url).pathname
 const TIMEOUT = 300_000
 
 function frameOf(region: ReturnType<typeof createGameRegion>): ReturnType<typeof allocateFrame> {
@@ -73,33 +66,6 @@ describe('the frame z column', () => {
     expect(zs.length).toBeGreaterThan(0)
     expect(zs.every((z) => z >= 0)).toBe(true)
     expect(zs.some((z) => z > 0)).toBe(true)
-    expect(metalLedger(on).since).toBeUndefined()
-  }, TIMEOUT)
-
-  test('a save made before the tracer marks its stars unknown, and stars born after the load are known', () => {
-    const record = deserialize(gunzipSync(readFileSync(OLD_FIXTURE))) as SaveRecord
-    const opened = openSimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host, tolerant: isOlderUniverse(record) } })
-    expect(opened.ok).toBe(true)
-    if (!opened.ok) {
-      return
-    }
-    const { region } = opened.host
-    expect(metalLedger(region).since).toBe(region.time)
-    const before = starsZ(frameOf(region))
-    expect(before.length).toBeGreaterThan(0)
-    expect(before.every((z) => z === -1)).toBe(true)
-    let born = -1
-    region.events.on('starBorn', (event) => {
-      born = born < 0 ? event.id : born
-    })
-    for (let s = 0; s < 6000 && born < 0; s++) {
-      region.step()
-    }
-    expect(born).toBeGreaterThan(0)
-    const frame = frameOf(region)
-    const at = Array.from(frame.id.subarray(0, frame.count)).indexOf(born)
-    expect(at).toBeGreaterThanOrEqual(0)
-    expect(frame.z[at]).toBeGreaterThanOrEqual(0)
   }, TIMEOUT)
 })
 

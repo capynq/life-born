@@ -137,8 +137,7 @@ export function civPlaceOf(book: CivBook, sysId: number, hostId: number, planet:
   }
   let latest: Epitaph | null = null
   for (const e of book.epitaphs.values()) {
-    const home = book.homeOf.get(e.id)
-    if ((planet === null ? e.homeSys === sysId : home !== undefined && home.host === hostId && home.slot === planet) && (latest === null || e.ended >= latest.ended)) {
+    if (e.homeSys === sysId && (planet === null || e.slot === planet) && (latest === null || e.ended >= latest.ended)) {
       latest = e
     }
   }

@@ -1,4 +1,6 @@
 import { CloseGlobe } from './closeGlobe'
+import type { ColonyLook } from './colonies/colonyRule'
+import { siteSlices } from './colonies/colonySites'
 import { dayInksOf } from './dayInks'
 import { LOOK, type Look } from './planetGeometry'
 import { Framebuffer } from './framebuffer'
@@ -14,6 +16,7 @@ import { heatStepOf, NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
 import { moonSlices } from '../surface/moons'
 import type { MorphSide } from '../surface/morphPlan'
 import { whole, type Slices } from '../surface/slices'
+import type { Climate, Surface } from '../surface/types'
 import type { MoonSpec, PlanetClass } from '../systems/types'
 import { CLIMATE_BUCKET_K, lockFor, lookCode } from './surfaceSlot'
 import { HANDOFF_GLOBE_MIN_PX, orbitSeasonOf } from './closeFrame'
@@ -57,6 +60,8 @@ export interface RigPrep {
   moon?: MoonPrep
   /* The world's map, where it is the home world the page watches. */
   home?: WorldMap | null
+  /* What a people from elsewhere has built on it. */
+  colony?: ColonyLook | null
   around?: Around
 }
 
@@ -127,6 +132,7 @@ export class CloseBodyRig {
     const want: Shown = { prep, season: orbitSeasonOf(prep.planet.period, prep.planet.m0, time) }
     this.globe.home = prep.home ?? null
     this.small.home = this.globe.home
+    this.globe.colony = this.small.colony = prep.colony ?? null
     this.living.around = this.smallLiving.around = prep.around
     if (urgent) {
       this.job = null
@@ -182,6 +188,9 @@ export class CloseBodyRig {
     if (this.built && this.stampNow() === this.stamp) {
       return false
     }
+    if (!this.built && this.slot.current !== null) {
+      whole(this.colonySlices(want.prep, this.slot.current, this.slot.climateMap ?? undefined))
+    }
     whole(this.pictureSlices(light, time))
     return true
   }
@@ -192,6 +201,8 @@ export class CloseBodyRig {
       const { view, side } = yield* this.slot.makeSlices(() => this.view ?? this.slot.follow(planet, cls, starSeed, seedIndex, tempK, look), planet, cls, starSeed, seedIndex, tempK, want.season, look)
       yield
       yield* this.groundSlices(side)
+      yield
+      yield* this.colonySlices(want.prep, side.surface, side.climate)
       yield
       this.slot.show(view, planet, cls, starSeed, seedIndex, tempK, want.season, undefined, look)
     } else {
@@ -221,6 +232,13 @@ export class CloseBodyRig {
       while (bakeSlice(surface, groundWidthFor(HANDOFF_GLOBE_MIN_PX))) {
         yield
       }
+    }
+  }
+
+  /* Where a colony stands on it; one that comes later is laid out by the globe as it draws (colonies/colonyView.ts). */
+  private *colonySlices(prep: RigPrep, surface: Surface, climate: Climate | undefined): Slices<void> {
+    if (prep.colony) {
+      yield* siteSlices(surface, climate, lockFor(prep.planet, prep.look ?? NEUTRAL_LOOK) === 'locked')
     }
   }
 

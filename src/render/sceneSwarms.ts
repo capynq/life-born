@@ -49,11 +49,11 @@ export function skipped(state: SceneState, sys: ActiveSystem, p: PlanetSpec): bo
 }
 
 /* How many habitat dots a ring mark of radius rr shows, and where the h-th of n sits on it. */
-export function ringMarkHabitats(ring: number, rr: number): number {
+function ringMarkHabitats(ring: number, rr: number): number {
   return Math.min(RING_MARK_HABITATS, Math.floor(ring * RING_MARK_HABITATS), Math.floor((TAU * Math.min(1, ring) * rr) / 3))
 }
 
-export function ringHabitatInto(out: Point, x: number, y: number, rr: number, ring: number, h: number, n: number): Point {
+function ringHabitatInto(out: Point, x: number, y: number, rr: number, ring: number, h: number, n: number): Point {
   const t = Math.PI / 2 + (TAU * Math.min(1, ring) * (h + 0.5)) / n
   out.x = Math.floor(x + rr * Math.cos(t))
   out.y = Math.floor(y + rr * Math.sin(t) * RING_MARK_FLAT)

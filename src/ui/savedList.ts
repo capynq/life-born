@@ -1,3 +1,4 @@
+import { colonyMark, type ColonyLook } from '../render/colonies/colonyRule'
 import type { PlanetLook } from '../surface/look'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
 import { SMALL_ART } from './artUnit'
@@ -8,7 +9,7 @@ import { StarPortrait, type StarLook } from './starPortrait'
 
 export type RowArt =
   | { kind: 'star'; look: StarLook }
-  | { kind: 'planet'; planet: PlanetSpec; cls: PlanetClass; starSeed: number; planetIndex: number; tempK: number; look?: PlanetLook }
+  | { kind: 'planet'; planet: PlanetSpec; cls: PlanetClass; starSeed: number; planetIndex: number; tempK: number; look?: PlanetLook; colony?: ColonyLook | null }
 
 export interface SavedRowData {
   key: string
@@ -22,9 +23,9 @@ export interface SavedRowData {
 
 const ART_HEAT_BUCKET_K = 25
 
-/* What repaints a row's picture: a planet's class and its heat in coarse steps, so a world that scorches under an ageing star is drawn anew. */
+/* What repaints a row's picture: a planet's class, its heat in coarse steps and its colony, so a world that scorches under an ageing star is drawn anew. */
 export function artMark(art: RowArt): string {
-  return art.kind === 'planet' ? `${art.cls}${Math.round(art.tempK / ART_HEAT_BUCKET_K)}` : ''
+  return art.kind === 'planet' ? `${art.cls}${Math.round(art.tempK / ART_HEAT_BUCKET_K)}${colonyMark(art.colony ?? null)}` : ''
 }
 
 const LIGHT: Vec2 = { x: -1, y: 0 }
@@ -87,6 +88,7 @@ export class SavedList {
     if (data.art.kind === 'planet') {
       const a = data.art
       art.planet.show(a.planet, a.cls, a.starSeed, a.planetIndex, a.tempK, a.look)
+      art.planet.colony = a.colony ?? null
       art.planet.still(LIGHT)
       art.star.canvas.hidden = true
     } else {

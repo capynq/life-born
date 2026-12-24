@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Camera } from '../src/render/camera'
-import { Framebuffer } from '../src/render/framebuffer'
 import { FAR_OUTLINE_DIM, GalaxyBorders, OUTLINE_BINS, OUTLINE_FULL_PX, OUTLINE_SHOW_PX, outlineVisibility, REACH_PERCENTILE, reachProfileOf, tidalRadius } from '../src/render/galaxyBorders'
-import { memberTintOf, SceneRenderer } from '../src/render/scene'
-import { C } from '../src/render/palette'
 import { nearImage } from '../src/render/period'
 import type { FrameBodies } from '../src/galaxies/membership'
 import { Kind } from '../src/sim/bodies'
@@ -53,18 +50,6 @@ function viewOf(stars: Star[], camX: number, camY: number, period: number): Fram
     id: Uint32Array.from(stars, (s) => s.id),
     mass: Float64Array.from(stars, () => 1),
   }
-}
-
-function haloBeyond(fb: Framebuffer, cx: number, cy: number, radius: number): number {
-  let sum = 0
-  for (let y = 0; y < fb.height; y++) {
-    for (let x = 0; x < fb.width; x++) {
-      if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) > radius + 2) {
-        sum += fb.emissive[(y * fb.width + x) * 3]
-      }
-    }
-  }
-  return sum
 }
 
 function binOf(x: number, y: number): number {
@@ -139,7 +124,7 @@ describe('reach easing and focus', () => {
         const galaxy = galaxyOf(1, members, 0, 0)
         borders.clockMs = () => f * frameMs
         borders.update(viewOf(all, camera.x, camera.y, 0), [galaxy, heavy], LINK, f * SIM_FRAME_MS, 1)
-        borders.draw(new Framebuffer(800, 600), camera, 1)
+        borders.show(camera, 1)
         const s = borders.lastStats()[0]
         if (s === undefined) {
           expect(f).toBeLessThan(fps)
@@ -156,46 +141,48 @@ describe('reach easing and focus', () => {
     })
   }
 
-  test('the reach is drawn only while its galaxy is hovered or selected, and fades in over real time', () => {
-    const camera = new Camera()
-    camera.setView(800, 600)
-    camera.zoom = 1
+  test('only the pointed or chosen galaxy is lit, and it comes in and goes out over real time', () => {
     const stars = diskOf(0, 0, 200, 40, 1)
-    const outward = diskOf(0, 0, 40, 160, 500)
-    const all = [...stars, ...outward]
-    const wide = { ...galaxyOf(1, all, 0, 0), radius: 200 } as Galaxy
-    const frame = (borders: GalaxyBorders, f: number, highlight: number | null): void => {
-      borders.clockMs = () => f * 16
-      borders.update(viewOf(all, camera.x, camera.y, 0), [wide], LINK, f * 16, highlight)
+    const galaxy = galaxyOf(1, stars, 0, 0)
+    const borders = new GalaxyBorders()
+    let ms = 0
+    const run = (forMs: number, highlight: number | null): number => {
+      for (const end = ms + forMs; ms < end; ms += 16) {
+        borders.clockMs = () => ms
+        borders.update(viewOf(stars, 0, 0, 0), [galaxy], LINK, ms, highlight)
+      }
+      return borders.edgeOf(1)!.focus
     }
+    expect(run(500, null)).toBe(0)
+    expect(borders.standBack(9999)).toBe(0)
+    const early = run(64, 1)
+    expect(early).toBeGreaterThan(0)
+    expect(early).toBeLessThan(0.3)
+    expect(run(400, 1)).toBeGreaterThan(0.55)
+    expect(run(2000, 1)).toBeGreaterThan(0.98)
+    expect(borders.standBack(9999)).toBeGreaterThan(0.98)
+    expect(borders.standBack(1)).toBe(0)
+    expect(run(400, null)).toBeLessThan(0.45)
+    expect(run(3000, null)).toBeLessThan(0.01)
+    expect(borders.standBack(9999)).toBe(0)
+  })
 
-    const idle = new GalaxyBorders()
-    idle.statsEnabled = true
-    for (let f = 0; f < 200; f++) {
-      frame(idle, f, null)
+  test('a pick that moves from one galaxy to another holds the rest still, and a regroup does not start it again', () => {
+    const a = diskOf(0, 0, 40, 30, 1)
+    const b = diskOf(300, 0, 40, 30, 1000)
+    const borders = new GalaxyBorders()
+    let ms = 0
+    const run = (frames: number, highlight: number, each: () => void): void => {
+      for (let f = 0; f < frames; f++, ms += 16) {
+        borders.clockMs = () => ms
+        borders.update(viewOf([...a, ...b], 0, 0, 0), [galaxyOf(1, a, 0, 0), galaxyOf(2, b, 300, 0)], LINK, ms, highlight)
+        each()
+      }
     }
-    const idleFb = new Framebuffer(800, 600)
-    idle.draw(idleFb, camera, 1)
-    const idleStat = idle.lastStats()[0]
-
-    const hovered = new GalaxyBorders()
-    hovered.statsEnabled = true
-    for (let f = 0; f < 200; f++) {
-      frame(hovered, f, 1)
-    }
-    const hoverFb = new Framebuffer(800, 600)
-    hovered.draw(hoverFb, camera, 1)
-
-    expect(idleStat.reachMaxPx).toBeGreaterThan(idleStat.maxRadiusPx + 4)
-    expect(haloBeyond(idleFb, 400, 300, idleStat.maxRadiusPx)).toBe(0)
-    expect(haloBeyond(hoverFb, 400, 300, idleStat.maxRadiusPx)).toBeGreaterThan(0)
-
-    const cold = new GalaxyBorders()
-    cold.statsEnabled = true
-    frame(cold, 0, 1)
-    const coldFb = new Framebuffer(800, 600)
-    cold.draw(coldFb, camera, 1)
-    expect(haloBeyond(coldFb, 400, 300, idleStat.maxRadiusPx)).toBe(0)
+    run(300, 1, () => undefined)
+    run(120, 2, () => expect(borders.standBack(9999)).toBeGreaterThan(0.98))
+    expect(borders.standBack(1)).toBeGreaterThan(0.95)
+    expect(borders.standBack(1000)).toBeLessThan(0.05)
   })
 
   test('with the box on, members past the 2-radius gather cut still set the reach and the outer count', () => {
@@ -213,40 +200,12 @@ describe('reach easing and focus', () => {
       borders.clockMs = () => f * 16
       borders.update(viewOf(all, camera.x, camera.y, PERIOD), [galaxy], LINK, f * 16, null, PERIOD)
     }
-    borders.draw(new Framebuffer(800, 600), camera, 1)
+    borders.show(camera, 1)
     const stat = borders.lastStats()[0]
     expect(stat.maxRadiusPx).toBeLessThan(60)
     expect(stat.reachMaxPx).toBeGreaterThan(90)
     expect(stat.reachMaxPx).toBeLessThan(130)
     expect(borders.outerCountOf(1)!).toBeGreaterThanOrEqual(far.length + strays.length)
-  })
-
-  test('the reach band keeps its pixel count when the camera moves by one pixel', () => {
-    const stars = diskOf(0, 0, 200, 40, 1)
-    const outward = diskOf(0, 0, 40, 160, 500)
-    const all = [...stars, ...outward]
-    const wide = { ...galaxyOf(1, all, 0, 0), radius: 200 } as Galaxy
-    const bandAt = (camX: number): number => {
-      const camera = new Camera()
-      camera.setView(800, 600)
-      camera.zoom = 1
-      camera.x = camX
-      const borders = new GalaxyBorders()
-      borders.statsEnabled = true
-      for (let f = 0; f < 200; f++) {
-        borders.clockMs = () => f * 16
-        borders.update(viewOf(all, 0, 0, 0), [wide], LINK, f * 16, 1)
-      }
-      const fb = new Framebuffer(800, 600)
-      borders.draw(fb, camera, 1)
-      const stat = borders.lastStats()[0]
-      return haloBeyond(fb, camera.worldToScreenX(0), camera.worldToScreenY(0), stat.maxRadiusPx)
-    }
-    const base = bandAt(0)
-    const shifted = bandAt(1)
-    expect(base).toBeGreaterThan(0)
-    expect(shifted / base).toBeGreaterThan(0.7)
-    expect(shifted / base).toBeLessThan(1.4)
   })
 
   test('the outer-halo count is the number of drawn members beyond the disc line', () => {
@@ -281,53 +240,7 @@ describe('outline visibility from afar', () => {
   })
 })
 
-describe('member tint and card line', () => {
-  test('the tint set is the hovered or selected galaxy members only, and absent when nothing is picked', () => {
-    const a = galaxyOf(1, diskOf(0, 0, 5, 5, 1), 0, 0)
-    const b = galaxyOf(2, diskOf(50, 0, 5, 5, 100), 50, 0)
-    const list = [a, b]
-    expect(memberTintOf(list, null)).toBeUndefined()
-    expect(memberTintOf(list, undefined)).toBeUndefined()
-    expect(memberTintOf(undefined, 1)).toBeUndefined()
-    expect(memberTintOf(list, 3)).toBeUndefined()
-    const tint = memberTintOf(list, 2)
-    expect(tint).toBe(b.members)
-    expect(tint?.has(1)).toBe(false)
-    expect(tint?.has(100)).toBe(true)
-  })
-
-  test('a tinted galaxy marks its own stars after bloom, leaving the glow unchanged', () => {
-    const scene = new SceneRenderer(200, 120, 1)
-    const camera = new Camera()
-    camera.setView(200, 120)
-    camera.zoom = 1
-    camera.x = 0
-    camera.y = 0
-    const view = {
-      count: 2,
-      kind: Uint8Array.of(Kind.Star, Kind.Star),
-      x: Float64Array.of(20, -20),
-      y: Float64Array.of(0, 0),
-      radius: Float64Array.of(1.5, 1.5),
-      id: Uint32Array.of(1, 2),
-      mass: Float64Array.of(1, 1),
-    }
-    const base = { epoch: 'cosmos' as const, time: 0, realTime: 0.5, showDarkMatter: false }
-    scene.draw(view, camera, base)
-    const plain = Float32Array.from(scene.fb.emissive)
-    scene.draw(view, camera, { ...base, tint: new Set([1]) })
-    const tinted = scene.fb.emissive
-    const memberAt = (Math.round(camera.worldToScreenY(0)) * 200 + Math.round(camera.worldToScreenX(20))) * 3
-    const otherAt = (Math.round(camera.worldToScreenY(0)) * 200 + Math.round(camera.worldToScreenX(-20))) * 3
-    expect(Array.from(tinted)).toEqual(Array.from(plain))
-    const memberPixel = memberAt / 3
-    const otherPixel = otherAt / 3
-    expect(scene.fb.pixels[memberPixel]).toBe(C.ice)
-    expect(scene.fb.pixels[otherPixel]).not.toBe(C.ice)
-    scene.draw(view, camera, base)
-    expect(scene.fb.pixels[memberPixel]).not.toBe(C.ice)
-  })
-
+describe('card line', () => {
   test('the card shows the outer-halo count in plain words, and nothing when it is unknown', () => {
     const live = { stars: 100, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, galaxySuns: 83.33333333333333, planets: 0, habitable: 0, age: 1000 }
     const id = { name: 'Vorlor', tag: 'LBG-0042' }

@@ -225,18 +225,3 @@ export function reachProfileOf(
   smoothBins(out)
   return kept
 }
-
-export function chaikin(src: Float64Array, n: number, dst: Float64Array): number {
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n
-    const px = src[2 * i]
-    const py = src[2 * i + 1]
-    const qx = src[2 * j]
-    const qy = src[2 * j + 1]
-    dst[4 * i] = 0.75 * px + 0.25 * qx
-    dst[4 * i + 1] = 0.75 * py + 0.25 * qy
-    dst[4 * i + 2] = 0.25 * px + 0.75 * qx
-    dst[4 * i + 3] = 0.25 * py + 0.75 * qy
-  }
-  return 2 * n
-}

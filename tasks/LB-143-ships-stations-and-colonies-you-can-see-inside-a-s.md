@@ -21,11 +21,11 @@ One builder works through the list in order, beside the other work. Each step is
 
 Must have:
 
-- [ ] 1. Craft stay in view at every zoom, one path all the way in (LB-141).
-- [ ] 2. A ship maker: every people's ships are drawn from its seed, so they have a family look (hull shape, fins, engines, its colour) and never two peoples the same. Kinds by purpose: shuttle, freighter, builder, miner, liner, colony ship, warship. Four sizes from small to huge, each with more detail the nearer one is, and one size rule that never shrinks on the way in.
+- [x] 1. Craft stay in view at every zoom, one path all the way in (LB-141).
+- [x] 2. A ship maker: every people's ships are drawn from its seed, so they have a family look (hull shape, fins, engines, its colour) and never two peoples the same. Kinds by purpose: shuttle, freighter, builder, miner, liner, colony ship, warship. Four sizes from small to huge, each with more detail the nearer one is, and one size rule that never shrinks on the way in.
 - [ ] 3. Ships round planets: ships in orbit, lifting off from real towns, landing, docking, passing behind the limb and in front of it.
 - [ ] 4. Space stations: a first small one in the space age, growing with the people's age and wealth into a port with docks and lights; empty and dark in a dark age, broken after their end.
-- [ ] 5. Colonies on the other planets of a home system and on worlds of other stars, from the sim's own colony slot and share: domes, pads and lights that grow, built to fit the world (rock, ice, desert, floating over a gas giant), seen on the small globe, up close and on the card.
+- [x] 5. Colonies on the other planets of a home system and on worlds of other stars, from the sim's own colony slot and share: domes, pads and lights that grow, built to fit the world (rock, ice, desert, floating over a gas giant), seen on the small globe, up close and on the card.
 
 Should have:
 
@@ -43,3 +43,5 @@ For every step: facts first (who, how many and how big come from the people's st
 ## Notes
 
 - 2026-12-23 The sim holds one colony slot and a share per held star (`civLights`), which is enough for step 5 with no sim change.
+- 2026-12-24 Steps 1, 2 and 5 are built. Warship hulls exist but none flies: the sim has no such flight yet (step 7). No platforms on gas giants: the sim settles none (step 6). Colonies keep their plan and place whatever the season.
+- 2026-12-24 Follow-up: a breakaway people's map colour can change after a reload.

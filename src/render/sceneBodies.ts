@@ -27,6 +27,8 @@ import { drawGhosts, strayAt } from './strays'
 import type { SwarmStars } from './swarmStars'
 
 const FAR_HALO_KEEP = 0.3
+/* The share of its glow a star that is not of the lit galaxy gives up. Its disc stays whole: thinned out it would be a grid of holes. */
+const STAND_BACK = 0.8
 
 /* The bodies whose stars a close-up keeps on screen where they truly are (LB-136): the scene draws them ahead of a world's close scene, so its worlds pass over them, and leaves them out of the pass after it. A pair is one body here, both its stars drawn or left out together (LB-137). */
 export function hostStarsOf(close: SceneState['close']): readonly number[] {
@@ -42,7 +44,7 @@ export function drawBodies(
   systemAlpha: number,
   starAlpha: number,
   worldSeed: number,
-  tintMarks: number[],
+  standBack: (id: number) => number,
   holes: MapHoles,
   yields: MemberYield,
   swarms: SwarmStars,
@@ -105,7 +107,7 @@ export function drawBodies(
         const dim = focusDimFor(starId, focusStarId) === 1 ? 1 : starDim
         const farMix = starAlpha < 1 && !isBrightStar(view, i) ? 1 - starAlpha : 0
         const pair = view.pairs?.of(starId)?.pair ?? pairAt(worldSeed, view, i, starId)
-        const haloDim = 1 - farMix * (1 - FAR_HALO_KEEP)
+        const haloDim = (1 - farMix * (1 - FAR_HALO_KEEP)) * (1 - standBack(starId) * STAND_BACK)
         const plated = swarm > 0 && swarms.draw(fb, view, i, starId, sx, sy, camera.zoom, state, systemAlpha, dim, haloDim)
         if (plated) {
           break
@@ -118,9 +120,6 @@ export function drawBodies(
         star.haloDim = haloDim
         star.lift = farMix
         drawMapStar(fb, view, i, star)
-        if (farMix === 0 && state.tint?.has(starId)) {
-          tintMarks.push(Math.floor(sx), Math.floor(sy))
-        }
         break
       }
       case Kind.WhiteDwarf: {

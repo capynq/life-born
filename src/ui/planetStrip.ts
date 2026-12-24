@@ -1,5 +1,7 @@
 import { Bloom } from '../render/bloom'
 import { drawGlobe, lockedRotation, type GlobeOptions } from '../render/globe'
+import { colonyMark, type ColonyLook } from '../render/colonies/colonyRule'
+import { ColonyView } from '../render/colonies/colonyView'
 import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
 import { LOOK } from '../render/planetGeometry'
@@ -20,6 +22,7 @@ import { FORMING_PHRASE } from './messages'
 import { BodyTooltip, type TipLayer } from './tooltip'
 import { lifeTintOf } from './describeLife'
 import { lifeCodeOf } from '../surface/lifeGate'
+import { isCloudClass } from '../surface/morphPlan'
 import type { HabitableMark } from './stripSlots'
 import { STRIP_MAX_SLOTS, slotStyleFor, slotCount, habitableMark, slotTooltip, isPickable, ghostTooltip, isGhostStatus, UpgradeSchedule, refreshPaint, planetIndexOfSlot, type SlotStatus } from './stripSlots'
 export { STRIP_MAX_SLOTS, slotStyleFor, lostSlotStatus, slotCount, habitableMark, slotTooltip, isPickable, ghostTooltip, isGhostStatus, UpgradeSchedule, refreshPaint, planetIndexOfSlot } from './stripSlots'
@@ -52,6 +55,7 @@ export interface StripSystem {
   saved?: readonly boolean[]
   life?: readonly number[]
   civ?: readonly (CivLook | undefined)[]
+  colony?: readonly (ColonyLook | null)[]
   lifeWords?: readonly string[]
 }
 
@@ -75,6 +79,9 @@ interface Slot {
   gate: number
   /* The state of a home world's towns it was drawn with, in steps. */
   home: string
+  /* And of a colony on it. */
+  settled: string
+  colony: ColonyView
   view: MorphSurface
   stamp: number
 }
@@ -100,6 +107,7 @@ export class PlanetStrip {
   private saved: readonly boolean[] = []
   private lives: readonly number[] = []
   private civs: readonly (CivLook | undefined)[] = []
+  private colonies: readonly (ColonyLook | null)[] = []
   private lifeWords: readonly string[] = []
   private current = NO_CURRENT
   private key = Number.NaN
@@ -127,9 +135,9 @@ export class PlanetStrip {
     return this.node.hidden || at < 0 || at >= this.count ? null : this.slots[at].button
   }
 
-  /* The first world somebody lives on, or null. */
+  /* The first world somebody is seen to live on, or null: a colony below a deck of cloud shows nothing. */
   peopledSlot(): HTMLButtonElement | null {
-    const at = this.civs.findIndex((civ) => civ !== undefined)
+    const at = this.planets.findIndex((_, k) => this.civs[k] !== undefined || (this.colonies[k]?.ruined === false && !isCloudClass(this.states[k].cls)))
     return this.node.hidden || at < 0 || at >= this.count ? null : this.slots[at].button
   }
 
@@ -168,6 +176,7 @@ export class PlanetStrip {
     this.saved = system.saved ?? []
     this.lives = system.life ?? []
     this.civs = system.civ ?? []
+    this.colonies = system.colony ?? []
     this.lifeWords = system.lifeWords ?? []
     setText(this.history, system.history ?? '')
     this.history.hidden = system.history === undefined
@@ -235,6 +244,8 @@ export class PlanetStrip {
       mark: '',
       gate: -1,
       home: '',
+      settled: '',
+      colony: new ColonyView(),
       view: new MorphSurface(),
       stamp: -1,
     }
@@ -310,7 +321,8 @@ export class PlanetStrip {
     const stamp = status === 'present' ? this.track(slot, planet, state, index, seed) : -1
     const map = this.mapOf(planet)
     const home = map === null ? '' : `${map.rec}|${map.era}|${Math.round(4 * Math.log2(1 + map.living))}`
-    const same = seed === slot.seed && home === slot.home && state.cls === slot.cls && planet.wet === slot.wet && status === slot.status && gate === slot.gate && stamp === slot.stamp
+    const settled = colonyMark(this.colonies[index] ?? null)
+    const same = seed === slot.seed && home === slot.home && settled === slot.settled && state.cls === slot.cls && planet.wet === slot.wet && status === slot.status && gate === slot.gate && stamp === slot.stamp
     if (same && bucket === slot.bucket) {
       return
     }
@@ -322,6 +334,7 @@ export class PlanetStrip {
     if (!same) {
       slot.stamp = stamp
       slot.home = home
+      slot.settled = settled
       slot.gate = gate
       slot.seed = seed
       slot.cls = state.cls
@@ -383,6 +396,8 @@ export class PlanetStrip {
     this.opts.rotation = lock === 'locked' ? lockedRotation(this.opts.lightDir) : 0
     this.opts.sky = cloudClock.turns
     this.opts.map = this.mapOf(planet)
+    slot.colony.settle(surface, climate, this.colonies[index] ?? null, lock === 'locked')
+    this.opts.colony = slot.colony
     slot.fb.clear(C.void)
     drawGlobe(slot.fb, slot.fb.emissive, SLOT_CENTER, SLOT_CENTER, SLOT_RADIUS, surface, this.opts, climate)
     slot.presenter.present(slot.fb, this.bloom)

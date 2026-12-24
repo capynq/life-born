@@ -15,7 +15,6 @@ import { galaxyRecords } from '../galaxyRecords'
 import { hostFacts, modeAtAge, modeNow, stateNow } from '../life/facts'
 import { isLost } from '../planetSystems/record'
 import { SYSTEM_COMPONENT, type SystemRecord } from '../planetSystems/types'
-import { foundLateMinds } from './backfill'
 import { linkNeighbours } from './graph'
 import { seatPass } from './seat'
 import { addLight, indexOfSys, listedOf } from './state'
@@ -168,7 +167,6 @@ export function refreshLights(region: Region, state: CivState, w: CivWorld, year
     g.galaxy[j] = keys.get(bodies.id[index]) ?? -2 - j
   }
   g.period = region.period()?.size ?? 0
-  foundLateMinds(region, state, w, seen, year)
   state.linked = listedOf(state, g.n)
   linkNeighbours(g, state.linked, CIV.reach)
   seatPass(region, state, w, year)

@@ -157,7 +157,12 @@ export function moonWorldOrbitsPx(planetPx: number, planet: PlanetSpec, boundPx:
 
 /* A moon shows once its path has room to be seen and stands clear of its planet's disc. */
 export function moonVisible(orbitPx: number, planetPx: number): boolean {
-  return orbitPx >= Math.max(MOON_MIN_ORBIT_PX, planetPx + MOON_CLEAR_PX)
+  return moonRoomPx(orbitPx, planetPx) >= 0
+}
+
+/* How far a moon's path stands past where it first shows, under 0 while it does not. */
+export function moonRoomPx(orbitPx: number, planetPx: number): number {
+  return orbitPx - Math.max(MOON_MIN_ORBIT_PX, planetPx + MOON_CLEAR_PX)
 }
 
 export function moonLayoutBlend(zoom: number): number {

@@ -32,8 +32,8 @@ export const PATTERN_BUSY: Readonly<Partial<Record<number, number>>> = {
 }
 
 /* The builders a swarm's stream carries at once per unit of its growth rate, where 1 is the home star's rate at P 1 for a starfaring civ; at least one while it grows, at most MAX_BUILDERS. */
-export const BUILDERS_PER_RATE = 6
-export const MAX_BUILDERS = 12
+export const BUILDERS_PER_RATE = 3
+export const MAX_BUILDERS = 6
 
 /* The most legs of real launches drawn at once, over every system in view. */
 export const MAX_LEGS = 16

@@ -48,7 +48,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 - Goldens pin the sim under bun. Chrome rounds some `Math` functions differently, so headless and page runs drift apart after early steps.
 - The live game may depend on where the player looks, but every such path needs a deterministic test mode.
 - Re-pins are deliberate: group result-changing work and list every pin it moves.
-- **No save compatibility is owed before publishing.** Bump `RULES_VERSION` when saved state changes. Write no migrations; the code still has some old-save support, which is being removed.
+- **No save compatibility is owed before publishing.** Bump `RULES_VERSION` when saved state changes. Write no migrations: a save of another version is not loaded, and is left as it is.
 
 ## Folder map
 

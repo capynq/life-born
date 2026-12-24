@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Camera } from '../src/render/camera'
-import { Framebuffer } from '../src/render/framebuffer'
 import { APPEAR_MS, GalaxyBorders } from '../src/render/galaxyBorders'
-import { C } from '../src/render/palette'
 import { imagedGalaxies, nearImage } from '../src/render/period'
 import type { FrameBodies } from '../src/galaxies/membership'
 import { Kind } from '../src/sim/bodies'
@@ -44,23 +42,12 @@ function viewAt(stars: Star[], camX: number, camY: number): FrameBodies {
   }
 }
 
-function countIndex(fb: Framebuffer, index: number): number {
-  let n = 0
-  for (let k = 0; k < fb.pixels.length; k++) {
-    if (fb.pixels[k] === index) {
-      n++
-    }
-  }
-  return n
-}
-
-function step(borders: GalaxyBorders, camera: Camera, stars: Star[], galaxy: Galaxy, t: number, fb: Framebuffer | null, highlight: number | null = null): void {
+function step(borders: GalaxyBorders, camera: Camera, stars: Star[], galaxy: Galaxy, t: number, shown: boolean, highlight: number | null = null): void {
   borders.clockMs = () => t
   const galaxies = imagedGalaxies([galaxy], camera.x, camera.y, PERIOD)
   borders.update(viewAt(stars, camera.x, camera.y), galaxies, LINK, t, highlight, PERIOD)
-  if (fb !== null) {
-    fb.clear(C.void)
-    borders.draw(fb, camera, 1)
+  if (shown) {
+    borders.show(camera, 1)
   }
 }
 
@@ -72,7 +59,7 @@ function boxOf(borders: GalaxyBorders): number[] {
 function settleAt(borders: GalaxyBorders, camera: Camera, stars: Star[], galaxy: Galaxy, fromMs: number, durationMs: number): number {
   let t = fromMs
   while (t <= fromMs + durationMs) {
-    step(borders, camera, stars, galaxy, t, null)
+    step(borders, camera, stars, galaxy, t, false)
     t += STEP_MS
   }
   return t - STEP_MS
@@ -89,23 +76,22 @@ describe('outline birth and wrap', () => {
     const settled = new GalaxyBorders()
     settled.statsEnabled = true
     settleAt(settled, camera, stars, galaxy, 0, 1500)
-    settled.draw(new Framebuffer(800, 600), camera, 1)
+    settled.show(camera, 1)
     const finalBox = boxOf(settled)
 
     const borders = new GalaxyBorders()
     borders.statsEnabled = true
-    const fb = new Framebuffer(800, 600)
     let born: number | null = null
-    const frames: { t: number; box: number[]; lit: number }[] = []
+    const frames: { t: number; box: number[]; found: boolean }[] = []
     for (let t = 0; t <= 1500; t += STEP_MS) {
-      step(borders, camera, stars, galaxy, t, fb, galaxy.uid)
+      step(borders, camera, stars, galaxy, t, true, galaxy.uid)
       if (borders.lastStats().length === 0) {
         continue
       }
       if (born === null) {
         born = t
       }
-      frames.push({ t, box: boxOf(borders), lit: countIndex(fb, C.cyan) })
+      frames.push({ t, box: boxOf(borders), found: borders.galaxyAt(camera, camera.worldToScreenX(300), camera.worldToScreenY(0)) === 1 })
     }
     expect(born).not.toBeNull()
     const start = frames[0]
@@ -120,10 +106,10 @@ describe('outline birth and wrap', () => {
       expect(Math.abs(start.box[k] - finalBox[k])).toBeLessThanOrEqual(SCREEN_TOL_PX)
     }
 
-    expect(start.lit).toBe(0)
+    expect(start.found).toBe(false)
     const at = (ms: number) => frames.find((f) => f.t >= (born ?? 0) + ms) ?? frames[frames.length - 1]
-    expect(at(APPEAR_MS / 2).lit).toBeGreaterThan(0)
-    expect(at(APPEAR_MS).lit).toBeGreaterThan(at(APPEAR_MS / 2).lit)
+    expect(at(APPEAR_MS / 2).found).toBe(true)
+    expect(at(APPEAR_MS).found).toBe(true)
   })
 
   test('a plus or minus L shift of the galaxy world position (camera wrap) does not move the outline on screen', () => {
@@ -135,16 +121,16 @@ describe('outline birth and wrap', () => {
     const borders = new GalaxyBorders()
     borders.statsEnabled = true
     const end = settleAt(borders, camera, stars, galaxy, 0, 1500)
-    borders.draw(new Framebuffer(800, 600), camera, 1)
+    borders.show(camera, 1)
     const before = boxOf(borders)
 
     camera.x = -PERIOD
     let t = end + STEP_MS
     for (let k = 0; k < 10; k++) {
-      step(borders, camera, stars, galaxy, t, null)
+      step(borders, camera, stars, galaxy, t, false)
       t += STEP_MS
     }
-    borders.draw(new Framebuffer(800, 600), camera, 1)
+    borders.show(camera, 1)
     expect(borders.lastStats()[0].contours).toBe(1)
     const after = boxOf(borders)
     for (let k = 0; k < 4; k++) {
@@ -164,7 +150,7 @@ describe('outline birth and wrap', () => {
     const target = new GalaxyBorders()
     target.statsEnabled = true
     settleAt(target, camera, wide, wideGalaxy, 0, 3000)
-    target.draw(new Framebuffer(800, 600), camera, 1)
+    target.show(camera, 1)
     const finalRadius = target.lastStats()[0].radiusPx
 
     const borders = new GalaxyBorders()
@@ -172,17 +158,17 @@ describe('outline birth and wrap', () => {
     let end = settleAt(borders, camera, tight, tightGalaxy, 0, 1500)
     camera.x = -PERIOD
     end = settleAt(borders, camera, tight, imagedGalaxies([tightGalaxy], camera.x, camera.y, PERIOD)[0], end + STEP_MS, 200)
-    borders.draw(new Framebuffer(800, 600), camera, 1)
+    borders.show(camera, 1)
     const beforeRadius = borders.lastStats()[0].radiusPx
 
-    step(borders, camera, wide, wideGalaxy, end + STEP_MS, null)
-    borders.draw(new Framebuffer(800, 600), camera, 1)
+    step(borders, camera, wide, wideGalaxy, end + STEP_MS, false)
+    borders.show(camera, 1)
     const afterOne = borders.lastStats()[0].radiusPx
     expect(afterOne).toBeGreaterThan(beforeRadius)
     expect((afterOne - beforeRadius) / (finalRadius - beforeRadius)).toBeLessThan(0.1)
 
     settleAt(borders, camera, wide, wideGalaxy, end + 2 * STEP_MS, 4000)
-    borders.draw(new Framebuffer(800, 600), camera, 1)
+    borders.show(camera, 1)
     const settled = borders.lastStats()[0].radiusPx
     expect(Math.abs(settled - finalRadius) / finalRadius).toBeLessThan(0.02)
   })
@@ -200,7 +186,7 @@ function frameOf(borders: GalaxyBorders, camera: Camera, all: Star[], members: S
 }
 
 function radiusOf(borders: GalaxyBorders, camera: Camera): number {
-  borders.draw(new Framebuffer(800, 600), camera, 1)
+  borders.show(camera, 1)
   return borders.lastStats()[0].radiusPx
 }
 
@@ -221,7 +207,7 @@ describe('outline easing under membership jitter', () => {
       for (let f = 0; f < 3 * fps; f++) {
         const members = f % 2 === 0 ? [...core, ...outer.slice(0, 6)] : [...core, ...outer.slice(6)]
         frameOf(borders, camera, all, members, f * SIM_FRAME_MS, f * frameMs)
-        borders.draw(new Framebuffer(800, 600), camera, 1)
+        borders.show(camera, 1)
         const s = borders.lastStats()[0]
         if (s === undefined) {
           expect(f).toBeLessThan(fps)

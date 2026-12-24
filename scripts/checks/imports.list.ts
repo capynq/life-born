@@ -2,7 +2,7 @@ import type { Frozen } from './imports'
 
 /* Today's wrong-way imports and the imports that sit inside a loop. Both lists may only shrink: an entry that is no longer true fails the check, and each entry says why it is there. */
 
-export const IMPORTS_CEILING = { edges: 30, loops: 36 }
+export const IMPORTS_CEILING = { edges: 30, loops: 34 }
 const WAS_THERE = 'there when the check came in'
 
 export const IMPORTS: Frozen = {
@@ -43,9 +43,7 @@ export const IMPORTS: Frozen = {
     'src/bench/worldLabTint.ts -> src/bench/worldLabGlobe.ts': WAS_THERE,
     'src/features/binaries.ts -> src/features/planetSystems/index.ts': WAS_THERE,
     'src/features/binaries.ts -> src/features/remnantLimits.ts': WAS_THERE,
-    'src/features/civs/backfill.ts -> src/features/civs/refresh.ts': WAS_THERE,
     'src/features/civs/colony.ts -> src/features/civs/refresh.ts': WAS_THERE,
-    'src/features/civs/refresh.ts -> src/features/civs/backfill.ts': WAS_THERE,
     'src/features/civs/refresh.ts -> src/features/civs/seat.ts': WAS_THERE,
     'src/features/civs/seat.ts -> src/features/civs/colony.ts': WAS_THERE,
     'src/features/life/facts.ts -> src/features/binaries.ts': WAS_THERE,

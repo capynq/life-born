@@ -6,7 +6,7 @@ export interface Snapshot {
   seed: number
   rngState: number
   time: number
-  epochElapsed?: number
+  epochElapsed: number
   steps: number
   physicsEnabled: boolean
   accelDirty: boolean

@@ -73,8 +73,6 @@ export class CivBook {
   count = 0
   /* Bumps whenever the civ rows or the lights changed, for what indexes them. */
   rev = 0
-  /* Each civ's home slot, kept after it ends: an epitaph has the system and the slot and not the host body. */
-  readonly homeOf = new Map<number, { host: number; slot: number }>()
   sys = new Int32Array(0)
   host = new Int32Array(0)
   civ = new Int32Array(0)
@@ -243,9 +241,6 @@ export class CivBook {
       info.lostAt = rows[o + 23]
       info.ring = rows[o + 24] ?? 0
       info.homeSys = rows[o + 25]
-      if (info.homeHost >= 0 && info.slot >= 0) {
-        this.homeOf.set(id, { host: info.homeHost, slot: info.slot })
-      }
     }
     for (const id of [...this.civs.keys()]) {
       if (!seen.has(id)) {

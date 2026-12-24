@@ -1,7 +1,6 @@
-/* The key heap: rows [year, prio, seq, kind, civ, a, b, launch] in one Float64Array, ordered by (year, prio, seq). seq is unique per push, so the order is total and never depends on how pushes were grouped. prio is 0 except for foundings, whose same-year ties go by (birth kind, sysId, slot). launch is the year a ship set out, written for settle and probe keys (-1 for every other key, and for a ship keyed before the column existed): it is never read by the model, only by the frame's ship table. `stride` marks a heap written with the column; one without it is widened on the first read after a restore (features/civs/state.ts). */
+/* The key heap: rows [year, prio, seq, kind, civ, a, b, launch] in one Float64Array, ordered by (year, prio, seq). seq is unique per push, so the order is total and never depends on how pushes were grouped. prio is 0 except for foundings, whose same-year ties go by (birth kind, sysId, slot). launch is the year a ship set out, written for settle and probe keys (-1 for every other key): it is never read by the model, only by the frame's ship table. */
 export const ROW = 8
 export const LAUNCH_NONE = -1
-const OLD_ROW = 7
 
 export class KeyHeap {
   rows: Float64Array
@@ -105,16 +104,4 @@ export class KeyHeap {
     }
     return out.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2])
   }
-}
-
-/* A heap saved before the launch column (rules 18 and older): rows of 7 numbers, widened in place with no launch year. */
-export function widenHeap(heap: KeyHeap): void {
-  const old = heap.rows
-  const rows = new Float64Array((old.length / OLD_ROW) * ROW)
-  for (let i = 0; i < heap.size; i++) {
-    rows.set(old.subarray(i * OLD_ROW, (i + 1) * OLD_ROW), i * ROW)
-    rows[i * ROW + OLD_ROW] = LAUNCH_NONE
-  }
-  heap.rows = rows
-  heap.stride = ROW
 }

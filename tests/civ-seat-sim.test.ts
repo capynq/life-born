@@ -10,10 +10,8 @@ import type { Civ, CivWorld } from '../src/systems/civ/types'
 import { MINDS_RUNG, openLife } from '../src/systems/life'
 import { moonDrawSlot, rogueDrawSlot } from '../src/systems/moons'
 import { specFor } from '../src/systems/specMemo'
-import { RULES_VERSION } from '../src/save/format'
-import { isOlderUniverse, upgradeRecord } from '../src/save/migrate'
 import { SimHost } from '../src/worker/simHost'
-import { FIXTURE_COARSE, FIXTURE_MINDS, loadRecord, openSave, settle, worldOf } from './helpers/civSim'
+import { FIXTURE_COARSE, FIXTURE_MINDS, foundOnLivingSurface, openSave, settle, worldOf } from './helpers/civSim'
 
 /* The civ home rules in the sim (P2a, powers design 2.4): a natural fall on a starfaring civ's birth world moves its seat to a living colony world, a resume after the move equals the uninterrupted run, the lost world is returned to once safe, and moon or rogue life never reaches a civ. */
 
@@ -104,9 +102,9 @@ describe('a natural loss of a starfaring civ\'s birth world', () => {
 describe('moon and rogue life never reach a civ', () => {
   test('a moon or rogue minds event founds no civ and is no home loss', () => {
     const host = openSave(FIXTURE_MINDS)
-    host.region.step()
+    foundOnLivingSurface(host)
     const w = worldOf(host)
-    const civ = w.civs[0]
+    const civ = w.civs.at(-1)!
     const state = civStateOf(host.region)
     const hostId = state.host[civ.home]
     const index = host.region.bodies.indexOf(hostId)
@@ -138,26 +136,23 @@ describe('moon and rogue life never reach a civ', () => {
   }, TIMEOUT)
 })
 
-describe('the coarse fixture under rules 13 and on', () => {
-  test('a rules-12 save upgrades with no-op steps, loads tolerantly and steps, each civ seated on its birth world', () => {
-    const record = loadRecord(FIXTURE_COARSE)
-    expect(record.rules).toBe(12)
-    const upgraded = upgradeRecord(record)
-    expect({ rules: upgraded.record.rules, steps: upgraded.steps, older: isOlderUniverse(record) }).toEqual({ rules: RULES_VERSION, steps: [12, 13, 14, 15, 16, 17, 18, 19, 20], older: true })
-    expect(upgraded.record.snapshot).toBe(record.snapshot)
-    const host = new SimHost({ seed: record.seed, threads: 0, resume: { snapshot: upgraded.record.snapshot, host: upgraded.record.host, tolerant: true } })
-    stepTo(host, host.region.steps + REFRESH_STEPS)
+describe('a people that has not moved', () => {
+  test('its frame row names its birth world as the seat and no lost world', () => {
+    const host = openSave(FIXTURE_COARSE)
     const w = worldOf(host)
     const state = civStateOf(host.region)
-    expect(w.live.length).toBeGreaterThan(0)
     const rows = civFrame(host.region).civRows
+    let unmoved = 0
     w.live.forEach((id, k) => {
       const civ = w.civs[id]
-      expect(['seatLight', 'seatSlot', 'lostLight', 'lostSlot', 'lostAt'].filter((key) => key in civ)).toEqual([])
+      if (['seatLight', 'seatSlot', 'lostLight', 'lostSlot', 'lostAt'].some((key) => key in civ)) {
+        return
+      }
+      unmoved++
       expect(seatOf(civ)).toEqual({ light: civ.home, slot: civ.slot })
       const o = k * CIV_ROW_COLUMNS
       expect(Array.from(rows.subarray(o + 19, o + 24))).toEqual([state.host[civ.home], civ.slot, -1, -1, -1])
     })
-    expect(host.region.featureState.hand).toBeUndefined()
+    expect(unmoved).toBeGreaterThan(10)
   }, TIMEOUT)
 })

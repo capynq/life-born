@@ -121,15 +121,10 @@ function snapshots(s: WorldState, land: Land, eraChanged: boolean, year: number)
   }
 }
 
-/* The year the wars have been moved up to. */
-function warClock(s: WorldState): number {
-  return s.warAt ?? s.year
-}
-
 /* A tick between two of the stage's (or a pattern's): the wars alone move over the years since they last did, with the strengths and the era of the last tick. Growth, cities, politics and the tick counts are left to the grid. */
 function runWarTick(s: WorldState, land: Land, year: number): void {
   const cityVer = s.cache.cityVer
-  advanceWars(s, land, s.era, warClock(s), year)
+  advanceWars(s, land, s.era, s.warAt, year)
   if (s.cache.cityVer !== cityVer) {
     trimRuins(s)
   }
@@ -139,7 +134,7 @@ function runWarTick(s: WorldState, land: Land, year: number): void {
 function runTick(s: WorldState, land: Land, year: number): void {
   const from = s.year < 0 ? year : s.year
   const dt = year - from
-  const warFrom = warClock(s)
+  const warFrom = s.warAt
   const v = varsAt(s.row, year, vars)
   const eraChanged = s.ticks > 0 && v.era !== s.era
   s.era = v.era
@@ -189,7 +184,7 @@ export function nextWarYear(s: WorldState): number {
   if (s.wars.length === 0 || s.stage < STAGE.settled || s.stage > STAGE.spacefaring) {
     return -1
   }
-  const from = warClock(s)
+  const from = s.warAt
   let next = from + WORLD.warStep
   for (const w of s.wars) {
     if (w.end > from && w.end < next) {

@@ -22,7 +22,7 @@ export const BINARY_KIND = 'Binary · two stars'
 
 const PROGENITOR_KINDS: ReadonlySet<number> = new Set<number>([Kind.WhiteDwarf, Kind.NeutronStar])
 
-/* A remnant with a known progenitor shows its own mass and the mass its star had, each on the one scale; one without (an old save) shows its own only, never a made-up progenitor. */
+/* A remnant with a known progenitor shows its own mass and the mass its star had, each on the one scale; one without shows its own only, never a made-up progenitor. */
 export function solarMassText(kind: number, gameMass: number, progenitor = 0, central = false): string {
   if (central && kind === Kind.BlackHole) {
     return `${sunsWords(centralHoleSuns(gameMass))} Sun`

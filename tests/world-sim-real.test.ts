@@ -27,8 +27,8 @@ function armsOn(open: () => SimHost, steps: number, names: string[]): Map<string
   return out
 }
 
-describe('real civs from the sim, restored tolerantly from older saves', () => {
-  test('the minds fixture (rules 11, no civs yet): civs founded after the load get worlds, and every schedule and a mid-run save give one digest', () => {
+describe('real civs from the sim, resumed from saves', () => {
+  test('the minds fixture: every schedule and a mid-run save give one digest', () => {
     const steps = 600
     const pins = armsOn(() => openSave(FIXTURE_MINDS), steps, ['plain', 'one', 'unlimited', 'forced'])
     const half = openSave(FIXTURE_MINDS)
@@ -46,17 +46,17 @@ describe('real civs from the sim, restored tolerantly from older saves', () => {
     }
   }, TIMEOUT)
 
-  test('the coarse fixture (49 live civs): each live home civ gets a record at the load year, and budget 1 and forced give one digest', () => {
+  test('the coarse fixture: each live home civ has a world record, and budget 1 and forced give one digest', () => {
     const probe = openSave(FIXTURE_COARSE)
     const w = worldOf(probe)
     const records = worldsStateOf(probe.region).records
-    const homes = w.live.filter((id) => w.civs[id].parent < 0 && w.civs[id].slot >= 0 && w.civs[id].seatLight === undefined)
-    expect(records.length).toBeGreaterThan(10)
-    expect(records.map((r) => r.civ).sort((a, b) => a - b)).toEqual(homes.sort((a, b) => a - b))
-    for (const r of records) {
-      expect(r.world.queue[0][0]).toBe(w.civYear)
-      expect(r.world.queue[0][4]).toBe(w.civs[r.civ].stage)
-    }
+    const homes = w.live.filter((id) => {
+      const civ = w.civs[id]
+      return civ.parent < 0 && civ.slot >= 0 && (civ.seatLight ?? civ.home) === civ.home && (civ.seatSlot ?? civ.slot) === civ.slot
+    })
+    const standing = records.filter((r) => r.ended < 0).map((r) => r.civ)
+    expect(standing.length).toBeGreaterThan(10)
+    expect(standing.sort((a, b) => a - b)).toEqual(homes.sort((a, b) => a - b))
     const pins = armsOn(() => openSave(FIXTURE_COARSE), 150, ['plain', 'one', 'forced'])
     const plain = pins.get('plain')!
     for (const [name, p] of pins) {

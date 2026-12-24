@@ -257,7 +257,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
     galaxies: (): GalaxyRow[] => {
       const frame = ports.frame.latest()
       const period = frame ? frame.period : 0
-      const outlined = extras.borderStats()
+      const shown = extras.borderStats()
       const labelled = extras.labelledGalaxyUids()
       const pose = ports.camera.pose()
       return extras.galaxyList().map((g) => {
@@ -277,7 +277,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
           screenX: screen.x * ART_SCALE,
           screenY: screen.y * ART_SCALE,
           radiusPx: g.radius * pose.zoom * ART_SCALE,
-          outlined: outlined.some((s) => s.uid === g.uid && s.pixelsDrawn > 0),
+          lit: shown.some((s) => s.uid === g.uid && s.lit > 0.5),
           labelShown: labelled.has(g.uid),
         })
       })

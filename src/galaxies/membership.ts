@@ -75,12 +75,14 @@ export class GalaxyFrame {
   private stellarCount = 0
   private readonly lookup = new Map<number, number>()
   private lastMs = Number.NaN
+  private held: { view: FrameBodies; period: number; scanned: boolean; centred: Set<number> } | null = null
 
   get drawn(): readonly GalaxyTrack[] {
     return this.drawnTracks
   }
 
   update(view: FrameBodies, galaxies: readonly Galaxy[], nowMs: number, period = 0): void {
+    this.held = null
     const dtMs = this.elapsedMs(nowMs)
     this.scan(view)
     for (const t of this.tracks.values()) {
@@ -103,12 +105,47 @@ export class GalaxyFrame {
     }
   }
 
+  /* A frame between two updates: only the centres that are asked for move on with their stars. */
+  hold(view: FrameBodies, period: number): void {
+    this.held = { view, period, scanned: false, centred: new Set() }
+  }
+
   anchorOf(uid: number): Anchor | undefined {
     const t = this.tracks.get(uid)
     if (t === undefined || !t.active || !t.hasCentre) {
       return undefined
     }
+    if (this.held !== null && !this.held.centred.has(uid)) {
+      this.held.centred.add(uid)
+      this.recentre(t, this.held)
+    }
     return { x: t.cx, y: t.cy, presence: t.presence }
+  }
+
+  private recentre(t: GalaxyTrack, held: { view: FrameBodies; period: number; scanned: boolean }): void {
+    const { view, period } = held
+    if (!held.scanned) {
+      held.scanned = true
+      this.scan(view)
+    }
+    let weight = 0
+    let sx = 0
+    let sy = 0
+    for (const [id, slot] of t.slots) {
+      const k = slot.live ? this.lookup.get(id) : undefined
+      if (k === undefined) {
+        continue
+      }
+      const i = this.stellarSrc[k]
+      const w = massWeight(view.mass ? view.mass[i] : 0)
+      weight += w
+      sx += w * nearImage(view.x[i], t.cx, period)
+      sy += w * nearImage(view.y[i], t.cy, period)
+    }
+    if (weight > 0) {
+      t.cx = sx / weight
+      t.cy = sy / weight
+    }
   }
 
   private elapsedMs(nowMs: number): number {

@@ -182,6 +182,7 @@ export class CardPhase {
         const struck = host.planets.find((p) => p.index === impactor.slot)
         if (struck !== undefined) {
           const { cls, tempK } = lookup.worldStateOf(struck, frame, index)
+          card.target.colony = lookup.colonyOf(frame, index, struck.index)
           card.target.show(struck, cls, starSystemSeed(params.seed, sysId), struck.index, tempK, lookup.hostLookOf(frame, index, struck.index))
           drawnOffsetInto(this.portraitOffset, struck.x, struck.e, struck.omega, struck.m0, struck.period, systemTime)
           card.target.frame(systemTime, portraitLightInto(this.portraitLight, this.portraitOffset), at)
@@ -240,6 +241,7 @@ export class CardPhase {
           card.portrait.show(moonPortrait.spec, moonPortrait.state.cls, moonPortrait.seed, moonPortrait.spec.index, moonPortrait.state.tempK)
         }
         card.portrait.setWorld(this.d.worldViews.paintFor(home))
+        card.portrait.colony = moonPortrait === null ? lookup.colonyOf(frame, index, planet.index) : null
         drawnOffsetInto(this.portraitOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
         if (!inClose) {
           card.portrait.frame(systemTime, portraitLightInto(this.portraitLight, this.portraitOffset), at)
@@ -261,6 +263,7 @@ export class CardPhase {
         if (lost !== undefined) {
           card.setAdrift()
           card.portrait.living.around = ADRIFT
+          card.portrait.colony = null
           card.portrait.show(lost, rogueClassOf(lost), starSystemSeed(params.seed, sysId), lost.index, ROGUE_TEMP_K)
           card.portrait.frame(systemTime, portraitLightInto(this.portraitLight, STILL), at)
         }

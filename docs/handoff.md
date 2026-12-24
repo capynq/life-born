@@ -97,7 +97,7 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 **The road to version 1.0** is [milestone-2-version-1.md](milestone-2-version-1.md) (owner, 2026-12-22): five stages; stage 1 (LB-133) is built and in review.
 
-**State on 2026-12-23, read this first.** Stage 1 (LB-133) and the redraw of the old art (LB-134) are built and on `main`, not pushed. Everything of 2026-12-22 and 23 since rules 21 is page only: the stained glass map, solid worlds, giants, clouds, night towns, planets and swarms inside a system, stars, black holes and neutron stars, deaths and lingering clouds, painted galaxies, shields, sixteen peoples that nod to classic sci-fi, portraits, the bottom bar, icons and story pictures. the area `CLAUDE.md` files describe each; the notes at the end of `tasks/LB-134-*.md` give each step's commit, pins and leftovers.
+**State on 2026-12-24, read this first.** Stage 1 (LB-133) and everything the owner found while playing on 23 December (LB-134 to LB-143) is built and on `main`, not pushed: the low card, one focus, double stars, growing nebulae, the new Big Bang, living weather on planets, galaxies as bodies of light, ships at every zoom, colonies. Commits are checked and made with `bun run land`; pictures come from `bun scripts/shots.ts` (skill `shots`). Old saves are refused with a card. Being built: stations with lift-offs and docking (LB-143 steps 3 and 4), smooth change between a home world's ticks (LB-142 part 2). Designed, waiting for the owner: rare worlds and objects (LB-144, [pictures](design/2026-12-24-rare-worlds/README.md)).
 
 Next, in this order:
 

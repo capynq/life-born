@@ -7,9 +7,8 @@ import { collisionsFeature } from '../src/features/collisions'
 import { dustCapFeature } from '../src/features/dustCap'
 import { lifeDigestOf, lifeFeature, lifeFrame, lifeRowsOf, planetLifeDigestOf } from '../src/features/life'
 import { touchLife } from '../src/features/life/stamp'
-import { LIFE_STRIDE } from '../src/features/life/types'
 import { METALS } from '../src/features/metals'
-import { HOST_KINDS, NO_ROGUE } from '../src/features/planetSystems/types'
+import { NO_ROGUE } from '../src/features/planetSystems/types'
 import { captureHost, noteImpact, noteStarStarMerger, planetSystemsFeature, recordOf, SYSTEM_COMPONENT, type SystemRecord } from '../src/features/planetSystems'
 import { stellarEvolutionFeature } from '../src/features/stellarEvolution'
 import { Kind } from '../src/sim/bodies'
@@ -22,7 +21,6 @@ import { SimHost } from '../src/worker/simHost'
 import { noWindHooks } from './mass-ledger'
 
 const STEPS = 9000
-const SETTLE_STEPS = 300
 const SEED2_DIGEST_AT_9000 = 'cf8b75a33ed65e0f'
 const SEED2_PLANET_DIGEST_AT_9000 = '818b817a208a4236'
 
@@ -85,7 +83,7 @@ function setLife(region: Region, id: number, life: LifeSlot[] | undefined): Syst
 describe('the life hooks on a planet record', () => {
   noWindHooks()
 
-  test('a surface world hit by a tier 4 impact falls to nothing and is announced; a record that predates life is left alone', () => {
+  test('a surface world hit by a tier 4 impact falls to nothing and is announced; a record with no life is left alone', () => {
     const { seed, planet } = seedWithRocky()
     const region = regionWith(seed)
     const star = bornStar(region)
@@ -136,7 +134,7 @@ describe('the life hooks on a planet record', () => {
     expect(hit.rung === 0 || hit.rung === 1).toBe(true)
   })
 
-  test('a star-star merger ends every open spell of the kept record with cause merger, and a record that predates life stays so', () => {
+  test('a star-star merger ends every open spell of the kept record with cause merger, and a record with no life stays so', () => {
     const { seed, planet } = seedWithRocky()
     const region = regionWith(seed)
     const heavyId = bornStar(region)
@@ -153,11 +151,11 @@ describe('the life hooks on a planet record', () => {
     expect(life[0].endedAt).toBe(region.time)
     expect(drained(region)).toMatchObject([{ type: 'lifeFell', hostId: remnantId, from: 3, to: 0, cause: LIFE_CAUSE.merger }])
 
-    const olderId = region.addBody({ kind: Kind.Star, x: 9, y: 9, mass: 12 })
-    region.component<SystemRecord>(SYSTEM_COMPONENT).set(olderId, { sysId: olderId, mask: 0, cut: 0, rogueIdx: 255 })
-    const older = captureHost(region, region.bodies.indexOf(olderId))
+    const bareId = region.addBody({ kind: Kind.Star, x: 9, y: 9, mass: 12 })
+    region.component<SystemRecord>(SYSTEM_COMPONENT).set(bareId, { sysId: bareId, mask: 0, cut: 0, rogueIdx: 255 })
+    const bare = captureHost(region, region.bodies.indexOf(bareId))
     const other = region.addBody({ kind: Kind.Star, x: 9, y: 8, mass: 15 })
-    noteStarStarMerger(region, older, light, other, Kind.Star)
+    noteStarStarMerger(region, bare, light, other, Kind.Star)
     expect(Object.hasOwn(recordOf(region, other) as object, 'life') && recordOf(region, other)?.life !== undefined).toBe(false)
   })
 
@@ -223,33 +221,16 @@ interface Settled {
   digest: string
 }
 
-function universe(strip: boolean, stripFrom?: SimHost): Settled {
-  const host =
-    stripFrom === undefined
-      ? new SimHost({ seed: 2, threads: 0 })
-      : (() => {
-          const save = structuredClone(stripFrom.takeSave(0))
-          if (strip) {
-            for (const [, record] of save.snapshot.components.planetSystems as [number, SystemRecord][]) {
-              delete record.life
-            }
-          }
-          return new SimHost({ seed: 2, threads: 0, resume: { snapshot: save.snapshot, host: save.host } })
-        })()
-  if (stripFrom === undefined) {
-    host.handle({ type: 'command', command: { type: 'bang' } })
-    for (const type of ['lifeRose', 'lifeFell'] as const) {
-      host.region.events.on(type, (event) => {
-        heard.push(event)
-      })
-    }
-    while (host.region.steps < STEPS) {
-      host.region.step()
-    }
-  } else {
-    for (let s = 0; s < SETTLE_STEPS; s++) {
-      host.region.step()
-    }
+function universe(): Settled {
+  const host = new SimHost({ seed: 2, threads: 0 })
+  host.handle({ type: 'command', command: { type: 'bang' } })
+  for (const type of ['lifeRose', 'lifeFell'] as const) {
+    host.region.events.on(type, (event) => {
+      heard.push(event)
+    })
+  }
+  while (host.region.steps < STEPS) {
+    host.region.step()
   }
   return { host, digest: lifeDigestOf(host.region) }
 }
@@ -265,7 +246,7 @@ function liveEntries(host: SimHost): Map<string, LifeSlot> {
 }
 
 describe('life in the default universe', () => {
-  const base = universe(false)
+  const base = universe()
 
   test('seed 2 at 9,000 steps holds worlds that have been habitable, and the digest is pinned', () => {
     expect(planetLifeDigestOf(base.host.region)).toBe(SEED2_PLANET_DIGEST_AT_9000)
@@ -275,6 +256,7 @@ describe('life in the default universe', () => {
     expect(entries.some((entry) => entry.mode === 1)).toBe(true)
     expect(entries.every((entry) => entry.rung >= 0 && entry.rung <= 7)).toBe(true)
     expect(lifeRowsOf(lifeFrame(base.host.region))).toHaveLength(entries.length)
+    expect(lifeDigest([{ sysId: 1, life: [] }])).not.toBe(lifeDigest([]))
   }, 120_000)
 
   test('every entry and event names its world by its life slot: a host\'s planets below 8, its moons 64 to 127, a rogue its own rogueDrawSlot(rogueIdx)', () => {
@@ -309,52 +291,4 @@ describe('life in the default universe', () => {
     }
     expect(rose.every((event) => event.type === 'lifeRose' && (event.mode === 1 || event.mode === 2))).toBe(true)
   })
-
-  test('a record that predates life is back-filled the same way twice, with a spell start within a stride of the live one for most worlds (impact traits read as they stand now)', () => {
-    const live = universe(false, base.host)
-    const first = universe(true, base.host)
-    const second = universe(true, base.host)
-    expect(first.digest).toBe(second.digest)
-    expect(first.digest).not.toBe('')
-    const filled = liveEntries(first.host)
-    const kept = liveEntries(live.host)
-    const open = [...kept].filter(([, entry]) => entry.mode !== 0)
-    expect(open.length).toBeGreaterThan(5)
-    let found = 0
-    let near = 0
-    for (const [key, entry] of open) {
-      const back = filled.get(key)
-      if (back !== undefined && back.mode === entry.mode) {
-        found++
-        near += Math.abs(back.since - entry.since) <= LIFE_STRIDE + 1 ? 1 : 0
-      }
-    }
-    expect(found).toBe(open.length)
-    expect(near / found).toBeGreaterThan(0.6)
-    for (const [key, entry] of filled) {
-      expect(entry.mode === 0 ? kept.get(key) === undefined || kept.get(key)?.mode === 0 : kept.get(key)?.mode === entry.mode).toBe(true)
-    }
-    expect(lifeDigest([{ sysId: 1, life: [] }])).not.toBe(lifeDigest([]))
-  }, 300_000)
-
-  test('a save whose bombard and life ticks fall on different steps still back-fills every host', () => {
-    const shifted = universe(false, base.host)
-    for (let s = 0; s < 7; s++) {
-      shifted.host.region.step()
-    }
-    const save = structuredClone(shifted.host.takeSave(0))
-    delete save.snapshot.scheduler['life.tick']
-    for (const [, record] of save.snapshot.components.planetSystems as [number, SystemRecord][]) {
-      delete record.life
-    }
-    const older = new SimHost({ seed: 2, threads: 0, resume: { snapshot: save.snapshot, host: save.host, tolerant: true } })
-    for (let s = 0; s < 900; s++) {
-      older.region.step()
-    }
-    const { region } = older
-    const hosts = region.component<SystemRecord>(SYSTEM_COMPONENT).entries().filter(([id]) => HOST_KINDS.includes(region.bodies.kind[region.bodies.indexOf(id)]))
-    expect(hosts.length).toBeGreaterThan(100)
-    expect(hosts.filter(([, record]) => record.life === undefined)).toHaveLength(0)
-    expect(region.time - (region.component<SystemRecord>(SYSTEM_COMPONENT).get(hosts[0][0])?.bin ?? 0)).toBeLessThan(2)
-  }, 300_000)
 })

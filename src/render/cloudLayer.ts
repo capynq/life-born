@@ -1,4 +1,5 @@
 import { gaussBlurPlane } from './cloudBlur'
+import { addBodyRow, fillBetween, type BodySink } from './galaxyBodyPlane'
 
 export const CLOUD_SHIFT = 2
 export const CLOUD_FACTOR = 1 << CLOUD_SHIFT
@@ -12,13 +13,19 @@ export const DEFAULT_NEBULAE: NebulaeLevel = 'normal'
 interface HazeStyle {
   cap: number
   gain: number
+  /* The most the bodies of galaxies (LB-140) may add. */
+  body: number
 }
 
 const HAZE: Readonly<Record<CloudLevel, HazeStyle>> = {
-  low: { cap: 0.2, gain: 0.6 },
-  normal: { cap: 0.35, gain: 1 },
-  vivid: { cap: 0.55, gain: 1.7 },
+  low: { cap: 0.2, gain: 0.6, body: 0.12 },
+  normal: { cap: 0.35, gain: 1, body: 0.21 },
+  vivid: { cap: 0.55, gain: 1.7, body: 0.26 },
 }
+/* How far a body gives way where real gas or a thread is at its fullest. */
+const BODY_YIELD = 0.75
+/* A body's light under this makes no whole step of the layer. */
+const BODY_FAINT = 0.005
 const ABSORB_CAP_RATIO = 0.6
 const ABSORB_GAIN = 1.2
 const BLOB_MAX_SIGMA = 24
@@ -35,7 +42,7 @@ const THREAD_FADE_S = 3
 const THREAD_FADE_STEP_MAX_S = 0.5
 const THREAD_MIN_LEVEL = 0.01
 
-export class CloudLayer {
+export class CloudLayer implements BodySink {
   width = 0
   height = 0
   level: CloudLevel = 'normal'
@@ -60,6 +67,9 @@ export class CloudLayer {
   private glowScratch: Float32Array = new Float32Array(0)
   private field: Float32Array = new Float32Array(0)
   private fieldScratch: Float32Array = new Float32Array(0)
+  /* The bodies of galaxies in a plane of their own, so that they neither recolour the gas nor draw its threads to them. */
+  private body: Float32Array = new Float32Array(0)
+  private bodyDirty = false
 
   ensure(artWidth: number, artHeight: number): void {
     if (artWidth !== this.spotWidth || artHeight !== this.spotHeight) {
@@ -80,11 +90,13 @@ export class CloudLayer {
     this.glowScratch = new Float32Array(n * 3)
     this.field = new Float32Array(n * 3)
     this.fieldScratch = new Float32Array(n * 3)
+    this.body = new Float32Array(n * 3)
     this.rgba = new Uint8ClampedArray(n * 4)
     this.shade = new Uint8ClampedArray(n * 4)
     this.backdrop = new Uint8ClampedArray(n * 4)
     this.glowDirty = false
     this.absorbDirty = false
+    this.bodyDirty = false
     this.active = false
     this.hasEmission = false
     this.hasAbsorb = false
@@ -110,11 +122,15 @@ export class CloudLayer {
       this.glow.fill(0)
       this.field.fill(0)
     }
+    if (this.bodyDirty) {
+      this.body.fill(0)
+    }
     if (this.spotDirty) {
       this.spot.fill(0)
     }
     this.glowDirty = false
     this.absorbDirty = false
+    this.bodyDirty = false
     this.spotDirty = false
     this.active = false
     this.hasEmission = false
@@ -212,7 +228,65 @@ export class CloudLayer {
     this.absorbDirty = true
   }
 
+  layBodyRow(y: number, from: number, count: number, row: Float32Array, tint: readonly number[]): void {
+    addBodyRow(this.body, this.width, y, from, count, row, tint)
+    this.bodyDirty = true
+  }
+
   finish(): void {
+    this.gather()
+    if (this.bodyDirty) {
+      fillBetween(this.body, this.width, this.height)
+      this.addBodies()
+    }
+  }
+
+  /* Screens the bodies over the finished gas. */
+  private addBodies(): void {
+    const { body, rgba } = this
+    const { body: most, cap } = HAZE[this.level]
+    if (!this.hasEmission && !this.hasAbsorb) {
+      rgba.fill(0)
+      this.shade.fill(0)
+    }
+    const all = this.width * this.height
+    for (let i = 0; i < all; i++) {
+      const o = i * 3
+      const red = body[o]
+      const green = body[o + 1]
+      const blue = body[o + 2]
+      const light = Math.max(red, green, blue)
+      if (light < BODY_FAINT) {
+        continue
+      }
+      const q = i * 4
+      const had = rgba[q + 3]
+      const glow = most * (1 - Math.exp(-light))
+      if (had === 0) {
+        const up = 255 / light
+        rgba[q] = red * up
+        rgba[q + 1] = green * up
+        rgba[q + 2] = blue * up
+        rgba[q + 3] = 255 * glow
+        continue
+      }
+      const gas = had / 65025
+      const scale = (glow * (1 - BODY_YIELD * Math.min(1, had / (255 * cap)))) / light
+      const r = 1 - (1 - rgba[q] * gas) * (1 - red * scale)
+      const g = 1 - (1 - rgba[q + 1] * gas) * (1 - green * scale)
+      const b = 1 - (1 - rgba[q + 2] * gas) * (1 - blue * scale)
+      const a = Math.max(r, g, b)
+      const up = 255 / a
+      rgba[q] = r * up
+      rgba[q + 1] = g * up
+      rgba[q + 2] = b * up
+      rgba[q + 3] = 255 * a
+    }
+    this.hasEmission = true
+    this.active = true
+  }
+
+  private gather(): void {
     this.hasEmission = this.glowDirty
     this.hasAbsorb = this.absorbDirty
     this.active = this.hasEmission || this.hasAbsorb || this.hasSpot

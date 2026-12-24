@@ -197,7 +197,7 @@ describe('the row and its buttons', () => {
   })
 })
 
-describe('an older save is seeded once', () => {
+describe('a resumed save without the hand record is seeded once', () => {
   test(
     'the life of the worlds saved at load, the saved civs and the Story firsts; nothing saved later',
     () => {
@@ -260,8 +260,8 @@ describe('the one hand toast', () => {
 })
 
 describe('page.hand in a save', () => {
-  test('rides a universe file both ways, and an older save has none', async () => {
-    const fixture = deserialize(gunzipSync(readFileSync(new URL('./fixtures/save-f4c5694.v8.gz', import.meta.url).pathname))) as SaveRecord
+  test('rides a universe file both ways, and a save made before any deed has none', async () => {
+    const fixture = deserialize(gunzipSync(readFileSync(new URL('./fixtures/save-seed2.600.v8.gz', import.meta.url).pathname))) as SaveRecord
     expect(fixture.page.hand).toBeUndefined()
     const record: SaveRecord = { ...fixture, page: { ...fixture.page, hand: { earned: ['first:firstLife', 'life:5.2', 'minds:5.2', 'tp:3.0'] } } }
     const back = await readUniverseFile(await writeUniverseFile(record))

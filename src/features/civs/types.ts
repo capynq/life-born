@@ -16,7 +16,7 @@ export interface CivState {
   host: Int32Array
   closed: Uint8Array
   linked: Uint8Array
-  /* Hosts an older save brought with no life yet (before RULES 11): life back-fills them silently, so a refresh founds their minds worlds once their entries appear. */
+  /* Unused and always empty: take it out with the next RULES_VERSION bump. */
   lifeWait: number[]
   runs: Record<string, number>
 }

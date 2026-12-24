@@ -145,7 +145,7 @@ describe('a rig that is not the view\'s own', () => {
     const prep: RigPrep = { ...prepOf(1), cls: 'temperate', tempK: 285 }
     const changes: RigPrep[] = [
       { ...prep, cls: 'desert', tempK: 330 },
-      { ...prep, look: { ...NEUTRAL_LOOK, life: 5, civ: { stage: 3, hue: 4, cover: 0.3, mode: 0, ice: false, colony: false } } },
+      { ...prep, look: { ...NEUTRAL_LOOK, life: 5, civ: { stage: 3, hue: 4, cover: 0.3, mode: 0, ice: false } } },
     ]
     for (const changed of changes) {
       const rig = new CloseBodyRig()

@@ -1,20 +1,14 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { deserialize } from 'node:v8'
-import { gunzipSync } from 'node:zlib'
 import { GAME_SIM } from '../src/config'
-import { bodyTotal, ledgerTotal, madeTotal, metalLedger, METALS_ID, type MetalLedger } from '../src/features/metals'
+import { bodyTotal, ledgerTotal, madeTotal, metalLedger, type MetalLedger } from '../src/features/metals'
 import { Kind } from '../src/sim/bodies'
 import { bodyStateHash } from '../src/sim/stateHash'
-import { universeKey, withoutRemovedOptions, type SaveRecord } from '../src/save/format'
-import { isOlderUniverse, upgradeRecord } from '../src/save/migrate'
-import { createGameRegion, openSimHost, SimHost } from '../src/worker/simHost'
+import { createGameRegion, SimHost } from '../src/worker/simHost'
 
 const TIMEOUT = 300_000
 const AUDIT_SECONDS = 300
 const SAVE_STEP = 1800
 const RESUME_STEP = 2400
-const OLD_FIXTURE = new URL('./fixtures/save-0d09c47.v8.gz', import.meta.url).pathname
 
 function stepsFor(seconds: number): number {
   return Math.round(seconds / GAME_SIM.dt)
@@ -79,25 +73,5 @@ describe('the metals tracer', () => {
     expect(metalById(resumed)).toEqual(metalById(live))
     expect(metalLedger(resumed.region) as MetalLedger).toEqual(metalLedger(live.region))
     expect(bodyStateHash(resumed.region.bodies)).toBe(bodyStateHash(live.region.bodies))
-  }, TIMEOUT)
-
-  test('an old save loads with metal 0 and a fresh ledger, and keeps its key', () => {
-    const record = deserialize(gunzipSync(readFileSync(OLD_FIXTURE))) as SaveRecord
-    const upgraded = upgradeRecord(record).record
-    expect('metals' in upgraded.options).toBe(false)
-    expect(universeKey(record.seed, withoutRemovedOptions(record.options))).toBe(record.key)
-    const opened = openSimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host, tolerant: isOlderUniverse(record) } })
-    expect(opened.ok).toBe(true)
-    if (!opened.ok) {
-      return
-    }
-    const { host } = opened
-    expect(host.migrated?.missingFeatureState).toContain(METALS_ID)
-    expect(bodyTotal(host.region)).toBe(0)
-    expect(madeTotal(metalLedger(host.region))).toBe(0)
-    for (let i = 0; i < 300; i++) {
-      host.region.step()
-    }
-    expect(Math.abs(bodyTotal(host.region) + ledgerTotal(host.region) - madeTotal(metalLedger(host.region)))).toBeLessThan(1e-9)
   }, TIMEOUT)
 })

@@ -184,6 +184,8 @@ export class CivLayer {
     return c === undefined ? '' : `${c.hops}.${c.busy}.${c.habitats}.${c.builders}.${Math.round(c.swarm * 100)}`
   }
 
+  private readonly civHue = (civ: number): number => hueOrFixed(this.hues, civ)
+
   /* The system view's craft (LB-133 step 6): only where the ladder shows them, so the map and galaxy zooms pay nothing. */
   private placeCraft(out: CivScene, input: CivSceneInput): void {
     const shown = RULES.systemCraft.shown(input)
@@ -199,7 +201,8 @@ export class CivLayer {
       return
     }
     this.craftScene.sync(this.book, this.swarms, this.hues, this.fx.phase)
-    this.craftScene.placeLegs(this.book, this.fx, input.view, (civ) => hueOrFixed(this.hues, civ))
+    this.craftScene.placeLegs(this.book, this.fx, input.view, this.civHue)
+    out.civHue = this.civHue
     out.craft = this.craftScene.craft
     out.craftLegs = this.craftScene.legs
   }

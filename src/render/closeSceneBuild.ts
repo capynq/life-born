@@ -64,7 +64,7 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
   const planetRig = rigs.acquire(
     planetKey(input.starId, planetIndex),
     true,
-    () => ({ planet, cls: state.cls, starSeed: input.starSeed, seedIndex: planetIndex, tempK: state.tempK, look: lookOf(input, planetIndex), home: input.world?.(planet.index)?.map, around: aroundIn(input, planet) }),
+    () => ({ planet, cls: state.cls, starSeed: input.starSeed, seedIndex: planetIndex, tempK: state.tempK, look: lookOf(input, planetIndex), home: input.world?.(planet.index)?.map, colony: input.colony?.(planet.index), around: aroundIn(input, planet) }),
     lightTowardStarInto(scratchLight, scratchPlanet.dx, scratchPlanet.dy),
     time,
   )

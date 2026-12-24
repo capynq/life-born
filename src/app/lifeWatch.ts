@@ -56,7 +56,7 @@ export class LifeWatch {
     }
   }
 
-  /* Life rows that arrive with no lifeRose event behind them (the sim back-fills an older save a few game-seconds after load) are pinned quietly, once they have stood for LIFE_BACKFILL_MS with their first still unpinned; a real rise pins itself, with its toast, in the events phase of the same tick. */
+  /* Life rows that arrive with no lifeRose event behind them (the first frames of a resumed save) are pinned quietly, once they have stood for LIFE_BACKFILL_MS with their first still unpinned; a real rise pins itself, with its toast, in the events phase of the same tick. */
   private pinBackfill(frame: FrameData, at: number): void {
     const { log, book } = this.d
     const missing = (!log.hasPinned('firstLife') && firstLifeRow(book.aliveRows, book.aliveWorlds) !== undefined) || (!log.hasPinned('firstMinds') && earliest(book.aliveRows, MINDS_RUNG) !== undefined)
@@ -148,7 +148,7 @@ export class LifeWatch {
     log.push({ tier: 'notable', text: message.text, time: where.time, subject: where.subject, x: where.x, y: where.y, look: { scene }, source: 'world' })
   }
 
-  /* The first read after the page opens: a life already there (a resumed or an older save) is pinned at the time its spell began, with no toast. */
+  /* The first read after the page opens: a life already there (a resumed save) is pinned at the time its spell began, with no toast. */
   private pinQuietly(frame: FrameData): void {
     const { log } = this.d
     const rows = this.d.book.aliveRows

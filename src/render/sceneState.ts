@@ -46,7 +46,6 @@ export interface SceneState {
   darkAges?: boolean
   redshift?: number
   borderFade?: number
-  tint?: ReadonlySet<number>
   streaks?: StreakLook
   twinkle?: number
   ghz?: GhzRing

@@ -189,7 +189,7 @@ export function fillFrame(region: Region, frame: FrameData): void {
     frame.sysMask[i] = record === undefined ? 0 : record.mask
     frame.sysCut[i] = record === undefined ? 0 : record.cut
     frame.sysForming[i] = record === undefined ? 0 : formingBits(region, record)
-    frame.z[i] = record?.bornZ ?? relZ(region, i, ledger, frame.kind[i] === Kind.Star || frame.kind[i] === Kind.WhiteDwarf || frame.kind[i] === Kind.NeutronStar)
+    frame.z[i] = record?.bornZ ?? relZ(region, i, ledger)
     frame.sysBarren[i] = record === undefined ? 0 : (record.barren ?? 0) & 0xff
     frame.sysTraits[i] = record?.traits ?? 0
     frame.sysHit[i] = record?.hit ?? 0

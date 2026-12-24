@@ -1,12 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { gunzipSync } from 'node:zlib'
 import { deserialize, serialize } from 'node:v8'
-import { readFileSync } from 'node:fs'
 import { GALAXY_RECORDS } from '../src/config'
 import { galaxyRecordDigest, galaxyRecordState, galaxyRowsOf, type GalaxyRecordState } from '../src/features/galaxyRecords'
-import { haloRecords, type HaloState } from '../src/features/halos/model'
-import type { SaveRecord } from '../src/save/format'
-import { isOlderUniverse } from '../src/save/migrate'
 import type { AutoGravity } from '../src/sim/autoGravity'
 import { bodyStateHash } from '../src/sim/stateHash'
 import type { WorkerSave } from '../src/worker/protocol'
@@ -15,9 +10,7 @@ import { openSimHost, SimHost } from '../src/worker/simHost'
 const SEED = 1
 const BASE_STEP = 7_800
 const CHECKS = [300, 600, 900] as const
-const PASS_STEPS = 90
 const TIMEOUT = 300_000
-const fixture = (name: string): SaveRecord => deserialize(gunzipSync(readFileSync(new URL(`./fixtures/${name}`, import.meta.url).pathname))) as SaveRecord
 
 let cachedBase: WorkerSave | undefined
 
@@ -59,19 +52,6 @@ async function untilReady(solver: AutoGravity): Promise<void> {
     }
     await new Promise((resolve) => setTimeout(resolve, 5))
   }
-}
-
-function disjointMembers(state: GalaxyRecordState): boolean {
-  const seen = new Set<number>()
-  for (const rec of state.records) {
-    for (const id of rec.members) {
-      if (seen.has(id)) {
-        return false
-      }
-      seen.add(id)
-    }
-  }
-  return true
 }
 
 describe('galaxy records are the same at any thread count and speed', () => {
@@ -139,7 +119,7 @@ describe('galaxy records in saves', () => {
     expect(stateOf(again)).toBe(stateOf(live))
   }, TIMEOUT)
 
-  test('a save round-trips its records through v8 serialisation and the strict loader', () => {
+  test('a save round-trips its records through v8 serialisation and the loader', () => {
     const save = baseSave()
     const saved = save.snapshot.featureState.galaxyRecords as GalaxyRecordState
     expect(saved.records.some((rec) => rec.establishedAt >= 0 && rec.stars >= GALAXY_RECORDS.minStars)).toBe(true)
@@ -163,61 +143,5 @@ describe('galaxy records in saves', () => {
         bigAt: Math.fround(rec.bigAt),
       })),
     )
-  }, TIMEOUT)
-
-  test('a save without records backfills the same keys, stars and members as the straight run', () => {
-    const save = baseSave()
-    delete save.snapshot.featureState.galaxyRecords
-    const backfilled = new SimHost({ seed: SEED, threads: 0, resume: { snapshot: save.snapshot, host: save.host, tolerant: true } })
-    expect(backfilled.migrated?.missingFeatureState).toContain('galaxyRecords')
-    const straight = resumed(0)
-    runTo(backfilled, BASE_STEP + PASS_STEPS)
-    runTo(straight, BASE_STEP + PASS_STEPS)
-    const facts = (host: SimHost): unknown => galaxyRecordState(host.region).records.map((rec) => [rec.key, rec.stars, rec.remnants, rec.holes, rec.members])
-    expect(facts(backfilled)).toEqual(facts(straight))
-    const now = backfilled.region.epochTime()
-    const halos = haloRecords(backfilled.region)
-    galaxyRecordState(backfilled.region).records.forEach((rec, k) => {
-      const held = now - halos[k].bornAt >= GALAXY_RECORDS.holdSeconds
-      expect(rec.establishedAt >= 0).toBe(rec.stars >= GALAXY_RECORDS.minStars && held)
-    })
-    expect(galaxyRecordState(backfilled.region).records.some((rec) => rec.establishedAt >= 0)).toBe(true)
-  }, TIMEOUT)
-})
-
-describe('old fixture saves load and backfill their galaxy records', () => {
-  test('save-0d09c47 gets one record per halo on its first pass, keyed by the halo uid', () => {
-    const record = fixture('save-0d09c47.v8.gz')
-    const savedHalos = (record.snapshot.featureState.halos as HaloState).records.map((rec) => rec.uid)
-    expect(savedHalos.length).toBeGreaterThan(0)
-    const opened = openSimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host, tolerant: isOlderUniverse(record) } })
-    expect(opened.ok).toBe(true)
-    if (!opened.ok) {
-      return
-    }
-    const { host } = opened
-    expect(host.migrated?.missingFeatureState).toContain('galaxyRecords')
-    runTo(host, host.region.steps + PASS_STEPS)
-    const state = galaxyRecordState(host.region)
-    expect(state.records.map((rec) => rec.key)).toEqual(haloRecords(host.region).map((rec) => rec.uid))
-    expect(state.records.some((rec) => rec.stars >= GALAXY_RECORDS.minStars && rec.establishedAt >= 0)).toBe(true)
-    expect(disjointMembers(state)).toBe(true)
-    for (const [lost, kept] of Object.entries(state.successor)) {
-      expect(state.records.some((rec) => rec.key === kept) || kept === -1 || Object.hasOwn(state.successor, kept)).toBe(true)
-      expect(Number(lost)).not.toBe(kept)
-    }
-  }, TIMEOUT)
-
-  test('save-f4c5694, made before any halo, loads with an empty record list and steps', () => {
-    const record = fixture('save-f4c5694.v8.gz')
-    expect((record.snapshot.featureState.halos as HaloState).records.length).toBe(0)
-    const opened = openSimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host, tolerant: isOlderUniverse(record) } })
-    expect(opened.ok).toBe(true)
-    if (!opened.ok) {
-      return
-    }
-    expect(opened.host.migrated?.missingFeatureState).toContain('galaxyRecords')
-    runTo(opened.host, opened.host.region.steps + PASS_STEPS)
-    expect(galaxyRecordState(opened.host.region).records.length).toBe(haloRecords(opened.host.region).length)
   }, TIMEOUT)
 })

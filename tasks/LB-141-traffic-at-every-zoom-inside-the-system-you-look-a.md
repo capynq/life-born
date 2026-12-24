@@ -2,7 +2,7 @@
 id: LB-141
 title: Traffic at every zoom inside the system you look at
 kind: task
-status: doing
+status: review
 priority: P1
 size: M
 area: []
@@ -22,3 +22,4 @@ Owner, playing: "fix the traffic in system drawing, as I see some "shuttles" onl
 - Pictures at every step of the zoom are shown to the owner.
 
 ## Notes
+- 2026-12-24 Built: craft are drawn once, after the close-up; a place is a share of the trip and never comes from the zoom; hop ways go round the star as an arc and round a companion star; at fast clocks a craft whose way has wound a full turn fades out until its next trip. Guards: `tests/craft-zoom.test.ts`, `tests/craft-way.test.ts`.

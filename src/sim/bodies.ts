@@ -100,7 +100,7 @@ export class Bodies {
   /* Rotation at a reference: signed rad per real second at body age rotAge; systems/spin.ts derives the rotation now. Unhashed, unlike the unused spin column. */
   rot: Float64Array
   rotAge: Float64Array
-  /* A white dwarf's or neutron star's progenitor: the dying star's game mass, 0 when unknown (a body that is not a remnant, or a save from before the column). Unhashed. */
+  /* A white dwarf's or neutron star's progenitor: the dying star's game mass, 0 for a body that is not a remnant. Unhashed. */
   progenitor: Float64Array
 
   private nextId = 1
@@ -302,20 +302,20 @@ export class Bodies {
     this.water = fit<Float64Array>('water')
     this.tilt = fit<Float64Array>('tilt')
     this.spin = fit<Float64Array>('spin')
-    this.rung = s.arrays.rung ? fit<Uint8Array>('rung') : new Uint8Array(capacity)
-    this.lastStep = s.arrays.lastStep ? fit<Float64Array>('lastStep') : new Float64Array(capacity)
-    this.nextStep = s.arrays.nextStep ? fit<Float64Array>('nextStep') : new Float64Array(capacity)
-    this.heldX = s.arrays.heldX ? fit<Float64Array>('heldX') : new Float64Array(capacity)
-    this.heldY = s.arrays.heldY ? fit<Float64Array>('heldY') : new Float64Array(capacity)
-    this.evalMass = s.arrays.evalMass ? fit<Float64Array>('evalMass') : fitColumn(this.mass, capacity, s.count)
-    this.evalKind = s.arrays.evalKind ? fit<Uint8Array>('evalKind') : fitColumn(this.kind, capacity, s.count)
-    this.kickVx = s.arrays.kickVx ? fit<Float64Array>('kickVx') : fitColumn(this.vx, capacity, s.count)
-    this.kickVy = s.arrays.kickVy ? fit<Float64Array>('kickVy') : fitColumn(this.vy, capacity, s.count)
-    this.touched = s.arrays.touched ? fit<Uint8Array>('touched') : new Uint8Array(capacity)
-    this.metal = s.arrays.metal ? fit<Float64Array>('metal') : new Float64Array(capacity)
-    this.rot = s.arrays.rot ? fit<Float64Array>('rot') : new Float64Array(capacity)
-    this.rotAge = s.arrays.rotAge ? fit<Float64Array>('rotAge') : new Float64Array(capacity)
-    this.progenitor = s.arrays.progenitor ? fit<Float64Array>('progenitor') : new Float64Array(capacity)
+    this.rung = fit<Uint8Array>('rung')
+    this.lastStep = fit<Float64Array>('lastStep')
+    this.nextStep = fit<Float64Array>('nextStep')
+    this.heldX = fit<Float64Array>('heldX')
+    this.heldY = fit<Float64Array>('heldY')
+    this.evalMass = fit<Float64Array>('evalMass')
+    this.evalKind = fit<Uint8Array>('evalKind')
+    this.kickVx = fit<Float64Array>('kickVx')
+    this.kickVy = fit<Float64Array>('kickVy')
+    this.touched = fit<Uint8Array>('touched')
+    this.metal = fit<Float64Array>('metal')
+    this.rot = fit<Float64Array>('rot')
+    this.rotAge = fit<Float64Array>('rotAge')
+    this.progenitor = fit<Float64Array>('progenitor')
     this.capacity = capacity
     this.count = s.count
     this.nextId = s.nextId

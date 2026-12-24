@@ -14,14 +14,16 @@ import { exportWorld, worldDigest } from '../src/systems/world/state'
 import { advanceWorld, type LandSource } from '../src/systems/world/tick'
 import type { City } from '../src/systems/world/types'
 import { SimHost } from '../src/worker/simHost'
-import { worldOf } from './helpers/civSim'
+import { FIXTURE_600, openSave, worldOf } from './helpers/civSim'
 import { sendPower, type PowerTarget } from './helpers/handPowers'
-import { homeSetUp, pinsOf, plainTo, recordsOf } from './helpers/worldSim'
+import { foundHomeCivs, HOMES, homeSetUp, pinsOf, plainTo, recordsOf } from './helpers/worldSim'
 import { landOf, leapYear, newRun } from './helpers/worldRun'
 
 const TIMEOUT = 300_000
 const SETUP = 60
 const AFTER = 400
+/* A founding stride with a home world that a climate step takes from lava to barren; the default stride has no home a step moves to another class, and a step into lava does not settle (its temperature is read anew). */
+const EVERY = 14
 
 function resumed(host: SimHost): SimHost {
   const save = host.takeSave(0)
@@ -45,7 +47,8 @@ function stepOnHome(host: SimHost): { record: WorldRecord; found: PowerTarget } 
 }
 
 function setUp(): { host: SimHost; civ: number; before: string; after: string } {
-  const { host } = homeSetUp()
+  const host = openSave(FIXTURE_600)
+  foundHomeCivs(host, HOMES, EVERY)
   plainTo(host, host.region.steps + SETUP)
   const { record, found } = stepOnHome(host)
   const before = landKeyText(record.key)
@@ -125,7 +128,7 @@ describe('a hand climate step on a home world', () => {
     const { host, civ } = setUp()
     setWorldsBudget(host.region, 1)
     let mid: SimHost | null = null
-    for (let k = 0; k < 40 && mid === null; k++) {
+    for (let k = 0; k < 400 && mid === null; k++) {
       host.region.step()
       const record = recordOf(host, civ)
       const head = record.world.queue[0]
@@ -166,7 +169,7 @@ describe('a world whose land never changes', () => {
       }
       out.push(parseInt(numbersDigest(codes).slice(0, 8), 16))
     }
-    expect(numbersDigest(out)).toBe('65fbcb6fbe49a9d3')
+    expect(numbersDigest(out)).toBe('96a3798da819b091')
   }, TIMEOUT)
 })
 

@@ -39,7 +39,7 @@ import { SystemLabels } from './ui/systemLabels'
 import { Selection } from './ui/selection'
 import { SpeedControl, SpeedLag, speedFromSearch } from './ui/speed'
 import { browserStorage } from './ui/storage'
-import { OnceKeys, legacyOnceKeys } from './ui/onceKeys'
+import { OnceKeys } from './ui/onceKeys'
 import { firstLightLines } from './render/opening'
 import { FIRST_CLOSEUP, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCard, firstGalaxyBeat, type TitleBeat } from './ui/titleCard'
 import { Milestones, type FirstKind } from './ui/milestones'
@@ -219,7 +219,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       titleCard.request(kind === 'galaxy' ? firstGalaxyBeat(galaxyWatch.firstGroup()) : FIRST_BEATS[kind], performance.now(), false, () => opening.flyToFirst(kind))
     }
   })
-  const onces = new OnceKeys(() => legacyOnceKeys(storage, universeKey(seed, options)))
+  const onces = new OnceKeys()
   const selection = new Selection()
   const overlayPrefs = new OverlayPrefs(storage)
   const habitability = new HabitabilityCache(
@@ -267,7 +267,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   feedWiring.watchStory(() => codex.isOpen && codex.tab === 'story')
   const rogueCauses = new RogueCauses()
   const lifeBook = new LifeBook()
-  const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses, life: lifeBook, civ: { markOf: (host, sys, planet) => civPage.looks.markOf(host, sys, planet), dwellersAt: (host, planet) => civPage.dwellersAt(host, planet) } })
+  const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses, life: lifeBook, civ: { markOf: (host, sys, planet) => civPage.looks.markOf(host, sys, planet), colonyAt: (host, sys, planet) => civPage.looks.colonyAt(host, sys, planet), dwellersAt: (host, planet) => civPage.dwellersAt(host, planet) } })
   const lifeWatch = new LifeWatch({ book: lifeBook, log: feed.log, toasts, world: feedWorld, saved: savedBook })
   const civPage = new CivPage({ seed: params.seed, ui, client, storage, saved: savedBook, systemOf: (id) => lookup.systemIdOfBody(id), log: feed.log, toasts, galaxies: () => galaxies.list, autopilot: () => galaxyTour.tour.autopilot || opening.busy, focus: (target) => feedFocus.focusEntry(target), lifeRung: (hostId, slot) => lifeBook.rungOf(hostId, slot), covered: () => floating.anyOpen || help.isOpen, pace, civTab: (sysId, planet) => card.requestCiv(sysId, planet) })
   const civs = civPage.layer

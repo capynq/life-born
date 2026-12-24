@@ -1,7 +1,6 @@
 import { VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
 import type { Command } from '../engine/commands'
 import type { SimEvent } from '../engine/events'
-import type { MigrationReport } from '../engine/restoreTolerant'
 import type { Fate } from '../features/fate'
 import type { HandPreview } from '../features/hand/preview'
 import { FeedQueue, type FeedRecord } from './feed'
@@ -120,7 +119,6 @@ export class SimClient {
   onFeed: ((records: readonly FeedRecord[]) => void) | null = null
   onSave: ((save: WorkerSave) => void) | null = null
   onResumeFailed: ((reason: string) => void) | null = null
-  onMigrated: ((report: MigrationReport) => void) | null = null
   /* The worker's answer to handPreview (LB-8): the page's HandControl drops a reply whose seq it no longer waits for. */
   onHandPreview: ((preview: HandPreview) => void) | null = null
   /* A fault in the simulation: its loop has stopped, and the universe resumes from its last autosave on reload. */
@@ -219,9 +217,6 @@ export class SimClient {
         this.onResumeFailed?.(message.reason)
         return
       case 'ready':
-        if (message.migrated !== null) {
-          this.onMigrated?.(message.migrated)
-        }
         return
       case 'handPreview':
         this.onHandPreview?.(message.preview)

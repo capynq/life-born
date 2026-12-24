@@ -19,13 +19,6 @@ export const SYSTEM_PAIR_MIN_ALPHA = 0.5
 export const FOCUS_DIM = 0.35
 export const BORDER_HIDE_SYSTEM_ALPHA = 0.8
 
-export function memberTintOf(galaxies: readonly Galaxy[] | undefined, uid: number | null | undefined): ReadonlySet<number> | undefined {
-  if (galaxies === undefined || uid === null || uid === undefined) {
-    return undefined
-  }
-  return galaxies.find((g) => g.uid === uid)?.members
-}
-
 export function galaxyBorderFade(systemAlpha: number): number {
   return systemAlpha >= BORDER_HIDE_SYSTEM_ALPHA ? 0 : 1 - systemAlpha
 }

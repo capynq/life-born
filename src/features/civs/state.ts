@@ -1,7 +1,7 @@
 import type { Region } from '../../engine/region'
 import type { CivScript, CivSink, CivWorld } from '../../systems/civ'
 import { CIV } from '../../systems/civ/config'
-import { KeyHeap, widenHeap } from '../../systems/civ/heap'
+import { KeyHeap } from '../../systems/civ/heap'
 import { LightTable } from '../../systems/civ/lights'
 import { hide, linkNeighbours } from './graph'
 import { CIVS_ID, type CivState } from './types'
@@ -55,24 +55,10 @@ function hydrate(region: Region, state: CivState): Live {
     if (!(w.heap instanceof KeyHeap)) {
       Object.setPrototypeOf(w.heap, KeyHeap.prototype)
     }
-    if (w.heap.stride === undefined) {
-      widenHeap(w.heap)
-    }
     if (!(w.lights instanceof LightTable)) {
       Object.setPrototypeOf(w.lights, LightTable.prototype)
     }
-    if (w.lights.swarm === undefined) {
-      Object.assign(w.lights, { swarm: new Float32Array(w.lights.owner.length), swarmAt: new Float64Array(w.lights.owner.length).fill(-1) })
-      for (const civ of w.civs) {
-        civ.ring ??= 0
-        civ.ringAt ??= w.civYear
-      }
-    }
-    if (w.lights.flow === undefined) {
-      Object.assign(w.lights, { flow: new Float64Array(w.lights.links.length) })
-    }
     if (w.graph.nStart === undefined) {
-      state.linked ??= listedOf(state, w.graph.n)
       linkNeighbours(w.graph, state.linked)
     }
     hide(w, 'sink', sinks.get(region) ?? null)

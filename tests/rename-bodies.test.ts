@@ -235,7 +235,7 @@ describe('naming a planet or moon', () => {
     const f = fixture()
     f.subject.current = planetSubject
     f.naming.rename('Harbour')
-    const fixtureRecord = deserialize(gunzipSync(readFileSync(new URL('./fixtures/save-f4c5694.v8.gz', import.meta.url).pathname))) as SaveRecord
+    const fixtureRecord = deserialize(gunzipSync(readFileSync(new URL('./fixtures/save-seed2.600.v8.gz', import.meta.url).pathname))) as SaveRecord
     const record: SaveRecord = { ...fixtureRecord, page: { ...fixtureRecord.page, names: f.naming.book.exportState() } }
     const back = await readUniverseFile(await writeUniverseFile(record))
     expect(back.page.names.bodies).toEqual(record.page.names.bodies)
@@ -243,7 +243,7 @@ describe('naming a planet or moon', () => {
     expect(resumed.naming.hostSpecOf(sysId, host).planets[planet].name).toBe('Harbour')
   })
 
-  test('the names store accepts old files without body names and refuses bad ones', () => {
+  test('the names store accepts a book without body names and refuses bad ones', () => {
     const storage = memory()
     saveSavedNames(storage, KEY, { v: 1, fingerprint: SIM_FINGERPRINT, given: [], everGiven: [] })
     expect(loadSavedNames(storage, KEY)?.bodies).toBeUndefined()

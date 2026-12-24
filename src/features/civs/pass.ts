@@ -6,9 +6,9 @@ import { pass } from '../../systems/civ/loop'
 import { fateEndOf } from '../fate'
 import { touchCivs } from './events'
 import { applyHeard, heardOf } from './hooks'
-import { anchoredState, ownsLoop } from './loop'
+import { ownsLoop } from './loop'
 import { refreshLights } from './refresh'
-import { civWorldOf } from './state'
+import { civStateOf, civWorldOf } from './state'
 import { CIV_PASS_ID, CIV_PASS_ORDER, REFRESH_STEPS } from './types'
 
 /* What the step has told the civs so far, fed to the model now at `year` instead of at the step's end (design 2.4): the hand's comet lands between steps, and its fall must reach the civ at the command's year. Inert where the civs feature does not own the loop. */
@@ -16,7 +16,7 @@ export function hearNow(region: Region, year: number): void {
   if (!ownsLoop(region)) {
     return
   }
-  const state = anchoredState(region)
+  const state = civStateOf(region)
   const w = civWorldOf(region)
   if (state.origin >= 0 && w !== null && !w.halted) {
     applyHeard(region, state, w, year)
@@ -34,7 +34,7 @@ export const civPass: System = {
       heard.length = 0
       return
     }
-    const state = anchoredState(region)
+    const state = civStateOf(region)
     const w = civWorldOf(region)
     if (state.origin < 0 || w === null || w.halted) {
       heard.length = 0

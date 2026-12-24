@@ -21,7 +21,7 @@ import type { Climate } from '../src/surface/types'
 import type { PlanetClass } from '../src/systems/types'
 import { lightTable } from './helpers/civLights'
 
-const civ = (stage: number, cover: number, mode: number = CIV_MODE.calm, extra: Partial<CivLook> = {}): CivLook => ({ stage, hue: 3, cover, mode, ice: false, colony: false, ...extra })
+const civ = (stage: number, cover: number, mode: number = CIV_MODE.calm, extra: Partial<CivLook> = {}): CivLook => ({ stage, hue: 3, cover, mode, ice: false, ...extra })
 
 function world(cls: PlanetClass, seed: number, tempK: number) {
   const planet = samplePlanet(cls, seed)
@@ -151,14 +151,6 @@ describe('the civilisation paint on a globe', () => {
     expect(lit(c)).toBe(0)
   })
 
-  test('a colony is a lighter version: fewer marks, no scars, no ruins', () => {
-    const home = land.at(civ(STAGE.starfaring, 0.55))
-    const colony = land.at(civ(STAGE.starfaring, 0.1, CIV_MODE.calm, { colony: true }))
-    expect(painted(colony)).toBeGreaterThan(5)
-    expect(painted(colony)).toBeLessThan(painted(home) / 3)
-    expect(colony.orbits).toBeUndefined()
-  })
-
   test('a civ under the ice glows along the cracks and never paints a surface city', () => {
     const counts = [civ(STAGE.settled, 0.1, 0, { ice: true }), civ(STAGE.worldwide, 0.3, 0, { ice: true }), civ(STAGE.starfaring, 0.55, 0, { ice: true })].map((c) => painted(ice.at(c)))
     expect(counts[0]).toBeGreaterThan(20)
@@ -179,13 +171,12 @@ describe('the civilisation paint on a globe', () => {
     expect(painted(sea.at(civ(STAGE.starfaring, 0.55)))).toBeGreaterThan(40)
   })
 
-  test('stations: none before the space age, more at the stars, fewer in a dark age, none for a colony or an ice world still at home', () => {
+  test('stations: none before the space age, more at the stars, fewer in a dark age, none for an ice world still at home', () => {
     const orbits = (c: CivLook): number => land.at(c).orbits?.length ?? 0
     expect(orbits(civ(STAGE.worldwide, 0.4))).toBe(0)
     expect(orbits(civ(STAGE.spacefaring, 0.5))).toBeGreaterThanOrEqual(2)
     expect(orbits(civ(STAGE.starfaring, 0.55))).toBeGreaterThan(orbits(civ(STAGE.spacefaring, 0.46)))
     expect(orbits(civ(STAGE.starfaring, 0.55, CIV_MODE.dark))).toBeLessThan(orbits(civ(STAGE.starfaring, 0.55)))
-    expect(orbits(civ(STAGE.starfaring, 0.55, 0, { colony: true }))).toBe(0)
     expect(ice.at(civ(STAGE.spacefaring, 0.5, 0, { ice: true })).orbits).toBeUndefined()
     expect(ice.at(civ(STAGE.starfaring, 0.55, 0, { ice: true })).orbits?.length ?? 0).toBeGreaterThan(0)
   })
@@ -259,14 +250,14 @@ describe('the civilisation paint on a globe', () => {
       for (const mode of Object.values(CIV_MODE)) {
         for (const hue of [0, 5, 15]) {
           for (const cover of [0, 0.1, 0.3, 0.55]) {
-            for (const flags of [{}, { ice: true }, { colony: true }]) {
+            for (const flags of [{}, { ice: true }]) {
               keys.add(civKeyOf(civ(stage, cover, mode, { hue, ...flags })))
             }
           }
         }
       }
     }
-    expect(keys.size).toBe(6 * 10 * 3 * 4 * 3)
+    expect(keys.size).toBe(6 * 10 * 3 * 4 * 2)
     expect(Math.max(...keys)).toBeLessThan(CIV_KEYS)
   })
 
@@ -295,7 +286,6 @@ describe('the civilisation paint on a globe', () => {
       war: checksum(land, civ(STAGE.worldwide, 0.35, CIV_MODE.war)),
       golden: checksum(land, civ(STAGE.starfaring, 0.55, CIV_MODE.golden)),
       ended: checksum(land, civ(STAGE.ended, 0)),
-      colony: checksum(land, civ(STAGE.starfaring, 0.1, CIV_MODE.calm, { colony: true })),
       ice: checksum(ice, civ(STAGE.starfaring, 0.55, CIV_MODE.calm, { ice: true })),
     }
     expect(pins).toEqual(PINS)
@@ -309,7 +299,6 @@ const PINS = {
   war: 3349703942,
   golden: 2343687975,
   ended: 291935034,
-  colony: 4251011788,
   ice: 712664412,
 }
 
@@ -356,14 +345,14 @@ function lightRow(sys: number, host: number, civId: number, share: number, colon
 }
 
 describe('what the page tells the globe about a civilisation', () => {
-  const looks = (book: CivBook, phase = new Map<number, number>()): CivLooks => new CivLooks({ book, hues: { hueOf: (id) => (id === 1 ? 5 : -1) }, phase })
+  const looks = (book: CivBook, phase = new Map<number, number>()): CivLooks => new CivLooks({ seed: 1, book, hues: { hueOf: (id) => (id === 1 ? 5 : -1) }, phase })
 
   test('a homeworld reads its stage, cover, pattern and hue from the tables', () => {
     const book = new CivBook()
     book.read(civFrame({ rows: [row({ id: 1, host: 10, slot: 2, stage: STAGE.worldwide, pattern: PATTERN.homeBoom, cover: 0.37 })] }))
     const phase = new Map<number, number>([[1, 1]])
     const mark = looks(book, phase).markOf(10, 10, 2)
-    expect(mark).toEqual({ stage: STAGE.worldwide, hue: 5, cover: 0.37, mode: CIV_MODE.broken, ice: false, colony: false })
+    expect(mark).toEqual({ stage: STAGE.worldwide, hue: 5, cover: 0.37, mode: CIV_MODE.broken, ice: false })
     expect(looks(book).markOf(10, 10, 3)).toBeUndefined()
     expect(looks(book).markOf(11, 11, 2)).toBeUndefined()
   })
@@ -381,28 +370,28 @@ describe('what the page tells the globe about a civilisation', () => {
   test('a settled system lights the world the sim names, and its home keeps the home look', () => {
     const book = new CivBook()
     book.read(civFrame({ rows: [row({ id: 1, host: 10, slot: 2, stage: STAGE.starfaring })], lights: [lightRow(10, 10, 1, 0.5, 1), lightRow(11, 11, 1, 1, 4), lightRow(12, 12, 1, 1)], stars: [{ id: 10, sys: 10 }, { id: 11, sys: 11 }, { id: 12, sys: 12 }] }))
-    const colony = looks(book).markOf(11, 11, 4)
-    expect(colony?.colony).toBe(true)
-    expect(colony?.cover).toBeCloseTo(0.2, 5)
-    expect(looks(book).markOf(11, 11, 3)).toBeUndefined()
-    expect(looks(book).markOf(10, 10, 1)?.colony).toBe(true)
-    expect(looks(book).markOf(10, 10, 2)?.colony).toBe(false)
+    expect(looks(book).colonyAt(11, 11, 4)).toEqual({ grown: 1, lit: 1, hue: 5, ruined: false })
+    expect(looks(book).colonyAt(11, 11, 3)).toBeNull()
+    expect(looks(book).colonyAt(10, 10, 1)?.grown).toBe(0.5)
+    expect(looks(book).colonyAt(10, 10, 2)).toBeNull()
+    expect(looks(book).colonyAt(12, 12, 0)).toBeNull()
+    expect([looks(book).markOf(11, 11, 4), looks(book).markOf(10, 10, 1)]).toEqual([undefined, undefined])
     expect(looks(book).markOf(12, 12, 0)).toBeUndefined()
   })
 
-  test('an ended civ leaves ruins on the world the page saw it live on while they last (the sim\'s ruin rule), and none when the page never saw it', () => {
+  test('an ended civ leaves ruins on its birth world while they last (the sim\'s ruin rule), whether or not the page saw it live there', () => {
     const book = new CivBook()
     book.read(civFrame({ rows: [row({ id: 1, host: 10, slot: 2, stage: STAGE.starfaring })] }))
-    book.read(civFrame({ epitaphs: [[1, 10, 0, 1e10 - 5e5, 1, 3, -1, 1, 0, 1].slice(0, CIV_EPITAPH_COLUMNS)] }))
+    book.read(civFrame({ epitaphs: [[1, 10, 0, 1e10 - 5e5, 1, 3, -1, 2, 0, 1].slice(0, CIV_EPITAPH_COLUMNS)] }))
     const ruin = looks(book).markOf(10, 10, 2)
     expect(ruin?.stage).toBe(STAGE.ended)
     expect(looks(book).markOf(10, 10, 3)).toBeUndefined()
     const faded = new CivBook()
     faded.read(civFrame({ rows: [row({ id: 1, host: 10, slot: 2, stage: STAGE.starfaring })] }))
-    faded.read(civFrame({ epitaphs: [[1, 10, 0, 1e9, 1, 3, -1, 1, 0, 1].slice(0, CIV_EPITAPH_COLUMNS)] }))
+    faded.read(civFrame({ epitaphs: [[1, 10, 0, 1e9, 1, 3, -1, 2, 0, 1].slice(0, CIV_EPITAPH_COLUMNS)] }))
     expect(looks(faded).markOf(10, 10, 2)).toBeUndefined()
     const fresh = new CivBook()
-    fresh.read(civFrame({ epitaphs: [[1, 10, 0, 1e9, 1, 3, -1, 1, 0, 1]] }))
-    expect(looks(fresh).markOf(10, 10, 2)).toBeUndefined()
+    fresh.read(civFrame({ epitaphs: [[1, 10, 0, 1e10 - 5e5, 1, 3, -1, 2, 0, 1]] }))
+    expect(looks(fresh).markOf(10, 10, 2)).toEqual(ruin)
   })
 })

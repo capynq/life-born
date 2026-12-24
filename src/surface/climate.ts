@@ -48,7 +48,8 @@ const FOREST_PRECIP = 0.38
 const SAVANNA_PRECIP = 0.25
 const RAIN_PRECIP = 0.5
 const LAKE_PRECIP = 0.15
-const LAKE_EPS = 0.006
+/* A hollow deeper than this can hold a lake. */
+export const LAKE_EPS = 0.006
 const PLAYA_EPS = 0.12
 const RIVER_MIN = 2
 const CACHE_STEP_K = 5
@@ -130,6 +131,11 @@ export function* climateSlices(surface: Surface, planet: PlanetSpec, tempK: numb
     }
   }
   return withLook(paintedClimate(gateClimate(base, surface, lifeGateOf(look.life)), surface, look), rampInputsOf(surface, planet, bucket * CACHE_STEP_K, look))
+}
+
+/* A world's climate in the mean of a year, at the usual warmth of its kind: it follows from the ground alone, so no season and no slow warming moves it. */
+export function* usualClimateSlices(surface: Surface): Slices<Climate> {
+  return yield* computeSlices(surface, { wet: surface.waterFraction > 0, massEarth: 1, composition: 'rocky' }, representativeTempK(surface.kind ?? surface.cls), 0, 0, false)
 }
 
 export function rampInputsOf(surface: Surface, planet: PlanetSpec, tempK: number, look: PlanetLook): RampInputs {
@@ -270,7 +276,7 @@ function landBiome(code: number, t: number, p: number, rel: number, river: numbe
         : BIOME.hotDesert
 }
 
-function* computeSlices(surface: Surface, planet: PlanetSpec, tempK: number, season: number, axialTilt: number, locked: boolean): Slices<Climate> {
+function* computeSlices(surface: Surface, planet: Pick<PlanetSpec, 'wet' | 'massEarth' | 'composition'>, tempK: number, season: number, axialTilt: number, locked: boolean): Slices<Climate> {
   const { cols, rows, height, terrain, seaLevel } = surface
   const n = cols * rows
   const cls = surface.cls

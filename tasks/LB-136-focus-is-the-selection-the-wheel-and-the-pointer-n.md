@@ -2,7 +2,7 @@
 id: LB-136
 title: Focus is the selection: the wheel and the pointer never change it
 kind: task
-status: doing
+status: review
 priority: P0
 size: M
 area: [ui]

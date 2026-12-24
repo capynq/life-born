@@ -11,7 +11,6 @@ import { haloHintsOf, haloRowsOf, type HaloHint } from '../src/galaxies/haloRows
 import { identityOf } from '../src/galaxies/names'
 import { isBigRecord, NO_KEY, ownerKeysOf, resolveKey } from '../src/galaxies/recordLink'
 import { GalaxyTracker } from '../src/galaxies/tracker'
-import { isOlderUniverse } from '../src/save/migrate'
 import { Kind } from '../src/sim/bodies'
 import { galaxyCardLines } from '../src/ui/describe'
 import { galaxyRows } from '../src/ui/galaxyList'
@@ -110,10 +109,10 @@ describe('a page galaxy links to its sim record', () => {
 })
 
 describe('the page rule is the sim owner rule', () => {
-  const fixture = deserialize(gunzipSync(readFileSync(new URL('./fixtures/save-0d09c47.v8.gz', import.meta.url).pathname))) as SaveRecord
+  const fixture = deserialize(gunzipSync(readFileSync(new URL('./fixtures/save-seed2.600.v8.gz', import.meta.url).pathname))) as SaveRecord
 
   test('on a saved universe frame every stellar body gets the owner the sim gives it', () => {
-    const opened = openSimHost({ seed: fixture.seed, threads: 0, resume: { snapshot: fixture.snapshot, host: fixture.host, tolerant: isOlderUniverse(fixture) } })
+    const opened = openSimHost({ seed: fixture.seed, threads: 0, resume: { snapshot: fixture.snapshot, host: fixture.host } })
     expect(opened.ok).toBe(true)
     if (!opened.ok) {
       return

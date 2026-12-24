@@ -148,6 +148,9 @@ function nameRows(noise: ValueNoise3, recipe: Recipe, cols: number, rows: number
   }
 }
 
+/* The lie of the land its seed gives a world with seas, whatever the world has become since. */
+export const seaWorldSlices = (seed: number): Slices<Surface> => terrestrialSlices(WATER_TEMPERATE, 'temperate', seed, MAP_COLS, MAP_ROWS)
+
 export function buildTerrestrial(recipe: Recipe, cls: PlanetClass, seed: number, cols: number, rows: number): Surface {
   return whole(terrestrialSlices(recipe, cls, seed, cols, rows))
 }

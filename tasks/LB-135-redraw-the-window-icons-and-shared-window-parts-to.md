@@ -2,7 +2,7 @@
 id: LB-135
 title: Redraw the window icons and shared window parts to match the bottom bar
 kind: task
-status: doing
+status: review
 priority: P1
 size: L
 area: [ui]

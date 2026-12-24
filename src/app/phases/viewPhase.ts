@@ -2,7 +2,8 @@ import { imagedGalaxies } from '../../render/period'
 import type { BodyView } from '../../render/view'
 import { EMPTY_VIEW } from '../frameIntake'
 import type { GalaxyTracker } from '../../galaxies/tracker'
-import { Camera } from '../../render/camera'
+import { ART_SCALE } from '../../config'
+import { Camera, systemViewAlpha } from '../../render/camera'
 import type { SceneRenderer } from '../../render/scene'
 import type { GalaxyLabels } from '../../ui/galaxyLabels'
 import type { SelectionView } from '../../ui/selection'
@@ -35,10 +36,14 @@ export interface ViewPhaseDeps {
   params: { seed: number }
 }
 
+/* Inside a system nothing of a galaxy is on screen (its body goes with systemViewAlpha), so its outline and its reading are brought up to date only this often. */
+export const UNSEEN_GALAXY_MS = 250
+
 export class ViewPhase {
   private readonly d: ViewPhaseDeps
   private readonly visual = new VisualClock()
   private reader: GalaxyReader | null = null
+  private galaxiesAt = Number.NEGATIVE_INFINITY
 
   constructor(deps: ViewPhaseDeps) {
     this.d = deps
@@ -82,11 +87,17 @@ export class ViewPhase {
     const { camera, scene, cam, closeUp, selection, galaxies, galaxyWatch, galaxyLabels } = this.d
     const { at, frame, view } = c
     const galaxiesImaged = imagedGalaxies(galaxies.list, camera.x, camera.y, frame ? frame.period : 0)
-    if (frame) {
-      this.reader ??= new GalaxyReader(scene.forms, this.d.params.seed)
-      this.reader.step(frame, galaxiesImaged, c.haloRows, c.systemTime, c.realTime, reducedMotion())
+    if (frame && systemViewAlpha(camera.zoom * ART_SCALE) >= 1 && at - this.galaxiesAt < UNSEEN_GALAXY_MS) {
+      scene.forms.hold()
+      scene.borders.hold(view, frame.period)
+    } else {
+      this.galaxiesAt = at
+      if (frame) {
+        this.reader ??= new GalaxyReader(scene.forms, this.d.params.seed)
+        this.reader.step(frame, galaxiesImaged, c.haloRows, c.systemTime, c.realTime, reducedMotion())
+      }
+      scene.borders.update(view, galaxiesImaged, galaxies.linkWorld, at, galaxyWatch.sel?.uid ?? galaxyLabels.hovered, frame ? frame.period : 0)
     }
-    scene.borders.update(view, galaxiesImaged, galaxies.linkWorld, at, galaxyWatch.sel?.uid ?? galaxyLabels.hovered, frame ? frame.period : 0)
     const galaxyFollowing = galaxyWatch.sel !== null && galaxyWatch.sel.following
     cam.releaseFollow(selection.following, galaxyFollowing, closeUp.glide.active)
     c.galaxiesImaged = galaxiesImaged

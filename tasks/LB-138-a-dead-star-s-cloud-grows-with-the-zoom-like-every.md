@@ -2,7 +2,7 @@
 id: LB-138
 title: A dead star's cloud grows with the zoom like everything else
 kind: task
-status: doing
+status: review
 priority: P0
 size: M
 area: [ui]

@@ -20,7 +20,7 @@ function climb(region: Region, index: number, record: SystemRecord, entry: LifeS
   return stepped
 }
 
-/* Reads one rogue planet (the body at `index`, with its own record) at `to`. A rogue is its origin planet under the dark light, through its own traits (bit rogueIdx: a comet's water), so its mode never changes by itself: a wet world of ICY_OCEAN_MASS or more keeps an ocean under its ice. Its one entry (slot rogueDrawSlot(rogueIdx), so its draws repeat neither its origin planet's nor a moon's) opens at its release, or one stride back for a rogue of an old save, which starts fresh; it climbs the under-ice ladder capped below minds, with no impacts and no 10 km clock. Life never carries over from the origin slot. A rogue with no ocean gains nothing. */
+/* Reads one rogue planet (the body at `index`, with its own record) at `to`. A rogue is its origin planet under the dark light, through its own traits (bit rogueIdx: a comet's water), so its mode never changes by itself: a wet world of ICY_OCEAN_MASS or more keeps an ocean under its ice. Its one entry (slot rogueDrawSlot(rogueIdx), so its draws repeat neither its origin planet's nor a moon's) opens at its release; it climbs the under-ice ladder capped below minds, with no impacts and no 10 km clock. Life never carries over from the origin slot. A rogue with no ocean gains nothing. */
 export function readRogue(region: Region, index: number, record: SystemRecord, to: number): void {
   const origin = specFor(region.seed, record.sysId).planets[record.rogueIdx]
   if (origin === undefined) {

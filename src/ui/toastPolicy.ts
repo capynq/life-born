@@ -66,7 +66,7 @@ export interface HoleNames {
 
 export const MERGE_HOLE_RATE_MS = 60000
 
-/* `onces` is the list of galaxy and planet firsts told (OnceKeys); a save written before it was kept has none. */
+/* `onces` is the list of galaxy and planet firsts told (OnceKeys). */
 export interface ToastPolicyState {
   announced: string[]
   onces?: string[]

@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test'
 import { Camera, FollowCentre, FOLLOW_BLEND_MS } from '../src/render/camera'
-import { Framebuffer } from '../src/render/framebuffer'
 import { GalaxyBorders } from '../src/render/galaxyBorders'
 import { GalaxyFrame, type FrameBodies } from '../src/galaxies/membership'
 import { massWeight } from '../src/galaxies/cluster'
@@ -105,20 +104,19 @@ describe('galaxy centre follows the members now', () => {
     const borders = new GalaxyBorders()
     borders.statsEnabled = true
     const camera = new Camera()
-    const fb = new Framebuffer(800, 800)
     let clock = 0
     borders.clockMs = () => (clock += 100)
     for (let k = 0; k <= 30; k++) {
       borders.update(viewOf(points), [galaxy], 10, k * 100, null, 0)
     }
-    borders.draw(fb, camera, 1)
+    borders.show(camera, 1)
     const before = borders.lastStats()[0]
     const dx = 25
     for (let k = 1; k <= 20; k++) {
       const moved = points.map((p) => ({ ...p, x: p.x + (dx * k) / 20 }))
       borders.update(viewOf(moved), [galaxy], 10, (30 + k) * 100, null, 0)
     }
-    borders.draw(fb, camera, 1)
+    borders.show(camera, 1)
     const after = borders.lastStats()[0]
     expect(after.centreXPx - before.centreXPx).toBeCloseTo(dx * camera.zoom, 6)
     expect(after.centreYPx - before.centreYPx).toBeCloseTo(0, 6)

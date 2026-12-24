@@ -6,10 +6,10 @@ import { RING_PERIOD, RING_REACH, RING_TILT } from './homeRing.constants'
 const TAU = 2 * Math.PI
 const NO_RING: readonly OrbitSprite[] = []
 
-/* The home ring's sprites on the globe (W5, design 11.3): the ring line as one arc and floor(ring x 12) habitats on it, from the ring's step in the paint key, so one key is one picture. None for a world with no ring, a colony or ruins. */
+/* The home ring's sprites on the globe (W5, design 11.3): the ring line as one arc and floor(ring x 12) habitats on it, from the ring's step in the paint key, so one key is one picture. None for a world with no ring or ruins. */
 export function homeRingSprites(civ: CivLook): readonly OrbitSprite[] {
   const step = ringStepOf(civ.ring)
-  if (step === 0 || civ.colony) {
+  if (step === 0) {
     return NO_RING
   }
   const habitats = step - 1

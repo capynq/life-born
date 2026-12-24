@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Camera } from '../src/render/camera'
-import { Framebuffer } from '../src/render/framebuffer'
 import { GalaxyBorders } from '../src/render/galaxyBorders'
-import { C } from '../src/render/palette'
 import { GalaxyFrame, type FrameBodies } from '../src/galaxies/membership'
 import { Kind } from '../src/sim/bodies'
 import type { Galaxy } from '../src/galaxies/tracker'
@@ -47,101 +45,44 @@ function settle(
   }
 }
 
-function countSolidBlocks(fb: Framebuffer, index: number): number {
-  let blocks = 0
-  for (let y = 0; y < fb.height - 1; y++) {
-    for (let x = 0; x < fb.width - 1; x++) {
-      const p = y * fb.width + x
-      if (
-        fb.pixels[p] === index &&
-        fb.pixels[p + 1] === index &&
-        fb.pixels[p + fb.width] === index &&
-        fb.pixels[p + fb.width + 1] === index
-      ) {
-        blocks++
-      }
-    }
-  }
-  return blocks
-}
+const cornerOf = (camera: Camera, x: number, y: number): [number, number] => [camera.worldToScreenX(x), camera.worldToScreenY(y)]
 
-function countIndex(fb: Framebuffer, index: number): number {
-  let n = 0
-  for (let k = 0; k < fb.pixels.length; k++) {
-    if (fb.pixels[k] === index) {
-      n++
-    }
-  }
-  return n
-}
-
-describe('border drawing', () => {
-  const zooms = [0.6, 2, 6]
-  for (const zoom of zooms) {
-    test(`only a hovered or selected galaxy shows its border, 1 px with no solid 2x2 blocks, at zoom ${zoom}`, () => {
+describe('the unseen outline', () => {
+  for (const zoom of [0.6, 2, 6]) {
+    test(`a galaxy is found by its outline whether it is lit or not, and only the pointed one is lit, at zoom ${zoom}`, () => {
       const camera = new Camera()
       camera.setView(240, 240)
       camera.zoom = zoom
       const members = blob(0, 0, 24, 8, 1)
       const borders = new GalaxyBorders()
-      settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], 12, null)
-      const fb = new Framebuffer(240, 240)
-      fb.clear(C.void)
-      borders.draw(fb, camera, 1)
-      expect(countIndex(fb, C.teal) + countIndex(fb, C.cyan)).toBe(0)
-      settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], 12, 1)
-      fb.clear(C.void)
-      borders.draw(fb, camera, 1)
-      expect(countIndex(fb, C.cyan)).toBeGreaterThan(0)
-      expect(countSolidBlocks(fb, C.cyan)).toBe(0)
+      const galaxy = galaxyOf(1, members.map((m) => m.id))
+      settle(borders, viewOf(members), [galaxy], 12, null)
+      borders.show(camera, 1)
+      expect(borders.edgeOf(1)?.focus).toBe(0)
+      expect(borders.galaxyAt(camera, ...cornerOf(camera, 0, 0))).toBe(1)
+      settle(borders, viewOf(members), [galaxy], 12, 1)
+      borders.show(camera, 1)
+      expect(borders.edgeOf(1)?.focus).toBeGreaterThan(0)
+      expect(borders.galaxyAt(camera, ...cornerOf(camera, 0, 0))).toBe(1)
     })
   }
 
-  test('the selected border is a solid 1 px line in the brighter colour', () => {
-    const camera = new Camera()
-    camera.setView(240, 240)
-    camera.zoom = 2
-    const members = blob(0, 0, 24, 40, 1)
-    const borders = new GalaxyBorders()
-    settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], 12, 1)
-    const fb = new Framebuffer(240, 240)
-    fb.clear(C.void)
-    borders.draw(fb, camera, 1)
-    expect(countIndex(fb, C.cyan)).toBeGreaterThan(0)
-    expect(countIndex(fb, C.teal)).toBe(0)
-    expect(countSolidBlocks(fb, C.cyan)).toBe(0)
-  })
-
-  test('nothing is drawn for a galaxy fully off screen, and nothing is drawn fully faded', () => {
+  test('a galaxy fully off screen has no contour there, and one fully faded cannot be found', () => {
     const camera = new Camera()
     camera.setView(200, 200)
     camera.zoom = 1
     const far = blob(5000, 5000, 20, 30, 1)
     const borders = new GalaxyBorders()
+    borders.statsEnabled = true
     settle(borders, viewOf(far), [galaxyOf(1, far.map((m) => m.id))], 10, null)
-    const fb = new Framebuffer(200, 200)
-    fb.clear(C.void)
-    borders.draw(fb, camera, 1)
-    expect(countIndex(fb, C.teal)).toBe(0)
+    borders.show(camera, 1)
+    expect(borders.lastStats().map((s) => s.contours)).toEqual([0])
 
-    const near = blob(100, 100, 20, 30, 100)
+    const near = blob(0, 0, 20, 30, 100)
     settle(borders, viewOf(near), [galaxyOf(2, near.map((m) => m.id))], 10, null)
-    fb.clear(C.void)
-    borders.draw(fb, camera, 0)
-    expect(countIndex(fb, C.teal)).toBe(0)
-  })
-
-  test('a partly off-screen galaxy draws only inside the viewport', () => {
-    const camera = new Camera()
-    camera.setView(120, 120)
-    camera.zoom = 2
-    const members = blob(40, 20, 20, 40, 1)
-    const borders = new GalaxyBorders()
-    settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], 10, 1)
-    const fb = new Framebuffer(120, 120)
-    fb.clear(C.void)
-    borders.draw(fb, camera, 1)
-    expect(countIndex(fb, C.cyan)).toBeGreaterThan(0)
+    borders.show(camera, 0)
+    expect(borders.lastStats().length).toBe(0)
+    expect(borders.galaxyAt(camera, 100, 100)).toBeNull()
   })
 })
 
@@ -207,22 +148,20 @@ describe('membership easing and centre of mass', () => {
 })
 
 describe('connectivity and eligibility', () => {
-  test('a group below the galaxy minimum draws no border', () => {
+  test('a group below the galaxy minimum cannot be found', () => {
     const camera = new Camera()
     camera.setView(240, 240)
     camera.zoom = 2
     const members = blob(0, 0, 5, 20, 1)
     const borders = new GalaxyBorders()
     settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], 12, null)
-    const fb = new Framebuffer(240, 240)
-    fb.clear(C.void)
-    borders.draw(fb, camera, 1)
-    expect(countIndex(fb, C.teal) + countIndex(fb, C.cyan)).toBe(0)
+    borders.show(camera, 1)
+    expect(borders.galaxyAt(camera, 120, 120)).toBeNull()
   })
 })
 
-describe('far zoom style', () => {
-  test('a compact twelve-member group at far zoom keeps one contour of at least 24 px', () => {
+describe('from afar', () => {
+  test('a compact twelve-member group keeps one contour wide enough to point at', () => {
     const camera = new Camera()
     camera.setView(240, 240)
     camera.zoom = 0.5
@@ -230,14 +169,11 @@ describe('far zoom style', () => {
     const borders = new GalaxyBorders()
     borders.statsEnabled = true
     settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], 8, 1)
-    const fb = new Framebuffer(240, 240)
-    fb.clear(C.void)
-    borders.draw(fb, camera, 1)
-    const stats = borders.lastStats()
-    expect(stats.length).toBe(1)
-    expect(stats[0].contours).toBe(1)
-    expect(stats[0].perimeterPx).toBeGreaterThanOrEqual(24)
-    expect(countIndex(fb, C.cyan)).toBeGreaterThan(0)
+    borders.show(camera, 1)
+    const [stat] = borders.lastStats()
+    expect(stat.contours).toBe(1)
+    expect(stat.radiusPx).toBeGreaterThanOrEqual(6)
+    expect(borders.galaxyAt(camera, 120 + 8, 120)).toBe(1)
   })
 })
 
@@ -251,10 +187,8 @@ describe('one contour per galaxy', () => {
     const borders = new GalaxyBorders()
     borders.statsEnabled = true
     settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], linkWorld, 1)
-    const fb = new Framebuffer(400, 200)
-    borders.draw(fb, camera, 1)
+    borders.show(camera, 1)
     expect(borders.lastStats().map((s) => s.contours)).toEqual([1])
-    expect(countIndex(fb, C.cyan)).toBeGreaterThan(0)
   })
 
   test('a small far island below the weight threshold is dropped, while its members still count', () => {
@@ -270,21 +204,11 @@ describe('one contour per galaxy', () => {
     const borders = new GalaxyBorders()
     borders.statsEnabled = true
     settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], 10, null)
-    const fb = new Framebuffer(600, 400)
-    fb.clear(C.void)
-    borders.draw(fb, camera, 1)
+    borders.show(camera, 1)
     const [stat] = borders.lastStats()
     expect(stat.contours).toBe(1)
     expect(stat.mapped).toBe(members.length)
-    let nearIsland = 0
-    for (let y = 180; y < 220; y++) {
-      for (let x = 530; x < 580; x++) {
-        if (fb.pixels[y * 600 + x] !== C.void) {
-          nearIsland++
-        }
-      }
-    }
-    expect(nearIsland).toBe(0)
+    expect(borders.galaxyAt(camera, 300 + 251, 200)).toBeNull()
   })
 
   test('a ring of members with an empty centre is one contour with the hole filled', () => {
@@ -299,14 +223,13 @@ describe('one contour per galaxy', () => {
     const borders = new GalaxyBorders()
     borders.statsEnabled = true
     settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], 10, null)
-    const fb = new Framebuffer(300, 300)
-    borders.draw(fb, camera, 1)
+    borders.show(camera, 1)
     expect(borders.lastStats().map((s) => s.contours)).toEqual([1])
   })
 })
 
 describe('timing', () => {
-  test('twelve galaxies of about 25 members update and draw well inside the guard', () => {
+  test('twelve galaxies of about 25 members update and show well inside the guard', () => {
     const camera = new Camera()
     camera.setView(640, 360)
     camera.zoom = 1.5
@@ -327,18 +250,15 @@ describe('timing', () => {
     }
     const view = viewOf(points)
     const borders = new GalaxyBorders()
-    const fb = new Framebuffer(640, 360)
     settle(borders, view, galaxies, 10, 1)
-    borders.draw(fb, camera, 1)
+    borders.show(camera, 1)
     const frames = 60
     const start = performance.now()
     for (let f = 0; f < frames; f++) {
       borders.update(view, galaxies, 10, (5 + f) * 16, 1)
-      fb.clear(C.void)
-      borders.draw(fb, camera, 1)
+      borders.show(camera, 1)
     }
     const perFrame = (performance.now() - start) / frames
     expect(perFrame).toBeLessThan(TIMING_GUARD_MS)
-    expect(countIndex(fb, C.cyan)).toBeGreaterThan(0)
   })
 })

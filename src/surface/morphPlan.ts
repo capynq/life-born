@@ -37,8 +37,10 @@ const WATER = new Set<number>([TERRAIN.deepWater, TERRAIN.shallowWater, BIOME_SH
 const ICE = new Set<number>([TERRAIN.snow, TERRAIN.ice, BIOME_SHADE_BASE + BIOME.seaIce, BIOME_SHADE_BASE + BIOME.iceSheet, LIFE_SHADE.iceTint, LIFE_SHADE.iceVein, LIFE_SHADE.iceGlow])
 const CRATER = new Set<number>([TERRAIN.scar, TERRAIN.ejecta])
 
+export const isCloudClass = (cls: string): boolean => CLOUD_CLASSES.has(cls)
+
 export function isCloudWorld(surface: Surface): boolean {
-  return CLOUD_CLASSES.has(surface.cls)
+  return isCloudClass(surface.cls)
 }
 
 function catOf(code: number, cloud: boolean): Cat {

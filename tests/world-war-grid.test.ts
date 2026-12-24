@@ -155,28 +155,6 @@ describe('the war grid', () => {
     }
   }, 120_000)
 
-  test('a world saved before war ticks reads its war clock as the year of its last tick', () => {
-    const run = newRun('temperate', 3)
-    advance(run.civ, leapYear('temperate', 3) + 1)
-    while (run.world.wars.length === 0 || run.world.stage !== STAGE.settled || run.world.warAt !== run.world.year) {
-      expect(advanceWorld(run.world, run.land, nextTickYear(run.world) + 1)).toBe(1)
-    }
-    const data = exportWorld(run.world)
-    delete data.warAt
-    const old = importWorld(data)
-    expect(old.warAt).toBe(old.year)
-    const bare = importWorld(data)
-    delete bare.warAt
-    expect(nextWarYear(bare)).toBe(nextWarYear(old))
-    advanceWorld(bare, run.land, run.civ.civYear)
-    advanceWorld(old, run.land, run.civ.civYear)
-    advanceWorld(run.world, run.land, run.civ.civYear)
-    expect(worldDigest(old)).toBe(worldDigest(run.world))
-    expect(bare.ticks).toBe(run.world.ticks)
-    expect(bare.wars).toEqual(run.world.wars)
-    expect(Array.from(bare.owner)).toEqual(Array.from(run.world.owner))
-  }, 60_000)
-
   test('a world past its leap or at its end moves no war, and the lag counts the war ticks owed', () => {
     const run = newRun('temperate', 9)
     advance(run.civ, leapYear('temperate', 9) + 1)

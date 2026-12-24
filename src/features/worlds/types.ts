@@ -42,12 +42,12 @@ export interface WorldRecord {
   world: WorldState
 }
 
-/* `featureState.worlds`. `anchored` is set once the civ world was first read (an older save's live minds civs get their records then, at the load year); `seen` counts the civs already looked at for a home world. */
+/* `featureState.worlds`. `anchored` is set once the civ world was first read (live minds civs it already holds get their records then, at that year); `seen` counts the civs already looked at for a home world. */
 export interface WorldsState {
   anchored: boolean
   seen: number
   records: WorldRecord[]
-  /* How many records a resettled birth world has been given so far (the next id is RECORD_ID_BASE + it). Absent in a state saved before it existed. */
+  /* How many records a resettled birth world has been given so far (the next id is RECORD_ID_BASE + it). Absent until the first one. */
   resettled?: number
 }
 

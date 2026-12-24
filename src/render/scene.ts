@@ -35,7 +35,7 @@ import { drawFirstLight, drawWaiting } from './sceneOpening'
 import { drawGhzRing } from './ghzRing'
 import { collectSystems, drawSystemBacks, drawSystemFronts, SYSTEM_DRAW_CAP } from './sceneSystems'
 import { drawHomeRings } from './sceneSwarms'
-import { drawSystemTraffic, drawTrafficOver } from './sceneTraffic'
+import { drawSystemTraffic } from './sceneTraffic'
 import type { BodyMarker, SceneState, SystemRoster } from './sceneState'
 import type { BodyView } from './view'
 import { CivGlass } from './glass/civGlass'
@@ -55,7 +55,6 @@ export {
   isBrightStar,
   markerPx,
   markerReachPx,
-  memberTintOf,
   otherStarDim,
   starLodAlpha,
   systemCollectRadiusPx,
@@ -79,6 +78,7 @@ export class SceneRenderer {
   private readonly darkMatter: DarkMatterLayer
   readonly borders = new GalaxyBorders()
   private readonly anchorOf = (uid: number) => this.borders.anchorOf(uid)
+  private readonly edgeOf = (uid: number) => this.borders.edgeOf(uid)
   readonly forms = new GalaxyForms()
   private readonly yields = new MemberYield()
   /* The dead stars and lost worlds the last draw left to a galaxy's paint. */
@@ -96,7 +96,6 @@ export class SceneRenderer {
   plateCount = 0
   /* In-system craft pixels written last frame (LB-133 step 6). */
   craftDots = 0
-  private readonly tintMarks: number[] = []
   private readonly worldSeed: number
   resolveSystem: (sysId: number) => SystemSpec = (sysId) => systemOfStar(this.worldSeed, sysId)
   nameSystem: ((sysId: number, starId: number) => SystemSpec) | null = null
@@ -141,7 +140,6 @@ export class SceneRenderer {
     const { fb } = this
     stepStarTime(state.systemTime, state.realTime)
     fb.clear(C.void)
-    this.tintMarks.length = 0
     const clouds = this.activeClouds()
     if (clouds !== null) {
       clouds.ensure(fb.width, fb.height)
@@ -179,8 +177,8 @@ export class SceneRenderer {
     }
     const starAlpha = starLodAlpha(camera.zoom, this.farZoom.of(farZoomOf(state.galaxies), state.realTime))
     this.forms.update(state.galaxies, state.realTime)
-    this.forms.draw(fb, camera, 1, 1 - alpha, clouds, state.redshift)
-    this.borders.draw(fb, camera, galaxyBorderFade(alpha) * (state.borderFade ?? 1), starAlpha)
+    this.forms.draw(fb, camera, 1, 1 - alpha, clouds, state.redshift, this.edgeOf)
+    this.borders.show(camera, galaxyBorderFade(alpha) * (state.borderFade ?? 1), starAlpha)
     if (state.ghz !== undefined) {
       drawGhzRing(fb, camera, state.ghz, galaxyBorderFade(alpha) * (state.borderFade ?? 1))
     }
@@ -205,10 +203,11 @@ export class SceneRenderer {
       addStarDiscs(this.tags, view, this.worldSeed, this.roster, camera, state.systemTime ?? 0, this.swarms.drawn)
     }
     drawHomeRings(fb, this.roster, camera, state, alpha)
-    this.craftDots = civ === undefined ? 0 : drawSystemTraffic(fb, this.roster, camera, state, civ.craftAlpha * close)
     this.holes.begin()
     this.yields.begin(this.forms.shares, state, camera, this.forms.areas)
-    const bodies = (only?: readonly number[]): void => drawBodies(fb, view, camera, state, otherStarDim(alpha), alpha, starAlpha, this.worldSeed, this.tintMarks, this.holes, this.yields, this.swarms, this.hidden, only)
+    const aside = civ?.view === true ? 0 : galaxyBorderFade(alpha) * (state.borderFade ?? 1)
+    const standBack = (id: number): number => aside * this.borders.standBack(id)
+    const bodies = (only?: readonly number[]): void => drawBodies(fb, view, camera, state, otherStarDim(alpha), alpha, starAlpha, this.worldSeed, standBack, this.holes, this.yields, this.swarms, this.hidden, only)
     if (state.close !== undefined) {
       if (state.galaxies !== undefined) {
         drawGalaxyHint(fb, state.galaxies, camera, 1 - close, clouds)
@@ -221,9 +220,10 @@ export class SceneRenderer {
     bodies()
     drawWorldsOver(fb, this.roster, camera, state, alpha)
     drawHomeRings(fb, this.roster, camera, state, alpha, true)
-    drawTrafficOver(fb, this.roster, camera, state, (civ?.craftAlpha ?? 0) * close)
+    this.craftDots = drawSystemTraffic(fb, state, { roster: this.roster, camera, view, seed: this.worldSeed, alpha: (civ?.craftAlpha ?? 0) * (lens?.fade ?? 1) })
     this.gas = civ === undefined ? 1 : gasKept(civ.glass.dim)
     if (civ !== undefined && civ.glass.dim < 1) {
+      this.forms.drawMotes(fb)
       this.civTimed(() => {
         this.glass.keep(this.stepBack, civ, camera, this.swarms.drawn)
         this.stepBack.keepNeutronStars(view, camera)
@@ -238,6 +238,7 @@ export class SceneRenderer {
     if (state.planetMarks !== undefined) {
       drawPlanetMarks(fb, view, camera, state.planetMarks, 1 - alpha, { realTime: state.realTime, hiddenId: state.focusStarId, highlight: state.planetHighlight === true })
     }
+    this.forms.drawMotes(fb)
     const grain = Math.floor(state.realTime * GRAIN_RATE)
     if (state.firstLight !== undefined) {
       drawFirstLight(fb, camera, state.firstLight, clouds, grain)
@@ -265,9 +266,6 @@ export class SceneRenderer {
     this.holes.pump()
     stepBallTable(TABLE_LINES_AHEAD)
     this.bloom.process(fb, civ === undefined ? 1 : glowKept(civ.glass.dim))
-    for (let k = 0; k < this.tintMarks.length && civ?.view !== true; k += 2) {
-      fb.set(this.tintMarks[k], this.tintMarks[k + 1], C.ice)
-    }
     return streaks
   }
 

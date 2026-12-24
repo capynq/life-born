@@ -9,7 +9,7 @@ import { writeUniverseFile } from '../src/save/universeFile'
 import { replaceView } from '../src/ui/replacePanel'
 import { formatYears, yearsOf } from '../src/ui/timeScale'
 
-const FIXTURE = new URL('./fixtures/save-f4c5694.v8.gz', import.meta.url).pathname
+const FIXTURE = new URL('./fixtures/save-seed2.600.v8.gz', import.meta.url).pathname
 
 function fixtureRecord(): SaveRecord {
   return deserialize(gunzipSync(readFileSync(FIXTURE))) as SaveRecord

@@ -116,8 +116,8 @@ export const GRAINS = 4096
 export const BELT = { at: 0.27, wide: 0.055 } as const
 export const TAIL_TONE = { gamma: 0.7, steps: 6.2, brightest: 5 } as const
 
-/* The soft light round a painted galaxy: an inner warm glow and a wide one, and the share of it kept once the real stars have come. */
-export const HAZE = { core: 0.2, corePad: 2, coreGain: 0.55, wide: 0.5, widePad: 3, wideGain: 0.22, keep: 0.4 } as const
+/* The soft light round a painted galaxy: an inner warm glow and a wide one, going as the real stars come. */
+export const HAZE = { core: 0.2, corePad: 2, coreGain: 0.55, wide: 0.5, widePad: 3, wideGain: 0.22 } as const
 export const HAZE_CORE: readonly number[] = [1, 0.7, 0.4]
 export const HAZE_OLD: readonly number[] = [0.9, 0.5, 0.35]
 export const HAZE_YOUNG: readonly number[] = [0.35, 0.55, 1]

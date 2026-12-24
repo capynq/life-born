@@ -4,7 +4,7 @@ import { Kind } from '../src/sim/bodies'
 import { Camera, SYSTEM_FADE_TO_PX } from '../src/render/camera'
 import { SceneRenderer } from '../src/render/scene'
 import { drawSystemTraffic } from '../src/render/sceneTraffic'
-import { tripMarks } from '../src/render/sceneTrips'
+import { tripMarks } from '../src/render/craftMarks'
 import { emptyScene, type CivScene } from '../src/render/territoryScene'
 import { clearHandover, flowDrawn, handover, handoverDrawn, laneKey, rowDrawn } from '../src/render/trafficHandover'
 import { LANE, lanesOf } from '../src/render/trafficLanes'
@@ -145,7 +145,7 @@ describe('rows to craft', () => {
     const b = new TripBook()
     b.take(table(7, 1, [hop(11, 100, 102), hop(12, 100, 101), { id: 13, kind: TRIP_KIND.builder, fromSlot: 1, toSlot: TRIP_PLACE.shell, departYear: 100, arriveYear: 100.6 }]), 100.5)
     expect(b.flyingAt(100.5)).toEqual([2, 0, 1, 0])
-    const craft: SystemCraft = { sysId: 7, civ: 4, hue: 3, seat: 2, hops: 2, busy: 2, habitats: 0, ring: 0, builders: 0, builderHue: 3, builderSeat: -1, swarm: 0 }
+    const craft: SystemCraft = { sysId: 7, civ: 4, hue: 3, seat: 2, hops: 2, busy: 2, habitats: 0, ring: 0, builders: 0, builderCiv: -1, builderHue: 3, builderSeat: -1, swarm: 0 }
     const planets = systemOfStar(5, 101).planets.slice(0, 3).map((p, k) => ({ ...p, index: k + 1 }))
     const view = trafficCardOf({ craft, seated: { stage: STAGE.starfaring, pattern: -1 }, planets, sysId: 7, ships: new Float64Array(0), year: 100.5, flying: b.flyingAt(100.5) })
     expect(view?.items[0]).toEqual({ glyph: 'hop', count: '2' })
@@ -291,7 +291,7 @@ describe('drawing the rows', () => {
   })
 
   test('through the draw: on a lane with flow and rows the flow finishes its trips and only rows leaving after the cut are drawn; back again, the rows finish and the flow restarts at its world', () => {
-    const craft: SystemCraft = { sysId: 101, civ: 4, hue: 3, seat: p, hops: 1, busy: 1, habitats: 0, ring: 0, builders: 0, builderHue: 3, builderSeat: -1, swarm: 0 }
+    const craft: SystemCraft = { sysId: 101, civ: 4, hue: 3, seat: p, hops: 1, busy: 1, habitats: 0, ring: 0, builders: 0, builderCiv: -1, builderHue: 3, builderSeat: -1, swarm: 0 }
     const far = lanesOf(craft, planets, 1, Infinity).find((l) => l.kind === LANE.hop)?.to?.index ?? q
     const rows = [row(21, 0.5, { toSlot: far, depart: 99, arrive: 103 }), row(22, 0.5, { toSlot: far, depart: 101.5, arrive: 105.5 })]
     const scene = (pace: number, flow: number, year: number, trips: TripCraft[]): CivScene => {
@@ -339,14 +339,14 @@ describe('drawing the rows', () => {
     const trips = Array.from({ length: 192 }, (_, k) => row(k, (k + 0.5) / 192, { fromSlot: planets[k % planets.length].index, toSlot: planets[(k + 1) % planets.length].index }))
     const civ = tripScene(trips, 101)
     const scene = render(civ)
-    const roster = (scene as unknown as { roster: Parameters<typeof drawSystemTraffic>[1] }).roster
+    const roster = (scene as unknown as { roster: Parameters<typeof drawSystemTraffic>[2]['roster'] }).roster
     const camera = new Camera()
     camera.setView(W, H)
     camera.zoom = (SYSTEM_FADE_TO_PX * 5) / ART_SCALE
     const ms: number[] = []
     for (let k = 0; k < 300; k++) {
       const t0 = performance.now()
-      drawSystemTraffic(scene.fb, roster, camera, { epoch: 'cosmos', time: 100, realTime: 3, systemTime: 3, showDarkMatter: false, civ }, 1)
+      drawSystemTraffic(scene.fb, { epoch: 'cosmos', time: 100, realTime: 3, systemTime: 3, showDarkMatter: false, civ }, { roster, camera, view, seed: 5, alpha: 1 })
       ms.push(performance.now() - t0)
     }
     ms.sort((x, y) => x - y)
@@ -358,7 +358,7 @@ describe('drawing the rows', () => {
 describe('density: the flow against the table', () => {
   test('craft at once on a hop lane agree in order of magnitude at the handover', () => {
     const planets = [0.12, 0.3, 0.55, 1.1, 2.2].map((x, k) => ({ ...systemOfStar(5, 101).planets[0], index: k, x, moons: [] }))
-    const craft: SystemCraft = { sysId: 101, civ: 4, hue: 3, seat: planets[0].index, hops: 2, busy: 2, habitats: 0, ring: 0, builders: 0, builderHue: 3, builderSeat: -1, swarm: 0 }
+    const craft: SystemCraft = { sysId: 101, civ: 4, hue: 3, seat: planets[0].index, hops: 2, busy: 2, habitats: 0, ring: 0, builders: 0, builderCiv: -1, builderHue: 3, builderSeat: -1, swarm: 0 }
     const lanes = lanesOf(craft, planets, 1, Infinity).filter((l) => l.kind === LANE.hop)
     const lines: string[] = []
     for (const l of lanes) {

@@ -32,7 +32,7 @@ const BAND_TEXT: Readonly<Record<BandId, { name: string; moves: string; anchorYe
 
 const SLOW_YEARS: readonly number[] = SLOW_STOPS.flatMap(([, years]) => years)
 
-/* One stop is one rate in game-s of the world clock per wall second (1 = 2.78 Myr/s). The 19 stops below 0.25 run from 3 months to 250 kyr a second; the nine above are the old multipliers, unchanged, so every old saved speed is still a stop. */
+/* One stop is one rate in game-s of the world clock per wall second (1 = 2.78 Myr/s). The 19 stops below 0.25 run from 3 months to 250 kyr a second; the nine above are the multipliers. */
 export const SPEED_LADDER: readonly number[] = [...SLOW_YEARS.map((years) => years / YEARS_PER_GAME_SECOND), ...MULTIPLIER_STOPS]
 export const MIN_SPEED = SPEED_LADDER[0]
 export const MAX_SPEED = SPEED_LADDER[SPEED_LADDER.length - 1]

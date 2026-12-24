@@ -1,6 +1,7 @@
 import { LIMITS } from '../config'
 import { isReadableRecord } from './persist'
-import { isLegacyKey, keyedOnRemovedOption, SAVE_FORMAT, UNIVERSE_OPTION_KEYS, universeKey, withoutRemovedOptions, type SaveRecord, type UniverseOptions } from './format'
+import { isCurrentSave, UNIVERSE_OPTION_KEYS, universeKey, type SaveRecord, type UniverseOptions } from './format'
+import { OTHER_VERSION_FILE } from './save.constants'
 import { CodecError, decodeTree, encodeTree, gunzipBytes, gzipBytes, newEncodeContext, sectionsOk, type SectionEntry } from './universeCodec'
 
 export const UNIVERSE_FILE_FORMAT = 'life-born-universe'
@@ -64,34 +65,34 @@ function checkSnapshot(value: unknown): void {
   if (!Array.isArray(value.pending) || !Array.isArray(value.commandLog)) {
     fail('the saved command log is not valid')
   }
-  if (typeof value.time !== 'number' || typeof value.rngState !== 'number' || typeof value.steps !== 'number') {
+  if (typeof value.time !== 'number' || typeof value.epochElapsed !== 'number' || typeof value.rngState !== 'number' || typeof value.steps !== 'number') {
     fail('the saved clock is not valid')
   }
 }
 
 export function checkRecord(value: unknown, header: Record<string, unknown>): SaveRecord {
-  if (!isObject(value) || !isReadableRecord(value as unknown as SaveRecord)) {
+  if (!isObject(value)) {
     fail('the universe is incomplete')
   }
   const record = value as unknown as SaveRecord
-  if (record.format !== SAVE_FORMAT) {
-    fail('the save format is not one this version reads')
+  if (!isCurrentSave(record)) {
+    fail(OTHER_VERSION_FILE)
+  }
+  if (!isReadableRecord(record)) {
+    fail('the universe is incomplete')
   }
   if (typeof record.seed !== 'number' || !Number.isInteger(record.seed) || record.seed < 0 || record.seed > MAX_SEED) {
     fail('the seed is not valid')
   }
   const options = checkOptions(record.options)
-  if (isLegacyKey(record.key)) {
-    fail('this universe was made in the old, non-expanding Life-Born and cannot be opened')
-  }
-  if ((record.key !== universeKey(record.seed, withoutRemovedOptions(options)) && !keyedOnRemovedOption(options)) || record.key !== header.key) {
+  if (record.key !== universeKey(record.seed, options) || record.key !== header.key) {
     fail('the universe key does not match its options')
   }
   if (typeof record.savedAt !== 'number' || !Number.isFinite(record.savedAt) || typeof record.steps !== 'number' || !Number.isInteger(record.steps)) {
     fail('the save time is not valid')
   }
-  if (typeof record.fingerprint !== 'string' || (record.rules !== undefined && (!Number.isInteger(record.rules) || record.rules < 0))) {
-    fail('the rules version is not valid')
+  if (typeof record.fingerprint !== 'string') {
+    fail('the rules fingerprint is not valid')
   }
   if (!isObject(record.summary)) {
     fail('the summary is missing')
@@ -128,7 +129,7 @@ export async function writeUniverseFile(record: SaveRecord): Promise<Uint8Array>
     format: UNIVERSE_FILE_FORMAT,
     version: UNIVERSE_FILE_VERSION,
     fingerprint: record.fingerprint,
-    rules: record.rules ?? 1,
+    rules: record.rules,
     seed: record.seed,
     options: record.options,
     savedAt: record.savedAt,

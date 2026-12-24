@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { WORLD_WAR_NAMES } from '../src/features/worlds/frame'
-import { NONE, WAR_KIND } from '../src/systems/world/config'
+import { WAR_KIND } from '../src/systems/world/config'
 import { exportWorld, importWorld } from '../src/systems/world/state'
 import { frontRegions } from '../src/systems/world/wars'
 import type { War } from '../src/systems/world/types'
@@ -98,21 +98,13 @@ describe('the front a war is fought over, and its attacker', () => {
     expect(seen.validAfter / seen.checked).toBeGreaterThan(0.9)
   })
 
-  test('ships in the war table after the last taken region, and an older war reads with the attacker from its sides and no objective', () => {
+  test('ships in the war table after the last taken region, and crosses an export', () => {
     expect(WORLD_WAR_NAMES.slice(-4)).toEqual(['push', 'pushAt', 'fought', 'attacker'])
     const run = newRun('temperate', 2)
     tickByTick(run, leapYear('temperate', 2) + 1)
     const s = run.world
     const war: War = { a: 1, b: 2, kind: WAR_KIND.border, start: 10, end: 99, gainedA: 0, gainedB: 0, fellA: 0, fellB: 0, push: -1, pushAt: -1, fought: 5, attacker: 2 }
     s.wars.push(war)
-    const data = exportWorld(s)
-    const old = (data.wars as Record<string, unknown>[]).at(-1)!
-    delete old.fought
-    delete old.attacker
-    const back = importWorld(data).wars.at(-1)!
-    expect(back.fought).toBe(-1)
-    expect([back.a, back.b]).toContain(back.attacker ?? -1)
-    expect(NONE).toBeGreaterThan(back.a)
     const kept = importWorld(exportWorld(s)).wars.at(-1)!
     expect([kept.fought, kept.attacker]).toEqual([5, 2])
   })

@@ -1,21 +1,15 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { deserialize } from 'node:v8'
-import { gunzipSync } from 'node:zlib'
 import { GAME_SIM } from '../src/config'
-import { HOLE_FEED_ID, holeFeed, spinOn } from '../src/features/stellarSpin'
+import { holeFeed } from '../src/features/stellarSpin'
 import { Kind } from '../src/sim/bodies'
 import { bodyStateHash } from '../src/sim/stateHash'
-import type { SaveRecord } from '../src/save/format'
-import { isOlderUniverse } from '../src/save/migrate'
-import { createGameRegion, openSimHost, SimHost } from '../src/worker/simHost'
+import { createGameRegion, SimHost } from '../src/worker/simHost'
 
 const TIMEOUT = 600_000
 const NEUTRAL_SECONDS = 120
 const NEUTRAL_SEEDS = process.env.LONG_GOLDEN === '1' ? [1, 2, 3] : [1]
 const SAVE_STEP = 1800
 const RESUME_STEP = 2400
-const OLD_FIXTURE = new URL('./fixtures/save-0d09c47.v8.gz', import.meta.url).pathname
 
 function rotationById(host: SimHost): Map<number, [number, number]> {
   const { bodies } = host.region
@@ -81,34 +75,5 @@ describe('stellar spin in the sim (LB-77)', () => {
     expect(rotationById(resumed)).toEqual(rotationById(live))
     expect(holeFeed(resumed.region)).toEqual(holeFeed(live.region))
     expect(bodyStateHash(resumed.region.bodies)).toBe(bodyStateHash(live.region.bodies))
-  }, TIMEOUT)
-
-  test('an old save loads with rot 0, a fresh holeFeed, and spins its new stars', () => {
-    const record = deserialize(gunzipSync(readFileSync(OLD_FIXTURE))) as SaveRecord
-    const opened = openSimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host, tolerant: isOlderUniverse(record) } })
-    expect(opened.ok).toBe(true)
-    if (!opened.ok) {
-      return
-    }
-    const { host } = opened
-    expect(host.migrated?.missingFeatureState).toContain(HOLE_FEED_ID)
-    expect(spinOn(host.region)).toBe(true)
-    const { bodies } = host.region
-    const before = new Set<number>()
-    for (let i = 0; i < bodies.count; i++) {
-      expect(bodies.rot[i]).toBe(0)
-      before.add(bodies.id[i])
-    }
-    for (let i = 0; i < 600; i++) {
-      host.region.step()
-    }
-    let born = 0
-    for (let i = 0; i < bodies.count; i++) {
-      if (bodies.kind[i] === Kind.Star && !before.has(bodies.id[i])) {
-        born++
-        expect(bodies.rot[i]).not.toBe(0)
-      }
-    }
-    expect(born).toBeGreaterThan(0)
   }, TIMEOUT)
 })

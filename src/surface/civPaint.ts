@@ -10,7 +10,7 @@ import { homeRingSprites } from './homeRing'
 import { TERRAIN } from './terrain'
 import type { Climate, Surface } from './types'
 
-/* How a civilisation shows on its world's globe (LB-9 C6, design 1.2 and 2.3). Its cover (the lit share, which already carries famine, plague, war and the fall) sets how much of a fixed, seeded settlement pattern is painted: a dim tint on settled land by day, lights by night (from a few towns to bright city cores), and at the space age a few dots on a low orbit. Its running pattern then reshapes the marks: a golden age brightens them, a dark age and a stagnation dim them, a war cuts scars, an uprising flickers one region, a broken boom leaves wide blackouts and ruins. A world under the ice shows the same as a glow along its cracks, never a city; a settled world of a civ that lives elsewhere gets a lighter version; an ended civ leaves dark ruins. The inks are cool and dim, so nothing reads as a star. */
+/* How a civilisation shows on its world's globe (LB-9 C6, design 1.2 and 2.3). Its cover (the lit share, which already carries famine, plague, war and the fall) sets how much of a fixed, seeded settlement pattern is painted: a dim tint on settled land by day, lights by night (from a few towns to bright city cores), and at the space age a few dots on a low orbit. Its running pattern then reshapes the marks: a golden age brightens them, a dark age and a stagnation dim them, a war cuts scars, an uprising flickers one region, a broken boom leaves wide blackouts and ruins. A world under the ice shows the same as a glow along its cracks, never a city; an ended civ leaves dark ruins. A colony of a civ that lives elsewhere is no paint: render/colonies builds it over the globe. The inks are cool and dim, so nothing reads as a star. */
 interface StageLook {
   /* The share of settled cells that carry a light, of those that are bright city cores, and of the rest that are tinted by day. */
   lit: number
@@ -25,12 +25,10 @@ const STAGE_LOOK: Record<number, StageLook> = {
   [STAGE.starfaring]: { lit: 0.65, core: 0.2, tint: 0.25 },
   [STAGE.inward]: { lit: 0.62, core: 0.15, tint: 0.25 },
 }
-const COLONY_LOOK: StageLook = { lit: 0.5, core: 0, tint: 0.2 }
 const UNCHANGED = -1
 const RUIN_TINT = 0.6
 const SETTLE_PER_COVER = 1.25
 const SETTLE_MAX = 0.7
-const COLONY_COVER_MAX = 0.18
 const GOLDEN_GROWTH = 1.15
 const BOOM_GROWTH = 1.12
 const ICE_VEIN_BASE = 0.08
@@ -53,7 +51,7 @@ function isSettleable(code: number, floating: boolean): boolean {
 }
 
 function settledShare(civ: CivLook): number {
-  const cover = civ.colony ? Math.min(COLONY_COVER_MAX, civ.cover) : civ.stage === STAGE.ended ? RUIN_COVER : civ.cover
+  const cover = civ.stage === STAGE.ended ? RUIN_COVER : civ.cover
   const growth = civ.mode === CIV_MODE.golden ? GOLDEN_GROWTH : civ.mode === CIV_MODE.boom ? BOOM_GROWTH : 1
   return Math.min(SETTLE_MAX, cover * SETTLE_PER_COVER * growth)
 }
@@ -112,7 +110,7 @@ function settledShade(civ: CivLook, f: CivFields, cell: number, look: StageLook,
 function paintSurfaceWorld(base: Climate, f: CivFields, civ: CivLook, cols: number): Uint8Array {
   const shade = Uint8Array.from(base.shade)
   const share = settledShare(civ)
-  const look = civ.colony ? COLONY_LOOK : (STAGE_LOOK[civ.stage] ?? STAGE_LOOK[STAGE.settled])
+  const look = STAGE_LOOK[civ.stage] ?? STAGE_LOOK[STAGE.settled]
   const scarred = civ.mode === CIV_MODE.war
   for (let cell = 0; cell < shade.length; cell++) {
     const was = shade[cell]
@@ -136,8 +134,8 @@ function paintSurfaceWorld(base: Climate, f: CivFields, civ: CivLook, cols: numb
 function paintIceWorld(base: Climate, f: CivFields, civ: CivLook, cols: number): Uint8Array {
   const shade = Uint8Array.from(base.shade)
   const share = Math.min(1, settledShare(civ) / SETTLE_MAX)
-  const look = civ.colony ? COLONY_LOOK : (STAGE_LOOK[civ.stage] ?? STAGE_LOOK[STAGE.settled])
-  const width = ICE_VEIN_BASE + ICE_VEIN_GROWTH * Math.min(1, (civ.colony ? Math.min(COLONY_COVER_MAX, civ.cover) : civ.cover) / ICE_COVER_MAX)
+  const look = STAGE_LOOK[civ.stage] ?? STAGE_LOOK[STAGE.settled]
+  const width = ICE_VEIN_BASE + ICE_VEIN_GROWTH * Math.min(1, civ.cover / ICE_COVER_MAX)
   for (let cell = 0; cell < shade.length; cell++) {
     const reach = f.core[cell] < look.core ? width * ICE_CORE_WIDEN : width
     if (f.vein[cell] >= reach || f.blob[cell] >= 0.4 + 0.6 * share) {
@@ -151,9 +149,9 @@ function paintIceWorld(base: Climate, f: CivFields, civ: CivLook, cols: number):
   return shade
 }
 
-/* The dots on a low orbit (the space age and beyond): a few at the space age, more at the stars, none for a settled world. A dark age or a broken boom halves them. */
+/* The dots on a low orbit (the space age and beyond): a few at the space age, more at the stars. A dark age or a broken boom halves them. */
 function stationsOf(civ: CivLook, seed: number): readonly OrbitSprite[] {
-  if (civ.colony || civ.stage === STAGE.ended || civ.stage < STAGE.spacefaring) {
+  if (civ.stage === STAGE.ended || civ.stage < STAGE.spacefaring) {
     return NO_ORBITS
   }
   if (civ.ice && civ.stage < STAGE.starfaring) {

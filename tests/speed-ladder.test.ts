@@ -12,12 +12,12 @@ import { MIN_SCALE } from '../src/worker/pace'
 import { RESUME_SPEED_MAX, SpeedControl, resumeSpeed, speedFromSearch } from '../src/ui/speed'
 import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 
-const FIXTURES = ['save-f4c5694.v8.gz', 'save-0d09c47.v8.gz'].map((name) => new URL(`./fixtures/${name}`, import.meta.url).pathname)
+const FIXTURES = ['save-seed2.600.v8.gz', 'save-seed2.2200.minds.v8.gz'].map((name) => new URL(`./fixtures/${name}`, import.meta.url).pathname)
 
 function resumedWith(saved: number): SpeedControl {
   const speed = new SpeedControl(DEFAULT_SPEED)
   const record = { page: { view: { x: 0, y: 0, zoom: 1, speed: saved, selectedBody: null, following: false } } } as unknown as SaveRecord
-  const plan: BootPlan = { kind: 'resume', record, tolerant: false }
+  const plan: BootPlan = { kind: 'resume', record }
   restoreView(plan, new Camera(), speed, () => undefined)
   return speed
 }
@@ -150,7 +150,7 @@ describe('a saved speed from before the ladder grew', () => {
     expect(RESUME_SPEED_MAX).toBe(4)
   })
 
-  test('the speed in each old fixture save loads onto a stop', () => {
+  test('the speed in each committed save loads onto a stop', () => {
     for (const path of FIXTURES) {
       const record = deserialize(gunzipSync(readFileSync(path))) as SaveRecord
       const saved = record.page.view.speed

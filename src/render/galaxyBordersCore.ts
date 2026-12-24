@@ -1,13 +1,9 @@
 import { type Camera } from './camera'
-import type { Framebuffer } from './framebuffer'
-import { C } from './palette'
 import { ART_SCALE } from '../config'
 import { MIN_MEMBERS } from '../galaxies/cluster'
 import { GalaxyFrame, type Anchor, type FrameBodies, type GalaxyTrack } from '../galaxies/membership'
 import type { Galaxy } from '../galaxies/tracker'
-import { OUTLINE_BINS, TAU, binAngle, outlineVisibility, tidalRadius, profileOf, reachProfileOf, chaikin } from './galaxyOutlineProfile'
-import { RING_SLACK } from './galaxyBorders.constants'
-import { plotLine } from './galaxyOutlineRaster'
+import { OUTLINE_BINS, TAU, binAngle, outlineVisibility, tidalRadius, profileOf, reachProfileOf } from './galaxyOutlineProfile'
 import type { Outline } from './galaxyOutlineProfile'
 
 export const R_MIN_PX = 6
@@ -16,13 +12,10 @@ export const OUTLINE_LEN = OUTLINE_BINS + 2
 
 export const APPEAR_MS = 400
 
-export const DIM_STRENGTH = 0.4
-
-export const REACH_STRENGTH = 1
-
-const REACH_STEP = 2
-
 export const REACH_FOCUS_MS = 400
+
+/* A galaxy lit less than this is not lit. */
+export const LIT_LEAST = 0.004
 
 export const RADIUS_EASE_MS = 500
 
@@ -34,10 +27,6 @@ export const PICK_MIN_VISIBLE = 0.1
 
 export const PICK_PAD_PX = 6
 
-const BORDER_COLOUR = C.teal
-
-const SELECTED_COLOUR = C.cyan
-
 export interface BorderStat {
   uid: number
   members: number
@@ -47,8 +36,8 @@ export interface BorderStat {
   maxRadiusPx: number
   reachMaxPx: number
   contours: number
-  perimeterPx: number
-  pixelsDrawn: number
+  /* How far it is lit by being pointed at or chosen, 0 to 1. */
+  lit: number
   centreXPx: number
   centreYPx: number
   minXPx: number
@@ -57,32 +46,14 @@ export interface BorderStat {
   maxYPx: number
 }
 
-/* The squared radii outside which no sample of a reach halo can light: it lights only past the outline and short of the reach, in the bins beside one whose reach stands past its outline. Null when none does. */
-export function reachRing(disc: ArrayLike<number>, outer: ArrayLike<number>): { from2: number; to2: number } | null {
-  let from = Infinity
-  let to = 0
-  for (let i0 = 0; i0 < disc.length; i0++) {
-    const i1 = (i0 + 1) % disc.length
-    if (outer[i0] > disc[i0] || outer[i1] > disc[i1]) {
-      from = Math.min(from, disc[i0], disc[i1])
-      to = Math.max(to, outer[i0], outer[i1])
-    }
-  }
-  const lo = Math.max(0, from - RING_SLACK)
-  const hi = to + RING_SLACK
-  return to === 0 ? null : { from2: lo * lo, to2: hi * hi }
-}
-
+/* The unseen outline of each galaxy (LB-140: none is drawn): what the pointer finds a galaxy by, how far each is lit by being pointed at or chosen, and the reach that shapes the light round its body. */
 export class GalaxyBorders {
   private readonly frame = new GalaxyFrame()
   private readonly outlines = new Map<number, Outline>()
   private readonly outer = new Map<number, number>()
   private readonly shown = new Map<number, number>()
   private readonly target = new Float64Array(OUTLINE_LEN)
-  private readonly ringA = new Float64Array(8 * OUTLINE_BINS)
-  private readonly ringB = new Float64Array(8 * OUTLINE_BINS)
-  private readonly reachDisc = new Float64Array(OUTLINE_BINS)
-  private readonly reachOuter = new Float64Array(OUTLINE_BINS)
+  private readonly lit: Outline[] = []
   private highlight: number | null = null
   private nowMs = 0
   private lastRealMs = Number.NaN
@@ -127,13 +98,38 @@ export class GalaxyBorders {
         this.outer.delete(uid)
       }
     }
+    this.lit.length = 0
+    for (const o of this.outlines.values()) {
+      if (o.focus > LIT_LEAST) {
+        this.lit.push(o)
+      }
+    }
+  }
+
+  /* A frame in which nothing of a galaxy is seen and no update is due. */
+  hold(view: FrameBodies, period: number): void {
+    this.frame.hold(view, period)
+  }
+
+  /* What the light round a galaxy's body is shaped by: how far it is lit, and the reach of its stars. */
+  edgeOf(uid: number): Outline | undefined {
+    return this.outlines.get(uid)
+  }
+
+  /* How far a star stands back for a lit galaxy it is not a member of, 0 to 1. The shares of a galaxy coming in and of one going out add up to one, so a pick that moves from one to another holds the rest still. */
+  standBack(id: number): number {
+    let sum = 0
+    for (const o of this.lit) {
+      sum += o.members?.has(id) === true ? 0 : o.focus
+    }
+    return Math.min(1, sum)
   }
 
   anchorOf(uid: number): Anchor | undefined {
     return this.frame.anchorOf(uid)
   }
 
-  /* The galaxy whose drawn outline, widened by PICK_PAD_PX to take in its glow, holds the screen point, or null. The outline must have been drawn visibly in the last frame; where outlines overlap, the one the point sits deepest inside wins. */
+  /* The galaxy whose outline, widened by PICK_PAD_PX, holds the screen point, or null. The galaxy must have been shown visibly in the last frame; where outlines overlap, the one the point sits deepest inside wins. */
   galaxyAt(camera: Camera, sx: number, sy: number): number | null {
     let best: number | null = null
     let bestDepth = Number.POSITIVE_INFINITY
@@ -235,7 +231,8 @@ export class GalaxyBorders {
     return Math.min(1, Math.max(0, (this.nowMs - outline.bornMs) / APPEAR_MS))
   }
 
-  draw(fb: Framebuffer, camera: Camera, fade: number, lod = 1): void {
+  /* Notes which galaxies can be found by their outline in this frame, and how far each shows. */
+  show(camera: Camera, fade: number, lod = 1): void {
     this.stats.length = 0
     this.shown.clear()
     if (fade <= 0) {
@@ -249,8 +246,9 @@ export class GalaxyBorders {
       const appear = fade * this.appearOf(outline)
       const visible = outlineVisibility(this.maxRadiusCss(outline, camera), lod)
       this.shown.set(track.uid, appear * visible)
-      this.drawOutline(fb, camera, track, outline, appear * visible)
-      this.drawReach(fb, camera, outline, appear * lod * outline.focus)
+      if (this.statsEnabled) {
+        this.stats.push(this.statOf(camera, track, outline))
+      }
     }
   }
 
@@ -262,129 +260,26 @@ export class GalaxyBorders {
     return maxShape * camera.zoom * ART_SCALE
   }
 
-  private drawOutline(fb: Framebuffer, camera: Camera, track: GalaxyTrack, outline: Outline, fade: number): void {
-    const shape = outline.shape
+  private statOf(camera: Camera, track: GalaxyTrack, outline: Outline): BorderStat {
     const cx = camera.worldToScreenX(outline.cx)
     const cy = camera.worldToScreenY(outline.cy)
-    const ring = this.ringA
-    let minX = Infinity
-    let minY = Infinity
-    let maxX = -Infinity
-    let maxY = -Infinity
-    let radiusSum = 0
-    let maxRadius = 0
+    const stat: BorderStat = { uid: track.uid, members: track.slots.size, mapped: track.n, weightSum: 0, radiusPx: 0, maxRadiusPx: 0, reachMaxPx: 0, contours: 0, lit: outline.focus, centreXPx: cx, centreYPx: cy, minXPx: Infinity, minYPx: Infinity, maxXPx: -Infinity, maxYPx: -Infinity }
     for (let b = 0; b < OUTLINE_BINS; b++) {
-      const r = Math.max(R_MIN_PX, shape[b] * camera.zoom)
-      const a = binAngle(b)
-      const x = cx + Math.cos(a) * r
-      const y = cy + Math.sin(a) * r
-      ring[2 * b] = x
-      ring[2 * b + 1] = y
-      minX = Math.min(minX, x)
-      maxX = Math.max(maxX, x)
-      minY = Math.min(minY, y)
-      maxY = Math.max(maxY, y)
-      radiusSum += r
-      maxRadius = Math.max(maxRadius, r)
+      const r = Math.max(R_MIN_PX, outline.shape[b] * camera.zoom)
+      const x = cx + Math.cos(binAngle(b)) * r
+      const y = cy + Math.sin(binAngle(b)) * r
+      stat.minXPx = Math.min(stat.minXPx, x)
+      stat.maxXPx = Math.max(stat.maxXPx, x)
+      stat.minYPx = Math.min(stat.minYPx, y)
+      stat.maxYPx = Math.max(stat.maxYPx, y)
+      stat.radiusPx += r / OUTLINE_BINS
+      stat.maxRadiusPx = Math.max(stat.maxRadiusPx, r)
+      stat.reachMaxPx = Math.max(stat.reachMaxPx, outline.reach[b] * camera.zoom)
     }
-    const onScreen = !(maxX < 0 || minX > camera.viewW || maxY < 0 || minY > camera.viewH)
-    let perimeter = 0
-    let drawn = 0
-    const focused = track.uid === this.highlight
-    const strength = focused ? fade : fade * DIM_STRENGTH * outline.focus
-    if (onScreen && strength > 0) {
-      let n = chaikin(ring, OUTLINE_BINS, this.ringB)
-      n = chaikin(this.ringB, n, this.ringA)
-      const points = this.ringA
-      const colour = focused ? SELECTED_COLOUR : BORDER_COLOUR
-      for (let s = 0; s < n; s++) {
-        const t = (s + 1) % n
-        const x0 = points[2 * s]
-        const y0 = points[2 * s + 1]
-        const x1 = points[2 * t]
-        const y1 = points[2 * t + 1]
-        perimeter += Math.hypot(x1 - x0, y1 - y0)
-        drawn += plotLine(fb, x0, y0, x1, y1, colour, strength)
-      }
+    stat.contours = stat.maxXPx < 0 || stat.minXPx > camera.viewW || stat.maxYPx < 0 || stat.minYPx > camera.viewH ? 0 : 1
+    for (let k = 0; k < track.n; k++) {
+      stat.weightSum += track.pw[k]
     }
-    if (this.statsEnabled) {
-      let weightSum = 0
-      for (let k = 0; k < track.n; k++) {
-        weightSum += track.pw[k]
-      }
-      let reachMax = 0
-      for (let b = 0; b < OUTLINE_BINS; b++) {
-        reachMax = Math.max(reachMax, outline.reach[b] * camera.zoom)
-      }
-      this.stats.push({
-        uid: track.uid,
-        members: track.slots.size,
-        mapped: track.n,
-        weightSum,
-        radiusPx: radiusSum / OUTLINE_BINS,
-        maxRadiusPx: maxRadius,
-        reachMaxPx: reachMax,
-        contours: onScreen ? 1 : 0,
-        perimeterPx: perimeter,
-        pixelsDrawn: drawn,
-        centreXPx: cx,
-        centreYPx: cy,
-        minXPx: minX,
-        minYPx: minY,
-        maxXPx: maxX,
-        maxYPx: maxY,
-      })
-    }
-  }
-
-  private drawReach(fb: Framebuffer, camera: Camera, outline: Outline, strength: number): void {
-    if (strength <= 0) {
-      return
-    }
-    const shape = outline.shape
-    const cx = camera.worldToScreenX(outline.cx)
-    const cy = camera.worldToScreenY(outline.cy)
-    let maxR = 0
-    for (let b = 0; b < OUTLINE_BINS; b++) {
-      const d = Math.max(R_MIN_PX, shape[b] * camera.zoom)
-      const r = Math.max(d, outline.reach[b] * camera.zoom)
-      this.reachDisc[b] = d
-      this.reachOuter[b] = r
-      maxR = Math.max(maxR, r)
-    }
-    if (cx + maxR < 0 || cx - maxR > camera.viewW || cy + maxR < 0 || cy - maxR > camera.viewH) {
-      return
-    }
-    const ring = reachRing(this.reachDisc, this.reachOuter)
-    if (ring === null) {
-      return
-    }
-    const x0 = Math.max(0, Math.floor(cx - maxR))
-    const x1 = Math.min(fb.width - 1, Math.ceil(cx + maxR))
-    const y0 = Math.max(0, Math.floor(cy - maxR))
-    const y1 = Math.min(fb.height - 1, Math.ceil(cy + maxR))
-    for (let y = y0; y <= y1; y += REACH_STEP) {
-      for (let x = x0; x <= x1; x += REACH_STEP) {
-        const dx = x + 0.5 - cx
-        const dy = y + 0.5 - cy
-        const d2 = dx * dx + dy * dy
-        if (d2 < ring.from2 || d2 > ring.to2) {
-          continue
-        }
-        const d = Math.hypot(dx, dy)
-        const pos = ((Math.atan2(dy, dx) + Math.PI) / TAU) * OUTLINE_BINS - 0.5
-        const b0 = Math.floor(pos)
-        const frac = pos - b0
-        const i0 = (b0 + OUTLINE_BINS) % OUTLINE_BINS
-        const i1 = (i0 + 1) % OUTLINE_BINS
-        const inner = this.reachDisc[i0] + (this.reachDisc[i1] - this.reachDisc[i0]) * frac
-        const outer = this.reachOuter[i0] + (this.reachOuter[i1] - this.reachOuter[i0]) * frac
-        if (d <= inner || d >= outer) {
-          continue
-        }
-        const fall = 1 - (d - inner) / (outer - inner)
-        fb.emit(x, y, BORDER_COLOUR, REACH_STEP * REACH_STEP * strength * REACH_STRENGTH * fall * fall)
-      }
-    }
+    return stat
   }
 }

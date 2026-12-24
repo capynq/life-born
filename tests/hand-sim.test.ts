@@ -17,7 +17,7 @@ import { HAND_REFUSAL, scheduledHits, type HandPower } from '../src/systems/hand
 import { specFor } from '../src/systems/specMemo'
 import type { PlanetSpec } from '../src/systems/types'
 import { SimHost } from '../src/worker/simHost'
-import { FIXTURE_MINDS, loadRecord, openSave, settle, worldOf } from './helpers/civSim'
+import { FIXTURE_MINDS, foundOnLivingSurface, loadRecord, openSave, settle, worldOf } from './helpers/civSim'
 
 /* LB-8's hand in the sim (P2b, powers design 2 and 3), on the minds fixture (seed 2 at 2,200 game-s): each power on a planet applies as its preview said, a stale key is a miss that charges nothing, a comet on a rising civ's world ends it at the command's year, a pending power survives a resume, a preview writes nothing, and a universe where no power is used equals one without the feature. */
 
@@ -186,7 +186,7 @@ describe('each power on a planet applies as previewed', () => {
     expect(recordAt(host, found.target).hand).toBeUndefined()
   }, TIMEOUT)
 
-  test('an old save\'s host still being back-filled misses with catching up', () => {
+  test('a host whose bombard cursor has not started misses with catching up', () => {
     const host = opened()
     const found = findTarget(host, 'comet', 0, (p) => p.comet?.kind === 'water')
     delete recordAt(host, found.target).bin
@@ -200,9 +200,10 @@ describe('a comet on a civ\'s world', () => {
     const host = opened()
     const w = worldOf(host)
     const state = civStateOf(host.region)
-    const civ = w.live.map((id) => w.civs[id]).find((c) => recordAt(host, { hostId: state.host[c.home], sysId: 0, slot: 0, moon: -1 }).life?.find((e) => e.slot === c.slot)?.mode === 1)
+    foundOnLivingSurface(host)
+    const civ = w.live.map((id) => w.civs[id]).find((c) => c.stage === STAGE.rising && recordAt(host, { hostId: state.host[c.home], sysId: 0, slot: 0, moon: -1 }).life?.find((e) => e.slot === c.slot)?.mode === 1)
     if (civ === undefined) {
-      throw new Error('no surface civ in the minds fixture')
+      throw new Error('no rising surface civ')
     }
     const target = { hostId: state.host[civ.home], sysId: w.graph.sys[civ.home], slot: civ.slot, moon: -1 }
     const preview = handPreview(host.region, 4, 'comet', target, 0, 2)
