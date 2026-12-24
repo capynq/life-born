@@ -1,5 +1,5 @@
 import { Kind } from '../sim/bodies'
-import { friendsOfFriends } from '../sim/fof'
+import { linkGroups } from './linkGroups'
 import { nearImage } from '../render/period'
 import { BIND, Binder, type BindContext } from './binding'
 
@@ -119,7 +119,7 @@ export class ClusterFinder {
     if (period > 0) {
       return this.wrappedClusters(source, n, period, minMembers)
     }
-    const { groups } = friendsOfFriends(this.xs.subarray(0, n), this.ys.subarray(0, n), this.ids.subarray(0, n), this.linking)
+    const groups = linkGroups(this.xs.subarray(0, n), this.ys.subarray(0, n), this.ids.subarray(0, n), this.linking)
     const clusters: number[][] = []
     for (const group of groups) {
       if (group.length >= minMembers) {
@@ -159,7 +159,7 @@ export class ClusterFinder {
         }
       }
     }
-    const { groups } = friendsOfFriends(ax, ay, aid, linking)
+    const groups = linkGroups(ax, ay, aid, linking)
     const parent = groups.map((_, g) => g)
     const root = (g: number): number => {
       let r = g

@@ -216,7 +216,7 @@
 }
 
 .card .name-edit:has(.name-error:not([hidden])) .name-help,
-.card-own:has(.name-edit:not([hidden])) > :not(.title, .subtitle) {
+.card-own:has(.name-edit:not([hidden])) > :is(.card-hand-mark, .card-kind, .card-ended, .card-ender) {
   display: none;
 }
 
@@ -897,7 +897,7 @@
   cursor: help;
 }
 
-.card-pane:has(.hand-preview:not([hidden])) > :not(.hand) {
+.card-pane:has(.hand-preview:not([hidden])) > :is(.card-tale, .card-city, .card-world, .card-swarm, .card-facts, .card-spark) {
   display: none;
 }
 
