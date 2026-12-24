@@ -12,7 +12,7 @@ export interface SettingsDeps {
   tips: TipLayer
   stats: { get(): boolean; set(on: boolean): void }
   quiet: { get(): boolean; set(on: boolean): void }
-  saves: Pick<SavePersistence, 'autosaveOn' | 'setAutosave' | 'status' | 'forget' | 'exportNow' | 'store'>
+  saves: Pick<SavePersistence, 'autosaveOn' | 'setAutosave' | 'status' | 'forget' | 'exportNow' | 'store' | 'hold'>
   motion: { flights(reduced: boolean): void }
   applied(settings: Settings): void
 }

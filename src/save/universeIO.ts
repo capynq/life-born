@@ -1,7 +1,7 @@
 import { commitSave, KEEP_UNIVERSES, readIndex, type KeyValueStorage, type SaveStore } from './db'
 import { localIndexStorage, reloadWith, type SavePersistence } from './persist'
 
-export type SaveHandle = Pick<SavePersistence, 'exportNow' | 'store'>
+export type SaveHandle = Pick<SavePersistence, 'exportNow' | 'store' | 'hold'>
 import type { SaveRecord } from './format'
 import { readUniverseFile, writeUniverseFile } from './universeFile'
 import { askReplace, type ReplaceOldest } from '../ui/replacePanel'
@@ -82,6 +82,21 @@ export async function openUniverseBytes(
   return { ok: true, seed: imported.seed }
 }
 
+/* This page's saves stop, and the one being written is waited for, before the file goes into the store; they go on again only if it did not get there. */
+export async function openOverSaves(bytes: Uint8Array, persist: SaveHandle, storage: KeyValueStorage, ask?: (oldest: ReplaceOldest) => Promise<boolean>): Promise<OpenResult> {
+  await persist.hold(true)
+  let stored = false
+  try {
+    const result = await openUniverseBytes(bytes, persist.store, storage, ask)
+    stored = result.ok
+    return result
+  } finally {
+    if (!stored) {
+      persist.hold(false)
+    }
+  }
+}
+
 export async function downloadRecord(record: SaveRecord): Promise<void> {
   downloadUniverse(await writeUniverseFile(record), record.seed)
 }
@@ -100,7 +115,7 @@ export async function openUniverseFromPicker(persist: SaveHandle): Promise<strin
   if (bytes === null) {
     return ''
   }
-  const result = await openUniverseBytes(bytes, persist.store, localIndexStorage())
+  const result = await openOverSaves(bytes, persist, localIndexStorage())
   if (!result.ok) {
     return result.message
   }

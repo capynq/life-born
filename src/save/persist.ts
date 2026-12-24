@@ -230,6 +230,7 @@ export class SavePersistence {
   private savedAt: number | null = null
   private failedShown = false
   private held = false
+  private writing: Promise<void> = Promise.resolve()
   private readonly exports: ((record: SaveRecord | null) => void)[] = []
 
   constructor(deps: SaveDeps) {
@@ -289,9 +290,14 @@ export class SavePersistence {
     this.deps.setWorkerAutosave(on ? SAVE_INTERVAL_MS : 0)
   }
 
-  /* While an opened file goes into the store, and after it until the page moves on, nothing of this page's universe is written: it may be the same universe. The player's autosave setting stays as it is. */
-  hold(held: boolean): void {
+  /* While an opened file goes into the store, and after it until the page moves on, nothing of this page's universe is written: it may be the same universe. The player's autosave setting stays as it is. Saves missed under a hold that ends are made up for by one new save. The promise is kept once the saves already being written are done. */
+  hold(held: boolean): Promise<void> {
+    const missed = this.held && !held && this.on
     this.held = held
+    if (missed) {
+      this.deps.requestSave()
+    }
+    return this.writing
   }
 
   forget(): void {
@@ -340,7 +346,8 @@ export class SavePersistence {
     if (!this.on || this.held || store === null) {
       return
     }
-    commitSave(store, localIndexStorage(), record).then(
+    const before = this.writing
+    const written = commitSave(store, localIndexStorage(), record).then(
       (result) => {
         this.savedAt = Date.now()
         this.deps.flashSaved()
@@ -355,6 +362,7 @@ export class SavePersistence {
         }
       },
     )
+    this.writing = written.then(() => before, () => before)
   }
 
   noteFeed(records: readonly FeedRecord[]): void {
