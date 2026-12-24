@@ -134,14 +134,36 @@ export class CardPhase {
     return PairCard.of({ seed: params.seed, frame, index, pair, t: systemTime, name: named?.name ?? title, naming: named, pairs: view.pairs, civs: civPage.layer })
   }
 
+  /* The part of the selection the picture needs: its marker, and the camera's hold on it. */
+  private mark(c: TickContext, frame: FrameData): void {
+    const { cam, selection, galaxyWatch, selector, lookup, markers } = this.d
+    const { at, index, systemAlpha, view, systemTime, trackedGalaxy, galaxyNow } = c
+    morphBook.tick(at, this.d.speed.paused)
+    if (index >= 0) {
+      c.labelStarId = selection.id ?? undefined
+      c.selected = markers.bodyMarker(view, index, selector.sun)
+      const impactor = selector.planet?.comet === undefined ? undefined : lookup.comets(selector.planet.comet)
+      if (selector.planet !== null && systemAlpha >= SYSTEM_SHOWN_ALPHA) {
+        c.selected = impactor === undefined ? markers.planetMarker(view, index, hostSystemId(frame, index), selector.planet.index, systemTime, selector.planet.moon).marker : { x: view.x[index] + impactor.dx, y: view.y[index] + impactor.dy, r: COMET_MARK_PX / this.d.camera.zoom, px: COMET_MARK_PX }
+      }
+      cam.followStar(at, view, index, frame.id[index], systemTime)
+    } else if (trackedGalaxy !== undefined && galaxyWatch.sel?.following === true && galaxyNow !== null) {
+      cam.followGalaxy(at, galaxyWatch.sel.uid, galaxyNow.x, galaxyNow.y, frame.period)
+    }
+  }
+
+  /* An arriving universe's first ticks only mark the selection; its card comes once the rail stands, where it then stays. */
   show(c: TickContext, frame: FrameData): void {
-    const { params, scene, cam, selection, card, naming, galaxyWatch, rogueCauses, settingsUi, selector, lookup, markers, closeUp, savedBook, fateEnd, ended } = this.d
-    morphBook.tick(c.at, this.d.speed.paused)
+    this.mark(c, frame)
+    if (c.arriving > 0) {
+      return
+    }
+    const { params, scene, selection, card, naming, galaxyWatch, rogueCauses, settingsUi, selector, lookup, closeUp, savedBook, fateEnd, ended } = this.d
     card.setEnded(fateEnd.ended)
     if (card.renaming && naming.renameStale()) {
       card.cancelRename()
     }
-    const { at, realTime, index, status, systemAlpha, view, systemTime, trackedGalaxy, galaxyNow } = c
+    const { at, realTime, index, status, systemTime, trackedGalaxy, galaxyNow } = c
     let civ: CivCardFacts | null = null
     let galaxyCiv: string | null = null
     let galaxyShare: ShareView | null = null
@@ -160,12 +182,9 @@ export class CardPhase {
     const portrait = index < 0 || selector.planet !== null ? null : (own?.look ?? duo?.look ?? portraitLookOf(params.seed, frame, index, this.d.civPage.layer, realTime))
     card.setStarPortrait(portrait, realTime)
     if (index >= 0) {
-      c.labelStarId = selection.id ?? undefined
       const ref = refFor(selection.id, selector.planet)
       const savedWorld = (system: number, planetIndex: number): boolean => savedBook.planetSaved(system, planetIndex)
       card.setBookmarked(ref !== null && savedBook.hasRef(ref))
-      const starMarker = markers.bodyMarker(view, index, selector.sun)
-      c.selected = starMarker
       const sysId = hostSystemId(frame, index)
       const rogueHere = frame.kind[index] === Kind.Planet && (frame.flags[index] & Flag.Rogue) !== 0
       const shown = cardSystem(params.seed, frame.kind[index], frame.sysId[index], frame.id[index], rogueHere)
@@ -174,10 +193,6 @@ export class CardPhase {
       const cut = hostCut(frame, index)
       const forming = hostForming(frame, index)
       const impactor = selector.planet?.comet === undefined ? undefined : lookup.comets(selector.planet.comet)
-      if (selector.planet !== null && systemAlpha >= SYSTEM_SHOWN_ALPHA) {
-        c.selected = impactor === undefined ? markers.planetMarker(view, index, sysId, selector.planet.index, systemTime, selector.planet.moon).marker : { x: view.x[index] + impactor.dx, y: view.y[index] + impactor.dy, r: COMET_MARK_PX / this.d.camera.zoom, px: COMET_MARK_PX }
-      }
-      cam.followStar(at, view, index, frame.id[index], systemTime)
       if (impactor !== undefined && selector.planet !== null) {
         const struck = host.planets.find((p) => p.index === impactor.slot)
         if (struck !== undefined) {
@@ -351,9 +366,6 @@ export class CardPhase {
         card.setBookmarked(false)
         card.showGalaxy(galaxyLines, galaxyWatch.sel.following)
         card.setGalaxyModel(scene.forms.modelOf(trackedGalaxy.uid))
-      if (galaxyWatch.sel.following) {
-        cam.followGalaxy(at, galaxyWatch.sel.uid, galaxyNow.x, galaxyNow.y, frame.period)
-      }
     } else if (selection.id !== null && status === 'absorbed') {
       card.showEnded(endedStatusText(selector.endingOfSelection()), ended.offer(frame))
       card.setKind(null)

@@ -1,6 +1,6 @@
 import { defaultHelperCount } from '../sim/gravityPool'
 import { frameTransferables, saveTransferables, type FromWorker, type ToWorker } from './protocol'
-import { openSimHost, SimHost, startTickLoop } from './simHost'
+import { openPageHost, SimHost, startTickLoop } from './simHost'
 
 const scope = self as unknown as {
   postMessage(message: FromWorker, transfer: Transferable[]): void
@@ -22,7 +22,7 @@ function reply(message: FromWorker | null): void {
 }
 
 function start(init: Extract<ToWorker, { type: 'init' }>): void {
-  const opened = openSimHost({
+  const opened = openPageHost({
     seed: init.seed,
     world: init.world,
     threads: init.threads ?? defaultHelperCount(),

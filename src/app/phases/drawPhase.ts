@@ -38,6 +38,7 @@ import type { ImpactWiring } from '../impactWiring'
 import { LABEL_BOX_PX } from '../../galaxies/labels'
 import { reducedMotion } from '../../ui/motion'
 import { ART_SCALE } from '../../config'
+import { ARRIVING_TICKS } from '../arrival.constants'
 
 const DRAW_SAMPLE_LIMIT = 600
 
@@ -207,7 +208,10 @@ export class DrawPhase {
     if (strip !== null) {
       boxes.push(strip)
     }
-    systemLabels.update(this.d.civPage.presence.labels(frame, c.realTime, { ...bands, surface: this.d.closeUp.city?.depth ?? 0 }, boxes, camera.viewW * ART_SCALE, camera.freeH * ART_SCALE, scene.tags))
+    /* The rail, the banners and the system names are not part of an arriving universe's first tick. */
+    if (c.arriving < ARRIVING_TICKS) {
+      systemLabels.update(this.d.civPage.presence.labels(frame, c.realTime, { ...bands, surface: this.d.closeUp.city?.depth ?? 0 }, boxes, camera.viewW * ART_SCALE, camera.freeH * ART_SCALE, scene.tags))
+    }
     toasts.push(planetToasts.observe(scene.systemVisibility, client.latest?.time ?? 0))
     if (client.latest) {
       toasts.push(toastPolicy.onPairs(client.latest))

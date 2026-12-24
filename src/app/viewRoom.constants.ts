@@ -6,6 +6,7 @@ export const VIEW_ROOM = {
   maxShare: 0.5,
   /* The cover assumed before any card has measured itself: the low card and its gap at UI scale 1. */
   firstCoverCss: 172,
-  /* A card that is expected and has not measured itself by then is not coming. */
+  /* A card that is expected and has measured itself neither by then nor within that many ticks is not coming. An arriving universe's card waits two ticks, which a slow machine can take long over. */
   expectMs: 500,
+  expectTicks: 3,
 }

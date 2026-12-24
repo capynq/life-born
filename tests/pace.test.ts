@@ -189,6 +189,17 @@ describe('SimHost at the world rung', () => {
     expect(host.msUntilNextStep()).toBe(Infinity)
   })
 
+  test('a resumed universe is not saved while its page arrives, unless a save is asked for', () => {
+    const host = slowHost(base)
+    host.autosaveMs = 15_000
+    host.holdAutosave(0)
+    host.tick(TICK_MS)
+    expect(host.wantsSave(2999)).toBe(false)
+    expect(host.wantsSave(3000)).toBe(true)
+    host.handle({ type: 'save' })
+    expect(host.wantsSave(TICK_MS)).toBe(true)
+  })
+
   test('a save at a slow rung carries the world year and resumes exactly, with a choice still pending', () => {
     const live = slowHost(base)
     let wall = 0

@@ -53,6 +53,15 @@ export function openSimHost(options: SimHostOptions): OpenedHost {
   }
 }
 
+/* The page's two transports open through here: a resumed universe holds its first autosave while the page arrives. */
+export function openPageHost(options: SimHostOptions): OpenedHost {
+  const opened = openSimHost(options)
+  if (opened.ok && options.resume !== undefined) {
+    opened.host.holdAutosave(performance.now())
+  }
+  return opened
+}
+
 export interface TickResult {
   frame: FrameData
   events: SimEvent[]
@@ -64,6 +73,8 @@ const FRAME_POOL_LIMIT = 3
 const ACCUMULATOR_EPSILON = 1e-12
 const SMOOTHING_MS = 1000
 const SAVE_MIN_SIM_S = 30
+/* The first autosave of a resumed universe waits this long: the page is still arriving, and the store already holds it. */
+const RESUMED_SAVE_AFTER_MS = 3000
 const COLLISIONS_STATE = 'collisions'
 /* The ask hold (LB-9): 1 world-year per wall second, in game-s per second. */
 const ASK_RATE = 1 / YEARS_PER_GAME_SECOND
@@ -103,6 +114,7 @@ export class SimHost {
   saveRequested = false
   autosaveMs = 0
   private lastSaveAt = Number.NEGATIVE_INFINITY
+  private autosaveFrom = Number.NEGATIVE_INFINITY
   private lastSaveSteps = -1
   private lastSaveYear = Number.NEGATIVE_INFINITY
 
@@ -142,6 +154,10 @@ export class SimHost {
     this.accumulator = this.civPacer.restoredAccumulator()
   }
 
+  holdAutosave(atMs: number): void {
+    this.autosaveFrom = atMs + RESUMED_SAVE_AFTER_MS
+  }
+
   saveEligible(): boolean {
     return bangEpoch(this.region) === 'cosmos' && this.region.time >= SAVE_MIN_SIM_S
   }
@@ -154,7 +170,7 @@ export class SimHost {
     if (this.saveRequested) {
       return true
     }
-    return this.autosaveMs > 0 && atMs - this.lastSaveAt >= this.autosaveMs && this.progressed()
+    return this.autosaveMs > 0 && atMs >= this.autosaveFrom && atMs - this.lastSaveAt >= this.autosaveMs && this.progressed()
   }
 
   /* New sim work since the last save: a step, or at slow rungs a civ tick between steps. */

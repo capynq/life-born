@@ -16,6 +16,7 @@ export class ViewRoom {
   private last = VIEW_ROOM.firstCoverCss
   private expecting = false
   private expectedAt: number | null = null
+  private waited = 0
   private from = 0
   private to = 0
   private now = 0
@@ -43,6 +44,7 @@ export class ViewRoom {
     this.asked = this.last
     this.expecting = true
     this.expectedAt = null
+    this.waited = 0
     this.give(this.rows())
   }
 
@@ -50,7 +52,8 @@ export class ViewRoom {
     const { still, selected } = this.d
     if (this.expecting) {
       this.expectedAt ??= at
-      if (!selected() || at - this.expectedAt > VIEW_ROOM.expectMs) {
+      this.waited++
+      if (!selected() || (at - this.expectedAt > VIEW_ROOM.expectMs && this.waited > VIEW_ROOM.expectTicks)) {
         this.expecting = false
         this.asked = 0
       }

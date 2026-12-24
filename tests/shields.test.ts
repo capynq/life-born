@@ -261,7 +261,7 @@ describe('one shield per people', () => {
     const g = globalThis as { document?: unknown }
     const held = g.document
     let drawn = 0
-    g.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ fillStyle: '', fillRect: () => undefined }), toDataURL: () => `shield ${++drawn}` }) }
+    g.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ fillStyle: '', fillRect: () => undefined, createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: () => undefined }), toDataURL: () => `shield ${++drawn}` }) }
     try {
       const crowd = Array.from({ length: 20 }, (_, civ) => look({ charge: new ChargeBook(SEED).of(civ, null), brokeAway: true, hue: civ % CIV_HUES, pattern: 2 }))
       const first = crowd.map((l) => shieldUrl(l, true))

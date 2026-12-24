@@ -19,6 +19,10 @@ export class TickContext {
   moonCount = 0
   rogueCount = 0
   nextPlanetCountMs = 0
+  /* A tick has had a universe to show. */
+  landed = false
+  /* See arrival.constants.ts; 0 once the page is whole, and always for a new universe (docs/frame-order.md, N18). */
+  arriving = 0
 
   at = 0
   realTime = 0

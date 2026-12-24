@@ -2,6 +2,7 @@ import { ART_SCALE } from '../../config'
 import { SINGULARITY_REACH_ART } from '../../render/bangFx'
 import { systemViewAlpha } from '../../render/camera'
 import { countPlanetsAndMoons, countRogues } from '../../systems'
+import { ARRIVING_TICKS } from '../arrival.constants'
 import { takeCensus } from '../../ui/census'
 import type { FrameData } from '../../worker/protocol'
 import type { Input } from '../input'
@@ -70,6 +71,17 @@ export class CensusPhase {
     c.census = census
     c.starCount = starCount
     c.overSingularity = overSingularity
+    this.arrive(c)
+  }
+
+  /* A loaded universe arrives over three ticks; a new one, which starts at the singularity, has nothing to spread. */
+  private arrive(c: TickContext): void {
+    if (c.arriving > 0) {
+      c.arriving--
+    } else if (c.frame !== null && !c.landed && c.epoch !== 'singularity') {
+      c.arriving = ARRIVING_TICKS
+    }
+    c.landed ||= c.frame !== null
   }
 
   systems(c: TickContext, frame: FrameData): void {

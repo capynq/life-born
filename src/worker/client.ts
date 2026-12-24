@@ -5,7 +5,7 @@ import type { Fate } from '../features/fate'
 import type { HandPreview } from '../features/hand/preview'
 import { FeedQueue, type FeedRecord } from './feed'
 import { frameTransferables, type FrameData, type FrameStats, type FromWorker, type ResumeState, type ToWorker, type WorkerSave, type WorldParams } from './protocol'
-import { openSimHost, startTickLoop, type TickLoop } from './simHost'
+import { openPageHost, startTickLoop, type TickLoop } from './simHost'
 import { SwarmTablesStore } from './swarmTables'
 import { WorldTablesStore } from './worldTables'
 
@@ -61,7 +61,7 @@ function createWorkerTransport(init: Extract<ToWorker, { type: 'init' }>): Trans
 
 function createInlineTransport(init: Extract<ToWorker, { type: 'init' }>): TransportFactory {
   return (onMessage) => {
-    const opened = openSimHost({ seed: init.seed, world: init.world, fate: init.fate, resume: init.resume, autosaveMs: init.autosaveMs })
+    const opened = openPageHost({ seed: init.seed, world: init.world, fate: init.fate, resume: init.resume, autosaveMs: init.autosaveMs })
     if (!opened.ok) {
       const reason = opened.reason
       queueMicrotask(() => {

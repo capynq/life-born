@@ -226,7 +226,7 @@ export class SavePersistence {
   private on: boolean
   private away: AwayTally
   private lastSeen: PageState['lastSeen']
-  private pending: { id: number; following: boolean } | null
+  private pending: (PageState['view'] & { selectedBody: number }) | null
   private savedAt: number | null = null
   private failedShown = false
   private held = false
@@ -239,7 +239,8 @@ export class SavePersistence {
     this.on = deps.readAutosave()
     this.away = resumed !== null ? resumed.page.away : emptyTally(0)
     this.lastSeen = resumed !== null ? resumed.page.lastSeen : { steps: 0, simTime: 0, wallMs: 0 }
-    this.pending = resumed !== null && resumed.page.view.selectedBody !== null ? { id: resumed.page.view.selectedBody, following: resumed.page.view.following } : null
+    const view = resumed?.page.view
+    this.pending = view !== undefined && view.selectedBody !== null ? { ...view, selectedBody: view.selectedBody } : null
   }
 
   get autosaveOn(): boolean {
@@ -335,7 +336,7 @@ export class SavePersistence {
       yourStars: this.deps.yourStars(),
       galaxies: this.deps.galaxyCount(),
       pendingFeed: this.deps.peekFeed().slice(-PENDING_FEED_CAP) as FeedRecord[],
-      page: this.deps.pieces(),
+      page: this.pieces(),
       away: this.away,
       lastSeen: this.lastSeen,
     })
@@ -365,6 +366,12 @@ export class SavePersistence {
     this.writing = written.then(() => before, () => before)
   }
 
+  /* Until the saved selection is taken (no tick runs in a hidden tab), the page does not hold the saved view yet, so a save keeps it. */
+  private pieces(): PagePieces {
+    const pieces = this.deps.pieces()
+    return this.pending === null ? pieces : { ...pieces, view: { ...this.pending, speed: pieces.view.speed } }
+  }
+
   noteFeed(records: readonly FeedRecord[]): void {
     if (document.hidden) {
       tallyRecords(this.away, records)
@@ -382,9 +389,9 @@ export class SavePersistence {
     if (this.pending === null || frame === null) {
       return null
     }
-    const pick = this.pending
+    const { selectedBody, following } = this.pending
     this.pending = null
-    return pick
+    return { id: selectedBody, following }
   }
 
   bindPageEvents(): void {
