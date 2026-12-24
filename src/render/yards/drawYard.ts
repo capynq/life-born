@@ -1,6 +1,6 @@
 import { hash32 } from '../../sim/rng'
 import { smoothstep } from '../flight'
-import { passOver } from '../craftDiscs'
+import { coverAt, passOver, type Cover } from '../craftDiscs'
 import { drawCraft, type Berth, type Craft } from '../craftDraw'
 import type { End, Lay } from '../craftWay'
 import type { Framebuffer } from '../framebuffer'
@@ -38,13 +38,25 @@ export interface YardView {
   slips: readonly Slip[]
 }
 
-/* Something of a yard in the last draws, for tests and lab sheets. */
+/* Whose yard it is, where, and which of its parts still stand: one that goes keeps its people's name and no trade. */
+export interface YardFacts {
+  sysId: number
+  slot: number
+  civ: number
+  swarm: boolean
+  big: boolean
+}
+
+/* Something of a yard in the last draws, for the hover, tests and lab sheets; `k` is the number of a hull's slip or of a tug. */
 export interface YardMark {
   kind: 'yard' | 'hull' | 'tug'
+  k: number
+  of: YardFacts
   x: number
   y: number
   len: number
   built: number
+  cover: Cover
 }
 
 const TAU = 2 * Math.PI
@@ -81,6 +93,14 @@ export function berthOf(lay: Lay, zoom: number): { x: number; y: number; heading
   const hx = Math.cos(lay.bearA)
   const hy = Math.sin(lay.bearA)
   return { x: lay.a.x + out * hx - side * hy, y: lay.a.y + out * hy + side * hx, heading: lay.bearA }
+}
+
+const stands = (part: YardSite['swarm']): boolean => part !== null && part.left === Infinity
+
+const factsOf = ({ slot, civ, swarm, big }: YardSite, sysId: number): YardFacts => ({ sysId, slot, civ, swarm: stands(swarm), big: stands(big) })
+
+function mark(kind: YardMark['kind'], k: number, of: YardFacts, x: number, y: number, len: number, built = 0): void {
+  marks.push({ kind, k, of, x, y, len, built, cover: coverAt(x, y, len) })
 }
 
 type Parts = Pick<YardSite, 'swarm' | 'big'>
@@ -132,7 +152,7 @@ function put(v: Pick<YardView, 'x' | 'y' | 'heading'>, len: number, x: number, y
   return { x: v.x + ((0.5 - x) * hx - y * hy) * len, y: v.y + ((0.5 - x) * hy + y * hx) * len, heading: v.heading }
 }
 
-function drawHulls(fb: Framebuffer, shares: Shares, v: YardView, share: number, len: number, at: Layout): number {
+function drawHulls(fb: Framebuffer, of: YardFacts, shares: Shares, v: YardView, share: number, len: number, at: Layout): number {
   let n = 0
   for (let k = 0; k < SLIPS; k++) {
     const slip = v.slips[k]
@@ -144,7 +164,7 @@ function drawHulls(fb: Framebuffer, shares: Shares, v: YardView, share: number, 
       continue
     }
     const { x, y } = put(v, len, 0.5, at.slips[k])
-    marks.push({ kind: 'hull', x, y, len: own, built: slip.built })
+    mark('hull', k, of, x, y, own, slip.built)
     if (slip.built < 1) {
       n += putPieces(fb, hullPicture(craft.family, slip.purpose, own, v.heading, v.light, slip.built), x, y)
     } else {
@@ -158,7 +178,7 @@ function drawHulls(fb: Framebuffer, shares: Shares, v: YardView, share: number, 
 }
 
 /* The tugs go up and down outside the rails between the stores at the stern and the bow, and turn while they lie still. */
-function drawTugs(fb: Framebuffer, v: YardView, len: number, at: Layout): number {
+function drawTugs(fb: Framebuffer, of: YardFacts, v: YardView, len: number, at: Layout): number {
   let n = 0
   craft.purpose = PURPOSE.shuttle
   craft.len = Math.max(TUG_LEAST_PX, TUG_SHARE * len) * smoothstep((len - TUG_FROM_PX) / 3)
@@ -172,7 +192,7 @@ function drawTugs(fb: Framebuffer, v: YardView, len: number, at: Layout): number
     const along = out ? run : 1 - run
     const { x, y } = put(v, len, RAIL_AFT - (RAIL_AFT + TUG_AHEAD) * along, k === 0 ? at.right + TUG_SIDE : at.left - TUG_SIDE)
     craft.burn = leg > TUG_REST && leg < 0.8 ? TUG_BURN : 0
-    marks.push({ kind: 'tug', x, y, len: craft.len, built: 0 })
+    mark('tug', k, of, x, y, craft.len)
     n += drawCraft(fb, craft, x, y, v.heading + Math.PI * (out ? 1 + turn : turn), false)
   }
   return n
@@ -191,15 +211,16 @@ export function drawYard(fb: Framebuffer, site: YardSite, v: YardView): number {
   const fore = shares.big > 0 ? 1 - (1 + BIG_FORE) * ratio : -0.1
   const mid = put(v, len, (fore + RAIL_AFT + 0.3) / 2, (at.left + at.right) / 2)
   discs.push({ x: mid.x, y: mid.y, r: Math.hypot((RAIL_AFT + 0.3 - fore) / 2, (at.right - at.left) / 2 + TUG_SIDE + TUG_SHARE) * len })
-  marks.push({ kind: 'yard', x: mid.x, y: mid.y, len, built: 0 })
   craft.family = familyOf(v.seed, site.civ, site.hue)
   craft.light = v.light
   passOver(-1)
+  const of = factsOf(site, v.sysId)
+  mark('yard', 0, of, mid.x, mid.y, len)
   let n = putPieces(fb, yardPicture(craft.family, shares, len, len * ratio, v.heading, v.light), v.x, v.y, LAMP_GLOW * (0.7 + 0.3 * Math.sin((TAU * v.clock) / LAMP_PERIOD)))
   if (shares.slips[0] > 0) {
-    n += drawHulls(fb, shares, v, share, len, at)
+    n += drawHulls(fb, of, shares, v, share, len, at)
     if (len > TUG_FROM_PX) {
-      n += drawTugs(fb, v, len, at)
+      n += drawTugs(fb, of, v, len, at)
     }
   }
   return n

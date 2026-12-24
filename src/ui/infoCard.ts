@@ -270,6 +270,7 @@ export class InfoCard {
     } else {
       this.strip.setSystem(system)
     }
+    this.dom.row.works.show(system)
     this.dom.row.show(row)
   }
 

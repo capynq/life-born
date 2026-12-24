@@ -27,6 +27,7 @@ What is selected shows on one card on the bottom bar: a people, a world, a star,
 - Shields: a charge from seed and civ id (`shieldCharge.ts`, 60 drawings in `shieldCharges.constants.ts`), a shape from the home world's kind or a torn banner for a breakaway, a gem once among the stars, grey and cracked when gone; `shieldImage.ts` caches by look. Origins come from `civRows` and, for ended peoples, the `civEpitaphs` columns parent, slot, ice and stars.
 - Portraits are painted by `faces/` in slices (clothes follow the map hue, as the shield does) and shown by `civPortrait.ts`, still while paused or under reduced motion.
 - Star faces on cards use the map's own surface (`starFace.ts`); black hole and neutron star words are `remnantWords.ts`.
+- A world's picture in the card's row carries its station (top left) and its colony (bottom right): `stripWorks.ts`, looks in `stripWorksRule.ts`, laid over the picture so that the row keeps its width. The words for works under the pointer are in `worksText.ts`.
 
 ## Guides
 

@@ -88,7 +88,7 @@ function home(zoom: number, flow: number, more: Partial<StationHome> = {}): Stat
   clearDiscs()
   clearCraftMarks()
   clearStationMarks()
-  return { key: 71, seed: 9, family: familyOf(5, 4, 2), stations: rich, at, disc: addDisc(at.x, at.y, at.r), light: 2.5, zoom, clock: flow, time: flow, wall: flow, alpha: 1, ring: 0, joined: (more.ring ?? 0) > 0 ? 1 : 0, ground: { towns, turns: flow / 60, day: 60 }, ...more }
+  return { key: 71, seed: 9, civ: 4, family: familyOf(5, 4, 2), stations: rich, at, disc: addDisc(at.x, at.y, at.r), light: 2.5, zoom, clock: flow, time: flow, wall: flow, alpha: 1, ring: 0, joined: (more.ring ?? 0) > 0 ? 1 : 0, ground: { towns, turns: flow / 60, day: 60 }, ...more }
 }
 
 const lit = (f: Framebuffer): number => f.emissive.reduce((n, v) => n + (v > 0 ? 1 : 0), 0)

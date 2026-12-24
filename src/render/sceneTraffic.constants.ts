@@ -61,6 +61,8 @@ export const SIZE_VARIES = 0.12
 /* A world under FACE_FROM_PX in radius keeps its whole disc clear of craft; craft pass before its face as it grows from there to FACE_FULL_PX. */
 export const FACE_FROM_PX = 8
 export const FACE_FULL_PX = 18
+/* How near a disc comes to the hull of a thing the pointer can name before it counts for it (coverAt), in px: more than the hover's own margin (worksHover.constants.ts). */
+export const COVER_ROOM_PX = 4
 /* Each way keeps this share of a hull to its right of the lane. */
 export const KEEP_RIGHT = 0.6
 /* The common dart: a warm white swept shape, notched at the back. Warm, because the people's hues are kept out of the stars' warm band (civInk.ts), so a craft never melts into its people's collectors, arcs or routes; the open dart tells it from a warm star's dot, a small world's mark and a comet's round head. The trail behind any craft fades through sand to dark, TRAIL_PX long behind a dart and longer behind a longer hull. */

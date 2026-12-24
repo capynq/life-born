@@ -39,6 +39,8 @@ export const STANDS = 5
 export const SWING = 0.3
 /* How wide a ship that leaves right against its way turns, as a share of the leg up to SWING. */
 export const SWING_WIDE = 0.12
+/* A yard first seen with more of its own parts there than this grows in, as one that was hidden. */
+export const FOUND_SHARE = 0.05
 
 /* Tugs: the length of a builder from which they fly, their own length, the seconds of a round and the share of it they lie still at each end. */
 export const TUG_FROM_PX = 13

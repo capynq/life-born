@@ -31,7 +31,7 @@ Should have:
 
 - [x] 6. Moon bases, and miners at belts and gas giants.
 - [x] 7. War and ruin: warships on guard while a war is on, wrecks and dead stations afterwards.
-- [ ] 8. A hover names a big ship or a station and says where it is bound; a station and a colony show on the row of pictures on the low card.
+- [x] 8. A hover names a big ship or a station and says where it is bound; a station and a colony show on the row of pictures on the low card.
 
 Nice to have:
 

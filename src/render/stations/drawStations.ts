@@ -1,4 +1,4 @@
-import { onDisc, passOver } from '../craftDiscs'
+import { coverAt, onDisc, passOver, type Cover } from '../craftDiscs'
 import type { Framebuffer } from '../framebuffer'
 import { calmOf, forgetCalm } from './calmPace'
 import { drawFerries, type FerryBase, type Ground } from './ferries'
@@ -15,6 +15,8 @@ import { FERRIES, HOMES_KEPT, SHOWN_FROM_PX, STATE, STATION } from './stations.c
 export interface StationHome extends FerryBase {
   /* What its picture is dealt from: the same for the same people and world after a reload. */
   seed: number
+  /* The people they belong to, or belonged to. */
+  civ: number
   /* Real seconds, which run on while the others stand. */
   wall: number
   stations: readonly StationLook[]
@@ -26,10 +28,13 @@ export interface StationHome extends FerryBase {
 export interface StationMark {
   key: number
   k: number
+  civ: number
+  look: StationLook
   x: number
   y: number
   z: number
   w: number
+  cover: Cover
 }
 
 const marks: StationMark[] = []
@@ -95,8 +100,8 @@ export function drawStations(fb: Framebuffer, home: StationHome): number {
     if (parts === 2 * k) {
       continue
     }
-    marks.push({ key: h.key, k, x: pose.x, y: pose.y, z, w: pose.w })
     passOver(z > 0 ? h.disc : -1)
+    marks.push({ key: h.key, k, civ: h.civ, look, x: pose.x, y: pose.y, z, w: pose.w, cover: coverAt(pose.x, pose.y, pose.w) })
     n += drawStation(fb, paint, pose, onDisc)
     passOver(-1)
     if (look.state === STATE.live && ground !== null) {

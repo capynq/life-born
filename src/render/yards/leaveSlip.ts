@@ -1,6 +1,6 @@
 import { SWING, SWING_WIDE } from './yards.constants'
 
-/* A colony ship's way off its slip (LB-143, step 9): out along the slip's own line, then round onto the straight leg its launch flies to the edge of the system: the more the two are opposed, the wider it turns, so it never flips where it stands. */
+/* A colony ship's way off its slip (LB-143, step 9): out along the slip's own line, then round onto the straight leg its launch flies to the edge of the system: the more the two are opposed, the wider it turns, so it never flips where it stands. It bows to one side all the way (BowBook). */
 
 /* A leg from (x, y) along the unit (ux, uy), `len` long. */
 export interface Leg {
@@ -18,8 +18,13 @@ export interface Stand {
   a: number
 }
 
+/* The side, 1 or -1, on which a ship from a slip heading `heading` bows widest clear of its leg. */
+export function bowSide(heading: number, leg: Pick<Leg, 'ux' | 'uy'>): number {
+  return Math.cos(heading) * leg.uy - Math.sin(heading) * leg.ux < 0 ? -1 : 1
+}
+
 /* Where the ship stands at share `u` of its leg, into `out`: on its berth at 0, on the leg from SWING on. */
-export function leaveSlip(berth: { x: number; y: number; heading: number }, leg: Leg, u: number, out: Stand): void {
+export function leaveSlip(berth: { x: number; y: number; heading: number; bow: number }, leg: Leg, u: number, out: Stand): void {
   const run = leg.len * SWING
   if (u >= SWING) {
     out.x = leg.x + leg.ux * leg.len * u
@@ -40,7 +45,7 @@ export function leaveSlip(berth: { x: number; y: number; heading: number }, leg:
   const dReach = s * (3 * s - 2)
   const ex = leg.x + leg.ux * run - berth.x
   const ey = leg.y + leg.uy * run - berth.y
-  const wide = ((1 - hx * leg.ux - hy * leg.uy) / 2) ** 2 * (hx * leg.uy - hy * leg.ux < 0 ? -1 : 1) * run * SWING_WIDE
+  const wide = ((1 - hx * leg.ux - hy * leg.uy) / 2) ** 2 * berth.bow * run * SWING_WIDE
   const bow = 16 * s * s * (1 - s) * (1 - s) * wide
   const dBow = 32 * s * (1 - s) * (1 - 2 * s) * wide
   out.x = berth.x + ex * to + ox * leave + leg.ux * run * reach - hy * bow

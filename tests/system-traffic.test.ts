@@ -238,7 +238,7 @@ describe('drawing the craft', () => {
   })
 
   test('a launch\'s vessel flies out from the star along its true heading', () => {
-    const leg: CraftLeg = { host: 101, civ: 4, hue: 3, slot: -1, dx: 1, dy: 0, u: 0.6, inbound: false, probe: false }
+    const leg: CraftLeg = { host: 101, civ: 4, hue: 3, slot: -1, dx: 1, dy: 0, u: 0.6, inbound: false, far: 9, probe: false }
     const on = render(civWith(null, 101, 0, 0, [leg]))
     const off = render(civWith(null, 101, 0, 0))
     expect(on.craftDots).toBeGreaterThan(4)
@@ -259,7 +259,7 @@ describe('drawing the craft', () => {
   })
 
   test('budget: the busiest system with 16 legs draws in well under a millisecond', () => {
-    const legs: CraftLeg[] = Array.from({ length: 16 }, (_, k) => ({ host: 101, civ: k, hue: k % 8, slot: k % 2 === 0 ? 4 : -1, dx: Math.cos(k), dy: Math.sin(k), u: (k + 0.5) / 16, inbound: k % 3 === 0, probe: k % 4 === 0 }))
+    const legs: CraftLeg[] = Array.from({ length: 16 }, (_, k) => ({ host: 101, civ: k, hue: k % 8, slot: k % 2 === 0 ? 4 : -1, dx: Math.cos(k), dy: Math.sin(k), u: (k + 0.5) / 16, inbound: k % 3 === 0, far: 200 + k, probe: k % 4 === 0 }))
     const civ = civWith(BUSY, 101, 0.3, 4, legs)
     const scene = render(civ)
     const roster = (scene as unknown as { roster: Parameters<typeof drawSystemTraffic>[2]['roster'] }).roster

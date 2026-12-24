@@ -1,5 +1,5 @@
 import { bayer } from '../dither'
-import { onDisc, passOver } from '../craftDiscs'
+import { coverAt, onDisc, passOver, type Cover } from '../craftDiscs'
 import { drawCraft, drawTrailPixel, putCraftPixel, sternPx, trailPx, type Craft } from '../craftDraw'
 import type { End } from '../craftWay'
 import { smoothstep } from '../flight'
@@ -18,6 +18,9 @@ import { aheadAt, depotTurn, flightOf, heightAt, placeAt } from './scoopWay'
 /* A gas scoop (LB-143): a tank station low over a giant, and ships that dive from it to the cloud tops, draw a wake through them and climb back to its docks. Behind the giant its disc hides them. */
 
 export interface Scoop {
+  /* The people it belongs to. */
+  civ: number
+  /* The same for the same people and giant, and for no other. */
   seed: number
   family: Family
   grown: number
@@ -40,6 +43,8 @@ export interface MineMark {
   y: number
   z: number
   len: number
+  /* Of a depot alone, which the pointer names. */
+  depot?: { civ: number; state: number; seed: number; cover: Cover }
 }
 
 const craft: Craft = { purpose: PURPOSE.miner, family: familyOf(0, 0, 0), len: 0, light: 0, burn: 0 }
@@ -123,8 +128,8 @@ export function drawScoop(fb: Framebuffer, s: Scoop, marks: MineMark[]): number 
   const y = s.at.y + s.at.r * depot.y
   const base = { x: Math.floor(x), y: Math.floor(y) }
   const docks: readonly Dock[] = pen.docks.length > 0 ? pen.docks : [{ x: 0.5, y: Math.round(w * 0.5) + 1.5, dx: 0, dy: 1 }]
-  marks.push({ kind: 'depot', id: 0, x, y, z: depot.z, len: w })
   passOver(depot.z > 0 ? s.disc : -1)
+  marks.push({ kind: 'depot', id: 0, x, y, z: depot.z, len: w, depot: { civ: s.civ, state: s.state, seed: s.seed, cover: coverAt(x, y, w) } })
   let n = putPicture(fb, pen, x, y, night ? NIGHT_GLOW : DAY_GLOW, onDisc)
   passOver(-1)
   for (let k = 0; k < s.ships; k++) {

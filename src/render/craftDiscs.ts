@@ -1,7 +1,7 @@
 import type { RingSpec } from '../surface/rings'
 import { RING_STEPS } from './ring.constants'
 import { ringLookOf } from './ringLook'
-import { FACE_FROM_PX } from './sceneTraffic.constants'
+import { COVER_ROOM_PX, FACE_FROM_PX } from './sceneTraffic.constants'
 import type { Clip } from './ships/shipSprite'
 import { smallRingReach } from './smallRing'
 import { RING_CLEAR_PX, RING_DENSITY, RING_FROM_PX, RING_MIN_COS, RING_WIDTH_PX } from './smallWorld.constants'
@@ -19,6 +19,19 @@ interface Disc {
   density: Float32Array | null
 }
 
+/* What of the discs bears on something drawn, for the pointer: those that hide it where they lie over it, and the one it passes before. */
+export interface Cover {
+  hide: readonly Round[]
+  before: Round | null
+}
+
+interface Round {
+  x: number
+  y: number
+  r: number
+}
+
+const CLEAR: Cover = { hide: [], before: null }
 const discs: Disc[] = []
 let count = 0
 let open = -1
@@ -66,6 +79,28 @@ export function passOver(disc: number): boolean {
   return open >= 0
 }
 
+/* A disc under FACE_FROM_PX keeps a pixel round it. */
+const keptOf = (d: Disc): number => (d.r < FACE_FROM_PX ? d.r + 1 : d.r)
+
+/* The cover of something `len` long that is drawn at (x, y) now, after passOver. */
+export function coverAt(x: number, y: number, len: number): Cover {
+  const hide: Round[] = []
+  let over: Round | null = null
+  for (let k = 0; k < count; k++) {
+    const d = discs[k]
+    const r = keptOf(d)
+    if (Math.hypot(d.x - x, d.y - y) >= r + len / 2 + COVER_ROOM_PX) {
+      continue
+    }
+    if (k === open) {
+      over = { x: d.x, y: d.y, r }
+    } else {
+      hide.push({ x: d.x, y: d.y, r })
+    }
+  }
+  return hide.length === 0 && over === null ? CLEAR : { hide, before: over }
+}
+
 function onRing(d: Disc, dx: number, dy: number): boolean {
   if (d.density === null || dy >= 0) {
     return false
@@ -85,7 +120,7 @@ export const onDisc: Clip = (px, py) => {
     const d = discs[k]
     const dx = px + 0.5 - d.x
     const dy = py + 0.5 - d.y
-    const r = d.r < FACE_FROM_PX ? d.r + 1 : d.r
+    const r = keptOf(d)
     if ((k !== open && dx * dx + dy * dy < r * r) || (k !== before && onRing(d, dx, dy))) {
       return true
     }

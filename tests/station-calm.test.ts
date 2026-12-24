@@ -35,7 +35,7 @@ function look(key: number, clock: number, time: number, day: number, ring: numbe
   clearDiscs()
   clearCraftMarks()
   clearStationMarks()
-  drawStations(fb, { key, seed: SEED, family: familyOf(5, 4, 2), stations, at: { x: W / 2, y: H / 2, r: R }, disc: addDisc(W / 2, H / 2, R), light: 2.5, zoom: 27000, clock, time, wall: clock, alpha: 1, ring, joined: ring > 0 ? 1 : 0, ground: { towns, turns: time / day, day } })
+  drawStations(fb, { key, seed: SEED, civ: 4, family: familyOf(5, 4, 2), stations, at: { x: W / 2, y: H / 2, r: R }, disc: addDisc(W / 2, H / 2, R), light: 2.5, zoom: 27000, clock, time, wall: clock, alpha: 1, ring, joined: ring > 0 ? 1 : 0, ground: { towns, turns: time / day, day } })
   return { seen: new Map(flowMarks().map((m) => [m.id, { x: m.x, y: m.y, len: m.len, hidden: m.hidden }])), stations: [...stationMarks()].sort((a, b) => a.k - b.k).map((m) => ({ x: m.x, y: m.y })) }
 }
 

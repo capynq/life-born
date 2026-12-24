@@ -127,7 +127,7 @@ function drawLeg(fb: Framebuffer, state: SceneState, sys: ActiveSystem, leg: Cra
   straight.ux = dx / len
   straight.uy = dy / len
   straight.len = len
-  const big = legBerth(sys.sysId, leg)
+  const big = legBerth(sys.sysId, leg, straight)
   const u = leg.u * (1 - (big?.share ?? 0) * (1 - leg.u))
   const d = len * u
   craft.purpose = leg.probe ? PURPOSE.shuttle : PURPOSE.colony

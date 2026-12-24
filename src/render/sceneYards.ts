@@ -12,8 +12,9 @@ import { shownOver } from './stations/stationSize'
 import type { CivScene } from './territoryScene'
 import { builderWorld, LANE, type Lane } from './trafficLanes'
 import type { CraftLeg } from './trafficTypes'
+import { BowBook } from './yards/bowBook'
 import { berthOf, bigBerth, drawYard, startOf, type YardView } from './yards/drawYard'
-import { leaveSlip, type Leg, type Stand } from './yards/leaveSlip'
+import { bowSide, leaveSlip, type Leg, type Stand } from './yards/leaveSlip'
 import { SlipBook, slipOfRung, type Slip, type YardSite } from './yards/yardRule'
 import { YardStand } from './yards/yardStand'
 
@@ -42,6 +43,7 @@ export interface YardsView {
 export const NO_LANES: readonly Lane[] = []
 const drawn: Yard[] = []
 const stand = new YardStand()
+const bows = new BowBook()
 const slipway: Stand = { x: 0, y: 0, a: 0 }
 const flight = newFlight()
 
@@ -49,12 +51,14 @@ const flight = newFlight()
 export function clearBerths(): void {
   drawn.length = 0
   stand.begin()
+  bows.begin()
 }
 
 /* Everything kept is let go, as when the universe changes. */
 export function forgetBerths(): void {
   drawn.length = 0
   stand.forget()
+  bows.forget()
 }
 
 /* What stands in the slips of the lane `l` the builders leave by: the next craft of the flow, or of the real trips where those fly the lane. */
@@ -143,15 +147,21 @@ export interface BigBerth {
   heading: number
   /* How far the big slip is there, 0 to 1. */
   share: number
+  /* The side the ship bows to as it turns, 1 or -1. */
+  bow: number
 }
 
-/* The big slip a colony ship leaves from, null where there is none. The launch is what puts the slip there, so for the ship it stands whole from the first, however far the scaffold has come in. */
-export function legBerth(sysId: number, leg: Pick<CraftLeg, 'civ' | 'slot' | 'probe' | 'inbound'>): BigBerth | null {
+/* The big slip a colony ship leaves from onto the straight leg `way`, null where there is none. The launch is what puts the slip there, so for the ship it stands whole from the first, however far the scaffold has come in. */
+export function legBerth(sysId: number, leg: Pick<CraftLeg, 'civ' | 'slot' | 'far' | 'probe' | 'inbound'>, way: Pick<Leg, 'ux' | 'uy'>): BigBerth | null {
   if (leg.probe || leg.inbound) {
     return null
   }
   const yard = drawn.find((y) => y.sysId === sysId && y.site.big !== null && y.site.civ === leg.civ && y.site.slot === leg.slot)
-  return yard === undefined ? null : { ...bigBerth(yard.site, yard.view), share: shownOver(yard.view.world.r) * yard.level }
+  if (yard === undefined) {
+    return null
+  }
+  const berth = bigBerth(yard.site, yard.view)
+  return { ...berth, share: shownOver(yard.view.world.r) * yard.level, bow: bows.sideOf(sysId, leg, bowSide(berth.heading, way)) }
 }
 
 /* Where a ship is at share `u` of its straight leg, into `out`: from behind its world, or as far as the big slip `big` is there, off that. */

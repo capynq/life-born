@@ -19,6 +19,7 @@ import { SightScene } from './sightScene'
 import { StationScene } from './stationScene'
 import type { TripRows } from './tripBook'
 import { TripScene } from './tripScene'
+import type { StationAt } from './worldLookup'
 import type { WorldWatch } from './worldWatch'
 import { YardScene } from './yardScene'
 import { RULES } from './zoomLadder'
@@ -201,6 +202,13 @@ export class CivLayer {
     this.stationScene.sync(this.book, this.hues, this.fx.phase)
     const seat = this.stationScene.homes.get(sys)?.find((s) => s.slot === slot)
     return seat === undefined ? null : moonBaseOf(seat.looks[0], moon, seat.hue)
+  }
+
+  /* The first station over a world and whose it is, or null for none. */
+  stationAt(sys: number, slot: number): StationAt | null {
+    this.stationScene.sync(this.book, this.hues, this.fx.phase)
+    const seat = this.stationScene.homes.get(sys)?.find((s) => s.slot === slot)
+    return seat === undefined ? null : { civ: seat.civ, look: seat.looks[0] }
   }
 
   /* The launch legs placed this tick. */

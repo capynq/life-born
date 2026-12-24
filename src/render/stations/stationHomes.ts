@@ -106,6 +106,7 @@ export function drawSeat(fb: Framebuffer, seat: StationSeat, v: SeatView): numbe
   const place = v.sysId * SLOTS + seat.slot
   return drawStations(fb, {
     key: place,
+    civ: seat.civ,
     seed: hash32(hash32(v.seed, seat.civ), place),
     family: familyOf(v.seed, seat.civ, seat.hue),
     stations: seat.looks,

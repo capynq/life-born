@@ -1,3 +1,4 @@
+import { coverAt, type Cover } from './craftDiscs'
 import type { Drawn } from './craftDraw'
 import type { ActiveSystem } from './sceneState'
 import { TRIP_HOVER_PX } from './sceneTraffic.constants'
@@ -25,6 +26,7 @@ export interface LegMark {
   x: number
   y: number
   len: number
+  cover: Cover
 }
 
 const legs: LegMark[] = []
@@ -40,7 +42,7 @@ export function clearCraftMarks(): void {
 }
 
 export function legMark(leg: CraftLeg, sysId: number, x: number, y: number, len: number): void {
-  legs.push({ leg, sysId, x, y, len })
+  legs.push({ leg, sysId, x, y, len, cover: coverAt(x, y, len) })
 }
 
 export const legMarks = (): readonly LegMark[] => legs

@@ -23,6 +23,7 @@ import { lifeTintOf } from './describeLife'
 import { lifeCodeOf } from '../surface/lifeGate'
 import { isCloudClass } from '../surface/morphPlan'
 import type { HabitableMark } from './stripSlots'
+import { worksWords, type SlotWorks } from './stripWorksRule'
 import { runFor } from './runFor'
 import { paintStripDisc } from './stripDisc'
 import { STRIP_MAX_SLOTS, slotStyleFor, slotCount, habitableMark, slotTooltip, isPickable, ghostTooltip, isGhostStatus, UpgradeSchedule, refreshPaint, planetIndexOfSlot, type SlotStatus } from './stripSlots'
@@ -56,6 +57,7 @@ export interface StripSystem {
   civ?: readonly (CivLook | undefined)[]
   colony?: readonly (ColonyLook | null)[]
   lifeWords?: readonly string[]
+  works?: readonly (SlotWorks | null)[]
 }
 
 interface Slot {
@@ -126,6 +128,7 @@ export class PlanetStrip {
   private civs: readonly (CivLook | undefined)[] = []
   private colonies: readonly (ColonyLook | null)[] = []
   private lifeWords: readonly string[] = []
+  private works: readonly (SlotWorks | null)[] = []
   private current = NO_CURRENT
   private key = Number.NaN
   private starSeed = 0
@@ -195,6 +198,7 @@ export class PlanetStrip {
     this.civs = system.civ ?? []
     this.colonies = system.colony ?? []
     this.lifeWords = system.lifeWords ?? []
+    this.works = system.works ?? []
     setText(this.history, system.history ?? '')
     this.history.hidden = system.history === undefined
     for (let k = 0; k < STRIP_MAX_SLOTS; k++) {
@@ -290,7 +294,9 @@ export class PlanetStrip {
     button.addEventListener('focus', () => {
       if (button.matches(':focus-visible')) {
         const box = button.getBoundingClientRect()
-        this.tooltip.show(this.tipText(index), box.left + box.width / 2, box.top, button)
+        const works = this.works[index] ?? null
+        const marks = works === null ? [] : worksWords(works)
+        this.tooltip.show([this.tipText(index), ...marks].join('\n'), box.left + box.width / 2, box.top, button)
       }
     })
     this.node.append(button)

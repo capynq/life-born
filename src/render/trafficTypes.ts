@@ -40,6 +40,8 @@ export interface CraftLeg {
   /* 0 at the world, 1 at the edge of the system. */
   u: number
   inbound: boolean
+  /* The system at the other end. */
+  far: number
   probe: boolean
 }
 

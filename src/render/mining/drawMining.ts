@@ -71,7 +71,7 @@ export function drawMining(fb: Framebuffer, seat: Pick<StationSeat, 'civ' | 'hue
     }
     const { up, side } = scoopReach(grown)
     discs.push({ x: at.x, y: at.y, r: at.r * (1 + (up - 1) * shown), side: at.r * (1 + (side - 1) * shown) })
-    n += drawScoop(fb, { seed: hash32(own, GIANT_SALT + planet.index), family, grown, state, ships, at, disc: v.discOf(planet.index), light: Math.atan2(v.sy - at.y, v.sx - at.x), zoom: v.zoom, alpha: v.alpha, clock: v.clock }, marks)
+    n += drawScoop(fb, { civ: seat.civ, seed: hash32(own, GIANT_SALT + planet.index), family, grown, state, ships, at, disc: v.discOf(planet.index), light: Math.atan2(v.sy - at.y, v.sx - at.x), zoom: v.zoom, alpha: v.alpha, clock: v.clock }, marks)
   }
   return n
 }

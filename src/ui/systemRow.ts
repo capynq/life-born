@@ -7,6 +7,7 @@ import { EMBLEM_LARGE } from './civIcons'
 import { element } from './dom'
 import { MoonKeys, type MoonKeysView } from './moonKeys'
 import type { PlanetStrip } from './planetStrip'
+import { StripWorks } from './stripWorks'
 import { SunKeys, type SunKeysView } from './sunKeys'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 
@@ -57,6 +58,8 @@ export class SystemRow {
   private readonly shield: HTMLButtonElement
   private readonly crest: HTMLSpanElement
   private readonly moons: MoonKeys
+  /* The marks of its worlds' stations and colonies. */
+  readonly works: StripWorks
   private view: SystemRowView | null = null
   private people: RowPeople | null = null
   private tab: CardTab = 'main'
@@ -67,6 +70,7 @@ export class SystemRow {
     readonly strip: PlanetStrip,
     h: SystemRowHandlers,
   ) {
+    this.works = new StripWorks(tips, strip)
     this.root = element('div', 'card-system')
     this.root.setAttribute('role', 'group')
     this.root.setAttribute('aria-label', CARD_TEXT.system)

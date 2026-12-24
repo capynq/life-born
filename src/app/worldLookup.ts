@@ -4,6 +4,9 @@ import type { CivLook } from '../surface/civLook'
 import { moonAnchorInto, type Point } from '../render/planets'
 import { moonWorldOrbit } from '../render/closeScene'
 import type { ColonyLook } from '../render/colonies/colonyRule'
+import type { StationLook } from '../render/stations/stationRule'
+import { civWord } from '../names/civNames'
+import { isCloudClass } from '../surface/morphPlan'
 import { Z0, type CloseBody } from '../render/closeup'
 import { ageHost, habitabilityLight, hostTimeOf, type AgedHost } from '../systems/habitability'
 import type { GalaxyTracker } from '../galaxies/tracker'
@@ -19,6 +22,7 @@ import { hostClimate, hostHandOf } from '../systems/handRows'
 import type { SystemSpec } from '../systems/types'
 import { kindName, namedHoverText } from '../ui/describe'
 import { lostSlotStatus, type StripSystem } from '../ui/planetStrip'
+import { colonyMarkOf, stationMarkOf, type SlotWorks } from '../ui/stripWorksRule'
 import { formingNote, systemHistory } from '../ui/systemHistory'
 import { impactNote } from '../ui/impactNotes'
 import type { RogueCauses } from '../ui/rogueCauses'
@@ -50,6 +54,12 @@ export interface Positions extends Partial<StarView> {
   y: ArrayLike<number>
 }
 
+/* The first station over a world, and whose it is or was. */
+export interface StationAt {
+  civ: number
+  look: StationLook
+}
+
 export interface WorldLookupDeps {
   seed: number
   client: Pick<SimClient, 'latest'>
@@ -58,7 +68,7 @@ export interface WorldLookupDeps {
   galaxies: Pick<GalaxyTracker, 'galaxyNameOfBody'>
   rogueCauses: Pick<RogueCauses, 'get'>
   life?: Pick<LifeBook, 'rowOf' | 'rungOf' | 'lossOf' | 'fallOf' | 'tally'>
-  civ?: { markOf(hostId: number, sysId: number, planet: number): CivLook | undefined; dwellersAt?(hostId: number, planet: number): string | undefined; colonyAt?(hostId: number, sysId: number, planet: number): ColonyLook | null; moonBaseAt?(sysId: number, planet: number, moon: number): ColonyLook | null }
+  civ?: { markOf(hostId: number, sysId: number, planet: number): CivLook | undefined; dwellersAt?(hostId: number, planet: number): string | undefined; colonyAt?(hostId: number, sysId: number, planet: number): ColonyLook | null; moonBaseAt?(sysId: number, planet: number, moon: number): ColonyLook | null; stationAt?(sysId: number, planet: number): StationAt | null }
 }
 
 /* Stateless reads of the world behind a body id: its system, host spec, light, planet state and the text the tooltips and the Your Stars rows show. Every member is an arrow property so a caller may hold it bare. */
@@ -131,6 +141,19 @@ export class WorldLookup {
   /* The base on one of its moons; null for none. */
   readonly moonBaseOf = (frame: FrameData, index: number, planetIndex: number, moon: number): ColonyLook | null => this.d.civ?.moonBaseAt?.(hostSystemId(frame, index), planetIndex, moon) ?? null
 
+  /* The station over this world and the colony on it as the card's row marks them, or null for neither; under a deck of cloud a colony shows nothing. */
+  readonly worksOf = (frame: FrameData, index: number, planet: PlanetSpec, state: PlanetState, colony: ColonyLook | null): SlotWorks | null => {
+    const station = this.d.civ?.stationAt?.(hostSystemId(frame, index), planet.index) ?? null
+    const settled = colony === null || isCloudClass(state.cls) ? null : colony
+    if (station === null && settled === null) {
+      return null
+    }
+    return {
+      station: station === null ? null : stationMarkOf(station.look, civWord(this.d.seed, station.civ)),
+      colony: settled === null ? null : colonyMarkOf(settled, this.d.civ?.dwellersAt?.(frame.id[index], planet.index) ?? ''),
+    }
+  }
+
   readonly lifeCardOf = (frame: FrameData, index: number, planetIndex: number): LifeCardLines => {
     const { life } = this.d
     return life === undefined ? {} : lifeCardLines(life.rowOf(frame.id[index], planetIndex), life.lossOf(frame.id[index], planetIndex), frame.epochTime, frame.time)
@@ -180,14 +203,16 @@ export class WorldLookup {
     const forming = hostForming(frame, index)
     const host = forming === 0 ? spec : { ...spec, planets: conceivedPlanets(spec.planets, forming) }
     const conditions = host.planets.map((p) => slotStatus(p, mask, cut, forming))
+    const states = host.planets.map((p) => this.worldStateOf(p, frame, index))
+    const colony = host.planets.map((p) => this.colonyOf(frame, index, p.index))
     const strip: StripSystem = {
       key: frame.id[index],
       starSeed: starSystemSeed(this.d.seed, sysId),
       look: this.hostLookOf(frame, index),
-      ...(this.d.civ === undefined ? {} : { civ: host.planets.map((p) => this.civOf(frame, index, p.index)), colony: host.planets.map((p) => this.colonyOf(frame, index, p.index)) }),
+      ...(this.d.civ === undefined ? {} : { civ: host.planets.map((p) => this.civOf(frame, index, p.index)), colony, works: host.planets.map((p, k) => (conditions[k] === null ? this.worksOf(frame, index, p, states[k], colony[k]) : null)) }),
       ...(this.d.life === undefined ? {} : { life: host.planets.map((p) => this.d.life?.rungOf(frame.id[index], p.index) ?? 0), lifeWords: host.planets.map((p) => this.dwellerWordOf(frame.id[index], p.index)) }),
       planets: host.planets,
-      states: host.planets.map((p) => this.worldStateOf(p, frame, index)),
+      states,
       statuses: host.planets.map((p, k) => {
         const entry = this.d.rogueCauses.get(sysId, p.index)
         const rogue = conditions[k] === 'stripped' && findRogue(frame, sysId, p.index) >= 0

@@ -1,6 +1,6 @@
 import { hash32 } from '../../sim/rng'
 import { edgeInk, MAP_INK } from '../civInk'
-import { passOver } from '../craftDiscs'
+import { coverAt, passOver, type Cover } from '../craftDiscs'
 import { drawCraft, putCraftPixel, type Craft } from '../craftDraw'
 import type { End } from '../craftWay'
 import type { Framebuffer } from '../framebuffer'
@@ -35,12 +35,16 @@ export interface GuardView {
 /* A ship or wreck of the last draws, for tests and lab sheets. */
 export interface GuardMark {
   key: string
+  /* Whose it is or was, and a number of its world's own. */
+  civ: number
+  place: number
   wreck: boolean
   foe: boolean
   x: number
   y: number
   z: number
   len: number
+  cover: Cover
 }
 
 const TAU = 2 * Math.PI
@@ -111,8 +115,8 @@ function drawOne(fb: Framebuffer, s: GuardShip, place: number, v: GuardView, nea
   craft.family = sideFamily(v.seed, s.civ, s.hue, s.side)
   craft.len = warshipPx(v.zoom, v.at.r) * v.alpha * share
   craft.light = v.light
-  marks.push({ key: `${s.civ}.${s.side}.${s.k}`, wreck: false, foe: s.foe, x, y, z: at.z, len: craft.len })
   const over = passOver(near ? v.disc : -1)
+  marks.push({ key: `${s.civ}.${s.side}.${s.k}`, civ: s.civ, place, wreck: false, foe: s.foe, x, y, z: at.z, len: craft.len, cover: coverAt(x, y, craft.len) })
   const n = drawCraft(fb, craft, x, y, at.heading, over)
   if (craft.len >= LAMP_FROM_PX) {
     drawLamps(fb, s, x, y, v.clock)
@@ -152,8 +156,8 @@ function drawField(fb: Framebuffer, w: WreckField, place: number, v: GuardView, 
     const x = v.at.x + v.at.r * at.x
     const y = v.at.y + v.at.r * at.y
     const own = hash32(seed, k)
-    marks.push({ key: `${w.civ}.${w.side}.w${k}`, wreck: true, foe: w.foe, x, y, z: at.z, len })
     passOver(near ? v.disc : -1)
+    marks.push({ key: `${w.civ}.${w.side}.w${k}`, civ: w.civ, place, wreck: true, foe: w.foe, x, y, z: at.z, len, cover: coverAt(x, y, len) })
     if (len < WRECK_HULL_PX) {
       n += putCraftPixel(fb, x, y, C.slate)
     } else {

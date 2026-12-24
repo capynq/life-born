@@ -209,7 +209,7 @@ describe('a yard', () => {
   })
 
   describe('and a colony ship', () => {
-    const leg = (u: number, more: Partial<CraftLeg> = {}): CraftLeg => ({ host: id, civ: 4, hue: 2, slot: home.index, dx: 0.8, dy: 0.6, u, inbound: false, probe: false, ...more })
+    const leg = (u: number, more: Partial<CraftLeg> = {}): CraftLeg => ({ host: id, civ: 4, hue: 2, slot: home.index, dx: 0.8, dy: 0.6, u, inbound: false, far: 9, probe: false, ...more })
     const at = (u: number, clock: number, sites: YardSite[], more: Partial<CraftLeg> = {}) => {
       draw({ yards: new Map([[id, sites]]), craftLegs: [leg(u, more)], stationClock: clock }, 27000, home.index)
       return { ...legMarks()[0] }
@@ -241,6 +241,33 @@ describe('a yard', () => {
       expect(near.length).toBeGreaterThan(7)
       expect(way[6].len).toBeCloseTo(way[72].len, 5)
       expect(near).toContain(way[6])
+    })
+
+    test('keeps the side it bows to while its leg swings across the line of its slip', () => {
+      const heads = Array.from({ length: 721 }, (_, k) => (k * Math.PI) / 360)
+      const toward = (a: number, u: number) => at(u, 5 + u, [big(-Infinity)], { dx: Math.cos(a), dy: Math.sin(a) })
+      const berth = toward(0, 0)
+      const next = toward(0, 1e-4)
+      const bow = Math.atan2(next.y - berth.y, next.x - berth.x)
+      const against = (a: number): number => {
+        const end = toward(a, 1)
+        return Math.cos(Math.atan2(end.y - H / 2, end.x - W / 2) - bow)
+      }
+      const back = heads.reduce((best, a) => (against(a) < against(best) ? a : best))
+      expect(against(back)).toBeLessThan(-0.999)
+      const film = (from: number, to: number) => {
+        forgetWorks()
+        return Array.from({ length: 73 }, (_, k) => toward(from + ((to - from) * k) / 72, k / 72))
+      }
+      const { x, y } = toward(back, 1)
+      const len = Math.hypot(x - W / 2, y - H / 2)
+      for (const way of [film(back - 0.03, back + 0.05), film(back + 0.03, back - 0.05)]) {
+        const step = way.slice(1).map((p, k) => [p.x - way[k].x, p.y - way[k].y])
+        const jerk = step.slice(1).map((s, k) => Math.hypot(s[0] - step[k][0], s[1] - step[k][1]))
+        expect(Math.max(...jerk)).toBeLessThan(len / 200)
+        const aside = way.slice(0, 40).map((p) => Math.abs((p.y - berth.y) * Math.cos(bow) - (p.x - berth.x) * Math.sin(bow)))
+        expect(Math.max(...aside)).toBeGreaterThan(len / 40)
+      }
     })
 
     test('a probe, and one that arrives, have nothing to do with the slip', () => {

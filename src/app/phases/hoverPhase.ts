@@ -12,7 +12,10 @@ import type { InfoCard } from '../../ui/infoCard'
 import type { SelectionView } from '../../ui/selection'
 import type { BodyTooltip } from '../../ui/tooltip'
 import { COMET_TIP } from '../../ui/cometText'
+import { tripMarkAt } from '../../render/craftMarks'
+import type { CivPage } from '../civWiring'
 import { tripHoverAt } from '../tripHover'
+import { moonBaseWord, worksHoverAt, type WorkHover } from '../worksHover'
 import type { GalaxyWatch } from '../galaxies'
 import type { CameraControl } from '../cameraControl'
 import type { CloseUp } from '../closeUp'
@@ -44,6 +47,7 @@ export interface HoverPhaseDeps {
   lookup: WorldLookup
   markers: Markers
   closeUp: CloseUp
+  civPage: Pick<CivPage, 'layer'>
   input: Pick<Input, 'pointer'>
 }
 
@@ -119,11 +123,19 @@ export class HoverPhase {
       this.showSingularityTip()
     } else if (pointer && !bangFx.tooltipQuiet(at)) {
       const body = markers.hitAt(view, frame, pointer.x, pointer.y, systemTime)
-      const trip = tripHoverAt(pointer.x, pointer.y, realTime, lookup, body !== null)
-      const hit = trip === null ? body : null
+      /* The craft and works of the globe are still drawn under a city's picture. */
+      const covered = closeUp.city?.active === true
+      const work = covered || body?.kind === 'comet' ? null : this.workAt(c, frame, pointer)
+      const craft = work === null ? null : tripMarkAt(pointer.x, pointer.y)
+      const workFirst = work !== null && (craft === null || work.off <= Math.hypot(craft.x - pointer.x, craft.y - pointer.y))
+      const trip = covered ? null : tripHoverAt(pointer.x, pointer.y, realTime, lookup, body !== null || workFirst)
+      const hit = trip === null && work === null ? body : null
       if (trip !== null) {
         c.hover = { x: camera.screenToWorldX(trip.mark.x + 0.5), y: camera.screenToWorldY(trip.mark.y + 0.5), r: COMET_HOVER_PX / camera.zoom, px: COMET_HOVER_PX }
         tooltip.show(trip.text, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
+      } else if (work !== null) {
+        c.hover = { x: camera.screenToWorldX(work.x + 0.5), y: camera.screenToWorldY(work.y + 0.5), r: work.px / camera.zoom, px: work.px }
+        tooltip.show(work.text, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
       } else if (hit !== null && hit.kind === 'comet') {
         const item = lookup.comets(hit.key)
         if (item !== undefined) {
@@ -145,7 +157,7 @@ export class HoverPhase {
         if (hidesFocusTip(selector.bodyOfSelection(), { starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: hitMoon }, closeUp.glide.active || closeUp.inLock() || cam.glidingToward(at))) {
           tooltip.hide()
         } else {
-          const word = hit.kind === 'moon' ? '' : lookup.dwellerWordOf(hit.starId, hit.planetIndex)
+          const word = hit.kind === 'moon' ? moonBaseWord(lookup.moonBaseOf(frame, hit.starIndex, hit.planetIndex, hit.moonIndex)) : lookup.dwellerWordOf(hit.starId, hit.planetIndex)
           tooltip.show(word === '' ? hovered.name : `${hovered.name} · ${word}`, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
         }
       } else if (hit !== null) {
@@ -164,6 +176,18 @@ export class HoverPhase {
       tooltip.hide()
     }
     galaxyLabels.hoverFromCanvas(galaxy)
+  }
+
+  /* What a people built or flies that is under the pointer, before the world it stands by. */
+  private workAt(c: TickContext, frame: FrameData, pointer: { x: number; y: number }): WorkHover | null {
+    const { params, lookup, civPage } = this.d
+    return worksHoverAt(pointer.x, pointer.y, c.realTime, {
+      seed: params.seed,
+      nameOf: (sysId) => {
+        const index = civPage.layer.book.indexOfSys.get(sysId)
+        return lookup.hostSpecOf(sysId, index === undefined ? undefined : frame.id[index]).designation
+      },
+    })
   }
 
   noFrame(c: TickContext): void {

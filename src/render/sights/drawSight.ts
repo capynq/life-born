@@ -1,5 +1,5 @@
 import { hash32 } from '../../sim/rng'
-import { passOver } from '../craftDiscs'
+import { coverAt, passOver, type Cover } from '../craftDiscs'
 import { drawCraft, type Craft } from '../craftDraw'
 import type { End } from '../craftWay'
 import type { Framebuffer } from '../framebuffer'
@@ -35,10 +35,15 @@ export interface SightView {
 /* A hull of the last draws, for tests and lab sheets. */
 export interface SightMark {
   kind: number
+  /* Whose it is or was, its system, and its number in its fleet. */
+  civ: number
+  sysId: number
+  k: number
   x: number
   y: number
   z: number
   len: number
+  cover: Cover
 }
 
 const TAU = 2 * Math.PI
@@ -86,6 +91,10 @@ function course(kind: number, a: number): void {
   lead.heading = Math.atan2(dx * s + dy * c, dx * c - dy * s)
 }
 
+function mark({ kind, civ }: SightSite, sysId: number, k: number, x: number, y: number, len: number): void {
+  marks.push({ kind, civ, sysId, k, x, y, z: lead.z, len, cover: coverAt(x, y, len) })
+}
+
 const rankOf = (k: number): number => Math.ceil(k / 2)
 
 const behind = (k: number): number => -rankOf(k) * RANK_BACK
@@ -131,7 +140,7 @@ function drawFleet(fb: Framebuffer, site: SightSite, v: SightView, x: number, y:
     const out = beside(k) * len
     const sx = x + back * hx - out * hy
     const sy = y + back * hy + out * hx
-    marks.push({ kind: site.kind, x: sx, y: sy, z: lead.z, len })
+    mark(site, v.sysId, k, sx, sy, len)
     n += drawCraft(fb, craft, sx, sy, lead.heading, over)
   }
   return n
@@ -161,7 +170,7 @@ export function drawSight(fb: Framebuffer, site: SightSite, v: SightView, near: 
   if (site.kind === SIGHT.fleet) {
     n = drawFleet(fb, site, v, sx, sy, len, over)
   } else {
-    marks.push({ kind: site.kind, x: sx, y: sy, z: lead.z, len })
+    mark(site, v.sysId, 0, sx, sy, len)
     if (site.kind === SIGHT.derelict) {
       n = putPieces(fb, lostPicture(craft.family, site.odd, site.civ, len, TAU * (v.clock / TUMBLE_PERIOD + place * UNIT), v.light), sx, sy)
     } else if (site.odd !== null && len >= SHAPED_FROM_PX) {

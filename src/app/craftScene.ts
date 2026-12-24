@@ -102,7 +102,7 @@ export class CraftScene {
         const info = book.civs.get(f.civ)
         const sys = inbound ? f.to : f.from
         const slot = info !== undefined && info.seatHost === host ? info.seatSlot : (this.colony.get(lightKey(sys, f.civ)) ?? -1)
-        this.legs.push({ host, civ: f.civ, hue: hueOf(f.civ), slot, dx: dx / len, dy: dy / len, u, inbound, probe: f.probe })
+        this.legs.push({ host, civ: f.civ, hue: hueOf(f.civ), slot, dx: dx / len, dy: dy / len, u, inbound, far: inbound ? f.from : f.to, probe: f.probe })
       }
     }
   }

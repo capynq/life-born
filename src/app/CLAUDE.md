@@ -32,6 +32,8 @@
 
 `civHeld.ts` is the one list of who holds which star; `civCrowns.ts` picks crowned capitals before banners are placed; `civRings.ts` feeds the share rings. Zoom rules for the civ layer are in `zoomLadder.ts`. The energy rung is derived in `civRung.ts`. Ships fly on the world clock (`civFlight.ts`), trade flow runs on drawn routes (`civFlow.ts`). Craft inside a system: `systemTraffic.ts`; at the slowest clocks each comes from its trip row (`tripBook.ts`), and a hover names the trip.
 
+`worksHover.ts` names what a people built or flies (stations, yards, warships, wrecks, depots, sights, launches) from the marks of the last draw, words in `src/ui/worksText.ts`; scoop ships and belt rigs stay unnamed. Each mark carries whose it is, where it is bound and which discs hide it: add a fact there, never work it back from places. A mark in front of a world wins only on its own hull. `WorldLookup.worksOf` gives the card's row its station and colony marks (`src/ui/stripWorks.ts`).
+
 ## Looks owned by the page
 
 - `civShields.ts` is the one owner of a people's shield. Put the shield's URL in the change signature of anything that shows it.

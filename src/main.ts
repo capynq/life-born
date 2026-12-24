@@ -3,6 +3,7 @@ import './ui/lowCard.css'
 import './ui/cardSides.css'
 import './ui/rail.css'
 import './ui/settings.css'
+import './ui/stripWorks.css'
 import { Camera } from './render/camera'
 import { Presenter } from './render/present'
 import { SceneRenderer } from './render/scene'
@@ -267,7 +268,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   feedWiring.watchStory(() => codex.isOpen && codex.tab === 'story')
   const rogueCauses = new RogueCauses()
   const lifeBook = new LifeBook()
-  const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses, life: lifeBook, civ: { markOf: (host, sys, planet) => civPage.looks.markOf(host, sys, planet), colonyAt: (host, sys, planet) => civPage.looks.colonyAt(host, sys, planet), moonBaseAt: (sys, planet, moon) => civPage.layer.moonBaseAt(sys, planet, moon), dwellersAt: (host, planet) => civPage.dwellersAt(host, planet) } })
+  const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses, life: lifeBook, civ: { markOf: (host, sys, planet) => civPage.looks.markOf(host, sys, planet), colonyAt: (host, sys, planet) => civPage.looks.colonyAt(host, sys, planet), moonBaseAt: (sys, planet, moon) => civPage.layer.moonBaseAt(sys, planet, moon), stationAt: (sys, planet) => civPage.layer.stationAt(sys, planet), dwellersAt: (host, planet) => civPage.dwellersAt(host, planet) } })
   const lifeWatch = new LifeWatch({ book: lifeBook, log: feed.log, toasts, world: feedWorld, saved: savedBook })
   const civPage = new CivPage({ seed: params.seed, ui, client, storage, saved: savedBook, systemOf: (id) => lookup.systemIdOfBody(id), log: feed.log, toasts, galaxies: () => galaxies.list, autopilot: () => galaxyTour.tour.autopilot || opening.busy, focus: (target) => feedFocus.focusEntry(target), lifeRung: (hostId, slot) => lifeBook.rungOf(hostId, slot), covered: () => floating.anyOpen || help.isOpen, pace, civTab: (sysId, planet) => card.requestCiv(sysId, planet) })
   const civs = civPage.layer

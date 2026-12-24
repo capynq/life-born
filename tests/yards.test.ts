@@ -14,7 +14,7 @@ import { PURPOSE } from '../src/render/ships/ships.constants'
 import type { SystemCraft } from '../src/render/trafficTypes'
 import { berthOf, bigBerth, clearYards, drawYard, forgetYards, sharesOf, startOf, yardDiscs, yardMarks, type YardView } from '../src/render/yards/drawYard'
 import { hullPicture, stepsAt } from '../src/render/yards/hullPicture'
-import { leaveSlip } from '../src/render/yards/leaveSlip'
+import { bowSide, leaveSlip } from '../src/render/yards/leaveSlip'
 import { layoutOf } from '../src/render/yards/yardPlan'
 import { builtOf, SlipBook, slipOfRung, slipStands, yardsOf, type Slip, type Stay, type YardSite } from '../src/render/yards/yardRule'
 import { BLOCKS, FRAMES_AHEAD, SLIP_YEARS, STANDS } from '../src/render/yards/yards.constants'
@@ -255,7 +255,7 @@ describe('how a ship leaves', () => {
 
   test('a colony ship goes from its berth onto its leg without a jump or a kink', () => {
     const v = { x: 100, y: 50, heading: 0.4, slips: [slip(), slip(), slip()], zoom: 27000, world: { x: 0, y: 0, r: 60 }, clock: 0 }
-    const berth = bigBerth(site({ big: HERE }), v)
+    const berth = { ...bigBerth(site({ big: HERE }), v), bow: 1 }
     const leg = { x: 0, y: 0, ux: Math.cos(1.5), uy: Math.sin(1.5), len: 900 }
     const at = { x: 0, y: 0, a: 0 }
     leaveSlip(berth, leg, 0, at)
@@ -276,7 +276,7 @@ describe('how a ship leaves', () => {
       const at = { x: 0, y: 0, a: 0 }
       let was = 0
       for (let k = 0; k <= 72; k++) {
-        leaveSlip({ x: 60, y: 0, heading: 0 }, leg, (k / 72) ** 2, at)
+        leaveSlip({ x: 60, y: 0, heading: 0, bow: bowSide(0, leg) }, leg, (k / 72) ** 2, at)
         expect(Math.abs(Math.atan2(Math.sin(at.a - was), Math.cos(at.a - was)))).toBeLessThan(0.45)
         was = at.a
       }

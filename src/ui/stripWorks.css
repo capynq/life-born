@@ -1,0 +1,24 @@
+/* The marks of a station and a colony on a world's picture in the card's row (stripWorks.ts): on its corners and a little over its edge, so the row keeps its width. */
+.strip-work {
+  position: absolute;
+  z-index: 1;
+  --lh: 0;
+}
+
+.strip-work[hidden] {
+  display: none;
+}
+
+.strip-work svg {
+  display: block;
+}
+
+.strip-work.is-station {
+  top: calc(-2 * var(--unit));
+  left: calc(-2 * var(--unit));
+}
+
+.strip-work.is-colony {
+  right: calc(-2 * var(--unit));
+  bottom: calc(-2 * var(--unit));
+}

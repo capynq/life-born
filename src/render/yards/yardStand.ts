@@ -2,6 +2,7 @@ import { smoothstep } from '../flight'
 import { EASE_S } from '../guard/guard.constants'
 import { sharesOf } from './drawYard'
 import type { Slip, YardSite } from './yardRule'
+import { FOUND_SHARE } from './yards.constants'
 
 /* The yards as they stood in the last draws (LB-143, step 9). YardScene says who has one; which world that is can hang on the drawn system alone, and of two peoples over one world only one shows. So a yard that gives way here shrinks where it was, with the hulls it had when its builders were last seen, and one that was hidden grows. */
 
@@ -66,7 +67,7 @@ export class YardStand {
       const key = `${sysId}:${slot}:${site.civ}`
       const h = this.held.get(key)
       if (h === undefined) {
-        const comes = past > 0 && sharesOf(site, [], clock).share > 0.05
+        const comes = past > 0 && sharesOf(site, [], clock).share > FOUND_SHARE
         this.held.set(key, { sysId, slot, site, slips: [], run: comes ? 0 : 1, level: 1, wanted: true })
       } else {
         h.site = site

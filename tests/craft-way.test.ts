@@ -326,7 +326,7 @@ describe('a launch', () => {
         camera.x = (from.x + ux * len * u) / zoom
         camera.y = (from.y + uy * len * u) / zoom
         fb.clear(C.void)
-        draw(single, sceneOf(single, { legs: [{ host: id, civ: 4, hue: 2, slot: home.index, dx, dy, u, inbound: false, probe: false }] }), camera, 3)
+        draw(single, sceneOf(single, { legs: [{ host: id, civ: 4, hue: 2, slot: home.index, dx, dy, u, inbound: false, far: 9, probe: false }] }), camera, 3)
         let nose = -Infinity
         for (let y = 0; y < H; y++) {
           for (let x = 0; x < W; x++) {
