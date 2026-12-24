@@ -1,5 +1,6 @@
 import { clamp01, smoothstep } from './bangFx'
-import { BALL_COOLS_INSIDE, BALL_FIRST, BALL_INSIDE, BALL_NET_FROM_PX, BALL_SHARE, BALL_THINS, BEACON, FLASH_HOLD_S, FLASH_RISE_S, FLASH_S, FLASH_SHRINK_FROM_S, GLOW_INSIDE, GLOW_SHARE, GLOW_STRENGTH, POINT_PX, RAY_MIN_PX, RAY_SHARE, RAYS_GONE, RAYS_S, WIDE_LIGHT_PX } from './death.constants'
+import { passingShare } from './blastLight'
+import { BALL_COOLS_INSIDE, BALL_FIRST, BALL_INSIDE, BALL_NET_FROM_PX, BALL_SHARE, BALL_THINS, BEACON, FLASH_HOLD_S, FLASH_RISE_S, FLASH_S, FLASH_SHRINK_FROM_S, FLASH_WIDE, FLASH_WIDE_RISE_S, GLOW_INSIDE, GLOW_SHARE, GLOW_STRENGTH, POINT_PX, RAY_MIN_PX, RAY_SHARE, RAYS_GONE, RAYS_S, WIDE_LIGHT_PX } from './death.constants'
 import { noise3 } from './deathNoise'
 import { BALL, BALL_EMIT, BALL_REACH, BALL_SHRINK, BOIL, BOIL_RATE, DIAGONAL_SHARE, EMBER_COVER, RAY, RAYS } from './deathPaint.constants'
 import { LAMP_STEP } from './deathCells'
@@ -31,23 +32,24 @@ function flashHeat(age: number): number {
   return age < 0 || age >= FLASH_S ? 0 : 1 - clamp01((age - FLASH_HOLD_S) / (FLASH_S - FLASH_HOLD_S))
 }
 
-/* The explosion at one age: a ball of fire that drives its shell out from the star, with rays and a light round it. `shellPx` is the cloud's radius now and `fullPx` when it is grown, both its size in space times the zoom. `gain` is its share of the light when many burn at once. The fire keeps its true size; its light, seen from far off, does not fall under that of a beacon while it is young. */
+/* The explosion at one age: a ball of fire that drives its shell out from the star, with rays and a light round it. `shellPx` is the cloud's radius now and `fullPx` when it is grown, both its size in space times the zoom. `gain` is its share of the light when many burn at once. The fire keeps its true size; its light, seen from far off, does not fall under that of a beacon while it is young. Where it would fill the view there is none of it: its light passes behind the bodies (blastLight.ts). */
 export function flashLook(age: number, mass: number, shellPx: number, fullPx: number, halfDiagonal: number, gain: number): FlashLook {
   const heat = flashHeat(age)
-  const rise = smoothstep(0, FLASH_RISE_S, age)
+  const rise = smoothstep(0, FLASH_RISE_S + FLASH_WIDE_RISE_S * smoothstep(FLASH_WIDE[0], FLASH_WIDE[1], fullPx / halfDiagonal), age)
   const radius = Math.max(Number.MIN_VALUE, shellPx * BALL_SHARE * (BALL_FIRST + (1 - BALL_FIRST) * rise) * (1 - BALL_SHRINK * Math.max(0, age - FLASH_SHRINK_FROM_S)))
   const inside = smoothstep(BALL_THINS[0], BALL_THINS[1], radius / halfDiagonal)
   const near = outgrown(fullPx, halfDiagonal)
+  const here = 1 - passingShare(fullPx, halfDiagonal)
   const beacon = rise * (1 - smoothstep(BEACON.holdS, FLASH_S, age)) * smoothstep(BEACON.from[0], BEACON.from[1], fullPx) * (1 - smoothstep(BEACON.to[0], BEACON.to[1], fullPx))
   return {
     heat,
-    cover: Math.min(1, heat * EMBER_COVER) * (1 - (1 - rise) * near) * (1 - (1 - BALL_INSIDE) * inside),
+    cover: Math.min(1, heat * EMBER_COVER) * (1 - (1 - rise) * near) * (1 - (1 - BALL_INSIDE) * inside) * here,
     radius,
     cooler: BALL_COOLS_INSIDE * inside,
     rays: Math.max(RAY_SHARE * fullPx * rise * (1 - smoothstep(RAYS.fadeFrom, RAYS_S, age)), BEACON.raysPx * beacon) * (RAYS.light + mass / RAYS.perMass) * Math.sqrt(gain),
-    rayShare: 1 - smoothstep(RAYS_GONE[0], RAYS_GONE[1], fullPx / halfDiagonal),
+    rayShare: here * (1 - smoothstep(RAYS_GONE[0], RAYS_GONE[1], fullPx / halfDiagonal)),
     glowRadius: Math.max(POINT_PX, GLOW_SHARE * fullPx, BEACON.glowPx * beacon),
-    glow: Math.max(GLOW_STRENGTH * heat * rise * (1 - (1 - GLOW_INSIDE) * near), BEACON.glow * beacon) * gain,
+    glow: Math.max(GLOW_STRENGTH * heat * rise * (1 - (1 - GLOW_INSIDE) * near), BEACON.glow * beacon) * gain * here,
   }
 }
 
@@ -114,7 +116,7 @@ function wideLight(fb: Framebuffer, cx: number, cy: number, r: number, index: nu
 }
 
 export function drawDeathFlash(fb: Framebuffer, cx: number, cy: number, look: FlashLook, seed: number, age: number, gain: number): void {
-  if (look.heat <= 0) {
+  if (look.heat <= 0 || (look.cover <= 0 && look.glow <= 0)) {
     return
   }
   if (look.glowRadius < WIDE_LIGHT_PX) {

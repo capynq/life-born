@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { FRAME_MS, FrameClock, KEY_COUNT, LAG_FRAMES, type FrameSource } from '../src/render/frameClock'
 import { RUNG_SCALE } from '../src/worker/pace'
+import { Smoother } from '../src/worker/smoother'
 
 const STEP = 1 / 30
 
@@ -64,10 +65,10 @@ describe('frame clock with sparse steps', () => {
     }
   })
 
-  test('without the sparse path the same steps jump far faster than a glide', () => {
+  test('at the cosmic rung a step that is late, as in a lagging sim, is glided over too', () => {
     const { xs } = walk(900, undefined, 12000)
     const biggest = Math.max(...xs.slice(1).map((x, k) => Math.abs(x - xs[k])))
-    expect(biggest).toBeGreaterThan(0.2)
+    expect(biggest).toBeLessThan(0.1)
   })
 
   test('a step every 1.85 s (the galaxy rung at half speed) still glides, whatever the smoothed speed does', () => {
@@ -107,6 +108,187 @@ describe('frame clock with sparse steps', () => {
     const plain = walk(900, undefined, 6000)
     const cosmic = walk(900, 1, 6000)
     expect(cosmic.xs).toEqual(plain.xs)
+  })
+})
+
+/* The cosmic rung as the worker sends it: 60 frames a second whether or not the sim stepped, so at a slow speed most of them repeat the last step. The body moves 1 unit a step. */
+function cosmic(speed: number, draws: number, pauseAt = draws): number[] {
+  const clock = new FrameClock()
+  const xs: number[] = []
+  let owed = 0
+  let step = 0
+  for (let k = 0; k < draws; k++) {
+    const now = k * FRAME_MS
+    const set = k < pauseAt ? speed : 0
+    owed += (set * FRAME_MS) / 1000
+    while (owed >= STEP - 1e-9) {
+      owed -= STEP
+      step++
+    }
+    clock.push({ ...frame(step * STEP, step, speed), speed: set })
+    xs.push(clock.sample(now)!.x[0])
+  }
+  return xs
+}
+
+describe('frame clock at the slow speeds of the cosmic rung', () => {
+  test.each([0.25, 0.5, 1])('at %px a body moves by even steps, with no draw standing still', (speed) => {
+    const xs = cosmic(speed, 600)
+    const mean = (speed * FRAME_MS) / 1000 / STEP
+    for (let k = 200; k < xs.length; k++) {
+      expect(xs[k] - xs[k - 1]).toBeGreaterThan(mean * 0.85)
+      expect(xs[k] - xs[k - 1]).toBeLessThan(mean * 1.15)
+    }
+  })
+
+  test('a pause ends on the newest step', () => {
+    for (const speed of [0.25, 1, 4]) {
+      const running = cosmic(speed, 400)
+      const paused = cosmic(speed, 500, 400)
+      expect(paused.slice(0, 400)).toEqual(running)
+      const newest = Math.floor((speed * FRAME_MS * 400) / 1000 / STEP + 1e-6)
+      expect(paused[paused.length - 1]).toBeCloseTo(newest, 6)
+    }
+  })
+})
+
+interface Drawn {
+  now: number
+  speed: number
+  x: number
+  /* The visual clock in steps, on the body's scale. */
+  seen: number
+  newest: number
+}
+
+interface Stretch {
+  ms: number
+  speed: number
+  /* The sim takes no step although the speed is set. */
+  stuck?: boolean
+}
+
+/* As the worker posts it, 60 frames a second with the effective speed smoothed over a second, so it lags the speed set. Drawn every `drawMs`. */
+function lagged(stretches: Stretch[], drawMs = FRAME_MS): Drawn[] {
+  const clock = new FrameClock()
+  const smoother = new Smoother(1000)
+  const out: Drawn[] = []
+  let now = 0
+  let owed = 0
+  let step = 0
+  let posted = 0
+  let end = 0
+  for (const { ms, speed, stuck } of stretches) {
+    for (end += ms; now < end; now += 8) {
+      owed += stuck ? 0 : (speed * 8) / 1000
+      while (owed >= STEP - 1e-9) {
+        owed -= STEP
+        step++
+      }
+      if (now % FRAME_MS === 0) {
+        const effective = smoother.push(((step - posted) * STEP * 1000) / FRAME_MS, FRAME_MS)
+        posted = step
+        clock.push({ ...frame(step * STEP, step, effective), speed })
+      }
+      if (now % drawMs === 0) {
+        const sample = clock.sample(now)!
+        out.push({ now, speed, x: sample.x[0], seen: sample.epochTime / STEP, newest: step })
+      }
+    }
+  }
+  return out
+}
+
+describe('frame clock with an effective speed that lags the speed set', () => {
+  test('after a big slow-down the clock never passes the newest step, and no body goes back', () => {
+    const drawn = lagged([{ ms: 8000, speed: 64 }, { ms: 8000, speed: 0.25 }])
+    for (let k = 1; k < drawn.length; k++) {
+      expect(drawn[k].seen).toBeLessThanOrEqual(drawn[k].newest + 1e-6)
+      expect(drawn[k].x).toBeGreaterThanOrEqual(drawn[k - 1].x - 1e-9)
+    }
+  })
+
+  test('where the steps stop under a set speed the clock ends on the newest step', () => {
+    for (const speed of [0.25, 1, 2, 4, 64]) {
+      const drawn = lagged([{ ms: 8000, speed }, { ms: 8000, speed, stuck: true }])
+      expect(Math.max(...drawn.map((d) => d.seen - d.newest))).toBeLessThanOrEqual(1e-6)
+      expect(drawn[drawn.length - 1].x).toBeCloseTo(drawn[drawn.length - 1].newest, 3)
+    }
+  })
+
+  test('after a slow-down no draw stands still, and the steps are even within half a second', () => {
+    for (const from of [64, 4]) {
+      const drawn = lagged([{ ms: 8000, speed: from }, { ms: 4000, speed: 0.25 }])
+      const mean = (0.25 * FRAME_MS) / 1000 / STEP
+      for (let k = 1; k < drawn.length; k++) {
+        if (drawn[k].now < 8100) {
+          continue
+        }
+        const moved = drawn[k].x - drawn[k - 1].x
+        expect(moved).toBeGreaterThan(mean * 0.8)
+        if (drawn[k].now >= 8500) {
+          expect(moved).toBeLessThan(mean * 1.2)
+        }
+      }
+    }
+  })
+
+  test('a speed set at or above the effective one, as when it rises or none is told, changes nothing', () => {
+    const told = new FrameClock()
+    const untold = new FrameClock()
+    for (let k = 0; k < 300; k++) {
+      const next = frame(k * STEP, k, Math.min(4, 0.25 + k / 50))
+      told.push({ ...next, speed: 4 })
+      untold.push(next)
+      expect(told.sample(k * FRAME_MS)).toEqual(untold.sample(k * FRAME_MS))
+    }
+  })
+
+  test('a hold at the civilisation pace caps by the pace set, not by the speed alone', () => {
+    const clock = new FrameClock()
+    for (let k = 0; k < 120; k++) {
+      clock.push({ ...frame(Math.floor(k / 2) * STEP, Math.floor(k / 2), 1), speed: 1 })
+      clock.sample(k * FRAME_MS)
+    }
+    let x = 0
+    for (let k = 120; k < 150; k++) {
+      clock.push({ ...frame(59 * STEP, 59, Math.exp((-(k - 120) * FRAME_MS) / 1000), 3.6e-7), speed: 0.25 })
+      x = clock.sample(k * FRAME_MS)!.x[0]
+    }
+    expect(59 - x).toBeLessThan(0.1)
+  })
+
+  test.each([2, 4])('at %px the start after a long pause is as even as the run, on a 120 Hz screen too', (speed) => {
+    const drawn = lagged([{ ms: 8000, speed }, { ms: 4800, speed: 0 }, { ms: 4000, speed }], 8)
+    const mean = (speed * 8) / 1000 / STEP
+    const start = drawn.filter((d) => d.speed > 0 && d.now >= 12800 + 100 && d.now < 12800 + 750)
+    for (let k = 1; k < start.length; k++) {
+      expect(start[k].x - start[k - 1].x).toBeGreaterThan(mean * 0.5)
+      expect(start[k].x - start[k - 1].x).toBeLessThan(mean * 1.5)
+    }
+  })
+
+  test('a catch-up burst after a gap does not leave the view far behind a sim that then takes no step', () => {
+    for (const speed of [0.25, 1, 2]) {
+      const clock = new FrameClock()
+      const push = (now: number, step: number, effective: number) => {
+        clock.push({ ...frame(step * STEP, step, effective), speed })
+        return clock.sample(now)!.x[0]
+      }
+      let x = 0
+      for (let k = 0; k < 200; k++) {
+        x = push(k * FRAME_MS, Math.floor((k * FRAME_MS * speed) / 1000 / STEP), speed)
+      }
+      const burst = 3000 + 100
+      /* Three seconds of wall time with no frame, then 100 steps at once and none after, the smoothed speed dying away. */
+      for (let k = 0; k <= 500; k++) {
+        x = push(6200 + k * FRAME_MS, burst, speed * Math.exp((-k * FRAME_MS) / 1000))
+        if (k * FRAME_MS >= 1000) {
+          expect(burst - x).toBeLessThan(4)
+        }
+      }
+      expect(x).toBeCloseTo(burst, 3)
+    }
   })
 })
 

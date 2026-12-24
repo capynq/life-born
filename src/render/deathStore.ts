@@ -17,6 +17,7 @@ import { DeathSheet, wornAt } from './deathSheet'
 import type { Framebuffer } from './framebuffer'
 import { ageStep, chooseStanding, leftAt, lifeOf, readShare, settledLook, settledShare } from './linger'
 import { COME_S, GO_S, REFRESH_S, SETTLED_COOL, SETTLED_FULL, SETTLED_GLOW, SETTLED_HAZE, STORE_CAP } from './linger.constants'
+import { PassingLights, type Fire } from './passingLights'
 import type { BodyView } from './view'
 
 /* A star's death as the page keeps it, from the event or from the remnant itself. `bodyId` is the body it left, which the cloud stays round; `simAge` the sim's seconds since, when it is not new. */
@@ -76,10 +77,14 @@ export const BARE_SCENE: DeathScene = { clouds: null, view: null, galaxies: [], 
 /* The deaths on the page: their clocks, which of them stand, and the two passes that draw them: the cloud under every body, the explosion over them. */
 export class DeathStore {
   readonly paintings: DeathPaintings
+  readonly passing = new PassingLights()
   /* Off, only the deaths added stand (the dev hook's stage). */
   census = true
   private standing: Standing[] = []
+  private readonly fires: Fire[] = []
   private lastTime = Number.NaN
+  /* Wall time since the last picture, without what the player held the sim for. */
+  private movedS = 0
   private simAt = Number.NaN
   private simSeenAt = Number.NaN
   private refreshedAt = Number.NEGATIVE_INFINITY
@@ -103,6 +108,7 @@ export class DeathStore {
 
   clear(): void {
     this.standing = []
+    this.passing.clear()
   }
 
   add(death: DeathEffect, presence = 1): void {
@@ -171,8 +177,8 @@ export class DeathStore {
     }
   }
 
-  /* `movingAge` is the age the sim's own movement gives; the explosion runs on in wall time until its shell stands. `sim` is the sim's clock, without which wall time stands in. */
-  update(time: number, movingAge: (death: DeathEffect) => number, sim = time): void {
+  /* `movingAge` is the age the sim's own movement gives; the explosion runs on in wall time until its shell stands. `sim` is the sim's clock, without which wall time stands in; at slow clocks it stands for hours between two steps, so only `paused` says that the player holds it. */
+  update(time: number, movingAge: (death: DeathEffect) => number, sim = time, paused = false): void {
     const wall = Math.max(0, time - this.lastTime) || 0
     this.lastTime = time
     let simS = 0
@@ -183,6 +189,7 @@ export class DeathStore {
       this.simAt = sim
       this.simSeenAt = time
     }
+    this.movedS += paused ? 0 : wall
     this.standing = this.standing.filter((s) => {
       s.age = Math.max(movingAge(s.death), Math.min(time - s.death.born, DEATH_INTRO_S))
       s.lived += ageStep(simS, since, s.lifeS)
@@ -193,14 +200,25 @@ export class DeathStore {
 
   drawClouds(fb: Framebuffer, camera: Camera, time: number, scene: DeathScene): void {
     this.refresh(time, scene, camera.period)
-    if (this.standing.length === 0) {
-      return
-    }
+    this.pass(fb, camera, time)
     follow(this.standing, scene.view, camera, scene.anchorOf)
     for (const s of this.standing) {
       this.drawCloud(fb, camera, time, scene, s)
       s.sheet.tidy(time)
     }
+    this.passing.draw(fb, camera, scene.linger > 0)
+  }
+
+  /* The blasts of this moment, by the wall clock: at fast clocks one is over within a frame of its own. */
+  private pass(fb: Framebuffer, camera: Camera, time: number): void {
+    this.fires.length = 0
+    for (const { death, x, y, size } of this.standing) {
+      if (isBlast(death.shape) && death.simAge === undefined && time - death.born < FLASH_S) {
+        this.fires.push({ key: death, x, y, size, age: time - death.born, seed: death.seed })
+      }
+    }
+    this.passing.step(this.movedS, this.fires, fb, camera)
+    this.movedS = 0
   }
 
   /* The settled gas goes as the systems' planets come, whichever star it is from: nothing of it lies between the orbits. */

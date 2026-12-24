@@ -1,7 +1,9 @@
+import { smoothstep } from './bangFx'
 import { bayer } from './dither'
 import type { Camera } from './camera'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
+import { FLASH_NEAR, FLASH_NEAR_RISE, FLASH_NEAR_SHARE, RING_MOST, SHELL_ARC, SHELL_ARC_GONE, SHELL_GONE } from './effects.constants'
 import { emitDisc, fillCircle } from './raster'
 import { drawShellAt, novaRadius, type ShellStyle } from './shells'
 import type { Effect } from './effectsSpawn'
@@ -34,6 +36,10 @@ const MIN_FILL_RADIUS = 0.75
 
 const NOVA_STYLE: ShellStyle = { rim: NOVA_RAMP, emit: NOVA_SHELL_EMIT }
 
+function halfDiagonal(fb: Framebuffer): number {
+  return Math.hypot(fb.width, fb.height) / 2
+}
+
 export function drawShockwave(
   fb: Framebuffer,
   cam: Camera,
@@ -43,7 +49,7 @@ export function drawShockwave(
   sy: number,
 ): void {
   const eased = 1 - Math.pow(1 - p, 3)
-  const radius = e.maxRadius * eased * cam.zoom
+  const radius = Math.min(e.maxRadius * cam.zoom, RING_MOST * halfDiagonal(fb)) * eased
   const density = 1 - p
   const inner = radius - RING_HALF_THICKNESS
   const outer = radius + RING_HALF_THICKNESS
@@ -76,11 +82,18 @@ export function drawFlash(
 ): void {
   const radius = e.radius * cam.zoom
   const fade = 1 - p
-  emitDisc(fb, sx, sy, Math.min(radius, FLASH_GLOW_CAP_PX), e.color, FLASH_EMIT * fade * fade)
-  const core = Math.min(radius, FLASH_CORE_CAP_PX) * fade
+  const near = smoothstep(FLASH_NEAR[0], FLASH_NEAR[1], radius / FLASH_CORE_CAP_PX)
+  const soft = 1 - near + near * FLASH_NEAR_SHARE * smoothstep(0, FLASH_NEAR_RISE, p)
+  emitDisc(fb, sx, sy, Math.min(radius, FLASH_GLOW_CAP_PX), e.color, FLASH_EMIT * fade * fade * soft)
+  const core = Math.min(radius, FLASH_CORE_CAP_PX) * fade * (1 - near)
   if (core >= MIN_FILL_RADIUS) {
     fillCircle(fb, sx, sy, core, e.color)
   }
+}
+
+function shellShare(halves: number): number {
+  const arc = SHELL_ARC * (1 - smoothstep(SHELL_ARC_GONE[0], SHELL_ARC_GONE[1], halves))
+  return arc + (1 - arc) * (1 - smoothstep(SHELL_GONE[0], SHELL_GONE[1], halves))
 }
 
 export function drawNova(fb: Framebuffer, e: Extract<Effect, { kind: 'nova' }>, p: number, sx: number, sy: number, zoom: number): void {
@@ -89,7 +102,8 @@ export function drawNova(fb: Framebuffer, e: Extract<Effect, { kind: 'nova' }>, 
   const brighten = 1 - Math.pow(1 - rise, 3)
   emitDisc(fb, sx, sy, NOVA_GLOW_PX, C.starYellow, NOVA_GLOW_EMIT * brighten * (1 - p))
   if (e.shellWorld > 0) {
-    drawShellAt(fb, sx, sy, novaRadius(p, e.shellWorld) * zoom, 1 - p, p, NOVA_STYLE, e.seed ?? 0)
+    const radius = novaRadius(p, e.shellWorld) * zoom
+    drawShellAt(fb, sx, sy, radius, (1 - p) * shellShare(radius / halfDiagonal(fb)), p, NOVA_STYLE, e.seed ?? 0)
   }
 }
 

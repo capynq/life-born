@@ -21,6 +21,7 @@ function composing(view: object = { count: 0, x: [], y: [] }, firstLight: object
   camera.setPeriod(PERIOD)
   const stage = new BangStage(FIXED_ROLL, new SpeedControl(1))
   const nothing = (): undefined => undefined
+  const pace = { rate: 1 }
   const deps = {
     camera,
     cam: { riding: false, touch: nothing, rideMarker: nothing },
@@ -34,7 +35,7 @@ function composing(view: object = { count: 0, x: [], y: [] }, firstLight: object
     milestones: { has: () => false, notify: nothing },
     flags: { darkMatter: false },
     closeUp: { beginFrame: nothing, sceneSubject: () => null, worlds: {} },
-    pace: { rate: 1 },
+    pace,
     input: { pointer: null },
     civs: { scene: () => null, seen: false },
     civPage: { view: false },
@@ -47,7 +48,7 @@ function composing(view: object = { count: 0, x: [], y: [] }, firstLight: object
     phase.compose(c)
     return c
   }
-  return { stage, tick }
+  return { stage, pace, tick }
 }
 
 describe('the Big Bang in the page', () => {
@@ -65,6 +66,14 @@ describe('the Big Bang in the page', () => {
     const light = tick(1, simmed).sceneState.firstLight
     expect(light?.x).toBeCloseTo(view.x[0], 6)
     expect(light?.y).toBeCloseTo(view.y[0], 6)
+  })
+
+  test('the picture is told of the pause by the commanded rate, however slow the clock', () => {
+    const { pace, tick } = composing()
+    pace.rate = 1e-7
+    expect([tick(1), tick(9)].map((c) => c.sceneState.paused)).toEqual([false, false])
+    pace.rate = 0
+    expect(tick(10).sceneState.paused).toBe(true)
   })
 
   test('the hold joins the one clock after the hold for a civilisation is on it', () => {

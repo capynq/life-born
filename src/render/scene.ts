@@ -192,7 +192,7 @@ export class SceneRenderer {
     }
     const civ = state.civ
     this.civMs = 0
-    this.effects.update(state.realTime, state.simTime)
+    this.effects.update(state.realTime, state.simTime, state.paused)
     const nebulae = (): void => this.effects.drawUnder(fb, camera, state.realTime, { clouds, view, galaxies: state.galaxies ?? [], anchorOf: this.anchorOf, stars: starAlpha, linger: LINGER_AT[this.cloudLevel] })
     if (civ === undefined) {
       nebulae()

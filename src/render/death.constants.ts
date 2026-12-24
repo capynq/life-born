@@ -37,6 +37,9 @@ export const FULL_SHELL_PX = 3
 
 export const FLASH_S = 1.35
 export const FLASH_RISE_S = 0.2
+/* A fire that will fill much of the view (its grown cloud's radius as a share of the view's half diagonal, from hardly to all) rises this much slower, or the whole view would flash. */
+export const FLASH_WIDE: readonly [number, number] = [0.2, 0.7]
+export const FLASH_WIDE_RISE_S = 0.9
 export const FLASH_HOLD_S = 0.3
 export const FLASH_SHRINK_FROM_S = 0.9
 export const RAYS_S = 0.55

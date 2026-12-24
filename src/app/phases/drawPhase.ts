@@ -135,6 +135,7 @@ export class DrawPhase {
       showDarkMatter,
       halos: haloRows.length > 0 ? frame?.halos : undefined,
       simTime: frame?.time,
+      paused: this.d.pace.rate === 0,
       systemTime,
       labelStarId,
       focusStarId: selection.id ?? undefined,

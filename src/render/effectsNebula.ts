@@ -1,9 +1,11 @@
 import { hash32 } from '../sim/rng'
+import { smoothstep } from './bangFx'
 import { bayer, rampIndex } from './dither'
 import type { Camera } from './camera'
 import { CLOUD_FACTOR, CLOUD_SHIFT, type CloudLayer } from './cloudLayer'
 import type { Framebuffer } from './framebuffer'
 import { PALETTE_RGB, RAMP } from './palette'
+import { NEBULA_NEAR, NEBULA_NEAR_RISE_S } from './effects.constants'
 import type { Effect } from './effectsSpawn'
 
 const NURSERY_PX = 14
@@ -149,7 +151,8 @@ export function drawNebula(
     return
   }
   const thin = Math.min(keep, nebulaHazeKeep(radius, fb.width, fb.height))
-  const fade = (1 - p) * (1 - p)
+  const near = smoothstep(NEBULA_NEAR[0], NEBULA_NEAR[1], (2 * radius) / Math.hypot(fb.width, fb.height))
+  const fade = (1 - p) * (1 - p) * (1 - near * (1 - smoothstep(0, NEBULA_NEAR_RISE_S, p * e.duration)))
   const ramp = RAMP[e.ramp]
   const reach = Math.ceil(radius)
   const x0 = Math.max(0, sx - reach)

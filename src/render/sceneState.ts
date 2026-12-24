@@ -29,6 +29,8 @@ export interface SceneState {
   realTime: number
   showDarkMatter: boolean
   simTime?: number
+  /* The player holds the sim. Its time alone does not tell: at slow clocks it stands between steps. */
+  paused?: boolean
   halos?: ArrayLike<number>
   systemTime?: number
   labelStarId?: number

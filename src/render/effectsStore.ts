@@ -65,7 +65,7 @@ export class Effects {
     }
   }
 
-  update(time: number, sim?: number): void {
+  update(time: number, sim?: number, paused = false): void {
     this.advanceFrozen(time, sim)
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i]
@@ -80,7 +80,7 @@ export class Effects {
         this.memories.splice(i, 1)
       }
     }
-    this.deaths.update(time, (e) => this.ageOf(e, time), sim)
+    this.deaths.update(time, (e) => this.ageOf(e, time), sim, paused)
   }
 
   /* What the dead left, under every body: the star in the middle and the neighbours stand in front of it. */

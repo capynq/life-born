@@ -46,6 +46,9 @@ export function homeOf(galaxies: readonly Galaxy[], ride: Pick<Ride, 'x' | 'y' |
 
 /* Moves the rides that have a body to it, with one pass over the bodies at most; a body that is gone leaves its ride to the galaxy. */
 export function follow(rides: readonly Ride[], view: BodyView | null, camera: Camera, anchorOf: AnchorOf): void {
+  if (rides.length === 0) {
+    return
+  }
   const ids = view?.id
   if (view !== null && ids !== undefined && view.count > 0) {
     const lost = new Set<number>()

@@ -2,7 +2,8 @@ import { wrapDelta } from '../sim/period'
 import { IdIndex } from './idIndex'
 
 export const MAX_ALPHA = 2
-export const KEY_COUNT = 7
+/* Enough steps behind the newest for the playhead to stay among them while the smoothed speed climbs after a pause. */
+export const KEY_COUNT = 12
 export const FRAME_MS = 16
 export const LAG_FRAMES = 5
 export const CORRECT_PER_S = 8
@@ -10,6 +11,10 @@ export const STALL_RESET_MS = 250
 const MAX_STEP_S = 0.1
 const GROSS_RESET_FRAMES = 60
 export const SPARSE_WALL_S = 2
+/* Below this rate a sim step lasts several draws. */
+export const GLIDE_BELOW_RATE = 1.5
+/* A burst of steps after a gap is not the spacing of steps. */
+export const GLIDE_SPAN_MAX = 0.1
 
 export interface FrameSource {
   time: number
@@ -17,6 +22,8 @@ export interface FrameSource {
   effectiveSpeed: number
   /* The pace scale below the cosmic rung; absent or 1 means the cosmic rung, where the clock never takes the sparse path. */
   paceScale?: number
+  /* The speed set, 0 while paused; the effective speed only fades there. */
+  speed?: number
   count: number
   id: Uint32Array
   x: Float64Array
@@ -66,6 +73,7 @@ export class FrameClock {
   private readonly keys: Keyframe[] = []
   private rate = 0
   private slow = false
+  private held = false
   private stepSpan = 0
   private arrivals = 0
   private seenArrivals = 0
@@ -77,17 +85,33 @@ export class FrameClock {
   private outY = new Float64Array(0)
 
   push(frame: FrameSource): void {
-    this.rate = Math.max(0, frame.effectiveSpeed)
+    /* The effective speed is smoothed and stays high for seconds after a slow-down; while running the sim cannot pass the pace set. */
+    const set = (frame.speed ?? 0) * (frame.paceScale ?? 1)
+    this.rate = Math.min(Math.max(0, frame.effectiveSpeed), set || Number.POSITIVE_INFINITY)
     this.slow = (frame.paceScale ?? 1) < 1
+    this.held = frame.speed === 0
     const newest = this.keys[this.keys.length - 1]
-    if (this.slow && newest !== undefined && frame.time === newest.time && frame.count === newest.count) {
-      newest.epochTime = frame.epochTime
-      return
+    if (newest !== undefined && frame.time === newest.time) {
+      /* Frames come faster than sim steps: repeats of one step must not push the older steps out of the ring. A pause does fill it, so the view ends on the newest step. */
+      if (this.slow && frame.count === newest.count) {
+        newest.epochTime = frame.epochTime
+        return
+      }
+      if (!this.slow && !this.held) {
+        this.fill(newest, frame)
+        return
+      }
     }
-    if (this.slow && newest !== undefined && frame.time > newest.time) {
+    if (newest !== undefined && frame.time > newest.time) {
       this.stepSpan = frame.time - newest.time
     }
     const key = (this.keys.length >= KEY_COUNT ? this.keys.shift() : undefined) ?? emptyKey()
+    this.fill(key, frame)
+    this.keys.push(key)
+    this.arrivals++
+  }
+
+  private fill(key: Keyframe, frame: FrameSource): void {
     key.time = frame.time
     key.epochTime = frame.epochTime
     key.count = frame.count
@@ -105,8 +129,6 @@ export class FrameClock {
       key.stage.set(frame.pairStage.subarray(0, frame.count))
     }
     key.index.forget()
-    this.keys.push(key)
-    this.arrivals++
   }
 
   sample(now: number): ClockSample | null {
@@ -122,19 +144,30 @@ export class FrameClock {
       this.arrivedAt = now
     }
     const sparse = this.sparse()
+    const gliding = !this.slow && !this.held && this.rate > 0 && this.rate < GLIDE_BELOW_RATE
     const into = sparse ? this.stepSpan * Math.min(1, Math.max(0, now - this.arrivedAt) / this.stepWallMs) : 0
-    const target = newest - (sparse ? Math.max(LAG_FRAMES * frameSpan, this.stepSpan - into) : LAG_FRAMES * frameSpan)
+    let target = newest - (sparse ? Math.max(LAG_FRAMES * frameSpan, this.stepSpan - into) : LAG_FRAMES * frameSpan)
+    const span = Math.min(this.stepSpan, GLIDE_SPAN_MAX)
+    if (gliding) {
+      /* A target that moved only with the steps would shake the playback speed: it runs on between them, one step at most. With no step for long it ends on the newest. */
+      const waited = now - this.arrivedAt
+      const since = Math.min(span, (this.rate * waited) / 1000)
+      target = waited > SPARSE_WALL_S * 1000 ? newest : newest + since - Math.max(LAG_FRAMES * frameSpan + span / 2, span)
+    }
     const stalled = Number.isNaN(this.lastNow) || now - this.lastNow > STALL_RESET_MS || Number.isNaN(this.playhead)
     if (stalled) {
       this.playhead = target
     } else {
       const dt = Math.min(MAX_STEP_S, Math.max(0, now - this.lastNow) / 1000)
       const err = target - this.playhead
-      if (Math.abs(err) > GROSS_RESET_FRAMES * frameSpan + (sparse ? 2 * this.stepSpan : 0) + Number.EPSILON) {
+      if (Math.abs(err) > GROSS_RESET_FRAMES * frameSpan + (sparse ? 2 * this.stepSpan : gliding ? 2 * span : 0) + Number.EPSILON) {
         this.playhead = target
       } else {
         this.playhead += Math.max(0, (sparse ? 0 : this.rate * dt) + err * Math.min(1, dt * CORRECT_PER_S))
       }
+    }
+    if (!this.slow) {
+      this.playhead = Math.min(this.playhead, newest)
     }
     this.lastNow = now
     return this.bracket(this.playhead, n)

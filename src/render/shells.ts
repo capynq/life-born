@@ -37,6 +37,8 @@ const FILAMENT_WISP_CYCLES = 14
 const FILAMENT_STRIDE = 4
 const FILAMENT_GAIN = 0.7
 const DOT_FADE_START_PX = 0.5
+/* Past this square of its half widths a line's light is nothing, and its noise need not be read. */
+const UNSEEN = 20
 
 export interface ShellStyle {
   rim: readonly number[]
@@ -146,9 +148,7 @@ function shadeAt(dx: number, dy: number, g: Geometry, core: boolean): Shade {
   const wobble = 1 + WOBBLE_DEPTH * (2 * clumpNoise(theta, g.seed ^ WOBBLE_SALT, WOBBLE_CYCLES) - 1)
   const reff = g.rPx * wobble
   const rq = (d - reff) / g.halfWidth
-  const arc = clumpNoise(theta, g.seed ^ ARC_SALT, ARC_CYCLES)
-  const bright = ARC_FLOOR + (1 - ARC_FLOOR) * smoothstep(0.4, 0.7, arc)
-  scratch.rim = Math.exp(-rq * rq) * bright
+  scratch.rim = rq * rq > UNSEEN ? 0 : Math.exp(-rq * rq) * (ARC_FLOOR + (1 - ARC_FLOOR) * smoothstep(0.4, 0.7, clumpNoise(theta, g.seed ^ ARC_SALT, ARC_CYCLES)))
   scratch.core = core && d < reff ? INTERIOR_GAIN * Math.pow(d / reff, INTERIOR_LIMB) : 0
   let fil = 0
   const arcs = g.arcs
@@ -160,6 +160,9 @@ function shadeAt(dx: number, dy: number, g: Geometry, core: boolean): Shade {
       continue
     }
     const q = (d - g.rPx * arcs[i + 2]) / FILAMENT_WIDTH_PX
+    if (q * q > UNSEEN) {
+      continue
+    }
     const wisp = smoothstep(0.12, 0.45, clumpNoise(theta, arcs[i + 3], FILAMENT_WISP_CYCLES))
     fil += (1 - t * t) * Math.exp(-q * q) * wisp
   }
