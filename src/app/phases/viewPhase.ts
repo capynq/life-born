@@ -56,6 +56,7 @@ export class ViewPhase {
   build(c: TickContext): void {
     const { intake, camera, cam, closeUp, selection, galaxyWatch, flags } = this.d
     const { at, frame } = c
+    c.view = EMPTY_VIEW
     this.d.room.step(at)
     let view: BodyView = EMPTY_VIEW
     let systemTime = 0
@@ -74,6 +75,9 @@ export class ViewPhase {
       systemTime = this.visual.step(frame, rendered.epochTime, at, reducedMotion())
       renderAlpha = rendered.alpha
       c.worldYears = this.visual.years
+      c.view = view
+      c.systemTime = systemTime
+      c.renderAlpha = renderAlpha
       const chosen = selection.id ?? -1
       intake.pairs.step(rendered.view, camera, { seed: this.d.params.seed, t: systemTime, wall: c.elapsedMs / 1000, still: reducedMotion(), chosen })
       intake.noteDrawn(view, frame, at, systemTime, flags.selectGas)
@@ -88,7 +92,7 @@ export class ViewPhase {
   }
 
   settle(c: TickContext): void {
-    const { camera, scene, cam, closeUp, selection, galaxies, galaxyWatch, galaxyLabels } = this.d
+    const { camera, scene, galaxies, galaxyWatch, galaxyLabels } = this.d
     const { at, frame, view } = c
     if (frame) {
       this.rare ??= new RareReader({ seed: this.d.params.seed, flung: (id) => this.d.naming.flung(id), galaxies: () => galaxies.list })
@@ -106,8 +110,13 @@ export class ViewPhase {
       }
       scene.borders.update(view, galaxiesImaged, galaxies.linkWorld, at, galaxyWatch.sel?.uid ?? galaxyLabels.hovered, frame ? frame.period : 0)
     }
+    c.galaxiesImaged = galaxiesImaged
+  }
+
+  /* A step of its own: whatever else fails, a camera zoomed away from what it follows lets go. */
+  release(): void {
+    const { cam, selection, galaxyWatch, closeUp } = this.d
     const galaxyFollowing = galaxyWatch.sel !== null && galaxyWatch.sel.following
     cam.releaseFollow(selection.following, galaxyFollowing, closeUp.glide.active)
-    c.galaxiesImaged = galaxiesImaged
   }
 }

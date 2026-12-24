@@ -22,6 +22,7 @@
     "verify": "bun scripts/verify.ts",
     "land": "bun scripts/land.ts",
     "guide-shots": "bun scripts/guideShots.ts",
+    "alloc-probe": "bun scripts/alloc/probe.ts",
     "find": "bun scripts/find.ts"
   },
   "devDependencies": {

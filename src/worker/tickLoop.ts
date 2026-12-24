@@ -1,7 +1,7 @@
 import { packSave } from '../save/packed'
 import type { WorkerSave } from './protocol'
 import type { FaultInfo } from './fault'
-import { describeFault } from './fault'
+import { attempt, describeFault } from './fault'
 import type { SimHost, TickResult } from './simHost'
 
 const FRAME_HZ = 60
@@ -41,12 +41,17 @@ export function startTickLoop(host: SimHost, emit: (result: TickResult) => void,
     const backlog = host.advance(realMs, SLICE_MS)
     const postedAt = performance.now()
     const saving = emitSave !== undefined && host.wantsSave(postedAt)
+    /* Inside `attempt` the universe is only read: whatever changes it runs outside, and a throw there stops the sim as a step's does. */
     if (saving || now >= nextFrameAt) {
-      emit(host.snapshot(postedAt))
+      const news = host.drainNews()
+      attempt('frame', () => emit(host.snapshot(postedAt, news)), fault)
       nextFrameAt = Math.max(nextFrameAt + frameIntervalMs(host.speed * host.paceScaleNow), now)
     }
     if (saving) {
-      emitSave(packSave(host.takeSave(postedAt)))
+      const taken = host.takeSave(postedAt)
+      if (!attempt('save', () => emitSave(packSave(taken)), fault)) {
+        host.saveFailed(postedAt)
+      }
     }
     if (backlog) {
       yieldNow()
@@ -65,7 +70,7 @@ export function startTickLoop(host: SimHost, emit: (result: TickResult) => void,
       runSlice()
     } catch (error) {
       stopped = true
-      fault?.(describeFault(error))
+      fault?.(describeFault(error, 'step'))
     }
   }
 

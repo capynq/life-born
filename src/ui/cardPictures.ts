@@ -89,6 +89,7 @@ function bandAt(x: number, y: number, f: BandFacts): number {
 }
 
 export function drawBand(canvas: HTMLCanvasElement, f: BandFacts): void {
+  canvas.oncontextrestored = () => drawBand(canvas, f)
   const pen = penOf(canvas, BAND_W, BAND_H)
   if (pen === null) {
     return
@@ -146,6 +147,7 @@ function warmthBar(pen: Pen, spotOf: (x: number) => number, lit: (x: number) => 
 }
 
 export function drawTemp(canvas: HTMLCanvasElement, f: TempFacts): void {
+  canvas.oncontextrestored = () => drawTemp(canvas, f)
   const pen = penOf(canvas, TEMP_W, TEMP_H)
   if (pen === null) {
     return
@@ -165,6 +167,7 @@ export function drawTemp(canvas: HTMLCanvasElement, f: TempFacts): void {
 
 /* The warmth bar zoomed on one climate step, with where it is now (dim) and where the nudge takes it (bright): one step is less than a pixel of the card's bar, so the shift spans a third of this one. */
 export function drawTempShift(canvas: HTMLCanvasElement, from: number, to: number): void {
+  canvas.oncontextrestored = () => drawTempShift(canvas, from, to)
   const pen = penOf(canvas, SHIFT_W, TEMP_H)
   if (pen === null) {
     return
@@ -186,6 +189,7 @@ export function drawTempShift(canvas: HTMLCanvasElement, from: number, to: numbe
 
 /* A world's small disc in its class colours, lit from the left with a dithered terminator: the hand preview's before and after. A world that is gone is an empty dashed ring. */
 export function drawGlobe(canvas: HTMLCanvasElement, cls: PlanetClass | null): void {
+  canvas.oncontextrestored = () => drawGlobe(canvas, cls)
   const pen = penOf(canvas, GLOBE_W, GLOBE_W)
   if (pen === null) {
     return

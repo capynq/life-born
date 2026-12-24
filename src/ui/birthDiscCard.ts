@@ -75,6 +75,7 @@ function canvasOf(fb: Framebuffer): HTMLCanvasElement {
       out[at] = PALETTE_ABGR[ink]
     })
     ctx.putImageData(image, 0, 0)
+    canvas.addEventListener('contextrestored', () => ctx.putImageData(image, 0, 0))
   }
   return canvas
 }

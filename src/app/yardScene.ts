@@ -22,8 +22,14 @@ export interface Flying {
 interface Held {
   sys: number
   site: YardSite
+  /* The read that last wanted it. */
+  read: number
 }
 
+const KEY_CIV = 65536
+const KEY_SLOT = 64
+/* One yard of one system; slot -1 is the builders' own world. */
+const yardId = (sys: number, slot: number, civ: number): number => (sys * KEY_CIV + civ) * KEY_SLOT + slot + 1
 const FOREVER: Stay = { came: -Infinity, left: Infinity }
 
 /* The last colony ship to leave each system. */
@@ -67,8 +73,9 @@ function worldOf(book: Book, civ: number, sys: number): number {
 
 export class YardScene {
   readonly sites = new Map<number, YardSite[]>()
-  private readonly held = new Map<string, Held>()
+  private readonly held = new Map<number, Held>()
   private key = ''
+  private reads = 0
   private primed = false
   private leaving = false
 
@@ -79,23 +86,40 @@ export class YardScene {
       return
     }
     this.key = key
+    this.reads++
     const now = this.primed && !still ? clock : -Infinity
     const launches = launchesOf(book, hues)
-    const craftOf = new Map([...flying.craft.values()].map((c) => [c.sysId, c]))
-    const want = new Map<string, { sys: number; plan: ReturnType<typeof yardsOf>[number] }>()
-    for (const sys of new Set([...craftOf.keys(), ...launches.keys()])) {
-      for (const plan of yardsOf(craftOf.get(sys), launches.get(sys), book.worldYear)) {
-        want.set(`${sys}:${plan.slot}:${plan.civ}`, { sys, plan })
-      }
+    const craftOf = new Map<number, SystemCraft>()
+    for (const c of flying.craft.values()) {
+      craftOf.set(c.sysId, c)
     }
     this.leaving = false
-    for (const [id, { sys, plan }] of want) {
-      const was = this.held.get(id)?.site
-      this.held.set(id, { sys, site: { slot: plan.slot, civ: plan.civ, hue: plan.hue, swarm: this.stay(was?.swarm ?? null, plan.swarm, clock, now), big: this.stay(was?.big ?? null, plan.big, clock, now, LAUNCH_IN_S) } })
+    for (const [sys, craft] of craftOf) {
+      this.want(sys, yardsOf(craft, launches.get(sys), book.worldYear), clock, now)
     }
+    for (const [sys, launch] of launches) {
+      if (!craftOf.has(sys)) {
+        this.want(sys, yardsOf(undefined, launch, book.worldYear), clock, now)
+      }
+    }
+    this.settle(clock, now)
+    this.primed = true
+  }
+
+  /* A new site each read: the stand keeps the one of a yard that gave way, which must not fade with this one. */
+  private want(sys: number, plans: ReturnType<typeof yardsOf>, clock: number, now: number): void {
+    for (const plan of plans) {
+      const id = yardId(sys, plan.slot, plan.civ)
+      const was = this.held.get(id)?.site
+      this.held.set(id, { sys, read: this.reads, site: { slot: plan.slot, civ: plan.civ, hue: plan.hue, swarm: this.stay(was?.swarm ?? null, plan.swarm, clock, now), big: this.stay(was?.big ?? null, plan.big, clock, now, LAUNCH_IN_S) } })
+    }
+  }
+
+  /* What no read wants any more fades out, and what is left is listed by system. */
+  private settle(clock: number, now: number): void {
     this.sites.clear()
     for (const [id, h] of this.held) {
-      if (!want.has(id)) {
+      if (h.read !== this.reads) {
         h.site.swarm = this.stay(h.site.swarm, false, clock, now)
         h.site.big = this.stay(h.site.big, false, clock, now)
       }
@@ -103,9 +127,13 @@ export class YardScene {
         this.held.delete(id)
         continue
       }
-      this.sites.set(h.sys, [...(this.sites.get(h.sys) ?? []), h.site])
+      const of = this.sites.get(h.sys)
+      if (of === undefined) {
+        this.sites.set(h.sys, [h.site])
+      } else {
+        of.push(h.site)
+      }
     }
-    this.primed = true
   }
 
   /* A part that should be there now or not: it comes in `over` seconds, else in EASE_S as it goes, and turns round where it is. */

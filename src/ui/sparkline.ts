@@ -13,6 +13,7 @@ export function flatLine(values: readonly number[], peak: number, h: number): bo
 
 /* A tiny growth line of a civ's star count: a line in its hue over a dotted fill, the latest point in white. */
 export function drawSparkline(canvas: HTMLCanvasElement, values: readonly number[], hue: string, peak: number): void {
+  canvas.oncontextrestored = () => drawSparkline(canvas, values, hue, peak)
   const ctx = canvas.getContext('2d')
   if (ctx === null) {
     return

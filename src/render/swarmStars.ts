@@ -40,6 +40,10 @@ export function plateLookOf(civ: Pick<CivScene, 'swarmHue' | 'swarmSpin'>, starI
   return { swarm: swarm.swarm, hue: swarm.civ < 0 ? -1 : (civ.swarmHue.get(swarm.civ) ?? 0), seed: starId, spin: civ.swarmSpin, tone }
 }
 
+function offScreen(fb: Framebuffer, sx: number, sy: number, r: number): boolean {
+  return sx + r < 0 || sy + r < 0 || sx - r > fb.width || sy - r > fb.height
+}
+
 /* The plates' radius round a drawn system's star: what the shell, the close-up and the craft that fly to it share. */
 export function shellRadiusPx(sys: Pick<ActiveSystem, 'radius' | 'base' | 'full' | 'pair'>, zoom: number): number {
   return swarmRadiusPx({ radius: sys.radius, base: sys.base, spec: sys.full, pair: sys.pair }, zoom, systemViewAlpha(zoom * ART_SCALE))
@@ -133,9 +137,14 @@ export class SwarmStars {
     const pair = pairAt(this.worldSeed, view, i, starId)
     const life = view.life?.[i] ?? 1
     const base = swarmBasePx(view.kind[i], view.flags?.[i] ?? 0, pair, life)
+    const radius = view.radius[i]
+    /* Worlds only narrow the plates, so a star off screen without them is off screen with them: its system is not asked for. More stars than SPECS_KEPT asked for in every draw would empty the cache each time. */
+    if (offScreen(fb, sx, sy, swarmRadiusPx({ radius, base, spec: null, pair }, zoom, alpha))) {
+      return true
+    }
     const spec = sys !== null ? sys.full : alpha > 0 ? this.specOf(view.sysId !== undefined && view.sysId[i] >= 0 ? view.sysId[i] : starId) : null
-    const R = swarmRadiusPx({ radius: view.radius[i], base, spec, pair }, zoom, alpha)
-    if (sx + R < 0 || sy + R < 0 || sx - R > fb.width || sy - R > fb.height) {
+    const R = swarmRadiusPx({ radius, base, spec, pair }, zoom, alpha)
+    if (offScreen(fb, sx, sy, R)) {
       return true
     }
     if (!this.admits(starId)) {
@@ -168,7 +177,8 @@ export class SwarmStars {
     const twin = now !== null && now.pair.regime === 'close' ? { ax: places.ax * zoom, ay: places.ay * zoom, bx: places.bx * zoom, by: places.by * zoom, r: reach.b } : null
     /* The plates stay with the worlds while the star left of a pair is on its way to them. */
     const stray = sys === null ? undefined : strayAt(view, i)
-    const [ox, oy] = [sx + (stray?.dx ?? 0) * zoom, sy + (stray?.dy ?? 0) * zoom]
+    const ox = sx + (stray?.dx ?? 0) * zoom
+    const oy = sy + (stray?.dy ?? 0) * zoom
     this.count++
     this.pixels += drawPlates(fb, sx, sy, R, core * grow, look, dim, () => {
       if (now !== null && discs !== null) {

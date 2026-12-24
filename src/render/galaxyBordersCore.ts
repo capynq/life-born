@@ -3,6 +3,7 @@ import { ART_SCALE } from '../config'
 import { MIN_MEMBERS } from '../galaxies/cluster'
 import { GalaxyFrame, type Anchor, type FrameBodies, type GalaxyTrack } from '../galaxies/membership'
 import type { Galaxy } from '../galaxies/tracker'
+import { fartherThan } from './period'
 import { OUTLINE_BINS, TAU, binAngle, outlineVisibility, tidalRadius, profileOf, reachProfileOf } from './galaxyOutlineProfile'
 import type { Outline } from './galaxyOutlineProfile'
 
@@ -44,6 +45,20 @@ export interface BorderStat {
   minYPx: number
   maxXPx: number
   maxYPx: number
+}
+
+/* How many of the points lie past the outline in their direction. */
+function outsideOf(outline: Outline, xs: ArrayLike<number>, ys: ArrayLike<number>, n: number): number {
+  let outside = 0
+  for (let k = 0; k < n; k++) {
+    const dx = xs[k] - outline.cx
+    const dy = ys[k] - outline.cy
+    const b = Math.min(OUTLINE_BINS - 1, Math.floor(((Math.atan2(dy, dx) + Math.PI) / TAU) * OUTLINE_BINS))
+    if (fartherThan(dx, dy, outline.shape[b])) {
+      outside++
+    }
+  }
+  return outside
 }
 
 /* The unseen outline of each galaxy (LB-140: none is drawn): what the pointer finds a galaxy by, how far each is lit by being pointed at or chosen, and the reach that shapes the light round its body. */
@@ -207,24 +222,7 @@ export class GalaxyBorders {
   }
 
   private countOuter(track: GalaxyTrack, outline: Outline): void {
-    const cx = outline.cx
-    const cy = outline.cy
-    let outside = 0
-    const countOne = (x: number, y: number): void => {
-      const dx = x - cx
-      const dy = y - cy
-      const b = Math.min(OUTLINE_BINS - 1, Math.floor(((Math.atan2(dy, dx) + Math.PI) / TAU) * OUTLINE_BINS))
-      if (Math.hypot(dx, dy) > outline.shape[b]) {
-        outside++
-      }
-    }
-    for (let k = 0; k < track.n; k++) {
-      countOne(track.px[k], track.py[k])
-    }
-    for (let k = 0; k < track.on; k++) {
-      countOne(track.ox[k], track.oy[k])
-    }
-    this.outer.set(track.uid, outside)
+    this.outer.set(track.uid, outsideOf(outline, track.px, track.py, track.n) + outsideOf(outline, track.ox, track.oy, track.on))
   }
 
   private appearOf(outline: Outline): number {

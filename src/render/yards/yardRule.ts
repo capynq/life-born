@@ -37,11 +37,16 @@ export interface Launch {
 
 export const slipStands = (launch: Launch | undefined, year: number): boolean => launch !== undefined && launch.slot >= 0 && launch.year <= year && year - launch.year < SLIP_YEARS
 
+const NO_YARDS: readonly YardPlan[] = []
+
 /* The yards of one system: one where a people both builds a swarm and sent a ship from the same world, and never two over one. */
 export function yardsOf(craft: Pick<SystemCraft, 'builders' | 'builderCiv' | 'builderHue' | 'builderSeat'> | undefined, launch: Launch | undefined, year: number): readonly YardPlan[] {
-  const out: YardPlan[] = []
   const swarm = craft !== undefined && craft.builders > 0
   const big = slipStands(launch, year)
+  if (!swarm && !big) {
+    return NO_YARDS
+  }
+  const out: YardPlan[] = []
   const together = swarm && launch?.slot === craft.builderSeat
   const joined = together && big && launch?.civ === craft.builderCiv
   if (swarm) {

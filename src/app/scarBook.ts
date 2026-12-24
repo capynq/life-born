@@ -57,6 +57,8 @@ export class ScarBook {
   /* The world year of the read before the last: what ended earlier is old news. */
   before = -1
   private holders = new Map<number, number>()
+  /* The settled stars of the last read, a system then its holder. */
+  private readonly rows: number[] = []
   private posts = new Map<string, Post>()
   /* The peoples of the last read, with the stars each had lost by force. */
   private known = new Map<number, number>()
@@ -73,7 +75,7 @@ export class ScarBook {
     this.year = worldYear
     this.noteEnds(book, posts)
     this.noteTaken(book, fresh)
-    this.known = new Map([...book.civs.values()].map((c) => [c.id, c.lostConflict]))
+    this.noteKnown(book)
     for (const [key, s] of this.scars) {
       if (!ruinShown(s.year, worldYear)) {
         this.scars.delete(key)
@@ -111,6 +113,20 @@ export class ScarBook {
     this.year = -1
   }
 
+  private noteKnown(book: ScarSource): void {
+    const { known } = this
+    for (const c of book.civs.values()) {
+      known.set(c.id, c.lostConflict)
+    }
+    if (known.size > book.civs.size) {
+      for (const id of known.keys()) {
+        if (!book.civs.has(id)) {
+          known.delete(id)
+        }
+      }
+    }
+  }
+
   private add(at: Pick<Post, 'sys' | 'slot' | 'civ' | 'side' | 'foe'>, most: number, year: number): void {
     const { sys, slot, civ, side, foe } = at
     this.scars.set(postKey(at), { sys, slot, civ, side, foe, most, year })
@@ -118,6 +134,9 @@ export class ScarBook {
 
   /* A people with no ships out any more had its war end between the two reads; while one goes on, a star the front has left has no wrecks of it. One that joined another people laid its war down. */
   private noteEnds(book: ScarSource, posts: readonly Post[]): void {
+    if (posts.length === 0 && this.posts.size === 0) {
+      return
+    }
     const now = new Map(posts.map((p) => [postKey(p), p]))
     const fighting = new Set(posts.map((p) => p.civ))
     for (const [key, p] of this.posts) {
@@ -128,8 +147,29 @@ export class ScarBook {
     this.posts = now
   }
 
+  /* Whether the settled stars and their holders are the last read's, row for row: then nothing was taken and `holders` stands as it is, with no map made again. */
+  private unchanged(book: ScarSource): boolean {
+    const { rows } = this
+    let n = 0
+    let same = true
+    for (let r = 0; r < book.count; r++) {
+      if (book.isMark(r)) {
+        continue
+      }
+      same = same && rows[n] === book.sys[r] && rows[n + 1] === book.civ[r]
+      rows[n++] = book.sys[r]
+      rows[n++] = book.civ[r]
+    }
+    same = same && n === rows.length
+    rows.length = n
+    return same && this.holders.size * 2 === n
+  }
+
   /* A settled star that went from one living people to another by force: as many of a people's as the sim counted since the last read, for between two reads one may also be let go and claimed. A people born of the other takes its own stars along without a fight, and so does one whose first star is that of its home: it was born among the other's stars, and its leap hands it over. */
   private noteTaken(book: ScarSource, fresh: boolean): void {
+    if (this.unchanged(book)) {
+      return
+    }
     const next = new Map<number, number>()
     const settled = new Set(this.holders.values())
     const lost = new Map<number, number>()

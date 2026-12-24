@@ -7,6 +7,23 @@ export function nearImage(v: number, centre: number, period: number): number {
   return period > 0 ? centre + wrapDelta(v - centre, period) : v
 }
 
+const NEAR_LIMIT = 1e-9
+
+/* `Math.hypot(dx, dy) > limit`, which makes garbage on every call: the squares settle it, and hypot is asked only within rounding of the limit. */
+export function fartherThan(dx: number, dy: number, limit: number): boolean {
+  if (limit >= 0) {
+    const square = dx * dx + dy * dy
+    const bound = limit * limit
+    if (square > bound * (1 + NEAR_LIMIT)) {
+      return true
+    }
+    if (square < bound * (1 - NEAR_LIMIT)) {
+      return false
+    }
+  }
+  return Math.hypot(dx, dy) > limit
+}
+
 export function wrapCoord(v: number, origin: number, period: number): number {
   return period > 0 ? v - period * Math.floor((v - origin) / period) : v
 }

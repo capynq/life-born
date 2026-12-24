@@ -12,7 +12,8 @@ import { YEARS_PER_GAME_SECOND } from '../systems/star'
 import { CivPacer } from './civPacer'
 import { createGameRegion } from './gameRegion'
 import { toFeedRecords } from './feed'
-import { allocateArrays, allocateFrame, fillFrame, nextPowerOfTwo } from './frameData'
+import { fillFrame } from './frameData'
+import { acquireFrame } from './host/framePool'
 import { ImpactWatch } from './impactWatch'
 import { SysTripsWatch } from './sysTrips'
 import { COMMAND_LOG_KEEP, clampSpeed, PaceEase } from './pace'
@@ -60,6 +61,11 @@ export function openPageHost(options: SimHostOptions): OpenedHost {
     opened.host.holdAutosave(performance.now())
   }
   return opened
+}
+
+export interface News {
+  events: SimEvent[]
+  records: FrameData['events']
 }
 
 export interface TickResult {
@@ -117,6 +123,7 @@ export class SimHost {
   private autosaveFrom = Number.NEGATIVE_INFINITY
   private lastSaveSteps = -1
   private lastSaveYear = Number.NEGATIVE_INFINITY
+  private savedBefore: [number, number] = [-1, Number.NEGATIVE_INFINITY]
 
   constructor(options: SimHostOptions) {
     this.maxStepsPerTick = options.maxStepsPerTick ?? MAX_STEPS_PER_TICK
@@ -170,12 +177,9 @@ export class SimHost {
     if (this.saveRequested) {
       return true
     }
-    return this.autosaveMs > 0 && atMs >= this.autosaveFrom && atMs - this.lastSaveAt >= this.autosaveMs && this.progressed()
-  }
-
-  /* New sim work since the last save: a step, or at slow rungs a civ tick between steps. */
-  private progressed(): boolean {
-    return this.region.steps > this.lastSaveSteps || (this.civPacer.year ?? Number.NEGATIVE_INFINITY) > this.lastSaveYear
+    /* New sim work since the last save: a step, or at slow rungs a civ tick between steps. */
+    const progressed = this.region.steps > this.lastSaveSteps || (this.civPacer.year ?? Number.NEGATIVE_INFINITY) > this.lastSaveYear
+    return this.autosaveMs > 0 && atMs >= this.autosaveFrom && atMs - this.lastSaveAt >= this.autosaveMs && progressed
   }
 
   takeSave(atMs: number = this.clock()): TakenSave {
@@ -185,6 +189,7 @@ export class SimHost {
     delete snapshot.featureState[COLLISIONS_STATE]
     this.saveRequested = false
     this.lastSaveAt = atMs
+    this.savedBefore = [this.lastSaveSteps, this.lastSaveYear]
     this.lastSaveSteps = region.steps
     this.lastSaveYear = this.civPacer.year ?? Number.NEGATIVE_INFINITY
     region.limitLog(COMMAND_LOG_KEEP)
@@ -196,6 +201,13 @@ export class SimHost {
       epochTime: region.epochTime(),
       worldYear: this.civPacer.worldYear(region.epochTime(), bangEpoch(region) === 'singularity'),
     }
+  }
+
+  /* A save that could not be sent: the request is dropped and the next autosave waits its turn. What it would have carried counts as unsaved again, or a paused universe is never saved. */
+  saveFailed(atMs: number): void {
+    this.saveRequested = false
+    this.lastSaveAt = atMs
+    ;[this.lastSaveSteps, this.lastSaveYear] = this.savedBefore
   }
 
   get gravityThreads(): number {
@@ -376,18 +388,24 @@ export class SimHost {
     return Math.max(0, ((this.region.config.dt - this.accumulator) / rate) * 1000)
   }
 
-  snapshot(atMs: number = this.virtualWallMs): TickResult {
-    const { region } = this
-    const drained = region.events.drain()
-    const frame = this.acquireFrame(region.bodies.count)
-    fillFrame(this.region, frame)
-    frame.events = toFeedRecords(drained, this.jetLastAt, this.windLastAt)
-    for (const event of drained) {
+  /* The part of a frame that writes: the events leave their queue, and the jet times a save carries move on. */
+  drainNews(): News {
+    const events = this.region.events.drain()
+    const records = toFeedRecords(events, this.jetLastAt, this.windLastAt)
+    for (const event of events) {
       if (event.type === 'holesMerged') {
         this.jetLastAt.delete(event.lostId)
         this.windLastAt.delete(event.lostId)
       }
     }
+    return { events, records }
+  }
+
+  snapshot(atMs: number = this.virtualWallMs, news: News = this.drainNews()): TickResult {
+    const { region } = this
+    const frame = acquireFrame(this.pool, region.bodies.count)
+    fillFrame(this.region, frame)
+    frame.events = news.records
     frame.time = region.time
     frame.epochTime = region.epochTime()
     frame.steps = region.steps
@@ -416,7 +434,7 @@ export class SimHost {
 
     return {
       frame,
-      events: drained,
+      events: news.events,
       stats: {
         stepMs: this.stepMs,
         stepsThisTick,
@@ -430,16 +448,5 @@ export class SimHost {
     this.advance(realMs)
     this.virtualWallMs += Math.max(0, realMs)
     return this.snapshot(this.virtualWallMs)
-  }
-
-  private acquireFrame(count: number): FrameData {
-    const pooled = this.pool.pop()
-    if (!pooled) {
-      return allocateFrame(nextPowerOfTwo(count))
-    }
-    if (pooled.id.length < count) {
-      Object.assign(pooled, allocateArrays(nextPowerOfTwo(count)))
-    }
-    return pooled
   }
 }

@@ -1,4 +1,5 @@
 import { defaultHelperCount } from '../sim/gravityPool'
+import { attempt, type FaultInfo } from './fault'
 import { frameTransferables, type FromWorker, type ToWorker } from './protocol'
 import { openPageHost, SimHost, startTickLoop } from './simHost'
 
@@ -15,10 +16,21 @@ function post(message: FromWorker): void {
   scope.postMessage(message, transfer)
 }
 
-function reply(message: FromWorker | null): void {
-  if (message !== null) {
-    post(message)
-  }
+function postFault(info: FaultInfo): void {
+  post({ type: 'fault', where: 'sim', ...info })
+}
+
+function carryOut(target: SimHost, message: ToWorker): void {
+  attempt(
+    'command',
+    () => {
+      const answer = target.handle(message)
+      if (answer !== null) {
+        post(answer)
+      }
+    },
+    postFault,
+  )
 }
 
 function start(init: Extract<ToWorker, { type: 'init' }>): void {
@@ -38,7 +50,7 @@ function start(init: Extract<ToWorker, { type: 'init' }>): void {
   const created = opened.host
   host = created
   for (const message of buffered.splice(0)) {
-    reply(created.handle(message))
+    carryOut(created, message)
   }
   post({ type: 'ready', seed: init.seed, resumed: init.resume !== undefined })
   startTickLoop(
@@ -49,9 +61,7 @@ function start(init: Extract<ToWorker, { type: 'init' }>): void {
     (save) => {
       post({ type: 'saved', save })
     },
-    (info) => {
-      post({ type: 'fault', where: 'sim', ...info })
-    },
+    postFault,
   )
 }
 
@@ -64,7 +74,7 @@ scope.onmessage = (event: MessageEvent<ToWorker>): void => {
     return
   }
   if (host) {
-    reply(host.handle(message))
+    carryOut(host, message)
   } else {
     buffered.push(message)
   }

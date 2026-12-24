@@ -34,6 +34,9 @@ export class GalaxyPhase {
     const { at } = c
     const frame = client.latest
     const epoch: SceneState['epoch'] = frame ? frame.epoch : 'singularity'
+    /* Ahead of everything that can throw: the frame of the last tick has given its arrays back to the worker. */
+    c.frame = frame
+    c.epoch = epoch
     if (frame !== null) {
       opening.onFrame(frame, at, c.realTime)
     }
@@ -53,8 +56,6 @@ export class GalaxyPhase {
     }
     const trackedGalaxy = tracking.tracked
     const galaxyNow = galaxyWatch.readout()
-    c.frame = frame
-    c.epoch = epoch
     c.haloRows = haloRows
     c.trackedGalaxy = trackedGalaxy
     c.galaxyNow = galaxyNow

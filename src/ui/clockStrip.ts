@@ -139,6 +139,8 @@ export class ClockStrip {
     artCanvas(this.canvas, STRIP_W, STRIP_H)
     this.track.append(this.canvas)
     this.paint()
+    /* A canvas the browser lost comes back blank, and nothing else would paint a strip that has not changed. */
+    this.canvas.addEventListener('contextrestored', () => this.paint())
     if (typeof ResizeObserver !== 'undefined') {
       const watch = new ResizeObserver(() => this.fit())
       watch.observe(this.track)

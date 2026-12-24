@@ -68,7 +68,7 @@ complexity src/render/sceneBodies.ts drawBodies 64 1qdhac9uawtzd
 complexity src/render/sceneSystems.ts collectSystems 30 1j49hlugb1exw
 complexity src/render/sceneSystems.ts drawSystemFronts 27 1q57xqmsuvdpk
 complexity src/render/sceneTraffic.ts drawSystemTraffic 29 3rr3dui2vwvlj
-complexity src/render/swarmStars.ts SwarmStars.draw 43 b9q09nr8pgj3
+complexity src/render/swarmStars.ts SwarmStars.draw 41 341rpbotqsnq6
 complexity src/render/worldMarks.ts drawWorldMarks 29 yjcm6exzamj6
 complexity src/render/worldPaint.ts paintWorld 51 1xtoq7ds8t1v8
 complexity src/sim/barnesHut.ts BarnesHutGravity.matches 28 2b3hobxglv4pi
@@ -91,8 +91,8 @@ complexity src/ui/planetStrip.ts PlanetStrip.refresh 30 2scidonzpq29i
 complexity src/ui/portrait.ts PlanetPortrait.frame 27 luwi24psnn89
 complexity src/ui/shieldPixels.ts shieldPixels 26 t7l8n1exxzli
 complexity src/worker/feed.ts toFeedRecords 27 2d1c61uey3f1d
-console src/app/clientBoot.ts - 1 2jzyty85q4lru
-console src/app/faults.ts - 1 3ecih068qk1i8
+console src/app/clientBoot.ts - 1 3834w3g7ljhih
+console src/app/faults.ts - 1 35180p3tzbep7
 console src/names/bookRegistry.ts - 1 25fp0vytwjmrg
 double-cast scripts/artProbe.ts - 1 33m1d3scm9kom
 double-cast scripts/artProbeAsk.ts - 2 3hkoyzielu5td
@@ -128,7 +128,7 @@ double-cast src/systems/world/script.ts - 1 2e98hed9rcm23
 double-cast src/systems/world/state.ts - 2 owkqafruxldx
 double-cast src/ui/watchArea.ts - 1 ljx3h4j52o15
 double-cast src/worker/gravityHelper.worker.ts - 1 1810t4bfudt1e
-double-cast src/worker/sim.worker.ts - 1 1i7nuz7ncokze
+double-cast src/worker/sim.worker.ts - 1 zmmbvd12nidw
 empty-catch scripts/guideScenes.ts - 1 1pb5kc559lwwy
 empty-catch scripts/land/freeze.ts - 1 wyzhjpxag8g0
 empty-catch scripts/lib/run.ts - 1 2w55njnck2t6s
@@ -140,7 +140,7 @@ empty-catch src/save/startup.ts - 1 2k6uhs3w49rtx
 file-classes src/app/fateCountdown.ts - 2 1cvd44ahk3q6e
 file-classes src/app/rareReader.ts - 2 283c0hrsdtvav
 file-classes src/galaxies/forecastSwarm.ts - 2 1by8dkb0b7hd9
-file-classes src/galaxies/membership.ts - 2 30y2vhvj8fg29
+file-classes src/galaxies/membership.ts - 2 17shkmqw1yizf
 file-classes src/render/birthDisc/discDraw.ts - 2 1glqqczpnl2vt
 file-classes src/render/camera.ts - 4 2ytn8dwbwlmuy
 file-classes src/render/deathCells.ts - 3 12800hkobswwr
@@ -186,7 +186,7 @@ file-exports src/render/flight.ts - 24 1im2z09a3m4md
 file-exports src/render/planetGeometry.ts - 25 2kirkx18d55pi
 file-exports src/render/planetOverlay.ts - 22 gyaqwdnpkkyv
 file-exports src/render/sceneMath.ts - 21 2vknao4i9856f
-file-exports src/save/persist.ts - 23 dlonij5gvm1z
+file-exports src/save/persist.ts - 23 cwxr08faen19
 file-exports src/surface/index.ts - 59 27k1wwwhf13t
 file-exports src/surface/look.ts - 24 1g4uf0orq3aog
 file-exports src/systems/bombardment.ts - 37 2bwskisoec3kq
@@ -222,13 +222,12 @@ file-functions src/render/closeup.ts - 36 27ibo96cmmdaq
 file-functions src/render/flight.ts - 31 1im2z09a3m4md
 file-functions src/render/galaxyFormDraw.ts - 33 c284l6ysljdy
 file-functions src/render/morphSlot.ts - 29 blzcrfj1el88
-file-functions src/save/persist.ts - 27 dlonij5gvm1z
+file-functions src/save/persist.ts - 27 cwxr08faen19
 file-functions src/systems/life.ts - 26 1av5392tldesp
 file-functions src/systems/moons.ts - 26 2733oqbbrha04
 file-functions src/ui/infoCard.ts - 37 r17kgo8r0jmu
 file-functions src/ui/input.ts - 30 3eta12kynaf8d
 file-functions src/ui/toastPolicy.ts - 27 1obx4lautlwmr
-file-functions src/worker/client.ts - 27 18000ju1x9uzc
 folder-files scripts - 43 -
 folder-files scripts/shots - 13 -
 folder-files src/app - 229 -
@@ -392,12 +391,12 @@ module-let src/sim/spatialHashSweep.ts - 8 ifmkw6wazg44
 module-let src/systems/world/cities.ts - 1 25lopx0cqsiq8
 module-let src/systems/world/snapshot.ts - 4 tkptdrwibvcr
 module-let src/ui/artUnit.ts - 1 3g80y2sn9jxgo
-module-let src/ui/birthDiscCard.ts - 1 1h14rau5eqcxy
+module-let src/ui/birthDiscCard.ts - 1 1202mug30wod3
 module-let src/ui/guideManifest.ts - 1 nrvqu1gtauo8
 module-let src/ui/motion.ts - 3 2e387hnt9ykd4
 module-let src/ui/starFace.ts - 1 c779f4uynres
 module-let src/ui/swarmPortrait.ts - 1 114syrupe8m4n
-module-let src/worker/sim.worker.ts - 1 1i7nuz7ncokze
+module-let src/worker/sim.worker.ts - 1 zmmbvd12nidw
 nesting scripts/artProbe.ts probe 7 2ie90jz8kdneu
 nesting scripts/guideMapScenes.ts landMark 5 2u498nbsmaqna
 nesting scripts/guideMapScenes.ts lightHeads 5 3v65ldwec26j0
@@ -537,7 +536,7 @@ parameters src/render/stations/ferries.ts drawFerry 10 376ixawww6qkd
 parameters src/render/stations/stationPen.ts StationPen.constructor 8 1nb3136p93952
 parameters src/render/surfaceSlot.ts PortraitSurface.select 8 2ucp2hrodqezq
 parameters src/render/surfaceSlot.ts PortraitSurface.selectMoon 8 22xqsvinj3c8
-parameters src/render/swarmStars.ts SwarmStars.draw 12 b9q09nr8pgj3
+parameters src/render/swarmStars.ts SwarmStars.draw 12 341rpbotqsnq6
 parameters src/render/systemBelts.ts drawBelt 8 1zoikcj5yhum5
 parameters src/render/systemBelts.ts putRock 9 3vx8feb4wo48o
 parameters src/render/systemOrbits.ts drawOrbit 9 36iksxa7y72ie

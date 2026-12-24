@@ -6,6 +6,7 @@ import { emptyTally, tallyRecords, type AwayTally } from './away'
 import { commitSave, forgetAll, type KeyValueStorage, type SaveStore } from './db'
 import { RULES_VERSION, SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type PageState, type SaveRecord, type SaveSummary, type StoredRecord, type UniverseOptions } from './format'
 import { openRecord } from './packed'
+import { SAVE_RETELL_MS } from './save.constants'
 
 export const RESUME_FAILED_KEY = 'lifeborn.resumeFailed'
 export const SAVE_INTERVAL_MS = 15000
@@ -231,7 +232,8 @@ export class SavePersistence {
   private lastSeen: PageState['lastSeen']
   private pending: (PageState['view'] & { selectedBody: number }) | null
   private savedAt: number | null = null
-  private failedShown = false
+  /* When the player was last told that saving fails; null while saving works. */
+  private failedToldAt: number | null = null
   private held = false
   private writing: Promise<void> = Promise.resolve()
   private readonly exports: ((record: SaveRecord | null) => void)[] = []
@@ -365,14 +367,15 @@ export class SavePersistence {
     const written = commitSave(store, localIndexStorage(), record).then(
       (result) => {
         this.savedAt = Date.now()
+        this.failedToldAt = null
         this.deps.flashSaved()
         if (result.orphaned > 0) {
           this.deps.notify(ORPHAN_HINT)
         }
       },
       () => {
-        if (!this.failedShown) {
-          this.failedShown = true
+        if (this.failedToldAt === null || Date.now() - this.failedToldAt >= SAVE_RETELL_MS) {
+          this.failedToldAt = Date.now()
           this.deps.notify(SAVE_FAILED_HINT)
         }
       },

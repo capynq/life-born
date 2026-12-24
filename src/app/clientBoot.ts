@@ -2,12 +2,14 @@ import { maxHelperCount } from '../sim/gravityPool'
 import type { BootPlan } from '../save/boot'
 import type { UniverseOptions } from '../save/format'
 import { rememberResumeFailure } from '../save/persist'
-import { reportFault } from './faults'
+import { reportFault, watchCanvasLoss, watchPageFaults } from './faults'
 import { parseThreads } from '../ui/params'
 import { SimClient } from '../worker/client'
 
 /* Starts the simulation worker for this universe, resuming the saved one when the plan says so. After a resume the worker cannot take, the page reloads into a new universe, so nothing is written over the saved one. */
 export function startClient(seed: number, options: UniverseOptions, plan: BootPlan, autosaveMs: number): SimClient {
+  watchPageFaults(window)
+  watchCanvasLoss(document)
   const client = SimClient.create(seed, {
     world: { scale: options.scale, voidContrast: options.voidContrast },
     threads: parseThreads(location.search, maxHelperCount()),

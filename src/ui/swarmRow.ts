@@ -44,6 +44,7 @@ export function swarmPixels(view: SwarmCardView): Uint8ClampedArray<ArrayBuffer>
 }
 
 function drawSwarm(canvas: HTMLCanvasElement, view: SwarmCardView): void {
+  canvas.oncontextrestored = () => drawSwarm(canvas, view)
   canvas.getContext('2d')?.putImageData(new ImageData(swarmPixels(view), SWARM_ART, SWARM_ART), 0, 0)
 }
 

@@ -16,6 +16,7 @@ function fakeHost(advance: () => boolean): SimHost {
     anchor: () => undefined,
     advance: () => advance(),
     wantsSave: () => false,
+    drainNews: () => ({ events: [], records: [] }),
     snapshot: () => ({}),
     msUntilNextStep: () => 1000,
   } as unknown as SimHost
@@ -103,16 +104,20 @@ describe('page frame loop faults', () => {
       expect(frames).toHaveLength(1)
     }
 
+    /* The stub ports break other steps of the tick too; each step fails alone and tells its own. */
+    const thrown = (): Fault[] => shown.filter((fault) => fault.message.endsWith('broke'))
     runFrame()
+    const firstTick = shown.length
     runFrame()
-    expect(shown).toHaveLength(1)
-    expect(shown[0]).toMatchObject({ where: 'page', message: 'phase A broke' })
-    expect(errors.mock.calls).toHaveLength(1)
+    expect(thrown()).toHaveLength(1)
+    expect(thrown()[0]).toMatchObject({ where: 'page', message: 'phase A broke' })
+    expect(shown).toHaveLength(firstTick)
+    expect(errors.mock.calls).toHaveLength(firstTick)
 
     message = 'phase B broke'
     runFrame()
-    expect(shown).toHaveLength(2)
-    expect(shown[1]?.message).toBe('phase B broke')
+    expect(thrown()).toHaveLength(2)
+    expect(thrown()[1]?.message).toBe('phase B broke')
   })
 })
 

@@ -18,11 +18,18 @@ export class TrojanPicture {
   }
 
   show(seed: number): void {
+    if (seed !== this.seed) {
+      this.seed = seed
+      this.canvas.oncontextrestored = () => this.paint(seed)
+      this.paint(seed)
+    }
+  }
+
+  private paint(seed: number): void {
     const g = this.canvas.getContext('2d')
-    if (seed === this.seed || g === null) {
+    if (g === null) {
       return
     }
-    this.seed = seed
     const { art } = this
     const [cx, cy, r] = [art / 2, art * S.sunY, art * S.reach]
     const at = (k: number): number => hash32(seed, k) * UNIT

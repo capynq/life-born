@@ -1,34 +1,52 @@
-import type { Fault } from '../worker/fault'
+import type { Fault, FaultKind } from '../worker/fault'
 import { element } from './dom'
+import { FAULT_DISMISS, FAULT_NOTICES, FAULT_RELOAD } from './faultNotice.constants'
 
-const TITLES = {
-  sim: 'The simulation stopped',
-  page: 'Something went wrong drawing the universe',
-} as const
+const STOPPED_CLASS = 'fault-stopped'
 
-export function showFaultNotice(fault: Fault): void {
-  document.querySelector('.fault-notice')?.remove()
+/* After these no sim runs: the notice has no Dismiss, and a lesser fault does not replace it. */
+const STOPS: ReadonlySet<FaultKind | 'page'> = new Set<FaultKind | 'page'>(['step', 'start'])
+
+export function takeDownFaultNotice(message: string): void {
+  const standing = document.querySelector<HTMLElement>('.fault-notice')
+  if (standing?.dataset.fault === message) {
+    standing.remove()
+  }
+}
+
+export function showFaultNotice(fault: Fault, dismissed: () => void = () => undefined): void {
+  const kind = fault.kind ?? (fault.where === 'page' ? 'page' : 'step')
+  const standing = document.querySelector('.fault-notice')
+  if (standing !== null && standing.classList.contains(STOPPED_CLASS) && !STOPS.has(kind)) {
+    return
+  }
+  standing?.remove()
   const scrim = element('div', 'welcome fault-notice')
+  scrim.dataset.fault = fault.message
   const panel = element('div', 'panel welcome-panel')
   panel.setAttribute('role', 'alertdialog')
   const head = element('div', 'panel-head')
-  head.append(element('div', 'title', TITLES[fault.where]))
+  head.append(element('div', 'title', FAULT_NOTICES[kind].title))
   const actions = element('div', 'welcome-actions')
-  const reload = element('button', 'btn-text', 'Reload')
+  const reload = element('button', 'btn-text', FAULT_RELOAD)
   reload.type = 'button'
   reload.addEventListener('click', () => {
     location.reload()
   })
   actions.append(reload)
-  if (fault.where === 'page') {
-    const dismiss = element('button', 'btn-text', 'Dismiss')
+  if (STOPS.has(kind)) {
+    scrim.classList.add(STOPPED_CLASS)
+  } else {
+    const dismiss = element('button', 'btn-text', FAULT_DISMISS)
     dismiss.type = 'button'
     dismiss.addEventListener('click', () => {
       scrim.remove()
+      dismissed()
     })
     actions.append(dismiss)
   }
-  panel.append(head, element('p', 'welcome-line', fault.message), actions)
+  const { line } = FAULT_NOTICES[kind]
+  panel.append(head, ...(line === '' ? [] : [element('p', 'welcome-line', line)]), element('p', 'welcome-line', fault.message), actions)
   scrim.append(panel)
   const host = document.getElementById('ui') ?? document.body
   host.append(scrim)

@@ -1,5 +1,5 @@
 import { isStellar, massWeight } from './cluster'
-import { nearImage } from '../render/period'
+import { fartherThan, nearImage } from '../render/period'
 import { MERGE_MIN_MEMBERS, type Galaxy } from './tracker'
 
 export const EASE_MS = 1000
@@ -27,6 +27,7 @@ export interface Anchor {
 }
 
 interface Slot {
+  id: number
   weight: number
   live: boolean
   mass: number
@@ -131,8 +132,8 @@ export class GalaxyFrame {
     let weight = 0
     let sx = 0
     let sy = 0
-    for (const [id, slot] of t.slots) {
-      const k = slot.live ? this.lookup.get(id) : undefined
+    for (const slot of t.slots.values()) {
+      const k = slot.live ? this.lookup.get(slot.id) : undefined
       if (k === undefined) {
         continue
       }
@@ -214,7 +215,7 @@ export class GalaxyFrame {
         continue
       }
       const i = this.stellarSrc[k]
-      if (reach < Infinity && Math.hypot(nearImage(view.x[i], refX, period) - refX, nearImage(view.y[i], refY, period) - refY) > reach) {
+      if (reach < Infinity && fartherThan(nearImage(view.x[i], refX, period) - refX, nearImage(view.y[i], refY, period) - refY, reach)) {
         if (!t.slots.has(id)) {
           t.far[far++] = i
         }
@@ -228,7 +229,7 @@ export class GalaxyFrame {
       count++
       let slot = t.slots.get(id)
       if (slot === undefined) {
-        slot = { weight: 0, live: false, mass: w }
+        slot = { id, weight: 0, live: false, mass: w }
         t.slots.set(id, slot)
       }
       slot.live = true
@@ -248,7 +249,7 @@ export class GalaxyFrame {
     const step = dtMs / EASE_MS
     let presence = 0
     let live = 0
-    for (const [id, slot] of t.slots) {
+    for (const slot of t.slots.values()) {
       const target = t.active && slot.live ? 1 : 0
       if (slot.weight < target) {
         slot.weight = Math.min(target, slot.weight + step)
@@ -256,7 +257,7 @@ export class GalaxyFrame {
         slot.weight = Math.max(target, slot.weight - step)
       }
       if (target === 0 && slot.weight <= 0) {
-        t.slots.delete(id)
+        t.slots.delete(slot.id)
         continue
       }
       if (target === 1) {
@@ -272,11 +273,11 @@ export class GalaxyFrame {
     t.py = grow(t.py, t.slots.size)
     t.pw = grow(t.pw, t.slots.size)
     let n = 0
-    for (const [id, slot] of t.slots) {
+    for (const slot of t.slots.values()) {
       if (slot.weight < MIN_DRAW_WEIGHT) {
         continue
       }
-      const k = this.lookup.get(id)
+      const k = this.lookup.get(slot.id)
       if (k === undefined) {
         continue
       }
@@ -309,7 +310,7 @@ export class GalaxyFrame {
       const i = t.far[k]
       const x = nearImage(view.x[i], t.cx, period)
       const y = nearImage(view.y[i], t.cy, period)
-      if (Math.hypot(x - t.cx, y - t.cy) > extent) {
+      if (fartherThan(x - t.cx, y - t.cy, extent)) {
         continue
       }
       t.rx[rn] = x

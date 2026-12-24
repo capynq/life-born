@@ -245,6 +245,7 @@ export class StarPortrait {
     }
     this.ctx = ctx
     this.image = ctx.createImageData(this.art, this.art)
+    this.canvas.addEventListener('contextrestored', () => this.ctx.putImageData(this.image, 0, 0))
   }
 
   /* The next show draws, whatever was drawn before. */

@@ -15,6 +15,7 @@ export function paintHistory(dom: Pick<CardDom, 'historyBox' | 'spark' | 'histor
     return
   }
   artCanvas(dom.spark, GALAXY_SPARK_W, GALAXY_SPARK_H)
+  dom.spark.oncontextrestored = () => paintHistory(dom, history)
   const ctx = dom.spark.getContext('2d')
   if (ctx !== null) {
     ctx.clearRect(0, 0, GALAXY_SPARK_W, GALAXY_SPARK_H)

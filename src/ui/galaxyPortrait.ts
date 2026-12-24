@@ -18,6 +18,7 @@ export class GalaxyPortrait {
     this.ctx = this.canvas.getContext('2d')
     this.image = this.ctx?.createImageData(art, art) ?? null
     this.picture = new GalaxyPicture(art)
+    this.canvas.addEventListener('contextrestored', () => this.image !== null && this.ctx?.putImageData(this.image, 0, 0))
   }
 
   show(model: GalaxyModel | null): void {

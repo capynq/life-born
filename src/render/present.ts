@@ -62,6 +62,8 @@ export class Presenter {
   private readonly spotPlane: CloudPlane = makePlane()
   private artImage: ImageData | null = null
   private bloomImage: ImageData | null = null
+  private lastFb: Framebuffer | null = null
+  private lastBloom: Bloom | null = null
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -70,6 +72,8 @@ export class Presenter {
     this.artContext = requireContext(this.artCanvas)
     this.bloomCanvas = document.createElement('canvas')
     this.bloomContext = requireContext(this.bloomCanvas)
+    /* A portrait or a row's globe is presented only when it changes, so a canvas given back is presented again here. */
+    canvas.addEventListener('contextrestored', () => this.lastFb !== null && this.lastBloom !== null && this.present(this.lastFb, this.lastBloom))
   }
 
   resize(cssWidth: number, cssHeight: number): { artW: number; artH: number } {
@@ -85,6 +89,8 @@ export class Presenter {
 
   /* `veil` scales the soft cloud planes (the civilisations view dims the gas). */
   present(fb: Framebuffer, bloom: Bloom, clouds: CloudLayer | null = null, grade: FinaleGrade | null = null, veil = 1): void {
+    this.lastFb = fb
+    this.lastBloom = bloom
     const art = this.artFor(fb.width, fb.height)
     fb.toRGBA(art.data)
     this.artContext.putImageData(art, 0, 0)

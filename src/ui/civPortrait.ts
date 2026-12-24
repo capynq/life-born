@@ -12,6 +12,7 @@ import { reducedMotion } from './motion'
 export type FacePainter = (canvas: HTMLCanvasElement, picture: Uint8Array | null) => void
 
 const paintFace: FacePainter = (canvas, picture) => {
+  canvas.oncontextrestored = () => paintFace(canvas, picture)
   const ctx = canvas.getContext('2d')
   if (ctx === null) {
     return

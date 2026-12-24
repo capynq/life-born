@@ -225,8 +225,8 @@ export class FeedQueue {
     this.items.push(...records)
   }
 
-  take(): FeedRecord[] {
-    return this.items.splice(0)
+  take(limit: number = this.items.length): FeedRecord[] {
+    return this.items.splice(0, limit)
   }
 
   peek(): FeedRecord[] {

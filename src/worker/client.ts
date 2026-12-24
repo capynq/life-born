@@ -3,20 +3,18 @@ import type { Command } from '../engine/commands'
 import type { SimEvent } from '../engine/events'
 import type { Fate } from '../features/fate'
 import type { HandPreview } from '../features/hand/preview'
+import type { Fault } from './fault'
 import { FeedQueue, type FeedRecord } from './feed'
 import { frameTransferables, type FrameData, type FrameStats, type FromWorker, type ResumeState, type ToWorker, type WorkerSave, type WorldParams } from './protocol'
-import { openPageHost, startTickLoop, type TickLoop } from './simHost'
+import { createInlineTransport, createWorkerTransport, type Transport, type TransportFactory } from './link/transport'
 import { SwarmTablesStore } from './swarmTables'
 import { WorldTablesStore } from './worldTables'
 
-interface Transport {
-  send(message: ToWorker, transfer: ArrayBuffer[]): void
-  dispose(): void
-}
-
-type TransportFactory = (onMessage: (message: FromWorker) => void) => Transport
-
 const EMPTY_STATS: FrameStats = { stepMs: 0, stepsThisTick: 0 }
+/* The most one drain hands over: what waited while the tab was hidden goes out over several frames, in order. */
+const DRAIN_LIMIT = 1000
+/* Sim events the page has no reader for. They are most of what a young universe emits, so they are not queued. */
+const UNREAD_EVENTS: ReadonlySet<SimEvent['type']> = new Set<SimEvent['type']>(['planetImpact'])
 
 export interface SimInitOptions {
   world?: WorldParams
@@ -33,69 +31,6 @@ export interface SimCreateOptions extends SimInitOptions {
 
 export function initMessage(seed: number, options: SimCreateOptions): Extract<ToWorker, { type: 'init' }> {
   return { type: 'init', seed, world: options.world ?? { scale: WORLD_SCALE_DEFAULT, voidContrast: VOID_CONTRAST_DEFAULT }, threads: options.threads, spin: options.spin, fate: options.fate, resume: options.resume, autosaveMs: options.autosaveMs }
-}
-
-function createWorkerTransport(init: Extract<ToWorker, { type: 'init' }>): TransportFactory {
-  return (onMessage) => {
-    const worker = new Worker(new URL('./sim.worker.ts', import.meta.url), { type: 'module' })
-    worker.onmessage = (event: MessageEvent<FromWorker>) => {
-      onMessage(event.data)
-    }
-    worker.onerror = (event: ErrorEvent) => {
-      onMessage({ type: 'fault', where: 'sim', message: event.message || 'the simulation worker failed', stack: '' })
-    }
-    worker.onmessageerror = () => {
-      onMessage({ type: 'fault', where: 'sim', message: 'the simulation worker sent a message the page could not read', stack: '' })
-    }
-    worker.postMessage(init, [])
-    return {
-      send(message, transfer) {
-        worker.postMessage(message, transfer)
-      },
-      dispose() {
-        worker.terminate()
-      },
-    }
-  }
-}
-
-function createInlineTransport(init: Extract<ToWorker, { type: 'init' }>): TransportFactory {
-  return (onMessage) => {
-    const opened = openPageHost({ seed: init.seed, world: init.world, fate: init.fate, resume: init.resume, autosaveMs: init.autosaveMs })
-    if (!opened.ok) {
-      const reason = opened.reason
-      queueMicrotask(() => {
-        onMessage({ type: 'resumeFailed', reason })
-      })
-      return { send() {}, dispose() {} }
-    }
-    const { host } = opened
-    const loop: TickLoop = startTickLoop(
-      host,
-      ({ frame, events, stats }) => {
-        onMessage({ type: 'frame', frame, events, stats })
-      },
-      (save) => {
-        onMessage({ type: 'saved', save })
-      },
-      (info) => {
-        onMessage({ type: 'fault', where: 'sim', ...info })
-      },
-    )
-    return {
-      send(message) {
-        const answer = host.handle(message)
-        if (answer !== null) {
-          queueMicrotask(() => {
-            onMessage(answer)
-          })
-        }
-      },
-      dispose() {
-        loop.stop()
-      },
-    }
-  }
 }
 
 export class SimClient {
@@ -121,8 +56,8 @@ export class SimClient {
   onResumeFailed: ((reason: string) => void) | null = null
   /* The worker's answer to handPreview (LB-8): the page's HandControl drops a reply whose seq it no longer waits for. */
   onHandPreview: ((preview: HandPreview) => void) | null = null
-  /* A fault in the simulation: its loop has stopped, and the universe resumes from its last autosave on reload. */
-  onFault: ((fault: { where: 'sim'; message: string; stack: string }) => void) | null = null
+  /* A fault in the simulation. A step fault has stopped its loop, and the universe resumes from its last autosave on reload; after the other kinds it goes on. */
+  onFault: ((fault: Fault) => void) | null = null
   /* The world tables as last sent (LB-124 W3): rows, the watched world's detail and a look-back's snapshots. */
   readonly worlds = new WorldTablesStore()
   /* The swarm table as last sent (W5). */
@@ -177,11 +112,11 @@ export class SimClient {
   }
 
   drainEvents(): SimEvent[] {
-    return this.queuedEvents.splice(0)
+    return this.queuedEvents.splice(0, DRAIN_LIMIT)
   }
 
   drainFeed(): FeedRecord[] {
-    return this.feed.take()
+    return this.feed.take(DRAIN_LIMIT)
   }
 
   peekFeed(): readonly FeedRecord[] {
@@ -221,9 +156,11 @@ export class SimClient {
       case 'handPreview':
         this.onHandPreview?.(message.preview)
         return
-      case 'fault':
-        this.onFault?.({ where: message.where, message: message.message, stack: message.stack })
+      case 'fault': {
+        const { type: _type, ...fault } = message
+        this.onFault?.(fault)
         return
+      }
     }
   }
 
@@ -234,7 +171,11 @@ export class SimClient {
     this.stats = message.stats
     this.worlds.take(message.frame)
     this.swarms.take(message.frame)
-    this.queuedEvents.push(...message.events)
+    for (const event of message.events) {
+      if (!UNREAD_EVENTS.has(event.type)) {
+        this.queuedEvents.push(event)
+      }
+    }
     this.feed.push(message.frame.events)
     if (previous) {
       this.transport.send({ type: 'recycle', frame: previous }, frameTransferables(previous))

@@ -1,12 +1,9 @@
+import { Connection, openDatabase } from './connection'
 import { entryOf as indexEntryOf, isCurrentSave, type SaveIndexEntry, type SaveRecord, type StoredRecord } from './format'
 import { openRecord } from './packed'
 
 export const INDEX_KEY = 'lifeborn.saves'
 export const KEEP_UNIVERSES = 3
-
-const DB_NAME = 'lifeborn'
-const DB_VERSION = 1
-const STORE = 'saves'
 
 export interface KeyValueStorage {
   getItem(key: string): string | null
@@ -34,62 +31,29 @@ async function opened(found: StoredRecord | undefined): Promise<SaveRecord | und
   return found !== undefined && isCurrentSave(found) ? openRecord(found) : (found as SaveRecord | undefined)
 }
 
-function wrapDatabase(db: IDBDatabase): SaveStore {
-  const run = <T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> =>
-    new Promise<T>((resolve, reject) => {
-      const transaction = db.transaction(STORE, mode)
-      const request = action(transaction.objectStore(STORE))
-      transaction.oncomplete = () => {
-        resolve(request.result)
-      }
-      transaction.onerror = () => {
-        reject(transaction.error)
-      }
-      transaction.onabort = () => {
-        reject(transaction.error)
-      }
-    })
+function storeOf(connection: Connection): SaveStore {
   return {
     async put(record) {
-      await run('readwrite', (store) => store.put(record))
+      await connection.run('readwrite', (store) => store.put(record))
     },
     get(key) {
-      return run<StoredRecord | undefined>('readonly', (store) => store.get(key)).then(opened)
+      return connection.run<StoredRecord | undefined>('readonly', (store) => store.get(key)).then(opened)
     },
     async delete(key) {
-      await run('readwrite', (store) => store.delete(key))
+      await connection.run('readwrite', (store) => store.delete(key))
     },
     async clear() {
-      await run('readwrite', (store) => store.clear())
+      await connection.run('readwrite', (store) => store.clear())
     },
   }
 }
 
-export function openSaveStore(factory: IDBFactory | undefined = defaultFactory()): Promise<SaveStore | null> {
+export async function openSaveStore(factory: IDBFactory | undefined = defaultFactory()): Promise<SaveStore | null> {
   if (factory === undefined) {
-    return Promise.resolve(null)
+    return null
   }
-  return new Promise((resolve) => {
-    let request: IDBOpenDBRequest
-    try {
-      request = factory.open(DB_NAME, DB_VERSION)
-    } catch {
-      resolve(null)
-      return
-    }
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore(STORE, { keyPath: 'key' })
-    }
-    request.onsuccess = () => {
-      resolve(wrapDatabase(request.result))
-    }
-    request.onerror = () => {
-      resolve(null)
-    }
-    request.onblocked = () => {
-      resolve(null)
-    }
-  })
+  const db = await openDatabase(factory)
+  return db === null ? null : storeOf(new Connection(factory, db))
 }
 
 export function memorySaveStore(): SaveStore {
