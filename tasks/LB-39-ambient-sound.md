@@ -23,3 +23,4 @@ Sound was in the engagement-audit list after the idle fade, and the first design
 ## Notes
 
 - Sources: memory engage-audit-night ("sound" next) and life-born-project (audiences).
+- 2026-12-24 The owner, asked whether to build it that night (soft music made in the game, quiet event sounds, off by default): "Not now". Ask again only when stage 4 of the milestone comes up.

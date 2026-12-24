@@ -29,7 +29,7 @@ The owner is the only user and plays the working tree live on port 5173. They an
 - **No backwards compatibility before publishing** (2026-11-27). Old saves and old seed results owe nothing. Bump `RULES_VERSION` and move on; do not build migrations, back-fills or empty states for old saves. Goldens stay as development pins and are re-pinned on purpose.
 - **Decorative visuals stay dim; nothing fake.** For comets and built things the owner went further (2026-11-27): draw only what the sim really holds.
 - **Good-enough tuning.** Lock a workable number and move on.
-- **Desktop first.** Phones are deep backlog (LB-43).
+- **Desktop only.** The owner dropped the phone layout on 24 December (LB-43).
 - **Speed matters:** new sim work keeps each time window within about 10% of today's speed, measured with `scripts/speedLock.ts` and a same-tree noise pair.
 
 Ask the owner only for fundamental gameplay, look or mechanics calls. Numbers, rates and design details are yours to settle; a big decision goes to an independent review agent. Record what you picked so they can flip it.
@@ -43,7 +43,7 @@ The owner's global instructions make the main session an **orchestrator**: it re
 1. Orient. For a big decision, get an independent `reviewer` agent's view before you commit to an approach.
 2. Brief one builder with: what to read, the owner's direction, exact deliverables, the checks to run and the report wanted. The standing rules are in the agent files; do not repeat them. A builder edits the repo in place and does not commit (owner, 2026-12-11).
 3. Look at its screenshots yourself. Send it back if the picture is wrong.
-4. Land it with the `land` skill: two isolated reviewers, `bun run check`, then `bun run land`, which runs the full verify in a clean copy (8 to 10 minutes) and commits by explicit paths. For any sim change run the `speed-gate` skill too. The full suite runs before each commit, not otherwise.
+4. Land it with the `land` skill: two isolated reviewers, `bun run check`, then `bun run land -- --quick`, which runs the affected tests in a clean copy and commits by explicit paths; the full run follows in the background (`verify -- --head`). A sim change lands with the full run and the `speed-gate` skill.
 5. In the same commit, add a dated note on the task (what landed, what was measured, what is owed) and run `bun run board`.
 
 **Rules that have cost time when broken**
@@ -136,5 +136,5 @@ Before publishing, a lawyer should look at the sixteen names in `src/ui/nodText.
 
 1. Read this file, `CLAUDE.md`, the last three sections of `docs/decisions.md`, and `tasks/BOARD.md`.
 2. Run `git status` and `git log --oneline -15`. The tree should be clean; if it is not, the owner may be editing: ask before touching those files.
-3. Run `bun run check` to confirm the tree is healthy. The full suite runs only before a commit.
+3. Run `bun run check` to confirm the tree is healthy. The full suite runs in the background after a commit, or before it for a sim change.
 4. Ask the owner what they found while playing. Their findings outrank this file's list.

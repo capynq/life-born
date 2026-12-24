@@ -10,6 +10,7 @@ import type { HelpOverlay } from '../ui/help'
 import { attachInput, ignoresKeyAfterBang, startsUniverse } from '../ui/input'
 import type { Onboarding } from '../ui/onboarding'
 import type { SimClient } from '../worker/client'
+import type { BangStage } from './bangStage'
 import type { CameraControl } from './cameraControl'
 import type { CloseUp } from './closeUp'
 import type { FrameIntake } from './frameIntake'
@@ -17,6 +18,9 @@ import { wheelIntoFlight } from './flightWheel'
 import type { Markers } from './markers'
 import type { Opening } from './opening'
 import { starBody, type SelectionControl } from './selectionControl'
+
+/* The actions that move the view or open a way to: none runs before the click on the Singularity. */
+const VIEW_ACTIONS: ReadonlySet<Action> = new Set<Action>(['zoomIn', 'zoomOut', 'resetView', 'diveIn', 'diveOut', 'nextWorld', 'galaxies'])
 
 function targetOf(frame: PickView, hit: PickHit): Parameters<typeof doubleClickStep>[0] {
   if (hit.kind === 'body') {
@@ -35,8 +39,8 @@ export interface InputDeps {
   selector: SelectionControl
   markers: Pick<Markers, 'pickDrawn'>
   borders: Pick<GalaxyBorders, 'galaxyAt'>
-  opening: Pick<Opening, 'singularityDistance'>
-  bangFx: Pick<BangFx, 'press'>
+  opening: Pick<Opening, 'singularityDistance'> & { stage: Pick<BangStage, 'worldPaused'> }
+  bangFx: Pick<BangFx, 'press' | 'called'>
   onboarding: Pick<Onboarding, 'notify'>
   help: Pick<HelpOverlay, 'isOpen'>
   actions: Record<Action, () => void>
@@ -74,7 +78,7 @@ export class Input {
       onKey: (key) => {
         this.key(key)
       },
-      panBlocked: () => deps.help.isOpen,
+      panBlocked: () => deps.help.isOpen || this.viewLocked,
       turnKey: (key) => {
         if (deps.help.isOpen || !deps.closeUp.turns || (key !== 'ArrowLeft' && key !== 'ArrowRight')) {
           return false
@@ -93,9 +97,18 @@ export class Input {
     this.bangAt = at
   }
 
+  /* Until the Big Bang is really called the view stays where it is: a click on a paused world waits for the clock, so it opens nothing yet. Every way to move the view asks here. */
+  get viewLocked(): boolean {
+    const { bangFx, client, opening } = this.d
+    return (!client.latest || client.latest.epoch === 'singularity') && (!bangFx.called || opening.stage.worldPaused)
+  }
+
   dispatch(action: Action): void {
     const { help, actions } = this.d
     if (help.isOpen && !allowedWhileHelp(action)) {
+      return
+    }
+    if (this.viewLocked && VIEW_ACTIONS.has(action)) {
       return
     }
     actions[action]()
@@ -103,6 +116,9 @@ export class Input {
 
   zoomBy(ax: number, ay: number, factor: number): void {
     const { cam, closeUp, onboarding } = this.d
+    if (this.viewLocked) {
+      return
+    }
     if (!wheelIntoFlight(this.d, factor)) {
       cam.userCancel()
       closeUp.zoomBy(ax, ay, factor, this.bodyAt(ax, ay))
@@ -143,6 +159,9 @@ export class Input {
 
   private pan(dx: number, dy: number): void {
     const { closeUp, cam, camera, selector, onboarding } = this.d
+    if (this.viewLocked) {
+      return
+    }
     if (closeUp.turns) {
       closeUp.turnBy(dx)
       return
@@ -163,6 +182,8 @@ export class Input {
     const frame = client.latest
     if (!frame || frame.epoch === 'singularity') {
       if (opening.singularityDistance(ax, ay) <= SINGULARITY_REACH_ART) {
+        /* A double click on the Singularity is this one click: its second tap must not step the view out. */
+        this.clicked = 'ignore'
         bangFx.press(now())
         return
       }
@@ -200,6 +221,9 @@ export class Input {
   /* The first of the two clicks has selected what was there, which may since have moved toward the centre: the second works on that, not on what is under the pointer now. */
   private doubleClick(): void {
     const { cam, closeUp } = this.d
+    if (this.viewLocked) {
+      return
+    }
     if (this.clicked === 'back') {
       closeUp.backOutStep()
       return

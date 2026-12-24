@@ -1,9 +1,12 @@
 import { existsSync, lstatSync, mkdtempSync, realpathSync, rmSync, symlinkSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
-import { Refusal, type Git } from './git'
+import { isAncestor, Refusal, type Git } from './git'
 
 /* HEAD plus exactly the named files, taken through a temporary index into a clean copy outside the repository. */
+
+/* What a run inside a copy must not inherit from the run that made it. */
+export const COPY_ENV = { GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_INDEX_FILE: undefined, INIT_CWD: undefined, npm_config_local_prefix: undefined }
 
 export interface Frozen {
   head: string
@@ -31,7 +34,7 @@ async function refuseHalfDone(git: Git): Promise<void> {
 
 const listOf = (text: string): string[] => text.split('\0').filter((f) => f !== '')
 
-const changedBetween = async (git: Git, a: string, b: string): Promise<string[]> => listOf(await git.run(['diff-tree', '-r', '--name-only', '--no-renames', '-z', a, b]))
+export const changedBetween = async (git: Git, a: string, b: string): Promise<string[]> => listOf(await git.run(['diff-tree', '-r', '--name-only', '--no-renames', '-z', a, b]))
 
 function present(path: string): boolean {
   try {
@@ -71,12 +74,27 @@ export function makeTemp(root: string): string {
   return temp
 }
 
-export function removeTemp(temp: string): void {
-  const link = join(temp, 'copy', 'node_modules')
+/* The link to node_modules goes first, so that no removal can ever walk through it. */
+function removeCopy(temp: string): void {
   try {
-    unlinkSync(link)
+    unlinkSync(join(temp, 'copy', 'node_modules'))
   } catch {}
+  rmSync(join(temp, 'copy'), { recursive: true, force: true })
+}
+
+export function removeTemp(temp: string): void {
+  removeCopy(temp)
   rmSync(temp, { recursive: true, force: true })
+}
+
+/* The files of an index as a clean copy in `temp`, in place of any copy already there. */
+export async function copyOut(git: Git, index: string, temp: string): Promise<string> {
+  const copy = join(temp, 'copy')
+  removeCopy(temp)
+  await git.run(['checkout-index', '-a', `--prefix=${copy}${sep}`], { index })
+  const modules = join(git.root, 'node_modules')
+  if (existsSync(modules)) symlinkSync(realpathSync(modules), join(copy, 'node_modules'))
+  return copy
 }
 
 export async function freeze(git: Git, files: string[], temp: string): Promise<Frozen> {
@@ -84,7 +102,6 @@ export async function freeze(git: Git, files: string[], temp: string): Promise<F
   const branch = await currentBranch(git)
   const head = await git.run(['rev-parse', 'HEAD'])
   const index = join(temp, 'index')
-  const copy = join(temp, 'copy')
   const tree = await treeOf(git, head, files, index)
   await refuseOtherStaged(git, files, index)
   const changed = await changedBetween(git, head, tree)
@@ -92,20 +109,56 @@ export async function freeze(git: Git, files: string[], temp: string): Promise<F
   if (unchanged.length > 0) throw new Refusal(`refused: no change over HEAD in ${unchanged.join(', ')}`)
   const unnamed = changed.filter((f) => !files.includes(f))
   if (unnamed.length > 0) throw new Refusal(`refused: this would also change files that were not named: ${unnamed.join(', ')}`)
-  await git.run(['checkout-index', '-a', `--prefix=${copy}${sep}`], { index })
-  const modules = join(git.root, 'node_modules')
-  if (existsSync(modules)) symlinkSync(realpathSync(modules), join(copy, 'node_modules'))
-  return { head, branch, tree, files, temp, copy }
+  return { head, branch, tree, files, temp, copy: await copyOut(git, index, temp) }
+}
+
+/* The named files still stand on disk and in the index as they were frozen. */
+async function assertSameFiles(git: Git, frozen: Frozen): Promise<void> {
+  const index = join(frozen.temp, 'index-after')
+  const moved = await changedBetween(git, frozen.tree, await treeOf(git, frozen.head, frozen.files, index))
+  if (moved.length > 0) throw new Refusal(`refused: changed since the freeze: ${moved.join(', ')}`)
+  await refuseOtherStaged(git, frozen.files, index)
+}
+
+/* Other commits came in on the same branch. A switched branch is not that. */
+export async function headMoved(git: Git, frozen: Frozen): Promise<boolean> {
+  return (await currentBranch(git)) === frozen.branch && (await git.run(['rev-parse', 'HEAD'])) !== frozen.head
+}
+
+async function movedText(git: Git, frozen: Frozen): Promise<string> {
+  const head = await git.run(['rev-parse', 'HEAD'])
+  const branch = await currentBranch(git)
+  return `HEAD moved while verifying (${frozen.head.slice(0, 7)} to ${head.slice(0, 7)} on ${branch.replace('refs/heads/', '')})`
+}
+
+export interface Refrozen {
+  frozen: Frozen
+  /* What the commits that came in changed. */
+  theirs: string[]
+}
+
+/* The same files frozen again over a HEAD that has moved on: only forward on the same branch, and only past commits that left every one of them alone. */
+export async function refreeze(git: Git, frozen: Frozen): Promise<Refrozen> {
+  await refuseHalfDone(git)
+  const branch = await currentBranch(git)
+  const head = await git.run(['rev-parse', 'HEAD'])
+  const moved = await movedText(git, frozen)
+  if (branch !== frozen.branch || !(await isAncestor(git, frozen.head, head))) throw new Refusal(`refused: ${moved}`)
+  const theirs = await changedBetween(git, frozen.head, head)
+  const shared = theirs.filter((f) => frozen.files.includes(f))
+  if (shared.length > 0) throw new Refusal(`refused: ${moved} and the new commits changed ${shared.join(', ')}`)
+  await assertSameFiles(git, frozen)
+  const index = join(frozen.temp, 'index')
+  const tree = await treeOf(git, head, frozen.files, index)
+  const unnamed = (await changedBetween(git, head, tree)).filter((f) => !frozen.files.includes(f))
+  if (unnamed.length > 0) throw new Refusal(`refused: ${moved} and this would now also change files that were not named: ${unnamed.join(', ')}`)
+  await refuseOtherStaged(git, frozen.files, index)
+  return { frozen: { ...frozen, head, tree, copy: await copyOut(git, index, frozen.temp) }, theirs }
 }
 
 /* Refuses when the repository is no longer what was frozen and verified. */
 export async function assertUnmoved(git: Git, frozen: Frozen): Promise<void> {
   await refuseHalfDone(git)
-  const head = await git.run(['rev-parse', 'HEAD'])
-  const branch = await currentBranch(git)
-  if (head !== frozen.head || branch !== frozen.branch) throw new Refusal(`refused: HEAD moved while verifying (${frozen.head.slice(0, 7)} to ${head.slice(0, 7)} on ${branch})`)
-  const index = join(frozen.temp, 'index-after')
-  const moved = await changedBetween(git, frozen.tree, await treeOf(git, frozen.head, frozen.files, index))
-  if (moved.length > 0) throw new Refusal(`refused: changed since the freeze: ${moved.join(', ')}`)
-  await refuseOtherStaged(git, frozen.files, index)
+  if ((await git.run(['rev-parse', 'HEAD'])) !== frozen.head || (await currentBranch(git)) !== frozen.branch) throw new Refusal(`refused: ${await movedText(git, frozen)}`)
+  await assertSameFiles(git, frozen)
 }

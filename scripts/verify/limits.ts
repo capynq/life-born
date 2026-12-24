@@ -4,7 +4,7 @@ import { medianOf, type Durations } from './shards'
 
 export const CHECK_LIMIT = 600
 export const BUILD_LIMIT = 900
-export const LONG_LIMIT = 900
+export const LONG_LIMIT = 1500
 const FLOOR = 300
 const TIMES_RECORDED = 6
 

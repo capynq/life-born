@@ -13,6 +13,7 @@ const CHECKS: { name: string; command: string[] }[] = [
   { name: 'docs', command: [bun, 'test', './tests/claude-docs.test.ts'] },
   { name: 'unused', command: [bun, 'scripts/checks/unused.ts'] },
   { name: 'imports', command: [bun, 'scripts/checks/imports.ts'] },
+  { name: 'rules', command: [bun, 'scripts/checks/rules.ts'] },
   { name: 'board', command: [bun, 'scripts/board.ts', 'check'] },
   { name: 'tests', command: [bun, 'scripts/checks/tests.ts'] },
 ]
@@ -25,6 +26,10 @@ for (const { name, ran } of failed) {
   console.log(`FAIL ${name}`)
   if (ran.timedOut) console.log(`  did not finish within ${elapsed(LIMIT_S)} and was killed`)
   for (const line of lastLines(ran.output, SHOWN_LINES)) console.log(`  ${line}`)
+}
+/* What a check that passes still has to say. */
+for (const { name, ran } of results.filter((r) => !failed.includes(r))) {
+  for (const line of ran.output.split('\n').filter((l) => l.startsWith('warning: ')).slice(0, SHOWN_LINES)) console.log(`${name} ${line}`)
 }
 console.log(failed.length === 0 ? `check ok (${took})` : `check failed: ${failed.map((r) => r.name).join(', ')} (${took})`)
 process.exit(failed.length === 0 ? 0 : 1)

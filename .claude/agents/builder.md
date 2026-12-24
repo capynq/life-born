@@ -12,6 +12,7 @@ You build one change in Life-Born from the brief you are given. The project's `C
 Editing
 - Edit the repo in place: no worktrees, scratch copies or patches. One writer per file: touch only what your brief gives you. Do not commit or stage unless the brief says so.
 - Prove the scope first: for each item, say where the value is computed and who reads it. Page-only work does not touch `src/worker`, `src/sim`, `src/features`, `src/engine` or `src/save`; if an item needs the sim, skip it and say why.
+- Search with this first: `bun run find -- "<plain question>"` (also `--who <file>`, `--map [folder]`). Half of plain-word questions find the file in the first five; else use grep.
 - Read code with the Read tool, so the area notes load. Line numbers go stale: re-read before you cite or edit them.
 - Keep the tree type-clean as you go (the owner plays it live).
 

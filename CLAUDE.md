@@ -7,10 +7,11 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 ## Commands
 
 - `bun install`
+- `bun run find -- "<plain question>"`: search with this first; half of plain-word questions find the file in the first five, else use grep. `--who <file>` (path or export) lists importers and imports, `--map [folder]` the folders.
 - `bun run dev`: the owner's Vite on port 5173. Agents do not run it (see Ports).
 - `bun run check`: types, comments, file size, unused code, import direction and loops, task board; about 2 s. A new hand-run script needs an entry in `scripts/checks/unused.list.ts`.
-- `bun run verify`: check, the full tests in 4 processes, timing tests alone, long goldens, build. About 11 minutes on a busy machine. `--changed` runs only the tests a change can move, with no long goldens or build. A timing test that passes on its one rerun is reported as `FLAKY`; a new wall-clock test goes in `scripts/verify/timing.ts`.
-- `bun run land -- [--dry] -F <message file> <files...>`: verifies HEAD plus exactly those files in a clean copy, then commits them. Files only, no folders. It never pushes.
+- `bun run verify`: check, all tests, timing tests alone, long goldens, build; 6 to 13 minutes. `-- --head` does it for the last commit in a clean copy, in the background. `--changed` runs only the tests a change can move. A timing test that passes on its one rerun is reported as `FLAKY`; a new wall-clock test goes in `scripts/verify/timing.ts`.
+- `bun run land -- [--quick] [--dry] -F <message file> <files...>`: verifies HEAD plus exactly those files in a clean copy, then commits them. `--quick` runs check, the tests the change can move and the build, and owes a full run. Files only, no folders. It never pushes.
 - `bun test tests/galaxy-outline.test.ts`: one file; `-t "name"` filters.
 - `bun run typecheck`, `bun run build`
 - `bun run board`: regenerates `tasks/BOARD.md`; `bun run board check` verifies it.
@@ -24,7 +25,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 
 ## Verify and land
 
-- Run the full suite before each commit, and not otherwise. While building: `bun run check` and the test files you affected.
+- Tests must not hold up work (owner): land with `--quick`, then the main session pays the full run with `verify -- --head` in the background, at most a few commits behind. A sim change lands with the full run. While building: `bun run check` and the test files you affected.
 - Two isolated reviewer agents look at the diff before each commit.
 - Commit with `bun run land`, by explicit paths, never `git add -A` or `git add .`. Never commit a red tree (the owner plays it live). Author is `capynq` from the repo config, never a personal email. Push only when asked.
 - Edit the repo in place: no worktrees, no patches handed back. One writer per file. Subagents do not commit unless told to.
@@ -60,7 +61,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 - `src/systems`: planetary systems (built page-side from sim records) and the pure civilisation and world models. `src/surface`: planet surfaces.
 - `src/galaxies`: galaxies derived on the page. `src/names`: deterministic names. `src/save`: save format and boot.
 - `src/dev`: dev hooks. `src/bench`: lab pages, not part of the game.
-- `scripts/`: headless runs, probes, speed and screenshot tools. `tests/`: flat.
+- `scripts/`: headless runs, probes, speed and screenshot tools. `tests/`: the bun tests and their helpers.
 - `docs/`: decisions (`decisions.md`, newest first), dated design reports (`design/`). `tasks/`: the board (`tasks/README.md`).
 
 ## Where to read more

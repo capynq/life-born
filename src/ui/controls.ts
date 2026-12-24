@@ -27,6 +27,8 @@ export interface ControlState {
   canNext: boolean
   ended?: boolean
   dormant?: boolean
+  /* Until the Big Bang is called (Input.viewLocked): the buttons that move the view are off, for the keyboard too. */
+  viewLocked?: boolean
   /* A watched civ's turning point holds the clock at a year a second (LB-9 C5); the thumb keeps the player's pick. */
   held?: boolean
   /* The hold for the civilisation looked at (LB-128), or null. */
@@ -64,6 +66,7 @@ export class ControlBar {
   private readonly feedButton: HTMLButtonElement
   private readonly feedBadge: HTMLSpanElement
   private readonly diveButton: HTMLButtonElement
+  private readonly viewButtons: HTMLButtonElement[]
   private readonly clock: ClockDock
   private readonly tips: TipLayer
   private readonly pill: HTMLButtonElement
@@ -102,6 +105,7 @@ export class ControlBar {
     this.diveButton.disabled = true
     this.nextWorldButton = this.bind('nextWorld', 'nextWorld', dispatch)
     const reset = this.bind('resetView', 'reset', dispatch)
+    this.viewButtons = [zoomOut, zoomIn, reset]
     this.feedButton = this.bind('devLog', 'log', dispatch)
     this.feedBadge = element('span', 'badge')
     this.feedBadge.hidden = true
@@ -162,6 +166,9 @@ export class ControlBar {
     this.gate(this.slowerButton, 'slower', ended || !state.canSlower, ended ? ENDED_TIP : SLOWEST_TIP)
     this.gate(this.fasterButton, 'faster', ended || !state.canFaster, ended ? ENDED_TIP : FASTEST_TIP)
     this.gate(this.diveButton, 'diveIn', !state.canDive, DIVE_BLOCKED_TIP)
+    for (const button of this.viewButtons) {
+      button.disabled = state.viewLocked === true
+    }
     if (this.nextAvailable !== state.canNext) {
       this.nextAvailable = state.canNext
       this.nextWorldButton.disabled = !state.canNext

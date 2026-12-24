@@ -29,3 +29,14 @@ export function gitAt(root: string): Git {
     },
   }
 }
+
+export async function succeeds(git: Git, args: string[]): Promise<boolean> {
+  try {
+    await git.run(args)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const isAncestor = (git: Git, older: string, newer: string): Promise<boolean> => succeeds(git, ['merge-base', '--is-ancestor', older, newer])

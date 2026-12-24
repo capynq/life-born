@@ -2,7 +2,7 @@
 id: LB-43
 title: Phone and touch layout (deep backlog)
 kind: task
-status: backlog
+status: dropped
 priority: P3
 size: L
 area: [phone, ui]
@@ -26,3 +26,4 @@ The owner asked to keep phone issues in the deep backlog. Desktop comes first, a
 ## Notes
 
 - Source: deep-backlog list in the UX pass (plans/life-born-ux-pass.md, section 5) and memory phone-deep-backlog.md. No pixel width target is set here; the owner sets it.
+- 2026-12-24 The owner dropped it: "phone layout is obsolete to even think about now".

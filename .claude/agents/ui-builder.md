@@ -16,6 +16,7 @@ Looks
 Editing
 - Edit the repo in place: no worktrees, scratch copies or patches. One writer per file. Do not commit or stage unless the brief says so.
 - Page-only work does not touch `src/worker`, `src/sim`, `src/features`, `src/engine` or `src/save`.
+- Search with this first: `bun run find -- "<plain question>"` (also `--who <file>`, `--map [folder]`). Half of plain-word questions find the file in the first five; else use grep.
 - Read code with the Read tool, so the area notes load. Keep the tree type-clean as you go (the owner plays it live).
 - Run `bun run check` and the test files you affected, not the full suite. List each re-pinned value, old and new.
 

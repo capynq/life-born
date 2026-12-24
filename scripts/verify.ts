@@ -1,35 +1,41 @@
 import { readdirSync } from 'node:fs'
-import { setPriority } from 'node:os'
-import { elapsed, lastLines, run, type Ran } from './lib/run'
-import { affectedTests, changedFiles } from './verify/affected'
-import { bunTest, type TestRun } from './verify/bunTest'
+import { getPriority, setPriority } from 'node:os'
+import { Refusal } from './land/git'
+import { elapsed, lastLines, onExit, run, type Ran } from './lib/run'
+import { changedFiles } from './verify/affected'
+import { bunTest, perTestMs, type TestRun } from './verify/bunTest'
+import { verifyHead } from './verify/head'
+import { company, jobCount, readMachine } from './verify/jobs'
 import { BUILD_LIMIT, CHECK_LIMIT, LONG_LIMIT, testLimit } from './verify/limits'
-import { onceOrTwice } from './verify/rerun'
+import { parseOptions, USAGE } from './verify/options'
+import { writeReport } from './verify/report'
+import { afterSecondLook, onceOrTwice, starved } from './verify/rerun'
+import { listIn, selection } from './verify/selection'
 import { DURATIONS_FILE, loadDurations, saveDurations, split, type Durations } from './verify/shards'
-import { LONG_GOLDEN_TESTS, TIMING } from './verify/timing'
+import { TIMING } from './verify/timing'
 
-/* bun run verify: check, the test suite over 4 processes, the timing tests one at a time, the long goldens, the build.
+/* bun run verify: check; the test suite over several processes with the long goldens beside it; the timing tests one at a time; the build.
    --changed   only the test files a change can move; no long goldens, no build
+   --quick     those files and the build; a sim change keeps its goldens (--files <list> in place of git, --beside <list> takes only the tests both lists move)
+   --head      the full run over HEAD in a clean copy, then settles the list of commits landed without one
    --record    one process a file, and write how long each took to scripts/verify/durations.json
    --nice <n>  priority (default 19; 0 keeps the shell's) */
 
-const SHARES = 4
+const RECORD_SHARES = 4
 const root = process.cwd()
 const bun = process.execPath
-const args = process.argv.slice(2)
-const changedOnly = args.includes('--changed')
-const record = args.includes('--record')
-const niceAt = args.indexOf('--nice')
-const nice = niceAt < 0 ? 19 : Number(args[niceAt + 1])
-const unknown = args.filter((a, i) => !['--changed', '--record', '--nice'].includes(a) && !(niceAt >= 0 && i === niceAt + 1))
-if (unknown.length > 0 || !Number.isInteger(nice) || nice < 0 || nice > 19) {
-  console.log('usage: bun run verify [--changed] [--record] [--nice <0..19>]')
+const options = parseOptions(process.argv.slice(2))
+if (!options) {
+  console.log(USAGE)
   process.exit(2)
 }
-if (nice > 0) setPriority(0, nice)
+const { mode, record, nice, report } = options
+/* Only ever nicer: a shell may have started this above 19 already, and going back down is refused. */
+if (nice > getPriority()) setPriority(0, nice)
 
 const started = performance.now()
 const failedParts: string[] = []
+const failures: TestRun['failures'] = []
 const since = (from: number): string => elapsed((performance.now() - from) / 1000)
 
 /* `ok` null: the part had nothing to run, which is not a pass. */
@@ -39,7 +45,12 @@ function part(name: string, ok: boolean | null, detail: string, notes: string[] 
   for (const note of notes) console.log(`  ${note.split('\n').join('\n    ')}`)
 }
 
-const failureNotes = (runs: TestRun[]): string[] => runs.flatMap((r) => r.failures.map((f) => `FAIL ${f.file}: ${f.name}${f.timedOut ? ' (timed out)' : ''}`))
+function failureNotes(runs: Pick<TestRun, 'failures'>[]): string[] {
+  const found = runs.flatMap((r) => r.failures)
+  failures.push(...found)
+  return found.map((f) => `FAIL ${f.file}: ${f.name}${f.timedOut ? ' (timed out)' : ''}`)
+}
+
 const total = (runs: TestRun[], key: 'pass' | 'fail' | 'skip'): number => runs.reduce((sum, r) => sum + r[key], 0)
 const counts = (runs: TestRun[]): string => `${total(runs, 'pass')} pass, ${total(runs, 'fail')} fail, ${total(runs, 'skip')} skip`
 
@@ -54,11 +65,12 @@ function finish(noTests = false): never {
   const took = since(started)
   const good = noTests ? 'verify: check passed, NO TESTS RAN (0 test files selected)' : 'verify ok'
   console.log(failedParts.length === 0 ? `${good} (${took})` : `verify failed: ${failedParts.join(', ')} (${took})`)
+  if (report) writeReport(report, { failed: failedParts, failures })
   process.exit(failedParts.length === 0 ? 0 : 1)
 }
 
-async function shardedTests(files: string[], durations: Durations): Promise<TestRun[]> {
-  if (!record) return Promise.all(split(files, durations, SHARES).map((list) => bunTest(root, list, {}, testLimit(list, durations))))
+async function shardedTests(files: string[], durations: Durations, shares: number): Promise<TestRun[]> {
+  if (!record) return Promise.all(split(files, durations, shares).map((list) => bunTest(root, list, {}, testLimit(list, durations))))
   const queue = split(files, durations, 1)[0] ?? []
   const runs: TestRun[] = []
   const worker = async (): Promise<void> => {
@@ -68,7 +80,7 @@ async function shardedTests(files: string[], durations: Durations): Promise<Test
       runs.push(result)
     }
   }
-  await Promise.all(Array.from({ length: SHARES }, worker))
+  await Promise.all(Array.from({ length: shares }, worker))
   return runs
 }
 
@@ -76,12 +88,24 @@ async function timingTests(files: string[], durations: Durations): Promise<{ run
   const runs: TestRun[] = []
   const passedAlone: string[] = []
   for (const file of files) {
-    const { first, final, flaky } = await onceOrTwice(file, TIMING[file], () => bunTest(root, [file], {}, testLimit([file], durations)))
+    const beside = machine.others()
+    const alone = async (): Promise<boolean> => (await machine.untilAlone()) || beside
+    const { first, final, flaky } = await onceOrTwice(file, TIMING[file], () => bunTest(root, [file], {}, testLimit([file], durations), perTestMs()), alone)
     if (record && first.ok) durations[file] = first.seconds
     runs.push(final)
     passedAlone.push(...flaky)
   }
   return { runs, passedAlone }
+}
+
+if (mode === 'head') {
+  try {
+    process.exit(await verifyHead(root, ['--nice', String(nice)]))
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error
+    console.log(error.message)
+    process.exit(error.code)
+  }
 }
 
 const checked = await run([bun, 'scripts/check.ts'], { cwd: root, timeout: CHECK_LIMIT })
@@ -91,24 +115,66 @@ if (!passed(checked)) {
   finish()
 }
 
+const machine = company()
+/* A signal ends through onExit, finish() through process.exit. */
+onExit(machine.leave)
+process.on('exit', machine.leave)
+
 const all = readdirSync(`${root}/tests`, { recursive: true, encoding: 'utf8' })
   .filter((f) => f.endsWith('.test.ts'))
   .map((f) => `tests/${f}`)
   .sort()
-const chosen = changedOnly ? affectedTests(root, all, await changedFiles(root)) : all
+const changed = mode === 'full' ? [] : options.files ? listIn(options.files) : await changedFiles(root)
+const beside = options.beside ? listIn(options.beside) : undefined
+const { tests: chosen, long } = selection(root, all, mode, { files: changed, beside })
 const durations = loadDurations(root)
 const timed = chosen.filter((f) => f in TIMING)
-const rest = chosen.filter((f) => !(f in TIMING))
+/* A long file holds its short cases too. A recording times every file, so there it stays. */
+const rest = chosen.filter((f) => !(f in TIMING) && (record || !long.includes(f)))
 
-let at = performance.now()
-if (rest.length === 0) {
-  part('tests', null, `0 of ${all.length} files selected, nothing run`)
-} else {
-  const sharded = await shardedTests(rest, durations)
-  part('tests', sharded.every((r) => r.ok), `${rest.length} of ${all.length} files over ${Math.min(SHARES, rest.length)} processes, ${counts(sharded)} (${since(at)})`, failureNotes(sharded))
+/* The long goldens take one of the places beside the shards. */
+const jobs = record ? RECORD_SHARES : jobCount(readMachine(), machine.taken())
+machine.hold(jobs)
+const shares = Math.max(1, jobs - (long.length > 0 && !record ? 1 : 0))
+
+async function shardPart(): Promise<{ runs: TestRun[]; took: string }> {
+  const from = performance.now()
+  const runs = rest.length === 0 ? [] : await shardedTests(rest, durations, shares)
+  return { runs, took: since(from) }
 }
 
-at = performance.now()
+/* Said after the long goldens have ended, so that a file tried again has the machine to itself. */
+async function reportShards({ runs, took }: { runs: TestRun[]; took: string }): Promise<void> {
+  if (rest.length === 0) return part('tests', null, `0 of ${all.length} files selected, nothing run`)
+  const detail = `${rest.length} of ${all.length} files over ${Math.min(shares, rest.length)} processes, ${counts(runs)} (${took})`
+  const again = starved(runs)
+  if (again.length === 0) return part('tests', runs.every((r) => r.ok), detail, failureNotes(runs))
+  await machine.untilAlone()
+  const reruns: TestRun[] = []
+  for (const file of again) reruns.push(await bunTest(root, [file], {}, testLimit([file], durations)))
+  const { failures: left, flaky } = afterSecondLook(runs, again, reruns)
+  part('tests', left.length === 0, detail, [...failureNotes([{ failures: left }]), ...flaky.map((f) => `FLAKY ${f.file}: ${f.name}: timed out, then passed alone`)])
+}
+
+async function longPart(): Promise<void> {
+  if (long.length === 0) return
+  const ran = await bunTest(root, long, { LONG_GOLDEN: '1' }, LONG_LIMIT)
+  part('long', ran.ok, `${counts([ran])} (${elapsed(ran.seconds)})`, failureNotes([ran]))
+}
+
+async function shardAndLong(): Promise<{ runs: TestRun[]; took: string }> {
+  if (!record) return (await Promise.all([shardPart(), longPart()]))[0]
+  const sharded = await shardPart()
+  await longPart()
+  return sharded
+}
+
+const sharded = await shardAndLong()
+/* What is left runs one process at a time. */
+machine.hold(1)
+await reportShards(sharded)
+
+let at = performance.now()
 if (timed.length === 0) {
   part('timing', null, 'no timing file selected, nothing run')
 } else {
@@ -121,13 +187,12 @@ if (record) {
   console.log(`durations written to ${DURATIONS_FILE}`)
 }
 
-if (changedOnly) {
+if (mode === 'changed') {
   console.log('long, build: skipped with --changed')
 } else {
-  const long = await bunTest(root, [...LONG_GOLDEN_TESTS], { LONG_GOLDEN: '1' }, LONG_LIMIT)
-  part('long', long.ok, `${counts([long])} (${elapsed(long.seconds)})`, failureNotes([long]))
+  if (long.length === 0) console.log('long: not run, no sim file changed')
   const built = await run([bun, 'run', 'build'], { cwd: root, timeout: BUILD_LIMIT })
   part('build', passed(built), elapsed(built.seconds), commandNotes(built, BUILD_LIMIT, 25))
 }
 
-finish(chosen.length === 0)
+finish(chosen.length === 0 && long.length === 0)

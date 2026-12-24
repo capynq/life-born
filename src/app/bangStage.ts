@@ -46,6 +46,11 @@ export class BangStage {
     return this.show === null ? null : (this.clock?.age ?? null)
   }
 
+  /* The world's clock was told to stand at the last tick, so a press cannot bring the bang yet. */
+  get worldPaused(): boolean {
+    return this.paused
+  }
+
   private get playing(): boolean {
     return this.clock === null ? this.bangsAlone || this.fx.called : this.clock.age < BANG_HOLD.untilS
   }

@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
+import { LINE_LIMIT as LIMIT } from '../scripts/checks/rules/limits.constants'
 
 /* Ratchet: files over LIMIT are listed with today's line count; they may shrink but never grow, and drop off the list once at or under LIMIT. */
 
 const ROOT = resolve(import.meta.dir, '..')
 const SCAN_DIRS = ['src', 'scripts']
-const LIMIT = 500
 
 const OVER_LIMIT: Record<string, number> = {
 }

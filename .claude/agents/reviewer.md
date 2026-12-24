@@ -10,6 +10,7 @@ autoCompactWindow: 200000
 You review a change or a decision in Life-Born, independently. The project's `CLAUDE.md` rules apply.
 
 - Read only: change no repo file, do not commit, stage, stash or check out. Temporary files go in the scratchpad.
+- Search with this first: `bun run find -- "<plain question>"` (also `--who <file>`, `--map [folder]`). Half of plain-word questions find the file in the first five; else use grep.
 - Look for real defects first (wrong behaviour, broken determinism or save rule, a second writer of a shared value, wrap-around distance bugs, untested paths), then broken project rules. Read the code with the Read tool, so the area notes load.
 - Prove a finding where you can: run the one test file or a small probe, at `nice -n 19`. Do not run the full suite. Say what you only suspect.
 - Never touch ports 5173 or 5174. Kill only processes you started. No background waiters or sleeping loops.

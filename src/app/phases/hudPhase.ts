@@ -30,6 +30,7 @@ import type { LifeTally } from '../lifeBook'
 import type { LifeWatch } from '../lifeWatch'
 import type { CrumbPort } from '../ports'
 import type { CloseUp } from '../closeUp'
+import type { Input } from '../input'
 import type { SelectionControl } from '../selectionControl'
 import type { PageFlags } from '../pageFlags'
 import type { TickContext } from '../tickContext'
@@ -66,6 +67,7 @@ export interface HudPhaseDeps {
   crumbPort: CrumbPort
   selector: SelectionControl
   closeUp: CloseUp
+  input: Pick<Input, 'viewLocked'>
   flags: Pick<PageFlags, 'darkMatter' | 'quiet'>
   civs: Pick<CivLayer, 'tally'>
   civPage: Pick<CivPage, 'tick' | 'held' | 'watching' | 'hold'>
@@ -146,6 +148,7 @@ export class HudPhase {
       habitableTotal: habitability.habitableTotal,
       controlsState: {
         dormant: !frame || frame.epoch === 'singularity',
+        viewLocked: this.d.input.viewLocked,
         speed: speed.effective,
         rate: pace.rate,
         hold: opening.stage.hold.view ?? this.d.civPage.hold?.view ?? null,

@@ -10,7 +10,7 @@ import { testLimit } from '../scripts/verify/limits'
 import { OPTIONAL_CEILING, OPTIONAL_TESTS } from '../scripts/verify/optional'
 import { excused, onceOrTwice } from '../scripts/verify/rerun'
 import { split } from '../scripts/verify/shards'
-import { LONG_GOLDEN_TESTS, TIMING } from '../scripts/verify/timing'
+import { LONG_GOLDEN_TESTS, TIMING, UNTIMED } from '../scripts/verify/timing'
 
 const root = resolve(import.meta.dir, '..')
 const temp = mkdtempSync(join(tmpdir(), 'verify-test-'))
@@ -52,6 +52,10 @@ describe('verify', () => {
       ' 7 pass',
       ' 3 fail',
       ' 2 skip',
+      '2 tests failed:',
+      '(fail) grp > beta [0.28ms]',
+      '(fail) slow [5000.00ms]',
+      '  ^ this test timed out after 5000ms.',
       'Ran 12 tests across 3 files. [1.00s]',
     ].join('\n')
     expect(readOutput(output)).toEqual({
@@ -64,6 +68,7 @@ describe('verify', () => {
         failure('slow', { file: 'tests/c.test.ts', timedOut: true }),
       ],
       ran: { tests: 12, files: 3 },
+      last: 'tests/c.test.ts',
     })
   })
 
@@ -104,6 +109,21 @@ describe('verify', () => {
     expect(own.failures.map((f) => f.name)).toEqual(['no test ran in this file (2 skipped)'])
     expect(await bunTest(at, ['tests/galaxy-a-resume.test.ts'])).toMatchObject({ ok: true, pass: 0, skip: 1 })
     expect((await bunTest(at, ['tests/galaxy-a-resume.test.ts'], { LONG_GOLDEN: '1' })).ok).toBe(false)
+  })
+
+  test('a hung run names the file it was in, also when an agent runs it', async () => {
+    const loops = "import { test } from 'bun:test'\ntest('quick', () => {})\ntest('loops', () => {\n  for (;;) {}\n})\n"
+    const at = tree('loops', { 'tests/a.test.ts': PASSES, 'tests/loops.test.ts': loops })
+    const was = process.env.CLAUDECODE
+    process.env.CLAUDECODE = '1'
+    try {
+      const ran = await bunTest(at, ['tests/a.test.ts', 'tests/loops.test.ts'], {}, 10)
+      expect(ran.failures.map((f) => f.file)).toEqual(['tests/loops.test.ts'])
+      expect(ran.failures[0].name).toStartWith('did not finish within 10.0 s and was killed, 2 files in the run')
+    } finally {
+      if (was === undefined) delete process.env.CLAUDECODE
+      else process.env.CLAUDECODE = was
+    }
   })
 
   test('the optional tests are few, have a reason, and are there', () => {
@@ -169,7 +189,10 @@ describe('verify', () => {
       'src/a.ts': 'export const a = 1\n',
       'tests/a.test.ts': "import { expect, test } from 'bun:test'\nimport { a } from '../src/a'\ntest('a', () => expect(a).toBeGreaterThan(0))\n",
     })
-    const env = { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_INDEX_FILE: undefined }
+    /* Its own temp folder: the runs see no other run of verify, and what they leave there can be counted. */
+    const TMPDIR = join(temp, 'whole-tmp')
+    mkdirSync(TMPDIR)
+    const env = { TMPDIR, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_INDEX_FILE: undefined }
     for (const args of [['init', '-q'], ['add', 'scripts/check.ts', 'src/a.ts', 'tests/a.test.ts'], ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-qm', 'start']]) {
       expect((await run(['git', ...args], { cwd: at, env })).code).toBe(0)
     }
@@ -189,10 +212,21 @@ describe('verify', () => {
     const empty = await verify()
     expect(empty.output).toContain('FAIL tests/empty.test.ts: no test in this file')
     expect(empty.code).toBe(1)
+    expect(readdirSync(join(TMPDIR, 'lifeborn-verify-runs'))).toEqual([])
   })
 
   test('the listed timing and long golden files are there', () => {
     expect([...Object.keys(TIMING), ...LONG_GOLDEN_TESTS].filter((f) => !existsSync(join(root, f)))).toEqual([])
+  })
+
+  test('a test file that reads the real clock is listed, as timed or as asserting no speed', () => {
+    const clock = /performance\.now\(\)|Bun\.nanoseconds\(\)|Date\.now\(\)|\.cost\.ms\b|\)\.ms\b/
+    const readers = readdirSync(join(root, 'tests'), { recursive: true, encoding: 'utf8' })
+      .filter((f) => f.endsWith('.test.ts'))
+      .map((f) => `tests/${f}`)
+      .filter((f) => clock.test(readFileSync(join(root, f), 'utf8')))
+    expect(readers.filter((f) => !(f in TIMING) && !(f in UNTIMED))).toEqual([])
+    expect(Object.keys(UNTIMED).filter((f) => !readers.includes(f) || f in TIMING)).toEqual([])
   })
 
   test('every test the timing list names is written in its file', () => {

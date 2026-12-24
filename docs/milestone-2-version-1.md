@@ -31,7 +31,7 @@ The 11 tasks in review when this was written: LB-8 (powers), LB-122 and LB-126 (
 
 - Looks: LB-85 (planet variety), LB-34 (birth clusters, kilonovae), LB-51 (brightness), LB-53 (selected orbit, star size), and the owner's pick on the galaxy look.
 - Sound: LB-39.
-- Leftovers: LB-131, LB-99, LB-78, LB-42, LB-35, LB-45, LB-50, LB-54, LB-88.
+- Leftovers: LB-131, LB-99, LB-78, LB-35, LB-45, LB-50, LB-54, LB-88.
 - Smaller save files.
 - LB-6, LB-9 and LB-91 are large umbrella tasks, much of which has landed. Read each one, close what is done, and file what is left as its own task in the right stage.
 
@@ -43,11 +43,10 @@ Version 1.0 is reached when all of these hold on one commit:
 - no known serious bug is open;
 - it runs smoothly on the owner's machine, in a home-world close-up, on the galaxy map with many civilisations and late in a long session;
 - a full play-through from the bang to late civilisations finds no blocker, on the production build;
-- saves survive updates from this version on. Until then a batch may still reset them (owner, 2026-11-26);
 - typecheck, the comment and size checks, the full suite, `LONG_GOLDEN` and the build pass.
 
 Publishing itself (where, how and when) is the owner's step and is not decided here.
 
 ## After 1.0
 
-Phones and touch (LB-43), civilisations on moons and rogues (LB-120), and deeper galaxy physics (LB-33, LB-36, LB-41).
+Civilisations on moons and rogues (LB-120), and deeper galaxy physics (LB-33, LB-36, LB-41).

@@ -1,5 +1,5 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { availableParallelism, loadavg, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { elapsed, lastLines, run } from '../lib/run'
 import { OPTIONAL_TESTS } from './optional'
@@ -30,12 +30,16 @@ export interface Output {
   failures: Failure[]
   /* The closing line of the runner, null when it never got there. */
   ran: { tests: number; files: number } | null
+  /* The file whose header came last: the one a killed run was in. */
+  last: string
 }
 
 const FILE_LINE = /^(\S+\.test\.ts):$/
 const FAIL_LINE = /^\(fail\) (.+?)(?: \[[\d.]+m?s\])?$/
 const COUNT_LINE = /^ *(\d+) (pass|fail|skip)$/
 const RAN_LINE = /^Ran (\d+) tests? across (\d+) files?\./
+/* bun names the failed tests once more under this line, with no file over them. */
+const RECAP = /^\d+ tests? failed:$/
 const UNHANDLED = /^# Unhandled error/
 const TIMED_OUT = /this test timed out/
 const SUITE = /<testsuite name="([^"]*)" file="([^"]*)"([^>]*)>/g
@@ -46,6 +50,7 @@ export function readOutput(output: string): Output {
   let ran: Output['ran'] = null
   let file = ''
   let last = ''
+  let recapped = false
   const add = (name: string, isTest: boolean): void => {
     last = `${file} ${name}`
     if (!found.has(last)) found.set(last, { file, name, isTest, timedOut: false })
@@ -58,16 +63,18 @@ export function readOutput(output: string): Output {
     const count = COUNT_LINE.exec(line)
     const closing = RAN_LINE.exec(line)
     if (header) file = header[1]
-    else if (failed) add(failed[1], !failed[1].endsWith('(unnamed)'))
     else if (count) counts[count[2] as keyof typeof counts] = Number(count[1])
     else if (closing) ran = { tests: Number(closing[1]), files: Number(closing[2]) }
+    else if (RECAP.test(line)) recapped = true
+    else if (recapped) continue
+    else if (failed) add(failed[1], !failed[1].endsWith('(unnamed)'))
     else if (UNHANDLED.test(line)) add(lines.slice(i + 1, i + 8).find((l) => l.startsWith('error:')) ?? 'unhandled error', false)
     else if (TIMED_OUT.test(line)) {
       const timed = found.get(last)
       if (timed) timed.timedOut = true
     }
   }
-  return { ...counts, failures: [...found.values()], ran }
+  return { ...counts, failures: [...found.values()], ran, last: file }
 }
 
 export interface FileTests {
@@ -101,18 +108,29 @@ export function shortfalls(files: string[], code: number, read: Output, perFile:
   return out
 }
 
-export async function bunTest(root: string, files: string[], env: Record<string, string> = {}, timeout?: number): Promise<TestRun> {
+/* A shard's tests share a busy machine, where bun's 5 s a test is mostly want of processor. A real hang still ends at the limit of the whole run, which names the file. */
+export const SHARD_TEST_MS = 120_000
+
+/* A timing file runs alone and keeps bun's 5 s, stretched by as much as there is more at work than there are processors. */
+const PER_TEST_MS = 5000
+const MOST_STRETCH = 6
+
+export const perTestMs = (load = loadavg()[0], cores = availableParallelism()): number => Math.round(PER_TEST_MS * Math.min(MOST_STRETCH, Math.max(1, load / cores)))
+
+export async function bunTest(root: string, files: string[], env: Record<string, string> = {}, timeout?: number, testMs = SHARD_TEST_MS): Promise<TestRun> {
   const dir = mkdtempSync(join(tmpdir(), 'verify-'))
   const report = join(dir, 'junit.xml')
   try {
-    const ran = await run([process.execPath, 'test', ...files.map((f) => `./${f}`), '--reporter=junit', `--reporter-outfile=${report}`], { cwd: root, env, timeout })
+    /* Told that an agent is reading, bun names only what failed, and a killed run would not say which file it was in. */
+    const plain = { CLAUDECODE: undefined, AGENT: undefined, ...env }
+    const ran = await run([process.execPath, 'test', ...files.map((f) => `./${f}`), `--timeout=${testMs}`, '--reporter=junit', `--reporter-outfile=${report}`], { cwd: root, env: plain, timeout })
     const read = readOutput(ran.output)
     let perFile = new Map<string, FileTests>()
     try {
       perFile = testsPerFile(readFileSync(report, 'utf8'))
     } catch {}
     const short = ran.timedOut
-      ? [whole(files.join(' '), `did not finish within ${elapsed(timeout ?? 0)} and was killed\n${lastLines(ran.output, 15).join('\n')}`)]
+      ? [whole(read.last || files.join(' '), `did not finish within ${elapsed(timeout ?? 0)} and was killed${read.last ? `, ${files.length} files in the run, this one last started` : ''}\n${lastLines(ran.output, 15).join('\n')}`)]
       : shortfalls(files, ran.code, read, perFile, ran.output, env.LONG_GOLDEN ? {} : OPTIONAL_TESTS)
     const failures = [...read.failures, ...short]
     return { pass: read.pass, fail: read.fail, skip: read.skip, failures, seconds: ran.seconds, ok: ran.code === 0 && failures.length === 0 }
