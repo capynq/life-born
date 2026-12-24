@@ -49,6 +49,8 @@ export interface SeatView {
   ringReach: number
   clock: number
   time: number
+  /* Real seconds, which run on while the others stand. */
+  wall: number
   /* How far the globe is turned beyond its own turning, in radians. */
   turned: number
   /* Null while its world has no globe. */
@@ -116,6 +118,7 @@ export function drawSeat(fb: Framebuffer, seat: StationSeat, v: SeatView): numbe
     joined: joinedAt(seat.ring),
     clock: v.clock,
     time: v.time,
+    wall: v.wall,
     ground: groundOf(v.rig, seat.settled, v.light, v.time, v.turned),
   })
 }

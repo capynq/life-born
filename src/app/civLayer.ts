@@ -1,6 +1,8 @@
 import type { SimEvent } from '../engine/events'
 import { STAGE } from '../systems/civ/config'
 import { HueBook } from '../render/civHues'
+import type { ColonyLook } from '../render/colonies/colonyRule'
+import { moonBaseOf } from '../render/mining/miningRule'
 import type { CivScene } from '../render/territoryScene'
 import type { CraftLeg, SystemCraft } from '../render/trafficTypes'
 import type { FrameData } from '../worker/protocol'
@@ -12,9 +14,11 @@ import { CivShapes } from './civShapes'
 import { SwarmIndex } from './civSwarms'
 import { hueOrFixed, SwarmScene } from './swarmScene'
 import { CraftScene } from './craftScene'
+import { GuardScene, type WatchedLog } from './guardScene'
 import { StationScene } from './stationScene'
 import type { TripRows } from './tripBook'
 import { TripScene } from './tripScene'
+import type { WorldWatch } from './worldWatch'
 import { RULES } from './zoomLadder'
 
 export type { CivAnchor, CivSceneInput, WorldLabel } from './civMap'
@@ -32,6 +36,7 @@ export interface CivTally {
 const IN_VIEW_PAD = 30
 const RELEASE_EVERY_S = 1
 const SAMPLE_LIMIT = 600
+const NO_ROWS: WorldWatch['rows'] = []
 
 export class CivLayer {
   readonly book = new CivBook()
@@ -45,6 +50,10 @@ export class CivLayer {
   private readonly swarmScene = new SwarmScene()
   private readonly craftScene = new CraftScene()
   private readonly stationScene = new StationScene()
+  private readonly guardScene = new GuardScene()
+  /* The home worlds' records, set by CivPage: which are at war, and the log of the watched one. */
+  worldWatch: Pick<WorldWatch, 'rows' | 'watched' | 'detailOf'> | null = null
+  private warRows = NO_ROWS
   readonly trips = new TripScene()
   readonly map: CivMapBuilder
   readonly buildMs: number[] = []
@@ -100,7 +109,13 @@ export class CivLayer {
 
   observe(frame: FrameData, at: number): void {
     const begin = performance.now()
-    if (this.book.read(frame)) {
+    const rows = this.worldWatch?.rows ?? NO_ROWS
+    const read = this.book.read(frame)
+    if (read || rows !== this.warRows) {
+      this.warRows = rows
+      this.guardScene.read(this.book, rows)
+    }
+    if (read) {
       this.fx.noteRead(this.book, at)
       this.shapes.sync(this.book)
       push(this.readMs, performance.now() - begin)
@@ -175,6 +190,13 @@ export class CivLayer {
     return this.craftScene.craft.get(host)
   }
 
+  /* The base on a moon of a people's seat, or null for none. */
+  moonBaseAt(sys: number, slot: number, moon: number): ColonyLook | null {
+    this.stationScene.sync(this.book, this.hues, this.fx.phase)
+    const seat = this.stationScene.homes.get(sys)?.find((s) => s.slot === slot)
+    return seat === undefined ? null : moonBaseOf(seat.looks[0], moon, seat.hue)
+  }
+
   /* The launch legs placed this tick. */
   get craftLegs(): readonly CraftLeg[] {
     return this.craftScene.legs
@@ -210,6 +232,16 @@ export class CivLayer {
     this.stationScene.sync(this.book, this.hues, this.fx.phase)
     out.stations = this.stationScene.homes
     out.stationClock = this.stationScene.clock(this.book.worldYear, this.fx.clock.flow)
+    out.mineClock = input.still === true ? 0 : this.fx.clock.flow
+    this.guardScene.sync(this.book, this.hues, this.watchedLog(), out.stationClock, input.still === true)
+    out.guards = this.guardScene.sites
+    out.worldYear = this.book.worldYear
+  }
+
+  private watchedLog(): WatchedLog | null {
+    const world = this.worldWatch?.watched ?? null
+    const detail = world === null ? null : (this.worldWatch?.detailOf(world.sysId, world.slot) ?? null)
+    return world === null || detail === null ? null : { civ: detail.civ, sysId: world.sysId, slot: world.slot, log: detail.log }
   }
 
   private assignHues(input: CivSceneInput): void {

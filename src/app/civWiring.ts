@@ -158,6 +158,7 @@ export class CivPage {
     const world = w.world
     if (world !== undefined) {
       this.presence.setWorlds(() => world.watch.rows)
+      this.layer.worldWatch = world.watch
     }
     w.controls.onTheirPace(() => mode.backToTheirPace())
     const hold = new CivHold({ seed: d.seed, book: this.layer.book, client: d.client, selector: w.selector, speed: w.speed, watching: () => mode.active, busy: () => d.autopilot(), now: w.now, atWar: (civ) => world?.watch.atWar(civ) === true, dropAtOnce: () => d.pace.dropAtOnce() })

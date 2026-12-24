@@ -31,6 +31,9 @@ function actorOf(state: SceneState, sys: ActiveSystem, slot: number, moon: numbe
   return false
 }
 
+/* The bearing of the system's middle, where its light comes from. */
+export const lightAt = (sys: ActiveSystem, p: Point): number => Math.atan2(sys.sy - p.y, sys.sx - p.x)
+
 export function planetPlace(state: SceneState, sys: ActiveSystem, p: PlanetSpec, zoom: number, t: number, into: End = { x: 0, y: 0, r: 0 }): End {
   if (actorOf(state, sys, p.index, null, into)) {
     return into

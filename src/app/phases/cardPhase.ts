@@ -241,7 +241,7 @@ export class CardPhase {
           card.portrait.show(moonPortrait.spec, moonPortrait.state.cls, moonPortrait.seed, moonPortrait.spec.index, moonPortrait.state.tempK)
         }
         card.portrait.setWorld(this.d.worldViews.paintFor(home))
-        card.portrait.colony = moonPortrait === null ? lookup.colonyOf(frame, index, planet.index) : null
+        card.portrait.colony = moonPortrait === null ? lookup.colonyOf(frame, index, planet.index) : lookup.moonBaseOf(frame, index, planet.index, selector.planet.moon ?? -1)
         drawnOffsetInto(this.portraitOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
         if (!inClose) {
           card.portrait.frame(systemTime, portraitLightInto(this.portraitLight, this.portraitOffset), at)

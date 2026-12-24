@@ -1,5 +1,6 @@
 import type { PlanetSpec } from '../systems'
 import { hohmannYears } from '../systems/hohmann'
+import { nearestWorlds } from '../systems/nearWorlds'
 import { BUILDER_SPEED_PX, HOP_SPEED_PX, MAX_HOP_LANES, MAX_MOON_LANES, MAX_SHUTTLES, MOON_HOP_YEARS, MOON_SPEED_PX, NEAR_WORLDS, SHUTTLE_SPEED_PX, SHUTTLE_YEARS } from './sceneTraffic.constants'
 import type { SystemCraft } from './trafficTypes'
 
@@ -36,7 +37,7 @@ export function lanesOf(craft: SystemCraft, planets: readonly PlanetSpec[], mass
     for (let j = 0; j < Math.min(MAX_MOON_LANES, seat.moons.length); j++) {
       out.push(lane(LANE.moon, seat, null, j, moons, MOON_HOP_YEARS, MOON_SPEED_PX, true))
     }
-    const others = planets.filter((p) => p !== seat).sort((p, q) => Math.abs(Math.log(p.x / seat.x)) - Math.abs(Math.log(q.x / seat.x)) || p.index - q.index)
+    const others = nearestWorlds(planets, seat)
     const hops = others.slice(0, craft.hops === 1 ? NEAR_WORLDS : MAX_HOP_LANES)
     const total = Math.max(1, Math.round(hops.length * craft.busy))
     for (let j = 0; j < hops.length; j++) {

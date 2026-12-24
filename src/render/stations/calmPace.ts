@@ -1,7 +1,7 @@
 import { RING_PERIOD } from '../../surface/homeRing.constants'
 import { smoothstep } from '../flight'
 import { shiftPace } from './groundPace'
-import { CALM_AGAIN, FERRY_FADE_S, FERRY_MOST_SPIN, FRAME_S, HOMES_KEPT, PACE_WATCH_S, RING_BEHIND_S, RING_MOST_RUN, SLIP_MOST } from './stations.constants'
+import { CALM_AGAIN, FERRY_FADE_S, FERRY_MOST_SPIN, HOMES_KEPT, PACE_WATCH_S, RING_BEHIND_S, RING_MOST_RUN, SLIP_MOST, UNSEEN_S } from './stations.constants'
 
 /* What a home's stations and ferries go by when its globe runs fast (LB-143). At a fast clock the ground and the home ring whirl, and a craft bound to them would be thrown round the world in a frame or two. So a station on a ring goes round no faster than RING_MOST_RUN, and finds its place on the ring again once it can; and ferries fly over a ground of their own that never turns faster than FERRY_MOST_SPIN: when the real one leaves it behind they fade out, and when it is calm again each comes back at its dock or off the ground. */
 export interface Calm {
@@ -12,8 +12,16 @@ export interface Calm {
   ground: number
 }
 
+/* The clocks of one look at a home: the stations' own, the globe's and the real one. */
+export interface HomeClocks {
+  clock: number
+  time: number
+  wall: number
+}
+
 interface Kept extends Calm {
   clock: number
+  wall: number
   /* The globe's seconds at the last look, and their pace; NaN until they were seen to move. */
   real: number
   pace: number
@@ -46,7 +54,8 @@ function rideRing(k: Kept, moved: number): void {
   }
   const ahead = k.real - k.time + RING_BEHIND_S
   const gap = ahead - Math.floor(ahead / RING_PERIOD) * RING_PERIOD - RING_BEHIND_S
-  const go = within(gap, Math.min(moved - k.step, most), most)
+  const least = moved < 0 ? moved : Math.max(0, moved - k.step)
+  const go = within(gap, Math.min(least, most), most)
   k.time = go === gap ? k.real : k.time + go
 }
 
@@ -72,11 +81,20 @@ function followGround(key: number, k: Kept, day: number): void {
   }
 }
 
-/* Looks at a home once a draw. `day` is the seconds of its globe's turn, 0 for none, null while it has no globe. */
-export function calmOf(key: number, clock: number, time: number, day: number | null): Calm {
+/* After a time without a draw all is where the globe has it by now, and what it did unseen is no pace. `ran` is how far the stations' clock came in it. */
+function catchUp(key: number, k: Kept, ran: number): void {
+  if (!Number.isNaN(k.pace)) {
+    shiftPace(key, k.real - k.ground - k.pace * ran)
+  }
+  k.time = k.real
+  k.ground = k.real
+}
+
+/* Looks at a home once a draw. `day` is the seconds of its globe's turn, 0 for none. How long it went unseen is read from the real clock: the stations' stands under reduced motion, and makes short steps after a long gap. */
+export function calmOf(key: number, { clock, time, wall }: HomeClocks, day: number): Calm {
   let k = kept.get(key)
   if (k === undefined || clock < k.clock) {
-    k = { time, run: 1, ground: time, clock, real: time, pace: Number.NaN, step: 0, stood: false, fast: false, fade: 1, flown: false, away: false, back: new Map() }
+    k = { time, run: 1, ground: time, clock, wall, real: time, pace: Number.NaN, step: 0, stood: false, fast: false, fade: 1, flown: false, away: false, back: new Map() }
     kept.delete(key)
     kept.set(key, k)
     if (kept.size > HOMES_KEPT) {
@@ -85,15 +103,20 @@ export function calmOf(key: number, clock: number, time: number, day: number | n
     return k
   }
   const moved = time - k.real
-  k.stood = clock === k.clock
-  k.step = k.stood ? (moved === 0 ? 0 : FRAME_S) : clock - k.clock
+  const ran = clock - k.clock
+  const gone = wall - k.wall
+  k.stood = ran === 0
+  k.step = k.stood ? (moved === 0 ? 0 : gone) : ran
   k.clock = clock
+  k.wall = wall
   k.real = time
-  if (k.step > 0) {
+  if (k.step > 0 && gone >= UNSEEN_S) {
+    catchUp(key, k, ran)
+  } else if (k.step > 0) {
     const pace = moved / k.step
     k.pace = Number.isNaN(k.pace) ? pace : k.pace + (pace - k.pace) * (1 - Math.exp(-k.step / PACE_WATCH_S))
     rideRing(k, moved)
-    followGround(key, k, day ?? 0)
+    followGround(key, k, day)
   }
   return k
 }

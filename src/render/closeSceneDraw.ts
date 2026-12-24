@@ -42,7 +42,8 @@ export function aroundIn(input: CloseInput, planet: PlanetSpec): Around {
 }
 
 export function moonPrep(input: CloseInput, planetIndex: number, moonIndex: number, tempK: number, parentCls: MoonPrep['parentCls']): RigPrep {
-  const m = input.spec.planets[planetIndex].moons[moonIndex]
+  const { index, moons } = input.spec.planets[planetIndex]
+  const m = moons[moonIndex]
   return {
     planet: moonSpecAsPlanet(m),
     cls: 'barren',
@@ -50,6 +51,7 @@ export function moonPrep(input: CloseInput, planetIndex: number, moonIndex: numb
     seedIndex: MOON_SEED_OFFSET + planetIndex * MOON_SEED_STRIDE + moonIndex,
     tempK,
     look: lookOf(input),
+    colony: input.moonBase?.(index, moonIndex) ?? null,
     moon: { moon: m, parentCls, parentSeed: planetSeed(input.starSeed, planetIndex), index: moonIndex },
   }
 }

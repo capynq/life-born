@@ -329,12 +329,12 @@ describe('civ firsts', () => {
 
   test('a resumed save pins what already happened, quietly', () => {
     const r = firstsRig()
-    const frame = frameOf({ rows: [civRow({ id: 1, host: 10, stage: STAGE.starfaring, stageYear: 100, tpMask: 1 << TP.contact })], epitaphs: [[4, 10, 0, 50, END.faded, 3, -1, 1, 0, 1]] })
+    const frame = frameOf({ rows: [civRow({ id: 1, host: 10, stage: STAGE.starfaring, stageYear: 100, tpMask: 1 << TP.contact })], epitaphs: [[4, 10, 0, 50, END.faded, 3, -1, 1, 0, 1, -1]] })
     r.book.read(frame)
     r.firsts.observe(frame, 0)
     expect(r.pins.sort()).toEqual(['firstCivLost', 'firstContact', 'firstStarfarers'])
     expect(r.toasts).toEqual([])
-    expect(CIV_EPITAPH_COLUMNS).toBe(10)
+    expect(CIV_EPITAPH_COLUMNS).toBe(11)
   })
 
   test('a galaxy is united when one civ holds more than half of its open lights', () => {
@@ -408,7 +408,7 @@ describe('civ card facts', () => {
 
   test('a settled star and a colony name their civ; an ended civ leaves its epitaph on its home star', () => {
     const book = new CivBook()
-    book.read(frameOf({ rows: [civRow({ id: 1, host: 10, lights: 2 })], lights: [[11, 11, 1, 0.4, 10, 0, 0, -1, -1, -1, -1, 3], [10, 10, 1, 1, 10, 0, LIGHT_FLAG.capital, -1, -1, -1, -1, -1]], epitaphs: [[4, 12, 1e9, 1.5e9, END.faded, 9, -1, 1, 0, 1]] }))
+    book.read(frameOf({ rows: [civRow({ id: 1, host: 10, lights: 2 })], lights: [[11, 11, 1, 0.4, 10, 0, 0, -1, -1, -1, -1, 3], [10, 10, 1, 1, 10, 0, LIGHT_FLAG.capital, -1, -1, -1, -1, -1]], epitaphs: [[4, 12, 1e9, 1.5e9, END.faded, 9, -1, 1, 0, 1, -1]] }))
     expect(civPlaceOf(book, 11, 11, null)).toEqual({ civ: 1, role: 'settled', share: expect.closeTo(0.4, 5) as unknown as number })
     expect(civPlaceOf(book, 11, 11, 3)?.role).toBe('colony')
     expect(civPlaceOf(book, 10, 10, null)?.role).toBe('capitalStar')
@@ -424,7 +424,7 @@ describe('civ card facts', () => {
 
   test('a star where two peoples ended names the later one, so watching it reaches the whole chain (LB-132 slice B)', () => {
     const book = new CivBook()
-    book.read(frameOf({ rows: [], epitaphs: [[4, 12, 1e9, 1.5e9, END.faded, 9, -1, 1, 0, 1], [9, 12, 1.6e9, 1.9e9, END.self, 4, -1, 1, 0, 1], [6, 12, 1.2e9, 1.4e9, END.faded, 2, -1, 1, 0, 0]] }))
+    book.read(frameOf({ rows: [], epitaphs: [[4, 12, 1e9, 1.5e9, END.faded, 9, -1, 1, 0, 1, -1], [9, 12, 1.6e9, 1.9e9, END.self, 4, -1, 1, 0, 1, -1], [6, 12, 1.2e9, 1.4e9, END.faded, 2, -1, 1, 0, 0, -1]] }))
     expect(civPlaceOf(book, 12, 12, null)).toEqual({ civ: 9, role: 'ended', share: 0 })
   })
 

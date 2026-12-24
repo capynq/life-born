@@ -113,9 +113,9 @@ export const FERRY_FADE_S = 1.2
 /* The most seconds of the ring's a second that stations ride it by: a turn in 18; and up to how far behind them they wait for their place. */
 export const RING_MOST_RUN = 5
 export const RING_BEHIND_S = 15
-/* Over how long the pace of the globe is read, and the seconds of a frame where their own clock stands. */
+/* Over how long the pace of the globe is read, and the real seconds without a draw from which none is read, as after a tab in the background. */
 export const PACE_WATCH_S = 0.4
-export const FRAME_S = 1 / 60
+export const UNSEEN_S = 0.2
 /* From this length a craft on the first of its way casts a shadow on the ground. */
 export const SHADOW_FROM_PX = 6
 export const SHADOW_TO = 0.32

@@ -370,7 +370,7 @@ describe('civ layer', () => {
     layer.observe(frameOf(STARS, [civRow(1, 10, 100, 2)], [lightRow(100, 10, 1), lightRow(101, 11, 1)]), 1)
     expect(layer.fx.pulses.map((p) => [p.sys, p.kind])).toEqual([[101, 'settle']])
     const ended = frameOf(STARS, [], [])
-    ;(ended as { civEpitaphs: Float64Array }).civEpitaphs = Float64Array.from([1, 100, 0, 1, 1, 2, -1, 1, 0, 1])
+    ;(ended as { civEpitaphs: Float64Array }).civEpitaphs = Float64Array.from([1, 100, 0, 1, 1, 2, -1, 1, 0, 1, -1])
     layer.observe(ended, 2)
     expect(layer.fx.embers.map((e) => e.sys).sort()).toEqual([100, 101])
     const scene = layer.scene(input(ended, cameraAt(3), 2.5))!
@@ -425,7 +425,7 @@ describe('civ roster', () => {
     roster.observe(book, 1, 1.1e10)
     expect(roster.statusOf(1, book.civs.get(1), 30)).toBe('brink')
     const ended = frameOf(STARS, [civRow(2, 13, 103, 1)], [lightRow(103, 13, 2)])
-    ;(ended as { civEpitaphs: Float64Array }).civEpitaphs = Float64Array.from([1, 100, 0, 1, 1, 9, -1, 1, 0, 1])
+    ;(ended as { civEpitaphs: Float64Array }).civEpitaphs = Float64Array.from([1, 100, 0, 1, 1, 9, -1, 1, 0, 1, -1])
     book.read(ended)
     roster.observe(book, 2, 1.2e10)
     const rows = roster.rows(book, 2)

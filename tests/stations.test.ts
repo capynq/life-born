@@ -88,7 +88,7 @@ function home(zoom: number, flow: number, more: Partial<StationHome> = {}): Stat
   clearDiscs()
   clearCraftMarks()
   clearStationMarks()
-  return { key: 71, seed: 9, family: familyOf(5, 4, 2), stations: rich, at, disc: addDisc(at.x, at.y, at.r), light: 2.5, zoom, clock: flow, time: flow, alpha: 1, ring: 0, joined: (more.ring ?? 0) > 0 ? 1 : 0, ground: { towns, turns: flow / 60, day: 60 }, ...more }
+  return { key: 71, seed: 9, family: familyOf(5, 4, 2), stations: rich, at, disc: addDisc(at.x, at.y, at.r), light: 2.5, zoom, clock: flow, time: flow, wall: flow, alpha: 1, ring: 0, joined: (more.ring ?? 0) > 0 ? 1 : 0, ground: { towns, turns: flow / 60, day: 60 }, ...more }
 }
 
 const lit = (f: Framebuffer): number => f.emissive.reduce((n, v) => n + (v > 0 ? 1 : 0), 0)
@@ -175,7 +175,10 @@ describe('where stations go', () => {
               if (first < 0) {
                 continue
               }
-              const last = fb.pixels.length - 1 - fb.pixels.slice().reverse().findIndex((v) => v !== 0)
+              let last = fb.pixels.length - 1
+              while (fb.pixels[last] === 0) {
+                last--
+              }
               painted++
               expect(Math.floor(first / W)).toBeGreaterThanOrEqual(Math.floor(H / 2 - free))
               expect(Math.floor(last / W)).toBeLessThanOrEqual(Math.ceil(H / 2 + free))

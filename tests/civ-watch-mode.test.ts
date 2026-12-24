@@ -230,7 +230,7 @@ describe('the civ timeline and the strip', () => {
     const book = new CivBook()
     const rows = [civRow({ id: 11, parent: 6, lights: 40, born: 5e8 }), civRow({ id: 12, parent: 6, lights: 70, born: 5e8 }), civRow({ id: 13, parent: 6, lights: 12, born: 3e8 }), civRow({ id: 14, lights: 90, born: 1e8 })]
     const frame = frameOf(rows, 5e8 + 10)
-    ;(frame as unknown as { civEpitaphs: Float64Array }).civEpitaphs = Float64Array.from([6, 10, 1e8, 5e8, 2, 140, -1, 1, 0, 1])
+    ;(frame as unknown as { civEpitaphs: Float64Array }).civEpitaphs = Float64Array.from([6, 10, 1e8, 5e8, 2, 140, -1, 1, 0, 1, -1])
     book.read(frame)
     expect(heirIdsOf(book, 6)).toEqual([12, 11])
     expect(heirIdsOf(book, 14)).toEqual([])

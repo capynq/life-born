@@ -4,6 +4,7 @@ import { habitatsOf, ringOf } from './ring'
 import { ratePerYear, swarmBuilding } from './swarm'
 import { hzMiddleX, brinkYear, busyOf, laneKeyOf, worldReach } from './trips'
 import { hohmannYears } from '../hohmann'
+import { nearestWorlds } from '../nearWorlds'
 import { TRIP_CARGO, TRIP_KIND, TRIP_PLACE, TRIPS } from './trips.constants'
 import type { CivWorld } from './types'
 
@@ -57,7 +58,7 @@ function seatLanes(out: TripLane[], w: CivWorld, inp: LaneInputs): void {
     for (let m = 0; m < Math.min(TRIPS.maxMoons, seat.moons.length); m++) {
       out.push(lane(inp, id, TRIP_KIND.hop, slot, -1, slot, m, true, -1, TRIPS.moonPeople, TRIPS.moonYears, Math.max(TRIPS.moonYears, TRIPS.sampleYears) / busy, until))
     }
-    const others = inp.planets.filter((p) => p !== seat).sort((p, q) => Math.abs(Math.log(p.x / seat.x)) - Math.abs(Math.log(q.x / seat.x)) || p.index - q.index)
+    const others = nearestWorlds(inp.planets, seat)
     for (const p of others.slice(0, worldReach(civ))) {
       const years = hohmannYears(seat.x, p.x, inp.massSun)
       out.push(lane(inp, id, TRIP_KIND.hop, slot, -1, p.index, -1, true, -1, TRIPS.hopPeople, years, Math.max(years, TRIPS.sampleYears) / busy, until))

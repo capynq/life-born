@@ -117,7 +117,7 @@ export class CloseScenes {
       dead: frame.kind[at] !== Kind.Star,
       slots: { mask: hostMask(frame, at), cut: hostCut(frame, at), forming: hostForming(frame, at) },
       ...(this.d.world === undefined ? {} : { world: (slot: number) => this.d.world?.(starId, slot) }),
-      ...(lookup.hasLife ? { life: (planetIndex: number): number => lookup.lifeRungOf(starId, planetIndex), civ: (planetIndex: number) => lookup.civOf(frame, at, planetIndex), colony: (slot: number) => lookup.colonyOf(frame, at, slot) } : {}),
+      ...(lookup.hasLife ? { life: (planetIndex: number): number => lookup.lifeRungOf(starId, planetIndex), civ: (planetIndex: number) => lookup.civOf(frame, at, planetIndex), colony: (slot: number) => lookup.colonyOf(frame, at, slot), moonBase: (slot: number, moon: number) => lookup.moonBaseOf(frame, at, slot, moon) } : {}),
     }
   }
 }

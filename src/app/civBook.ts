@@ -38,7 +38,7 @@ export interface CivInfo {
   homeSys: number
 }
 
-/* An ended civ (civEpitaphs): its home system, the years it was born and ended, why (END in systems/civ/config), its peak lights, the civ it broke away from (-1 for none), its birth slot (-1 for a breakaway), and whether it lived under the ice and reached the stars. */
+/* An ended civ (civEpitaphs): its home system, the years it was born and ended, why (END in systems/civ/config), its peak lights, the civ it broke away from (-1 for none), its birth slot (-1 for a breakaway), whether it lived under the ice and reached the stars, and the civ it joined (-1 for none). */
 export interface Epitaph {
   id: number
   homeSys: number
@@ -50,6 +50,7 @@ export interface Epitaph {
   slot: number
   ice: boolean
   stars: boolean
+  joined: number
 }
 
 export interface LightChange {
@@ -249,7 +250,7 @@ export class CivBook {
     }
     for (let o = 0; o + CIV_EPITAPH_COLUMNS <= epitaphs.length; o += CIV_EPITAPH_COLUMNS) {
       this.ended.set(epitaphs[o], epitaphs[o + 1])
-      this.epitaphs.set(epitaphs[o], { id: epitaphs[o], homeSys: epitaphs[o + 1], born: epitaphs[o + 2], ended: epitaphs[o + 3], cause: epitaphs[o + 4], peak: epitaphs[o + 5], parent: epitaphs[o + 6], slot: epitaphs[o + 7], ice: epitaphs[o + 8] === 1, stars: epitaphs[o + 9] === 1 })
+      this.epitaphs.set(epitaphs[o], { id: epitaphs[o], homeSys: epitaphs[o + 1], born: epitaphs[o + 2], ended: epitaphs[o + 3], cause: epitaphs[o + 4], peak: epitaphs[o + 5], parent: epitaphs[o + 6], slot: epitaphs[o + 7], ice: epitaphs[o + 8] === 1, stars: epitaphs[o + 9] === 1, joined: epitaphs[o + 10] })
     }
   }
 

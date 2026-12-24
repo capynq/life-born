@@ -5,6 +5,7 @@ import type { Family } from '../ships/family'
 import type { Clip } from '../ships/shipSprite'
 import { drawPlan } from './stationPlans'
 import { StationPen, type Dock } from './stationPen'
+import { putPicture } from './stationPut'
 import { DAY_GLOW, LOOSE, LOOSE_STAGE, MARK_PX, NIGHT_GLOW, PLAN_OF_BODY, PLAN_PX, STATE, STATION, STATIONS_KEPT, SUNS, WHEEL_PERIOD, WHEEL_STEPS } from './stations.constants'
 
 /* A station's picture (LB-143), cut once for a size, a side of the star and a step of its wheels, kept and used again. */
@@ -103,30 +104,5 @@ export function drawStation(fb: Framebuffer, look: StationPaint, pose: StationPo
   if (pose.w < 1) {
     return 0
   }
-  const pen = pictureOf(look, pose)
-  const { side, ink } = pen
-  const ox = Math.floor(pose.x) - pen.half
-  const oy = Math.floor(pose.y) - pen.half
-  if (ox >= fb.width || oy >= fb.height || ox + side <= 0 || oy + side <= 0) {
-    return 0
-  }
-  let drawn = 0
-  for (let j = 0; j < side; j++) {
-    for (let i = 0; i < side; i++) {
-      const v = ink[j * side + i]
-      if (v >= 0 && !clip(ox + i, oy + j)) {
-        fb.set(ox + i, oy + j, v)
-        drawn++
-      }
-    }
-  }
-  const glow = pose.night ? NIGHT_GLOW : DAY_GLOW
-  for (const k of pen.lamps) {
-    const x = ox + (k % side)
-    const y = oy + Math.floor(k / side)
-    if (!clip(x, y)) {
-      fb.emit(x, y, ink[k], glow)
-    }
-  }
-  return drawn
+  return putPicture(fb, pictureOf(look, pose), pose.x, pose.y, pose.night ? NIGHT_GLOW : DAY_GLOW, clip)
 }

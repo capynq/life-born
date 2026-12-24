@@ -45,12 +45,16 @@ describe('what an epitaph keeps of where a people came from', () => {
     const rows = rowsOf(epitaphsOf(w))
     expect(rows.map((row) => row[0])).toEqual(w.civs.filter((civ) => civ.stage === STAGE.ended).map((civ) => civ.id))
     for (const row of rows) {
-      expect(originOf(row)).toEqual([...born.get(row[0])!, stars.has(row[0]) ? 1 : 0])
+      expect(originOf(row)).toEqual([...born.get(row[0])!, stars.has(row[0]) ? 1 : 0, w.civs[row[0]].joined])
     }
     expect(rows.filter((row) => row[6] >= 0).length).toBeGreaterThan(0)
     expect(rows.filter((row) => row[6] < 0 && row[9] === 1).length).toBeGreaterThan(0)
     expect(rows.filter((row) => row[9] === 0).length).toBeGreaterThan(0)
     expect(rows.filter((row) => row[8] === 1).length).toBeGreaterThan(0)
+    const joined = rows.filter((row) => row[10] >= 0)
+    expect(joined.length).toBeGreaterThan(0)
+    expect(joined.every((row) => row[4] === END.other && w.civs[row[10]] !== undefined)).toBe(true)
+    expect(rows.some((row) => row[10] < 0)).toBe(true)
   }, 120_000)
 
   test('every ended people is still in the model after a save and a resume, and wears the shield it wore alive', () => {
@@ -78,7 +82,7 @@ describe('what an epitaph keeps of where a people came from', () => {
     const table = civFrame(host.region).civEpitaphs
     for (const civ of peoples) {
       const row = rowsOf(table).find((r) => r[0] === civ.id)!
-      expect(originOf(row)).toEqual([civ.parent, civ.slot, civ.ice, civ === starfarer || civ === rebel ? 1 : 0])
+      expect(originOf(row)).toEqual([civ.parent, civ.slot, civ.ice, civ === starfarer || civ === rebel ? 1 : 0, -1])
     }
     const save = host.takeSave(0)
     const resumed = new SimHost({ seed: host.region.seed, threads: 0, resume: { snapshot: save.snapshot, host: save.host } })

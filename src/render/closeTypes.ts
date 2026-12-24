@@ -95,6 +95,8 @@ export interface CloseInput {
   civ?: (planetIndex: number) => CivLook | undefined
   /* The colony on a planet, by its slot (LB-143). */
   colony?: (slot: number) => ColonyLook | null
+  /* The base on a moon, by its planet's slot and its place among the moons. */
+  moonBase?: (slot: number, moon: number) => ColonyLook | null
   /* A home world's Countries or Cities view on its planet's globe (LB-124 W4), by the planet's slot. */
   world?: (slot: number) => WorldPaintSource | undefined
 }

@@ -15,6 +15,8 @@ import { FERRIES, HOMES_KEPT, SHOWN_FROM_PX, STATE, STATION } from './stations.c
 export interface StationHome extends FerryBase {
   /* What its picture is dealt from: the same for the same people and world after a reload. */
   seed: number
+  /* Real seconds, which run on while the others stand. */
+  wall: number
   stations: readonly StationLook[]
   /* The towns and the turning of the ground; null while the globe is not made yet, and no ferries fly. */
   ground: { towns: readonly Vec[]; turns: number; day: number } | null
@@ -68,7 +70,7 @@ export function drawStations(fb: Framebuffer, home: StationHome): number {
   if (home.stations.length === 0 || home.at.r < SHOWN_FROM_PX || home.alpha <= 0) {
     return 0
   }
-  const calm = calmOf(home.key, home.clock, home.time, home.ground?.day ?? null)
+  const calm = calmOf(home.key, home, home.ground?.day ?? 0)
   const h: StationHome = { ...home, time: calm.time }
   let n = 0
   const live = h.stations.some((s) => s.state === STATE.live)
