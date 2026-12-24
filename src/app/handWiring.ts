@@ -7,7 +7,6 @@ import type { SaveRecord } from '../save/format'
 import { Kind } from '../sim/bodies'
 import { hostSystemId, hostTraits } from '../systems'
 import { RESPONSE, TRAIT_SLOTS } from '../systems/bombardment'
-import { TP_COUNT } from '../systems/civ/config'
 import { handBookOf, hostClimate, hostHandOf } from '../systems/handRows'
 import { isPlanetLifeSlot } from '../systems/moons'
 import { specFor } from '../systems/specMemo'
@@ -26,18 +25,14 @@ import { HandEarn } from './handEarn'
 import { barViewOf, chipsOf, type HandWorldFacts } from './handView'
 
 export const FIRSTS_SCAN_MS = 1000
-/* A resumed save with nothing earned is seeded from the rows that arrive in this long after load. */
-export const SEED_MS = 15000
-export const SEED_EVERY_MS = 1000
 
 export interface HandWiringDeps {
   seed: number
   client: Pick<SimClient, 'command' | 'handPreview' | 'onHandPreview'>
   restored: HandPageState | undefined
-  resumed: boolean
   log: { readonly entries: readonly FeedEntry[] }
-  saved: { planetSaved(sysId: number, planet: number): boolean; readonly rows: readonly { kind: string; id: number; planet?: number }[] }
-  life: { readonly aliveRows: readonly LifeRow[]; rowOf(hostId: number, slot: number): LifeRow | undefined }
+  saved: { planetSaved(sysId: number, planet: number): boolean }
+  life: { rowOf(hostId: number, slot: number): LifeRow | undefined }
   civs: Pick<CivBook, 'civs'>
   lookup: { hostLightOf(frame: FrameData, index: number): StarLight; hostSpecOf(sysId: number): SystemSpec; systemIdOfBody(bodyId: number): number }
   emblemOf(civ: number): string
@@ -75,14 +70,10 @@ export class HandWiring {
   /* The page's view of the shown world's hand, for the dev hook. */
   lastRecord: unknown = null
   private firstsAt = Number.NEGATIVE_INFINITY
-  private seedUntil = Number.NaN
-  private seedAt = Number.NEGATIVE_INFINITY
-  private seedWorlds: Set<string> | null = null
-  private seedCivs: Set<number> | null = null
   private readonly spared = new Map<string, number>()
 
   constructor(private readonly d: HandWiringDeps) {
-    this.earn = new HandEarn(d.restored, d.resumed)
+    this.earn = new HandEarn(d.restored)
     this.control = new HandControl({ client: d.client, earned: () => this.earn.sparks + this.grant })
     d.client.onHandPreview = (preview) => {
       this.control.receive(preview)
@@ -108,37 +99,7 @@ export class HandWiring {
       this.firstsAt = at
       this.earn.noteFirsts(pinnedFirsts(this.d.log.entries).map((entry) => entry.pin).filter((pin) => pin !== undefined))
     }
-    if (this.earn.seeding && at - this.seedAt >= SEED_EVERY_MS) {
-      this.seedAt = at
-      this.seed(frame, at)
-    }
     this.watchShields(frame)
-  }
-
-  private seed(frame: FrameData, at: number): void {
-    const { saved, life, civs, lookup } = this.d
-    if (Number.isNaN(this.seedUntil)) {
-      this.seedUntil = at + SEED_MS
-      this.seedCivs = new Set([...civs.civs.values()].filter((info) => (info.flags & CIV_FLAG.watched) !== 0).map((info) => info.id))
-      this.seedWorlds = new Set(saved.rows.filter((ref) => ref.kind !== 'star' && ref.planet !== undefined).map((ref) => `${lookup.systemIdOfBody(ref.id)}.${ref.planet}`))
-    }
-    const keep = this.seedWorlds ?? new Set<string>()
-    const worlds = life.aliveRows
-      .filter((row) => isPlanetLifeSlot(row.slot))
-      .map((row) => {
-        const index = indexOfId(frame.id, frame.count, row.hostId)
-        return { sysId: index < 0 ? -1 : hostSystemId(frame, index), slot: row.slot, rung: row.rung }
-      })
-      .filter((w) => keep.has(`${w.sysId}.${w.slot}`))
-    const keepCivs = this.seedCivs ?? new Set<number>()
-    const watched = [...civs.civs.values()].filter((info) => keepCivs.has(info.id))
-    this.earn.seed(
-      worlds,
-      watched.map((info) => ({ id: info.id, tps: Array.from({ length: TP_COUNT }, (_, tp) => tp).filter((tp) => (info.tpMask & (1 << tp)) !== 0) })),
-    )
-    if (at >= this.seedUntil) {
-      this.earn.endSeed()
-    }
   }
 
   /* The one hand toast: a shield's `spared` rose, on a saved world. */

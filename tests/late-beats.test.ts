@@ -202,6 +202,7 @@ describe('the beats reach the player', () => {
         light: 1,
         lightAtWaning: 1,
         lastTime: 0,
+        beats: new LateBeats().exportState(),
       },
     })
     return { story: late, pushed, toasts }

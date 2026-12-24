@@ -267,7 +267,7 @@ export class NameBook {
     }
     this.s.endings.clear()
     this.s.endedBy.clear()
-    for (const [id, text] of state.endings ?? []) {
+    for (const [id, text] of state.endings) {
       this.s.endings.set(id, text)
     }
     this.s.bodies.clear()

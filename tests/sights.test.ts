@@ -98,7 +98,7 @@ describe('who has one', () => {
         const lives = w.civs.some((c) => c.parent === e.id && (c.stage !== STAGE.ended || c.ended > e.ended))
         ascended += rose ? 1 : 0
         split += lives ? 1 : 0
-        scene.sync(book, new Map(), { hueOf: () => 3, changes: 0 }, 0, true)
+        scene.sync(book, new Map(), { hueOf: () => 3, size: 1 }, 0, true)
         const mine = scene.sites.get(e.homeSys)?.civ === e.id
         hulls += mine ? 1 : 0
         expect(mine && (rose || lives)).toBe(false)
@@ -119,7 +119,7 @@ function bookOf(pattern: number, ended: number[] = [], rev = 1): Book {
 }
 
 describe('the scene', () => {
-  const hues = { hueOf: () => 3, changes: 0 }
+  const hues = { hueOf: () => 3, size: 1 }
   const none = new Map<number, unknown>()
 
   test('one kind in a system at most: the living before the lost, and nothing beside warships', () => {

@@ -16,8 +16,6 @@ export interface CivState {
   host: Int32Array
   closed: Uint8Array
   linked: Uint8Array
-  /* Unused and always empty: take it out with the next RULES_VERSION bump. */
-  lifeWait: number[]
   runs: Record<string, number>
 }
 

@@ -4,7 +4,8 @@ import type { FeedRecord } from '../worker/feed'
 import type { FrameData, WorkerSave } from '../worker/protocol'
 import { emptyTally, tallyRecords, type AwayTally } from './away'
 import { commitSave, forgetAll, type KeyValueStorage, type SaveStore } from './db'
-import { RULES_VERSION, SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type PageState, type SaveRecord, type SaveSummary, type UniverseOptions } from './format'
+import { RULES_VERSION, SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type PageState, type SaveRecord, type SaveSummary, type StoredRecord, type UniverseOptions } from './format'
+import { openRecord } from './packed'
 
 export const RESUME_FAILED_KEY = 'lifeborn.resumeFailed'
 export const SAVE_INTERVAL_MS = 15000
@@ -15,6 +16,8 @@ export const ORPHAN_HINT = 'Could not remove an older saved universe · storage 
 export const LAST_SEEN_KEY = 'lifeborn.lastSeen'
 const NAMES_PREFIX = 'lifeborn.names.'
 const PENDING_FEED_CAP = 500
+const PAGE_OBJECTS: readonly (keyof PageState)[] = ['away', 'lastSeen', 'view', 'feed', 'galaxies', 'milestones', 'toasts', 'rogueCauses', 'chronicle', 'lateStory']
+const PAGE_LISTS: readonly (keyof PageState)[] = ['pendingFeed', 'heartTitles', 'haloPairs', 'outsideZone']
 const EXPORT_WAIT_MS = 4000
 
 export interface StoryAway {
@@ -131,12 +134,13 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+/* What a resume reads without asking: a record that lacks a part is damaged, and is refused here rather than half restored. */
 export function isReadableRecord(record: SaveRecord): boolean {
   const page: unknown = record.page
   if (!isObject(page) || !isObject(page.names) || !Array.isArray(page.names.records)) {
     return false
   }
-  if (!isObject(page.away) || !isObject(page.lastSeen) || !isObject(page.view)) {
+  if (!PAGE_OBJECTS.every((part) => isObject(page[part])) || !PAGE_LISTS.every((part) => Array.isArray(page[part]))) {
     return false
   }
   return isObject(record.summary) && isObject(record.snapshot) && isObject(record.host) && Array.isArray(record.host.jetLastAt)
@@ -163,7 +167,7 @@ export interface RecordInput {
   lastSeen: PageState['lastSeen']
 }
 
-export function buildRecord(input: RecordInput): SaveRecord {
+export function buildRecord(input: RecordInput): StoredRecord {
   const { frame, save } = input
   let liveStars = 0
   let habitableStars = 0
@@ -195,8 +199,7 @@ export function buildRecord(input: RecordInput): SaveRecord {
     fingerprint: SIM_FINGERPRINT,
     rules: RULES_VERSION,
     summary,
-    snapshot: save.snapshot,
-    host: save.host,
+    packed: save.packed,
     page,
   }
 }
@@ -340,8 +343,19 @@ export class SavePersistence {
       away: this.away,
       lastSeen: this.lastSeen,
     })
-    for (const resolve of waiting) {
-      resolve(record)
+    if (waiting.length > 0) {
+      openRecord(record).then(
+        (opened) => {
+          for (const resolve of waiting) {
+            resolve(opened)
+          }
+        },
+        () => {
+          for (const resolve of waiting) {
+            resolve(null)
+          }
+        },
+      )
     }
     const store = this.deps.store
     if (!this.on || this.held || store === null) {

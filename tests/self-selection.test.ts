@@ -105,7 +105,7 @@ describe('a saved close-up of a body itself', () => {
     expect(resume(view({ selectedBody: 99 }), []).at).toEqual([])
   })
 
-  test('the field is written only while a body is chosen, so old saves and planet saves are unchanged', () => {
+  test('the field is written only while a body is chosen, so a planet save carries no self field', () => {
     const planetOnly = savedPlanetOf({ planet: { index: 1, name: 'x', moon: null } } as never, 10)
     expect(JSON.stringify(view({ planet: planetOnly, self: undefined }))).not.toContain('self')
   })

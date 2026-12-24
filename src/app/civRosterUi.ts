@@ -235,7 +235,7 @@ export class CivPresence {
   /* Who holds a galaxy, as its share bar shows it (null when no civ does); kept until the book, the star count or the hues change. */
   shareOf(members: ReadonlySet<number>, stars: number): ShareView | null {
     const { book, hues } = this.d.layer
-    const key = `${book.rev}|${stars}|${hues.size}|${hues.changes}`
+    const key = `${book.rev}|${stars}|${hues.size}`
     const held = this.shareMemo.get(members)
     if (held !== undefined && held.key === key) {
       return held.view

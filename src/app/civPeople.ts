@@ -28,7 +28,7 @@ export class CivPeople {
   /* Everything a view hangs on besides its place. `at` is the tick's wall time in ms. */
   keyOf(frame: FrameData, at: number): string {
     const { book, presence, chronicle, layer } = this.d
-    return `${book.rev}|${presence.roster.version}|${chronicle.rev}|${Math.floor(at / 1000)}|${this.d.watched()}|${layer.hues.size}|${layer.hues.changes}|${frame.speed === 0}`
+    return `${book.rev}|${presence.roster.version}|${chronicle.rev}|${Math.floor(at / 1000)}|${this.d.watched()}|${layer.hues.size}|${frame.speed === 0}`
   }
 
   /* A people wherever it lives, living or gone; rebuilt only when its key changes. */

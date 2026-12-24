@@ -18,7 +18,7 @@ const sinks = new WeakMap<Region, CivSink>()
 const scripts = new WeakMap<Region, (w: CivWorld) => CivScript>()
 
 export function freshCivState(): CivState {
-  return { origin: -1, world: null, host: new Int32Array(0), closed: new Uint8Array(0), linked: new Uint8Array(0), lifeWait: [], runs: {} }
+  return { origin: -1, world: null, host: new Int32Array(0), closed: new Uint8Array(0), linked: new Uint8Array(0), runs: {} }
 }
 
 export function civStateOf(region: Region): CivState {

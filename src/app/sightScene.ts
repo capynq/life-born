@@ -9,7 +9,7 @@ import { hueOrFixed } from './swarmScene'
 /* Which system has a rare sight over which of its worlds (LB-143, step 10): one at most, and none where warships or wrecks are. One that gives way to another is gone before the next comes. */
 
 type Book = Pick<CivBook, 'civs' | 'epitaphs' | 'rev' | 'worldYear' | 'sysOfHost'>
-type Hues = Pick<HueBook, 'hueOf' | 'changes'>
+type Hues = Pick<HueBook, 'hueOf' | 'size'>
 
 export class SightScene {
   readonly sites = new Map<number, SightSite>()
@@ -24,7 +24,7 @@ export class SightScene {
 
   /* `guards` are the systems with warships or wrecks (GuardScene.sites); `clock` is the stations', and with `still` nothing eases, for that clock stands. */
   sync(book: Book, guards: ReadonlyMap<number, unknown>, hues: Hues, clock: number, still: boolean): void {
-    const key = `${book.rev}|${hues.changes}|${Math.floor(book.worldYear / DERELICT_STEP)}|${[...guards.keys()].join()}`
+    const key = `${book.rev}|${hues.size}|${Math.floor(book.worldYear / DERELICT_STEP)}|${[...guards.keys()].join()}`
     if (key === this.key && !this.leaving) {
       return
     }

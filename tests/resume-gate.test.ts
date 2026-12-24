@@ -8,7 +8,7 @@ import { CARRIER_SPEED, SPEED_LADDER, stopOfYears, wireOf } from '../src/speedLa
 import { STAGE } from '../src/systems/civ/config'
 import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 import { SpeedControl } from '../src/ui/speed'
-import type { FrameData, WorkerSave } from '../src/worker/protocol'
+import type { FrameData, TakenSave } from '../src/worker/protocol'
 import { SimHost } from '../src/worker/simHost'
 
 /* A save made under the civ hold resumes under it: the worker stays at rest until the page has put the selection back and the hold has decided (LB-133, finding 2). */
@@ -20,7 +20,7 @@ const CITY_PICK = 1
 const HELD = SPEED_LADDER[stopOfYears(10)]
 
 function civ(over: Partial<CivInfo> = {}): CivInfo {
-  return { id: 3, parent: -1, homeHost: HOST, slot: SLOT, capitalSys: -1, galaxy: 0, stage: STAGE.worldwide, stageYear: 1_000_000, born: 0, lights: 0, peak: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, K: 0.5, P: 0.5, cover: 0.2, seatHost: HOST, seatSlot: SLOT, lostHost: -1, lostSlot: -1, lostAt: -1, ring: 0, homeSys: -1, lostConflict: 0, ...over }
+  return { id: 3, parent: -1, homeHost: HOST, slot: SLOT, capitalSys: -1, galaxy: 0, birthGalaxy: 0, stage: STAGE.worldwide, stageYear: 1_000_000, born: 0, lights: 0, peak: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, K: 0.5, P: 0.5, cover: 0.2, seatHost: HOST, seatSlot: SLOT, lostHost: -1, lostSlot: -1, lostAt: -1, ring: 0, homeSys: -1, lostConflict: 0, ...over }
 }
 
 function boot(armed: boolean, selected = true) {
@@ -178,7 +178,7 @@ const FRAME_MS = 16
 const MONTHS_3 = SPEED_LADDER[stopOfYears(0.25)]
 const YEAR_1 = SPEED_LADDER[stopOfYears(1)]
 
-let base: WorkerSave
+let base: TakenSave
 beforeAll(() => {
   const host = new SimHost({ seed: 4, threads: 0, budgetMs: Infinity })
   host.handle({ type: 'command', command: { type: 'bang' } })

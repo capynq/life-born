@@ -186,11 +186,6 @@ export class CivFx {
   levelOf(civ: number): number {
     return this.levels.get(civ) ?? BASE_LEVEL
   }
-
-  /* Civs some mark still shows for after their end. */
-  holds(civ: number): boolean {
-    return this.embers.some((e) => e.civ === civ) || this.fades.some((e) => e.civ === civ) || this.pulses.some((p) => p.civ === civ)
-  }
 }
 
 function trim<T>(list: T[], max: number): void {

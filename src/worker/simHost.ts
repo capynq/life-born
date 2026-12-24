@@ -17,7 +17,7 @@ import { ImpactWatch } from './impactWatch'
 import { SysTripsWatch } from './sysTrips'
 import { COMMAND_LOG_KEEP, clampSpeed, PaceEase } from './pace'
 import { Smoother } from './smoother'
-import type { FrameData, FrameStats, FromWorker, ResumeState, ToWorker, WorkerSave, WorldParams } from './protocol'
+import type { FrameData, FrameStats, FromWorker, ResumeState, TakenSave, ToWorker, WorldParams } from './protocol'
 
 export { createGameRegion, type GameRegionOptions } from './gameRegion'
 export { Smoother } from './smoother'
@@ -178,7 +178,7 @@ export class SimHost {
     return this.region.steps > this.lastSaveSteps || (this.civPacer.year ?? Number.NEGATIVE_INFINITY) > this.lastSaveYear
   }
 
-  takeSave(atMs: number = this.clock()): WorkerSave {
+  takeSave(atMs: number = this.clock()): TakenSave {
     const { region } = this
     catchUpWorlds(region)
     const snapshot = region.snapshot()

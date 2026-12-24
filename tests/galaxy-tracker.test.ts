@@ -280,20 +280,4 @@ describe('galaxy age never falls', () => {
     expect(left).toBeGreaterThanOrEqual(last)
   })
 
-  test('a save without births loads with no age floor, then gets a finite age on the next run', () => {
-    const source = sourceOf(340)
-    const d = driver(7, source)
-    d.step([range(0, 340)])
-    const uid = d.tracker.list[0].uid
-    const old = { ...d.tracker.exportState(), births: undefined }
-    const restored = new GalaxyTracker(7)
-    restored.importState(old as Parameters<GalaxyTracker['importState']>[0])
-    expect(restored.ageOf(uid, d.time)).toBeUndefined()
-    ;(restored as unknown as { finder: unknown }).finder = { linkLength: 0, find: () => [range(0, 340)] }
-    restored.observe(source, d.time + 1, d.clock + 2000)
-    const age = restored.ageOf(uid, d.time + 1)
-    expect(age).toBeDefined()
-    expect(Number.isFinite(age ?? Number.NaN)).toBe(true)
-    expect(age ?? 0).toBeGreaterThan(0)
-  })
 })

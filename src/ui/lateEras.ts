@@ -129,7 +129,7 @@ export class LateEras {
 }
 
 export interface LateStoryState {
-  beats?: LateBeatsState
+  beats: LateBeatsState
   eras: LateErasState
   births: number
   worldSeen: boolean

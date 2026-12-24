@@ -27,17 +27,6 @@ export interface HandPageState {
   pending?: HandPending
 }
 
-export interface SeedWorld {
-  sysId: number
-  slot: number
-  rung: number
-}
-
-export interface SeedCiv {
-  id: number
-  tps: readonly number[]
-}
-
 export function sparksOf(key: string): number {
   const kind = key.slice(0, key.indexOf(':')) as EarnKind
   return SPARKS[kind] ?? 0
@@ -46,16 +35,12 @@ export function sparksOf(key: string): number {
 export class HandEarn {
   private readonly keys = new Set<string>()
   private total = 0
-  private seedOwed: boolean
 
-  /* `restored` is the save's `page.hand`; a resumed save without one (nothing earned) is seeded once from what it already holds. */
-  constructor(restored: HandPageState | undefined, resumed: boolean) {
+  /* `restored` is the save's `page.hand`, absent in a new universe. */
+  constructor(restored: HandPageState | undefined) {
     for (const key of restored?.earned ?? []) {
-      if (!key.startsWith(FIRST_PREFIX) || PAYS_FIRST.has(key.slice(FIRST_PREFIX.length))) {
-        this.add(key)
-      }
+      this.add(key)
     }
-    this.seedOwed = resumed && (restored === undefined || restored.earned.length === 0)
   }
 
   get sparks(): number {
@@ -102,33 +87,6 @@ export class HandEarn {
     if (watched) {
       this.add(`tp:${civ}.${tp}`)
     }
-  }
-
-  /* A resumed save with nothing earned, once and quietly: the life of its saved worlds and the turning points of its saved civs, as they stand. Story firsts need no seed: they are read from the Story each time. */
-  get seeding(): boolean {
-    return this.seedOwed
-  }
-
-  /* While seeding: the saved worlds' life and the saved civs' turning points; endSeed closes it for good. */
-  seed(worlds: readonly SeedWorld[], civs: readonly SeedCiv[]): void {
-    if (!this.seedOwed) {
-      return
-    }
-    for (const w of worlds) {
-      if (w.rung >= 1) {
-        this.add(`life:${w.sysId}.${w.slot}`)
-      }
-      this.noteRise(w.sysId, w.slot, w.rung, true)
-    }
-    for (const civ of civs) {
-      for (const tp of civ.tps) {
-        this.noteTurn(civ.id, tp, true)
-      }
-    }
-  }
-
-  endSeed(): void {
-    this.seedOwed = false
   }
 
   private add(key: string): void {

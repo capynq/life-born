@@ -66,11 +66,6 @@ describe('calendar ticks', () => {
     expect(tickTip(disc, 'Fenosa', GYR_TIME)).toBe('First disc galaxy · Fenosa · 2.4 Gyr')
     expect(tickTip(disc, undefined, GYR_TIME)).toBe('First disc galaxy · 2.4 Gyr')
   })
-
-  test('a restored row whose pin no longer exists (the dropped half-dead news) shows its own text', () => {
-    const old = entryOf({ pin: 'halfDead' as never, pinned: true, time: GYR_TIME, text: 'Half of all the stars ever born have died' })
-    expect(tickTip(old, undefined, GYR_TIME)).toBe('Half of all the stars ever born have died')
-  })
 })
 
 describe('calendar clicks', () => {

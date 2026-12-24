@@ -3,6 +3,7 @@ import { gunzipSync } from 'node:zlib'
 import { deserialize } from 'node:v8'
 import { readFileSync } from 'node:fs'
 import { entryOf, type SaveRecord } from '../src/save/format'
+import { packRecord } from '../src/save/packed'
 import { memorySaveStore, memoryStorage, readIndex, writeIndex } from '../src/save/db'
 import { openUniverseBytes } from '../src/save/universeIO'
 import { writeUniverseFile } from '../src/save/universeFile'
@@ -41,7 +42,7 @@ describe('opening a file when three universes are stored', () => {
     const entries = [1, 2, 3].map((i) => ({ ...entryOf(record), key: `saved-${i}`, seed: 100 + i, savedAt: 1000 * i }))
     writeIndex(storage, entries)
     for (const entry of entries) {
-      await store.put({ ...record, ...entry })
+      await store.put(packRecord({ ...record, ...entry }))
     }
     return { store, storage, record }
   }

@@ -4,8 +4,8 @@ import type { CivLayer } from '../app/civLayer'
 import type { SwarmMark } from '../app/civSwarms'
 import type { FlowStats } from '../app/civFlow'
 
-const ROW_NAMES = ['id', 'parent', 'homeHost', 'slot', 'capital', 'galaxy', 'stage', 'stageYear', 'born', 'lights', 'peak', 'tpMask', 'flags', 'pattern', 'patternStart', 'K', 'P', 'C', 'cover', 'seatHost', 'seatSlot', 'lostHost', 'lostSlot', 'lostAt', 'ring', 'homeSys', 'lostConflict'] as const
-const EPITAPH_NAMES = ['id', 'homeSys', 'born', 'ended', 'cause', 'peak', 'parent', 'slot', 'ice', 'stars', 'joined', 'ascended'] as const
+const ROW_NAMES = ['id', 'parent', 'homeHost', 'slot', 'capital', 'galaxy', 'stage', 'stageYear', 'born', 'lights', 'peak', 'tpMask', 'flags', 'pattern', 'patternStart', 'K', 'P', 'C', 'cover', 'seatHost', 'seatSlot', 'lostHost', 'lostSlot', 'lostAt', 'ring', 'homeSys', 'lostConflict', 'birthGalaxy'] as const
+const EPITAPH_NAMES = ['id', 'homeSys', 'born', 'ended', 'cause', 'peak', 'parent', 'slot', 'ice', 'stars', 'joined', 'ascended', 'birthGalaxy'] as const
 const ASK_NAMES = ['civ', 'tp', 'cause', 'opened', 'deadline'] as const
 
 const ALONG = Array.from({ length: 19 }, (_, k) => (k + 1) / 20)
@@ -19,7 +19,7 @@ export interface CivReadout {
   ships: number
 }
 
-/* The map layer's cost and hues (LB-9 C4): table read (per new frame), scene build and draw ms per frame as p50 / p95 over the last samples, the hue of each civ that holds one, whether two civs in view share one, and the overflow count. */
+/* The map layer's cost and hues (LB-9 C4): table read (per new frame), scene build and draw ms per frame as p50 / p95 over the last samples, the hue of each civ, and whether two civs in view share one. */
 export interface CivLayerReadout {
   read: { p50: number; p95: number; n: number }
   build: { p50: number; p95: number; n: number }
@@ -28,8 +28,6 @@ export interface CivLayerReadout {
   hues: Record<string, number>
   inView: number[]
   clash: boolean
-  overflows: number
-  changes: number
   tally: ReturnType<CivLayer['tally']>
   capitals: { civ: number; lights: number; stage: number; host: number; x: number; y: number }[]
   worlds: { civ: number; x: number; y: number; role: string }[]
@@ -90,12 +88,15 @@ function capitalsOf(layer: CivLayer, frame: FrameData | null): CivLayerReadout['
 
 function layerReadout(layer: CivLayer, frame: FrameData | null): CivLayerReadout {
   const hues: Record<string, number> = {}
-  for (const civ of layer.hues.holders()) {
-    hues[String(civ)] = layer.hues.hueOf(civ)
+  for (let civ = 0; civ < layer.hues.size; civ++) {
+    const hue = layer.hues.hueOf(civ)
+    if (hue >= 0) {
+      hues[String(civ)] = hue
+    }
   }
   const inView = layer.inViewCivs()
   const shown = inView.map((civ) => layer.hues.hueOf(civ))
-  return { read: quantiles(layer.readMs), build: quantiles(layer.buildMs), draw: quantiles(layer.drawMs), dom: quantiles(layer.domMs), hues, inView, clash: new Set(shown).size !== shown.length, overflows: layer.hues.overflows, changes: layer.hues.changes, tally: layer.tally(), capitals: capitalsOf(layer, frame), worlds: layer.worlds.map((w) => ({ ...w })), nods: layer.nods?.all() ?? [], nodsMissed: [...(layer.nods?.missed ?? [])] }
+  return { read: quantiles(layer.readMs), build: quantiles(layer.buildMs), draw: quantiles(layer.drawMs), dom: quantiles(layer.domMs), hues, inView, clash: new Set(shown).size !== shown.length, tally: layer.tally(), capitals: capitalsOf(layer, frame), worlds: layer.worlds.map((w) => ({ ...w })), nods: layer.nods?.all() ?? [], nodsMissed: [...(layer.nods?.missed ?? [])] }
 }
 
 /* Dev only (LB-9 C3): `civs()` decodes the latest frame's civ tables; `civWatch` and `civChoice` send the year-keyed commands the C5 card will send. */

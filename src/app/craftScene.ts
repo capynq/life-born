@@ -22,12 +22,12 @@ export class CraftScene {
   rev = 0
   private key = ''
 
-  sync(book: Pick<CivBook, 'civs' | 'rev' | 'count' | 'sys' | 'civ' | 'colony' | 'flags' | 'sysOfHost'>, swarms: Pick<SwarmIndex, 'byHost' | 'rev'>, hues: Pick<HueBook, 'hueOf' | 'changes' | 'size'>, phase: ReadonlyMap<number, number>): void {
+  sync(book: Pick<CivBook, 'civs' | 'rev' | 'count' | 'sys' | 'civ' | 'colony' | 'flags' | 'sysOfHost'>, swarms: Pick<SwarmIndex, 'byHost' | 'rev'>, hues: Pick<HueBook, 'hueOf' | 'size'>, phase: ReadonlyMap<number, number>): void {
     let phases = ''
     for (const [civ, p] of phase) {
       phases += `${civ}:${p},`
     }
-    const key = `${book.rev}|${swarms.rev}|${hues.changes}|${hues.size}|${phases}`
+    const key = `${book.rev}|${swarms.rev}|${hues.size}|${phases}`
     if (key === this.key) {
       return
     }

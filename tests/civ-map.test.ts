@@ -8,7 +8,7 @@ import { CIV_MARK, CIV_ROW_COLUMNS, CIV_SHIP_COLUMNS } from '../src/features/civ
 import { Camera } from '../src/render/camera'
 import { WORLD_INK_BASE, WORLD_INK_HEX } from '../src/render/worldInk'
 import { CIV_HUES, CIV_INK_HEX, edgeInk, fillInk, INK_BASE, lineInk, MAP_INK, routeInk, shadeInk, tintInk, washInk } from '../src/render/civInk'
-import { HueBook, hueDistance } from '../src/render/civHues'
+import { hueDistance } from '../src/render/civHues'
 import { CivGlass } from '../src/render/glass/civGlass'
 import { REACH_PX } from '../src/render/glass/glass.constants'
 import { Framebuffer } from '../src/render/framebuffer'
@@ -141,62 +141,6 @@ describe('civ inks', () => {
         expect(hueDistance(hue, other)).toBeGreaterThan(25)
       }
     }
-  })
-})
-
-describe('hue book', () => {
-  test('no two civs in view share a hue, and a hue sticks to its civ', () => {
-    const book = new HueBook()
-    book.assign([1, 2, 3], () => -1)
-    const first = [1, 2, 3].map((c) => book.hueOf(c))
-    expect(new Set(first).size).toBe(3)
-    book.assign([2, 3, 4], () => -1)
-    expect([2, 3].map((c) => book.hueOf(c))).toEqual(first.slice(1))
-    expect(new Set([2, 3, 4].map((c) => book.hueOf(c))).size).toBe(3)
-  })
-
-  test('a newcomer avoids every held hue while one is free, and a breakaway avoids its parent', () => {
-    const book = new HueBook()
-    book.assign([1], () => -1)
-    book.assign([2], () => -1)
-    expect(book.hueOf(2)).not.toBe(book.hueOf(1))
-    book.assign([3], (civ) => (civ === 3 ? 1 : -1))
-    expect(book.hueOf(3)).not.toBe(book.hueOf(1))
-  })
-
-  test('two civs that met with one hue both keep it, and the meeting is counted', () => {
-    const book = new HueBook()
-    for (let civ = 0; civ < CIV_HUES; civ++) {
-      book.assign([civ], () => -1)
-    }
-    book.assign([100], () => -1)
-    const shared = book.hueOf(100)
-    const older = [...Array(CIV_HUES).keys()].find((civ) => book.hueOf(civ) === shared)!
-    const before = book.overflows
-    book.assign([older, 100], () => -1)
-    expect(book.hueOf(older)).toBe(shared)
-    expect(book.hueOf(100)).toBe(shared)
-    expect(book.overflows).toBe(before + 1)
-    expect(book.changes).toBe(0)
-  })
-
-  test('past the hue count a newcomer repeats a hue from another galaxy, not one its galaxy-mates wear', () => {
-    const book = new HueBook()
-    const civs = [...Array(CIV_HUES).keys()]
-    book.assign(civs, () => -1)
-    const mates = civs.slice(0, CIV_HUES / 2)
-    book.assign([...civs, 100], () => -1, () => 0, (civ) => (civ === 100 ? mates : []))
-    expect(mates.map((c) => book.hueOf(c))).not.toContain(book.hueOf(100))
-  })
-
-  test('past the hue count a hue repeats and is counted', () => {
-    const book = new HueBook()
-    const civs = [...Array(CIV_HUES + 2).keys()]
-    book.assign(civs, () => -1)
-    expect(book.overflows).toBe(2)
-    expect(new Set(civs.slice(0, CIV_HUES).map((c) => book.hueOf(c))).size).toBe(CIV_HUES)
-    book.release(0)
-    expect(book.hueOf(0)).toBe(-1)
   })
 })
 
@@ -425,7 +369,7 @@ describe('civ roster', () => {
     roster.observe(book, 1, 1.1e10)
     expect(roster.statusOf(1, book.civs.get(1), 30)).toBe('brink')
     const ended = frameOf(STARS, [civRow(2, 13, 103, 1)], [lightRow(103, 13, 2)])
-    ;(ended as { civEpitaphs: Float64Array }).civEpitaphs = Float64Array.from([1, 100, 0, 1, 1, 9, -1, 1, 0, 1, -1, 0])
+    ;(ended as { civEpitaphs: Float64Array }).civEpitaphs = Float64Array.from([1, 100, 0, 1, 1, 9, -1, 1, 0, 1, -1, 0, -1])
     book.read(ended)
     roster.observe(book, 2, 1.2e10)
     const rows = roster.rows(book, 2)

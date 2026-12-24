@@ -125,7 +125,7 @@ export function defaultOmega(kind: number, mass: number): number {
   return kind === Kind.NeutronStar ? (2 * Math.PI) / NS_TYPICAL_S : 0
 }
 
-/* The signed angular velocity now. A body with rot 0 (born before LB-77, or with no rule) reads as the default for its kind, born at age 0. */
+/* The signed angular velocity now. A body with rot 0 (no rule has set one) reads as the default for its kind, born at age 0. */
 export function omegaNow(kind: number, mass: number, age: number, rot: number, rotAge: number, fuel = 0): number {
   const ref = rot !== 0 ? rot : defaultOmega(kind, mass)
   if (ref === 0) {

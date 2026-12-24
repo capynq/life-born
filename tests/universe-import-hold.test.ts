@@ -4,6 +4,7 @@ import { deserialize } from 'node:v8'
 import { readFileSync } from 'node:fs'
 import { commitSave, KEEP_UNIVERSES, memorySaveStore, memoryStorage, type SaveStore } from '../src/save/db'
 import { universeKey, type SaveRecord } from '../src/save/format'
+import { packRecord, packSimState } from '../src/save/packed'
 import { SavePersistence } from '../src/save/persist'
 import { openOverSaves } from '../src/save/universeIO'
 import { writeUniverseFile } from '../src/save/universeFile'
@@ -40,7 +41,7 @@ function pageOf(record: SaveRecord, store: SaveStore, more: Partial<ConstructorP
 }
 
 async function stepsAfterAutosave(persist: SavePersistence, store: SaveStore, key: string): Promise<number | undefined> {
-  persist.onSave({ snapshot: {}, host: {}, steps: 999999, time: 1, epochTime: 1 } as never)
+  persist.onSave({ packed: packSimState({ snapshot: {}, host: {} } as never), steps: 999999, time: 1, epochTime: 1 } as never)
   await new Promise((resolve) => setTimeout(resolve, 0))
   return (await store.get(key))?.steps
 }
@@ -74,7 +75,7 @@ describe('an autosave while a file is opened', () => {
       },
     }
     const persist = pageOf(record, store)
-    persist.onSave({ snapshot: {}, host: {}, steps: 999999, time: 1, epochTime: 1 } as never)
+    persist.onSave({ packed: packSimState({ snapshot: {}, host: {} } as never), steps: 999999, time: 1, epochTime: 1 } as never)
     const opened = openOverSaves(await writeUniverseFile(record), persist, memoryStorage())
     await new Promise((resolve) => setTimeout(resolve, 50))
     release()
@@ -88,7 +89,7 @@ describe('an autosave while a file is opened', () => {
     const store = memorySaveStore()
     const storage = memoryStorage()
     for (let at = 0; at < KEEP_UNIVERSES; at++) {
-      await commitSave(store, storage, { ...record, key: `other-${at}`, savedAt: at })
+      await commitSave(store, storage, packRecord({ ...record, key: `other-${at}`, savedAt: at }))
     }
     const persist = pageOf(record, store)
     const asked = openOverSaves(await writeUniverseFile(record), persist, storage, () => Promise.reject(new Error('the question failed')))
@@ -126,7 +127,7 @@ describe('an autosave while a file is opened', () => {
     const store: SaveStore = { ...inner, put: (saved) => (puts++ === 0 ? gate.then(() => inner.put(saved)) : inner.put(saved)) }
     const persist = pageOf(record, store)
     for (let at = 0; at < 2; at++) {
-      persist.onSave({ snapshot: {}, host: {}, steps: 999999, time: 1, epochTime: 1 } as never)
+      persist.onSave({ packed: packSimState({ snapshot: {}, host: {} } as never), steps: 999999, time: 1, epochTime: 1 } as never)
     }
     let free = false
     const done = persist.hold(true).then(() => {
@@ -146,7 +147,7 @@ describe('an autosave while a file is opened', () => {
         throw new Error('no place to show it')
       },
     })
-    persist.onSave({ snapshot: {}, host: {}, steps: 999999, time: 1, epochTime: 1 } as never)
+    persist.onSave({ packed: packSimState({ snapshot: {}, host: {} } as never), steps: 999999, time: 1, epochTime: 1 } as never)
     expect((await openOverSaves(await writeUniverseFile(record), persist, memoryStorage())).ok).toBe(true)
   })
 })

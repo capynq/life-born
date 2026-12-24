@@ -17,8 +17,8 @@ export class SwarmScene {
   readonly rings = new Map<number, HomeRing[]>()
   private key = ''
 
-  sync(book: Pick<CivBook, 'civs' | 'rev'>, swarms: Pick<SwarmIndex, 'byHost' | 'rev'>, hues: Pick<HueBook, 'hueOf' | 'changes' | 'size'>): void {
-    const key = `${book.rev}|${swarms.rev}|${hues.changes}|${hues.size}`
+  sync(book: Pick<CivBook, 'civs' | 'rev'>, swarms: Pick<SwarmIndex, 'byHost' | 'rev'>, hues: Pick<HueBook, 'hueOf' | 'size'>): void {
+    const key = `${book.rev}|${swarms.rev}|${hues.size}`
     if (key === this.key) {
       return
     }

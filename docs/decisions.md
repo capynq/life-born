@@ -5,6 +5,8 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
 ## 2026-12-24
 
 - **Rare worlds and objects become possible, inside real physics** (owner: "consider lightening boundaries of generations ... so we can see some more rare planets or objects, like J1407 b in real life or even bigger - most matter is to not violate real physics ... or a bit lightened rules for sake of the gameplay"; LB-144). It covers every kind of body it applies to, not only planets. Examples as pictures first, then the build.
+- **Rare worlds are built as step A, then step B** (owner, on the example sheets: "do A then B"; LB-144). A draws what the sim already holds: birth discs of giants, wanderers with a disc, brown dwarfs, tails, puffs, dimming and runaway stars. B widens the generator: rings larger than J1407 b's, double planets, wild orbits, touching stars, ring galaxies.
+- **No old saves until there is something published** (owner: "until some potential publishing - we don't care much about old saves and their compatibility, so drop any backwards compatibility code if exists"). This confirms 2026-11-26 and 2026-11-27: a change may break saves whenever it helps, nothing waits for another one that breaks them too, and code that reads older shapes is removed, not kept.
 
 ## 2026-12-23
 

@@ -256,7 +256,6 @@ describe('the star ledger stays bounded (L18-2)', () => {
     expect(hist.n).toBe(100_000)
     expect(hist.bins.length).toBe(128)
     expect(JSON.stringify(starLedger(region)).length).toBeLessThan(5000)
-    expect(starLedger(region).birthMasses).toBeUndefined()
   })
 
   test('the quantiles stay within a bin of the exact ones, and the largest is exact', () => {
@@ -271,14 +270,5 @@ describe('the star ledger stays bounded (L18-2)', () => {
       expect(Math.abs(birthMassQuantile(hist, q) / exact - 1)).toBeLessThan(0.08)
     }
     expect(hist.max).toBe(Math.max(...masses))
-  })
-
-  test('a save with the old array folds it into the histogram once', () => {
-    const region = handRegion(1)
-    const ledger = starLedger(region)
-    ledger.birthMasses = [12, 13, 40]
-    noteBirth(region, 'grid', 12, 0, 0)
-    expect(starLedger(region).birthMasses).toBeUndefined()
-    expect(birthMassHistOf(starLedger(region)).n).toBe(4)
   })
 })

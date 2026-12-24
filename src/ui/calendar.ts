@@ -64,10 +64,7 @@ export function tickTip(entry: FeedEntry, galaxyName: string | undefined, age: n
   if (entry.pin === undefined) {
     return entry.text
   }
-  const label: string | undefined = PIN_TITLE[entry.pin]
-  if (label === undefined) {
-    return entry.text
-  }
+  const label = PIN_TITLE[entry.pin]
   const title = galaxyName === undefined ? label : `${label} · ${galaxyName}`
   return `${title} · ${formatYearsShort(yearsOf(age))}`
 }

@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import { Camera } from '../src/render/camera'
 import { GalaxyBorders, OUTLINE_BINS, OUTLINE_LEN, binAngle, profileOf } from '../src/render/galaxyBorders'
 import { Kind } from '../src/sim/bodies'
-import { GalaxyTracker } from '../src/galaxies/tracker'
 import { MORPH_WINS, settleMorph, type MorphTrack, type Morphology } from '../src/galaxies/morphology'
 import type { Galaxy } from '../src/galaxies/tracker'
 import type { FrameBodies } from '../src/galaxies/membership'
@@ -188,12 +187,6 @@ describe('morphology hysteresis', () => {
       track = settleMorph(track, observed)
     }
     expect(track.morph).toBe('DISC')
-  })
-
-  test('a save without morphology state still imports', () => {
-    const legacy = { ...new GalaxyTracker(7).exportState(), morphs: undefined }
-    const tracker = new GalaxyTracker(7)
-    expect(() => tracker.importState(legacy)).not.toThrow()
   })
 })
 

@@ -379,7 +379,3 @@ function awakeNow(holeState: number, windAt: number | null | undefined, time: nu
   }
   return windAt !== null && windAt !== undefined && time - windAt < CORE_HOLD_S
 }
-
-export function restoredChronicle(state: GalaxyChronicleState | undefined): GalaxyChronicle {
-  return state === undefined ? new GalaxyChronicle() : GalaxyChronicle.fromJSON(state)
-}

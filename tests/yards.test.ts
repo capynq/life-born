@@ -72,7 +72,7 @@ const tables = (): Parameters<typeof launchesOf>[0] =>
 describe('the scene', () => {
   test('the slip a launch puts there has come in while its ship is still on it, stays, and goes as it came', () => {
     const scene = new YardScene()
-    const hues = { hueOf: () => 3, changes: 0 }
+    const hues = { hueOf: () => 3, size: 1 }
     const flying = { craft: new Map<number, SystemCraft>(), rev: 1 }
     const book = tables()
     scene.sync(book, flying, hues, 10, false)
@@ -94,7 +94,7 @@ describe('the scene', () => {
 
   test('a yard is there at once after a load, and comes and goes in EASE_S later', () => {
     const scene = new YardScene()
-    const hues = { hueOf: () => 3, changes: 0 }
+    const hues = { hueOf: () => 3, size: 1 }
     const flying = { craft: new Map([[1, swarm()]]), rev: 1 }
     scene.sync(tables(), flying, hues, 10, false)
     expect(scene.sites.get(3)?.map((s) => s.swarm)).toEqual([HERE])

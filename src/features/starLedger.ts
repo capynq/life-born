@@ -66,8 +66,6 @@ export interface StarLedger {
   deathSites: DeathSite[]
   births: BirthCounts
   birthMassHist?: BirthMassHist
-  /* Only in a save from before the histogram: folded into birthMassHist the first time it is read. */
-  birthMasses?: number[]
   remnantRemovals: RemnantRemovals
   remnantRemovalAges: number[]
   starExits: StarExitRecord[]
@@ -151,15 +149,7 @@ export function starLedger(region: Region): StarLedger {
 }
 
 export function birthMassHistOf(ledger: StarLedger): BirthMassHist {
-  if (ledger.birthMassHist === undefined) {
-    ledger.birthMassHist = emptyBirthMassHist()
-  }
-  if (ledger.birthMasses !== undefined) {
-    for (const mass of ledger.birthMasses) {
-      addBirthMass(ledger.birthMassHist, mass)
-    }
-    delete ledger.birthMasses
-  }
+  ledger.birthMassHist ??= emptyBirthMassHist()
   return ledger.birthMassHist
 }
 

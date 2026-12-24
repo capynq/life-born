@@ -10,7 +10,7 @@ import { CLOCK_WRAP_YEARS, SPACE_AGE_STEP_YEARS, STATION_STEP_YEARS } from './st
 import { hueOrFixed } from './swarmScene'
 
 type Book = Pick<CivBook, 'civs' | 'epitaphs' | 'rev' | 'worldYear' | 'sysOfHost'>
-type Hues = Pick<HueBook, 'hueOf' | 'changes' | 'size'>
+type Hues = Pick<HueBook, 'hueOf' | 'size'>
 
 /* Who has stations over which world (LB-143), by system: each living people over its seat, and for as long as ruins show the broken ones of a people that ended. Read again only when the tables, the hues or a pattern's phase change, or a step of years has passed. */
 export class StationScene {
@@ -35,7 +35,7 @@ export class StationScene {
       phases += `${civ}:${p},`
     }
     const step = this.young ? SPACE_AGE_STEP_YEARS : STATION_STEP_YEARS
-    const key = `${book.rev}|${hues.changes}|${hues.size}|${step}|${Math.floor(book.worldYear / step)}|${phases}`
+    const key = `${book.rev}|${hues.size}|${step}|${Math.floor(book.worldYear / step)}|${phases}`
     if (key === this.key) {
       return
     }

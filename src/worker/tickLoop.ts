@@ -1,3 +1,4 @@
+import { packSave } from '../save/packed'
 import type { WorkerSave } from './protocol'
 import type { FaultInfo } from './fault'
 import { describeFault } from './fault'
@@ -45,7 +46,7 @@ export function startTickLoop(host: SimHost, emit: (result: TickResult) => void,
       nextFrameAt = Math.max(nextFrameAt + frameIntervalMs(host.speed * host.paceScaleNow), now)
     }
     if (saving) {
-      emitSave(host.takeSave(postedAt))
+      emitSave(packSave(host.takeSave(postedAt)))
     }
     if (backlog) {
       yieldNow()

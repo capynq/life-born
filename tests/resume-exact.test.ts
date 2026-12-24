@@ -4,7 +4,7 @@ import { civDigestOf } from '../src/features/civs'
 import { lifeDigestOf } from '../src/features/life'
 import type { SystemRecord } from '../src/features/planetSystems'
 import { bodyStateHash, fullStateHash } from '../src/sim/stateHash'
-import type { ResumeState, WorkerSave } from '../src/worker/protocol'
+import type { ResumeState, TakenSave } from '../src/worker/protocol'
 import { SimHost, startTickLoop } from '../src/worker/simHost'
 import { configUniverseDefaults, optionsFromSearch } from '../src/save/boot'
 import type { UniverseOptions } from '../src/save/format'
@@ -33,7 +33,7 @@ function runTo(host: SimHost, steps: number): void {
   }
 }
 
-function resumeFrom(save: WorkerSave): SimHost {
+function resumeFrom(save: TakenSave): SimHost {
   return new SimHost({ seed: SEED, threads: 0, resume: { snapshot: save.snapshot, host: save.host } })
 }
 

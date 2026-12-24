@@ -73,7 +73,7 @@ describe('universe files', () => {
 
   test('a file of another version is refused with a reason', async () => {
     const record = fixtureRecord()
-    const others = [{ rules: RULES_VERSION - 1 }, { rules: RULES_VERSION + 1 }, { rules: undefined }, { format: SAVE_FORMAT + 1 }]
+    const others = [{ rules: RULES_VERSION - 1 }, { rules: RULES_VERSION + 1 }, { format: SAVE_FORMAT + 1 }]
     for (const change of others) {
       expect(await rejection(await writeUniverseFile({ ...record, ...change }))).toBe(OTHER_VERSION_FILE)
     }

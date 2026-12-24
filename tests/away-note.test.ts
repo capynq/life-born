@@ -21,6 +21,7 @@ function input(overrides: Partial<AwayInput> & { tally?: AwayTally }): AwayInput
     summary: summaryAt(1.2e9),
     tally: emptyTally(0),
     stories: [],
+    savedSpeed: 1,
     ...overrides,
   }
 }

@@ -43,7 +43,7 @@ const bookOf = (civs: CivInfo[], stars: Star[] = [], worldYear = YEAR, epitaphs:
     sysOfHost: (host: number) => (host < 0 ? -1 : host - 100),
   }) as unknown as Book
 
-const hues = { hueOf: (civ: number) => civ % 8, changes: 0 }
+const hues = { hueOf: (civ: number) => civ % 8, size: 1 }
 const seen = (scene: GuardScene, book: Book, rows: WarRow[] = [], clock = 0, watched: WatchedLog | null = null, still = false): ReadonlyMap<number, GuardSite[]> => {
   scene.read(book, rows)
   scene.sync(book, hues, watched, clock, still)

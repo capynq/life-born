@@ -12,6 +12,8 @@ export interface CivInfo {
   slot: number
   capitalSys: number
   galaxy: number
+  /* The galaxy it was born in: mergers move `galaxy`, never this. */
+  birthGalaxy: number
   stage: number
   stageYear: number
   born: number
@@ -40,7 +42,7 @@ export interface CivInfo {
   lostConflict: number
 }
 
-/* An ended civ (civEpitaphs): its home system, the years it was born and ended, why (END in systems/civ/config), its peak lights, the civ it broke away from (-1 for none), its birth slot (-1 for a breakaway), whether it lived under the ice and reached the stars, the civ it joined (-1 for none) and whether it ascended at its brink. */
+/* An ended civ (civEpitaphs): its birth galaxy, its home system, the years it was born and ended, why (END in systems/civ/config), its peak lights, the civ it broke away from (-1 for none), its birth slot (-1 for a breakaway), whether it lived under the ice and reached the stars, the civ it joined (-1 for none) and whether it ascended at its brink. */
 export interface Epitaph {
   id: number
   homeSys: number
@@ -54,6 +56,7 @@ export interface Epitaph {
   stars: boolean
   joined: number
   ascended: boolean
+  birthGalaxy: number
 }
 
 export interface LightChange {
@@ -75,6 +78,8 @@ export class CivBook {
   readonly epitaphs = new Map<number, Epitaph>()
   readonly indexOfSys = new Map<number, number>()
   count = 0
+  /* The highest id of any people read, -1 before the first. */
+  topCiv = -1
   /* Bumps whenever the civ rows or the lights changed, for what indexes them. */
   rev = 0
   sys = new Int32Array(0)
@@ -216,9 +221,10 @@ export class CivBook {
     for (let o = 0; o + CIV_ROW_COLUMNS <= rows.length; o += CIV_ROW_COLUMNS) {
       const id = rows[o]
       seen.add(id)
+      this.topCiv = Math.max(this.topCiv, id)
       let info = this.civs.get(id)
       if (info === undefined) {
-        info = { id, parent: -1, homeHost: -1, slot: -1, capitalSys: -1, galaxy: -1, stage: 0, stageYear: 0, born: 0, lights: 0, peak: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, K: 0, P: 0, cover: 0, seatHost: -1, seatSlot: -1, lostHost: -1, lostSlot: -1, lostAt: -1, ring: 0, homeSys: -1, lostConflict: 0 }
+        info = { id, parent: -1, homeHost: -1, slot: -1, capitalSys: -1, galaxy: -1, birthGalaxy: -1, stage: 0, stageYear: 0, born: 0, lights: 0, peak: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, K: 0, P: 0, cover: 0, seatHost: -1, seatSlot: -1, lostHost: -1, lostSlot: -1, lostAt: -1, ring: 0, homeSys: -1, lostConflict: 0 }
         this.civs.set(id, info)
       }
       info.parent = rows[o + 1]
@@ -246,6 +252,7 @@ export class CivBook {
       info.ring = rows[o + 24] ?? 0
       info.homeSys = rows[o + 25]
       info.lostConflict = rows[o + 26]
+      info.birthGalaxy = rows[o + 27]
     }
     for (const id of [...this.civs.keys()]) {
       if (!seen.has(id)) {
@@ -253,8 +260,9 @@ export class CivBook {
       }
     }
     for (let o = 0; o + CIV_EPITAPH_COLUMNS <= epitaphs.length; o += CIV_EPITAPH_COLUMNS) {
+      this.topCiv = Math.max(this.topCiv, epitaphs[o])
       this.ended.set(epitaphs[o], epitaphs[o + 1])
-      this.epitaphs.set(epitaphs[o], { id: epitaphs[o], homeSys: epitaphs[o + 1], born: epitaphs[o + 2], ended: epitaphs[o + 3], cause: epitaphs[o + 4], peak: epitaphs[o + 5], parent: epitaphs[o + 6], slot: epitaphs[o + 7], ice: epitaphs[o + 8] === 1, stars: epitaphs[o + 9] === 1, joined: epitaphs[o + 10], ascended: epitaphs[o + 11] === 1 })
+      this.epitaphs.set(epitaphs[o], { id: epitaphs[o], homeSys: epitaphs[o + 1], born: epitaphs[o + 2], ended: epitaphs[o + 3], cause: epitaphs[o + 4], peak: epitaphs[o + 5], parent: epitaphs[o + 6], slot: epitaphs[o + 7], ice: epitaphs[o + 8] === 1, stars: epitaphs[o + 9] === 1, joined: epitaphs[o + 10], ascended: epitaphs[o + 11] === 1, birthGalaxy: epitaphs[o + 12] })
     }
   }
 

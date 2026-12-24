@@ -135,13 +135,18 @@ export interface ResumeState {
   host: HostSaveState
 }
 
-export interface WorkerSave {
+export interface TakenSave {
   snapshot: Snapshot
   host: HostSaveState
   steps: number
   time: number
   epochTime: number
   worldYear: number
+}
+
+/* A save as the page gets it: the snapshot and the host state in one Blob (save/packed.ts). */
+export interface WorkerSave extends Omit<TakenSave, 'snapshot' | 'host'> {
+  packed: Blob
 }
 
 export type ToWorker =
@@ -222,14 +227,6 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
   const buffers = new Set<ArrayBuffer>()
   for (const view of views) {
     buffers.add(view.buffer as ArrayBuffer)
-  }
-  return Array.from(buffers)
-}
-
-export function saveTransferables(save: WorkerSave): ArrayBuffer[] {
-  const buffers = new Set<ArrayBuffer>()
-  for (const column of Object.values(save.snapshot.bodies.arrays)) {
-    buffers.add(column.buffer as ArrayBuffer)
   }
   return Array.from(buffers)
 }

@@ -8,7 +8,7 @@ import { HAND_MISS } from '../src/features/hand/types'
 import { HAND_REFUSAL } from '../src/systems/hand'
 import type { ToWorker } from '../src/worker/protocol'
 
-/* The page's hand (LB-8 page): the budget is weighted earned minus spent minus the command in flight, floored at 0; each earning key counts once, also across a reload and for an older save's seed; preview replies that are no longer awaited are dropped; a miss shows its reason and asks again at once; Do it asks once more and sends only the outcome on screen. */
+/* The page's hand (LB-8 page): the budget is weighted earned minus spent minus the command in flight, floored at 0; each earning key counts once, also across a reload; preview replies that are no longer awaited are dropped; a miss shows its reason and asks again at once; Do it asks once more and sends only the outcome on screen. */
 
 type Query = Omit<Extract<ToWorker, { type: 'handPreview' }>, 'type'>
 
@@ -180,7 +180,7 @@ describe('preview round trips', () => {
 describe('earning sparks', () => {
   test('each key earns once, at the design weights', () => {
     expect(SPARKS).toEqual({ first: 1, life: 1, minds: 2, tp: 1 })
-    const e = new HandEarn(undefined, false)
+    const e = new HandEarn(undefined)
     e.noteFirsts(['firstLife', 'firstLife', 'galaxyUnited'])
     e.noteRise(5, 2, 1, true)
     e.noteRise(5, 2, 3, true)
@@ -191,13 +191,14 @@ describe('earning sparks', () => {
     e.noteTurn(3, 1, false)
     expect([...e.earned].sort()).toEqual(['first:firstLife', 'first:galaxyUnited', 'life:5.2', 'minds:5.2', 'tp:3.0'])
     expect(e.sparks).toBe(1 + 1 + 1 + 2 + 1)
-    expect(e.seeding).toBe(false)
+    expect(sparksOf('minds:5.2')).toBe(2)
+    expect(sparksOf('other:1')).toBe(0)
   })
 
   test('each life and civilisation first pays one spark, once', () => {
     expect(PAYING_FIRSTS).toEqual(['habitableWorld', 'firstLife', 'firstMinds', 'firstStarfarers', 'firstContact', 'firstMegastructure', 'galaxyUnited', 'firstCivLost'])
     for (const pin of PAYING_FIRSTS) {
-      const e = new HandEarn(undefined, false)
+      const e = new HandEarn(undefined)
       e.noteFirsts([pin, pin])
       expect(e.earned).toEqual([`first:${pin}`])
       expect(e.sparks).toBe(1)
@@ -205,25 +206,15 @@ describe('earning sparks', () => {
   })
 
   test('a first about anything else pays nothing and is not kept', () => {
-    const e = new HandEarn(undefined, false)
+    const e = new HandEarn(undefined)
     e.noteFirsts(['starBorn', 'supernova', 'eraPeak'])
     expect(e.earned).toEqual([])
     expect(e.sparks).toBe(0)
     expect(e.exportState()).toBeUndefined()
   })
 
-  test('a stored list keeps only the paying firsts, and is not written back without them', () => {
-    const stored = { earned: ['first:starBorn', 'first:supernova', 'first:habitableWorld', 'first:eraPeak', 'first:firstGiant', 'first:galaxyUnited', 'life:5.2', 'minds:5.2', 'tp:3.0'] }
-    const e = new HandEarn(stored, false)
-    expect([...e.earned].sort()).toEqual(['first:galaxyUnited', 'first:habitableWorld', 'life:5.2', 'minds:5.2', 'tp:3.0'])
-    expect(e.sparks).toBe(1 + 1 + 1 + 2 + 1)
-    expect(e.has('first:starBorn')).toBe(false)
-    expect(e.exportState()).toEqual({ earned: [...e.earned] })
-    expect(new HandEarn({ earned: ['first:starBorn'] }, false).exportState()).toBeUndefined()
-  })
-
   test('saving earns nothing by itself: a world saved after its first life earns only its minds', () => {
-    const e = new HandEarn(undefined, false)
+    const e = new HandEarn(undefined)
     e.noteRise(9, 0, 1, false)
     e.noteRise(9, 0, 4, true)
     expect(e.earned).toEqual([])
@@ -233,34 +224,18 @@ describe('earning sparks', () => {
   })
 
   test('a reload from PageState keeps every key and earns none twice', () => {
-    const e = new HandEarn(undefined, false)
+    const e = new HandEarn(undefined)
     e.noteFirsts(['firstLife'])
     e.noteRise(5, 2, 1, true)
     e.noteRise(5, 2, 7, true)
     const state = e.exportState()
     expect(state).toEqual({ earned: ['first:firstLife', 'life:5.2', 'minds:5.2'] })
-    const back = new HandEarn(JSON.parse(JSON.stringify(state)), true)
-    expect(back.seeding).toBe(false)
+    const back = new HandEarn(JSON.parse(JSON.stringify(state)))
     expect(back.sparks).toBe(4)
     back.noteFirsts(['firstLife'])
     back.noteRise(5, 2, 7, true)
-    back.seed([{ sysId: 5, slot: 2, rung: 7 }, { sysId: 6, slot: 0, rung: 2 }], [{ id: 1, tps: [0] }])
     expect(back.sparks).toBe(4)
-    expect(new HandEarn(undefined, false).exportState()).toBeUndefined()
-  })
-
-  test('an older save is seeded once from its saved worlds and saved civs', () => {
-    const e = new HandEarn(undefined, true)
-    expect(e.seeding).toBe(true)
-    e.seed([{ sysId: 5, slot: 2, rung: 7 }, { sysId: 6, slot: 0, rung: 0 }], [{ id: 1, tps: [0, 2] }])
-    e.seed([{ sysId: 5, slot: 2, rung: 7 }], [{ id: 1, tps: [0, 2] }])
-    expect(e.sparks).toBe(1 + 2 + 1 + 1)
-    e.endSeed()
-    e.seed([{ sysId: 8, slot: 1, rung: 1 }], [])
-    expect(e.seeding).toBe(false)
-    expect(e.has('life:8.1')).toBe(false)
-    expect(sparksOf('minds:5.2')).toBe(2)
-    expect(sparksOf('other:1')).toBe(0)
+    expect(new HandEarn(undefined).exportState()).toBeUndefined()
   })
 })
 

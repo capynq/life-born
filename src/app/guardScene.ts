@@ -11,7 +11,7 @@ import { postsNow, type Post, type PostBook, type WarRow } from './warPosts'
 /* Which warships and wrecks are round which world (LB-143, step 7), by system. `read` follows every read of the tables, so that no war's end is missed while no system is looked at; `sync` lays out the sites for the draw. */
 
 type Book = PostBook & Pick<CivBook, 'epitaphs' | 'worldYear' | 'rev'>
-type Hues = Pick<HueBook, 'hueOf' | 'changes'>
+type Hues = Pick<HueBook, 'hueOf' | 'size'>
 
 export interface WatchedLog {
   civ: number
@@ -47,7 +47,7 @@ export class GuardScene {
 
   /* `clock` is the stations'; with `still` nothing eases, for that clock stands. `watched` is the log of the one home world the sim sends in full. */
   sync(book: Book, hues: Hues, watched: WatchedLog | null, clock: number, still: boolean): void {
-    const key = `${this.reads}|${book.rev}|${hues.changes}`
+    const key = `${this.reads}|${book.rev}|${hues.size}`
     const log = watched?.log ?? null
     if (key === this.key && log === this.log && !this.leaving) {
       return

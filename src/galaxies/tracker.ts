@@ -163,7 +163,7 @@ export class GalaxyTracker implements TrackerStore {
       this.born.set(uid, { ...birth })
     }
     this.firstBirth.clear()
-    for (const [uid, time] of state.births ?? []) {
+    for (const [uid, time] of state.births) {
       this.firstBirth.set(uid, time)
     }
     this.run = state.run
@@ -194,7 +194,7 @@ export class GalaxyTracker implements TrackerStore {
     for (const g of this.galaxies) {
       this.morphs.set(g.uid, { morph: g.morph, pending: g.morph, wins: 0 })
     }
-    for (const [uid, track] of state.morphs ?? []) {
+    for (const [uid, track] of state.morphs) {
       this.morphs.set(uid, { ...track })
     }
     this.autoNames = new Map(state.autoNames ?? [])

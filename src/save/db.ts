@@ -1,4 +1,5 @@
-import { entryOf as indexEntryOf, type SaveIndexEntry, type SaveRecord } from './format'
+import { entryOf as indexEntryOf, isCurrentSave, type SaveIndexEntry, type SaveRecord, type StoredRecord } from './format'
+import { openRecord } from './packed'
 
 export const INDEX_KEY = 'lifeborn.saves'
 export const KEEP_UNIVERSES = 3
@@ -14,7 +15,7 @@ export interface KeyValueStorage {
 }
 
 export interface SaveStore {
-  put(record: SaveRecord): Promise<void>
+  put(record: StoredRecord): Promise<void>
   get(key: string): Promise<SaveRecord | undefined>
   delete(key: string): Promise<void>
   clear(): Promise<void>
@@ -26,6 +27,11 @@ function defaultFactory(): IDBFactory | undefined {
   } catch {
     return undefined
   }
+}
+
+/* A save of another version is handed back as it lies: the boot refuses it by its format and leaves it. */
+async function opened(found: StoredRecord | undefined): Promise<SaveRecord | undefined> {
+  return found !== undefined && isCurrentSave(found) ? openRecord(found) : (found as SaveRecord | undefined)
 }
 
 function wrapDatabase(db: IDBDatabase): SaveStore {
@@ -48,7 +54,7 @@ function wrapDatabase(db: IDBDatabase): SaveStore {
       await run('readwrite', (store) => store.put(record))
     },
     get(key) {
-      return run<SaveRecord | undefined>('readonly', (store) => store.get(key))
+      return run<StoredRecord | undefined>('readonly', (store) => store.get(key)).then(opened)
     },
     async delete(key) {
       await run('readwrite', (store) => store.delete(key))
@@ -87,14 +93,15 @@ export function openSaveStore(factory: IDBFactory | undefined = defaultFactory()
 }
 
 export function memorySaveStore(): SaveStore {
-  const records = new Map<string, SaveRecord>()
+  const records = new Map<string, StoredRecord>()
+  const copy = ({ packed, ...rest }: StoredRecord): StoredRecord => ({ ...structuredClone(rest), packed })
   return {
     async put(record) {
-      records.set(record.key, structuredClone(record))
+      records.set(record.key, copy(record))
     },
     async get(key) {
       const found = records.get(key)
-      return found === undefined ? undefined : structuredClone(found)
+      return found === undefined ? undefined : opened(copy(found))
     },
     async delete(key) {
       records.delete(key)
@@ -163,7 +170,7 @@ export interface CommitResult {
   orphaned: number
 }
 
-export async function commitSave(store: SaveStore, storage: KeyValueStorage, record: SaveRecord): Promise<CommitResult> {
+export async function commitSave(store: SaveStore, storage: KeyValueStorage, record: StoredRecord): Promise<CommitResult> {
   const others = readIndex(storage).filter((entry) => entry.key !== record.key)
   const kept = [indexEntryOf(record), ...others].sort((a, b) => b.savedAt - a.savedAt).slice(0, KEEP_UNIVERSES)
   const keptKeys = new Set(kept.map((entry) => entry.key))

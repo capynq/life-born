@@ -11,7 +11,7 @@ import { YARD_YEAR_STEP } from './yardScene.constants'
 /* Which worlds have a yard (LB-143, step 9), by system: where a swarm's builders leave from, and where a colony ship left from within the sim's own log of launches. Read again only when the tables, the craft or the hues change. */
 
 type Book = Pick<CivBook, 'civs' | 'ships' | 'rev' | 'worldYear' | 'sysOfHost' | 'count' | 'sys' | 'civ' | 'colony'>
-type Hues = Pick<HueBook, 'hueOf' | 'changes'>
+type Hues = Pick<HueBook, 'hueOf' | 'size'>
 
 /* The craft of every system, with a count of its changes. */
 export interface Flying {
@@ -74,7 +74,7 @@ export class YardScene {
 
   /* `clock` is the stations'; with `still` nothing eases, for that clock stands. */
   sync(book: Book, flying: Flying, hues: Hues, clock: number, still: boolean): void {
-    const key = `${book.rev}|${hues.changes}|${flying.rev}|${newest(book)}|${Math.floor(book.worldYear / YARD_YEAR_STEP)}`
+    const key = `${book.rev}|${hues.size}|${flying.rev}|${newest(book)}|${Math.floor(book.worldYear / YARD_YEAR_STEP)}`
     if (key === this.key && !this.leaving) {
       return
     }

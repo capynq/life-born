@@ -6,6 +6,7 @@ import { NameBook, type BookContext } from '../src/names/book'
 import { SavedBook } from '../src/app/savedBodies'
 import { buildRecord, type PagePieces } from '../src/save/persist'
 import { optionsFromSearch, configUniverseDefaults } from '../src/save/boot'
+import { openRecord, packSave } from '../src/save/packed'
 import { emptyTally } from '../src/save/away'
 import type { SavedRef, SaveRecord } from '../src/save/format'
 import { SimHost } from '../src/worker/simHost'
@@ -22,6 +23,8 @@ import { GalaxyTracker } from '../src/galaxies/tracker'
 import { GalaxyChronicle } from '../src/galaxies/chronicle'
 import { HeartTitles } from '../src/galaxies/heartLatch'
 import { HaloPairs } from '../src/galaxies/haloPairs'
+import { LateBeats } from '../src/ui/lateBeats'
+import { LateEras } from '../src/ui/lateEras'
 
 const SAMPLE_EVERY = 30
 const NAMES = ['Thessaly', 'Corvin', 'Ardent']
@@ -144,17 +147,19 @@ const pieces: PagePieces = {
   rogueCauses: new RogueCauses().exportState(),
   heartTitles: new HeartTitles().exportState(),
   haloPairs: new HaloPairs().exportState(),
+  lateStory: { eras: new LateEras().exportState(), births: 0, worldSeen: false, light: 1, lightAtWaning: null, lastTime: null, beats: new LateBeats().exportState() },
+  outsideZone: [],
   saved: book.exportState(),
   view: { x: 0, y: 0, zoom: 1, speed: 1, selectedBody: null, following: false },
 }
 
 const latest = observe()
 const save = host.takeSave(0)
-const record: SaveRecord = buildRecord({
+const record: SaveRecord = await openRecord(buildRecord({
   seed: SEED,
   options,
   savedAt: Date.now(),
-  save,
+  save: packSave(save),
   frame: latest,
   isHabitable: () => false,
   yourStars: names.adopted().filter((rec) => rec.ended === undefined).length,
@@ -163,7 +168,7 @@ const record: SaveRecord = buildRecord({
   page: pieces,
   away: emptyTally(region.time),
   lastSeen: { steps: region.steps, simTime: region.time, wallMs: 0 },
-})
+}))
 
 const bytes = gzipSync(serialize(record))
 writeFileSync(outPath, bytes)

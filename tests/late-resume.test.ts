@@ -31,20 +31,9 @@ function waningState(): LateStoryState {
     light: 0.9,
     lightAtWaning: 1000,
     lastTime: 500,
+    beats: new LateBeats().exportState(),
   }
 }
-
-describe('a save written with the half-dead counters', () => {
-  test('restores with the extra keys ignored, and never writes them back', () => {
-    const old = { ...waningState(), deaths: 3000, halfDeadSaid: false } as LateStoryState
-    const { story, logged } = harness(old)
-    story.observe({ frame: frameAt(600, 1), births: [], habitable: 1, at: 0, held: false })
-    expect(logged).toEqual([])
-    const state = story.exportState()
-    expect(state).not.toHaveProperty('deaths')
-    expect(state).not.toHaveProperty('halfDeadSaid')
-  })
-})
 
 describe('starlight dims from waning only', () => {
   test('the reference ratio is the starlight now against the starlight at waning entry', () => {
@@ -83,7 +72,7 @@ describe('late eras survive a resume', () => {
     expect(resumed.exportState()).toEqual(story.exportState())
   })
 
-  test('an old save without the field loads, with the late story at its start', () => {
+  test('a new universe starts the late story at its start', () => {
     const { story, cards } = harness(undefined)
     expect(story.rank).toBe(0)
     expect(story.exportState().worldSeen).toBe(false)

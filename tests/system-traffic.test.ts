@@ -135,7 +135,7 @@ describe('the scene\'s craft from the civ tables', () => {
     const info: { id: number; stage: number; pattern: number; seatHost: number; seatSlot: number; homeHost: number; ring: number; P: number } = { id: 4, stage: STAGE.starfaring, pattern: -1, seatHost: 101, seatSlot: 2, homeHost: 101, ring: 0.5, P: 1 }
     const book = { civs: new Map([[4, info]]), rev: 1, count: 0, sys: new Int32Array(0), civ: new Int32Array(0), colony: new Int32Array(0), flags: new Uint8Array(0), sysOfHost: () => 7 }
     const swarms = { byHost: new Map([[101, { sysId: 7, host: 101, swarm: 0.36, civ: 4, since: 0 }]]), rev: 1 }
-    const hues = { hueOf: () => 3, changes: 0, size: 1 }
+    const hues = { hueOf: () => 3, size: 1 }
     const scene = new CraftScene()
     scene.sync(book as never, swarms, hues, new Map())
     const c = scene.craft.get(101)
@@ -155,7 +155,7 @@ describe('the scene\'s craft from the civ tables', () => {
     const seated = (seatHost: number, seatSlot: number): [number, number, number, number][] => {
       Object.assign(info, { seatHost, seatSlot })
       book.rev++
-      scene.sync(book as never, { byHost: new Map(), rev: 1 }, { hueOf: () => 3, changes: 0, size: 1 }, new Map())
+      scene.sync(book as never, { byHost: new Map(), rev: 1 }, { hueOf: () => 3, size: 1 }, new Map())
       return [...scene.craft].map(([host, c]) => [host, c.seat, c.hops, c.habitats])
     }
     const home = seated(101, 2)

@@ -160,11 +160,10 @@ describe('resuming the saved speed', () => {
   })
 
   test('the welcome-back note says so only when the speed was changed', () => {
-    const base = { nowMs: 0, savedAt: 0, summary: { simTime: 100, epochTime: 100, stars: 1, galaxies: 1, habitable: 0, yourStars: 0, heading: 'h' }, tally: emptyTally(0), stories: [] }
+    const base = { nowMs: 0, savedAt: 0, summary: { simTime: 100, epochTime: 100, stars: 1, galaxies: 1, habitable: 0, yourStars: 0, heading: 'h' }, tally: emptyTally(0), stories: [], savedSpeed: 1 }
     expect(awayNote({ ...base, savedSpeed: 64 }).lines).toContain('It resumes at 1 sec = 2.8 Myr, not the 1 sec = 180 Myr you left it at.')
     expect(awayNote({ ...base, savedSpeed: 64 }).lines.join(' ')).not.toContain('×')
     expect(awayNote({ ...base, savedSpeed: 4 }).lines.join(' ')).not.toContain('resumes at')
-    expect(awayNote(base).lines.join(' ')).not.toContain('resumes at')
     expect(awayNote({ ...base, savedSpeed: 0 }).lines.join(' ')).toContain('resumes paused')
     expect(awayNote({ ...base, savedSpeed: 1 }).lines.join(' ')).not.toContain('resumes paused')
   })

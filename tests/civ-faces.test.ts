@@ -453,7 +453,7 @@ describe('the card of a place held by a people', () => {
         const before = page.cardFor(running, 0, null, 1000).view
         expect(before?.civ).toBe(0)
         expect(before?.face).toBeNull()
-        page.layer.hues.assign([0], () => -1)
+        page.layer.hues.deal(0, (civ) => page.layer.book.civs.get(civ))
         const after = page.cardFor(running, 0, null, 1000).view
         expect(after?.face?.hue).toBe(page.layer.hues.hueOf(0))
         expect(after?.paused).toBe(false)

@@ -45,7 +45,7 @@ paths:
 
 - **No save compatibility is owed before publishing** (owner). Bump `RULES_VERSION` (`src/save/format.ts`) when saved state changes: a component added, removed or reshaped, a body column, a feature-state key, even when no golden moves. `tests/save-components.test.ts` pins the component names and body columns next to it.
 - Write no migrations or back-fills. `isCurrentSave` takes only this `SAVE_FORMAT` and `RULES_VERSION`; any other save is not loaded, the welcome card says so and offers a new universe, and the stored save is left as it is.
-- Each save records `SIM_FINGERPRINT` and `RULES_VERSION`. A current save resumes strictly, and a component mismatch is refused. The universe key hashes removed option fields at their defaults so that it does not change.
+- Each save records `SIM_FINGERPRINT` and `RULES_VERSION`. A current save resumes strictly, and a component mismatch is refused.
 - A universe is shared as a file (`src/save/universeFile.ts`, Settings or the welcome card). There are no share links.
 
 ## Budgets and speed

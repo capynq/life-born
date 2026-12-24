@@ -6,6 +6,7 @@ import { WORLD } from '../src/systems/world/config'
 import { COL } from '../src/systems/world/script'
 import { SimClient } from '../src/worker/client'
 import { frameTransferables, type FrameData, type WorkerSave } from '../src/worker/protocol'
+import { unpackSimState } from '../src/save/packed'
 import { SimHost } from '../src/worker/simHost'
 import { WorldTablesStore } from '../src/worker/worldTables'
 import { homeSetUp, HOMES, plainTo, recordsOf } from './helpers/worldSim'
@@ -134,11 +135,11 @@ describe('the world tables', () => {
         }
         await new Promise((resolve) => setTimeout(resolve, 20))
       }
-      const inline = got as WorkerSave | null
-      expect(inline).not.toBeNull()
-      const back = new SimHost({ seed: host.region.seed, threads: 0, resume: { snapshot: inline!.snapshot, host: inline!.host } })
+      expect(got).not.toBeNull()
+      const inline = await unpackSimState((got as unknown as WorkerSave).packed)
+      const back = new SimHost({ seed: host.region.seed, threads: 0, resume: { snapshot: inline.snapshot, host: inline.host } })
       const plain = new SimHost({ seed: host.region.seed, threads: 0, resume: { snapshot: structuredClone(save.snapshot), host: save.host } })
-      plainTo(plain, inline!.steps)
+      plainTo(plain, (got as unknown as WorkerSave).steps)
       expect(back.region.steps).toBe(plain.region.steps)
       expect(worldDigestOf(back.region)).toBe(worldDigestOf(plain.region))
     } finally {

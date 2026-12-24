@@ -4,7 +4,7 @@ import { yearOfStep } from '../src/engine/civClock'
 import { bodyStateHash } from '../src/sim/stateHash'
 import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 import { clampScale, COMMAND_LOG_KEEP, EASE_MAX_MS, EASE_MS_PER_DECADE, MAX_SCALE, MIN_SCALE, PaceEase, RUNG_SCALE } from '../src/worker/pace'
-import type { ResumeState, WorkerSave } from '../src/worker/protocol'
+import type { ResumeState, TakenSave } from '../src/worker/protocol'
 import { SimHost } from '../src/worker/simHost'
 import { pinLegacyKnobs } from './legacy-knobs'
 import { probeCivFeature, probeHash } from './helpers/probeCivFeature'
@@ -16,7 +16,7 @@ const WORLD = RUNG_SCALE.world
 const STEP_SECONDS = GAME_SIM.dt / WORLD
 
 let unpinLegacy: () => void = () => {}
-let base: WorkerSave
+let base: TakenSave
 beforeAll(() => {
   unpinLegacy = pinLegacyKnobs()
   const host = new SimHost({ seed: SEED, threads: 0, extraFeatures: [probeCivFeature()] })
@@ -30,15 +30,15 @@ afterAll(() => {
   unpinLegacy()
 })
 
-function resumeState(save: WorkerSave): ResumeState {
+function resumeState(save: TakenSave): ResumeState {
   return { snapshot: save.snapshot, host: save.host }
 }
 
-function hostFrom(save: WorkerSave): SimHost {
+function hostFrom(save: TakenSave): SimHost {
   return new SimHost({ seed: SEED, threads: 0, budgetMs: Infinity, extraFeatures: [probeCivFeature()], resume: resumeState(save) })
 }
 
-function slowHost(save: WorkerSave): SimHost {
+function slowHost(save: TakenSave): SimHost {
   const host = hostFrom(save)
   host.speed = 0
   host.handle({ type: 'setPace', scale: WORLD })

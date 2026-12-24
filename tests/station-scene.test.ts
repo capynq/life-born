@@ -25,7 +25,7 @@ const YEAR = 1e10
 const person = (p: Partial<CivInfo>): CivInfo => ({ id: 1, parent: -1, stage: STAGE.starfaring, stageYear: YEAR - 1e6, born: YEAR - 1e6, homeHost: 110, slot: 2, seatHost: 110, seatSlot: 2, homeSys: 10, pattern: -1, peak: 5, cover: 0.55, P: 0.5, flags: 0, ring: 0.5, ...p }) as CivInfo
 const epitaph = (p: Partial<Epitaph>): Epitaph => ({ id: 7, homeSys: 10, parent: -1, slot: 2, ice: false, stars: true, peak: 9, ended: YEAR - 5e5, ...p }) as Epitaph
 
-const hues = { hueOf: (civ: number) => civ, changes: 0, size: 1 }
+const hues = { hueOf: (civ: number) => civ, size: 1 }
 let rev = 0
 const bookOf = (civs: CivInfo[], epitaphs: Epitaph[] = [], worldYear = YEAR): CivBook => ({ civs: new Map(civs.map((c) => [c.id, c])), epitaphs: new Map(epitaphs.map((e) => [e.id, e])), rev: ++rev, worldYear, sysOfHost: (host: number) => host - 100 }) as unknown as CivBook
 

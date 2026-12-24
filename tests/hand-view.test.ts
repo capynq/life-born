@@ -61,10 +61,9 @@ function wiring(seed: number, frame: FrameData, over: Partial<HandWiringDeps> = 
     seed,
     client: { command: () => {}, handPreview: () => {}, onHandPreview: null },
     restored: undefined,
-    resumed: false,
     log: { entries: [] },
-    saved: { planetSaved: () => false, rows: [] },
-    life: { aliveRows: [], rowOf: () => undefined },
+    saved: { planetSaved: () => false },
+    life: { rowOf: () => undefined },
     civs: { civs: new Map() },
     lookup: { hostLightOf: lookup.hostLightOf, hostSpecOf: (sysId) => systemOfStar(seed, sysId), systemIdOfBody: (id) => id },
     emblemOf: () => '',
@@ -197,43 +196,6 @@ describe('the row and its buttons', () => {
   })
 })
 
-describe('a resumed save without the hand record is seeded once', () => {
-  test(
-    'the life of the worlds saved at load, the saved civs and the Story firsts; nothing saved later',
-    () => {
-      const host = openSave(FIXTURE_MINDS)
-      const frame = frameOf(host)
-      const stars = [...frame.kind.subarray(0, frame.count).keys()].filter((i) => frame.kind[i] === Kind.Star).map((i) => frame.id[i])
-      const star = stars[0]
-      const other = stars[stars.length - 1]
-      const rows: { kind: string; id: number; planet?: number }[] = [{ kind: 'planet', id: star, planet: 1 }]
-      const life = (hostId: number, rung: number) => ({ hostId, slot: 1, mode: 1, rung, cause: 0, since: 0, endedAt: -1 }) as never
-      const aliveRows = [life(star, 7), life(other, 3)]
-      const civMap = new Map([[1, { id: 1, flags: 1, tpMask: 0b101 }], [2, { id: 2, flags: 0, tpMask: 0b11 }]]) as never as Map<number, { id: number; flags: number; tpMask: number }>
-      const hand = wiring(host.region.seed, frame, {
-        civs: { civs: civMap } as never,
-        resumed: true,
-        saved: { planetSaved: (sysId, planet) => rows.some((r) => r.id === sysId && r.planet === planet), rows },
-        life: { aliveRows, rowOf: () => undefined },
-        log: { entries: [{ pinned: true, pin: 'firstLife' } as never] },
-      })
-      hand.observe(frame, 0)
-      expect([...hand.earn.earned].sort()).toEqual(['first:firstLife', `life:${star}.1`, `minds:${star}.1`, 'tp:1.0', 'tp:1.2'])
-      rows.push({ kind: 'planet', id: other, planet: 1 })
-      civMap.set(2, { id: 2, flags: 1, tpMask: 0b11 })
-      hand.observe(frame, 20000)
-      expect(hand.earn.seeding).toBe(false)
-      expect(hand.earn.has(`life:${other}.1`)).toBe(false)
-      expect(hand.earn.has('tp:2.0')).toBe(false)
-      expect(hand.exportState()?.earned.length).toBe(5)
-      const fresh = wiring(host.region.seed, frame, { resumed: true, restored: { earned: ['first:firstLife'] }, saved: { planetSaved: () => true, rows }, life: { aliveRows, rowOf: () => undefined } })
-      fresh.observe(frame, 0)
-      expect(fresh.earn.earned).toEqual(['first:firstLife'])
-    },
-    TIMEOUT,
-  )
-})
-
 describe('the one hand toast', () => {
   test(
     'a shield that held on a saved world: the first read primes, a rise in spared toasts once, an unsaved world never',
@@ -243,7 +205,7 @@ describe('the one hand toast', () => {
       const stars = [...frame.kind.subarray(0, frame.count).keys()].filter((i) => frame.kind[i] === Kind.Star).map((i) => frame.id[i])
       const [mine, other] = [stars[0], stars[1]]
       const pushed: string[] = []
-      const hand = wiring(host.region.seed, frame, { saved: { planetSaved: (sysId, planet) => sysId === mine && planet === 1, rows: [] }, toasts: { push: (batch) => pushed.push(...batch.map((m) => m.key)) } })
+      const hand = wiring(host.region.seed, frame, { saved: { planetSaved: (sysId, planet) => sysId === mine && planet === 1 }, toasts: { push: (batch) => pushed.push(...batch.map((m) => m.key)) } })
       const rows = (spared: number, otherSpared: number): Float64Array => Float64Array.from([1, 0, 0, 0, mine, 1, 1, -1, 10, 110, spared, spared, 0, other, 1, 1, -1, 10, 110, otherSpared, otherSpared, 0])
       const at = (spared: number, otherSpared: number): FrameData => ({ ...frame, hand: rows(spared, otherSpared) })
       hand.observe(at(1, 1), 0)

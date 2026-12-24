@@ -79,26 +79,38 @@ describe('resume on the page', () => {
     expect(host.wantsSave(1e9)).toBe(false)
   })
 
-  test('a record without the newer page fields resumes or is refused, and never throws at boot', () => {
+  test('a record with a part missing is refused, and never throws at boot', () => {
     const book = new NameBook(1)
     book.apply([born(10, 0)], CTX)
-    const older = {
+    const page = {
+      names: book.exportState(),
+      feed: {},
+      pendingFeed: [],
+      galaxies: {},
+      milestones: {},
+      toasts: {},
+      rogueCauses: {},
+      chronicle: {},
+      heartTitles: [],
+      haloPairs: [],
+      lateStory: {},
+      outsideZone: [],
+      away: { sinceSimTime: 0, starsBorn: 0, supernovae: 0, starsLost: 0, holeMerges: 0, novae: 0 },
+      lastSeen: { steps: 1, simTime: 1, wallMs: 0 },
+      view: { x: 0, y: 0, zoom: 1, speed: 1, selectedBody: null, following: false },
+    }
+    const whole = {
       summary: { simTime: 1, epochTime: 1, stars: 1, galaxies: 0, habitable: 0, yourStars: 0, heading: 'h' },
       snapshot: {},
       host: { jetLastAt: [] },
-      page: {
-        names: book.exportState(),
-        pendingFeed: [],
-        away: { sinceSimTime: 0, starsBorn: 0, supernovae: 0, starsLost: 0, holeMerges: 0, novae: 0 },
-        lastSeen: { steps: 1, simTime: 1, wallMs: 0 },
-        view: { x: 0, y: 0, zoom: 1, speed: 1, selectedBody: null, following: false },
-      },
+      page,
     } as unknown as SaveRecord
-    expect(isReadableRecord(older)).toBe(true)
-    expect(() => storiesSince(older.page.names, 0)).not.toThrow()
-    const empty = { ...older, page: {} } as unknown as SaveRecord
-    expect(isReadableRecord(empty)).toBe(false)
-    const noSnapshot = { ...older, snapshot: undefined } as unknown as SaveRecord
-    expect(isReadableRecord(noSnapshot)).toBe(false)
+    expect(isReadableRecord(whole)).toBe(true)
+    expect(() => storiesSince(whole.page.names, 0)).not.toThrow()
+    for (const part of Object.keys(page)) {
+      expect(isReadableRecord({ ...whole, page: { ...page, [part]: undefined } } as unknown as SaveRecord)).toBe(false)
+    }
+    expect(isReadableRecord({ ...whole, snapshot: undefined } as unknown as SaveRecord)).toBe(false)
   })
+
 })

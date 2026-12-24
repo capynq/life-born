@@ -24,7 +24,7 @@ export class OnceKeys {
     return [...this.keys]
   }
 
-  load(saved: readonly string[] = []): void {
+  load(saved: readonly string[]): void {
     this.keys.clear()
     for (const key of saved) {
       this.keys.add(key)

@@ -26,7 +26,7 @@ import { RULES } from './zoomLadder'
 
 export type { CivAnchor, CivSceneInput, WorldLabel } from './civMap'
 
-/* The civ layer on the map (LB-9 C4, LB-124 map A): reads the sim's civ tables and events, keeps each civ's shape (CivShapes, rebuilt only when the tables change) and builds each tick's screen-space scene (CivMapBuilder). A civ's hue is unique among the civs in view and as unlike theirs as the hues allow (HueBook); a civ out of view still holds one, picked against the civs of its galaxy, so the rail, the banners, the globe and the map agree. */
+/* The civ layer on the map (LB-9 C4, LB-124 map A): reads the sim's civ tables and events, keeps each civ's shape (CivShapes, rebuilt only when the tables change) and builds each tick's screen-space scene (CivMapBuilder). Every civ there ever was holds the hue and texture HueBook deals it from the sim's facts as soon as the book reads it, so the rail, the banners, the globe and the map agree, live and after a reload. */
 
 export interface CivTally {
   live: number
@@ -37,7 +37,6 @@ export interface CivTally {
 
 /* A civ counts as in view when anything of it is drawn: every mark reaches at most this far past the screen edge. */
 const IN_VIEW_PAD = 30
-const RELEASE_EVERY_S = 1
 const SAMPLE_LIMIT = 600
 const NO_ROWS: WorldWatch['rows'] = []
 
@@ -65,7 +64,6 @@ export class CivLayer {
   readonly drawMs: number[] = []
   readonly readMs: number[] = []
   readonly domMs: number[] = []
-  private releaseAt = 0
 
   /* `seed` is the universe's. */
   constructor(seed = 0) {
@@ -123,6 +121,7 @@ export class CivLayer {
       this.guardScene.read(this.book, rows)
     }
     if (read) {
+      this.hues.deal(this.book.topCiv, (civ) => this.book.civs.get(civ) ?? this.book.epitaphs.get(civ))
       this.fx.noteRead(this.book, at)
       this.shapes.sync(this.book)
       push(this.readMs, performance.now() - begin)
@@ -172,7 +171,7 @@ export class CivLayer {
     fx.step(b, input.at, input.still === true)
     this.shapes.sync(b)
     this.map.placeRows(input)
-    this.assignHues(input)
+    this.noteInView(input)
     this.map.plated = this.swarms.plated
     const out = this.map.build(input)
     out.swarms = this.swarms.byHost
@@ -181,7 +180,6 @@ export class CivLayer {
     out.homeRings = this.swarmScene.rings
     out.swarmSpin = fx.clock.flow
     this.placeCraft(out, input)
-    this.release(input.at)
     push(this.buildMs, performance.now() - begin)
     return out
   }
@@ -263,7 +261,8 @@ export class CivLayer {
     return world === null || detail === null ? null : { civ: detail.civ, sysId: world.sysId, slot: world.slot, log: detail.log }
   }
 
-  private assignHues(input: CivSceneInput): void {
+  /* The civs anything of which is drawn this tick (CivMapBuilder.inView). */
+  private noteInView(input: CivSceneInput): void {
     const b = this.book
     const map = this.map
     const seen = map.inView
@@ -281,34 +280,6 @@ export class CivLayer {
     for (const e of this.fx.embers) {
       if (!seen.has(e.civ) && map.screen(input, e.sys, IN_VIEW_PAD) !== null) {
         seen.add(e.civ)
-      }
-    }
-    const parentOf = (civ: number): number => b.civs.get(civ)?.parent ?? -1
-    const peersOf = (civ: number): number[] => {
-      const galaxy = b.civs.get(civ)?.galaxy ?? -1
-      return galaxy < 0 ? [] : [...b.civs.values()].filter((info) => info.galaxy === galaxy).map((info) => info.id)
-    }
-    this.hues.assign([...seen].sort((p, q) => p - q), parentOf, (civ) => b.civs.get(civ)?.lights ?? 0, peersOf)
-    const rest: number[] = []
-    for (const civ of b.civs.keys()) {
-      if (!seen.has(civ) && this.hues.hueOf(civ) < 0) {
-        rest.push(civ)
-      }
-    }
-    if (rest.length > 0) {
-      this.hues.fill(rest.sort((p, q) => (b.civs.get(q)?.lights ?? 0) - (b.civs.get(p)?.lights ?? 0) || p - q), seen, parentOf, peersOf)
-    }
-  }
-
-  /* A civ gives its hue back once it has ended and nothing of it still shows. */
-  private release(at: number): void {
-    if (at < this.releaseAt) {
-      return
-    }
-    this.releaseAt = at + RELEASE_EVERY_S
-    for (const civ of this.hues.holders()) {
-      if (!this.book.civs.has(civ) && !this.fx.holds(civ)) {
-        this.hues.release(civ)
       }
     }
   }

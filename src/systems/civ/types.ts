@@ -11,6 +11,8 @@ export interface Civ {
   run: number
   ice: number
   galaxy: number
+  /* The galaxy key it was born in, which a merger never rewrites: the page deals the people's map colour from it. */
+  birthGalaxy: number
   born: number
   stage: number
   stageYear: number

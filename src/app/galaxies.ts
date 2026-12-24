@@ -2,7 +2,7 @@ import { SMBH } from '../config'
 import type { SimEvent } from '../engine/events'
 import { followHeir } from '../galaxies/follow'
 import { centralHoleFacts, type CentralHoleFacts } from '../galaxies/centralHole'
-import { GalaxyChronicle, chronicleRows, restoredChronicle, type ChronicleEntry, type ChronicleView, type ChronicleWind, type GalaxyChronicleState, type HoleOf } from '../galaxies/chronicle'
+import { GalaxyChronicle, chronicleRows, type ChronicleEntry, type ChronicleView, type ChronicleWind, type GalaxyChronicleState, type HoleOf } from '../galaxies/chronicle'
 import { HaloPairs, type HaloPairsState } from '../galaxies/haloPairs'
 import { HeartTitles, type HeartTitlesState } from '../galaxies/heartLatch'
 import { HOLE_CAPPED, haloHintsOf, haloRowsOf, isCentralHoleState, type HaloRow } from '../galaxies/haloRows'
@@ -124,12 +124,10 @@ export class GalaxyWatch {
     return this.tracker.established
   }
 
-  restore(page: { galaxies?: GalaxyTrackerState; chronicle?: GalaxyChronicleState }): void {
-    if (page.galaxies !== undefined) {
-      this.tracker.importState(page.galaxies)
-      this.spots.settleRestored()
-    }
-    this.chronicle = restoredChronicle(page.chronicle)
+  restore(page: { galaxies: GalaxyTrackerState; chronicle: GalaxyChronicleState }): void {
+    this.tracker.importState(page.galaxies)
+    this.spots.settleRestored()
+    this.chronicle = GalaxyChronicle.fromJSON(page.chronicle)
     this.chronicleRev++
   }
 

@@ -18,7 +18,7 @@ Owner: "consider lightening boundaries of generations, so we can see some more r
 ## Done when
 
 - [x] A study of today's limits, real rare bodies, what physics allows and how often a player should meet one, checked by an independent reviewer.
-- [ ] Example pictures drawn by the game's own painters (made: docs/design/2026-12-24-rare-worlds), shown to the owner.
+- [x] Example pictures drawn by the game's own painters (docs/design/2026-12-24-rare-worlds), shown to the owner.
 - [ ] The first wave is built in the order the owner agrees to; items that move the same goldens go in one batch.
 - [ ] Rare things come from causes in the sim (collisions, flybys, stripping, feeding) wherever there is one.
 - [ ] Each rare thing has a name on its card and can be found.
@@ -29,3 +29,5 @@ Owner: "consider lightening boundaries of generations, so we can see some more r
 - 2026-12-24, review of the study. Order: (A) page only, no sim pins: every gas giant is born with a great disc sized from its Hill radius that thins into moons and old rings with age (no dice, no saved state); brown dwarfs get their name and look; tails, super-puffs, debris discs, bow shocks; a "Rare" list in the finder. (B) one batch, one RULES_VERSION and one re-pin, with the speed gate: a moon never outweighs its planet, a giant never outweighs what its star can hold, wide cold giants (the way to rings larger than J1407 b's), resonant chains, double planets, very eccentric orbits with their climate last. (C) later: merged stars that survive, a rare tail of massive stars, ring and jellyfish galaxies.
 - At the next RULES_VERSION bump, also drop two dead fields kept only so that saved state did not change with the old-save removal: `lifeWait` (always `[]`) and `KeyHeap.stride` (`src/systems/civ/heap.ts`).
 - 2026-12-24 Batch B also takes LB-145 (birth galaxy of a people, for stable colours), since both need a new `RULES_VERSION`.
+- 2026-12-24 The owner agreed to A, then B. LB-145 and the two dead fields no longer wait for B: old saves are of no concern before publishing, so they land first, with the packed autosave.
+- 2026-12-24 Step B after an independent review of its plan (docs/design/2026-12-24-rare-worlds/step-b-plan.md): three landings. B1: moon limit, host limit, wide giants (12% of heavy hosts, no metals gate), contact pairs with a separation from both radii. B2: wild and backward orbits, after one reader for the effective orbit. B3: double planets, ring galaxies. No protection of a great ring from passing stars and no feed line: the Rare list and a first-of-kind toast show it. Resonant chains left out: the drawn periods would not show them.

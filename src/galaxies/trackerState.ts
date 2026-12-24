@@ -21,7 +21,7 @@ export interface GalaxyTrackerState {
   galaxies: SerialGalaxy[]
   held: SerialJoin[]
   born: [number, { time: number; run: number }][]
-  births?: [number, number][]
+  births: [number, number][]
   run: number
   loud: number[]
   settled: [number, number][]
@@ -32,7 +32,7 @@ export interface GalaxyTrackerState {
   nextUid: number
   haloNames: [number, Identity][]
   covering: [number, number][]
-  morphs?: [number, MorphTrack][]
+  morphs: [number, MorphTrack][]
   autoNames?: [number, string][]
   aliases?: [string, number][]
   keyNames?: [number, KeyName][]

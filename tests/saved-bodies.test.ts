@@ -38,7 +38,7 @@ describe('saved bodies', () => {
     expect(book.rows).toEqual([])
   })
 
-  test('an old save loads, unknown entries are dropped, and export is a copy', () => {
+  test('nothing saved imports empty, unknown entries are dropped, and export is a copy', () => {
     const book = new SavedBook(() => [])
     book.importState(undefined)
     expect(book.rows).toEqual([])

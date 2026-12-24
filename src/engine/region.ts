@@ -395,7 +395,7 @@ export class Region {
     this.bodies.importState(copy.bodies)
     this.stepPhase = 0
     for (const [name, table] of this.components) {
-      table.importState(copy.components[name] ?? [])
+      table.importState(copy.components[name])
     }
     this.scheduler.importState(copy.scheduler)
     for (const key of Object.keys(this.featureState)) {

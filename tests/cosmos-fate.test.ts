@@ -290,7 +290,7 @@ describe('fate in the box', () => {
 })
 
 describe('the fate option', () => {
-  test('parses from the url, and leaves the default and Lambda keys unchanged', () => {
+  test('parses from the url, and every fate has its own key', () => {
     expect(parseFate('?fate=crunch')).toBe('crunch')
     expect(parseFate('?fate=rip')).toBe('rip')
     expect(parseFate('?fate=freeze')).toBe('freeze')
@@ -299,11 +299,7 @@ describe('the fate option', () => {
     expect(parseFate('?seed=3')).toBeUndefined()
     const defaults = configUniverseDefaults()
     expect(defaults.fate).toBe('lambda')
-    const before = { ...defaults, fate: undefined } as unknown as UniverseOptions
-    expect(universeKey(2, defaults)).toBe(universeKey(2, before))
     const box: UniverseOptions = defaults
-    const older = { ...box, fate: undefined } as unknown as UniverseOptions
-    expect(universeKey(2, box)).toBe(universeKey(2, older))
     expect(universeKey(2, { ...box, fate: 'crunch' })).not.toBe(universeKey(2, box))
     expect(universeKey(2, { ...box, fate: 'rip' })).not.toBe(universeKey(2, { ...box, fate: 'crunch' }))
     expect(optionsFromSearch('?fate=rip', defaults).fate).toBe('rip')

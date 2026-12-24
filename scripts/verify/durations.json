@@ -427,7 +427,6 @@
   "tests/twinkle.test.ts": 0.1,
   "tests/ui.test.ts": 0.1,
   "tests/universe-file.test.ts": 0.1,
-  "tests/universe-key-frozen.test.ts": 0,
   "tests/universe-replace.test.ts": 0.1,
   "tests/unused.test.ts": 1.3,
   "tests/verify.test.ts": 2.2,

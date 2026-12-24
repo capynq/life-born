@@ -5,7 +5,6 @@ export const LAUNCH_NONE = -1
 export class KeyHeap {
   rows: Float64Array
   size = 0
-  stride = ROW
 
   constructor(capacity = 64) {
     this.rows = new Float64Array(capacity * ROW)

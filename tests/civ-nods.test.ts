@@ -11,7 +11,7 @@ import { CIV_EPITAPH_COLUMNS, CIV_FLAG, CIV_ROW_COLUMNS } from '../src/features/
 import { epitaphsOf, rowsOf } from '../src/features/civs/frame'
 import { civName, civTitle, civWord, giveCivNames } from '../src/names/civNames'
 import { HEADS, isBlocked, MIDS } from '../src/names/generate'
-import { HueBook } from '../src/render/civHues'
+import { HueBook, type People as HuePeople } from '../src/render/civHues'
 import { CIV_HUES } from '../src/render/civInk'
 import { hash32 } from '../src/sim/rng'
 import { STAGE } from '../src/systems/civ/config'
@@ -53,7 +53,7 @@ function tablesOf(peoples: readonly People[]): Tables {
     civRows[o + 25] = p.homeSys
   })
   const civEpitaphs = new Float64Array(gone.length * CIV_EPITAPH_COLUMNS)
-  gone.forEach((p, k) => civEpitaphs.set([p.id, p.homeSys, p.born, p.born + 1, 0, 1, p.parent, p.slot, p.ice ? 1 : 0, 0, -1, 0], k * CIV_EPITAPH_COLUMNS))
+  gone.forEach((p, k) => civEpitaphs.set([p.id, p.homeSys, p.born, p.born + 1, 0, 1, p.parent, p.slot, p.ice ? 1 : 0, 0, -1, 0, -1], k * CIV_EPITAPH_COLUMNS))
   return { civRows, civEpitaphs }
 }
 
@@ -318,31 +318,25 @@ describe('where a nod shows', () => {
     }
   })
 
-  test('a nod takes the hue it would like while it is free, and no hue ever changes for it', () => {
-    const plain = new HueBook()
-    plain.assign([1, 2], () => -1)
-    const wish = Array.from({ length: CIV_HUES }, (_, hue) => hue).find((hue) => hue !== plain.hueOf(1) && hue !== plain.hueOf(2))!
-    const book = (likes = wish): HueBook => {
+  test('a nod takes the hue it would like while no mate wears it and it is not its parent\'s', () => {
+    const mates = (parent = -1): HuePeople[] => [0, 1, 2].map((civ) => ({ parent: civ === 2 ? parent : -1, born: civ, birthGalaxy: 1 }))
+    const dealt = (likes: number, parent = -1): HueBook => {
       const hues = new HueBook()
-      hues.wishOf = (civ) => (civ === 9 ? likes : -1)
+      hues.wishOf = (civ) => (civ === 2 ? likes : -1)
+      const list = mates(parent)
+      hues.deal(2, (civ) => list[civ])
       return hues
     }
-    const free = book()
-    free.assign([1, 2, 9], () => -1)
-    expect([1, 2, 9].map((civ) => free.hueOf(civ))).toEqual([plain.hueOf(1), plain.hueOf(2), wish])
-    const out = book()
-    out.fill([9], new Set(), () => -1)
-    expect(out.hueOf(9)).toBe(wish)
-    const taken = book(plain.hueOf(1))
-    taken.assign([1, 2], () => -1)
-    taken.assign([1, 2, 9], () => -1)
-    expect([1, 2].map((civ) => taken.hueOf(civ))).toEqual([plain.hueOf(1), plain.hueOf(2)])
-    expect(taken.hueOf(9)).not.toBe(plain.hueOf(1))
-    expect(taken.changes).toBe(0)
-    const child = book()
-    child.wishOf = () => wish
-    child.fill([1], new Set(), () => -1)
-    child.fill([9], new Set(), () => 1)
-    expect(child.hueOf(9)).not.toBe(wish)
+    const plain = dealt(-1)
+    const wish = Array.from({ length: CIV_HUES }, (_, hue) => hue).find((hue) => [0, 1, 2].every((civ) => hue !== plain.hueOf(civ)))!
+    expect(dealt(wish).hueOf(2)).toBe(wish)
+    const taken = dealt(plain.hueOf(0))
+    expect([0, 1].map((civ) => taken.hueOf(civ))).toEqual([plain.hueOf(0), plain.hueOf(1)])
+    expect(taken.hueOf(2)).not.toBe(plain.hueOf(0))
+    const child = new HueBook()
+    const list: HuePeople[] = [{ parent: -1, born: 0, birthGalaxy: 1 }, { parent: 0, born: 1, birthGalaxy: 2 }]
+    child.wishOf = (civ) => (civ === 1 ? child.hueOf(0) : -1)
+    child.deal(1, (civ) => list[civ])
+    expect(child.hueOf(1)).not.toBe(child.hueOf(0))
   })
 })

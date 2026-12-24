@@ -272,44 +272,20 @@ describe('civ firsts', () => {
     return { firsts, book, pins, toasts, galaxies }
   }
 
-  test('a first read waits for the map hues, and its rows keep them', () => {
+  test('the rows of a first read keep their peoples\' hues', () => {
     const book = new CivBook()
     const looks: unknown[] = []
+    const times: number[] = []
     const pins: PinKey[] = []
-    let hue = -1
-    const firsts = new CivFirsts({ seed: SEED, book, log: { hasPinned: (pin) => pins.includes(pin), push: (draft) => { if (draft.pin !== undefined) pins.push(draft.pin); looks.push(draft.look) } }, toasts: { push: () => {} }, galaxies: () => [], hueOf: () => hue, whereOf: () => null })
+    const firsts = new CivFirsts({ seed: SEED, book, log: { hasPinned: (pin) => pins.includes(pin), push: (draft) => { if (draft.pin !== undefined) pins.push(draft.pin); looks.push(draft.look); times.push(draft.time) } }, toasts: { push: () => {} }, galaxies: () => [], hueOf: () => 3, whereOf: () => null })
     const frame = frameOf({ rows: [civRow({ id: 1, host: 10, stage: STAGE.starfaring, stageYear: 100, tpMask: 1 << TP.contact })] })
     book.read(frame)
-    expect(book.civs.size).toBeGreaterThan(0)
     firsts.observe(frame, 0)
-    expect(looks).toEqual([])
-    hue = 3
-    firsts.observe(frame, 16)
     expect(looks.length).toBe(2)
+    expect(times[0]).toBe(timeOfYear(frame, 100))
     for (const look of looks) {
       expect(look).toMatchObject({ hue: 3 })
     }
-  })
-
-  test('a first that comes while the hues are awaited is told after them, with its toast; what the save already held stays quiet', () => {
-    const book = new CivBook()
-    const rows: { pin: PinKey | undefined; hue: number | undefined; time: number }[] = []
-    const toasts: string[] = []
-    let hue = -1
-    const firsts = new CivFirsts({ seed: SEED, book, log: { hasPinned: (pin) => rows.some((row) => row.pin === pin), push: (draft) => { rows.push({ pin: draft.pin, hue: draft.look?.hue, time: draft.time }) } }, toasts: { push: (m) => { toasts.push(...m.map((message) => message.key)) } }, galaxies: () => [], hueOf: () => hue, whereOf: () => null })
-    const frame = frameOf({ rows: [civRow({ id: 1, host: 10, stage: STAGE.starfaring, stageYear: 100 })] })
-    book.read(frame)
-    firsts.observe(frame, 0)
-    firsts.noteEvent({ type: 'civStage', civ: 2, year: 5, stage: STAGE.starfaring } as SimEvent, frame)
-    firsts.noteEvent({ type: 'civContact', civ: 1, year: 6, other: 2 } as SimEvent, frame)
-    expect(rows).toEqual([])
-    const contactAt = timeOfYear(frame, 6)
-    hue = 3
-    firsts.observe({ ...frame, time: frame.time + 50 }, 16)
-    expect(rows.map((row) => row.pin)).toEqual(['firstStarfarers', 'firstContact'])
-    expect(rows.every((row) => row.hue === 3)).toBe(true)
-    expect(rows[1].time).toBe(contactAt)
-    expect(toasts).toEqual(['firstContact'])
   })
 
   test('each first is told once, with one toast', () => {
@@ -329,12 +305,12 @@ describe('civ firsts', () => {
 
   test('a resumed save pins what already happened, quietly', () => {
     const r = firstsRig()
-    const frame = frameOf({ rows: [civRow({ id: 1, host: 10, stage: STAGE.starfaring, stageYear: 100, tpMask: 1 << TP.contact })], epitaphs: [[4, 10, 0, 50, END.faded, 3, -1, 1, 0, 1, -1, 0]] })
+    const frame = frameOf({ rows: [civRow({ id: 1, host: 10, stage: STAGE.starfaring, stageYear: 100, tpMask: 1 << TP.contact })], epitaphs: [[4, 10, 0, 50, END.faded, 3, -1, 1, 0, 1, -1, 0, -1]] })
     r.book.read(frame)
     r.firsts.observe(frame, 0)
     expect(r.pins.sort()).toEqual(['firstCivLost', 'firstContact', 'firstStarfarers'])
     expect(r.toasts).toEqual([])
-    expect(CIV_EPITAPH_COLUMNS).toBe(12)
+    expect(CIV_EPITAPH_COLUMNS).toBe(13)
   })
 
   test('a galaxy is united when one civ holds more than half of its open lights', () => {
@@ -408,7 +384,7 @@ describe('civ card facts', () => {
 
   test('a settled star and a colony name their civ; an ended civ leaves its epitaph on its home star', () => {
     const book = new CivBook()
-    book.read(frameOf({ rows: [civRow({ id: 1, host: 10, lights: 2 })], lights: [[11, 11, 1, 0.4, 10, 0, 0, -1, -1, -1, -1, 3], [10, 10, 1, 1, 10, 0, LIGHT_FLAG.capital, -1, -1, -1, -1, -1]], epitaphs: [[4, 12, 1e9, 1.5e9, END.faded, 9, -1, 1, 0, 1, -1, 0]] }))
+    book.read(frameOf({ rows: [civRow({ id: 1, host: 10, lights: 2 })], lights: [[11, 11, 1, 0.4, 10, 0, 0, -1, -1, -1, -1, 3], [10, 10, 1, 1, 10, 0, LIGHT_FLAG.capital, -1, -1, -1, -1, -1]], epitaphs: [[4, 12, 1e9, 1.5e9, END.faded, 9, -1, 1, 0, 1, -1, 0, -1]] }))
     expect(civPlaceOf(book, 11, 11, null)).toEqual({ civ: 1, role: 'settled', share: expect.closeTo(0.4, 5) as unknown as number })
     expect(civPlaceOf(book, 11, 11, 3)?.role).toBe('colony')
     expect(civPlaceOf(book, 10, 10, null)?.role).toBe('capitalStar')
@@ -424,7 +400,7 @@ describe('civ card facts', () => {
 
   test('a star where two peoples ended names the later one, so watching it reaches the whole chain (LB-132 slice B)', () => {
     const book = new CivBook()
-    book.read(frameOf({ rows: [], epitaphs: [[4, 12, 1e9, 1.5e9, END.faded, 9, -1, 1, 0, 1, -1, 0], [9, 12, 1.6e9, 1.9e9, END.self, 4, -1, 1, 0, 1, -1, 0], [6, 12, 1.2e9, 1.4e9, END.faded, 2, -1, 1, 0, 0, -1, 0]] }))
+    book.read(frameOf({ rows: [], epitaphs: [[4, 12, 1e9, 1.5e9, END.faded, 9, -1, 1, 0, 1, -1, 0, -1], [9, 12, 1.6e9, 1.9e9, END.self, 4, -1, 1, 0, 1, -1, 0, -1], [6, 12, 1.2e9, 1.4e9, END.faded, 2, -1, 1, 0, 0, -1, 0, -1]] }))
     expect(civPlaceOf(book, 12, 12, null)).toEqual({ civ: 9, role: 'ended', share: 0 })
   })
 

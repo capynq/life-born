@@ -3,6 +3,7 @@ import { localIndexStorage, reloadWith, type SavePersistence } from './persist'
 
 export type SaveHandle = Pick<SavePersistence, 'exportNow' | 'store' | 'hold'>
 import type { SaveRecord } from './format'
+import { packRecord } from './packed'
 import { readUniverseFile, writeUniverseFile } from './universeFile'
 import { askReplace, type ReplaceOldest } from '../ui/replacePanel'
 
@@ -75,7 +76,7 @@ export async function openUniverseBytes(
     }
   }
   try {
-    await commitSave(store, storage, imported)
+    await commitSave(store, storage, packRecord(imported))
   } catch {
     return { ok: false, message: 'The universe could not be stored in this browser' }
   }

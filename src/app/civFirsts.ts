@@ -13,8 +13,6 @@ import type { CivBook } from './civBook'
 import type { SwarmIndex } from './civSwarms'
 
 export const UNITED_CHECK_MS = 2000
-/* Looks a resumed universe's first read waits for the map to give its peoples their hues, which its rows keep. */
-const HUE_WAITS = 60
 /* A galaxy counts as big at 80 stars, as the sim's galaxy records judge it (design 2.9, LB-62). */
 export const UNITED_MIN_STARS = 80
 
@@ -48,22 +46,9 @@ export function timeOfYear(frame: FrameData, year: number): number {
   return frame.time - frame.epochTime + year / YEARS_PER_GAME_SECOND
 }
 
-/* A first ready to be told: all but its hues is read from the frame it came in, since the page reuses a frame's buffers. */
-interface Telling {
-  pin: PinKey
-  message: Message
-  where: FocusTarget | null
-  time: number
-  civs: readonly number[]
-  toast: boolean
-  told?: (() => void) | undefined
-}
-
 /* The five civilisation firsts of a universe (design 1.3 and 5, world-sim 11.2): First starfarers, First contact, First megastructure, A galaxy united, First civilisation lost. Each is told once, as one pinned Story row (a Timeline tick) and one toast; a resumed save that already holds one is pinned quietly at its first read, with no toast. Nothing else about civs reaches the feed from here. "A galaxy united" has no sim event: the page checks every UNITED_CHECK_MS whether one civ holds more than half of the open lights (stars with planets) of a galaxy of UNITED_MIN_STARS stars or more, the C2 replay's rule on the page's galaxies. */
 export class CivFirsts {
   private armed = false
-  private held: Telling[] | null = []
-  private waited = 0
   private checked = false
   private unitedAt = Number.NEGATIVE_INFINITY
 
@@ -74,24 +59,11 @@ export class CivFirsts {
       this.armed = true
       this.pinExisting(frame)
     }
-    if (this.held !== null) {
-      if (this.hueless() && this.waited++ < HUE_WAITS) {
-        return
-      }
-      const held = this.held
-      this.held = null
-      held.forEach((telling) => this.deliver(telling))
-    }
     if (at - this.unitedAt >= UNITED_CHECK_MS) {
       this.unitedAt = at
       this.checkUnited(frame, this.checked)
       this.checked = true
     }
-  }
-
-  private hueless(): boolean {
-    const { book, hueOf } = this.d
-    return hueOf !== undefined && book.civs.size > 0 && ![...book.civs.keys()].some((civ) => hueOf(civ) >= 0)
   }
 
   noteEvent(event: SimEvent, frame: FrameData | null): void {
@@ -120,22 +92,12 @@ export class CivFirsts {
     return null
   }
 
-  /* Told now, or held in its turn while the first read waits for the map's hues. */
   private tell(pin: PinKey, message: Message, where: FocusTarget | null, frame: FrameData, year: number, civs: readonly number[], toast = true, told?: () => void): void {
-    const telling: Telling = { pin, message, where, time: timeOfYear(frame, year), civs, toast, told }
-    if (this.held !== null) {
-      this.held.push(telling)
-    } else {
-      this.deliver(telling)
-    }
-  }
-
-  private deliver({ pin, message, where, time, civs, toast, told }: Telling): void {
     const { log, toasts } = this.d
     if (log.hasPinned(pin)) {
       return
     }
-    log.push({ tier: 'notable', text: message.text, time, subject: where?.subject ?? { kind: 'none', id: -1 }, x: where?.x, y: where?.y, pin, look: this.lookOf(civs), source: 'world' })
+    log.push({ tier: 'notable', text: message.text, time: timeOfYear(frame, year), subject: where?.subject ?? { kind: 'none', id: -1 }, x: where?.x, y: where?.y, pin, look: this.lookOf(civs), source: 'world' })
     if (toast) {
       toasts.push([{ ...message, where: where ?? undefined }])
     }

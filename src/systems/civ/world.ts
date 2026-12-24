@@ -96,6 +96,7 @@ export function newCiv(w: CivWorld, init: Pick<Civ, 'home' | 'slot' | 'run' | 'i
   const civ: Civ = {
     ...init,
     id,
+    birthGalaxy: init.galaxy,
     stageYear: year,
     need: 0,
     banked: 0,

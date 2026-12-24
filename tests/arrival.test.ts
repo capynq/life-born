@@ -8,6 +8,7 @@ import { TickContext } from '../src/app/tickContext'
 import { ViewRoom } from '../src/app/viewRoom'
 import { VIEW_ROOM } from '../src/app/viewRoom.constants'
 import type { PageState, SaveRecord } from '../src/save/format'
+import { packSave } from '../src/save/packed'
 import { SavePersistence } from '../src/save/persist'
 import { pixelDataUrl } from '../src/ui/pixelCanvas'
 import { SimClient } from '../src/worker/client'
@@ -171,7 +172,7 @@ const UNRESTORED_VIEW: PageState['view'] = { x: 11, y: 12, zoom: 25, speed: 1, s
 
 async function viewSaved(persist: SavePersistence): Promise<PageState['view'] | undefined> {
   const record = persist.exportNow()
-  persist.onSave({ snapshot: {}, host: {}, steps: 1, time: 1, epochTime: 1 } as never)
+  persist.onSave(packSave({ snapshot: {}, host: {}, steps: 1, time: 1, epochTime: 1 } as never))
   return (await record)?.page.view
 }
 

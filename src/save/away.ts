@@ -20,7 +20,7 @@ export interface AwayInput {
   summary: SaveSummary
   tally: AwayTally
   stories: readonly { name: string; entry: StoryEntry }[]
-  savedSpeed?: number
+  savedSpeed: number
   leftAt?: number
 }
 
@@ -140,10 +140,10 @@ export function awayNote(input: AwayInput): AwayNote {
     lines.push('Time stood still while you were away.')
     lines.push(pickUpLine(input.savedAt, input.leftAt))
   }
-  if (input.savedSpeed !== undefined && input.savedSpeed <= 0) {
+  if (input.savedSpeed <= 0) {
     lines.push('It resumes paused, as you left it · press Space to run.')
   }
-  if (input.savedSpeed !== undefined && input.savedSpeed > RESUME_SPEED_MAX) {
+  if (input.savedSpeed > RESUME_SPEED_MAX) {
     lines.push(`It resumes at ${rateLabel(DEFAULT_SPEED)}, not the ${rateLabel(snapToRung(input.savedSpeed))} you left it at.`)
   }
   const elapsed = input.nowMs - input.savedAt

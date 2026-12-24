@@ -107,7 +107,7 @@ export interface NameBookState {
   bornCount: number
   shortUsed: number
   moved: [number, number][]
-  endings?: [number, string][]
+  endings: [number, string][]
   used: string[]
   bodies?: [string, string][]
 }

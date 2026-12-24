@@ -82,11 +82,11 @@ describe('falls back to the star', () => {
   })
 })
 
-describe('old saves and once-only restore', () => {
-  test('a save written before the planet field existed restores the star only, without error', () => {
-    const old = JSON.parse('{"x":1,"y":2,"zoom":8000,"speed":1,"selectedBody":7,"following":true}') as View
+describe('once-only restore', () => {
+  test('a view with no planet restores the star only, without error', () => {
+    const starOnly = JSON.parse('{"x":1,"y":2,"zoom":8000,"speed":1,"selectedBody":7,"following":true}') as View
     const { calls, deps } = fakes([{ moons: 0 }])
-    expect(() => new PlanetResume(old, deps).restore(7, frame)).not.toThrow()
+    expect(() => new PlanetResume(starOnly, deps).restore(7, frame)).not.toThrow()
     expect(calls).toEqual([])
   })
 

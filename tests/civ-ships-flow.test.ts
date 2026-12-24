@@ -80,7 +80,6 @@ describe('the flight table', () => {
   test('on a real run the frame never ships a row outside its flight, a widened old heap included', () => {
     const host = openSave(FIXTURE_COARSE, {})
     const w = worldOf(host)
-    expect(w.heap.stride).toBe(8)
     let rows = 0
     for (let step = 0; step < 3000; step++) {
       host.region.step()

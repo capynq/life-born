@@ -4,7 +4,7 @@ import { GALAXY_RECORDS } from '../src/config'
 import { galaxyRecordDigest, galaxyRecordState, galaxyRowsOf, type GalaxyRecordState } from '../src/features/galaxyRecords'
 import type { AutoGravity } from '../src/sim/autoGravity'
 import { bodyStateHash } from '../src/sim/stateHash'
-import type { WorkerSave } from '../src/worker/protocol'
+import type { TakenSave } from '../src/worker/protocol'
 import { openSimHost, SimHost } from '../src/worker/simHost'
 
 const SEED = 1
@@ -12,9 +12,9 @@ const BASE_STEP = 7_800
 const CHECKS = [300, 600, 900] as const
 const TIMEOUT = 300_000
 
-let cachedBase: WorkerSave | undefined
+let cachedBase: TakenSave | undefined
 
-function baseSave(): WorkerSave {
+function baseSave(): TakenSave {
   if (cachedBase === undefined) {
     const host = new SimHost({ seed: SEED, threads: 0 })
     host.handle({ type: 'command', command: { type: 'bang' } })
@@ -123,7 +123,7 @@ describe('galaxy records in saves', () => {
     const save = baseSave()
     const saved = save.snapshot.featureState.galaxyRecords as GalaxyRecordState
     expect(saved.records.some((rec) => rec.establishedAt >= 0 && rec.stars >= GALAXY_RECORDS.minStars)).toBe(true)
-    const copy = deserialize(serialize(save)) as WorkerSave
+    const copy = deserialize(serialize(save)) as TakenSave
     const opened = openSimHost({ seed: SEED, threads: 0, resume: { snapshot: copy.snapshot, host: copy.host } })
     expect(opened.ok).toBe(true)
     if (!opened.ok) {

@@ -1,5 +1,5 @@
 import { defaultHelperCount } from '../sim/gravityPool'
-import { frameTransferables, saveTransferables, type FromWorker, type ToWorker } from './protocol'
+import { frameTransferables, type FromWorker, type ToWorker } from './protocol'
 import { openPageHost, SimHost, startTickLoop } from './simHost'
 
 const scope = self as unknown as {
@@ -11,7 +11,7 @@ let host: SimHost | null = null
 const buffered: ToWorker[] = []
 
 function post(message: FromWorker): void {
-  const transfer = message.type === 'frame' ? frameTransferables(message.frame) : message.type === 'saved' ? saveTransferables(message.save) : []
+  const transfer = message.type === 'frame' ? frameTransferables(message.frame) : []
   scope.postMessage(message, transfer)
 }
 

@@ -25,13 +25,9 @@ export function restoreParts(plan: BootPlan, p: ResumedPages): void {
   const page = plan.record.page
   p.onboarding.skip()
   p.galaxyWatch.restore(page)
-  if (page.milestones !== undefined) {
-    p.milestones.importState(page.milestones)
-  }
-  p.toastPolicy.importState(page.toasts ?? { announced: [] })
-  if (page.rogueCauses !== undefined) {
-    p.rogueCauses.importState(page.rogueCauses)
-  }
+  p.milestones.importState(page.milestones)
+  p.toastPolicy.importState(page.toasts)
+  p.rogueCauses.importState(page.rogueCauses)
 }
 
 export function restoreView(plan: BootPlan, camera: Camera, speed: SpeedControl, syncSpeed: () => void): PageState['view'] | null {
@@ -56,8 +52,6 @@ export function restoreFeed(plan: BootPlan, feed: FeedWiring['feed']): void {
     return
   }
   const page = plan.record.page
-  if (page.feed !== undefined) {
-    feed.log.importState(page.feed)
-  }
-  feed.pushRecords(page.pendingFeed ?? [])
+  feed.log.importState(page.feed)
+  feed.pushRecords(page.pendingFeed)
 }
