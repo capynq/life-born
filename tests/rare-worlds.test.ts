@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
+import { Markers, type MarkersDeps } from '../src/app/markers'
 import { CardPhase, type CardPhaseDeps } from '../src/app/phases/cardPhase'
 import { RARE_KINDS } from '../src/app/rare/rareKinds'
 import { sharedOrbitName } from '../src/app/rare/sharedOrbits'
@@ -8,6 +9,8 @@ import { DiscStill, discStep } from '../src/render/birthDisc/discStill'
 import { Camera } from '../src/render/camera'
 import { Z0 } from '../src/render/closeup'
 import { CloseRigs, buildCloseScene, drawCloseScene } from '../src/render/closeScene'
+import { planetPlace } from '../src/render/craftPlaces'
+import { BAYER4 } from '../src/render/dither'
 import { Framebuffer } from '../src/render/framebuffer'
 import { C } from '../src/render/palette'
 import { closeMoonPathsPx, moonPathsPx } from '../src/render/moonLayout'
@@ -17,7 +20,7 @@ import { planetAnchorInto } from '../src/render/planets'
 import { drawSystemFront } from '../src/render/planetSystem'
 import { drawnPlanetPx } from '../src/render/planetSize'
 import { SceneRenderer } from '../src/render/scene'
-import type { SystemRoster } from '../src/render/sceneState'
+import type { ActiveSystem, SceneState, SystemRoster } from '../src/render/sceneState'
 import { setTwinkleStill, stepStarTime } from '../src/render/starTime'
 import type { TagDisc } from '../src/render/systemTag'
 import { drawTrojans } from '../src/render/trojans/trojanDraw'
@@ -29,7 +32,7 @@ import { CORE_BALL, PEBBLE_INKS, PUFF_BALL, TAIL } from '../src/render/worldWear
 import { shownPlanetPx } from '../src/render/worldWear/wornSize'
 import { HAND_ROW } from '../src/features/hand/frame'
 import { Kind } from '../src/sim/bodies'
-import { drawnOffsetInto, formsAt, planetStateFor, starSystemSeed, systemOfStar, type PlanetSpec, type SystemSpec } from '../src/systems'
+import { drawnOffsetInto, formsAt, MOON_XM_REF, planetStateFor, starSystemSeed, systemOfStar, type PlanetSpec, type SystemSpec } from '../src/systems'
 import type { PairDisplay } from '../src/systems/pairDisplay'
 import { withClimateStep } from '../src/systems/bombardment'
 import { CRUMBLE, PUFF } from '../src/systems/rareWorlds.constants'
@@ -321,6 +324,71 @@ describe('one size of a worn world for all who ask', () => {
     expect(zooms.map((zoom) => moonPathsPx(whole, giant, zoom, []))).toEqual(before)
   })
 
+  test('past Z0 the moons of swollen air keep their places in the world, however near the view comes', () => {
+    const { id, system, planet, age, mass } = mooned
+    reload([{ id, age, mass }])
+    const paths = [Z0 + 1, 3 * Z0, 10 * Z0].map((zoom) => moonPathsPx(system, planet, zoom, []).map((path) => Number((path / zoom).toFixed(9))))
+    expect(paths).toEqual([paths[0], paths[0], paths[0]])
+  })
+
+  test('the mark of the chosen world goes round the ball', () => {
+    for (const key of ['puff', 'core'] as const) {
+      const { id, system, planet, age, mass } = WORN[key]
+      reload([row(WORN[key])])
+      const camera = new Camera()
+      camera.setView(600, 600)
+      camera.zoom = 700
+      const markers = new Markers({ seed: SEED, camera, lookup: { hostSpecOf: () => system }, intake: { drawn: null }, selectGas: () => false, shownClose: () => null } as unknown as MarkersDeps)
+      const { marker } = markers.planetMarker(viewOf([{ id, age, mass }]), 0, id, planet.index, 0)
+      expect(marker.px).toBe(shownPlanetPx(system, planet, 700))
+      expect(marker.px).not.toBe(drawnPlanetPx(system, planet, 700))
+    }
+  })
+
+  test('craft leave from the edge of the ball, on the map and in the close-up', () => {
+    for (const key of ['puff', 'core'] as const) {
+      const { id, system, planet } = WORN[key]
+      reload([row(WORN[key])])
+      const sys = { id, sx: 300, sy: 300, full: system } as ActiveSystem
+      const r = drawnPlanetPx(system, planet, 700)
+      const close = { starId: id, actors: [{ planetIndex: planet.index, moonIndex: null, sx: 10, sy: 20, r, wear: wearOf(planet) }] }
+      const ball = shownPlanetPx(system, planet, 700)
+      expect(planetPlace({} as SceneState, sys, planet, 700, 0).r).toBe(ball)
+      expect(planetPlace({ close } as unknown as SceneState, sys, planet, 700, 0)).toEqual({ x: 10, y: 20, r: ball })
+      expect(ball).not.toBe(r)
+    }
+  })
+
+  test('a moon the giant hid comes into sight round its core, on the map and in the close-up, chosen or beside the chosen one', () => {
+    const { id, system, planet, mass } = WORN.core
+    const zoom = 3000
+    const r = drawnPlanetPx(system, planet, zoom)
+    /* Its path, laid out at Z0, lies just under the edge of the giant that was. */
+    const laid = (drawnPlanetPx(system, planet, Z0) * zoom) / Z0
+    const giant = { ...planet, moons: [{ ...mooned.planet.moons[0], xm: (0.97 * r * MOON_XM_REF) / (8 * laid) }] }
+    const beside = { ...planet, index: system.planets.length, x: planet.x * 40, m0: 0.777, moons: [] }
+    const spec = { ...system, planets: [...system.planets.map((p) => (p === planet ? giant : p)), beside] }
+    /* The map with the moon a little further on: another picture when it is seen there, the same when it is hidden. */
+    const moves = (m0: number): boolean => mapped(m0) !== mapped(m0 + 0.5)
+    const mapped = (m0: number): string => {
+      const fb = new Framebuffer(200, 200)
+      const at = planetAnchorInto({ x: 0, y: 0 }, 0, 0, zoom, giant, 0)
+      drawSystemFront(fb, 100 - at.x, 100 - at.y, zoom, { ...spec, planets: [{ ...giant, moons: [{ ...giant.moons[0], m0 }] }] }, starLight(mass), 0, 1, { gapSpec: spec, emissive: false, names: null, discs: null, visibility: null })
+      return fb.pixels.join()
+    }
+    const close = (planetIndex: number): number | undefined => {
+      const slots = { mask: 0, cut: 0, forming: 0 }
+      const scene = buildCloseScene(new CloseRigs(), { starId: id, spec, starSeed: starSystemSeed(SEED, id), planetIndex, moonIndex: -1, mass, zoom, time: 0, viewW: 1e6, viewH: 1e6, slots } as never)!
+      return scene.actors.find((a) => a.planetIndex === giant.index && a.moonIndex === 0)?.alpha
+    }
+    const seen = (): unknown[] => [moves(1), moves(4), close(giant.index), close(beside.index)]
+    expect(moonPathsPx(spec, giant, zoom, [])[0] / r).toBeCloseTo(0.97, 2)
+    reload([])
+    expect(seen()).toEqual([false, false, 0, 0])
+    reload([row(WORN.core)])
+    expect(seen()).toEqual([true, true, 1, 1])
+  })
+
   test('the pointer hits the whole ball, on the map and in the close-up, and no more of a bare core', () => {
     for (const [key, out] of [['puff', 1.3], ['core', 0.95]] as const) {
       const { id, planet, system, age, mass } = WORN[key]
@@ -460,6 +528,18 @@ describe('a tail', () => {
     drawSystemFront(fb, centre.x, centre.y, zoom, alone, starLight(mass), 0, 1, { gapSpec: system, twinkle: 0, emissive: false, names: null, discs, visibility: null } as never)
     expect(fb.pixels.some((ink) => ink !== C.void)).toBe(true)
     expect(discs.some((disc) => Math.hypot(disc.x - centre.x, disc.y - centre.y) > far + r)).toBe(true)
+  })
+
+  test('is laid by all sixteen places of the grid, each inking more than the one before it, in a small one and in a large', () => {
+    for (const r of [30, 60]) {
+      const inks: number[] = Array(16).fill(0)
+      for (const [x, y] of inked(paint({ x: 0.6, y: 0.8 }, 0, 0.5, r))) {
+        inks[(y & 3) * 4 + (x & 3)]++
+      }
+      const inOrder = [...inks.keys()].sort((a, b) => BAYER4[a] - BAYER4[b]).map((place) => inks[place])
+      expect(inOrder).toEqual([...inOrder].sort((a, b) => a - b))
+      expect(inOrder[0]).toBeGreaterThan(0)
+    }
   })
 
   test('fades in with the view and keeps names off its bright part', () => {

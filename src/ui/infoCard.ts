@@ -2,7 +2,7 @@ import type { StarLook, StarPortrait } from './starPortrait'
 import type { CardIcon } from './cardIcons'
 import type { LadderStepView } from './cardLadder'
 import { LifeHostOf } from './lifeHost'
-import { type CardFacts, galaxyFacts, moonFacts, planetFacts, starFacts } from './cardFacts'
+import { besideSwarm, type CardFacts, galaxyFacts, moonFacts, planetFacts, starFacts } from './cardFacts'
 import type { CardPlace } from './cardFrame'
 import { CardSpot } from './cardSpot'
 import { SMALL_ART } from './artUnit'
@@ -183,6 +183,7 @@ export class InfoCard {
 
   /* What hangs on the open side and on every part being known: the row of pictures, the panel, the card's arrangement. */
   private settle(): void {
+    this.tell()
     const { root, frame, row, more, foot, tale, story, note, metalStrip, low, releaseButton } = this.dom
     const lowPlace = this.mode === 'star' || root.classList.contains('is-narrow') ? foot : tale
     if (low.parentElement !== lowPlace) {
@@ -190,7 +191,7 @@ export class InfoCard {
     }
     low.hidden = this.dom.traffic.root.hidden && frame.hand.chips.hidden
     this.dom.path.root.hidden = !this.pathOn || !this.dom.swarm.root.hidden
-    const noteHome = !row.root.hidden && (frame.world.laddered || !this.dom.path.root.hidden) ? foot : tale
+    const noteHome = !row.root.hidden && (frame.world.laddered || !this.dom.path.root.hidden || !this.dom.swarm.root.hidden) ? foot : tale
     if (note.parentElement !== noteHome) {
       noteHome.append(note, ...(low.parentElement === noteHome ? [low] : []))
     }
@@ -199,7 +200,7 @@ export class InfoCard {
     root.classList.toggle('is-civ', tab === 'civ')
     root.classList.toggle('has-face', civ !== null)
     row.settle(civ, tab)
-    more.show(tab === 'civ' || this.facts.more.length > 0 || !releaseButton.hidden, tab === 'civ')
+    more.show(tab === 'civ' || more.filled || !releaseButton.hidden, tab === 'civ')
     const bare = [row.root, metalStrip.strip, metalStrip.band, ...(lowPlace === foot ? [low] : [])].every((node) => node.hidden)
     foot.hidden = bare
     root.classList.toggle('no-foot', bare)
@@ -341,12 +342,17 @@ export class InfoCard {
     const galaxy = this.mode === 'galaxy'
     this.dom.tallies.show(galaxy ? facts.chips : [])
     this.dom.chips.show(galaxy ? [] : facts.chips)
-    const key = facts.story.join('\n')
+  }
+
+  /* The story beside the pictures and the rows of the panel, once it is known whether a swarm shows. */
+  private tell(): void {
+    const { story, more } = this.dom.swarm.root.hidden ? this.facts : besideSwarm(this.facts)
+    const key = story.join('\n')
     if (key !== this.storyKey) {
       this.storyKey = key
-      this.dom.story.replaceChildren(...facts.story.map((line) => element('div', 'line', line)))
+      this.dom.story.replaceChildren(...story.map((line) => element('div', 'line', line)))
     }
-    this.dom.more.setRows(facts.more)
+    this.dom.more.setRows(more)
   }
 
   /* A line of the head: cut when there is no room, so its tip has it whole. */

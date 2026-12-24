@@ -451,6 +451,20 @@ describe('the finder', () => {
     })
   })
 
+  test('from a body that has left the list the way begins anew, nearest first from where the player is by now', () => {
+    withFinder((scene) => {
+      const { list, become, camera, tick, log } = scene
+      become(DWARFS)
+      opened(scene, 'brown')
+      become([{ id: 700 }, ...DWARFS.slice(1)])
+      tick(3 * LIST_EVERY_S)
+      camera.x = 735
+      onBar(list, 'ArrowRight')
+      onBar(list, 'ArrowRight')
+      expect(log).toEqual(['700', '730', '720'])
+    })
+  })
+
   test('a second tile flies to the body it shows, also with the first one still chosen and another nearer by now', () => {
     withFinder((scene) => {
       const { list, become, camera, tick, log, chosen } = scene

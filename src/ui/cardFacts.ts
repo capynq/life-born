@@ -55,6 +55,11 @@ function pairFacts(lines: CardLines, two: PairFactsText, summary: string | undef
   }
 }
 
+/* A star's swarm takes the room of its story, which then heads the panel: a third column beside the numbers and the swarm is a few letters wide. */
+export function besideSwarm(facts: CardFacts): CardFacts {
+  return { ...facts, story: [], more: [...rowsOf(facts.story), ...facts.more] }
+}
+
 export function starFacts(lines: CardLines, ended: boolean, summary: string | undefined): CardFacts {
   if (lines.two !== undefined) {
     return pairFacts(lines, lines.two, summary)

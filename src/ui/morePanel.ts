@@ -60,6 +60,10 @@ export class MorePanel {
     this.list.hidden = rows.length === 0
   }
 
+  get filled(): boolean {
+    return !this.list.hidden
+  }
+
   show(has: boolean, civSide: boolean): void {
     this.main.hidden = civSide
     this.civ.hidden = !civSide

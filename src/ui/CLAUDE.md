@@ -17,7 +17,7 @@ DOM HUD, help, settings, feed, toasts and cards. New settings go in `settings.ts
 
 ## The low card
 
-What is selected shows on one card on the bottom bar: a people, a world, a star, a pair, a galaxy, watch mode, a question and the settings. A row of picture keys (star, worlds, shield, moons) replaces tabs. A question is `askCard.ts` with `src/app/askDesk.ts`; watching is `lifeCard.ts` and `lifeTrack.ts`; the rail is `civRail.ts` with `rail*.ts`. Numbers in words go through `formatCount.ts`, `timeScale.ts` and `describeFormat.ts` (grouped from 1,000, trillions from 1,000 billion).
+What is selected shows on one card on the bottom bar: a people, a world, a star, a pair, a galaxy, watch mode, a question and the settings. A row of picture keys (star, worlds, shield, moons) replaces tabs. A star's swarm takes the place of its story, which then heads the panel behind "more" (`besideSwarm`). A question is `askCard.ts` with `src/app/askDesk.ts`; watching is `lifeCard.ts` and `lifeTrack.ts`; the rail is `civRail.ts` with `rail*.ts`. Numbers in words go through `formatCount.ts`, `timeScale.ts` and `describeFormat.ts` (grouped from 1,000, trillions from 1,000 billion).
 
 ## Tips and toasts
 
