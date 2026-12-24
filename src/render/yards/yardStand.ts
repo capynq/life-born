@@ -14,12 +14,13 @@ export interface Standing {
   slips: readonly Slip[]
   /* How far it is there beside its site's own parts, 0 to 1. */
   level: number
+  /* Whether it is still to stand here; one that is not gives way. */
+  wanted: boolean
 }
 
 interface Held extends Standing {
   sysId: number
   run: number
-  wanted: boolean
 }
 
 export class YardStand {

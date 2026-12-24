@@ -5,7 +5,7 @@ import { moonBaseWord, worksHoverAt, type WorksWorld, type WorkHover } from '../
 import { ART_SCALE } from '../src/config'
 import { civWord } from '../src/names/civNames'
 import { Camera, systemViewAlpha } from '../src/render/camera'
-import { coverAt, addDisc, clearDiscs, passOver } from '../src/render/craftDiscs'
+import { coverAt, addDisc, clearDiscs, passOver, type Cover } from '../src/render/craftDiscs'
 import { clearCraftMarks, legMarks } from '../src/render/craftMarks'
 import { Framebuffer } from '../src/render/framebuffer'
 import { guardMarks } from '../src/render/guard/drawGuard'
@@ -139,13 +139,25 @@ describe('the hover names', () => {
     expect(new Set(yardMarks().map(over))).toEqual(new Set([`Shipyard of ${people(4)} · builds craft for their swarm`]))
   })
 
+  test('no trade for a yard that gives way to another people over its world, though it is still listed as working', () => {
+    const at = { slot: home.index, hue: 2, swarm: null, big: null }
+    const works = { ...at, civ: 6, big: HERE }
+    draw({ yards: new Map([[id, [works]]]) }, 27000)
+    expect(over(yardMarks()[0])).toBe(`Shipyard of ${people(6)} · a colony ship left from here`)
+    draw({ stationClock: 5.4, yards: new Map([[id, [works, { ...at, civ: 4, swarm: { came: 5, left: Infinity } }]]]) }, 27000)
+    const theirs = yardMarks().filter((m) => m.of.civ === 6)
+    expect(theirs.length).toBeGreaterThan(0)
+    expect(theirs.map((m) => [m.of.swarm, m.of.big])).toEqual(theirs.map(() => [false, false]))
+    expect(yardMarks().filter((m) => m.of.civ === 4).every((m) => m.of.swarm)).toBe(true)
+  })
+
   test('a yard that goes by its own people, not by the ones that stay', () => {
     const at = { slot: home.index, hue: 2, swarm: null, big: null }
     const theirs = { ...at, slot: giant.index, civ: 6, big: HERE }
     draw({ yards: new Map([[id, [{ ...at, civ: 4, swarm: HERE }, theirs]]]) }, 27000)
     draw({ stationClock: 5.4, yards: new Map([[id, [theirs]]]) }, 27000)
     const mine = yardMarks().find((m) => m.of.civ === 4)!
-    expect(over(mine)).toStartWith(`Shipyard of ${people(4)}`)
+    expect(over(mine)).toBe(`Shipyard of ${people(4)}`)
     draw({ stationClock: 5.4, yards: new Map([[id, [{ ...at, civ: 4, swarm: { came: -Infinity, left: 5.4 } }]]]) }, 27000)
     expect(over(yardMarks()[0])).toBe(`Shipyard of ${people(4)}`)
   })
@@ -182,30 +194,30 @@ describe('the hover names', () => {
   })
 })
 
-describe('against the worlds round it', () => {
-  /* The first disc is the one it passes before, or behind. */
-  const under = (m: StationMark, before: boolean, ...discs: [number, number, number][]): void => {
-    const { x, y } = m
-    clearDiscs()
-    discs.forEach(([dx, dy, r]) => addDisc(x + dx, y + dy, r))
-    passOver(before ? 0 : -1)
-    Object.assign(m, { cover: coverAt(x, y, m.w) })
-  }
+/* The first disc is the one it passes before, or behind. */
+const under = (m: { x: number; y: number; cover: Cover }, len: number, before: boolean, ...discs: [number, number, number][]): void => {
+  const { x, y } = m
+  clearDiscs()
+  discs.forEach(([dx, dy, r]) => addDisc(x + dx, y + dy, r))
+  passOver(before ? 0 : -1)
+  Object.assign(m, { cover: coverAt(x, y, len) })
+}
 
+describe('against the worlds round it', () => {
   test('its hull wins in front of a world much larger, never over a small one or from behind', () => {
     const m = drawStation(STATE.live)
-    under(m, true, [0, 0, m.w * 4])
+    under(m, m.w, true, [0, 0, m.w * 4])
     expect(hover(m.x, m.y)).not.toBeNull()
     expect(hover(m.x + m.w / 2 + 1, m.y)).toBeNull()
-    under(m, true, [0, 0, m.w / 2])
+    under(m, m.w, true, [0, 0, m.w / 2])
     expect(hover(m.x, m.y)).toBeNull()
-    under(m, false, [0, 0, m.w * 4])
+    under(m, m.w, false, [0, 0, m.w * 4])
     expect(hover(m.x, m.y)).toBeNull()
   })
 
   test('any other disc over it hides it too, where it lies', () => {
     const m = drawStation(STATE.live)
-    under(m, true, [0, 0, m.w * 4], [m.w / 2, 0, m.w / 3])
+    under(m, m.w, true, [0, 0, m.w * 4], [m.w / 2, 0, m.w / 3])
     expect(hover(m.x + m.w / 3, m.y)).toBeNull()
     expect(hover(m.x - m.w / 4, m.y)).not.toBeNull()
   })
@@ -213,10 +225,28 @@ describe('against the worlds round it', () => {
   test('one wholly behind a disc is not named beside its edge', () => {
     const m = drawStation(STATE.live)
     Object.assign(m, { w: 2 })
-    under(m, false, [-30, 0, 31.5])
+    under(m, m.w, false, [-30, 0, 31.5])
     expect(hover(m.x + 2, m.y)).toBeNull()
-    under(m, false, [-30, 0, 20])
+    under(m, m.w, false, [-30, 0, 20])
     expect(hover(m.x + 2, m.y)).not.toBeNull()
+  })
+
+  test('a warship behind its world is not named, one beside it is', () => {
+    const seen = { hidden: 0, clear: 0 }
+    for (let at = 3; at < 200; at += 5) {
+      draw({ stationClock: at, guards: new Map([[id, [war]]]) }, 27000, home.index, at)
+      for (const m of guardMarks().filter((q) => !q.wreck)) {
+        if (m.cover.hide.some((d) => Math.hypot(d.x - m.x, d.y - m.y) < d.r)) {
+          seen.hidden++
+          expect(over(m)).toBe('')
+        } else if (m.cover.before === null && m.cover.hide.every((d) => Math.hypot(d.x - m.x, d.y - m.y) > d.r + m.len)) {
+          seen.clear++
+          expect(over(m)).not.toBe('')
+        }
+      }
+    }
+    expect(seen.hidden).toBeGreaterThan(0)
+    expect(seen.clear).toBeGreaterThan(0)
   })
 
   test('as drawn, its own world hides it only on the far side', () => {
@@ -244,6 +274,17 @@ describe('under a still pointer', () => {
     expect(hover(x, y, clock + TRIP_HOLD_S + 0.1)).toBeNull()
     expect(hover(x + 60, y, clock)).not.toBeNull()
     expect(hover(x + 20, y, clock + 0.1)).toBeNull()
+  })
+
+  test('a held mark goes silent when it slips behind its world', () => {
+    const m = drawStation(STATE.live)
+    const { x, y } = m
+    expect(hover(x, y, clock)).not.toBeNull()
+    Object.assign(m, { x: x + 60 })
+    under(m, m.w, false, [m.w * 4, 0, m.w * 3])
+    expect(hover(x, y, clock + 0.1)).not.toBeNull()
+    under(m, m.w, false, [m.w, 0, m.w * 3])
+    expect(hover(x, y, clock + 0.1)).toBeNull()
   })
 
   test('the words stay with their own thing when the marks come in another order', () => {

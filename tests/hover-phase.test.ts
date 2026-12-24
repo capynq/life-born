@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
+import { BACKDROP_FROM } from '../src/app/citySurface.constants'
 import { HoverPhase, type HoverPhaseDeps } from '../src/app/phases/hoverPhase'
 import type { TickContext } from '../src/app/tickContext'
 import { civWord } from '../src/names/civNames'
@@ -20,7 +21,7 @@ let clock = 0
 let tripId = 0
 
 /* What the tooltip says at (x, 100). */
-function hoverAt(x: number, on: { comet?: boolean; city?: boolean } = {}): string {
+function hoverAt(x: number, on: { comet?: boolean; city?: number } = {}): string {
   let said = ''
   const deps = {
     params: { seed: SEED },
@@ -31,7 +32,7 @@ function hoverAt(x: number, on: { comet?: boolean; city?: boolean } = {}): strin
     galaxyLabels: { hoverFromCanvas: () => {} },
     lookup: { hostSpecOf: () => ({ designation: 'Veru', planets: [] }), comets: () => ({ dx: 0, dy: 0 }) },
     markers: { hitAt: () => (on.comet === true ? { kind: 'comet', key: 1, starIndex: 0 } : null) },
-    closeUp: { city: { active: on.city === true } },
+    closeUp: { city: on.city === undefined ? null : { active: true, depth: on.city } },
     civPage: { layer: { book: { indexOfSys: new Map([[FAR, 0]]) } } },
     input: { pointer: { x, y: 100 } },
   } as unknown as HoverPhaseDeps
@@ -70,10 +71,12 @@ describe('under the pointer', () => {
     expect(hoverAt(100)).toBe(PROBE)
   })
 
-  test('nothing that is drawn under a city is named', () => {
+  test('what is drawn under a city is named while the globe is still plainly seen, and not once the city covers it', () => {
     launchAt(100)
     tripAt(140)
-    expect([hoverAt(100, { city: true }), hoverAt(140, { city: true })]).toEqual(['', ''])
-    expect(hoverAt(140)).not.toBe('')
+    const named = (city: number): boolean[] => [100, 140].map((x) => hoverAt(x, { city }) !== '')
+    expect(named(BACKDROP_FROM / 2)).toEqual([true, true])
+    expect(named(BACKDROP_FROM + 0.05)).toEqual([false, false])
+    expect(named(1)).toEqual([false, false])
   })
 })

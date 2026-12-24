@@ -25,6 +25,11 @@ export function isSurface(depth: number): boolean {
   return depth >= SURFACE_FROM
 }
 
+/* Whether the city's picture has taken the place of the globe: from here on the globe behind it is veiled, before it is still plainly seen. */
+export function coversGlobe(depth: number): boolean {
+  return depth > BACKDROP_FROM
+}
+
 export interface TownSpot {
   region: number
   x: number

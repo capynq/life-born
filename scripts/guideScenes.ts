@@ -32,36 +32,56 @@ const GROW_MS = 22000
 const bitsOf = (mask: number): number => mask.toString(2).replaceAll('0', '').length
 const lostOf = (b: BodyRow): number => bitsOf(b.sysMask & ~b.sysCut)
 
+/* Whether `a` comes before `b`: the first number that differs decides. */
+function outranks(a: readonly number[], b: readonly number[]): boolean {
+  const k = a.findIndex((v, i) => v !== b[i])
+  return k >= 0 && a[k] > (b[k] ?? -1)
+}
+
 /* The planets the card still shows round its star; lost ones are crosses. */
 async function slots(page: Page): Promise<number> {
   return page.evaluate(() => [...document.querySelectorAll('.card-system .strip-slot:not(.is-lost)')].filter((n) => n.getClientRects().length > 0).length)
 }
 
-/* A world with life that no civilisation calls home, so the card shows its ladder: the highest rung first, one with neighbour worlds when one is found. */
+/* How many worlds are looked at for the picture of a world, the peoples' own first. */
+const WORLD_TRIES = 70
+
+/* The marks of stations and colonies in the card's row. */
+const WORK = '.card-system .strip-work:not([hidden])'
+
+/* A world whose card shows its ladder and as much as can be had of what its row may hold: a people, a station, a colony, a moon. Among equals the one further up the ladder, then the one with more neighbours. */
 async function lifeWorld(page: Page): Promise<void> {
   await escapeAll(page)
   const rows = await hook<{ hostId: number; slot: number; rung: number }[]>(page, 'life')
-  const civs = await hook<{ civs: Record<string, number>[] }>(page, 'civs')
-  const homes = new Set(civs.civs.flatMap((c) => [`${c.homeHost}:${c.slot}`, `${c.seatHost}:${c.seatSlot}`, `${c.lostHost}:${c.lostSlot}`]))
-  const pool = rows.filter((r) => r.rung >= 1 && r.rung < 7 && !homes.has(`${r.hostId}:${r.slot}`)).sort((a, b) => b.rung - a.rung)
-  let best = { row: pool[0], worlds: 0 }
-  for (const row of pool.slice(0, 14)) {
-    if (!(await hook<boolean>(page, 'selectWorld', row.hostId, row.slot))) {
+  const { civs } = await hook<{ civs: { seatHost: number; seatSlot: number }[] }>(page, 'civs')
+  const rungs = new Map(rows.map((r) => [`${r.hostId}:${r.slot}`, r.rung]))
+  const seats = civs.filter((c) => c.seatHost >= 0).map((c) => `${c.seatHost}:${c.seatSlot}`)
+  const living = rows.filter((r) => r.rung >= 1 && r.rung < 7).sort((a, b) => b.rung - a.rung).map((r) => `${r.hostId}:${r.slot}`)
+  const peopled = new Set(seats)
+  let best = { key: '', score: [0] }
+  for (const key of [...new Set([...seats, ...living])].slice(0, WORLD_TRIES)) {
+    const [host, slot] = key.split(':').map(Number)
+    if (!(await hook<boolean>(page, 'selectWorld', host, slot))) {
       continue
     }
-    await settle(page, 700)
+    await settle(page, 300)
     const worlds = (await shown(page, '.card-ladder')) && (await shown(page, '.card-portrait')) ? await slots(page) : 0
-    if (worlds > best.worlds) {
-      best = { row, worlds }
+    if (worlds === 0) {
+      continue
     }
-    if (worlds >= 4) {
-      break
+    const holds = [peopled.has(key), await shown(page, `${WORK}.is-station`), await shown(page, `${WORK}.is-colony`), await shown(page, '.card-moons > *')]
+    const score = [holds.filter(Boolean).length, rungs.get(key) ?? 0, worlds]
+    if (outranks(score, best.score)) {
+      best = { key, score }
     }
   }
-  if (best.worlds === 0) {
-    throw new Error('no living world that is not a civilisation home')
+  if (best.key === '') {
+    throw new Error('no world whose card shows its ladder')
   }
-  await hook(page, 'selectWorld', best.row.hostId, best.row.slot)
+  if (best.score[0] < 4) {
+    sceneNotes.push('no world with a people, a station, a colony and a moon')
+  }
+  await hook(page, 'selectWorld', ...best.key.split(':').map(Number))
   await rest(page, 2500)
 }
 

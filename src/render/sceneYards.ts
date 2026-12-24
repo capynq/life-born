@@ -128,7 +128,7 @@ export function drawYards(fb: Framebuffer, state: SceneState, sys: ActiveSystem,
     }
     const view: YardView = { seed: v.seed, sysId: sys.sysId, world: lay.a, ...berthOf(lay, v.zoom), light: lightAt(sys, lay.a), zoom: v.zoom, alpha: v.alpha * level, clock: civ.stationClock, slips: yard.slips }
     drawn.push({ sysId: sys.sysId, key, site, view, level })
-    n += drawYard(fb, site, view)
+    n += drawYard(fb, site, view, yard.wanted)
   }
   return n
 }

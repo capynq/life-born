@@ -14,6 +14,7 @@ import type { BodyTooltip } from '../../ui/tooltip'
 import { COMET_TIP } from '../../ui/cometText'
 import { tripMarkAt } from '../../render/craftMarks'
 import type { CivPage } from '../civWiring'
+import { coversGlobe } from '../citySurfaceRules'
 import { tripHoverAt } from '../tripHover'
 import { moonBaseWord, worksHoverAt, type WorkHover } from '../worksHover'
 import type { GalaxyWatch } from '../galaxies'
@@ -123,8 +124,8 @@ export class HoverPhase {
       this.showSingularityTip()
     } else if (pointer && !bangFx.tooltipQuiet(at)) {
       const body = markers.hitAt(view, frame, pointer.x, pointer.y, systemTime)
-      /* The craft and works of the globe are still drawn under a city's picture. */
-      const covered = closeUp.city?.active === true
+      /* The craft and works of the globe are still drawn under a city's picture, and named until it covers them. */
+      const covered = closeUp.city !== null && coversGlobe(closeUp.city.depth)
       const work = covered || body?.kind === 'comet' ? null : this.workAt(c, frame, pointer)
       const craft = work === null ? null : tripMarkAt(pointer.x, pointer.y)
       const workFirst = work !== null && (craft === null || work.off <= Math.hypot(craft.x - pointer.x, craft.y - pointer.y))

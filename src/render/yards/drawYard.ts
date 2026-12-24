@@ -38,7 +38,7 @@ export interface YardView {
   slips: readonly Slip[]
 }
 
-/* Whose yard it is, where, and which of its parts still stand: one that goes keeps its people's name and no trade. */
+/* Whose yard it is, where, and which of its parts still stand: one that goes or gives way keeps its people's name and no trade. */
 export interface YardFacts {
   sysId: number
   slot: number
@@ -97,7 +97,7 @@ export function berthOf(lay: Lay, zoom: number): { x: number; y: number; heading
 
 const stands = (part: YardSite['swarm']): boolean => part !== null && part.left === Infinity
 
-const factsOf = ({ slot, civ, swarm, big }: YardSite, sysId: number): YardFacts => ({ sysId, slot, civ, swarm: stands(swarm), big: stands(big) })
+const factsOf = ({ slot, civ, swarm, big }: YardSite, sysId: number, stays: boolean): YardFacts => ({ sysId, slot, civ, swarm: stays && stands(swarm), big: stays && stands(big) })
 
 function mark(kind: YardMark['kind'], k: number, of: YardFacts, x: number, y: number, len: number, built = 0): void {
   marks.push({ kind, k, of, x, y, len, built, cover: coverAt(x, y, len) })
@@ -198,8 +198,8 @@ function drawTugs(fb: Framebuffer, of: YardFacts, v: YardView, len: number, at: 
   return n
 }
 
-/* Draws one yard. Returns the pixels written. */
-export function drawYard(fb: Framebuffer, site: YardSite, v: YardView): number {
+/* Draws one yard; `stays` is false for one that gives way. Returns the pixels written. */
+export function drawYard(fb: Framebuffer, site: YardSite, v: YardView, stays = true): number {
   const shares = sharesOf(site, v.slips, v.clock)
   const share = shares.share * v.alpha
   const len = yardPx(v.zoom, v.world.r) * share
@@ -214,7 +214,7 @@ export function drawYard(fb: Framebuffer, site: YardSite, v: YardView): number {
   craft.family = familyOf(v.seed, site.civ, site.hue)
   craft.light = v.light
   passOver(-1)
-  const of = factsOf(site, v.sysId)
+  const of = factsOf(site, v.sysId, stays)
   mark('yard', 0, of, mid.x, mid.y, len)
   let n = putPieces(fb, yardPicture(craft.family, shares, len, len * ratio, v.heading, v.light), v.x, v.y, LAMP_GLOW * (0.7 + 0.3 * Math.sin((TAU * v.clock) / LAMP_PERIOD)))
   if (shares.slips[0] > 0) {

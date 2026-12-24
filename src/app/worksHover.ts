@@ -118,20 +118,23 @@ const things = (): Thing[] => [
   ...legMarks().map(legThing),
 ]
 
+const middleHidden = ({ x, y, cover: { hide } }: Thing): boolean => hide.some((d) => Math.hypot(x - d.x, y - d.y) < d.r)
+
 /* Whether the pointer, `off` from the middle, is on this thing and not on what lies before it: behind a disc it is out of sight, and one that is wholly behind shows no margin round it; before a disc only its own hull counts, and only one that is small beside that disc and large enough to aim at. */
-function reaches({ x: mx, y: my, len, cover: { hide, before } }: Thing, x: number, y: number, off: number): boolean {
+function reaches(thing: Thing, x: number, y: number, off: number): boolean {
+  const { len, cover: { hide, before } } = thing
   const half = len / 2
   if (off > Math.max(HOVER_LEAST_PX, half + HOVER_MARGIN_PX) || hide.some((d) => Math.hypot(x - d.x, y - d.y) < d.r)) {
     return false
   }
   const onHull = off <= half
-  if (!onHull && hide.some((d) => Math.hypot(mx - d.x, my - d.y) < d.r)) {
+  if (!onHull && middleHidden(thing)) {
     return false
   }
   return before === null || Math.hypot(x - before.x, y - before.y) > before.r || (onHull && len >= OVER_DISC_PX && half <= before.r * DISC_MOST)
 }
 
-/* What was named last, and where the pointer was then: it keeps its words for TRIP_HOLD_S under a still pointer while it is drawn, as a real trip's craft does. */
+/* What was named last, and where the pointer was then: it keeps its words for TRIP_HOLD_S under a still pointer while it is drawn and in sight, as a real trip's craft does. */
 const held = { key: '', x: 0, y: 0, at: 0 }
 
 function heldThing(all: readonly Thing[], x: number, y: number, at: number): Thing | null {
@@ -139,7 +142,7 @@ function heldThing(all: readonly Thing[], x: number, y: number, at: number): Thi
     held.key = ''
     return null
   }
-  return all.find((t) => t.key() === held.key) ?? null
+  return all.find((t) => t.key() === held.key && !middleHidden(t)) ?? null
 }
 
 /* Null for nothing there. */
