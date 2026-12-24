@@ -88,6 +88,7 @@ function fixture(storage = memory(), resumed?: ConstructorParameters<typeof Nami
       },
     },
     quiet: () => true,
+    tipsOn: () => true,
     systemOf: (id) => id,
     galaxyNameOfBody: () => undefined,
     heartTitleOf: () => null,

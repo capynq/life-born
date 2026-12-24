@@ -2,6 +2,8 @@ import { Flag, Kind } from '../sim/bodies'
 import { AU_PER_X } from '../systems/constants'
 import type { PairDisplay } from '../systems/pairDisplay'
 import type { PairStageLabel } from '../systems/binary'
+import { isBrownDwarf } from '../systems/rareStars'
+import { BROWN_WORDS } from './rareWords.constants'
 import { starClassOf } from './starClass'
 import { formatYears, yearsOf } from './timeScale'
 import { lowerFirst } from './sentence'
@@ -19,6 +21,11 @@ const PAIR_STAGE_NOTE: Partial<Record<PairStageLabel, string>> = {
 }
 
 export const BINARY_KIND = 'Binary · two stars'
+
+/* What a pair is: one of the two may be too light to be a star. */
+export function binaryKind(pair: PairDisplay): string {
+  return isBrownDwarf(pair.mB) && !isBrownDwarf(pair.mA) ? BROWN_WORDS.pair : BINARY_KIND
+}
 
 const PROGENITOR_KINDS: ReadonlySet<number> = new Set<number>([Kind.WhiteDwarf, Kind.NeutronStar])
 
@@ -68,7 +75,7 @@ export function pairStageText(pair: PairDisplay, giant: boolean): string | undef
     return 'Stage common envelope · spiralling in'
   }
   if (pair.stage === 'wdStar' || pair.stage === 'accreting') {
-    return `Stage A white dwarf, B ${giant ? 'red giant' : 'main sequence'}`
+    return `Stage A white dwarf, B ${giant ? 'red giant' : isBrownDwarf(pair.mB) ? 'brown dwarf' : 'main sequence'}`
   }
   return undefined
 }
@@ -112,7 +119,7 @@ export function cardLines(kind: number, mass: number, flags = 0, age = 0, life =
   const isStar = kind === Kind.Star
   const remnant = remnantAge(kind, flags, age, source.progenitor ?? 0)
   const lines: CardLines = {
-    title: naming === undefined ? kindName(kind, flags) : naming.name,
+    title: naming === undefined ? kindName(kind, flags, mass) : naming.name,
     mass: source.pair === undefined ? massLine(kind, mass, source.progenitor ?? 0, source.central === true) : `Mass ${pairMassText(source.pair)}`,
   }
   if (remnant.age !== undefined) {
@@ -134,6 +141,9 @@ export function cardLines(kind: number, mass: number, flags = 0, age = 0, life =
     lines.life = lifeLabel(life, source.lifeMass ?? mass)
   }
   const note = noteOf(kind, flags)
+  if (isStar && source.pair === undefined && isBrownDwarf(mass)) {
+    return { ...lines, stage: BROWN_WORDS.stage, life: undefined, remnant: BROWN_WORDS.note }
+  }
   if (note !== undefined) {
     lines.remnant = note
   }

@@ -1,8 +1,9 @@
 import { FAMILY_RADIUS_MIN_PX, Z0, bodyRadiusPx, closeFrameZoom, familyZoom, lockedMaxZoom, moonBasePx, type CloseBody, type CloseTarget } from '../render/closeup'
 import type { Camera } from '../render/camera'
+import { discRatioAt } from '../render/birthDisc/discEdges'
 import { closeMoonPathsPx } from '../render/moonLayout'
 import { planetRadiusPx } from '../render/planets'
-import { drawnPlanetPx } from '../render/planetSize'
+import { shownPlanetPx } from '../render/worldWear/wornSize'
 import type { PlanetSpec, SystemSpec } from '../systems'
 import { ringSpecFor } from '../surface/rings'
 import { cometBasePx } from '../render/cometBody'
@@ -44,17 +45,18 @@ export class CloseTargets {
     if (b.planetIndex === null) {
       return frame && at >= 0 ? this.d.self.targetAt(frame, at, b.sun) : null
     }
-    const planet = this.worldOf(b)?.planet
-    if (!frame || at < 0 || planet === undefined) {
+    const world = this.worldOf(b)
+    if (!frame || at < 0 || world === null) {
       return null
     }
+    const { spec, planet } = world
     const base = planetRadiusPx(planet.radiusEarth)
     if (b.moonIndex !== null) {
       const moon = planet.moons[b.moonIndex]
       return moon === undefined ? null : { basePx: moonBasePx(base, moon.radiusEarth, planet.radiusEarth), ringOuter: 0 }
     }
     const ring = ringSpecFor(planet, lookup.worldStateOf(planet, frame, at).cls)
-    return { basePx: base, ringOuter: ring?.outer ?? 0 }
+    return { basePx: base, ringOuter: Math.max(ring?.outer ?? 0, discRatioAt(spec, planet, Z0)) }
   }
 
   radius(): number {
@@ -79,7 +81,7 @@ export class CloseTargets {
       return null
     }
     const world = b.moonIndex !== null || b.comet !== undefined ? null : this.worldOf(b)
-    return world === null ? bodyRadiusPx(target.basePx, zoom) : drawnPlanetPx(world.spec, world.planet, zoom)
+    return world === null ? bodyRadiusPx(target.basePx, zoom) : shownPlanetPx(world.spec, world.planet, zoom)
   }
 
   maxOf(b: CloseBody): number {

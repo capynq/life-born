@@ -2,7 +2,7 @@ import { element, setText } from './dom'
 import { iconSvg } from './icons'
 import type { SkipView } from '../app/firstLightSkip'
 
-export const SKIP_LABEL = 'Skip to first light'
+export const SKIP_LABEL = 'Skip'
 export const SKIPPING_LABEL = 'Skipping to first light…'
 
 export class FirstLightSkipView {
@@ -35,6 +35,7 @@ export class FirstLightSkipView {
     if (!view.visible) {
       return
     }
+    this.eta.hidden = view.skipping
     setText(this.eta, view.eta)
     setText(this.label, view.skipping ? SKIPPING_LABEL : SKIP_LABEL)
     this.next.hidden = view.skipping

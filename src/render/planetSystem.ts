@@ -22,6 +22,12 @@ import { drawOrbit } from './systemOrbits'
 import { BELT_FROM_ALPHA, FROST_ALPHA, FROST_DASH_ON, FROST_DASH_PERIOD, FROST_INK, FROST_MAX_DOTS, HZ_DENSITY, HZ_INK, ORBIT_FROM_ALPHA } from './systemSpace.constants'
 import type { SystemTag, TagDisc } from './systemTag'
 import { drawFlatWorld, drawLavaGlow, drawWorld, globeOnMap, worldReachPx } from './smallWorld'
+import { drawBirthDisc } from './birthDisc/discDraw'
+import { wearOf } from './worldWear/wearBook'
+import { drawWearTail, drawWorn, tailTag, wearReachPx } from './worldWear/wearDraw'
+import { ballShare, shownPlanetPx } from './worldWear/wornSize'
+import { discPlaceOf, discReachPx, discRoom, discTags, ringShareOf } from './birthDisc/discPlace'
+import type { StarBehind } from './birthDisc/discCrossing'
 
 export interface SystemAnchor {
   starId: number
@@ -56,6 +62,8 @@ export interface FrontOptions {
   skipMask?: number
   pair?: PairDisplay | null
   rigOf?: WorldRigOf | null
+  /* The star's disc, where the worlds drawn pass before it. */
+  star?: StarBehind | null
 }
 
 
@@ -94,7 +102,8 @@ export function drawSystemBack(
   drawFrost(fb, cx, cy, drawnOrbitRadius(light.frostX) * ppw, alpha * FROST_ALPHA)
   for (const p of spec.planets) {
     if (alpha >= ORBIT_FROM_ALPHA && (pair === null || pairKeepsPlanet(pair, p))) {
-      drawOrbit(fb, cx, cy, ppw, p, drawnPlanetPx(whole, p, ppw), t, alpha)
+      const disc = discPlaceOf(whole, p, ppw)
+      drawOrbit(fb, cx, cy, ppw, p, shownPlanetPx(whole, p, ppw), t, alpha, disc !== null && disc.alpha > 0 ? disc.shape : null)
     }
   }
   if (forming !== null) {
@@ -136,16 +145,34 @@ export function drawSystemFront(
     planetAnchorInto(anchor, cx, cy, ppw, p, t)
     const r = drawnPlanetPx(gapSpec, p, ppw)
     const paths = moonPathsPx(gapSpec, p, ppw, moonPaths)
-    const rings = ringSpecFor(p, state.cls)
-    const body = worldReachPx(r, rings)
+    const disc = discPlaceOf(gapSpec, p, ppw)
+    const ringShare = ringShareOf(disc)
+    const rings = ringShare > 0 ? ringSpecFor(p, state.cls) : null
+    const wear = wearOf(p)
+    const shown = r * ballShare(wear)
+    const body = worldReachPx(shown, rings)
+    const discPx = discReachPx(disc)
     const moons = Math.max(0, ...paths)
-    if (((options.skipMask ?? 0) >>> p.index) % 2 === 0 && reachesFramebuffer(fb, anchor.x, anchor.y, Math.max(body, moons + 1))) {
+    if (((options.skipMask ?? 0) >>> p.index) % 2 === 0 && reachesFramebuffer(fb, anchor.x, anchor.y, Math.max(body, discPx, moons + 1, wearReachPx(wear, r)))) {
       const reach = Math.hypot(cx - anchor.x, cy - anchor.y) || 1
       toStar.x = (cx - anchor.x) / reach
       toStar.y = (cy - anchor.y) / reach
-      drawMoons(fb, anchor.x, anchor.y, r, p, paths, ppw, t, alpha, toStar, light.frostX, true)
-      drawPlanet(fb, ppw, r, p, state.cls, rings, light, t, options, alpha)
-      drawMoons(fb, anchor.x, anchor.y, r, p, paths, ppw, t, alpha, toStar, light.frostX, false)
+      const half = (which: 'far' | 'near'): void => {
+        if (disc !== null) {
+          drawBirthDisc(fb, disc, anchor.x, anchor.y, toStar, alpha, which, options.star)
+        }
+      }
+      if (wear !== null) {
+        drawWearTail(fb, p, wear, anchor.x, anchor.y, r, toStar, alpha)
+        tailTag(options.discs, wear, anchor.x, anchor.y, r, toStar)
+      }
+      half('far')
+      drawMoons(fb, anchor.x, anchor.y, shown, p, paths, ppw, t, alpha, toStar, light.frostX, true)
+      drawWorn(fb, p, wear, anchor.x, anchor.y, r, toStar, alpha, (size) => {
+        drawPlanet(fb, ppw, size, p, state.cls, rings, ringShare, light, t, options, alpha)
+      })
+      half('near')
+      drawMoons(fb, anchor.x, anchor.y, shown, p, paths, ppw, t, alpha, toStar, light.frostX, false)
     }
     if (options.visibility !== null) {
       if (state.cls === 'lava') {
@@ -157,7 +184,10 @@ export function drawSystemFront(
     }
     const kept = Math.max(body, moons <= body + TAG_MOON_REACH_PX ? moons + 1 : 0)
     options.discs?.push({ x: anchor.x, y: anchor.y, r: kept })
-    options.names?.push({ text: p.name, x: anchor.x, y: anchor.y, r: kept, size: p.radiusEarth })
+    if (discPx > 0 && disc !== null && options.discs !== null) {
+      discTags(options.discs, disc, anchor.x, anchor.y)
+    }
+    options.names?.push({ text: p.name, x: anchor.x, y: anchor.y, ...discRoom(disc, kept), size: p.radiusEarth })
   }
 }
 
@@ -206,7 +236,7 @@ function drawStarDisc(fb: Framebuffer, cx: number, cy: number, gameMass: number)
 }
 
 /* A world at `anchor`: its own globe once its picture is made, over its class's two tones until then (a world that is changing class dithers from one to the other). */
-function drawPlanet(fb: Framebuffer, ppw: number, r: number, p: PlanetSpec, cls: PlanetClass, rings: RingSpec | null, light: StarLight, t: number, options: FrontOptions, alpha: number): void {
+function drawPlanet(fb: Framebuffer, ppw: number, r: number, p: PlanetSpec, cls: PlanetClass, rings: RingSpec | null, ringShare: number, light: StarLight, t: number, options: FrontOptions, alpha: number): void {
   const rig = globeOnMap(r, ppw, alpha) ? (options.rigOf?.(p.index, toStar, t) ?? null) : null
   const share = rig?.shown ?? 0
   if (share < 1) {
@@ -221,6 +251,6 @@ function drawPlanet(fb: Framebuffer, ppw: number, r: number, p: PlanetSpec, cls:
     }
   }
   if (rig !== null && share > 0) {
-    drawWorld(fb, anchor.x, anchor.y, r, rig, toStar, t, alpha * share)
+    drawWorld(fb, anchor.x, anchor.y, r, rig, toStar, t, alpha * share, undefined, ringShare)
   }
 }

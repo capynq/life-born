@@ -310,7 +310,7 @@ describe('leaving a system', () => {
       camera.setView(W, H)
       const galaxies = { list: [galaxyOf(1, 0, n)], linkWorld: 60 }
       const phase = new ViewPhase({
-        camera, scene, cam: { releaseFollow: () => undefined }, closeUp: { glide: { active: false } }, selection: { following: false }, galaxies, galaxyWatch: { sel: { uid: 1, following: false } }, galaxyLabels: { hovered: null }, params: { seed: 1 },
+        camera, scene, cam: { releaseFollow: () => undefined }, closeUp: { glide: { active: false } }, selection: { following: false }, galaxies, galaxyWatch: { sel: { uid: 1, following: false } }, galaxyLabels: { hovered: null }, params: { seed: 1 }, naming: { flung: () => false },
       } as unknown as ViewPhaseDeps)
       const out = { soft: [] as number[][], paint: [] as Uint8Array[] }
       for (let f = 0; f < 420; f++) {
@@ -321,7 +321,7 @@ describe('leaving a system', () => {
         const zero = new Float32Array(n)
         const frame = {
           count: n, kind: new Uint8Array(n).fill(Kind.Star), id: Int32Array.from(ids), x: Float64Array.from(ids, (_, k) => shift + far(k) * Math.cos(angle(k))), y: Float64Array.from(ids, (_, k) => far(k) * Math.sin(angle(k))),
-          vx: Float32Array.from(ids, (_, k) => -Math.sin(angle(k))), vy: Float32Array.from(ids, (_, k) => Math.cos(angle(k))), mass: new Float32Array(n).fill(12), radius: new Float32Array(n).fill(1), age: new Float32Array(n).fill(300), feed: zero, holeJet: new Uint8Array(n), period: 0, hubble: 0, epochTime: at / 1000, time: at / 1000,
+          vx: Float32Array.from(ids, (_, k) => -Math.sin(angle(k))), vy: Float32Array.from(ids, (_, k) => Math.cos(angle(k))), mass: new Float32Array(n).fill(12), radius: new Float32Array(n).fill(1), age: new Float32Array(n).fill(300), feed: zero, holeJet: new Uint8Array(n), flags: new Uint8Array(n), pairStage: new Uint8Array(n), sysHit: zero, life: zero, rot: zero, rotAge: zero, z: zero, period: 0, hubble: 0, epochTime: at / 1000, time: at / 1000,
         }
         galaxies.list[0].cx = shift
         camera.x = shift

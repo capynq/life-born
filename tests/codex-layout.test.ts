@@ -14,10 +14,11 @@ function ruleOf(selector: string): string {
 }
 
 describe('codex layout', () => {
-  test('the dock and the toast column share one codex width token, so a toast never starts under the open panel', () => {
+  test('the notices stand at the right, away from the Codex at the left', () => {
     expect(STYLE_CSS).toMatch(/--col-codex:\s*var\(--s296\);/)
     expect(ruleOf('.codex-dock')).toMatch(/width:\s*var\(--col-codex\);/)
-    expect(ruleOf('.toasts')).toMatch(/left:\s*calc\(var\(--col-codex\) \+ 2 \* var\(--gutter\)\);/)
+    expect(ruleOf('.notices')).toMatch(/right:\s*var\(--gutter\);/)
+    expect(ruleOf('.notices')).not.toMatch(/left:/)
   })
 
   test('the panel is tall enough for five Saved rows before the list scrolls', () => {
@@ -25,12 +26,6 @@ describe('codex layout', () => {
     expect(height).not.toBeNull()
     const needed = SAVED_ROWS_BEFORE_SCROLL * SAVED_ROW_PX + (SAVED_ROWS_BEFORE_SCROLL - 1) * SAVED_GAP_PX + SAVED_LIST_MARGIN_PX + CODEX_CHROME_PX
     expect(Number(height![1])).toBeGreaterThanOrEqual(needed)
-  })
-
-  test('the centred hint stays clear of the open Codex on both sides (LB-99)', () => {
-    const hint = ruleOf('.hint')
-    expect(hint).toMatch(/box-sizing:\s*border-box;/)
-    expect(hint).toMatch(/max-width:\s*calc\(100vw - 2 \* \(max\(var\(--col\), var\(--col-codex\)\) \+ var\(--gutter\) \+ var\(--gap\)\)\);/)
   })
 
   test('a compact title card sits under the paused pill when both show (LB-99)', () => {

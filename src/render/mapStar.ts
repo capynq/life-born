@@ -8,10 +8,13 @@ import { lodGrow } from './closeup'
 import type { Framebuffer } from './framebuffer'
 import { drawPairStars } from './pairDraw'
 import { newPairNow, pairOpenAt, pairStarsOf, placePair } from './pairNow'
-import { drawPairDot } from './pairs'
+import { COMPANION_SALT, drawPairDot } from './pairs'
 import { SYSTEM_PAIR_MIN_ALPHA } from './sceneMath'
 import { drawRogue, lostKindOf } from './smallBodies'
 import { BOOK_MAX, DRESSED_FROM_PX, HALO_TABLE_PX, RAYS_ZOOM, SPOTS_FROM, SPOTS_READ_S } from './star.constants'
+import { starMarks, type StarMarks } from './rare/markBook'
+import { openAt } from './rare/markPlace'
+import { drawMarksOver, drawMarksUnder, drawSoot, litThrough, marksReach, placeAt } from './rare/starMarks'
 import { starDiscs } from './starDisc'
 import { gatheredOf } from './starSize'
 import { blit } from './starSprite'
@@ -69,6 +72,8 @@ export function spotsOf(view: BodyView, i: number, id: number, mass: number): nu
   return spots
 }
 
+const reachOf = (marks: Readonly<StarMarks> | undefined): number => (marks === undefined ? 0 : marksReach(marks))
+
 const dress: StarDress = { spotted: 0, gathered: 1, rays: 1 }
 
 export function drawMapStar(fb: Framebuffer, view: BodyView, i: number, s: MapStar): void {
@@ -77,13 +82,24 @@ export function drawMapStar(fb: Framebuffer, view: BodyView, i: number, s: MapSt
   const held = pair === null ? undefined : view.pairs?.of(id)
   /* A pair the book leaves out is one dot, or out of sight. */
   const path = held !== undefined ? held.motion.shape : pair !== null && view.pairs === undefined ? drawnShapeOf(pair) : null
-  const reach = HALO_TABLE_PX * grow + (path === null ? 0 : farthestOf(path) * s.zoom)
-  if (sx < -reach || sy < -reach || sx > fb.width + reach || sy > fb.height + reach) {
+  const marks = starMarks.of(id)
+  const marksB = pair === null ? undefined : starMarks.of(id ^ COMPANION_SALT)
+  const outX = Math.max(-sx, sx - fb.width)
+  const outY = Math.max(-sy, sy - fb.height)
+  const out = Math.max(outX, outY) - (path === null ? 0 : farthestOf(path) * s.zoom)
+  if (out > HALO_TABLE_PX * grow && marks === undefined && marksB === undefined) {
     return
   }
   const discs = starDiscs(view, i, s.zoom, s.seed, pair)
+  if (out > Math.max(HALO_TABLE_PX, reachOf(marks) * discs.a, reachOf(marksB) * discs.b) * grow) {
+    return
+  }
+  const open = openAt(s.zoom)
   if (pair === null && discs.giant) {
-    drawGiant(fb, sx, sy, discs.a, realTime, id, dim, grow)
+    drawSoot(fb, placeAt(sx, sy, discs.a * grow, id, dim, open), marks, realTime)
+    drawMarksUnder(fb, placeAt(sx, sy, discs.a * grow, id, dim, open), marks, 0, true, realTime)
+    drawGiant(fb, sx, sy, discs.a, realTime, id, dim, grow, litThrough(id, marks, realTime), marks)
+    drawMarksOver(fb, placeAt(sx, sy, discs.a * grow, id, dim, open), marks, realTime)
     return
   }
   const mass = pair === null ? (view.mass?.[i] ?? ACCRETION.starMass) : pair.mA
@@ -91,6 +107,7 @@ export function drawMapStar(fb: Framebuffer, view: BodyView, i: number, s: MapSt
   dress.gathered = age === undefined ? 1 : gatheredOf(age)
   dress.rays = Math.min(1, Math.max(0, Math.log(s.zoom / RAYS_ZOOM[0]) / RAYS_SPAN))
   dress.spotted = discs.a >= DRESSED_FROM_PX && dress.gathered >= 1 && !(discs.giant || (pair !== null && livingIsB(pair))) ? spotsOf(view, i, id, mass) : 0
+  dress.marks = marks
   if (pair !== null) {
     if (discs.b > 0) {
       const now = held ?? newPairNow(id, pair, s.systemTime, pairOpenAt(s.zoom) > 0)
@@ -102,7 +119,9 @@ export function drawMapStar(fb: Framebuffer, view: BodyView, i: number, s: MapSt
     }
     return
   }
-  drawStar(fb, sx, sy, discs.a, mass, realTime, id, dim, mass, grow, dim * s.haloDim, s.lift, 1, dress)
+  drawMarksUnder(fb, placeAt(sx, sy, discs.a * grow, id, dim, open), marks, mass, false, realTime)
+  drawStar(fb, sx, sy, discs.a, mass, realTime, id, dim, mass, grow, dim * s.haloDim * litThrough(id, marks, realTime), s.lift, 1, dress)
+  drawMarksOver(fb, placeAt(sx, sy, discs.a * grow, id, dim, open), marks, realTime)
   if (dress.gathered < 1 && discs.a >= DRESSED_FROM_PX) {
     /* In the system view the ring its worlds form in is drawn itself. */
     blit(fb, sx, sy, youngDisc(id), dim * (1 - dress.gathered) * (1 - Math.min(1, systemAlpha / SYSTEM_PAIR_MIN_ALPHA)))

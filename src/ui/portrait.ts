@@ -1,7 +1,11 @@
+import { DiscStill, discStep } from '../render/birthDisc/discStill'
+import type { LoneDisc } from '../render/birthDisc/loneBook'
 import { Bloom } from '../render/bloom'
 import { drawGlobe, lockedRotation, type GlobeOptions } from '../render/globe'
 import { cloudClock, skyStep } from '../render/relief/cloudClock'
 import { driftAt, driftClock, type DriftNow } from '../render/relief/deckDrift'
+import { groundWidthFor } from '../render/relief/bakeBudget'
+import { bakeSlice } from '../render/relief/groundBake'
 import { GroundView } from '../render/relief/groundView'
 import { reliefLookOf } from '../render/relief/reliefLook'
 import { LivingLayer } from '../render/living/livingLayer'
@@ -18,8 +22,9 @@ import type { WorldMap } from '../render/worldMap'
 import { cellAt, WorldPortraitLayer } from '../render/worldPortrait'
 import { artCanvas, PORTRAIT_ART } from './artUnit'
 import { MorphNote } from './morphNote'
+import { runFor } from './runFor'
 import { axialTiltRad, planetSeed, type Climate } from '../surface'
-import type { PlanetLook } from '../surface/look'
+import { NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
 import { isCloudWorld } from '../surface/morphPlan'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
 
@@ -75,8 +80,13 @@ export class PlanetPortrait {
   private readonly bloom = new Bloom(BLOOM_FACTOR)
   private readonly fb: Framebuffer
   private readonly center: number
+  /* A world's radius with nothing round it, and as last drawn: smaller beside its birth disc. */
   private readonly radius: number
+  private drawnRadius: number
+  private readonly disc = new DiscStill()
+  private lastDisc = -1
   private readonly slot = new MorphSurface()
+  private making: { key: string; slices: ReturnType<MorphSurface['makeSlices']> } | null = null
   readonly note = new MorphNote()
   private readonly ground = new GroundView()
   private readonly colonies = new ColonyView()
@@ -88,6 +98,7 @@ export class PlanetPortrait {
   private lastLiving = 0
   private once = false
   private planet: PlanetSpec | null = null
+  private lone: LoneDisc | null | undefined = undefined
   private tilt = 0
   private dirty = true
   private lastClimate: Climate | null = null
@@ -112,6 +123,7 @@ export class PlanetPortrait {
     this.fb = new Framebuffer(art, art)
     this.center = art / 2
     this.radius = (PORTRAIT_RADIUS * art) / PORTRAIT_ART_SIZE
+    this.drawnRadius = this.radius
     this.canvas = document.createElement('canvas')
     this.canvas.className = 'card-portrait'
     this.canvas.setAttribute('role', 'img')
@@ -120,8 +132,35 @@ export class PlanetPortrait {
     artCanvas(this.canvas, art)
   }
 
-  show(planet: PlanetSpec, cls: PlanetClass, starSeed: number, planetIndex: number, tempK: number, look?: PlanetLook): void {
+  /* Makes a world's ground and climate for at most `ms`, and says whether they are made, so that `show` finds them. */
+  prepare(ms: number, planet: PlanetSpec, cls: PlanetClass, starSeed: number, planetIndex: number, tempK: number, look: PlanetLook = NEUTRAL_LOOK): boolean {
+    const key = `${starSeed}|${planetIndex}|${cls}`
+    if (this.making?.key !== key) {
+      this.making = { key, slices: this.slot.makeSlices(() => this.slot.follow(planet, cls, starSeed, planetIndex, tempK, look), planet, cls, starSeed, planetIndex, tempK, 0, look) }
+    }
+    if (runFor(this.making.slices, ms).done !== true) {
+      return false
+    }
+    this.making = null
+    return true
+  }
+
+  /* Bakes the ground of the world it shows for at most `ms`, and says whether it is there, so that its first `frame` finds it. */
+  prepareGround(ms: number): boolean {
+    const surface = this.slot.current
+    const until = performance.now() + ms
+    while (surface !== null && bakeSlice(surface, groundWidthFor(this.radius))) {
+      if (performance.now() >= until) {
+        return false
+      }
+    }
+    return true
+  }
+
+  /* `lone`: the birth disc of a giant with no star. */
+  show(planet: PlanetSpec, cls: PlanetClass, starSeed: number, planetIndex: number, tempK: number, look?: PlanetLook, lone?: LoneDisc | null): void {
     this.planet = planet
+    this.lone = lone
     this.tilt = axialTiltRad(planetSeed(starSeed, planetIndex))
     const before = this.slot.current
     if (this.slot.select(planet, cls, starSeed, planetIndex, tempK, this.orbitSeason(this.gameTime), this.tilt, look) !== before || this.slot.climateMap !== this.lastClimate) {
@@ -148,7 +187,7 @@ export class PlanetPortrait {
       return -1
     }
     const tilt = this.globeOptions.tilt ?? DEFAULT_TILT
-    return cellAt(Math.floor(ax), Math.floor(ay), this.center, this.center, this.radius, this.lastRotation, Math.cos(tilt), Math.sin(tilt), surface.cols, surface.rows)
+    return cellAt(Math.floor(ax), Math.floor(ay), this.center, this.center, this.drawnRadius, this.lastRotation, Math.cos(tilt), Math.sin(tilt), surface.cols, surface.rows)
   }
 
   /* Whether it shows a world wrapped in cloud, which has no clouds to put away. */
@@ -187,7 +226,8 @@ export class PlanetPortrait {
     const sky = look.sky !== null && this.world === undefined ? skyStep(cloudClock.turns, this.radius) : 0
     const drift = look.windy ? driftAt(this.drift, driftClock.phase, this.radius).step : 0
     this.colonies.update(surface, this.slot.climateMap ?? undefined, this.colony, this.slot.locked)
-    const moved = this.colonies.stamp !== this.lastColony || this.living.stepNow() !== this.lastLiving || drift !== this.lastDrift || sky !== this.lastSky || rotation !== this.lastRotation || light.x !== this.lastLightX || light.y !== this.lastLightY
+    const disc = this.lone !== undefined ? (this.lone?.step ?? -1) : this.planet === null ? -1 : discStep(this.planet)
+    const moved = disc !== this.lastDisc || this.colonies.stamp !== this.lastColony || this.living.stepNow() !== this.lastLiving || drift !== this.lastDrift || sky !== this.lastSky || rotation !== this.lastRotation || light.x !== this.lastLightX || light.y !== this.lastLightY
     if (!this.dirty && !moved) {
       return
     }
@@ -208,7 +248,17 @@ export class PlanetPortrait {
     opts.towns = this.world === undefined
     opts.map = this.map
     opts.living = { layer: this.living, facts: this.slot.facts, locked: this.slot.locked, once: this.once }
-    drawGlobe(this.fb, this.fb.emissive, this.center, this.center, this.radius, surface, opts, this.slot.climateMap ?? undefined)
+    const globe = (r: number, rings: boolean): void => {
+      opts.rings = rings
+      drawGlobe(this.fb, this.fb.emissive, this.center, this.center, r, surface, opts, this.slot.climateMap ?? undefined)
+    }
+    if (this.lone !== undefined) {
+      this.drawnRadius = this.disc.drawLone(this.fb, this.lone, this.radius, globe)
+    } else if (this.planet === null) {
+      globe(this.radius, true)
+    } else {
+      this.drawnRadius = this.disc.draw(this.fb, this.planet, this.radius, opts.lightDir, globe)
+    }
     if (this.world !== undefined) {
       this.worldLayer ??= new WorldPortraitLayer()
       this.worldLayer.apply(this.fb, this.center, this.center, this.radius, surface, opts, this.world)
@@ -220,6 +270,7 @@ export class PlanetPortrait {
     this.lastRotation = rotation
     this.lastDrift = drift
     this.lastSky = sky
+    this.lastDisc = disc
     this.lastLiving = this.living.stepNow()
     this.lastColony = this.colonies.stamp
     this.lastLightX = light.x

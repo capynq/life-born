@@ -1,6 +1,7 @@
 import { MOON_XM_REF, orbitGapWorld, drawnOffsetInto, type Offset, type PlanetClass, type MoonSpec, type PlanetSpec, type SystemSpec } from '../systems'
 import { C } from './palette'
 import { bodyRadiusPx, moonBasePx, Z0 } from './closeup'
+import { planeOf } from './moonPlane'
 
 export interface Point {
   x: number
@@ -41,7 +42,7 @@ const MOON_DISTINCT_GAP_DIAMS = 2.5
 export const MOON_MIN_ORBIT_PX = 3
 
 /* The least room between a planet's disc and a moon that is drawn. */
-const MOON_CLEAR_PX = 0.5
+export const MOON_CLEAR_PX = 0.5
 
 /* The room a crowded planet's inner moon keeps from the disc. */
 const MOON_CROWD_CLEAR_PX = 1
@@ -160,6 +161,11 @@ export function moonVisible(orbitPx: number, planetPx: number): boolean {
   return moonRoomPx(orbitPx, planetPx) >= 0
 }
 
+/* The same for one moon of it, which may still be dust in its giant's birth disc. */
+export function moonShown(moon: MoonSpec, orbitPx: number, planetPx: number): boolean {
+  return moonVisible(orbitPx, planetPx) && planeOf(moon)?.shown !== false
+}
+
 /* How far a moon's path stands past where it first shows, under 0 while it does not. */
 export function moonRoomPx(orbitPx: number, planetPx: number): number {
   return orbitPx - Math.max(MOON_MIN_ORBIT_PX, planetPx + MOON_CLEAR_PX)
@@ -196,8 +202,11 @@ export function moonOrbitsBlendPx(planetPx: number, closePx: number, planet: Pla
 
 export function moonAnchorInto(out: Point, planetX: number, planetY: number, orbitPx: number, moon: MoonSpec, t: number): Point {
   const angle = moon.m0 + (TAU * t) / moon.period
-  out.x = planetX + orbitPx * Math.cos(angle)
-  out.y = planetY + orbitPx * Math.sin(angle)
+  const u = orbitPx * Math.cos(angle)
+  const v = orbitPx * Math.sin(angle)
+  const plane = planeOf(moon)
+  out.x = planetX + (plane === undefined ? u : u * plane.cos - v * plane.flat * plane.sin)
+  out.y = planetY + (plane === undefined ? v : u * plane.sin + v * plane.flat * plane.cos)
   return out
 }
 

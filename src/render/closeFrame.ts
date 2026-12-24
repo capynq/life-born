@@ -3,6 +3,8 @@ import { closeMoonPathsPx, moonPathsPx } from './moonLayout'
 import { moonAnchorInto, type Point } from './planetGeometry'
 import { drawnOffsetInto, type MoonSpec, type Offset, type PlanetSpec, type SystemSpec } from '../systems'
 
+export { isFrontPhase } from './moonPlane'
+
 const TAU = 2 * Math.PI
 
 export const HANDOFF_GLOBE_MIN_PX = 10
@@ -18,10 +20,6 @@ export interface Light {
 
 export function moonAngleAt(moon: MoonSpec, t: number): number {
   return moon.m0 + (TAU * t) / moon.period
-}
-
-export function isFrontPhase(angle: number): boolean {
-  return Math.sin(angle) >= 0
 }
 
 export function orbitSeasonOf(period: number, m0: number, time: number): number {

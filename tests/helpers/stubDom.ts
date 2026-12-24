@@ -58,6 +58,12 @@ export class StubElement {
     }
   }
 
+  prepend(node: StubElement): void {
+    node.remove()
+    node.parentElement = this
+    this.children.unshift(node)
+  }
+
   replaceChildren(...nodes: StubElement[]): void {
     for (const child of [...this.children]) {
       if (child instanceof StubElement) {
@@ -140,9 +146,9 @@ export class StubElement {
     return this.attributes[name] ?? null
   }
 
-  getContext(): { fillStyle: string; fillRect(x: number, y: number): void; clearRect(): void; createImageData(w: number, h: number): unknown; putImageData(image: { data: Uint8ClampedArray }): void } {
+  getContext(): { fillStyle: string; drawImage(): void; fillRect(x: number, y: number): void; clearRect(): void; createImageData(w: number, h: number): unknown; putImageData(image: { data: Uint8ClampedArray }): void } {
     const note = (text: string): void => void (this.drawn += text)
-    const context = { fillStyle: '', fillRect: (x: number, y: number): void => note(`${x},${y}${context.fillStyle};`), clearRect: (): void => {}, createImageData: (w: number, h: number): unknown => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: (image: { data: Uint8ClampedArray }): void => void (this.drawn = String(Bun.hash(image.data))) }
+    const context = { fillStyle: '', drawImage: (): void => {}, fillRect: (x: number, y: number): void => note(`${x},${y}${context.fillStyle};`), clearRect: (): void => {}, createImageData: (w: number, h: number): unknown => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: (image: { data: Uint8ClampedArray }): void => void (this.drawn = String(Bun.hash(image.data))) }
     return context
   }
 

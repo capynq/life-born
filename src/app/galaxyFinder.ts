@@ -4,6 +4,7 @@ import { nearImage } from '../render/period'
 import type { GalaxyForms } from '../render/galaxyFormDraw'
 import { shownMorph } from './galaxyKind'
 import { galaxyRows, GalaxyList, GALAXY_LIST_REFRESH_MS } from '../ui/galaxyList'
+import type { RareFinder } from './rare/rareFinder'
 import type { FrameData } from '../worker/protocol'
 
 export interface Point2D {
@@ -38,6 +39,7 @@ export interface GalaxyFinderDeps {
   selectedUid: () => number | null
   recordStars?: (uid: number) => number | undefined
   forms?: Pick<GalaxyForms, 'formOf' | 'modelOf'>
+  rare?: Pick<RareFinder, 'part' | 'join' | 'refresh'>
 }
 
 export function hereUid(galaxies: readonly Galaxy[], camera: Camera, period: number, anchorOf: AnchorOf, point: Point2D): number | null {
@@ -72,10 +74,12 @@ export class GalaxyFinder {
     this.d = deps
     this.panel = new GalaxyList(parent, (uid) => {
       this.visit(uid)
-    })
+    }, deps.rare?.part)
+    deps.rare?.join(this.panel)
   }
 
   refresh(at: number, frame: FrameData | null): void {
+    this.d.rare?.refresh(at, frame)
     if (!this.panel.isOpen) {
       return
     }

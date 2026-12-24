@@ -21,6 +21,7 @@ import { pairStarPlace } from '../render/pairPlace'
 import { hostClimate, hostHandOf } from '../systems/handRows'
 import type { SystemSpec } from '../systems/types'
 import { kindName, namedHoverText } from '../ui/describe'
+import { rareKindWord } from '../ui/rareWords'
 import { lostSlotStatus, type StripSystem } from '../ui/planetStrip'
 import { colonyMarkOf, stationMarkOf, type SlotWorks } from '../ui/stripWorksRule'
 import { formingNote, systemHistory } from '../ui/systemHistory'
@@ -30,6 +31,9 @@ import { indexOfId } from '../ui/selection'
 import { hoverTextOf } from '../ui/tooltip'
 import { remnantWords } from '../ui/remnantWords'
 import { remnantBook } from '../render/remnantBook'
+import { starMarks } from '../render/rare/markBook'
+import type { SunFacts } from '../render/sunFacts'
+import { discLoneName } from './rare/birthDiscs'
 import { QUIET_NEUTRON_FLAG } from '../ui/describeKind'
 import { isCentralHoleState } from '../galaxies/haloRows'
 import { Flag, Kind } from '../sim/bodies'
@@ -309,9 +313,23 @@ export class WorldLookup {
 
   readonly quietFlag = (frame: FrameData, index: number): number => (frame.kind[index] === Kind.NeutronStar && !rotationNow(Kind.NeutronStar, frame.mass[index], frame.age[index], 0, frame.rot[index], frame.rotAge[index]).pulsar ? QUIET_NEUTRON_FLAG : 0)
 
+  /* What the pointer says of a body, a rare star by what makes it rare (LB-144). */
+  private bodyHover(frame: FrameData, index: number): string {
+    const [id, kind, mass, pair] = [frame.id[index], frame.kind[index], frame.mass[index], pairAt(this.d.seed, frame, index, frame.id[index])]
+    const flags = frame.flags[index] | this.quietFlag(frame, index)
+    const rare = kind === Kind.Star && pair === null ? (discLoneName(id, false) ?? rareKindWord(kindName(kind, flags, mass), starMarks.of(id))) : undefined
+    const name = rare ?? remnantWords.nameOf(id, { hole: remnantBook.shownHole(id), neutron: remnantBook.shownNeutron(id) })
+    return hoverTextOf(kind, mass, flags, frame.progenitor[index], pair, isCentralHoleState(frame.holeState[index]), name)
+  }
+
+  private sunHover({ id, mass, giant, dwarf }: SunFacts): string {
+    const [kind, flags] = [dwarf ? Kind.WhiteDwarf : Kind.Star, giant ? Flag.Giant : 0]
+    return hoverTextOf(kind, mass, flags, 0, null, false, dwarf ? undefined : rareKindWord(kindName(kind, flags, mass), starMarks.of(id)))
+  }
+
   readonly hoverOf = (frame: FrameData, index: number, sun?: SunIndex): string => {
     const star = sun === undefined ? undefined : pairFactsAt(this.d.seed, frame, index, sun, false)?.suns[sun]
-    const base = star !== undefined ? hoverTextOf(star.dwarf ? Kind.WhiteDwarf : Kind.Star, star.mass, star.giant ? Flag.Giant : 0) : hoverTextOf(frame.kind[index], frame.mass[index], frame.flags[index] | this.quietFlag(frame, index), frame.progenitor[index], pairAt(this.d.seed, frame, index, frame.id[index]), isCentralHoleState(frame.holeState[index]), remnantWords.nameOf(frame.id[index], { hole: remnantBook.shownHole(frame.id[index]), neutron: remnantBook.shownNeutron(frame.id[index]) }))
+    const base = star !== undefined ? this.sunHover(star) : this.bodyHover(frame, index)
     const rec = this.d.names.recordOfBody(frame.id[index])
     if (rec === undefined) {
       return base
@@ -325,7 +343,7 @@ export class WorldLookup {
     }
     const frame = this.d.client.latest
     const index = frame && rec.body !== null ? indexOfId(frame.id, frame.count, rec.body) : -1
-    const kind = frame && index >= 0 ? kindName(frame.kind[index], frame.flags[index]) : ''
+    const kind = frame && index >= 0 ? kindName(frame.kind[index], frame.flags[index], frame.mass[index]) : ''
     const galaxy = rec.body === null ? undefined : this.d.galaxies.galaxyNameOfBody(rec.body)
     return livingLine(kind, galaxy)
   }

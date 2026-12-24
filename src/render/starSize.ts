@@ -1,7 +1,8 @@
 import { ART_SCALE, STAR_GROWTH } from '../config'
 import { livingIsB, type PairDisplay } from '../systems/pairDisplay'
+import { isBrownDwarf } from '../systems/rareStars'
 import { systemViewAlpha } from './camera'
-import { COMPANION_LEAST_PX, GIANT_SIZE, POINT_BELOW_PX, SMALLEST_DISC_PX, SPRITE_MAX_PX, STAR_SIZE, SYSTEM_SIZE, YOUNG } from './star.constants'
+import { BROWN_PX, COMPANION_LEAST_PX, GIANT_SIZE, POINT_BELOW_PX, SMALLEST_DISC_PX, SPRITE_MAX_PX, STAR_SIZE, SYSTEM_SIZE, YOUNG } from './star.constants'
 
 /* The one owner of a star's size (LB-134): on the map up to Z0 and, grown with the zoom, past it. A size is exact, so a close-up grows with its star without steps; what is drawn at map size is rounded by `drawnRadius`. */
 
@@ -19,6 +20,9 @@ export function gatheredOf(age: number): number {
 }
 
 export function starSizePx(mass: number, age = Infinity): number {
+  if (isBrownDwarf(mass)) {
+    return BROWN_PX
+  }
   const own = Math.min(STAR_SIZE.most, Math.max(STAR_SIZE.least, STAR_SIZE.base + STAR_SIZE.perDoubling * Math.log2(Math.max(1, mass))))
   const young = age === Infinity ? 1 : gatheredOf(age)
   return Math.min(own, YOUNG.px) + Math.max(0, own - YOUNG.px) * young

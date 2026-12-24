@@ -3,7 +3,9 @@ import type { CloseScene } from '../render/closeScene'
 import { pickWithClose, type PickHit, type PickView } from '../render/pick'
 import { moonPathsPx } from '../render/moonLayout'
 import { MOON_DOT_PX, moonAnchorInto, moonDrawPx, planetAnchorInto, planetRadiusPx, type Point } from '../render/planets'
-import { drawnPlanetPx } from '../render/planetSize'
+import { shownPlanetPx } from '../render/worldWear/wornSize'
+import { discPlaceOf, discReachPx } from '../render/birthDisc/discPlace'
+import { loneReachPx } from '../render/birthDisc/loneBook'
 import type { BodyMarker } from '../render/scene'
 import { bodyDiscPx } from '../render/starDisc'
 import type { BodyView } from '../render/view'
@@ -99,7 +101,7 @@ export class Markers {
     const sx = camera.worldToScreenX(view.x[starIndex])
     const sy = camera.worldToScreenY(view.y[starIndex])
     planetAnchorInto(planetAnchor, sx, sy, camera.zoom, planet, t)
-    const radiusPx = drawnPlanetPx(host, planet, camera.zoom)
+    const radiusPx = Math.max(shownPlanetPx(host, planet, camera.zoom), discReachPx(discPlaceOf(host, planet, camera.zoom)))
     const moon = moonIndex === null ? undefined : planet.moons[moonIndex]
     if (moon !== undefined && moonIndex !== null) {
       const orbit = moonPathsPx(host, planet, camera.zoom, this.moonOrbits)[moonIndex]
@@ -130,10 +132,11 @@ export class Markers {
     if (sunsParted(now, view, index, zoom) && (sun !== null || now.pair.regime !== 'close')) {
       return sun !== null ? sunMarker(view, index, now, zoom, sun) : { ...sunMarker(view, index, now, zoom, 0), twin: sunMarker(view, index, now, zoom, 1) }
     }
+    const px = bodyDiscPx(view, index, zoom, this.d.seed)
     return {
       ...bodyPlaceInto({ x: 0, y: 0 }, view, index),
       r: view.radius[index],
-      px: bodyDiscPx(view, index, zoom, this.d.seed),
+      px: Math.max(px, view.id === undefined ? 0 : loneReachPx(view.id[index], px)),
     }
   }
 }

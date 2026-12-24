@@ -1,6 +1,6 @@
 import { BAYER4, bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
-import { DEPTHS, EDGE_ANGLES, GIANT_BEND_FROM, GLOW_FULL_PX, HALO_FALL, LIT_COLUMN, MAP_H, MAP_W, MARK_INKS, POLE_LIFT, RIM_FROM_PX, RIM_PX, SPOT_FROM_DEPTH, STAR_KINDS, TABLE_N, TONE_UNITS, type StarKind } from './closeStar.constants'
+import { BOLD_WHOLE_PX, DEPTHS, EDGE_ANGLES, GIANT_BEND_FROM, GLOW_FULL_PX, HALO_FALL, LIT_COLUMN, MAP_H, MAP_W, MARK_INKS, POLE_LIFT, RIM_FROM_PX, RIM_PX, SPOT_FROM_DEPTH, STAR_KINDS, TABLE_N, TONE_UNITS, isSwollen, type StarKind } from './closeStar.constants'
 import { ballTable, DEPTH_SHIFT, facePoint, stepBallTable, type FacePoint } from './ballTable'
 import type { StarSurfaceLook } from './closeStarLook'
 import { drawArches, drawWind } from './starArches'
@@ -10,6 +10,7 @@ import { StarMap, type Skin } from './starMap'
 import { markOf, overMark, spotsOfLook } from './starSpots'
 import { StarTones } from './starTones'
 import { turnOf } from './turnOf'
+import { drawCrowns } from './rare/crown'
 
 /* A star close up: its living surface, the light past its edge, its arches and its wind. Nothing here is built for a radius, so a star that grows on screen costs what a still one does. */
 
@@ -43,6 +44,9 @@ interface Row {
 /* One pixel of the face, from its place there in radii: from the baked map, or worked out on the spot for a small still picture. */
 type FaceInk = (x: number, y: number, px: number, py: number, o: number) => void
 
+/* The pixels x0 to x1 of row py: the first stands at (x, y) in radii of the face, the next (stepX, stepY) further on. */
+type RowRun = (py: number, x0: number, x1: number, x: number, y: number, stepX: number, stepY: number) => void
+
 const tones = new Map<StarKind, StarTones>()
 
 function tonesOf(kind: StarKind): StarTones {
@@ -57,23 +61,29 @@ function tonesOf(kind: StarKind): StarTones {
 const LIT_TO = new Float64Array(16)
 
 /* The rows of the disc and of the light round it. `run` draws the pixels of a row that lie safely inside. */
-function drawBody(fb: Framebuffer, cx: number, cy: number, r: number, look: StarSurfaceLook, edge: StarEdge, share: number, run: (py: number, x0: number, x1: number, dy: number) => void, face: FaceInk): void {
+function drawBody(fb: Framebuffer, cx: number, cy: number, r: number, look: StarSurfaceLook, edge: StarEdge, share: number, run: RowRun, face: FaceInk): void {
   const kind = STAR_KINDS[look.kind]
   const wide = r * (1 + look.oblate)
   const detail = detailOf(r)
-  const safe = look.kind === 'giant' ? GIANT_BEND_FROM : 1
+  const safe = isSwollen(look.kind) ? GIANT_BEND_FROM : 1
   const reach = edge.reach
-  const top = Math.max(0, Math.ceil(cy - 0.5 - reach * r))
-  const bottom = Math.min(fb.height - 1, Math.floor(cy - 0.5 + reach * r))
+  /* A leant star reaches up and down by more than its poles. */
+  const tall = look.lean === undefined ? r : wide
+  const top = Math.max(0, Math.ceil(cy - 0.5 - reach * tall))
+  const bottom = Math.min(fb.height - 1, Math.floor(cy - 0.5 + reach * tall))
   const { pixels, width } = fb
+  const lean = look.lean ?? 0
+  const [cos, sin] = [Math.cos(lean), Math.sin(lean)]
   const spread = HALO_FALL.plain + HALO_FALL.detail * detail
   /* The light thins outward, so past a distance of its own no pixel of a dither step can be lit: most of the empty sky round a star is told by that alone. */
   for (let k = 0; k < LIT_TO.length; k++) {
     const lit = edge.edgeMost + Math.max(RIM_PX / r, edge.rayMost * spread * (1 - Math.sqrt((BAYER4[k] * HALO_FALL.thin) / HALO_FALL.steep)))
     LIT_TO[k] = Math.min(reach, lit) ** 2
   }
-  const edgePixel = (px: number, py: number, dy: number): void => {
-    const dx = (px + 0.5 - cx) / wide
+  const edgePixel = (px: number, py: number, level: number): void => {
+    const across = px + 0.5 - cx
+    const dx = lean === 0 ? across / wide : (across * cos + level * r * sin) / wide
+    const dy = lean === 0 ? level : level * cos - (across * sin) / r
     const square = dx * dx + dy * dy
     if (square >= LIT_TO[(py & 3) * 4 + (px & 3)]) {
       return
@@ -111,8 +121,8 @@ function drawBody(fb: Framebuffer, cx: number, cy: number, r: number, look: Star
   }
   for (let py = top; py <= bottom; py++) {
     const dy = (py + 0.5 - cy) / r
-    const out = Math.sqrt(Math.max(0, reach * reach - dy * dy)) * wide
-    const inner = safe * safe - dy * dy > 0 ? Math.sqrt(safe * safe - dy * dy) * wide : 0
+    const out = lean === 0 ? Math.sqrt(Math.max(0, reach * reach - dy * dy)) * wide : Math.sqrt(Math.max(0, (reach * wide) ** 2 - (dy * r) ** 2))
+    const inner = safe * safe - dy * dy > 0 ? Math.sqrt(safe * safe - dy * dy) * (lean === 0 ? wide : r) : 0
     const from = Math.max(0, Math.ceil(cx - 0.5 - out))
     const to = Math.min(width - 1, Math.floor(cx - 0.5 + out))
     const x0 = Math.min(to + 1, Math.max(from, Math.ceil(cx - 0.5 - inner)))
@@ -121,12 +131,21 @@ function drawBody(fb: Framebuffer, cx: number, cy: number, r: number, look: Star
       edgePixel(px, py, dy)
     }
     if (x1 >= x0) {
-      run(py, x0, x1, dy)
+      const across = x0 + 0.5 - cx
+      if (lean === 0) {
+        run(py, x0, x1, across / wide, dy, 1 / wide, 0)
+      } else {
+        run(py, x0, x1, (across * cos + dy * r * sin) / wide, dy * cos - (across * sin) / r, cos / wide, -sin / r)
+      }
     }
     for (let px = x1 + 1; px <= to; px++) {
       edgePixel(px, py, dy)
     }
   }
+}
+
+function tableLine(y: number): number {
+  return Math.min(TABLE_N - 1, Math.max(0, ((y + 1) * (TABLE_N / 2)) | 0)) * TABLE_N
 }
 
 export class CloseStar {
@@ -162,6 +181,9 @@ export class CloseStar {
       const worn = { ...look, kind: turned && over > 0.5 ? next.kind : now.kind }
       drawArches(fb, cx, cy, r, worn, phase, time)
       drawWind(fb, cx, cy, r, worn, time)
+      if (worn.kind === 'brown') {
+        drawCrowns(fb, cx, cy, r, worn.seed, time)
+      }
     }
   }
 
@@ -169,34 +191,33 @@ export class CloseStar {
     edge.prepare(look, time)
     const t = tonesOf(look.kind)
     t.prepare(r, time)
-    const wide = r * (1 + look.oblate)
     const row: Row = { fb, points: skin.points, spot: STAR_KINDS[look.kind].spot, ramp: STAR_KINDS[look.kind].ramp, tones: t, table: ballTable(), turn: Math.round((phase / TAU) * MAP_W) & (MAP_W - 1), glow: glow * Math.min(1, GLOW_FULL_PX / r), share }
-    const step = TABLE_N / 2 / wide
     drawBody(
       fb, cx, cy, r, look, edge, share,
-      (py, x0, x1, dy) => this.paintRow(row, py, x0, x1, dy, ((x0 + 0.5 - cx) / wide + 1) * (TABLE_N / 2), step),
-      (x, y, px, py) => this.paintRow(row, py, px, px, y, (x + 1) * (TABLE_N / 2), 0),
+      (py, x0, x1, x, y, stepX, stepY) => this.paintRow(row, py, x0, x1, x, y, stepX, stepY),
+      (x, y, px, py) => this.paintRow(row, py, px, px, x, y, 0, 0),
     )
   }
 
-  /* The pixels x0 to x1 of a row that stands `dy` radii below the middle; the first of them reads the table at `column`, the next `step` further on. */
-  private paintRow(row: Row, py: number, x0: number, x1: number, dy: number, column: number, step: number): void {
+  /* As RowRun; on a star that does not lean, every pixel of a row reads one line of the table. */
+  private paintRow(row: Row, py: number, x0: number, x1: number, x: number, y: number, stepX: number, stepY: number): void {
     const { fb, spot, ramp, points, table, turn, glow, share } = row
     const { base, gain, pulse, lift, emit, glow: light } = row.tones
     const { marks } = this.map
     const { rowLift } = this
     const { pixels, emissive } = fb
     const last = ramp.length - 1
-    const line = Math.min(TABLE_N - 1, Math.max(0, ((dy + 1) * (TABLE_N / 2)) | 0)) * TABLE_N
+    const line = tableLine(y)
+    const step = stepX * (TABLE_N / 2)
     const dither = (py & 3) * 4
-    let c = column
+    let c = (x + 1) * (TABLE_N / 2)
     const lit = LIT_COLUMN[py & 3]
     const light4 = share < 1 ? glow : 4 * glow
     for (let px = x0, o = py * fb.width + x0; px <= x1; px++, o++, c += step) {
       if (share < 1 && bayer(px + 1, py + 2) >= share) {
         continue
       }
-      const cell = table[line + (c | 0)]
+      const cell = table[(stepY === 0 ? line : tableLine(y + (px - x0) * stepY)) + (c | 0)]
       const depth = cell >>> DEPTH_SHIFT
       const at = cell & ADDRESS
       const line0 = at & ROW_BITS
@@ -237,6 +258,9 @@ function poleLift(oblate: number, lat: number): number {
 }
 
 const stillEdge = new StarEdge()
+const WHOLE = [[0, 0]] as const
+/* A small face takes the middle of what lies under each pixel, or strong clouds would turn to noise. */
+const CORNERS = [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3], [0, 0]] as const
 
 /* The same star as one still picture, with nothing baked for it: each pixel of its face is worked out. For cards. */
 export function drawStillStar(fb: Framebuffer, cx: number, cy: number, r: number, look: StarSurfaceLook): void {
@@ -247,6 +271,7 @@ export function drawStillStar(fb: Framebuffer, cx: number, cy: number, r: number
   t.prepare(r, 0)
   const p: FacePoint = { lat: 0, lon: 0, depth: 0 }
   const last = kind.ramp.length - 1
+  const parts = 'bold' in kind && r < BOLD_WHOLE_PX ? CORNERS.map(([ox, oy]) => [ox / r, oy / r] as const) : WHOLE
   const face: FaceInk = (x, y, px, py, o) => {
     facePoint(x, y, p)
     const mark = spots.reduce((m, spot) => overMark(m, markOf(spot, p.lat, p.lon)), 0)
@@ -255,17 +280,25 @@ export function drawStillStar(fb: Framebuffer, cx: number, cy: number, r: number
       return
     }
     const depth = Math.min(DEPTHS - 1, Math.floor(p.depth * DEPTHS))
-    const across = Math.cos(p.lat)
-    field.at(across * Math.cos(p.lon), Math.sin(p.lat), across * Math.sin(p.lon))
-    const v = t.base[depth] + poleLift(look.oblate, p.lat) + (field.tone * TONE_UNITS + t.pulse[field.phase] + t.lift[mark]) * t.gain[depth]
+    const lift = poleLift(look.oblate, p.lat)
+    let tone = 0
+    for (const [ox, oy] of parts) {
+      facePoint(x + ox, y + oy, p)
+      const across = Math.cos(p.lat)
+      field.at(across * Math.cos(p.lon), Math.sin(p.lat), across * Math.sin(p.lon))
+      tone += field.tone / parts.length
+    }
+    const v = t.base[depth] + lift + (tone * TONE_UNITS + t.pulse[field.phase] + t.lift[mark]) * t.gain[depth]
     fb.pixels[o] = kind.ramp[Math.min(last, Math.max(0, Math.floor(v + 1 - bayer(px, py))))]
   }
   stillEdge.prepare(look, 0)
-  const wide = r * (1 + look.oblate)
-  drawBody(fb, cx, cy, r, look, stillEdge, 1, (py, x0, x1, dy) => {
+  drawBody(fb, cx, cy, r, look, stillEdge, 1, (py, x0, x1, x, y, stepX, stepY) => {
     for (let px = x0; px <= x1; px++) {
-      face((px + 0.5 - cx) / wide, dy, px, py, py * fb.width + px)
+      face(x + (px - x0) * stepX, y + (px - x0) * stepY, px, py, py * fb.width + px)
     }
   }, face)
   drawArches(fb, cx, cy, r, look, 0, 0)
+  if (look.kind === 'brown') {
+    drawCrowns(fb, cx, cy, r, look.seed, 0)
+  }
 }

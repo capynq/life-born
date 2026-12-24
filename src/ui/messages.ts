@@ -28,6 +28,7 @@ function centralMergeText(a?: string, b?: string): string {
 }
 
 export const MESSAGE_TEXT = {
+  firstRare: (line: string) => line,
   bang: () => 'The Big Bang · space itself begins to stretch',
   savedEvent: (text: string) => text,
   savedWorldLeft: (name: string, why: string) => (why === '' ? `${name} is no longer habitable` : `${name} left the habitable zone · ${why}`),
@@ -153,6 +154,8 @@ export interface Message {
   text: string
   featured?: boolean
   where?: FocusTarget
+  /* A picture before its words on the toast. */
+  picture?: HTMLElement
 }
 
 export function say<K extends MessageKey>(key: K, ...args: Parameters<(typeof MESSAGE_TEXT)[K]>): Message {

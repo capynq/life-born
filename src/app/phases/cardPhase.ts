@@ -1,4 +1,11 @@
+import { loneDiscOf } from '../../render/birthDisc/loneBook'
+import { starMarks } from '../../render/rare/markBook'
+import { birthDiscCard, loneDiscLines } from '../../ui/birthDiscCard'
+import { trojanCard } from '../../ui/trojanCard'
+import { wornPlanet, wornWorldCard } from '../../ui/wornWorldCard'
+import { rareStarLines } from '../../ui/rareWords'
 import type { PlanetSpec, PlanetState } from '../../systems/types'
+import { discLoneName } from '../rare/birthDiscs'
 import { shownHistory, shownMorph } from '../galaxyKind'
 import { morphLabel } from '../../galaxies/morphology'
 import { ADRIFT, aroundOf } from '../../render/living/around'
@@ -19,6 +26,7 @@ import { keepsPicture, shownSun } from '../shownSun'
 import { selfCardLine } from '../../ui/selfCardLines'
 import { describeHole, describeNeutron, remnantWords } from '../../ui/remnantWords'
 import { selfKindOf } from '../../render/selfKind'
+import { isBrownDwarf } from '../../systems/rareStars'
 import { rotationNow } from '../../systems/spin'
 import { barrenLine, galaxyMetalLines, metalsLine, metalsTip } from '../../ui/describeMetals'
 import { refFor } from '../savedBodies'
@@ -65,9 +73,9 @@ const NO_MOON = -1
 const NO_HOST = { designation: '', planets: [], belts: [] }
 
 /* The card's kind picture for a body that is not a planet or moon. */
-function kindIcon(kind: number, flags: number, pair: boolean): CardIcon {
+function kindIcon(kind: number, flags: number, mass: number, pair: boolean): CardIcon {
   if (kind === Kind.Star) {
-    return pair ? 'binary' : 'star'
+    return pair ? 'binary' : isBrownDwarf(mass) ? 'brown' : 'star'
   }
   if (kind === Kind.WhiteDwarf) {
     return 'dwarf'
@@ -211,7 +219,7 @@ export class CardPhase {
         const planetYears = keplerYears(planetInfo.aAU, mass)
         const planetStrip = shown === null ? undefined : lookup.siblingStrip(frame, index, host, sysId, mask, cut, selector.planet.index, savedWorld)
         const { index: slot, moon } = selector.planet
-        const starIcon = kindIcon(frame.kind[index], frame.flags[index], duo !== null)
+        const starIcon = kindIcon(frame.kind[index], frame.flags[index], frame.mass[index], duo !== null)
         const moons = moonStripOf(frame.id[index], planetSeed(starSystemSeed(params.seed, sysId), slot), planet, planetInfo, moon ?? NO_MOON)
         const rowAt = (at: SystemPlace, keys: MoonKeysView): SystemRowView => ({ at, planet: slot, star: { icon: starIcon, name: hostName }, suns: duo?.keys(null), moons: keys })
         let moonPortrait: { spec: PlanetSpec; state: PlanetState; seed: number } | null = null
@@ -230,7 +238,7 @@ export class CardPhase {
           const morph = morphBook.track(`g:${planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index)}`, worldLookOf(planet, planetInfo.cls, look, planetInfo.tempK), look.lum ?? 1)
           const shownInfo = { ...planetInfo, cls: shownLookOf(morph.latch).cls, tempK: shownTempOf(morph.latch, morph.running, planetInfo.tempK) }
           noting = morph.running && morph.cause === 'impact'
-          const planetLines = planetCardLines(planet, shownInfo, hostName, lookup.hostLightOf(frame, index), mass, lookup.impactNoteOf(planet, frame, index, sysId))
+          const planetLines = planetCardLines(wornPlanet(planet), shownInfo, hostName, lookup.hostLightOf(frame, index), mass, lookup.impactNoteOf(planet, frame, index, sysId))
           planetLines.naming = naming.namingOfSubject({ kind: 'planet', sysId, hostId: frame.id[index], index: selector.planet.index, moon: null })
           civ = this.d.civPage.cardFor(frame, index, selector.planet.index, at)
           const life = peopledLife(lookup.lifeCardOf(frame, index, selector.planet.index), civ.dwellers)
@@ -239,9 +247,13 @@ export class CardPhase {
           planetLines.lifeSpan = life.span
           traffic = this.d.civPage.trafficFor(frame, index, presentPlanets(host.planets, mask, cut, forming), selector.planet.index)
           place = { key: `p:${frame.id[index]}:${selector.planet.index}`, sys: sysId, planet: selector.planet.index }
+          const discAges = birthDiscCard(planetLines, planet)
+          wornWorldCard(planetLines, planet, frame.time - Math.max(0, frame.sysBornAt[index]))
+          trojanCard(planetLines, planet, frame.mass[index])
           card.setKind('world')
           c.focusFact = planetFact(planetLines)
           card.showPlanet(planetLines, selection.following)
+          card.setPath(discAges)
           card.setSystem(planetStrip, rowAt('planet', { tips: moons.tips ?? [], current: null }))
           handSlot = selector.planet.index
           home = { sysId, slot: planet.index }
@@ -270,16 +282,17 @@ export class CardPhase {
         if (rogueLines.naming !== undefined && rogueLines.naming.name !== rogueLines.title && rogueLines.kind !== undefined) {
           rogueLines.kind = `Rogue planet · ${rogueLines.kind}`
         }
-        card.show(rogueLines, selection.following, false)
+        card.show(loneDiscLines(rogueLines, discLoneName(frame.id[index], true), true), selection.following, false)
         card.setPath(roguePath(origin, cause))
         card.setSystem(undefined, null)
         card.setKind('rogue')
         this.selfClose(frame.kind[index], frame.flags[index])
         if (lost !== undefined) {
-          card.setAdrift()
+          const disc = loneDiscOf(frame.id[index])
+          card.setAdrift(disc !== null)
           card.portrait.living.around = ADRIFT
           card.portrait.colony = null
-          card.portrait.show(lost, rogueClassOf(lost), starSystemSeed(params.seed, sysId), lost.index, ROGUE_TEMP_K)
+          card.portrait.show(lost, rogueClassOf(lost), starSystemSeed(params.seed, sysId), lost.index, ROGUE_TEMP_K, undefined, disc)
           card.portrait.frame(systemTime, portraitLightInto(this.portraitLight, STILL), at)
         }
       } else {
@@ -287,7 +300,7 @@ export class CardPhase {
         const strip = shown === null ? undefined : lookup.siblingStrip(frame, index, host, sysId, mask, cut, undefined, savedWorld)
         const states = strip === undefined ? [] : visible.planets.map((p) => lookup.worldStateOf(p, frame, index))
         const heart = frame.kind[index] === Kind.BlackHole ? galaxyWatch.heartTitle(frame.id[index]) : null
-        const lines = cardLines(
+        const plain = cardLines(
           frame.kind[index],
           frame.mass[index],
           frame.flags[index] | lookup.quietFlag(frame, index),
@@ -296,6 +309,7 @@ export class CardPhase {
           naming.namingOf(frame.id[index], frame.kind[index], host.designation),
           { progenitor: frame.progenitor[index], pair: duo?.pair, central: heart !== null },
         )
+        const lines = frame.kind[index] === Kind.Star && duo === null ? rareStarLines(plain, starMarks.of(frame.id[index]), false) : plain
         if (frame.kind[index] === Kind.BlackHole) {
           lines.kind = heart === null ? 'Stellar black hole' : `Supermassive black hole · ${heart}`
         }
@@ -330,10 +344,11 @@ export class CardPhase {
         civ = this.d.civPage.cardFor(frame, index, null, at)
         traffic = this.d.civPage.trafficFor(frame, index, visible.planets)
         place = { key: `s:${frame.id[index]}${selector.sunChosen ? `:${selector.sun}` : ''}`, sys: sysId, planet: null }
-        const icon = kindIcon(frame.kind[index], frame.flags[index], duo !== null)
+        const disced = discLoneName(frame.id[index], false)
+        const icon = disced === null ? kindIcon(frame.kind[index], frame.flags[index], frame.mass[index], duo !== null) : 'brownDisc'
         card.setKind(own?.icon ?? icon)
         card.show(
-          said,
+          loneDiscLines(said, disced, false),
           selection.following,
           false,
           shown === null ? undefined : systemSummary(forming === 0 ? host : { ...host, planets: conceivedPlanets(host.planets, forming) }, states, formingCount(host.planets, forming)),

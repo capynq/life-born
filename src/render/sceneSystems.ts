@@ -16,6 +16,7 @@ import { focusDimFor, SYSTEM_SCREEN_MARGIN_PX, systemCollectRadiusPx } from './s
 import type { ActiveSystem, SceneState, SystemRoster } from './sceneState'
 import { swarmBasePx } from './swarmSize'
 import type { SceneTags } from './systemTag'
+import { drawTrojans } from './trojans/trojanDraw'
 import type { BodyView } from './view'
 
 export const SYSTEM_DRAW_CAP = 24
@@ -150,6 +151,7 @@ export function drawSystemBacks(fb: Framebuffer, roster: SystemRoster, view: Bod
     const sys = roster.slots[k]
     const shown = alpha * focusDimFor(sys.id, state.focusStarId)
     drawSystemBack(fb, sys.sx, sys.sy, zoom, sys.spec, sys.light, t, sys.sysId, shown, sys.pair, sys.forming ?? null, sys.full)
+    drawTrojans(fb, sys.sx, sys.sy, zoom, sys.spec, sys.full, view.mass?.[sys.index] ?? sys.mass, t, shown, sys.pair)
     const now = sys.pair === null ? null : pairNowOf(view, sys.index, sys.id, zoom, worldSeed, t)
     if (now !== null && placePair(now, view, sys.index, zoom, worldSeed)) {
       drawPairGround(fb, { pair: now.pair, motion: now.motion, discs: now.discs, ppw: zoom, cx: sys.sx - now.places.cx * zoom, cy: sys.sy - now.places.cy * zoom }, shown)

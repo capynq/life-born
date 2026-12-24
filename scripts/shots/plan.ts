@@ -9,6 +9,7 @@ export type Select =
   | { id: number }
   | { name: string }
   | { at: [number, number] }
+  | { world: [number, number] }
 
 export interface Span {
   from: Zoom
@@ -130,6 +131,11 @@ function parseSelect(value: unknown, where: string): Select | null {
     keys(value, ['at'], where)
     const at = value.at
     return Array.isArray(at) && at.length === 2 && at.every((n) => typeof n === 'number') ? { at: [at[0], at[1]] as [number, number] } : fail(where, 'at needs [x, y]')
+  }
+  if ('world' in value) {
+    keys(value, ['world'], where)
+    const { world } = value
+    return Array.isArray(world) && world.length === 2 && world.every((n) => Number.isInteger(n)) ? { world: [world[0], world[1]] as [number, number] } : fail(where, 'world needs [star id, slot]')
   }
   keys(value, ['kind', 'nth', 'want'], where)
   const kind = oneOf(value.kind, SUBJECT_KINDS, `${where}.kind`)

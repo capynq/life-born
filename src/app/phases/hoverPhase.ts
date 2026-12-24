@@ -129,7 +129,7 @@ export class HoverPhase {
       const work = covered || body?.kind === 'comet' ? null : this.workAt(c, frame, pointer)
       const craft = work === null ? null : tripMarkAt(pointer.x, pointer.y)
       const workFirst = work !== null && (craft === null || work.off <= Math.hypot(craft.x - pointer.x, craft.y - pointer.y))
-      const trip = covered ? null : tripHoverAt(pointer.x, pointer.y, realTime, lookup, body !== null || workFirst)
+      const trip = covered ? null : tripHoverAt(pointer.x, pointer.y, realTime, lookup, (body !== null && !('disc' in body)) || workFirst)
       const hit = trip === null && work === null ? body : null
       if (trip !== null) {
         c.hover = { x: camera.screenToWorldX(trip.mark.x + 0.5), y: camera.screenToWorldY(trip.mark.y + 0.5), r: COMET_HOVER_PX / camera.zoom, px: COMET_HOVER_PX }

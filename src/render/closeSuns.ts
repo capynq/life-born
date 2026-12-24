@@ -9,6 +9,8 @@ import { drawPairEnvelope } from './pairEnvelope'
 import { drawPairFlow } from './pairGas'
 import { GLOW_PX, GLOW_RADII } from './pairPlace.constants'
 import { newPairNow, placeDiscs, type PairNow } from './pairNow'
+import { drawPairSoot } from './rare/starMarks'
+import { onScreen } from './starSize'
 import { starTime } from './starTime'
 import { pairDiscsAt, type PairFacts } from './sunFacts'
 
@@ -60,6 +62,10 @@ export function drawPairSuns(fb: Framebuffer, s: SelfScene, suns: SelfSuns, glow
   const time = starTime(s.realTime)
   const fed = facts.pair.stage === 'accreting'
   const first = fed || at.by < at.ay ? 1 : 0
+  if (glow >= 1) {
+    const [a, b] = facts.suns
+    drawPairSoot(fb, at, [a.id, b.id], [onScreen(suns.r[0], a.giant), onScreen(suns.r[1], b.giant)], s.realTime)
+  }
   drawOne(fb, s, suns, first, s.rigs.suns[first], glow)
   if (fed) {
     drawPairFlow(fb, at, suns.reach, time)

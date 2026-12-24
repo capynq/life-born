@@ -5,11 +5,18 @@ import { DEEP_MAX_PX, closeScreenInto, type CloseFrame, type ClosePoint } from '
 import { lightTowardStarInto, planetOffsetInto } from './closeFrame'
 import { pushMoons } from './closeMoons'
 import { aroundIn, lookOf, planetKey, scratchLight } from './closeSceneDraw'
+import { discPlaceOf, discReachPx } from './birthDisc/discPlace'
+import { wearOf } from './worldWear/wearBook'
+import { wearReachPx } from './worldWear/wearDraw'
+import { ballShare } from './worldWear/wornSize'
 import type { CloseRigs } from './closeRigs'
 import type { CloseActor, CloseInput, CloseRing } from './closeTypes'
 import { DETAIL_CAP, LAYER_NEIGHBOUR, LOD_TABLES, detailRanks, tierOf, type DetailCandidate } from './lod'
 import { lookFor } from './planets'
 import { drawnPlanetPx } from './planetSize'
+
+/* A neighbour's moons stand behind and before its birth disc. */
+const BESIDE_DISC = 0.1
 
 const offset: Offset = { dx: 0, dy: 0 }
 const point: ClosePoint = { x: 0, y: 0 }
@@ -39,7 +46,8 @@ export function pushNeighbours(actors: CloseActor[], rings: CloseRing[], rigs: C
     }
     planetOffsetInto(offset, spec, k, time)
     closeScreenInto(point, frame, offset.dx, offset.dy)
-    if (point.x + r < 0 || point.x - r > viewW || point.y + r < 0 || point.y - r > viewH) {
+    const reach = Math.max(r, discReachPx(discPlaceOf(spec, p, zoom)), wearReachPx(wearOf(p), r))
+    if (point.x + reach < 0 || point.x - reach > viewW || point.y + reach < 0 || point.y - reach > viewH) {
       continue
     }
     found.push({ index: k, x: point.x, y: point.y, r, dist: Math.hypot(point.x - viewW / 2, point.y - (input.freeH ?? viewH) / 2), subject: false })
@@ -51,8 +59,11 @@ export function pushNeighbours(actors: CloseActor[], rings: CloseRing[], rigs: C
     planetOffsetInto(offset, spec, n.index, time)
     const light = lightTowardStarInto(scratchLight, offset.dx, offset.dy)
     const rig = rigs.acquire(planetKey(input.starId, n.index), false, () => ({ planet: p, cls: state.cls, starSeed: input.starSeed, seedIndex: n.index, tempK: state.tempK, look: lookOf(input, n.index), home: input.world?.(p.index)?.map, colony: input.colony?.(p.index), around: aroundIn(input, p) }), light, time)
-    actors.push({ layer: LAYER_NEIGHBOUR, sx: n.x, sy: n.y, r: n.r, planetIndex: n.index, moonIndex: null, rig, fallback: lookFor(state.cls), light: { x: light.x, y: light.y }, time })
-    pushMoons(actors, rings, rigs, input, frame, n.index, n.x, n.y, n.r, 1, { back: LAYER_NEIGHBOUR, front: LAYER_NEIGHBOUR, focus: null })
+    const disc = discPlaceOf(spec, p, zoom)
+    const wear = wearOf(p)
+    const beside = disc === null ? 0 : BESIDE_DISC
+    actors.push({ layer: LAYER_NEIGHBOUR, sx: n.x, sy: n.y, r: n.r, planetIndex: n.index, moonIndex: null, rig, fallback: lookFor(state.cls), light: { x: light.x, y: light.y }, time, disc, wear, m0: p.m0 })
+    pushMoons(actors, rings, rigs, input, frame, n.index, n.x, n.y, n.r * ballShare(wear), 1, { back: LAYER_NEIGHBOUR - beside, front: LAYER_NEIGHBOUR + beside, focus: null })
     drawn |= 1 << n.index
   }
   return drawn

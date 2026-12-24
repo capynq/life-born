@@ -28,6 +28,10 @@ describe('shots: plan reading', () => {
     expect(plan([{ name: 'a', film: { ...film, zoom: { from: 1, to: 2 } } }])[0].reducedMotion).toBe(true)
   })
 
+  test('a planet is picked by its star and slot', () => {
+    expect(plan([{ name: 'a', select: { world: [2529, 5] } }])[0].select).toEqual({ world: [2529, 5] })
+  })
+
   test('a crop of two numbers is centred in the window', () => {
     expect(plan([{ name: 'a', window: [1000, 600], crop: [200, 100] }])[0].crop).toEqual([400, 250, 200, 100])
   })
@@ -35,6 +39,7 @@ describe('shots: plan reading', () => {
   test.each([
     [{ name: 'a', zom: 2 }, 'unknown zom'],
     [{ name: 'a b' }, 'needs a name'],
+    [{ name: 'a', select: { world: [12] } }, 'world needs'],
     [{ name: 'a', zoom: 'x0' }, 'not a positive number'],
     [{ name: 'a', zoom: -1 }, 'not a positive number'],
     [{ name: 'a', select: { kind: 'moons' } }, 'needs one of'],

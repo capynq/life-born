@@ -8,6 +8,10 @@ export function galaxyFirstOnceKey(key: string): string {
   return `galaxy.first.${key}`
 }
 
+export function rareOnceKey(kind: string): string {
+  return `rare.${kind}`
+}
+
 /* The firsts this universe has already told (the first planetary system, the first galaxy, a first disc), kept in its own page state so a new universe in the same browser tells its own. */
 export class OnceKeys {
   private readonly keys = new Set<string>()

@@ -54,6 +54,9 @@ async function select(page: Page, wanted: Select): Promise<Picked> {
       shots.camera.place(wanted.at[0], wanted.at[1], shots.camera.zoom)
       return done()
     }
+    if ('world' in wanted) {
+      return lb.selectWorld(wanted.world[0], wanted.world[1]) ? done() : none(`no world ${wanted.world.join(' slot ')}`)
+    }
     if ('id' in wanted) {
       return body(wanted.id, `body ${wanted.id}`)
     }

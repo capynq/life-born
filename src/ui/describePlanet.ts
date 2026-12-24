@@ -5,6 +5,7 @@ import type { MoonKind } from '../surface/moons'
 import { formatEarthYears, formatOrbit, keplerYears } from './timeScale'
 import { formatSignificant, MINUS } from './describeFormat'
 import type { CardNaming } from './describeKind'
+import type { FactChip } from './factChips'
 import { capitalise, lowerFirst } from './sentence'
 
 export const PLANET_CLASS_LABEL: Record<PlanetClass, string> = {
@@ -81,6 +82,8 @@ export interface PlanetCardLines {
   life?: string
   lifeStep?: string
   lifeSpan?: string
+  /* What is rare about it: its line of story, a number in the place of its radius, and what its radius does not say. */
+  mark?: { story: string; chip?: FactChip; note?: string }
 }
 
 export interface MoonCardLines {

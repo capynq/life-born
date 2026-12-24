@@ -295,7 +295,7 @@ describe('onboarding tips complete when their action already happened', () => {
     onboarding.notify('selected', 0)
     onboarding.notify('bang', 0)
     onboarding.notify('zoomed', 1)
-    expect(onboarding.hint).toBe('Space pauses · [ ] or the slider change speed · \\ resets')
+    expect(onboarding.hint).toBe('Space pauses · [ ] set speed')
   })
 
   test('a completed step is persisted past it', () => {
@@ -305,21 +305,21 @@ describe('onboarding tips complete when their action already happened', () => {
     onboarding.notify('zoomed', 1)
     onboarding.notify('firstStar', 2)
     onboarding.notify('selected', 3)
-    expect(storage.get(ONBOARDING_KEY)).toBe('3')
-    expect(onboarding.hint).toBe('Space pauses · [ ] or the slider change speed · \\ resets')
+    expect(storage.get(ONBOARDING_KEY)).toBe('2')
+    expect(onboarding.hint).toBe('Space pauses · [ ] set speed')
   })
 
-  test('show tips again skips the tips whose action already happened', () => {
+  test('show tips again starts from the first tip, also past what was already done', () => {
     const onboarding = new Onboarding(memoryStorage())
     onboarding.notify('bang', 0)
     onboarding.notify('zoomed', 1)
     onboarding.notify('speedChanged', 2)
     onboarding.notify('firstStar', 3)
     onboarding.reset()
-    expect(onboarding.hint).toBe('Click a star to inspect it · ? for all controls')
+    expect(onboarding.hint).toBe('Drag to pan · scroll to zoom')
   })
 
-  test('show tips again after everything is done shows nothing, never a tip that cannot complete', () => {
+  test('show tips again after everything is done brings them all back, and each can be completed once more', () => {
     const onboarding = new Onboarding(memoryStorage())
     onboarding.notify('bang', 0)
     onboarding.notify('zoomed', 1)
@@ -328,7 +328,9 @@ describe('onboarding tips complete when their action already happened', () => {
     onboarding.notify('speedChanged', 4)
     onboarding.notify('darkMatterToggled', 5)
     onboarding.reset()
-    expect(onboarding.hint).toBeNull()
+    expect(onboarding.hint).toBe('Drag to pan · scroll to zoom')
+    onboarding.notify('zoomed', 6)
+    expect(onboarding.hint).toBe('Click a star · ? shows all keys')
   })
 })
 
@@ -352,7 +354,7 @@ describe('milestone prompts complete when their action already happened', () => 
     const milestones = new Milestones(() => undefined)
     milestones.notify('galaxy', 0)
     milestones.notify('logBadge', 1)
-    expect(milestones.line?.text).toBe('A galaxy has formed · press G to find it')
+    expect(milestones.line?.text).toBe('A galaxy formed · G finds it')
     milestones.markDone('galaxy')
     milestones.markDone('log')
     expect(milestones.line).toBeNull()

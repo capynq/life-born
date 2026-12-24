@@ -17,15 +17,15 @@ function memoryStorage(): KeyValueStorage & { data: Map<string, string> } {
   }
 }
 
-const SPEED_HINT = 'Space pauses · [ ] or the slider change speed · \\ resets'
-const STAR_HINT = 'Click a star to inspect it · ? for all controls'
-const DARK_MATTER_HINT = 'Press D to reveal the dark matter'
+const SPEED_HINT = 'Space pauses · [ ] set speed'
+const STAR_HINT = 'Click a star · ? shows all keys'
+const DARK_MATTER_HINT = 'D shows the dark matter'
 
 describe('onboarding tour order and stalls', () => {
   test('the star step comes right after the pan step, before speed and dark matter', () => {
     const onboarding = new Onboarding(memoryStorage())
     onboarding.notify('bang', 0)
-    expect(onboarding.hint).toBe('Drag to pan · scroll or pinch to zoom')
+    expect(onboarding.hint).toBe('Drag to pan · scroll to zoom')
     onboarding.notify('panned', 1)
     onboarding.notify('zoomed', 1)
     expect(onboarding.hint).toBeNull()
@@ -47,7 +47,7 @@ describe('onboarding tour order and stalls', () => {
     onboarding.notify('tick', 1000)
     onboarding.notify('tick', 21000)
     expect(onboarding.hint).toBe(STAR_HINT)
-    expect(storage.get(ONBOARDING_KEY)).toBe('2')
+    expect(storage.get(ONBOARDING_KEY)).toBe('1')
   })
 
   test('a timer expiry that reaches a finished tour persists done', () => {
@@ -71,7 +71,7 @@ describe('onboarding tour order and stalls', () => {
     onboarding.notify('bang', 0)
     onboarding.notify('tick', 1000)
     onboarding.notify('tick', 20999)
-    expect(onboarding.hint).toBe('Drag to pan · scroll or pinch to zoom')
+    expect(onboarding.hint).toBe('Drag to pan · scroll to zoom')
     onboarding.notify('tick', 21000)
     expect(onboarding.hint).toBeNull()
   })

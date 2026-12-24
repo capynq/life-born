@@ -6,7 +6,7 @@ import { edgeInk, fillInk } from './civInk'
 import { bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
 import { planetAnchorInto, type Point } from './planetGeometry'
-import { drawnPlanetPx } from './planetSize'
+import { shownPlanetPx } from './worldWear/wornSize'
 import { focusDimFor } from './sceneMath'
 import type { ActiveSystem, SceneState, SystemRoster } from './sceneState'
 import { RING_MARK_CLEAR_PX, RING_MARK_CLEAR_UNDER_PX, RING_MARK_FLAT, RING_MARK_HABITATS, RING_MARK_PAD_PX } from './homeRingMark.constants'
@@ -113,7 +113,7 @@ export function drawHomeRings(fb: Framebuffer, roster: SystemRoster, camera: Cam
         continue
       }
       planetAnchorInto(anchor, sys.sx, sys.sy, camera.zoom, p, t)
-      drawRingMark(fb, anchor.x, anchor.y, drawnPlanetPx(sys.full, p, camera.zoom), ring, a)
+      drawRingMark(fb, anchor.x, anchor.y, shownPlanetPx(sys.full, p, camera.zoom), ring, a)
     }
   }
 }

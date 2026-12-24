@@ -3,6 +3,7 @@ import type { Camera } from '../render/camera'
 import type { CloseBody, CloseTarget } from '../render/closeup'
 import { rogueBasePx } from '../render/smallBodies'
 import { selfTarget } from '../render/closeSelfSize'
+import { framedWithDisc } from '../render/birthDisc/loneBook'
 import type { SelfFocus } from '../render/closeSelfTypes'
 import { selfKindOf } from '../render/selfKind'
 import { holdsSwarm } from '../render/swarmSize'
@@ -79,7 +80,7 @@ export class SelfClose {
       disc: forming === 0 ? null : discPhaseOf(this.d.lookup.hostAt(frame, index), forming),
     }
     const rogue = kind === 'rogue' ? this.d.lookup.hostAt(frame, index).planets[frame.rogueIdx[index]] : undefined
-    return selfTarget(focus, rogue === undefined ? undefined : rogueBasePx(rogue))
+    return framedWithDisc(selfTarget(focus, rogue === undefined ? undefined : rogueBasePx(rogue)), frame.id[index])
   }
 
   subject(): SelfSubject | null {

@@ -15,6 +15,8 @@ import type { PageFlags } from '../pageFlags'
 import { reducedMotion } from '../../ui/motion'
 import { VisualClock } from '../visualClock'
 import { GalaxyReader } from '../galaxyReader'
+import type { Naming } from '../naming'
+import { RareReader } from '../rareReader'
 import type { ImpactSlow } from '../impactSlow'
 import type { TickContext } from '../tickContext'
 import type { ViewRoom } from '../viewRoom'
@@ -34,6 +36,7 @@ export interface ViewPhaseDeps {
   impacts: { slow: Pick<ImpactSlow, 'takeCut'> }
   room: Pick<ViewRoom, 'step'>
   params: { seed: number }
+  naming: Pick<Naming, 'flung'>
 }
 
 /* Inside a system nothing of a galaxy is on screen (its body goes with systemViewAlpha), so its outline and its reading are brought up to date only this often. */
@@ -42,6 +45,7 @@ export const UNSEEN_GALAXY_MS = 250
 export class ViewPhase {
   private readonly d: ViewPhaseDeps
   private readonly visual = new VisualClock()
+  private rare: RareReader | null = null
   private reader: GalaxyReader | null = null
   private galaxiesAt = Number.NEGATIVE_INFINITY
 
@@ -86,6 +90,10 @@ export class ViewPhase {
   settle(c: TickContext): void {
     const { camera, scene, cam, closeUp, selection, galaxies, galaxyWatch, galaxyLabels } = this.d
     const { at, frame, view } = c
+    if (frame) {
+      this.rare ??= new RareReader({ seed: this.d.params.seed, flung: (id) => this.d.naming.flung(id), galaxies: () => galaxies.list })
+      this.rare.step(frame, c.realTime)
+    }
     const galaxiesImaged = imagedGalaxies(galaxies.list, camera.x, camera.y, frame ? frame.period : 0)
     if (frame && systemViewAlpha(camera.zoom * ART_SCALE) >= 1 && at - this.galaxiesAt < UNSEEN_GALAXY_MS) {
       scene.forms.hold()

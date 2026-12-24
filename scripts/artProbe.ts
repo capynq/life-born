@@ -11,7 +11,7 @@ const base = process.argv[process.argv.indexOf('--url') + 1]
 const csv = (name: string, fallback: string): string[] => (env[name] ?? fallback).split(',')
 const only = env.ONLY === undefined ? null : new Set(env.ONLY.split(','))
 /* The growth line is out only once a people's star count has moved, which a paused save never shows: it is kept out here. */
-const HIDE = '.card.is-civ .card-civ-spark[hidden] { display: block !important; } .toasts, .hint, .title-card, .speed-pill, .tooltip { visibility: hidden !important; } #ui * { transition: none !important; animation: none !important; caret-color: transparent; }'
+const HIDE = '.card.is-civ .card-civ-spark[hidden] { display: block !important; } .toasts, .hint, .dark-skip, .title-card, .speed-pill, .tooltip { visibility: hidden !important; } #ui * { transition: none !important; animation: none !important; caret-color: transparent; }'
 
 type Win = Window & { __lifeborn: Record<string, (...args: never[]) => unknown> }
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))

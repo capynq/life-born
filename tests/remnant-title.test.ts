@@ -21,6 +21,7 @@ function namingOver(frame: { count: number; id: number[]; kind: number[]; flags:
     saveOnce: () => false,
     galaxies: { find: () => undefined, autoNameOf: () => undefined, otherNames: () => [], rename: () => {} },
     quiet: () => true,
+    tipsOn: () => true,
     systemOf: (id) => id,
     galaxyNameOfBody: () => undefined,
     heartTitleOf: () => null,
@@ -40,7 +41,7 @@ function namingOver(frame: { count: number; id: number[]; kind: number[]; flags:
   return new Naming(SEED, storage, 'lifeborn.names.test', undefined, port)
 }
 
-const neutronFrame = { count: 1, id: [STAR], kind: [Kind.NeutronStar], flags: [0] }
+const neutronFrame = { count: 1, id: [STAR], kind: [Kind.NeutronStar], flags: [0], mass: [4.2] }
 const drawMagnetar = (): void => {
   remnantBook.neutron(STAR, { mass: 4.2, age: 30, progenitor: 60, pulsar: true, beam: 1, periodS: 0.2, sense: 1 }, 1, 0)
 }

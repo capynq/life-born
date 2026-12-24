@@ -10,7 +10,7 @@ description: In-game screenshots, zoom sweeps and gifs of Life-Born from a plan 
 3. It takes the browser lock itself, in turns under 2 minutes. `SHOTS_LOCK` names another lock folder; `SHOTS_WAIT_MS` bounds the wait (10 minutes).
 4. Out, in `<dir>`: `sheet.png` (before beside after), each single picture (`<name>.png`), and a `<name>.gif` for each film, whose frames are in `<dir>/frames`. A run first removes the files its plan writes. Any failed picture: exit 1 with the reason. A shot cannot be named `sheet`.
 5. A plan needs a save file (Export in the settings window, key `,`). The top level holds defaults for every shot in `shots`; save paths are relative to the plan.
-6. `select`: `{"kind": "galaxy" | "home" | "planet" | "moon" | "binary" | "star" | "hole" | "neutron" | "dwarf" | "rogue" | "comet"}`, or `{"id"}`, `{"name"}`, `{"at": [x, y]}`.
+6. `select`: `{"kind": "galaxy" | "home" | "planet" | "moon" | "binary" | "star" | "hole" | "neutron" | "dwarf" | "rogue" | "comet"}`, or `{"id"}`, `{"world": [star id, slot]}` (any planet), `{"name"}`, `{"at": [x, y]}`.
 7. `zoom`: a number, `"x4"` (4 times the game's framing), `"max"`, or a list of them; `sweep`: `{"from", "to", "steps"}`.
 8. `clock`: `"paused"` (default) or years a second, then `wait`: `{"years"}` or `{"year"}`. `film`: `{"seconds", "fps", "zoom": {"from", "to"}}`; a film with a running clock turns reduced motion off, or ships stand still.
 9. Also `window`, `uiScale`, `nebulae`, `reducedMotion`, `worldView`, `civMap`, `hud`, `crop`, `selected`, `settle`.

@@ -144,8 +144,9 @@ export class InfoCard {
     this.paintStarPortrait()
   }
 
-  /* A lost world's own globe, without a sun, in the place of its small picture. */
-  setAdrift(): void {
+  /* A lost world's own globe, without a sun, in the place of its small picture; `warm` for one that lights itself. */
+  setAdrift(warm: boolean): void {
+    this.portrait.canvas.classList.toggle('is-warm', warm)
     this.setStarPortrait(null)
     this.portrait.canvas.hidden = this.compact
     this.dom.root.classList.add('is-adrift')
@@ -205,9 +206,9 @@ export class InfoCard {
     tale.hidden = this.mode !== 'galaxy' && this.mode !== 'planet' && story.childElementCount === 0 && this.dom.path.root.hidden && (note.hidden || noteHome === foot)
   }
 
-  /* Where a star, what a star left or a lost world stands on its way; a swarm takes the place. */
+  /* Where a star, what a star left, a lost world or a giant's birth disc stands on its way; a swarm takes the place. */
   setPath(steps: readonly LadderStepView[]): void {
-    this.pathOn = this.mode === 'star' && steps.length > 0
+    this.pathOn = (this.mode === 'star' || this.mode === 'planet') && steps.length > 0
     this.dom.path.show(steps)
   }
 

@@ -1,6 +1,7 @@
 import type { Offset } from '../systems/types'
 import { CLOSE_FADE_TO, bodyRadiusPx, closeAlpha, closeFrameFor, closeFrameZoom, closeScreenInto, shiftFrame } from './closeup'
 import { selfTarget } from './closeSelfSize'
+import { framedWithDisc } from './birthDisc/loneBook'
 import { rogueActor } from './closeRogue'
 import type { CloseRigs } from './closeRigs'
 import type { CloseActor, CloseInput, CloseRing, CloseScene } from './closeTypes'
@@ -48,7 +49,7 @@ function platesPx(focus: SelfFocus, base: number, input: SelfBuildInput): number
 
 export function buildSelfScene(input: SelfBuildInput): CloseScene {
   const { focus, zoom } = input
-  const target = selfTarget(focus)
+  const target = framedWithDisc(selfTarget(focus), focus.id)
   const { stray } = input
   offset.dx = stray?.dx ?? 0
   offset.dy = stray?.dy ?? 0

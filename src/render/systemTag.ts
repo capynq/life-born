@@ -1,9 +1,10 @@
-/* A planet's name waiting for a place beside its world: the world's centre and its drawn reach, rings and close moons included, in art px. */
+/* A planet's name waiting for a place beside its world: the world's centre and its drawn reach, rings and close moons included, in art px. With a `side` it is a box, that far to the right and left and `r` up and down. */
 export interface SystemTag {
   text: string
   x: number
   y: number
   r: number
+  side?: number
   size: number
 }
 

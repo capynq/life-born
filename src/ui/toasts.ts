@@ -70,9 +70,9 @@ export class Toasts {
     parent.append(this.root)
   }
 
-  push(messages: readonly string[], onClick?: () => void): void {
+  push(messages: readonly string[], onClick?: () => void, picture?: HTMLElement): void {
     for (const message of messages) {
-      this.show('event', message, onClick)
+      this.show('event', message, onClick, picture)
     }
   }
 
@@ -88,9 +88,13 @@ export class Toasts {
     }
   }
 
-  private show(kind: ToastKind, text: string, onClick?: () => void): number {
+  private show(kind: ToastKind, text: string, onClick?: () => void, picture?: HTMLElement): number {
     const { item, evicted } = this.stack.add(kind, text)
     const node = element('div', 'toast', text)
+    if (picture !== undefined) {
+      node.classList.add('is-pictured')
+      node.prepend(picture)
+    }
     if (onClick !== undefined) {
       node.classList.add('is-action')
       node.style.cursor = 'pointer'

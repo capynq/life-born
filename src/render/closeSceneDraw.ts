@@ -9,10 +9,18 @@ import { LOOK } from './planetGeometry'
 import { disc, drawMoonRing, put } from './planets'
 import { drawFlatWorld, drawLavaGlow, drawWorld } from './smallWorld'
 import { MOON_GLOBE_FROM_PX } from './smallWorld.constants'
+import type { SelfScene } from './closeSelfTypes'
 import { AU_PER_X } from '../systems/constants'
 import { companionStrength, type PairDisplay } from '../systems/pairDisplay'
 import { drawnShapeOf, emptyPlaces, pairAnomaly, pairDistanceAU, pairPlacesInto } from '../systems/pairOrbit'
 import type { Offset, PlanetSpec } from '../systems/types'
+import { drawBirthDisc } from './birthDisc/discDraw'
+import type { StarBehind } from './birthDisc/discCrossing'
+import type { DiscHalf } from './birthDisc/discPaint'
+import { drawLoneDisc } from './birthDisc/loneBook'
+import { ringShareOf } from './birthDisc/discPlace'
+import { drawWearTail, drawWorn } from './worldWear/wearDraw'
+import { ballShare } from './worldWear/wornSize'
 import { aroundOf, type Around } from './living/around'
 import type { PairNow } from './pairNow'
 import { starTone } from './stars'
@@ -91,41 +99,77 @@ export function companionLightFor(pair: PairDisplay | null, time: number, now?: 
 }
 
 function drawActor(fb: Framebuffer, a: CloseActor): void {
-  const { rig } = a
   const alpha = a.alpha ?? 1
   if (alpha <= 0) {
     return
   }
-  if (a.moonIndex !== null && a.r < MOON_GLOBE_FROM_PX) {
+  if (a.wear && a.m0 !== undefined) {
+    drawWorn(fb, { m0: a.m0 }, a.wear, a.sx, a.sy, a.r, a.light, alpha, (r) => drawBody(fb, a, r, alpha))
+  } else {
+    drawBody(fb, a, a.r, alpha)
+  }
+}
+
+function drawBody(fb: Framebuffer, a: CloseActor, r: number, alpha: number): void {
+  const { rig } = a
+  if (a.moonIndex !== null && r < MOON_GLOBE_FROM_PX) {
     put(fb, a.sx, a.sy, a.ink ?? a.fallback.lit, alpha)
     return
   }
-  if (rig !== null && rig.ready && a.tier === 'disc' && a.r >= HANDOFF_GLOBE_MIN_PX) {
-    disc(fb, Math.round(a.sx), Math.round(a.sy), a.r, rig.discA, rig.discB, rig.discT, alpha)
+  if (rig !== null && rig.ready && a.tier === 'disc' && r >= HANDOFF_GLOBE_MIN_PX) {
+    disc(fb, Math.round(a.sx), Math.round(a.sy), r, rig.discA, rig.discB, rig.discT, alpha)
     return
   }
   const share = rig === null || a.flat === true ? 0 : rig.shown
   if (share < 1) {
-    drawFlatWorld(fb, a.sx, a.sy, a.r, a.fallback, false, null, a.light, alpha)
+    drawFlatWorld(fb, a.sx, a.sy, r, a.fallback, false, null, a.light, alpha)
     if (a.fallback === LOOK.lava) {
-      drawLavaGlow(fb, a.sx, a.sy, a.r, alpha * (1 - share))
+      drawLavaGlow(fb, a.sx, a.sy, r, alpha * (1 - share))
     }
   }
   if (rig !== null && share > 0) {
-    drawWorld(fb, a.sx, a.sy, a.r, rig, a.light, a.time, alpha * share, a.draw)
+    drawWorld(fb, a.sx, a.sy, r, rig, a.light, a.time, alpha * share, a.draw, a.ringShare ?? ringShareOf(a.disc))
   }
 }
 
-export function drawCloseScene(fb: Framebuffer, scene: CloseScene, ringAlpha: number, haze: CloudLayer | null = null, swarm: PlateLook | null = null): void {
+/* The birth disc of a body with no star; one whose worlds are still forming shows the disc they form in. */
+function drawOwnDisc(fb: Framebuffer, { focus, cx, cy, r }: SelfScene, half: DiscHalf): void {
+  if (focus.disc === null) {
+    drawLoneDisc(fb, focus.id, cx, cy, r, half)
+  }
+}
+
+export function drawCloseScene(fb: Framebuffer, scene: CloseScene, ringAlpha: number, haze: CloudLayer | null = null, swarm: PlateLook | null = null, star: StarBehind | null = null): void {
+  const lost = scene.self?.focus.rogue != null
   if (scene.self !== undefined) {
+    drawOwnDisc(fb, scene.self, 'far')
     drawSelf(fb, scene.self, haze, swarm)
+    if (!lost) {
+      drawOwnDisc(fb, scene.self, 'near')
+    }
   }
   for (const ring of scene.rings) {
-    drawMoonRing(fb, ring.cx, ring.cy, ring.r, ringAlpha * (ring.alpha ?? 1))
+    drawMoonRing(fb, ring.cx, ring.cy, ring.r, ringAlpha * (ring.alpha ?? 1), ring.plane)
   }
   scene.actors.sort((a, b) => a.layer - b.layer)
+  for (const { wear, m0, r, sx, sy, light, alpha } of scene.actors) {
+    if (wear && m0 !== undefined) {
+      drawWearTail(fb, { m0 }, wear, sx, sy, r, light, alpha ?? 1)
+    }
+  }
+  for (const { disc, sx, sy, light, alpha } of scene.actors) {
+    if (disc) {
+      drawBirthDisc(fb, disc, sx, sy, light, alpha ?? 1, 'far', star)
+    }
+  }
   for (const a of scene.actors) {
     drawActor(fb, a)
+    if (a.disc) {
+      drawBirthDisc(fb, a.disc, a.sx, a.sy, a.light, a.alpha ?? 1, 'near', star)
+    }
+  }
+  if (scene.self !== undefined && lost) {
+    drawOwnDisc(fb, scene.self, 'near')
   }
   if (scene.comet !== undefined) {
     drawCometBody(fb, scene.comet.cx, scene.comet.cy, scene.comet.r, scene.comet.look, scene.comet.light)
@@ -134,7 +178,7 @@ export function drawCloseScene(fb: Framebuffer, scene: CloseScene, ringAlpha: nu
   if (impact !== undefined) {
     const struck = scene.actors.find((a) => a.planetIndex === impact.planetIndex && a.moonIndex === null)
     if (struck !== undefined) {
-      drawImpactFlash(fb, Math.round(struck.sx), Math.round(struck.sy), struck.r, impact)
+      drawImpactFlash(fb, Math.round(struck.sx), Math.round(struck.sy), struck.r * ballShare(struck.wear), impact)
     }
   }
 }

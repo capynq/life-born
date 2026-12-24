@@ -1,7 +1,7 @@
 import { hash32 } from '../sim/rng'
-import { STAR_KINDS, type StarKind, type StarKindLook } from './closeStar.constants'
+import { isSwollen, STAR_KINDS, TORN, type StarKind, type StarKindLook } from './closeStar.constants'
 
-/* The pattern of a star's surface at a point of the unit sphere: cells of rising gas with dark lanes between them, or the long bands of a hot star. Points asked for in order along a line share their lattice, so its hashes are read once a cell. */
+/* The pattern of a star's surface at a point of the unit sphere: cells of rising gas with dark lanes between them, the long bands of a hot star, or a brown dwarf's torn clouds. Points asked for in order along a line share their lattice, so its hashes are read once a cell. */
 
 const UNIT = 1 / 4294967296
 const NEAR = 27
@@ -55,6 +55,7 @@ export class StarField {
   private readonly wide: SmoothNoise
   private readonly bend: SmoothNoise
   private readonly fine: SmoothNoise
+  private readonly holes: readonly SmoothNoise[]
   private ix = Number.NaN
   private iy = 0
   private iz = 0
@@ -65,17 +66,20 @@ export class StarField {
 
   constructor(kind: StarKind, seed: number) {
     this.look = STAR_KINDS[kind]
-    this.giant = kind === 'giant'
+    this.giant = isSwollen(kind)
     this.seed = seed
     this.wide = new SmoothNoise(seed + 9)
     this.bend = new SmoothNoise(seed + 1)
     this.fine = new SmoothNoise(seed + 5)
+    this.holes = [11, 12, 13].map((salt) => new SmoothNoise(seed + salt))
   }
 
   at(x: number, y: number, z: number): void {
     const { pattern } = this.look
     if ('bands' in pattern) {
       this.band(x, y, z, pattern.bands)
+    } else if ('torn' in pattern) {
+      this.torn(x, y, z, pattern.torn)
     } else {
       this.cell(x, y, z, pattern.cells, pattern.lane)
     }
@@ -86,6 +90,27 @@ export class StarField {
     const b = Math.sin(y * bands + wave * 5.5)
     this.tone = 0.3 * b + 0.55 * (this.fine.at(x * 5, y * 15, z * 5) - 0.5) - (Math.abs(b) < 0.12 ? 0.3 : 0)
     this.phase = ((wave * 2 + (x + z) * 0.25) * 256) & 255
+  }
+
+  /* Dark cloud bands, and where one is torn the hot gas under it. */
+  private torn(x: number, y: number, z: number, bands: number): void {
+    const lat = Math.asin(Math.max(-1, Math.min(1, y)))
+    const waver = (this.wide.at(x * TORN.wide, lat * bands * 0.5, z * TORN.wide) - 0.5) * TORN.waver
+    const band = Math.sin((lat + waver) * bands + (this.seed % 97))
+    const [round, up] = TORN.fine
+    const cool = TORN.band * band + TORN.thread * (this.fine.at(x * round, (lat + waver) * up, z * round) - 0.5)
+    let hole = 0
+    let scale: number = TORN.hole
+    let weight = 0.57
+    for (const noise of this.holes) {
+      hole += weight * noise.at(x * scale, ((lat + waver * TORN.holeLean) * bands * scale) / TORN.hole, z * scale)
+      scale *= 2
+      weight /= 2
+    }
+    const open = Math.min(1, (hole - TORN.from) * TORN.gain + (band < TORN.bandUnder ? TORN.inBand : -TORN.inBand))
+    const share = eased(Math.min(1, Math.max(0, (open - TORN.open[0]) / (TORN.open[1] - TORN.open[0]))))
+    this.tone = cool + (TORN.glow + TORN.bright * open - cool) * share
+    this.phase = (hole * 1024) & 255
   }
 
   private cell(x: number, y: number, z: number, cells: number, lane: number): void {

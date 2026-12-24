@@ -1,0 +1,174 @@
+/* The finder with its rare things (LB-144): eight tiles a row, so that two rows hold all there is in most universes. */
+.galaxy-list {
+  --finder-left: calc(var(--col) + 2 * var(--gutter));
+  width: min(calc(var(--s460) + 2 * var(--s88) + var(--s28)), calc(100vw - var(--finder-left) - var(--gutter)));
+  /* It stops above the low card, on a whole pixel, so that the pictures stay sharp. */
+  max-height: round(down, calc(100dvh - var(--gutter) - var(--s88) - var(--low) - var(--gap)), var(--unit));
+}
+
+/* The rows give way to the rare tiles under them and scroll, down to three; only then do the tiles scroll too. Their share of the squeeze is so large that the tiles keep whole pixels. */
+.galaxy-rows:has(~ .rare-list:not([hidden])) {
+  flex: 0 1000000 auto;
+  min-height: calc(3 * var(--s22) + var(--s8));
+  max-height: calc(8 * var(--s22));
+}
+
+/* A tile a kind, its picture on the sky; the tiles scroll under their heading. */
+.rare-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  padding-top: var(--s4);
+  border-top: var(--line-rule) solid var(--rule);
+}
+
+.rare-list[hidden],
+.rare-step[hidden],
+.rare-picture canvas[hidden] {
+  display: none;
+}
+
+/* What the tile pointed at is, beside the title. */
+.rare-head {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s8);
+  white-space: nowrap;
+}
+
+.rare-said {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-soft);
+}
+
+.rare-grid {
+  display: grid;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--s72) + var(--s4)), 1fr));
+  gap: var(--s4);
+}
+
+.rare-tile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  padding: var(--s2) 0 0;
+  border: var(--line-rule) solid var(--rule);
+  background: var(--shade);
+  color: #c0cbdc;
+  font: inherit;
+  cursor: pointer;
+}
+
+.rare-tile:is(:hover, :focus-visible, .is-focus) {
+  border-color: var(--accent);
+  color: var(--ink-strong);
+  outline: none;
+}
+
+.rare-tile.is-on {
+  border-color: var(--key-on-line);
+}
+
+/* On a dark plate in the corner, so that no picture runs into it. */
+.rare-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0 var(--s4);
+  background: #05070f;
+  color: var(--ink-soft);
+}
+
+.rare-tile.is-on .rare-count {
+  color: var(--accent);
+}
+
+.rare-name {
+  white-space: nowrap;
+}
+
+.rare-picture {
+  position: relative;
+  display: block;
+}
+
+.rare-picture canvas {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+
+/* Its glow ends round, not at the edge of the picture. */
+.rare-globe {
+  clip-path: circle(50%);
+}
+
+.rare-picture .rare-sun {
+  top: 0;
+  right: auto;
+  bottom: auto;
+  left: calc(var(--unit) * -2);
+}
+
+/* A giant over its sun, with the swarms of its orbit at either side. */
+.rare-picture.is-orbit :is(.rare-globe, .rare-sun) {
+  inset: 0 0 auto;
+  margin: 0 auto;
+}
+
+.rare-picture.is-orbit .rare-sun {
+  inset: auto 0 calc(var(--unit) * 3);
+}
+
+/* Folded to a bar, the finder leaves the view free for what it flew to. */
+.galaxy-list.is-folded {
+  width: auto;
+}
+
+.galaxy-list.is-folded > :not(.rare-step) {
+  display: none;
+}
+
+.rare-step {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+}
+
+.rare-step-kind {
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+  margin-right: var(--s8);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-strong);
+  font: inherit;
+  cursor: pointer;
+}
+
+.rare-step-kind:is(:hover, :focus-visible) {
+  color: var(--accent);
+  outline: none;
+}
+
+.rare-step-count {
+  min-width: var(--s36);
+  text-align: center;
+}
+
+.toast.is-pictured {
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+}

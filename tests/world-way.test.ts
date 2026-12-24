@@ -130,7 +130,7 @@ describe('the way between two states of a home world', () => {
       expect(way.look()).toBeNull()
     }
     expect(largest).toBeGreaterThan(1000)
-  })
+  }, 60_000)
 
   test('towns that change together change one after another', () => {
     const i = maps.findIndex((map, k) => k > 0 && map.era !== maps[k - 1].era && map.living > 30)

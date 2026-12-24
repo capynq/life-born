@@ -21,6 +21,8 @@ export const CARD_ICONS = {
   galaxy: ['..iiBBb...', '.iB...bb..', 'iB......b.', 'i..iwwibb.', 'B.iwppyi..', '..iyppwi.B', '.bbiyyi..i', '.b......Bi', '..bb...Bi.', '...bBBii..'],
   hole: ['...oyyo...', '..oykkor..', '.oykkkkor.', '.ykkkkkkr.', 'pykkkkkkor', 'wppyyyyoor', '.oyppyyoR.', '.rkkkkkkR.', '..rkkkkR..', '...rrRR...'],
   dwarf: ['.....i....', '..........', '...wwwi...', '..wwwwii..', 'i.wwwwiB.i', '..wwwiiB..', '..iwiiBB..', '...iBBb...', '..........', '.....B....'],
+  brown: ['...xeee...', '..eRRrrex.', '.VoorRRVVe', '.eeVVVeroo', 'eVVVeeeeVV', 'VrooyorVVe', 'eeeVVVVeee', '.VVerooreV', '..eeeVVVe.', '...VVee...'],
+  brownDisc: ['..........', '........ee', '...ooreRRe', '..orrRVeR.', '.eRyorVRe.', '.eVRRReoe.', '.RRRReVe..', 'eRReVVe...', 'ee........', '..........'],
   neutron: ['.wi.......', '.wii......', '..iiB.sb..', '...iBs..b.', '...sww...b', '.s.wwiB..b', 's..wiBB.b.', 's...Bbib..', '.s.b.bBic.', '......bic.'],
   rogue: ['....sSS...', '..isSddn..', '.isSddndn.', '.sSddnndn.', 'sSddddnnnn', 'sSnnddddnn', 'sddnnddnnn', '.dddddnnn.', '.nddnnnnn.', '...nnnn...'],
   cloud: ['..........', '...qqq..w.', '..qwqqvq..', '.qqqqvvvq.', 'qqvqqvVvvv', 'qvvVqwqvVv', 'vqqvvqvvV.', '.vVvvVwV..', '..VVv.VV..', '....V.....'],

@@ -8,6 +8,8 @@ import { SMALL_ART } from './artUnit'
 import { GalaxyPortrait } from './galaxyPortrait'
 import type { FloatingPanel } from './panels'
 import { guideButton } from './guideButton'
+import type { RareStep } from './rareStep'
+import type { RareTiles } from './rareTiles'
 
 export const GALAXY_LIST_REFRESH_MS = 500
 
@@ -37,19 +39,30 @@ interface RowNodes {
   here: HTMLSpanElement
 }
 
+/* The part for rare things under the rows, and the bar the whole panel folds to while the player steps through one kind of them. */
+export interface RarePart {
+  tiles: RareTiles
+  bar: RareStep
+}
+
 export class GalaxyList implements FloatingPanel {
   readonly node: HTMLElement
   private readonly body: HTMLElement
   private readonly empty: HTMLElement
   private readonly nodes: RowNodes[] = []
   private readonly onPick: (uid: number) => void
+  private readonly rare: RarePart | undefined
   private open = false
+  private bar = false
+  /* The arrows are on the tiles. */
+  private onTiles = false
   private focus = 0
   private shown: GalaxyRow[] = []
   private signature = ''
 
-  constructor(parent: HTMLElement, onPick: (uid: number) => void) {
+  constructor(parent: HTMLElement, onPick: (uid: number) => void, rare?: RarePart) {
     this.onPick = onPick
+    this.rare = rare
     this.node = element('section', 'panel galaxy-list')
     this.node.hidden = true
     this.node.setAttribute('aria-label', 'Galaxies')
@@ -59,6 +72,9 @@ export class GalaxyList implements FloatingPanel {
     this.body.setAttribute('role', 'listbox')
     this.empty = element('div', 'galaxy-list-note', 'No galaxies found yet')
     this.node.append(head, this.body, this.empty)
+    if (rare !== undefined) {
+      this.node.append(rare.tiles.node, rare.bar.node)
+    }
     parent.append(this.node)
   }
 
@@ -66,7 +82,30 @@ export class GalaxyList implements FloatingPanel {
     return this.open
   }
 
+  get folded(): boolean {
+    return this.open && this.bar
+  }
+
+  /* To the bar for stepping, or back to the whole list. The bar is up while the player plays on, so it takes no key from the page. */
+  fold(bar: boolean): void {
+    this.bar = bar
+    if (this.open && !bar) {
+      window.addEventListener('keydown', this.onKey, true)
+    } else {
+      window.removeEventListener('keydown', this.onKey, true)
+    }
+    this.node.classList.toggle('is-folded', bar)
+    if (this.rare !== undefined) {
+      this.rare.bar.node.hidden = !bar
+    }
+  }
+
+  /* From the bar back to the whole list first. */
   toggle(): boolean {
+    if (this.folded) {
+      this.fold(false)
+      return true
+    }
     this.setOpen(!this.open)
     return this.open
   }
@@ -113,32 +152,65 @@ export class GalaxyList implements FloatingPanel {
     this.open = open
     this.node.hidden = !open
     this.signature = ''
-    if (open) {
-      window.addEventListener('keydown', this.onKey, true)
-    } else {
-      window.removeEventListener('keydown', this.onKey, true)
-    }
+    this.fold(false)
+    this.useTiles(false)
   }
 
   private readonly onKey = (event: KeyboardEvent): void => {
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Enter') {
-      return
+    if (this.keyed(event.key)) {
+      event.preventDefault()
+      event.stopPropagation()
     }
-    event.preventDefault()
-    event.stopPropagation()
-    if (event.key === 'Enter') {
+  }
+
+  /* Whether the key was the panel's. */
+  private keyed(key: string): boolean {
+    if (key === 'Enter') {
       const row = this.shown[this.focus]
-      if (row !== undefined) {
+      if (this.onTiles) {
+        this.rare?.tiles.pickFocused()
+      } else if (row !== undefined) {
         this.pick(row.uid)
+      }
+      return true
+    }
+    if (key === 'ArrowUp' || key === 'ArrowDown') {
+      this.step(key === 'ArrowDown' ? 1 : -1)
+      return true
+    }
+    if (this.onTiles && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+      this.rare?.tiles.move(key === 'ArrowRight' ? 1 : -1, 0)
+      return true
+    }
+    return false
+  }
+
+  /* Down past the last galaxy to the tiles, and round. */
+  private step(way: 1 | -1): void {
+    const count = this.shown.length
+    if (this.onTiles) {
+      if (this.rare?.tiles.move(0, way) !== true) {
+        this.useTiles(false)
+        this.moveFocus(way > 0 ? 0 : Math.max(0, count - 1))
       }
       return
     }
-    const count = this.shown.length
-    if (count === 0) {
-      return
+    const to = this.focus + way
+    const tiles = this.rare?.tiles.count ?? 0
+    if (tiles > 0 && (to < 0 || to >= count)) {
+      this.useTiles(true)
+      this.rare?.tiles.setFocus(way > 0 ? 0 : tiles - 1)
+    } else if (count > 0) {
+      this.moveFocus((to + count) % count)
     }
-    const step = event.key === 'ArrowDown' ? 1 : -1
-    this.moveFocus((this.focus + step + count) % count)
+  }
+
+  private useTiles(on: boolean): void {
+    this.onTiles = on
+    this.nodes.forEach(({ button }, k) => button.classList.toggle('is-focus', !on && k === this.focus && k < this.shown.length))
+    if (!on) {
+      this.rare?.tiles.setFocus(-1)
+    }
   }
 
   private pick(uid: number): void {
@@ -149,7 +221,7 @@ export class GalaxyList implements FloatingPanel {
   private moveFocus(k: number): void {
     this.focus = k
     this.nodes.forEach((nodes, index) => {
-      nodes.button.classList.toggle('is-focus', index === k && index < this.shown.length)
+      nodes.button.classList.toggle('is-focus', !this.onTiles && index === k && index < this.shown.length)
     })
     const focused = this.nodes[k]?.button
     if (focused !== undefined && this.shown.length > 0 && typeof focused.scrollIntoView === 'function') {

@@ -69,6 +69,20 @@ function beltOf(seed: number, belt: BeltSpec): BakedBelt {
   return made
 }
 
+/* A rock of `size` px, 2 or 3, its corners broken by its number `k`, lit from the star it stands (ux, uy) from. */
+export function putRock(fb: Framebuffer, x: number, y: number, size: number, k: number, ux: number, uy: number, look: Pick<BeltLook, 'face' | 'lit' | 'mid'>, alpha: number): void {
+  const middle = (size - 1) / 2
+  for (let j = 0; j < size; j++) {
+    for (let i = 0; i < size; i++) {
+      if (size === 3 && i !== 1 && j !== 1 && ((k >> (i + j)) & 1) === 0) {
+        continue
+      }
+      const facing = -((i - middle) * ux + (j - middle) * uy)
+      groundPut(fb, x + i, y + j, facing > LIT_FROM ? look.face : facing > MID_FROM ? look.lit : look.mid, alpha)
+    }
+  }
+}
+
 /* A belt round the star at (cx, cy), slowly turning; its bigger rocks are lit on the star's side. */
 export function drawBelt(fb: Framebuffer, cx: number, cy: number, ppw: number, seed: number, belt: BeltSpec, t: number, alpha: number): void {
   const b = beltOf(seed, belt)
@@ -85,15 +99,6 @@ export function drawBelt(fb: Framebuffer, cx: number, cy: number, ppw: number, s
       groundPut(fb, x, y, b.ink[k], alpha)
       continue
     }
-    const middle = (size - 1) / 2
-    for (let j = 0; j < size; j++) {
-      for (let i = 0; i < size; i++) {
-        if (size === 3 && i !== 1 && j !== 1 && ((k >> (i + j)) & 1) === 0) {
-          continue
-        }
-        const facing = -((i - middle) * ux + (j - middle) * uy)
-        groundPut(fb, x + i, y + j, facing > LIT_FROM ? b.look.face : facing > MID_FROM ? b.look.lit : b.look.mid, alpha)
-      }
-    }
+    putRock(fb, x, y, size, k, ux, uy, b.look, alpha)
   }
 }

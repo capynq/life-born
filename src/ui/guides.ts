@@ -232,7 +232,8 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
     host: '.galaxy-list',
     steps: steps('finder', [
       ['rows', '.galaxy-rows'],
-      ['here', '.galaxy-row-here'],
+      ['rare', '.rare-list', 'maybe'],
+      ['here', '.galaxy-row-here:not(:empty)'],
       ['keys', '.galaxy-list-note'],
     ]),
   },
@@ -244,7 +245,7 @@ export function isGuideId(text: string | undefined): text is GuideId {
   return text !== undefined && Object.hasOwn(GUIDES, text)
 }
 
-type CardKind = Extract<CardIcon, 'world' | 'moon' | 'rogue' | 'star' | 'binary' | 'dwarf' | 'neutron' | 'cloud' | 'hole' | 'galaxy'>
+type CardKind = Extract<CardIcon, 'world' | 'moon' | 'rogue' | 'star' | 'binary' | 'brown' | 'brownDisc' | 'dwarf' | 'neutron' | 'cloud' | 'hole' | 'galaxy'>
 
 const CARD_GUIDE: Readonly<Record<CardKind, GuideId>> = {
   world: 'world',
@@ -252,6 +253,8 @@ const CARD_GUIDE: Readonly<Record<CardKind, GuideId>> = {
   rogue: 'world',
   star: 'star',
   binary: 'star',
+  brown: 'star',
+  brownDisc: 'star',
   dwarf: 'star',
   neutron: 'star',
   cloud: 'star',

@@ -103,6 +103,7 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'ask.left': ['How long they wait for you.', 'Then they decide on their own.'],
 
   'finder.rows': ['Every galaxy, biggest first:', 'its name, its shape and its stars.'],
+  'finder.rare': ['Rare things there are now, and how many.', 'Click one to fly there; a bar leads to more.'],
   'finder.here': ['The one nearest to where you are looking.'],
   'finder.keys': ['Click a row, or use the arrow keys', 'and Enter, to fly there.'],
 }

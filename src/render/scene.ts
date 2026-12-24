@@ -20,7 +20,7 @@ import type { SystemVisibility } from './planets'
 import { addStarDiscs } from './sceneTags'
 import { stepBallTable } from './ballTable'
 import { TABLE_LINES_AHEAD } from './closeStar.constants'
-import { drawWorldsOver, markWorldsOver } from './frontWorlds'
+import { drawWorldsOver, markWorldsOver, starBehind } from './frontWorlds'
 import type { SceneTags } from './systemTag'
 import { systemViewAlpha, type Camera } from './camera'
 import { farZoomOf, galaxyBorderFade, otherStarDim, starLodAlpha } from './sceneMath'
@@ -33,6 +33,10 @@ import { FarZoomEase } from './farZoomEase'
 import { drawHover, drawRide, drawSelected } from './sceneOverlays'
 import { drawFirstLight, drawWaiting } from './sceneOpening'
 import { drawGhzRing } from './ghzRing'
+import { beginDiscs } from './birthDisc/discDraw'
+import { fillDiscs } from './birthDisc/discBook'
+import { fillLoneDiscs } from './birthDisc/loneBook'
+import { fillWears } from './worldWear/wearBook'
 import { collectSystems, drawSystemBacks, drawSystemFronts, SYSTEM_DRAW_CAP } from './sceneSystems'
 import { drawHomeRings } from './sceneSwarms'
 import { drawSystemTraffic } from './sceneTraffic'
@@ -170,7 +174,11 @@ export class SceneRenderer {
     bang?.show.under(fb, bang.view, bang.age, bang.calm)
     const alpha = systemViewAlpha(camera.zoom * ART_SCALE)
     const close = lens === undefined ? closeAlpha(camera.zoom) : lens.fade
+    fillDiscs(view, state.simTime, this.worldSeed)
+    fillLoneDiscs(view, state.simTime, this.worldSeed)
+    beginDiscs()
     collectSystems(this.roster, view, camera, alpha, this.resolveSystem, this.worldSeed, this.systemVisibility)
+    fillWears(view, state.simTime, this.worldSeed, this.roster, state.realTime)
     drawSystemBacks(fb, this.roster, view, camera, state, alpha * close, this.worldSeed)
     if (!dotsUnder) {
       this.drawDust(view, camera, clouds)
@@ -215,7 +223,7 @@ export class SceneRenderer {
       if (state.close.self === undefined) {
         bodies(hostStarsOf(state.close))
       }
-      drawCloseScene(fb, state.close, close, clouds, this.swarms.closeLook(state.close.starId))
+      drawCloseScene(fb, state.close, close, clouds, this.swarms.closeLook(state.close.starId), starBehind(this.roster, state.close.starId))
     }
     bodies()
     drawWorldsOver(fb, this.roster, camera, state, alpha)

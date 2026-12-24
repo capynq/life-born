@@ -2,6 +2,8 @@ import { WORLD_PER_X, drawnOffsetInto, drawnOrbitRadius, type Offset, type Plane
 import { bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
 import { groundPut } from './groundPut'
+import type { DiscShape } from './birthDisc/discPicture'
+import { DISC_MOAT_PX } from './birthDisc/disc.constants'
 import { ORBIT_CLEAR_PX, ORBIT_INK, ORBIT_SAMPLES, TRAIL_GAIN, TRAIL_HOT, TRAIL_HOT_INK, TRAIL_INK, TRAIL_LEAST, TRAIL_MOST, TRAIL_WHOLE } from './systemSpace.constants'
 
 const TAU = 2 * Math.PI
@@ -40,8 +42,8 @@ function orbitOf(p: PlanetSpec): BakedOrbit {
   return out
 }
 
-/* The orbit of a planet drawn at radius `worldPx`, as a quiet line that brightens behind the planet: where it came from and how fast it goes. The quiet part is every other pixel along the line, counted on the star's own pixel grid, so the dots stand still while the view zooms or the planet moves; neighbouring orbits take turns, so close ones do not line up in bars. */
-export function drawOrbit(fb: Framebuffer, cx: number, cy: number, ppw: number, p: PlanetSpec, worldPx: number, t: number, alpha: number): void {
+/* The orbit of a planet drawn at radius `worldPx`, as a quiet line that brightens behind the planet: where it came from and how fast it goes. The quiet part is every other pixel along the line, counted on the star's own pixel grid, so the dots stand still while the view zooms or the planet moves; neighbouring orbits take turns, so close ones do not line up in bars. It stops short of the planet and of its birth disc. */
+export function drawOrbit(fb: Framebuffer, cx: number, cy: number, ppw: number, p: PlanetSpec, worldPx: number, t: number, alpha: number, disc: DiscShape | null = null): void {
   const orbit = orbitOf(p)
   const ox = Math.round(cx)
   const oy = Math.round(cy)
@@ -49,6 +51,10 @@ export function drawOrbit(fb: Framebuffer, cx: number, cy: number, ppw: number, 
   const at = Math.atan2(now.dy, now.dx)
   const trail = Math.min(TRAIL_MOST, TRAIL_GAIN / Math.sqrt(p.x) + TRAIL_LEAST)
   const clear = worldPx + ORBIT_CLEAR_PX
+  const moat = disc === null ? 0 : disc.outer + DISC_MOAT_PX
+  const cos = disc === null ? 1 : Math.cos(disc.lean)
+  const sin = disc === null ? 0 : Math.sin(disc.lean)
+  const deep = disc === null ? 1 : disc.flat + DISC_MOAT_PX / disc.outer
   let lastX = Number.NaN
   let lastY = Number.NaN
   for (let k = 0; k < ORBIT_SAMPLES; k++) {
@@ -71,7 +77,9 @@ export function drawOrbit(fb: Framebuffer, cx: number, cy: number, ppw: number, 
       }
       lastX = x
       lastY = y
-      if (Math.hypot(x + 0.5 - now.dx * ppw, y + 0.5 - now.dy * ppw) < clear) {
+      const dx = x + 0.5 - now.dx * ppw
+      const dy = y + 0.5 - now.dy * ppw
+      if (Math.hypot(dx, dy) < clear || Math.hypot(dx * cos + dy * sin, (dy * cos - dx * sin) / deep) < moat) {
         continue
       }
       if (bright > 0) {

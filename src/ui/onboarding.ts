@@ -1,3 +1,5 @@
+import { STEP_TEXT } from './tips.constants'
+
 export interface KeyValueStorage {
   get(key: string): string | null
   set(key: string, value: string): void
@@ -16,7 +18,6 @@ export type OnboardingSignal =
 interface Step {
   hint: string
   completes: readonly OnboardingSignal[]
-  autoAdvance: boolean
   needsFirstStar: boolean
 }
 
@@ -31,29 +32,24 @@ const AUTO_ADVANCE_MS = 20000
 const HOLD_AFTER_BANG_MS = 4000
 
 const STEPS: readonly Step[] = [
-  { hint: 'Click the Singularity, or press Space, to begin', completes: ['bang'], autoAdvance: false, needsFirstStar: false },
   {
-    hint: 'Drag to pan · scroll or pinch to zoom',
+    hint: STEP_TEXT.look,
     completes: ['panned', 'zoomed'],
-    autoAdvance: true,
     needsFirstStar: false,
   },
   {
-    hint: 'Click a star to inspect it · ? for all controls',
+    hint: STEP_TEXT.star,
     completes: ['selected'],
-    autoAdvance: true,
     needsFirstStar: true,
   },
   {
-    hint: 'Space pauses · [ ] or the slider change speed · \\ resets',
+    hint: STEP_TEXT.speed,
     completes: ['speedChanged'],
-    autoAdvance: true,
     needsFirstStar: false,
   },
   {
-    hint: 'Press D to reveal the dark matter',
+    hint: STEP_TEXT.darkMatter,
     completes: ['darkMatterToggled'],
-    autoAdvance: true,
     needsFirstStar: false,
   },
 ]
@@ -66,6 +62,7 @@ function readStep(raw: string | null): number {
   return raw !== null && Number.isInteger(index) && index >= 0 && index < STEPS.length ? index : 0
 }
 
+/* The basics, one after another once the universe has begun. `skip` marks them known (a resumed universe does); whether the player wants tips at all is for `Hints`. */
 export class Onboarding {
   private step: number
   private sawFirstStar = false
@@ -120,7 +117,7 @@ export class Onboarding {
   reset(): void {
     this.step = 0
     this.stepSince = null
-    this.settle()
+    this.done.clear()
     this.persist()
   }
 
@@ -145,7 +142,7 @@ export class Onboarding {
   }
 
   private tick(now: number): void {
-    if (this.isDone() || !STEPS[this.step].autoAdvance || this.waitingForStar()) {
+    if (this.isDone() || this.waitingForStar()) {
       this.stepSince = null
       return
     }

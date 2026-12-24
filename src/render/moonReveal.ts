@@ -2,13 +2,13 @@ import { orbitGapWorld, type SystemSpec } from '../systems'
 import { Z0 } from './closeup'
 import { moonPathsPx } from './moonLayout'
 import { MOON_HILL_FRACTION, MOON_MIN_ORBIT_PX, moonOrbitScratch, moonVisible } from './planetGeometry'
-import { drawnPlanetPx } from './planetSize'
+import { shownPlanetPx } from './worldWear/wornSize'
 
 const ZOOM_STEP = 1.005
 
 function moonsShow(spec: SystemSpec, planetIndex: number, zoom: number): boolean {
   const planet = spec.planets[planetIndex]
-  const px = drawnPlanetPx(spec, planet, zoom)
+  const px = shownPlanetPx(spec, planet, zoom)
   return moonPathsPx(spec, planet, zoom, moonOrbitScratch).every((orbit) => moonVisible(orbit, px))
 }
 

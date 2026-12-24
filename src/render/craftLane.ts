@@ -1,6 +1,8 @@
 import { planetStateFor, type PlanetSpec } from '../systems'
 import { hash32 } from '../sim/rng'
 import { ringSpecFor, type RingSpec } from '../surface/rings'
+import { RING_HIDES } from './birthDisc/disc.constants'
+import { ringOut } from './birthDisc/discBook'
 import { moonBasePx, Z0 } from './closeup'
 import { addDisc, addRing, clearDiscs } from './craftDiscs'
 import { moonPlace, planetPlace, type MoonEnd } from './craftPlaces'
@@ -8,7 +10,7 @@ import { carried, layDock, layLane, layRound, layWay, newLay, newWay, passesOuts
 import { smoothstep } from './flight'
 import { RING_MARK_PAD_PX } from './homeRingMark.constants'
 import { closeMoonPathsPx, moonPathsPx } from './moonLayout'
-import { moonAnchorInto, moonRoomPx, moonVisible, planetAnchorInto, planetRadiusPx } from './planetGeometry'
+import { moonAnchorInto, moonRoomPx, moonShown, planetAnchorInto, planetRadiusPx } from './planetGeometry'
 import { BUILDER_BEND, BUILDER_DEPTH, BUILDER_SPREAD, DOCK_BLEND, FADE_DRAWS, HOP_BEND, MOON_BEND, MOON_LANE_FULL_PX, ORBIT_LOW, ORBIT_STEP, ORBIT_STEPS, SHUTTLE_FROM_PX, SHUTTLE_FULL_PX, SHUTTLE_LOW, TURN_MOST } from './sceneTraffic.constants'
 import type { ActiveSystem, SceneState } from './sceneState'
 import { shellRadiusPx } from './swarmStars'
@@ -158,12 +160,12 @@ export function placeDiscs(state: SceneState, sys: ActiveSystem, stars: readonly
     const disc = addDisc(home.x, home.y, home.r)
     planetDisc.set(discKey(p.index, -1), disc)
     const ring = ringOf(sys, p)
-    if (ring !== null) {
+    if (ring !== null && ringOut(p) >= RING_HIDES) {
       addRing(disc, ring)
     }
     const paths = moonPathsPx(sys.full, p, zoom, orbits)
     for (let m = 0; m < p.moons.length; m++) {
-      if (moonVisible(paths[m], home.r)) {
+      if (moonShown(p.moons[m], paths[m], home.r)) {
         const moon = moonPlace(state, sys, p, home, m, zoom, t, moonEnd)
         planetDisc.set(discKey(p.index, m), addDisc(moon.x, moon.y, moon.r))
       }

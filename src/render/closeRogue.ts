@@ -1,3 +1,4 @@
+import { loneRingShare } from './birthDisc/loneBook'
 import { bodyRadiusPx } from './closeup'
 import { CloseRigs } from './closeRigs'
 import { lookFor } from './planets'
@@ -47,6 +48,7 @@ export function rogueActor(globes: CloseRigs, input: RogueActorInput): CloseActo
     fallback: lookFor(cls),
     light,
     time: input.time,
+    ringShare: loneRingShare(input.starId),
     draw: { viewLon: input.viewLon, clouds: false, ambient: ROGUE_AMBIENT },
   }
 }

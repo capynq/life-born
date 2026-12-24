@@ -73,7 +73,7 @@ export const CONTROL_GROUPS: readonly { id: ControlGroupId; entries: readonly En
       { keys: 'V', text: "civilisations view: lays dark glass in each people's colour behind its stars and dims the sky · the stained-glass key at the top of the list on the left does the same" },
       { keys: 'J', text: 'next civilisation: flies to its capital world, biggest first · the list on the left lists every civilisation (click a row to fly there), and the number at its top does the same as J' },
       { keys: 'W', text: "watch a civilisation: the clock moves to their pace and their card shows their stages and what happens to them · it picks the selected place's civilisation, or the one picked on the list · the eye beside a flag on the list and the Watch key on the card do the same · W, Esc or the Watching key ends it" },
-      { keys: 'G', text: 'galaxy finder: galaxies by star count · click a row or use ↑ ↓ Enter to fly there · so does a click on the galaxies under the age: point at the age at the top left to see them' },
+      { keys: 'G', text: 'galaxy finder: galaxies by star count · click a row or use ↑ ↓ Enter to fly there · the pictures below are the rare things there are now: click one to fly there, then the arrows on its bar for the next · a click on the galaxies under the age flies there too: point at the age at the top left to see them' },
       { keys: 'T', text: 'codex, Timeline tab: a strip from the Big Bang to now, one tick per first · hover for its name and age, click to fly there' },
       { keys: 'Q', text: 'quiet mode: hides pop-ups and the hint line, Story keeps recording · the same switch is in settings' },
       { keys: 'I', text: 'stats: show or hide the counters and frame time' },

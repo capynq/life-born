@@ -105,6 +105,7 @@ function rig(): Rig {
     log: { push: (draft) => { rows.push(draft) } },
     toasts: { push: (m) => { toasts.push([...m]) }, hint: (t) => { hints.push(t) } },
     storage: memoryStorage(),
+    tipsOn: () => true,
     autopilot: () => false,
     visible: () => true,
   })
@@ -238,11 +239,29 @@ describe('CivWatch', () => {
     expect(r.rows.length).toBe(3)
   })
 
+  test('the hint of a first question is a tip: silent and not used up with the tips off, back when they are asked for again', () => {
+    const storage = memoryStorage()
+    const frame = frameOf({ rows: [civRow({ id: 1, host: 10, flags: CIV_FLAG.watched })], asks: [[1, TP.filter, -1, 400, 460]], worldYear: 420 })
+    let tips = false
+    const watch = new CivWatch({ seed: SEED, book: new CivBook(), client: { latest: frame, command: () => {} }, saved: { rows: [] }, systemOf: (id) => id, log: { push: () => {} }, toasts: { push: () => {}, hint: () => {} }, storage, tipsOn: () => tips, autopilot: () => false, visible: () => true })
+    watch.observe(frame, 0)
+    expect(watch.asks).toHaveLength(1)
+    expect(watch.firstAsk).toBe(false)
+    watch.choose(watch.asks[0], OPTION.restraint)
+    expect(storage.get(ASK_HINT_KEY)).toBeNull()
+    tips = true
+    expect(watch.firstAsk).toBe(true)
+    watch.choose(watch.asks[0], OPTION.restraint)
+    expect(watch.firstAsk).toBe(false)
+    watch.hintAgain()
+    expect(watch.firstAsk).toBe(true)
+  })
+
   test('the first-time hint in the panel is not shown again once stored', () => {
     const storage = memoryStorage()
     storage.set(ASK_HINT_KEY, 'shown')
     const hints: string[] = []
-    const watch = new CivWatch({ seed: SEED, book: new CivBook(), client: { latest: frameOf({}), command: () => {} }, saved: { rows: [] }, systemOf: (id) => id, log: { push: () => {} }, toasts: { push: () => {}, hint: (t) => { hints.push(t) } }, storage, autopilot: () => false, visible: () => true })
+    const watch = new CivWatch({ seed: SEED, book: new CivBook(), client: { latest: frameOf({}), command: () => {} }, saved: { rows: [] }, systemOf: (id) => id, log: { push: () => {} }, toasts: { push: () => {}, hint: (t) => { hints.push(t) } }, storage, tipsOn: () => true, autopilot: () => false, visible: () => true })
     watch.noteEvent({ type: 'civAsk', civ: 1, year: 1, tp: TP.filter, deadline: 61 } as SimEvent)
     expect(hints).toEqual([])
     expect(watch.firstAsk).toBe(false)
@@ -252,7 +271,7 @@ describe('CivWatch', () => {
     const sent: [number, boolean][] = []
     const pace = new PaceControl({ client: { setSpeed: () => {}, setPace: (scale, player) => { sent.push([scale, player === true]) } }, speed: { speed: 1 }, hold: () => null })
     let tour = false
-    const watch = new CivWatch({ seed: SEED, book: new CivBook(), client: { latest: null, command: () => {} }, saved: { rows: [] }, systemOf: (id) => id, log: { push: () => {} }, toasts: { push: () => {}, hint: () => {} }, storage: memoryStorage(), autopilot: () => tour, visible: () => true })
+    const watch = new CivWatch({ seed: SEED, book: new CivBook(), client: { latest: null, command: () => {} }, saved: { rows: [] }, systemOf: (id) => id, log: { push: () => {} }, toasts: { push: () => {}, hint: () => {} }, storage: memoryStorage(), tipsOn: () => true, autopilot: () => tour, visible: () => true })
     pace.attachPlayer(() => watch.player())
     pace.step(true)
     expect(sent.at(-1)).toEqual([1, true])

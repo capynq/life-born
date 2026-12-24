@@ -36,6 +36,10 @@ A people keeps its map hue and texture for life: `HueBook` (`src/render/civHues.
 
 `worksHover.ts` names what a people built or flies (stations, yards, warships, wrecks, depots, sights, launches) from the marks of the last draw, words in `src/ui/worksText.ts`; scoop ships and belt rigs stay unnamed. Each mark carries whose it is, where it is bound and which discs hide it: add a fact there, never work it back from places. A mark in front of a world wins only on its own hull. `WorldLookup.worksOf` gives the card's row its station and colony marks (`src/ui/stripWorks.ts`).
 
+## Rare things
+
+`rare/rareKinds.ts` is the table of kinds: a kind is one entry that says which bodies are it. `RareBook` walks the universe a slice a frame (`rareCensus.ts`, `frameSweep.ts`), `RareRoute` steps nearest first, `rareGo.ts` flies there, `rareFirsts.ts` tells the first of each kind once a universe (kept with the other toast onces). A tile is painted from the facts the card reads (`rareLooks.ts`), so the two always match. What stars wear is read by `rareReader.ts`; a runaway needs a lost partner, gas near it and a speed that stands out in its galaxy.
+
 ## Looks owned by the page
 
 - `civShields.ts` is the one owner of a people's shield. Put the shield's URL in the change signature of anything that shows it.

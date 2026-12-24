@@ -76,6 +76,8 @@ export interface ActiveSystem {
   forming?: FormingRings | null
   /* The worlds that pass in front of the star now, a bit per slot (frontWorlds.ts). */
   over?: number
+  /* The radius its star is drawn at, 0 where no bare star is. */
+  starPx?: number
   /* Their pictures, by slot, asked for in the system's turn. */
   overRigs?: Map<number, CloseBodyRig | null>
 }

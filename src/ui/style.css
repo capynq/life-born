@@ -33,8 +33,6 @@
   --gap: var(--s12);
   --dock: var(--s72);
   --col: var(--s280);
-  /* Where a tip stands: over the dock or the card on it (--low, lowCard.css). */
-  --tip-low: var(--low);
   --col-log: var(--s352);
   --col-codex: var(--s296);
   --ink-strong: #e6f3f7;
@@ -81,6 +79,7 @@
   --s316: round(calc(316px * var(--ui-scale)), var(--q));
   --s328: round(calc(328px * var(--ui-scale)), var(--q));
   --s352: round(calc(352px * var(--ui-scale)), var(--q));
+  --s268: round(calc(268px * var(--ui-scale)), var(--q));
   --s360: round(calc(360px * var(--ui-scale)), var(--q));
   --s460: round(calc(460px * var(--ui-scale)), var(--q));
   --s680: round(calc(680px * var(--ui-scale)), var(--q));
@@ -196,13 +195,13 @@
 
 /* The window kit (LB-135): every window is built from these shared rules, and a window's own block below only places and sizes things.
    Frame: the panels, the bar and every small float take --frame (a window that asks for attention --frame-gold). A people's window puts its hue on the line inside the top edge through --frame-top. */
-:is(.panel, .controls, .hud-counts, .hint, .tour-line, .fate-picker, .fate-countdown, .title-card, .breadcrumb, .toast, .tooltip, .ui-note) {
+:is(.panel, .controls, .hud-counts, .hint, .dark-skip, .tour-line, .fate-picker, .fate-countdown, .title-card, .breadcrumb, .toast, .tooltip, .ui-note) {
   background: var(--panel-bg);
   border: var(--line-frame) solid var(--border);
   border-image: var(--frame) 5 / calc(var(--unit) * 5) / var(--unit) stretch;
 }
 
-:is(.panel, .controls, .hud-counts, .hint, .tour-line) {
+:is(.panel, .controls, .hud-counts, .hint, .dark-skip, .tour-line) {
   --frame-in: calc(var(--unit) * 2 - var(--line-frame));
   box-shadow: inset 0 var(--frame-in) 0 var(--frame-top, #141a2e), inset 0 0 0 var(--frame-in) #141a2e;
 }
@@ -422,71 +421,68 @@
   pointer-events: none;
 }
 
-.hint {
+/* The one place of tips and toasts: the corner beside the bar and the card, or, where that is too narrow, the right edge over them. It asks for the card's room whether one is open or not, so nothing moves with the card. Every window lies over it. */
+.notices {
+  --notice-w: min(var(--s268), calc(100vw - 2 * var(--gutter)));
+  --notice-room: calc(100vw - var(--bar-r, 100vw) - var(--gutter) - var(--s16));
   position: absolute;
-  z-index: var(--z-hint);
-  left: 50%;
-  bottom: calc(var(--tip-low) + var(--hint-lift, 0px));
-  box-sizing: border-box;
-  --hint-w: max(min(var(--s360), calc(100vw - 2 * var(--gutter))), calc(100vw - 2 * (max(var(--col), var(--col-codex)) + var(--gutter) + var(--gap))));
-  max-width: calc(100vw - 2 * (max(var(--col), var(--col-codex)) + var(--gutter) + var(--gap)));
-  transform: translateX(-50%);
+  z-index: var(--z-veil);
+  right: var(--gutter);
+  bottom: clamp(var(--gutter), calc((var(--notice-w) - var(--notice-room)) * 1000 + var(--gutter)), calc(var(--dock) + var(--s164) + var(--more-lift) + var(--gap)));
+  width: clamp(var(--notice-w), var(--notice-room), var(--s360));
+  pointer-events: none;
+}
+
+:is(.notices, .toasts) {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: var(--s4);
-  padding: var(--s6) var(--s12);
-  pointer-events: auto;
-  white-space: normal;
-  color: #c0cbdc;
-  animation: hint-pulse 2.4s ease-in-out infinite;
+  align-items: flex-end;
+  gap: var(--s6);
 }
 
 .hint-extra {
   display: contents;
 }
 
-.hint:has(.dark-skip:not([hidden])) {
-  animation: none;
+.toasts {
+  order: -1;
+  pointer-events: none;
 }
 
-.hint-row {
+.hint {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
   align-items: center;
-  gap: var(--gap);
+  gap: var(--s8);
+  padding: var(--s6) var(--s8) var(--s6) var(--s12);
+  pointer-events: auto;
+  color: var(--ink-strong);
 }
 
-.hint-text {
-  flex: 1 1 var(--s184);
+/* The tip stands aside for a question, and for the two windows that can reach it: the settings are taller than a card, the finder, unless folded to its bar, is wide in a narrow window or at a larger scale. */
+#ui.is-asking .hint,
+#ui:has(> :is(.settings, .galaxy-list:not(.is-folded)):not([hidden])) .hint {
+  visibility: hidden;
 }
 
-.hint-skip {
+/* No room beside the open Codex. */
+@media (max-width: 620px) {
+  #ui:has(.codex:not([hidden])) .hint {
+    visibility: hidden;
+  }
+}
+
+.hint-close {
+  flex: none;
+  display: flex;
   padding: 0;
-  white-space: nowrap;
-  color: #8b9bb4;
   background: none;
   border: none;
-  font-size: var(--fs-sm);
-  text-decoration: underline;
+  opacity: 0.55;
   cursor: pointer;
 }
 
-.hint-skip:hover,
-.hint-skip:focus-visible {
-  color: var(--accent);
-  outline: none;
-}
-
-@keyframes hint-pulse {
-  0%,
-  100% {
-    opacity: 0.45;
-  }
-  50% {
-    opacity: 1;
-  }
+.hint-close:is(:hover, :focus-visible) {
+  opacity: 1;
 }
 
 .tooltip[data-tone='warn'] {
@@ -588,59 +584,11 @@
   color: var(--ink-strong);
 }
 
-/* The newest toast stands lowest. One that would run off the top of a short window wraps to a second column, which is cut, so a toast shows whole or not at all. */
-.toasts {
-  position: absolute;
-  z-index: var(--z-hint);
-  --toast-w: min(var(--s360), calc(100vw - 2 * var(--gutter)));
-  left: calc(var(--col-codex) + 2 * var(--gutter));
-  --toast-low: max(calc(var(--low) + var(--s44)), calc(var(--tip-low) + var(--hint-lift, 0px) + var(--gap) + var(--hint-h, -100vh)));
-  bottom: var(--toast-low);
-  max-height: calc(100dvh - var(--toast-low) - var(--gutter));
-  overflow: clip;
-  overflow-clip-margin: var(--unit);
-  display: flex;
-  flex-flow: column-reverse wrap;
-  align-content: flex-start;
-  align-items: flex-start;
-  gap: var(--s6) var(--toast-w);
-  max-width: var(--toast-w);
-  pointer-events: none;
-}
-
-/* The tip and the toasts keep clear of each other's room: wider than the column rule so a tip stays low, to the right of an open Codex and to the left of an open card. */
+/* Solid where they may lie on the open Codex, so its words do not read through. */
 @media (min-width: 521px) {
-  #ui .hint {
-    width: max-content;
-    max-width: var(--hint-w);
-  }
-
-  #ui .toasts {
-    left: max(var(--gutter), min(calc(var(--col-codex) + 2 * var(--gutter)), calc(100vw - var(--gutter) - var(--toast-w))));
-  }
-
-  #ui:has(.codex-toggle.is-open) .hint {
-    --hint-w: max(min(var(--s360), calc(100vw - var(--col-codex) - 3 * var(--gutter))), calc(100vw - 2 * (max(var(--col), var(--col-codex)) + var(--gutter) + var(--gap))));
-    left: max(50%, calc(var(--col-codex) + 2 * var(--gutter) + var(--hint-w) / 2));
-  }
-
-  /* Solid and still where they may lie on it, so its words do not read through. */
-  #ui:has(.codex-toggle.is-open) :is(.hint, .toast, .fate-picker, .tour-line) {
+  #ui:has(.codex-toggle.is-open) :is(.fate-picker, .tour-line) {
     background: var(--shade);
   }
-
-  #ui:has(.codex-toggle.is-open) .hint {
-    animation: none;
-  }
-
-  #ui:has(.codex-toggle.is-open) .toasts {
-    left: calc(var(--col-codex) + 2 * var(--gutter));
-    --toast-w: clamp(var(--s160), calc(100vw - var(--col-codex) - 3 * var(--gutter)), var(--s360));
-  }
-}
-
-.toast:last-child {
-  order: -1;
 }
 
 .toast {
@@ -842,37 +790,9 @@
     font-size: 14px;
   }
 
-  .toasts {
-    top: 232px;
-    bottom: auto;
-    right: 16px;
-    max-width: none;
-    max-height: none;
-    flex-flow: column nowrap;
-    overflow: visible;
-    align-items: stretch;
-  }
-
-  .toast {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  .toast:not(:last-child) {
-    display: none;
-  }
-
   .controls {
     gap: 2px;
     padding: 4px;
-  }
-
-  .hint {
-    left: 16px;
-    right: 16px;
-    transform: none;
-    white-space: normal;
   }
 }
 
@@ -1131,21 +1051,6 @@
   color: #f2d9a6;
 }
 
-.hint.hint-prompt {
-  color: var(--ink-strong);
-  animation: hint-prompt-pulse 0.9s ease-in-out 3;
-}
-
-@keyframes hint-prompt-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
-}
-
 .btn.btn-nudge {
   animation: btn-nudge-pulse 0.9s ease-in-out 3;
 }
@@ -1215,8 +1120,6 @@
   opacity: 0.55;
 }
 
-#ui.reduce-motion .hint,
-#ui.reduce-motion .hint.hint-prompt,
 #ui.reduce-motion .btn.btn-nudge {
   animation: none;
 }
@@ -1517,6 +1420,7 @@
   justify-content: center;
   flex-wrap: wrap;
   gap: var(--s2) var(--s10);
+  padding: var(--s6) var(--s10);
   pointer-events: auto;
   font-size: var(--fs-sm);
   color: var(--ink-soft);
@@ -1847,7 +1751,7 @@
   color: var(--ink-strong);
 }
 
-/* Above the panels and under the tips and toasts: in a narrow window with a card open there is no room beside it, and a tip or a toast must stay readable. */
+/* Above the panels, the tips and the toasts. */
 .codex-dock {
   position: absolute;
   z-index: var(--z-codex);
@@ -2063,10 +1967,6 @@
 .story-kind {
   align-self: flex-start;
   background-color: var(--shade);
-}
-
-.is-asking > .hint {
-  display: none;
 }
 
 /* Civilisations (LB-124): the map banners, and the parts they share with the rail (rail.css) and the card. */

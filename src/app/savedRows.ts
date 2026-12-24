@@ -48,7 +48,7 @@ function starArt(seed: number, frame: FrameData, at: number): RowArt {
 function starState(frame: FrameData, at: number, art: RowArt): string {
   const look = art.kind === 'star' ? art.look : undefined
   const remnant = look === undefined ? undefined : remnantWords.nameOf(frame.id[at], { hole: look.hole, neutron: look.neutron?.shown })
-  return (remnant ?? kindName(frame.kind[at], frame.flags[at])).toLowerCase()
+  return (remnant ?? kindName(frame.kind[at], frame.flags[at], frame.mass[at])).toLowerCase()
 }
 
 const GONE_STATE: Partial<Record<SlotState, string>> = { forming: 'still forming', never: 'never formed', rogue: 'rogue planet', engulfed: LOSS_PHRASE.engulfed, stripped: LOSS_PHRASE.lost }

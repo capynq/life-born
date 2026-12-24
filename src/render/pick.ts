@@ -2,19 +2,23 @@ import { Flag, Kind } from '../sim/bodies'
 import { systemViewAlpha, type Camera } from './camera'
 import { ART_SCALE } from '../config'
 import { moonPathsPx } from './moonLayout'
-import { MOON_DOT_PX, moonAnchorInto, moonDrawPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from './planets'
-import { drawnPlanetPx } from './planetSize'
+import { MOON_DOT_PX, moonAnchorInto, moonDrawPx, moonShown, planetAnchorInto, planetRadiusPx, type Point } from './planets'
+import { ballShare, shownPlanetPx } from './worldWear/wornSize'
 import { LAYER_NEIGHBOUR } from './lod'
 import { systemCollectRadiusPx } from './sceneMath'
 import { bodyDiscPx, starReachPx } from './starDisc'
 import { lodGrow } from './closeup'
 import { hostsSystem, slotStatus, systemOfStar } from '../systems'
+import type { WorldWear } from '../systems/rareWorlds'
 import type { ImpactDrawSet } from './impactTypes'
 import type { PairsNow } from './pairNow'
 import { drawnSunInto, sunsParted } from './pairPlace'
 import type { PairPoints } from './pairs'
 import type { SunIndex } from '../systems/pairStars'
 import { bodyPlaceInto } from './strays'
+import { onPlace } from './birthDisc/discHit'
+import { discPlaceOf, type DiscPlace } from './birthDisc/discPlace'
+import { onLoneDisc } from './birthDisc/loneBook'
 
 export interface PickView {
   count: number
@@ -46,9 +50,9 @@ export interface PickView {
 }
 
 export type PickHit =
-  /* `sun`: one star of a pair, else the pair as a whole. */
-  | { kind: 'body'; index: number; sun?: SunIndex }
-  | { kind: 'planet'; starIndex: number; starId: number; planetIndex: number }
+  /* `sun`: one star of a pair, else the pair as a whole. `disc`: only the disc it was born in is under the pointer. */
+  | { kind: 'body'; index: number; sun?: SunIndex; disc?: true }
+  | { kind: 'planet'; starIndex: number; starId: number; planetIndex: number; disc?: true }
   | { kind: 'moon'; starIndex: number; starId: number; planetIndex: number; moonIndex: number }
   | { kind: 'comet'; starIndex: number; starId: number; planetIndex: number; key: number }
 
@@ -108,6 +112,7 @@ interface Reached {
 }
 
 const sunAt: Point = { x: 0, y: 0 }
+const discAt: Point = { x: 0, y: 0 }
 
 /* The nearer star of a pair whose two are drawn apart, by its own reach. */
 function nearerSun(view: PickView, i: number, camera: Camera, sx: number, sy: number): Reached | null {
@@ -174,6 +179,8 @@ export interface CloseHitActor {
   moonIndex: number | null
   /* 0 for a moon that is not drawn. */
   alpha?: number
+  disc?: DiscPlace | null
+  wear?: Readonly<WorldWear> | null
 }
 
 export interface CloseHitScene {
@@ -218,6 +225,7 @@ export function pickWithClose(
   if (close === null) {
     return pickTarget(view, camera, sx, sy, systemTime, worldSeed, touch, comets)
   }
+  const ghost = (hit: PickHit | null): boolean => hit !== null && hit.kind !== 'body' && hit.kind !== 'comet' && hit.starId === close.starId && hit.planetIndex === close.planetIndex
   let starIndex = -1
   for (let i = 0; i < view.count; i++) {
     if (view.id[i] === close.starId) {
@@ -227,7 +235,7 @@ export function pickWithClose(
   }
   let top: CloseHitActor | null = null
   for (const a of close.actors) {
-    if (a.alpha !== 0 && Math.hypot(a.sx - sx, a.sy - sy) <= planetHitReachPx(a.r, touch) && (top === null || a.layer >= top.layer)) {
+    if (a.alpha !== 0 && Math.hypot(a.sx - sx, a.sy - sy) <= planetHitReachPx(a.r * ballShare(a.wear), touch) && (top === null || a.layer >= top.layer)) {
       top = a
     }
   }
@@ -240,11 +248,23 @@ export function pickWithClose(
       ? { kind: 'planet', starIndex, starId: close.starId, planetIndex: top.planetIndex }
       : { kind: 'moon', starIndex, starId: close.starId, planetIndex: top.planetIndex, moonIndex: top.moonIndex }
   }
-  const hit = pickTarget(view, camera, sx, sy, systemTime, worldSeed, touch, comets)
-  if (hit !== null && hit.kind !== 'body' && hit.kind !== 'comet' && hit.starId === close.starId && hit.planetIndex === close.planetIndex) {
+  const solid = pickSolid(view, camera, sx, sy, systemTime, worldSeed, touch, comets)
+  if (solid !== null && !ghost(solid)) {
+    return solid
+  }
+  const dusty = starIndex < 0 ? undefined : close.actors.find((a) => a.alpha !== 0 && a.moonIndex === null && onPlace(a.disc, sx - a.sx, sy - a.sy))
+  if (dusty !== undefined) {
+    return { kind: 'planet', starIndex, starId: close.starId, planetIndex: dusty.planetIndex, disc: true }
+  }
+  if (solid !== null) {
     return null
   }
-  return hit
+  const { self } = close
+  if (self !== undefined && starIndex >= 0 && onLoneDisc(close.starId, self.r, sx - self.cx, sy - self.cy)) {
+    return { kind: 'body', index: starIndex, disc: true }
+  }
+  const hit = pickDisc(view, camera, sx, sy, systemTime, worldSeed) ?? pickPlates(view, camera, sx, sy)
+  return ghost(hit) ? null : hit
 }
 
 export function pickTarget(
@@ -257,13 +277,18 @@ export function pickTarget(
   touch = false,
   comets: ImpactDrawSet | null = null,
 ): PickHit | null {
+  return pickSolid(view, camera, sx, sy, systemTime, worldSeed, touch, comets) ?? pickDisc(view, camera, sx, sy, systemTime, worldSeed) ?? pickPlates(view, camera, sx, sy)
+}
+
+/* The world, comet or body under the pointer. */
+function pickSolid(view: PickView, camera: Camera, sx: number, sy: number, systemTime: number, worldSeed: number, touch: boolean, comets: ImpactDrawSet | null): PickHit | null {
   const alpha = systemViewAlpha(camera.zoom * ART_SCALE)
   const found = alpha >= SYSTEM_PICK_MIN_ALPHA ? pickPlanet(view, camera, sx, sy, systemTime, worldSeed, touch) : null
   /* A planet under the pointer wins over a comet head: the head ends on its planet, and the planet is the steadier target, so the comet is picked only where no world is. */
   const planet = found !== null || comets === null || alpha < SYSTEM_PICK_MIN_ALPHA ? found : pickComet(view, camera, sx, sy, touch, comets)
   const index = pickBody(view, camera, sx, sy, worldSeed)
   if (index < 0) {
-    return planet === null ? pickPlates(view, camera, sx, sy) : planet.hit
+    return planet?.hit ?? null
   }
   const { ratio, sun } = hitAt(view, index, camera, sx, sy, worldSeed)
   if (planet !== null && planet.ratio <= ratio) {
@@ -272,7 +297,39 @@ export function pickTarget(
   return { kind: 'body', index, ...(sun === undefined ? {} : { sun }) }
 }
 
-/* Where no body or world is: the swarmed star whose plates are under the pointer. */
+/* Where no body or world is: the one whose birth disc is under the pointer. */
+function pickDisc(view: PickView, camera: Camera, sx: number, sy: number, systemTime: number, worldSeed: number): PickHit | null {
+  const shown = systemViewAlpha(camera.zoom * ART_SCALE) >= SYSTEM_PICK_MIN_ALPHA
+  const collect = systemCollectRadiusPx(camera.zoom)
+  for (let i = 0; i < view.count; i++) {
+    if (view.hidden?.has(view.id[i]) === true) {
+      continue
+    }
+    const { x, y } = bodyPlaceInto(sunAt, view, i)
+    if (onLoneDisc(view.id[i], bodyDiscPx(view, i, camera.zoom, worldSeed), sx - camera.worldToScreenX(x), sy - camera.worldToScreenY(y))) {
+      return { kind: 'body', index: i, disc: true }
+    }
+    const starX = camera.worldToScreenX(view.x[i])
+    const starY = camera.worldToScreenY(view.y[i])
+    if (!shown || !hostsSystem(view.kind[i], view.sysId?.[i] ?? -1) || Math.hypot(starX - sx, starY - sy) > collect) {
+      continue
+    }
+    const spec = systemOfStar(worldSeed, view.sysId !== undefined && view.sysId[i] >= 0 ? view.sysId[i] : view.id[i])
+    for (const [k, p] of spec.planets.entries()) {
+      const place = discPlaceOf(spec, p, camera.zoom)
+      if (place === null || slotStatus(p, view.sysMask?.[i] ?? 0, view.sysCut?.[i] ?? 0, view.sysForming?.[i] ?? 0) !== null) {
+        continue
+      }
+      const at = planetAnchorInto(discAt, starX, starY, camera.zoom, p, systemTime)
+      if (onPlace(place, sx - at.x, sy - at.y)) {
+        return { kind: 'planet', starIndex: i, starId: view.id[i], planetIndex: k, disc: true }
+      }
+    }
+  }
+  return null
+}
+
+/* Where nothing else is: the swarmed star whose plates are under the pointer. */
 function pickPlates(view: PickView, camera: Camera, sx: number, sy: number): PickHit | null {
   if (view.plates === undefined || view.plates.size === 0) {
     return null
@@ -320,7 +377,7 @@ function pickPlanet(
         continue
       }
       planetAnchorInto(anchor, starX, starY, camera.zoom, p, systemTime)
-      const planetPx = drawnPlanetPx(spec, p, camera.zoom)
+      const planetPx = shownPlanetPx(spec, p, camera.zoom)
       const distance = Math.hypot(anchor.x - sx, anchor.y - sy)
       const reach = planetHitReachPx(planetPx, touch)
       const ratio = distance / reach
@@ -332,7 +389,7 @@ function pickPlanet(
       for (let m = 0; m < p.moons.length; m++) {
         const moon = p.moons[m]
         const orbit = orbits[m]
-        if (!moonVisible(orbit, planetPx)) {
+        if (!moonShown(moon, orbit, planetPx)) {
           continue
         }
         moonAnchorInto(moonAnchor, anchor.x, anchor.y, orbit, moon, systemTime)

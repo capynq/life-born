@@ -81,6 +81,9 @@
 .card.is-adrift .card-portrait {
   border-color: transparent;
   background-clip: padding-box;
+}
+
+.card.is-adrift .card-portrait:not(.is-warm) {
   filter: brightness(0.6) saturate(0.6);
 }
 
@@ -595,6 +598,11 @@
 
 .card-path .is-picture > canvas {
   display: block;
+}
+
+/* The ages of a disc: four pictures fill the row, what is left parts them. */
+.card-path:has(.is-picture ~ .is-picture) .card-ladder-link {
+  flex: 1 1 0;
 }
 
 .card-civ-ladder {

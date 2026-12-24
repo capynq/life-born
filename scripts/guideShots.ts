@@ -27,7 +27,7 @@ const failed: string[] = []
 
 /* The 1x picture is the ratio 2 page at half size, so text boxes round to whole CSS pixels here, not to the page's half ones: the picture after a text (the growth line) then stays sharp in both. */
 const HIDE = `#ui { --dp: 1px !important; }
-.toasts, .hint, .title-card, .speed-pill, .tooltip, .breadcrumb, .guide-btn.is-corner { visibility: hidden !important; }
+.toasts, .hint, .dark-skip, .title-card, .speed-pill, .tooltip, .breadcrumb, .guide-btn.is-corner { visibility: hidden !important; }
 #ui * { transition: none !important; animation: none !important; caret-color: transparent; }`
 const NO_CANVAS = '#view { visibility: hidden !important; }'
 

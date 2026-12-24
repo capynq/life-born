@@ -2,6 +2,7 @@ import { swarmed } from './portraitLook'
 import type { CivLayer } from './civLayer'
 import type { PairsNow } from '../render/pairNow'
 import { Flag, Kind } from '../sim/bodies'
+import { isBrownDwarf } from '../systems/rareStars'
 import type { PairDisplay } from '../systems/pairDisplay'
 import { AU_PER_X } from '../systems/constants'
 import { farthestOf, nearestOf, pairAnomaly, pairDistanceAU, pairYears, trueShapeOf } from '../systems/pairOrbit'
@@ -10,7 +11,7 @@ import type { CardIcon } from '../ui/cardIcons'
 import type { LadderStepView } from '../ui/cardLadder'
 import { formatSignificant } from '../ui/describeFormat'
 import type { CardLines, CardNaming } from '../ui/describeKind'
-import { BINARY_KIND, pairPlanetsLine, pairStageText } from '../ui/describeStar'
+import { binaryKind, pairPlanetsLine, pairStageText } from '../ui/describeStar'
 import { starPath } from '../ui/lifePath'
 import { pairSuns, sunsText } from '../ui/massScale'
 import type { PairTurn } from '../ui/pairPortrait'
@@ -88,7 +89,7 @@ export class PairCard {
     return {
       linesWith: ({ metals, metalsTip, barren, notes }) => ({ ...lines, metals, metalsTip, barren, notes }),
       look: sun === 0 && pair.regime !== 'close' ? this.plated(look) : look,
-      icon: kind === Kind.WhiteDwarf ? 'dwarf' : 'star',
+      icon: kind === Kind.WhiteDwarf ? 'dwarf' : isBrownDwarf(sun === 0 ? pair.mA : pair.mB) ? 'brown' : 'star',
       path: starPath({ kind, flags: look.kind === 'giant' ? Flag.Giant : 0, mass: sun === 0 ? pair.mA : pair.mB, heart: false }),
     }
   }
@@ -101,7 +102,7 @@ export class PairCard {
     const [near, far] = [nearestOf(shape) * AU_PER_X, farthestOf(shape) * AU_PER_X]
     return {
       ...lines,
-      kind: BINARY_KIND,
+      kind: binaryKind(pair),
       pair: planets ? pairPlanetsLine(pair) : undefined,
       stage: pairStageText(pair, (frame.flags[index] & Flag.Giant) !== 0) ?? lines.stage,
       life: undefined,

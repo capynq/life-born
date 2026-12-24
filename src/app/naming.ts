@@ -21,6 +21,7 @@ import { remnantBook } from '../render/remnantBook'
 import { remnantWords } from '../ui/remnantWords'
 
 const NAME_HINT_KEY = 'lifeborn.nameHint'
+const NAME_HINT_SHOWN = 'shown'
 const NAME_HINT_MS = 5000
 const NAME_HINT = "Click a star's name to make it yours"
 
@@ -38,6 +39,7 @@ export class Naming {
   private readonly bodies: BodyRenamer
   private renaming: string | null = null
   private star: { id: number; since: number } | null = null
+  private takeHint: (() => void) | null = null
 
   constructor(seed: number, storage: KeyValueStorage, namesKey: string, resumed: NameBookState | undefined, port: NamingPort) {
     this.seed = seed
@@ -122,9 +124,9 @@ export class Naming {
   }
 
   /* A neutron star that has been drawn goes by the word its card says. */
-  private kindWordAt(frame: { id: ArrayLike<number>; kind: ArrayLike<number>; flags: ArrayLike<number> }, index: number): string {
+  private kindWordAt(frame: { id: ArrayLike<number>; kind: ArrayLike<number>; flags: ArrayLike<number>; mass: ArrayLike<number> }, index: number): string {
     const id = frame.id[index]
-    return remnantWords.nameOf(id, { neutron: remnantBook.shownNeutron(id) }) ?? kindName(frame.kind[index], frame.flags[index])
+    return remnantWords.nameOf(id, { neutron: remnantBook.shownNeutron(id) }) ?? kindName(frame.kind[index], frame.flags[index], frame.mass[index])
   }
 
   /* What the player named: a star, or the white dwarf, neutron star of some kind or black hole it is now. */
@@ -210,6 +212,11 @@ export class Naming {
     return [swallowedNote(rec.swallowed, rec.swallowedCount), runawayNote(rec.runawayFrom)].filter((note): note is string => note !== undefined)
   }
 
+  /* A star flung from its home when its partner died. */
+  flung(bodyId: number): boolean {
+    return this.book.recordOfBody(bodyId)?.runawayFrom !== undefined
+  }
+
   noteStar(at: number): void {
     const id = this.port.selected()
     if (id === null || this.book.recordOfBody(id) === undefined) {
@@ -220,10 +227,20 @@ export class Naming {
       this.star = { id, since: at }
       return
     }
-    if (!this.port.quiet() && at - this.star.since >= NAME_HINT_MS && this.storage.get(NAME_HINT_KEY) === null) {
-      this.storage.set(NAME_HINT_KEY, 'shown')
-      this.port.hint(NAME_HINT)
+    if (this.port.tipsOn() && !this.port.quiet() && at - this.star.since >= NAME_HINT_MS && this.storage.get(NAME_HINT_KEY) !== NAME_HINT_SHOWN) {
+      this.storage.set(NAME_HINT_KEY, NAME_HINT_SHOWN)
+      this.takeHint = this.port.hint(NAME_HINT) || null
     }
+  }
+
+  hintAway(): void {
+    this.takeHint?.()
+    this.takeHint = null
+  }
+
+  /* The naming tip may be shown once more. */
+  hintAgain(): void {
+    this.storage.set(NAME_HINT_KEY, '')
   }
 
   private baseNameOfSys(sysId: number, bodyId?: number): string {

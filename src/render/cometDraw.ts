@@ -10,7 +10,7 @@ import type { Framebuffer } from './framebuffer'
 import type { ImpactItem } from './impactTypes'
 import { C } from './palette'
 import { put } from './planetPrimitives'
-import { drawnPlanetPx } from './planetSize'
+import { shownPlanetPx } from './worldWear/wornSize'
 import type { SystemSpec } from '../systems'
 
 const SAMPLES = 48
@@ -164,7 +164,7 @@ export function drawComets(fb: Framebuffer, cx: number, cy: number, ppw: number,
       drawFlash(fb, cx + item.endDx * ppw, cy + item.endDy * ppw, item, alpha)
     } else if (item.key !== skipKey && item.shown > 0) {
       const world = whole?.planets[item.slot]
-      drawFalling(fb, cx, cy, ppw, item, whole === null || world === undefined ? 0 : drawnPlanetPx(whole, world, ppw), alpha * item.shown * (item.shielded ? SHIELD_DIM : 1))
+      drawFalling(fb, cx, cy, ppw, item, whole === null || world === undefined ? 0 : shownPlanetPx(whole, world, ppw), alpha * item.shown * (item.shielded ? SHIELD_DIM : 1))
     }
   }
 }

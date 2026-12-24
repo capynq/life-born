@@ -1,5 +1,6 @@
 import { STELLAR } from '../config'
 import { Kind } from '../sim/bodies'
+import { isBrownDwarf } from '../systems/rareStars'
 import { type CardIcon, cardIconUrl } from './cardIcons'
 import { type LadderState, type LadderStepView, ladderWord } from './cardLadder'
 import { stageOf } from './describeKind'
@@ -28,7 +29,10 @@ function endOf(mass: number): PathIcon {
 export function starPath({ kind, flags, mass, heart }: PathSource): LadderStepView[] {
   let path: PathIcon[]
   let now: PathIcon
-  if (kind === Kind.Star) {
+  if (kind === Kind.Star && isBrownDwarf(mass)) {
+    path = ['cloud', 'brown']
+    now = 'brown'
+  } else if (kind === Kind.Star) {
     path = ['cloud', 'star', 'giant', endOf(mass)]
     now = stageOf(kind, flags) === 'red giant' ? 'giant' : 'star'
   } else if (kind === Kind.WhiteDwarf || kind === Kind.NeutronStar || kind === Kind.BlackHole) {

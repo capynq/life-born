@@ -5,8 +5,8 @@ import type { CloseScene } from '../render/closeScene'
 import { bodyPlaceInto } from '../render/strays'
 import { nearImage } from '../render/period'
 import { moonPathsPx } from '../render/moonLayout'
-import { MOON_DOT_PX, moonAnchorInto, moonDrawPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from '../render/planets'
-import { drawnPlanetPx } from '../render/planetSize'
+import { MOON_DOT_PX, moonAnchorInto, moonDrawPx, moonShown, planetAnchorInto, planetRadiusPx, type Point } from '../render/planets'
+import { ballShare, shownPlanetPx } from '../render/worldWear/wornSize'
 import { indexOfId, type SelectionView } from '../ui/selection'
 import type { CameraControl } from '../app/cameraControl'
 import type { Focus } from '../app/focus'
@@ -104,13 +104,13 @@ export function installCamHooks(p: CamHookPorts): void {
     }
     planetAnchorInto(at, sx, sy, zoom, planet, drawn.systemTime)
     const base = planetRadiusPx(planet.radiusEarth)
-    const r = drawnPlanetPx(spec, planet, zoom)
+    const r = shownPlanetPx(spec, planet, zoom)
     const moon = b.moonIndex === null ? undefined : planet.moons[b.moonIndex]
     if (moon === undefined || b.moonIndex === null) {
       return { x: at.x * ART_SCALE, y: at.y * ART_SCALE, r: r * ART_SCALE, src: 'map', layer: null }
     }
     const orbit = moonPathsPx(spec, planet, zoom, orbits)[b.moonIndex]
-    if (!moonVisible(orbit, r)) {
+    if (!moonShown(moon, orbit, r)) {
       return NONE
     }
     moonAnchorInto(moonAt, at.x, at.y, orbit, moon, drawn.systemTime)
@@ -130,7 +130,7 @@ export function installCamHooks(p: CamHookPorts): void {
       }
       const actor = scene.actors.find((a) => a.planetIndex === b.planetIndex && a.moonIndex === b.moonIndex)
       if (actor !== undefined) {
-        return { x: actor.sx * ART_SCALE, y: actor.sy * ART_SCALE, r: actor.r * ART_SCALE, src: 'close', layer: actor.layer }
+        return { x: actor.sx * ART_SCALE, y: actor.sy * ART_SCALE, r: actor.r * ballShare(actor.wear) * ART_SCALE, src: 'close', layer: actor.layer }
       }
     }
     return mapOf(b)

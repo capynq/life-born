@@ -19,6 +19,10 @@ DOM HUD, help, settings, feed, toasts and cards. New settings go in `settings.ts
 
 What is selected shows on one card on the bottom bar: a people, a world, a star, a pair, a galaxy, watch mode, a question and the settings. A row of picture keys (star, worlds, shield, moons) replaces tabs. A question is `askCard.ts` with `src/app/askDesk.ts`; watching is `lifeCard.ts` and `lifeTrack.ts`; the rail is `civRail.ts` with `rail*.ts`. Numbers in words go through `formatCount.ts`, `timeScale.ts` and `describeFormat.ts` (grouped from 1,000, trillions from 1,000 billion).
 
+## Tips and toasts
+
+Both stand in one column (`.notices`), the tip lowest, under every window and at one place with or without a card. `Hints` owns whether the player wants tips (`lifeborn.tips`, apart from the basics being known, `lifeborn.onboarding`): ask `hints.on` before a new tip, and never for an answer to something the player did. A tip shown once keeps its own key, not marked while tips are off; `onShowTips` in `main.ts` brings every one back. The line that says how to begin is no tip: it stands before every Bang, in quiet mode too. Words, one line each, are in `tips.constants.ts`.
+
 ## Pictures
 
 - Button icons are 10 x 10 letter grids in palette tones (`icons.constants.ts`, `iconTones.constants.ts`).
@@ -28,6 +32,10 @@ What is selected shows on one card on the bottom bar: a people, a world, a star,
 - Portraits are painted by `faces/` in slices (clothes follow the map hue, as the shield does) and shown by `civPortrait.ts`, still while paused or under reduced motion.
 - Star faces on cards use the map's own surface (`starFace.ts`); black hole and neutron star words are `remnantWords.ts`.
 - A world's picture in the card's row carries its station (top left) and its colony (bottom right): `stripWorks.ts`, looks in `stripWorksRule.ts`, laid over the picture so that the row keeps its width. The words for works under the pointer are in `worksText.ts`.
+
+## Rare things in the finder (LB-144)
+
+Under the galaxy rows the finder (G) has a tile for each rare kind there is now: names, tips and first-toast words in `rareKinds.constants.ts`, pictures in `rarePicture.ts` (the game's own painters, made a slice a frame, ahead with the panel closed), the bar that steps through a kind in `rareStep.ts`, rules in `rareList.css`. The words of a pointed or chosen tile stand in the heading line, not in a tooltip, which would cover the row above. The bar is up during play, so it takes no key from the page: only its own focused buttons hear the arrows. It closes when the selection leaves the body it went to, not when that body stops being rare. A new kind is a name here and an entry in `src/app/rare/rareKinds.ts`.
 
 ## Guides
 

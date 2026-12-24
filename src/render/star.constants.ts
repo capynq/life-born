@@ -5,6 +5,8 @@ import { C } from './palette'
 
 /* A star's disc by its mass: BASE + PER_DOUBLING px for each doubling, held between the two ends and drawn half a pixel off a whole one, so every disc is round. The heaviest are told by their colour, rays and halo, not by covering their worlds. */
 export const STAR_SIZE = { base: 2, perDoubling: 0.61, least: 2.5, most: 5.5 } as const
+/* A brown dwarf is no larger than a gas giant, whatever its mass. */
+export const BROWN_PX = 1.9
 /* Among its worlds a star is drawn larger, the small ones most, so none is smaller than its planets: this at the least, and so much of each pixel it has more on the map. The heaviest are as large there as on the map, so no star shrinks on the way in. */
 export const SYSTEM_SIZE = { least: 4.5, share: 1 / 3 } as const
 /* Under this radius a star is one pixel; from it the smallest disc. */
@@ -19,6 +21,8 @@ export const BLUE_FROM_K = 9000
 
 /* The inks of a ball from its rim to its middle: one step up from RAMP.star, so its own tone is the body. */
 export const COOL_INKS = [C.maroon, C.starDeepRed, C.starRed, C.starOrange, C.starYellow, C.starPale, C.white] as const
+/* A carbon giant's, dimmed by the soot it stands in. */
+export const SOOTY_INKS = [C.crust, C.maroon, C.starDeepRed, C.starRed, C.starRed, C.starOrange, C.starOrange] as const
 export const HOT_INKS = [C.steel, C.starBlue, C.starWhiteBlue, C.white, C.white] as const
 /* From here on along the star tones a star wears streamers; a cooler one flares. */
 export const STREAMERS_FROM = 3.55
@@ -95,6 +99,10 @@ export const COMPANION_LEAST_PX = 1.5
 /* A young star's dust ring and jets. */
 export const DISC = { inner: 5, outer: 9.6, flat: 0.32, tilt: 1.1, jetFrom: 4, jetTo: 9 } as const
 
+/* A brown dwarf on the map: its ink as one pixel, its smallest disc from the middle out, and its light. */
+export const BROWN_POINT = C.rust
+export const BROWN_INKS = [C.starRed, C.ember, C.maroon] as const
+export const BROWN_HALO = { base: 3, perPx: 1.6, strength: 0.16 } as const
 /* White dwarfs by heat (K), hottest first: their middle, corners and arms; the hottest have longer arms. */
 export const DWARF_LOOKS = [
   { from: 11000, ball: { pos: 6, blue: true }, core: C.white, corner: C.ice, arm: C.starBlue, tip: C.steel, halo: C.starBlue },

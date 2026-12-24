@@ -9,6 +9,9 @@ import { pairMeanAt, pairShapeAt, type PairMotion, type PairReach } from './pair
 import { pairReachInto } from './pairNow'
 import { drawPairPaths } from './pairPath'
 import { COMPANION_SALT, type PairDiscs, type PairPoints } from './pairs'
+import { starMarks, type StarMarks } from './rare/markBook'
+import { openAt } from './rare/markPlace'
+import { drawMarksOver, drawMarksUnder, drawPairSoot, litThrough, placeAt } from './rare/starMarks'
 import { starTime } from './starTime'
 import { drawGiant, drawStar, drawWhiteDwarf, type StarDress } from './stars'
 
@@ -56,6 +59,10 @@ export function drawPairStars(fb: Framebuffer, p: PairPicture): void {
   const fed = pair.stage === 'accreting'
   /* The one lower on the screen passes in front, where they meet at all; gas falls from B to A between the two. */
   const first = fed || points.by < points.ay ? 1 : 0
+  if (starMarks.size > 0 && (p.glow ?? 1) >= 1) {
+    const grow = lodGrow(ppw)
+    drawPairSoot(fb, points, [p.id, p.id ^ COMPANION_SALT], [p.discs.a * grow, p.discs.b * grow], p.realTime, p.dim, openAt(ppw))
+  }
   drawOne(fb, p, first)
   if (fed) {
     drawPairFlow(fb, points, reach, time, p.dim)
@@ -69,22 +76,30 @@ function drawOne(fb: Framebuffer, p: PairPicture, k: 0 | 1): void {
   const [x, y, core] = k === 0 ? [points.ax, points.ay, p.discs.a] : [points.bx, points.by, p.discs.b]
   const id = k === 0 ? p.id : p.id ^ COMPANION_SALT
   const grow = lodGrow(p.ppw)
+  const open = openAt(p.ppw)
   /* The far star of a mid or wide pair stands outside the plates round A. */
   const glow = k === 1 && p.pair.regime !== 'close' ? 1 : (p.glow ?? 1)
+  const marks = star.dwarf || glow < 1 ? undefined : starMarks.of(id)
   if (star.dwarf) {
     drawWhiteDwarf(fb, x, y, star.cooled, grow)
-  } else if (p.discs.giant && leadSunOf(p.pair) === k) {
-    drawGiant(fb, x, y, core, p.realTime, id, p.dim, grow, glow)
-  } else {
-    drawStar(fb, x, y, core, star.mass, p.realTime, id, p.dim, star.mass, grow, p.dim, 0, glow, k === 0 ? p.dress : raysOf(p.dress))
+    return
   }
+  const giant = p.discs.giant && leadSunOf(p.pair) === k
+  drawMarksUnder(fb, placeAt(x, y, core * grow, id, p.dim, open), marks, star.mass, giant, p.realTime)
+  if (giant) {
+    drawGiant(fb, x, y, core, p.realTime, id, p.dim, grow, glow * litThrough(id, marks, p.realTime), marks)
+  } else {
+    drawStar(fb, x, y, core, star.mass, p.realTime, id, p.dim, star.mass, grow, p.dim * litThrough(id, marks, p.realTime), 0, glow, k === 0 ? p.dress : raysOf(p.dress, marks))
+  }
+  drawMarksOver(fb, placeAt(x, y, core * grow, id, p.dim, open), marks, p.realTime)
 }
 
-function raysOf(dress: StarDress | undefined): StarDress | undefined {
+function raysOf(dress: StarDress | undefined, marks: Readonly<StarMarks> | undefined): StarDress | undefined {
   if (dress === undefined) {
     return undefined
   }
   plain.gathered = dress.gathered
   plain.rays = dress.rays
+  plain.marks = marks
   return plain
 }

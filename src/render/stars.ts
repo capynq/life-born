@@ -4,9 +4,16 @@ import { C, RAMP } from './palette'
 import { whiteDwarfTempK } from './closeRemnant'
 import { drawGiantBall } from './giantBall'
 import { DWARF_HALO, DWARF_LOOKS, GIANT_HALO, HALO, POINT_BELOW_PX, SMALLEST_DISC_PX, SPRITE_MAX_PX, TWINKLE, WORN_STEPS, WORN_TO, YOUNG } from './star.constants'
-import { isBlue, paintBall, type Ball } from './starBall'
+import { isBlue, paintBall, paintFlatBall, type Ball } from './starBall'
 import { starSprite } from './starDress'
 import { emitHalo } from './starGlow'
+import { isBrownDwarf } from '../systems/rareStars'
+import { drawBrownDwarf } from './brownDwarf'
+import type { StarMarks } from './rare/markBook'
+import { smooth } from './rare/markPlace'
+import { FLATTENS_BY, SOOT_LIGHT, SOOT_REDDENS } from './rare/rare.constants'
+import { flatLookOf } from './closeStarLook'
+import { StillSprites } from './stillSprite'
 import { drawnRadius } from './starSize'
 import { blit } from './starSprite'
 import { boilOf, growStep, livedTime, motionStill, twinkleWave } from './starTime'
@@ -58,10 +65,13 @@ export interface StarDress {
   spotted: number
   gathered: number
   rays: number
+  /* What a rare star wears (rare/markBook.ts). */
+  marks?: Readonly<StarMarks> | undefined
 }
 
 const GROWN: StarDress = { spotted: 0, gathered: 1, rays: 1 }
 
+const flattened = new StillSprites()
 const shown: Ball = { pos: 0, blue: false }
 
 function ballOf(tone: number, mass: number, gathered: number): Ball {
@@ -89,12 +99,17 @@ export function drawStar(
   glow = 1,
   dress: StarDress = GROWN,
 ): void {
+  if (isBrownDwarf(mass)) {
+    drawBrownDwarf(fb, sx, sy, core * grow, id, dim, haloDim * glow)
+    return
+  }
   const wave = twinkleWave(id, realTime)
   const own = starTone(mass)
   const tone = own + Math.max(0, FAR_TONE_FLOOR - own) * lift
   const ball = ballOf(tone, mass, dress.gathered)
   const ink = toneInk(ball.pos / (RAMP.star.length - 1))
   const r = core * grow
+  const flat = dress.marks === undefined ? 0 : smooth(0, FLATTENS_BY, dress.marks.disc)
   if (r < POINT_BELOW_PX) {
     const px = Math.round(sx)
     const py = Math.round(sy)
@@ -102,19 +117,38 @@ export function drawStar(
       fb.set(px, py, ink)
     }
   } else if (r > SPRITE_MAX_PX) {
-    paintBall(fb, sx, sy, r, ball, dim)
+    if (flat < 1) {
+      paintBall(fb, sx, sy, r, ball, dim * Math.min(1, 2 - 2 * flat))
+    }
+    if (flat > 0) {
+      const { oblate, lean = 0 } = flatLookOf(id, mass, dress.marks?.oblate ?? 0)
+      paintFlatBall(fb, sx, sy, r, ball, 1 + oblate, lean, dim * Math.min(1, 2 * flat))
+    }
   } else {
-    const worn = glow < 1 ? 0 : Math.round(dress.rays * Math.min(1, Math.max(0, (WORN_TO - grow) / (WORN_TO - 1))) * WORN_STEPS)
-    blit(fb, sx, sy, starSprite(ball, drawnRadius(r), id, dress.spotted, growStep(wave), worn), dim)
+    if (flat < 1) {
+      const worn = glow < 1 ? 0 : Math.round(dress.rays * Math.min(1, Math.max(0, (WORN_TO - grow) / (WORN_TO - 1))) * WORN_STEPS)
+      blit(fb, sx, sy, starSprite(ball, drawnRadius(r), id, dress.spotted, growStep(wave), worn), dim * Math.min(1, 2 - 2 * flat))
+    }
+    if (flat > 0) {
+      blit(fb, sx, sy, flattened.of(flatLookOf(id, mass, dress.marks?.oblate ?? 0), drawnRadius(r)), dim * Math.min(1, 2 * flat))
+    }
   }
   const light = (HALO.massBase + HALO.massGain * Math.log10(1 + haloMass)) * haloDim * glow * (1 + TWINKLE.halo * wave)
   emitHalo(fb, sx, sy, HALO.base + HALO.perPx * Math.min(core, HALO.full) + Math.max(0, core - HALO.full), ink, light)
 }
 
 /* A giant with a disc of `core` px, times `grow` past Z0. */
-export function drawGiant(fb: Framebuffer, sx: number, sy: number, core: number, realTime: number, id: number, dim = 1, grow = 1, glow = 1): void {
-  drawGiantBall(fb, sx, sy, core * grow, id, boilOf(id, realTime), dim)
-  emitHalo(fb, sx, sy, GIANT_HALO.base + GIANT_HALO.perPx * core, C.starOrange, GIANT_HALO.strength * dim * glow)
+export function drawGiant(fb: Framebuffer, sx: number, sy: number, core: number, realTime: number, id: number, dim = 1, grow = 1, glow = 1, marks?: Readonly<StarMarks>): void {
+  const soot = marks === undefined ? 0 : smooth(SOOT_REDDENS[0], SOOT_REDDENS[1], marks.soot)
+  drawGiantBall(fb, sx, sy, core * grow, id, boilOf(id, realTime), dim, soot)
+  const px = GIANT_HALO.base + GIANT_HALO.perPx * core
+  const light = GIANT_HALO.strength * dim * glow
+  if (soot < 1) {
+    emitHalo(fb, sx, sy, px, C.starOrange, light * (1 - soot))
+  }
+  if (soot > 0) {
+    emitHalo(fb, sx, sy, px, C.starRed, light * soot * SOOT_LIGHT)
+  }
 }
 
 /* A white dwarf in the colour of its heat, as a disc past Z0. */

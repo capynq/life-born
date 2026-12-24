@@ -14,8 +14,8 @@ export function groundWidthFor(R: number): number {
   return best
 }
 
-/* Bakes toward a level while this frame's budget lasts. */
-export function bakeWithin(bake: Bake, width: number): void {
+/* Takes steps, until one returns false, while this frame's budget lasts. */
+export function workWithin(step: () => boolean): void {
   let now = performance.now()
   if (now - windowStart > FRAME_MS) {
     windowStart = now
@@ -23,8 +23,13 @@ export function bakeWithin(bake: Bake, width: number): void {
   }
   const from = now
   const left = BUDGET_MS - spent
-  while (now - from < left && bakeStep(bake, width)) {
+  while (now - from < left && step()) {
     now = performance.now()
   }
   spent += now - from
+}
+
+/* Bakes toward a level within it. */
+export function bakeWithin(bake: Bake, width: number): void {
+  workWithin(() => bakeStep(bake, width))
 }

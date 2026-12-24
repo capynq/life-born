@@ -134,7 +134,7 @@ export class AskCard {
     window.addEventListener('keydown', (event) => this.onKey(event))
   }
 
-  /* While one is shown the parent carries `is-asking`: the card it covers and the map tips stand aside. */
+  /* While one is shown the parent carries `is-asking`: the card it covers and the tip stand aside. */
   render(view: AskCardView | null): void {
     this.current = view?.item ?? null
     if (view === null) {

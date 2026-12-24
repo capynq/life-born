@@ -1,5 +1,5 @@
 import { hash32 } from '../sim/rng'
-import { BRIGHT_TO, COVER_STEPS, FOLLOWER, GOLDEN, GROUPS, GROUPS_MOST, MAP_H, MAP_W, MARK_BRIGHT, MARK_INKS, SPOT_EDGE, STAR_KINDS, STAR_SALT, THIRD } from './closeStar.constants'
+import { BRIGHT_TO, COVER_STEPS, isSwollen, FOLLOWER, GOLDEN, GROUPS, GROUPS_MOST, MAP_H, MAP_W, MARK_BRIGHT, MARK_INKS, SPOT_EDGE, STAR_KINDS, STAR_SALT, THIRD } from './closeStar.constants'
 import type { StarSurfaceLook } from './closeStarLook'
 
 /* Where a star has its spot groups: a leading spot, a smaller one behind it and sometimes a third between. The same groups carry its arches of gas (starArches.ts). A star with more spots has more and larger groups; the ones it had stay where they were. */
@@ -26,7 +26,7 @@ export function groupsOf(look: Pick<StarSurfaceLook, 'kind' | 'spots' | 'seed'>)
     return []
   }
   const share = spots / COVER_STEPS
-  const count = kind === 'giant' ? GROUPS.giant : Math.min(GROUPS_MOST, GROUPS.least + Math.round(share * share * (GROUPS_MOST - GROUPS.least)))
+  const count = isSwollen(kind) ? GROUPS.giant : Math.min(GROUPS_MOST, GROUPS.least + Math.round(share * share * (GROUPS_MOST - GROUPS.least)))
   return Array.from({ length: count }, (_, i) => {
     const [from, span] = i < GROUPS.nearCount ? GROUPS.near : GROUPS.far
     return {

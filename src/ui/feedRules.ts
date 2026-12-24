@@ -113,6 +113,7 @@ export const LOGGED_BY_FEED: ReadonlySet<MessageKey> = new Set<MessageKey>([
   'firstMegastructure',
   'galaxyUnited',
   'firstCivLost',
+  'firstRare',
   'civAsk',
   'civChose',
   'civDecidedAlone',

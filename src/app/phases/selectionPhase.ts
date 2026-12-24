@@ -1,3 +1,4 @@
+import { pickMoonPlane } from '../../render/moonPlane'
 import { findRogue, hostSystemId, hostsSystem } from '../../systems'
 import { planetLossMessage, say } from '../../ui/messages'
 import { indexOfId } from '../../ui/selection'
@@ -86,7 +87,7 @@ export class SelectionPhase {
   }
 
   observe(c: TickContext): void {
-    const { selection, naming, selector, ended } = this.d
+    const { selection, naming, selector, ended, lookup } = this.d
     const { at, index } = c
     const status = selection.observe(index >= 0)
     ended.observe(status, at)
@@ -94,6 +95,8 @@ export class SelectionPhase {
     if (selection.id === null) {
       selector.dropPlanet()
     }
+    const body = selector.bodyOfSelection()
+    pickMoonPlane(body === null || body.planetIndex === null || body.moonIndex === null ? null : (lookup.systemAround(body.starId).planets.find((p) => p.index === body.planetIndex)?.moons[body.moonIndex] ?? null))
     c.status = status
   }
 }

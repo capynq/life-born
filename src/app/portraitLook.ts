@@ -4,6 +4,7 @@ import { holdsSwarm, swarmTone } from '../render/swarmSize'
 import { pairRoles } from '../render/selfKind'
 import { Kind } from '../sim/bodies'
 import { livingIsB, pairAt } from '../systems/pairDisplay'
+import { cardMarks } from '../ui/markedStar'
 import { holeLook, neutronLook, starLook, type StarLook } from '../ui/starPortrait'
 import { neutronAxis, neutronPhase } from '../render/neutronStar'
 import { remnantBook } from '../render/remnantBook'
@@ -56,16 +57,17 @@ function bodyLookOf(seed: number, frame: FrameData, index: number, realTime: num
     return starLook(kind, flags, frame.mass[index], age, 0, { id, omega: 0, disc: null })
   }
   const pair = pairAt(seed, frame, index, id)
+  const marks = cardMarks(id)
   const mass = pair?.mA ?? frame.mass[index]
   const forming = hostForming(frame, index)
   const { omega } = rotationNow(kind, mass, age, frame.life[index], frame.rot[index], frame.rotAge[index])
   const facts = { id, omega, disc: forming === 0 ? null : discPhaseOf(systemOfStar(seed, hostSystemId(frame, index)), forming) }
   if (pair === null) {
-    return starLook(kind, flags, mass, age, 0, facts)
+    return starLook(kind, flags, mass, age, 0, { ...facts, marks })
   }
-  const companion = { look: starLook(Kind.Star, livingIsB(pair) ? flags : 0, pair.mB, age, 0, { id: id ^ COMPANION_SALT, omega, disc: null }), close: pair.stage === 'commonEnvelope', inside: pair.regime === 'close' }
+  const companion = { look: starLook(Kind.Star, livingIsB(pair) ? flags : 0, pair.mB, age, 0, { id: id ^ COMPANION_SALT, omega, disc: null, marks: cardMarks(id ^ COMPANION_SALT) }), close: pair.stage === 'commonEnvelope', inside: pair.regime === 'close' }
   if (pairRoles(pair.stage).a === 'whiteDwarf') {
     return { ...starLook(Kind.WhiteDwarf, 0, mass, PAIR_DWARF_COOLING_AGE, 0, { ...facts, omega: 0 }), pair: companion }
   }
-  return { ...starLook(kind, flags, mass, age, 0, { ...facts, disc: null }), pair: companion }
+  return { ...starLook(kind, flags, mass, age, 0, { ...facts, disc: null, marks }), pair: companion }
 }

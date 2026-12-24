@@ -4,6 +4,8 @@ export type FloatingId = (typeof FLOATING_IDS)[number]
 
 export interface FloatingPanel {
   readonly isOpen: boolean
+  /* Open as a small bar beside which the player plays on. */
+  readonly folded?: boolean
   toggle(): unknown
   close(): void
 }
@@ -14,8 +16,9 @@ export class FloatingPanels {
     private readonly clearTips: () => void,
   ) {}
 
+  /* Whether a window stands in the way of the play. */
   get anyOpen(): boolean {
-    return FLOATING_IDS.some((id) => this.panels[id].isOpen)
+    return FLOATING_IDS.some((id) => this.panels[id].isOpen && this.panels[id].folded !== true)
   }
 
   toggle(id: FloatingId): boolean {

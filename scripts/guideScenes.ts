@@ -258,6 +258,8 @@ export const SCENES: readonly Scene[] = [
         await settle(page, 1200)
       }
       await press(page, 'g', 900)
+      /* The rare things are looked for a slice a frame, then painted one a frame. */
+      await settle(page, 4000)
       await rest(page)
     },
   },

@@ -16,7 +16,7 @@ const BLUE_TO: readonly [number, number, number] = [0.6, 0.8, 1]
 export const REDSHIFT_SPEED_REF = 10
 export const REDSHIFT_CAP = 0.5
 
-export const DARK_AGES_TEXT = 'The dark ages — gravity gathers gas into a cosmic web. The first stars are coming. Worlds and life come later.'
+export const DARK_AGES_TEXT = 'Dark ages · gravity gathers gas'
 
 export interface FirstLightMark {
   id: number

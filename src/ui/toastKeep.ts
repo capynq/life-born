@@ -27,6 +27,7 @@ export const FIRST_TOAST_KEYS: ReadonlySet<string> = new Set<string>([
   'firstMegastructure',
   'galaxyUnited',
   'firstCivLost',
+  'firstRare',
 ])
 
 const SAVED_TOAST_KEY = /^yourStar|^starAdopted$|^savedEvent$|^savedWorld|^civAsk$|^civDecidedAlone$|^civEnded$/

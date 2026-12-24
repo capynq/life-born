@@ -191,7 +191,6 @@ export class HudPhase {
   after(c: TickContext): void {
     const { hints, feed, codex, fatePicker, milestones, onboarding, titleCard, breadcrumb, closeHints, crumbPort, flags, closeUp, opening } = this.d
     const { at, epoch, darkLine, frame } = c
-    const quietOn = flags.quiet
     if (feed.isOpen || (codex.isOpen && codex.tab === 'story')) {
       milestones.markDone('log')
     }
@@ -206,13 +205,17 @@ export class HudPhase {
     if (!closeShown && !closeUp.traveling) {
       closeHints.leftCloseUp()
     }
-    onboarding.notify('tick', at)
+    const begun = epoch !== 'singularity'
+    if (begun) {
+      onboarding.notify('tick', at)
+    }
     milestones.notify('tick', at)
     titleCard.setCompact(closeUp.stop() !== 'system')
     titleCard.update(at)
     breadcrumb.update(breadcrumbParts(crumbSourceOf(crumbPort)))
-    hints.show(quietOn ? null : (milestones.line ?? darkLine ?? onboarding.lineAt(at)))
-    fatePicker?.setVisible(epoch === 'singularity')
+    hints.show(begun ? milestones.line ?? darkLine ?? onboarding.lineAt(at) : null, flags.quiet)
+    hints.begin(!begun && frame !== null && !opening.bang.pressed)
+    fatePicker?.setVisible(!begun)
     opening.darkAgesStep(darkLine !== null, frame === null ? null : frame.epochTime)
   }
 }

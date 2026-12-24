@@ -2,9 +2,10 @@ import type { PlanetSpec } from '../systems'
 import type { Framebuffer } from './framebuffer'
 import { groundPut } from './groundPut'
 import { C } from './palette'
-import { TAU, LOOK, ORBIT_MAX_DOTS, moonDrawPx, moonVisible, moonAnchorInto, planetRadiusPx } from './planetGeometry'
+import { TAU, LOOK, ORBIT_MAX_DOTS, moonDrawPx, moonShown, moonAnchorInto, planetRadiusPx } from './planetGeometry'
+import { moonInFront, planeOf, type MoonPlane } from './moonPlane'
 import { put } from './planetPrimitives'
-import { isFrontPhase, moonAngleAt, type Light } from './closeFrame'
+import { moonAngleAt, type Light } from './closeFrame'
 import { drawFlatWorld } from './smallWorld'
 import { MOON_GLOBE_FROM_PX } from './smallWorld.constants'
 import type { Point } from './planetGeometry'
@@ -34,12 +35,18 @@ export function drawMoonRing(
   sy: number,
   orbit: number,
   alpha: number,
+  plane?: MoonPlane,
 ): void {
+  const cos = plane?.cos ?? 1
+  const sin = plane?.sin ?? 0
+  const flat = plane?.flat ?? 1
   const dots = Math.min(ORBIT_MAX_DOTS, Math.max(12, Math.ceil((TAU * orbit) / MOON_RING_STEP_PX)))
   for (let k = 0; k < dots; k++) {
     const a = (TAU * k) / dots
-    const x = sx + orbit * Math.cos(a)
-    const y = sy + orbit * Math.sin(a)
+    const u = orbit * Math.cos(a)
+    const v = orbit * Math.sin(a) * flat
+    const x = sx + u * cos - v * sin
+    const y = sy + u * sin + v * cos
     groundPut(fb, Math.floor(x), Math.floor(y), MOON_PATH_INK, alpha * MOON_PATH_ALPHA)
   }
 }
@@ -60,13 +67,16 @@ export function drawMoons(
   before: boolean,
 ): void {
   const planetBasePx = planetRadiusPx(p.radiusEarth)
-  for (const orbit of orbits) {
-    if (before && moonVisible(orbit, planetPx)) {
-      drawMoonRing(fb, sx, sy, orbit, alpha)
-    }
+  if (before) {
+    p.moons.forEach((m, j) => {
+      const plane = planeOf(m)
+      if (moonShown(m, orbits[j], planetPx) && plane?.path !== 0) {
+        drawMoonRing(fb, sx, sy, orbits[j], alpha * (plane?.path ?? 1), plane)
+      }
+    })
   }
   p.moons.forEach((m, j) => {
-    if (!moonVisible(orbits[j], planetPx) || isFrontPhase(moonAngleAt(m, t)) === before) {
+    if (!moonShown(m, orbits[j], planetPx) || moonInFront(m, moonAngleAt(m, t)) === before) {
       return
     }
     moonAnchorInto(scratchPoint, sx, sy, orbits[j], m, t)

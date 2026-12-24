@@ -1,4 +1,4 @@
-import { BRIGHT_LIFT, DEPTHS, LIMB_LEAST, MARK_BRIGHT, MARK_INKS, PATTERN, PULSE, STAR_KINDS, SURFACE_GLOW, TONE_UNITS, type StarKind } from './closeStar.constants'
+import { BRIGHT_LIFT, DEPTHS, isSwollen, LIMB_LEAST, MARK_BRIGHT, MARK_INKS, PATTERN, PULSE, PULSE_AMP, STAR_KINDS, SURFACE_GLOW, TONE_UNITS, type StarKind, type StarKindLook } from './closeStar.constants'
 import { PALETTE_RGB } from './palette'
 import { detailOf } from './starEdge'
 
@@ -15,14 +15,14 @@ export class StarTones {
   readonly pulse = new Float32Array(PULSES)
   readonly lift = new Float32Array(MARK_INKS + MARK_BRIGHT + 1)
   readonly emit: Float32Array
-  private readonly look: (typeof STAR_KINDS)[StarKind]
+  private readonly look: StarKindLook
   private readonly period: number
   private detail = -1
 
   constructor(kind: StarKind) {
     const look = STAR_KINDS[kind]
     this.look = look
-    this.period = kind === 'giant' ? PULSE.giant : PULSE.period
+    this.period = isSwollen(kind) ? PULSE.giant : PULSE.period
     this.emit = Float32Array.from({ length: look.ramp.length * 3 }, (_, k) => PALETTE_RGB[look.ramp[Math.floor(k / 3)] * 3 + (k % 3)] / 255)
     for (let m = MARK_INKS + 1; m < this.lift.length; m++) {
       this.lift[m] = ((m - MARK_INKS) / MARK_BRIGHT) * BRIGHT_LIFT * TONE_UNITS
@@ -35,15 +35,16 @@ export class StarTones {
   }
 
   prepare(r: number, time: number): void {
-    const detail = detailOf(r)
+    const detail = this.look.bold === true ? 1 : detailOf(r)
     if (detail !== this.detail) {
       this.detail = detail
       for (let d = 0; d < DEPTHS; d++) {
         this.gain[d] = (this.look.amp * (PATTERN.edge + PATTERN.middle * ((d + 0.5) / DEPTHS)) * (PATTERN.plain + PATTERN.detail * detail)) / TONE_UNITS
       }
     }
+    const share = PULSE.share * Math.min(1, PULSE_AMP / this.look.amp)
     for (let p = 0; p < PULSES; p++) {
-      this.pulse[p] = PULSE.share * TONE_UNITS * Math.sin(TAU * (time / this.period + p / PULSES))
+      this.pulse[p] = share * TONE_UNITS * Math.sin(TAU * (time / this.period + p / PULSES))
     }
   }
 }

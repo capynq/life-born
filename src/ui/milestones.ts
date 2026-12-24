@@ -1,18 +1,11 @@
 import type { HintLine } from './onboarding'
+import { PROMPT_TEXT } from './tips.constants'
 
 export const STAR_PROMPT_AFTER_MS = 40000
 export const PROMPT_HOLD_MS = 10000
 
 export type MilestoneSignal = 'bang' | 'star' | 'galaxy' | 'habitable' | 'closeup' | 'logBadge' | 'civ' | 'tick'
 export type FirstKind = 'star' | 'galaxy' | 'habitable' | 'closeup'
-
-export const PROMPT_TEXT = {
-  stars: 'Stars take a while · ] speeds time up',
-  galaxy: 'A galaxy has formed · press G to find it',
-  habitable: 'A habitable world · press N to visit',
-  log: 'L opens Story',
-  civ: 'A civilisation spreads · a line in its colour rings its stars, and the list on the left names every one (V fills them with glass)',
-} as const
 
 export type PromptId = keyof typeof PROMPT_TEXT
 
@@ -88,6 +81,14 @@ export class Milestones {
     const pulse = this.pendingPulse
     this.pendingPulse = null
     return pulse
+  }
+
+  /* Every prompt whose reason still holds comes round again. */
+  again(): void {
+    this.fired.clear()
+    this.satisfied.clear()
+    this.queue.length = 0
+    this.active = null
   }
 
   retract(id: PromptId): void {

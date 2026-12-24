@@ -25,6 +25,9 @@ import type { MemberYield } from './memberYield'
 import { SWARM_KEEP } from './swarmSize.constants'
 import { drawGhosts, strayAt } from './strays'
 import type { SwarmStars } from './swarmStars'
+import { drawLoneDisc, loneDiscOf } from './birthDisc/loneBook'
+import { lostWorldPx } from './smallBodies'
+import { starDiscs } from './starDisc'
 
 const FAR_HALO_KEEP = 0.3
 /* The share of its glow a star that is not of the lit galaxy gives up. Its disc stays whole: thinned out it would be a grid of holes. */
@@ -119,7 +122,10 @@ export function drawBodies(
         star.dim = dim
         star.haloDim = haloDim
         star.lift = farMix
+        const starPx = loneDiscOf(starId) === null ? 0 : starDiscs(view, i, camera.zoom, worldSeed, pair).a * grow
+        drawLoneDisc(fb, starId, sx, sy, starPx, 'far', dim)
         drawMapStar(fb, view, i, star)
+        drawLoneDisc(fb, starId, sx, sy, starPx, 'near', dim)
         break
       }
       case Kind.WhiteDwarf: {
@@ -151,7 +157,10 @@ export function drawBodies(
             hidden.add(id)
             break
           }
+          const lostPx = lostWorldPx(view, i, id, worldSeed) * grow
+          drawLoneDisc(fb, id, sx, sy, lostPx, 'far')
           drawLostWorld(fb, view, i, id, sx, sy, camera.zoom, worldSeed, ambientAt(view.x[i], view.y[i], state.galaxies ?? [], camera.period))
+          drawLoneDisc(fb, id, sx, sy, lostPx, 'near')
         } else {
           fillCircle(fb, sx, sy, size, C.ocean)
         }

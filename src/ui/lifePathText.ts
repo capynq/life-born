@@ -4,6 +4,7 @@ export const LIFE_PATH_LABEL = 'Its life so far, and what comes next'
 export const LIFE_PATH_TIP = {
   cloud: 'A cloud of gas',
   star: 'A star that shines',
+  brown: 'A brown dwarf: never hot enough to be a star, it only cools',
   giant: 'A red giant: old and swollen',
   dwarf: 'A white dwarf: the core left behind',
   neutron: 'A neutron star: a crushed core',

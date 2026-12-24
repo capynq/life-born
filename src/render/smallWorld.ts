@@ -37,8 +37,8 @@ function drawRinged(fb: Framebuffer, cx: number, cy: number, r: number, ring: Ri
   }
 }
 
-/* A world at any size, on the map and past Z0 alike: its own globe (closeGlobe.ts), lit from its star, `share` of its pixels let through. So the picture that grows into the close-up is the one that was there. Only a small ring differs: solid, then dissolving into the globe's own bands. */
-export function drawWorld(fb: Framebuffer, x: number, y: number, r: number, rig: CloseBodyRig, light: Light, time: number, share: number, draw?: CloseDrawOptions): void {
+/* A world at any size, on the map and past Z0 alike: its own globe (closeGlobe.ts), lit from its star, `share` of its pixels let through. So the picture that grows into the close-up is the one that was there. Only a small ring differs: solid, then dissolving into the globe's own bands. `ringShare` is how much of its ring has come out of the disc it was born with. */
+export function drawWorld(fb: Framebuffer, x: number, y: number, r: number, rig: CloseBodyRig, light: Light, time: number, share: number, draw?: CloseDrawOptions, ringShare = 1): void {
   if (r < TINY_WORLD_PX) {
     drawFlatWorld(fb, x, y, r, rig.day, false, null, light, share)
     if (rig.glows) {
@@ -48,9 +48,26 @@ export function drawWorld(fb: Framebuffer, x: number, y: number, r: number, rig:
   }
   const cx = Math.round(x)
   const cy = Math.round(y)
-  const ring = rig.slot.current?.rings ?? null
+  const held = rig.slot.current?.rings ?? null
+  const ring = ringShare > 0 ? held : null
   const reach = Math.ceil(worldReachPx(r, ring)) + 3
   drawShared(fb, cx, cy, reach, share, () => {
+    const bare = (): void => {
+      rig.small.draw(fb, cx, cy, r, rig.ringless, light, time, draw)
+    }
+    if (held !== null && ringShare < 1) {
+      bare()
+      if (ring !== null) {
+        drawDissolved(fb, cx, cy, reach, ringShare, () => {
+          if (r >= FULL_RING_PX) {
+            rig.globe.draw(fb, cx, cy, r, rig.slot, light, time, draw)
+          } else {
+            drawRinged(fb, cx, cy, r, ring, light, bare)
+          }
+        })
+      }
+      return
+    }
     const own = (): void => {
       rig.globe.draw(fb, cx, cy, r, rig.slot, light, time, draw)
     }
@@ -58,7 +75,7 @@ export function drawWorld(fb: Framebuffer, x: number, y: number, r: number, rig:
       own()
       return
     }
-    drawRinged(fb, cx, cy, r, ring, light, () => rig.small.draw(fb, cx, cy, r, rig.ringless, light, time, draw))
+    drawRinged(fb, cx, cy, r, ring, light, bare)
     if (r > SMALL_RING_PX) {
       const mix = (r - SMALL_RING_PX) / (FULL_RING_PX - SMALL_RING_PX)
       drawDissolved(fb, cx, cy, reach, mix, own)

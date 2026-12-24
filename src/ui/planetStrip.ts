@@ -1,4 +1,5 @@
 import { Bloom } from '../render/bloom'
+import { DiscStill, discStep } from '../render/birthDisc/discStill'
 import { drawGlobe, lockedRotation, type GlobeOptions } from '../render/globe'
 import { colonyMark, type ColonyLook } from '../render/colonies/colonyRule'
 import { ColonyView } from '../render/colonies/colonyView'
@@ -40,6 +41,8 @@ const NO_SEED = -1
 const NO_CURRENT = -1
 /* What making a world's surfaces may take of one frame, in ms. */
 const BAKE_MS = 2
+/* Its picture is made anew once a disc has aged this many steps, as a power of two. */
+const DISC_SHIFT = 3
 
 export interface StripSystem {
   key: number
@@ -76,9 +79,10 @@ interface Slot {
   gate: number
   /* The state of a home world's towns it was drawn with, in steps. */
   home: string
-  /* And of a colony on it. */
+  /* And of a colony on it and a birth disc round it. */
   settled: string
   colony: ColonyView
+  disc: DiscStill
   view: MorphSurface
   stamp: number
   /* Whether the view holds the surfaces of what the slot now stands for, and the work that is making them. */
@@ -269,6 +273,7 @@ export class PlanetStrip {
       home: '',
       settled: '',
       colony: new ColonyView(),
+      disc: new DiscStill(),
       view: new MorphSurface(),
       stamp: -1,
       made: false,
@@ -352,7 +357,7 @@ export class PlanetStrip {
     const stamp = status === 'present' ? this.track(slot, held, now, index, seed) : -1
     const map = this.mapOf(planet)
     const home = map === null ? '' : `${map.rec}|${map.era}|${Math.round(4 * Math.log2(1 + map.living))}`
-    const settled = colonyMark(this.colonies[index] ?? null)
+    const settled = `${colonyMark(this.colonies[index] ?? null)}|${discStep(planet) >> DISC_SHIFT}`
     const same = seed === slot.seed && home === slot.home && settled === slot.settled && state.cls === slot.cls && planet.wet === slot.wet && status === slot.status && gate === slot.gate && stamp === slot.stamp
     if (same && bucket === slot.bucket) {
       return
@@ -446,7 +451,9 @@ export class PlanetStrip {
     slot.colony.settle(surface, climate, this.colonies[index] ?? null, lock === 'locked')
     this.opts.colony = slot.colony
     slot.fb.clear(C.void)
-    drawGlobe(slot.fb, slot.fb.emissive, SLOT_CENTER, SLOT_CENTER, SLOT_RADIUS, surface, this.opts, climate)
+    slot.disc.draw(slot.fb, planet, SLOT_RADIUS, this.opts.lightDir, (r, rings) => {
+      drawGlobe(slot.fb, slot.fb.emissive, SLOT_CENTER, SLOT_CENTER, r, surface, { ...this.opts, rings }, climate)
+    })
     slot.presenter.present(slot.fb, this.bloom)
   }
 

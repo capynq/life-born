@@ -10,6 +10,9 @@ import { starTempK } from '../systems/spin'
 import type { CardLines, CardNaming } from '../ui/describeKind'
 import { formatCount, formatSignificant } from '../ui/describeFormat'
 import { cardLines } from '../ui/describeStar'
+import { starMarks } from '../render/rare/markBook'
+import { cardMarks } from '../ui/markedStar'
+import { rareStarLines } from '../ui/rareWords'
 import { starLook, type StarLook } from '../ui/starPortrait'
 import { formatOrbit, formatYears, yearsOf } from '../ui/timeScale'
 import type { FrameData } from '../worker/protocol'
@@ -36,7 +39,7 @@ export function pairTogetherLine(pair: PairDisplay, mean: number): string {
 function linesOf(star: SunFacts, age: number, name: string, naming: CardNaming | undefined): CardLines {
   const own = naming === undefined ? undefined : { ...naming, name }
   if (!star.dwarf) {
-    return { ...cardLines(Kind.Star, star.mass, star.giant ? Flag.Giant : 0, age, star.life, own), title: name }
+    return { ...rareStarLines(cardLines(Kind.Star, star.mass, star.giant ? Flag.Giant : 0, age, star.life, own), starMarks.of(star.id), true), title: name }
   }
   /* Both stars are as old as each other: its years are counted from their one birth. */
   const lines = cardLines(Kind.WhiteDwarf, star.mass, 0, star.age, 0, own, { progenitor: progenitorOf(star.mass) })
@@ -50,7 +53,7 @@ export function pairStarCard(seed: number, frame: FrameData, index: number, sun:
     return null
   }
   const star = facts.suns[sun]
-  const own = { id: star.id, omega: star.omega, disc: null }
+  const own = { id: star.id, omega: star.omega, disc: null, marks: star.dwarf ? undefined : cardMarks(star.id) }
   const kelvin = star.dwarf ? whiteDwarfTempK(star.age) : star.giant ? GIANT_K : starTempK(star.mass)
   const lines = linesOf(star, frame.age[index], sunName(name, sun), naming)
   if (star.dwarf) {

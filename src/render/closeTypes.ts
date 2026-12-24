@@ -13,6 +13,9 @@ import type { Tier } from './lod'
 import type { Look } from './planetGeometry'
 import type { CometLight, CometLook } from './cometBody'
 import type { ImpactMark } from './impactFlash'
+import type { WorldWear } from '../systems/rareWorlds'
+import type { DiscPlace } from './birthDisc/discPlace'
+import type { MoonPlane } from './moonPlane'
 
 export interface CloseActor {
   layer: number
@@ -33,6 +36,13 @@ export interface CloseActor {
   flat?: boolean
   alpha?: number
   tier?: Tier
+  /* The disc a young giant still wears. */
+  disc?: DiscPlace | null
+  /* What its star or its youth has made of it, and the world's own key. */
+  wear?: Readonly<WorldWear> | null
+  m0?: number
+  /* How much of its own ring is out of the disc it was born in, where `disc` does not say. */
+  ringShare?: number
 }
 
 export interface CloseRing {
@@ -40,6 +50,7 @@ export interface CloseRing {
   cy: number
   r: number
   alpha?: number
+  plane?: MoonPlane
 }
 
 /* The comet a close-up is built around (LB-129 P2): where its nucleus sits on screen, its radius there, what the picture reads and the light toward the star. `key` is the row key, so the system view skips the head drawn here. */

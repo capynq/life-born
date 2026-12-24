@@ -1,4 +1,6 @@
 import { Flag, Kind } from '../sim/bodies'
+import { isBrownDwarf } from '../systems/rareStars'
+import { BROWN_WORDS } from './rareWords.constants'
 import { lowerFirst } from './sentence'
 
 const KIND_NAMES: ReadonlyMap<number, string> = new Map<number, string>([
@@ -106,14 +108,15 @@ export function isGiant(kind: number, flags: number): boolean {
   return kind === Kind.Star && (flags & Flag.Giant) !== 0
 }
 
-export function kindName(kind: number, flags = 0): string {
+/* With its mass a star too light to burn has its true name. */
+export function kindName(kind: number, flags = 0, mass = 0): string {
   if (isGiant(kind, flags)) {
     return 'Red giant'
   }
   if (kind === Kind.NeutronStar && (flags & QUIET_NEUTRON_FLAG) !== 0) {
     return 'Neutron star'
   }
-  return KIND_NAMES.get(kind) ?? 'Body'
+  return kind === Kind.Star && isBrownDwarf(mass) ? BROWN_WORDS.name : (KIND_NAMES.get(kind) ?? 'Body')
 }
 
 export function describe(kind: number, mass: number, flags = 0): string {

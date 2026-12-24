@@ -61,7 +61,7 @@ export const BODY_KINDS: Readonly<Record<string, number>> = {
 }
 export const SUBJECT_KINDS: readonly string[] = ['galaxy', 'home', 'planet', 'moon', 'binary', ...Object.keys(BODY_KINDS)]
 
-export const HIDE_CSS = '.toasts, .hint, .title-card, .speed-pill, .tooltip { visibility: hidden !important; } #ui * { transition: none !important; animation: none !important; caret-color: transparent !important; }'
+export const HIDE_CSS = '.toasts, .hint, .dark-skip, .title-card, .speed-pill, .tooltip { visibility: hidden !important; } #ui * { transition: none !important; animation: none !important; caret-color: transparent !important; }'
 export const BARE_CSS = '#ui { opacity: 0 !important; }'
 export const BLANK_PIXELS = 16
 export const SETTLE_MS = 1200

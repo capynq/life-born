@@ -74,13 +74,17 @@ describe('galaxy finder keys and panels', () => {
 
   test('the finder is one floating panel: opening it closes the others', () => {
     expect(FLOATING_IDS).toContain('galaxies')
-    const panels = { help: panel(), codex: panel(), log: panel(), settings: panel(), galaxies: panel() }
+    const panels = { help: panel(), codex: panel(), log: panel(), settings: panel(), galaxies: Object.assign(panel(), { folded: false }) }
     const floating = new FloatingPanels(panels, () => {})
     floating.toggle('help')
     expect(floating.anyOpen).toBe(true)
     floating.toggle('galaxies')
     expect(panels.help.isOpen).toBe(false)
     expect(panels.galaxies.isOpen).toBe(true)
+    expect(floating.anyOpen).toBe(true)
+    panels.galaxies.folded = true
+    expect(floating.anyOpen).toBe(false)
+    panels.galaxies.folded = false
     floating.close('galaxies')
     expect(floating.anyOpen).toBe(false)
   })

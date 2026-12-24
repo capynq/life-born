@@ -12,6 +12,9 @@ import { pushMoons } from './closeMoons'
 import { aroundIn, scratchLight, planetKey, focusDrawOptions, lookOf } from './closeSceneDraw'
 import { capDetail, pushNeighbours } from './closeNeighbours'
 import { marksGlobe } from './worldGlobe'
+import { discPlaceOf } from './birthDisc/discPlace'
+import { wearOf } from './worldWear/wearBook'
+import { ballShare } from './worldWear/wornSize'
 import type { CloseActor, CloseRing, CloseScene, CloseInput } from './closeTypes'
 
 export const LAYER_BACK = 1
@@ -61,6 +64,8 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
   const draw = focusDrawOptions(input, time, scratchPlanet)
 
   const planetR = drawnPlanetPx(spec, planet, zoom)
+  const disc = discPlaceOf(spec, planet, zoom)
+  const wear = wearOf(planet)
   const planetRig = rigs.acquire(
     planetKey(input.starId, planetIndex),
     true,
@@ -70,9 +75,9 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
   )
   const planetLight = { x: scratchLight.x, y: scratchLight.y }
   const world = input.world?.(planet.index)
-  actors.push({ layer: LAYER_FOCUS, sx: px, sy: py, r: planetR, planetIndex, moonIndex: null, rig: planetRig, fallback: lookFor(state.cls), light: planetLight, time, alpha, flat: !wearsGlobe(planetR, zoom, alpha), draw: world === undefined ? draw : { ...draw, clouds: marksGlobe(world) ? false : draw?.clouds, world } })
+  actors.push({ layer: LAYER_FOCUS, sx: px, sy: py, r: planetR, planetIndex, moonIndex: null, rig: planetRig, fallback: lookFor(state.cls), light: planetLight, time, alpha, disc, wear, m0: planet.m0, flat: !wearsGlobe(planetR, zoom, alpha), draw: world === undefined ? draw : { ...draw, clouds: marksGlobe(world) ? false : draw?.clouds, world } })
 
-  pushMoons(actors, rings, rigs, input, frame, planetIndex, px, py, planetR, alpha, { back: LAYER_BACK, front: LAYER_FRONT, focus: moon === undefined ? null : { moonIndex, layer: LAYER_FOCUS_MOON, draw } })
+  pushMoons(actors, rings, rigs, input, frame, planetIndex, px, py, planetR * ballShare(wear), alpha, { back: LAYER_BACK, front: LAYER_FRONT, focus: moon === undefined ? null : { moonIndex, layer: LAYER_FOCUS_MOON, draw } })
   const drawnPlanets = (1 << planetIndex) | pushNeighbours(actors, rings, rigs, input, frame, planetIndex)
   capDetail(actors, FOCUS_LAYERS, input.viewW, input.freeH ?? input.viewH)
   return { starId: input.starId, planetIndex, moonIndex, frame, actors, rings, drawnPlanets }

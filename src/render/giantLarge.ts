@@ -1,7 +1,7 @@
 import { BAYER4, bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
 import { cellsOf, cellTone, edgeAt, gasInk, plumeAt, toneAt } from './giantCells'
-import { BOIL_STEPS, COOL_INKS, GAS_PX, GIANT_ANGLES, GIANT_GRID, LUMPS, PLUMES, SPRITE_MAX_PX } from './star.constants'
+import { BOIL_STEPS, GAS_PX, GIANT_ANGLES, GIANT_GRID, LUMPS, PLUMES, SPRITE_MAX_PX } from './star.constants'
 import { turnOf } from './turnOf'
 
 /* A giant too large for a sprite, seen on the way into it until its surface is made: its cells are worked out once on a small grid and read between its points, its edge once by the angle, so its size on screen costs no more than its pixels. */
@@ -40,7 +40,7 @@ function between(table: Float32Array, at: number, u: number, v: number): number 
   return top + (low - top) * v
 }
 
-export function paintGiant(fb: Framebuffer, cx: number, cy: number, r: number, seed: number, step: number, dim: number): void {
+export function paintGiant(fb: Framebuffer, cx: number, cy: number, r: number, seed: number, step: number, dim: number, inks: readonly number[]): void {
   prepare(seed, step)
   const gas = GAS_PX / SPRITE_MAX_PX
   const far = LUMPS.most + gas
@@ -63,7 +63,7 @@ export function paintGiant(fb: Framebuffer, cx: number, cy: number, r: number, s
       const o = (cy + y) * width + cx + x
       if ((x & 1) === 1 && v >= 0 && x < inside && -x < inside) {
         const i = v | 0
-        pixels[o] = v - i > BAYER4[dither + (x & 3)] ? COOL_INKS[i + 1] : COOL_INKS[i]
+        pixels[o] = v - i > BAYER4[dither + (x & 3)] ? inks[i + 1] : inks[i]
         continue
       }
       const d = Math.sqrt(x * x + y * y) / r
@@ -84,7 +84,7 @@ export function paintGiant(fb: Framebuffer, cx: number, cy: number, r: number, s
       const at = row * GIANT_GRID + column
       v = toneAt(between(heats, at, gx - column, gy - row), between(shades, at, gx - column, gy - row), Math.sqrt(Math.max(0, 1 - (d / edge) ** 2)))
       const i = v | 0
-      pixels[o] = v - i > BAYER4[dither + (x & 3)] ? COOL_INKS[i + 1] : COOL_INKS[i]
+      pixels[o] = v - i > BAYER4[dither + (x & 3)] ? inks[i + 1] : inks[i]
     }
   }
 }

@@ -95,13 +95,14 @@ export interface NamingPort {
   saveOnce(ref: SavedRef): boolean
   galaxies: GalaxyNames
   quiet(): boolean
+  tipsOn(): boolean
   systemOf(bodyId: number): number
   galaxyNameOfBody(id: number): string | undefined
   heartTitleOf(holeId: number): string | null
   massOf(id: number): number | undefined
   pushStory(change: BookChange, body: number | null): void
   toast(messages: readonly Message[]): void
-  hint(text: string): void
+  hint(text: string): void | (() => void)
 }
 
 export interface OpeningPort extends FinalePort {

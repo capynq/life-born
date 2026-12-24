@@ -17,7 +17,9 @@ import { paintPairPaths, pairSpotsOf, pairWayOf, type PairTurn } from './pairPor
 import { paintPlates, swarmKey } from './swarmPortrait'
 import { CORE_SHARE } from '../render/swarmSize.constants'
 import { SWARM_COMPANION_MIN, SWARM_FRAME_SHARE, SWARM_PAIR_GAP, SWARM_PAIR_TILT, SWARM_TWIN_FILL } from './swarmPortrait.constants'
-import { paintLostWorld, paintStar, type StarFace } from './starFace'
+import type { StarMarks } from '../render/rare/markBook'
+import { markedRadius, marksKey } from './markedStar'
+import { loneOf, paintDisced, paintLostWorld, paintPairSoot, paintStar, type StarFace } from './starFace'
 
 export const STAR_PORTRAIT_ART = 48
 /* The info card's portrait (LB-127): the same look at more art pixels, every length scaled from the 48-pixel frame. */
@@ -64,13 +66,14 @@ export interface StarFacts {
   id: number
   omega: number
   disc: DiscPhase | null
+  marks?: StarMarks | undefined
 }
 
 const PLAIN: StarFacts = { id: 0, omega: 0, disc: null }
 
 /* The look of a body's card portrait (a hole's and a neutron star's are drawn by their own renderers, small enough that their light fits the frame): the surface, spots and flattening its close-up has, a star's size by its mass, a white dwarf's colour by its cooling. Without an age a star is grown. */
 export function starLook(kind: number, flags: number, mass: number, age?: number, lambda = 0, facts: StarFacts = PLAIN): StarLook {
-  const { id, omega, disc } = facts
+  const { id, omega, disc, marks } = facts
   if (kind === Kind.Dust) {
     return { kind: 'gas', radius: 0, gas: id }
   }
@@ -87,7 +90,8 @@ export function starLook(kind: number, flags: number, mass: number, age?: number
     return holeLook({ lambda, jet: 0, torn: 0, tornAngle: 0 })
   }
   const giant = (flags & Flag.Giant) !== 0
-  const face = { surface: starSurfaceLook({ id, mass, giant, omega, age }), mass, disc: giant ? null : disc, gathered: gatheredOf(age ?? Infinity) }
+  const surface = starSurfaceLook({ id, mass, giant, omega, age, carbon: marks !== undefined && marks.soot > 0.5 })
+  const face = { surface, lone: loneOf(id, surface), mass, disc: giant ? null : disc, gathered: gatheredOf(age ?? Infinity), marks }
   if (giant) {
     return { kind: 'giant', radius: GIANT_RADIUS, face }
   }
@@ -130,8 +134,13 @@ export function renderStar(look: StarLook, px: Uint8ClampedArray, art: number = 
     return
   }
   const pair = look.pair
+  const lone = look.face?.lone ?? null
+  if (pair === undefined && look.face !== undefined && lone !== null) {
+    paintDisced(look.face, lone, px, art, look.radius * k)
+    return
+  }
   if (pair === undefined) {
-    paintBody(look, px, art, centre, centre, look.radius * k)
+    paintBody(look, px, art, centre, centre, markedRadius(look.radius, look.face?.marks, k) * k)
     return
   }
   const rA = look.radius
@@ -139,8 +148,14 @@ export function renderStar(look: StarLook, px: Uint8ClampedArray, art: number = 
   if (pair.turn !== undefined) {
     const at = pairSpotsOf(pair.turn, rA, rB, art, k)
     paintPairPaths(pair.turn, rA, rB, px, art, k)
-    paintBody(pair.look, px, art, at.bx, at.by, at.rb)
-    paintBody(look, px, art, at.ax, at.ay, at.ra)
+    if (look.face !== undefined) {
+      paintPairSoot(look.face, px, art, at.ax, at.ay, at.ra, { dx: at.bx - at.ax, dy: at.by - at.ay })
+    }
+    if (pair.look.face !== undefined) {
+      paintPairSoot(pair.look.face, px, art, at.bx, at.by, at.rb, { dx: at.ax - at.bx, dy: at.ay - at.by })
+    }
+    paintBody(pair.look, px, art, at.bx, at.by, at.rb, false)
+    paintBody(look, px, art, at.ax, at.ay, at.ra, false)
     return
   }
   const between = rA + rB + (pair.close ? -0.5 * Math.min(rA, rB) : PAIR_GAP)
@@ -184,11 +199,11 @@ function renderSwarmed(look: StarLook, swarm: PlateLook, px: Uint8ClampedArray, 
   paintPlates(swarm, px, art, ax, ay, R, R * CORE_SHARE, () => paintBody(look, px, art, ax, ay, R * CORE_SHARE))
 }
 
-function paintBody(look: StarLook, px: Uint8ClampedArray, art: number, cx: number, cy: number, radius: number): void {
+function paintBody(look: StarLook, px: Uint8ClampedArray, art: number, cx: number, cy: number, radius: number, soot = true): void {
   if (look.rogue !== undefined) {
     paintLostWorld(look.rogue, px, art, radius)
   } else if (look.face !== undefined) {
-    paintStar(look.face, px, art, cx, cy, radius)
+    paintStar(look.face, px, art, cx, cy, radius, soot)
   }
 }
 
@@ -206,7 +221,7 @@ function turnKey(look: StarLook, art: number): string {
 }
 
 function faceKey({ face, rogue, radius }: StarLook): string {
-  return face === undefined ? `${rogue ?? ''}` : `${face.surface.kind}|${face.surface.seed}|${face.surface.spots}|${Math.round(face.surface.oblate * 64)}|${face.disc ?? ''}|${Math.round(radius * 4)}`
+  return face === undefined ? `${rogue ?? ''}` : `${face.surface.kind}|${face.surface.seed}|${face.surface.spots}|${Math.round(face.surface.oblate * 64)}|${face.disc ?? ''}|${Math.round(radius * 4)}|${marksKey(face.marks)}|${face.lone?.step ?? ''}`
 }
 
 export class StarPortrait {

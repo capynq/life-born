@@ -13,7 +13,11 @@ import { GalaxyFinder, type AnchorOf } from './galaxyFinder'
 import { IdleTour, type TourTarget } from './idleTour'
 import { galaxyShot, TOUR_FALLBACK_ZOOM, typicalRadius } from './tourShot'
 import { pickStarStop, starStopHolds, starStopZoom } from './tourStars'
+import { RareBook } from './rare/rareBook'
+import { RareFinder } from './rare/rareFinder'
+import { RareFirsts } from './rare/rareFirsts'
 import type { TourToastGate } from './tourToasts'
+import type { OnceKeys } from '../ui/onceKeys'
 import type { ToastSink } from '../ui/toastPolicy'
 import { starsInView, TOUR_MIN_STARS_IN_VIEW } from './tourFraming'
 import type { TourWorlds } from './tourWorlds'
@@ -25,7 +29,9 @@ import type { FrameData } from '../worker/protocol'
 
 export interface GalaxyTourPorts {
   gate: TourToastGate
-  toasts: Pick<ToastSink, 'releaseHeld'>
+  seed: number
+  onces: OnceKeys
+  toasts: Pick<ToastSink, 'releaseHeld' | 'push'>
   ui: HTMLElement
   tips: TipLayer
   storage: KeyValueStorage
@@ -72,7 +78,8 @@ export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
     return star === null ? galaxy : (galaxyWatch.ofStar(star)?.uid ?? null)
   }
   const shotView = () => ({ viewW: camera.viewW, viewH: camera.freeH, minZoom: camera.minZoom })
-  const finder = new GalaxyFinder(ui, { camera, galaxies, anchorOf, selector, cam, selectedUid, recordStars: (uid) => galaxyWatch.recordOf(uid)?.stars, forms: p.forms })
+  const rare = new RareFinder({ seed: p.seed, tips, book: new RareBook(p.seed, () => galaxies.list), firsts: new RareFirsts(p.onces), toasts: p.toasts, camera, client, selector, cam, lookup })
+  const finder = new GalaxyFinder(ui, { camera, galaxies, anchorOf, selector, cam, selectedUid, recordStars: (uid) => galaxyWatch.recordOf(uid)?.stars, forms: p.forms, rare })
   const tour = new IdleTour({
     ui,
     reduced: p.reduced,

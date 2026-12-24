@@ -11,8 +11,10 @@ export interface StarKindLook {
   high: number
   limb: number
   amp: number
-  /* `cells` to a radius, with dark lanes this wide between them, or no cells but bands drawn out by the spin. */
-  pattern: { cells: number; lane: number } | { bands: number }
+  /* `cells` to a radius, with dark lanes this wide between them, or no cells but bands drawn out by the spin, or cloud bands torn open over the glow beneath. */
+  pattern: { cells: number; lane: number } | { bands: number } | { torn: number }
+  /* Its pattern is as strong on a small picture as on a large one. */
+  bold?: boolean
   /* The light outside the edge: its inks outward, the ink of the edge itself, and the length of its rays, `least` and `more`. */
   halo: readonly number[]
   rim: number
@@ -38,6 +40,8 @@ export const STAR_KINDS = {
   white: { ramp: [C.starOrange, C.starYellow, C.starPale, C.starPale, C.starWhiteBlue, C.white], low: 0.35, high: 4.1, limb: 0.5, amp: 2.4, pattern: { bands: 9 }, halo: [C.maroon, C.rust, C.ochre, C.starYellow], rim: C.starYellow, rays: { least: 0.05, more: 0.2, spiky: true }, spot: null, arch: null, light: 1 },
   blue: { ramp: [C.navy, C.steel, C.starBlue, C.starWhiteBlue, C.white, C.white], low: 1.4, high: 3.55, limb: 0.5, amp: 1.7, pattern: { bands: 13 }, halo: [C.navy, C.steel, C.starBlue, C.starWhiteBlue], rim: C.starBlue, rays: { least: 0.12, more: 0.42, spiky: true }, spot: null, arch: null, light: 1 },
   giant: { ramp: [C.crust, C.starDeepRed, C.starRed, C.starRed, C.starOrange, C.starYellow], low: 0.35, high: 3.55, limb: 0.75, amp: 1.45, pattern: { cells: 2.1, lane: 0.2 }, halo: COOL_HALO, rim: C.starDeepRed, rays: { least: 0.06, more: 0.32, spiky: false }, spot: null, arch: { inks: RED_ARCH, tall: 1, strands: 2 }, light: 0.8 },
+  carbon: { ramp: [C.crust, C.crust, C.starDeepRed, C.starDeepRed, C.starRed, C.starOrange], low: 0.35, high: 4.2, limb: 0.75, amp: 1.45, pattern: { cells: 2.1, lane: 0.2 }, halo: [C.crust, C.crust, C.maroon, C.starDeepRed], rim: C.starDeepRed, rays: { least: 0.06, more: 0.32, spiky: false }, spot: null, arch: null, light: 0.6 },
+  brown: { ramp: [C.crust, C.maroon, C.plum, C.rust, C.ember, C.starRed, C.starOrange, C.starYellow], low: 0.2, high: 2.15, limb: 0.45, amp: 4, pattern: { torn: 13 }, bold: true, halo: [C.crust, C.maroon, C.maroon, C.starDeepRed], rim: C.maroon, rays: { least: 0.05, more: 0.12, spiky: false }, spot: null, arch: null, light: 0.3 },
   /* Dead stars, hottest first: smooth, with a thin edge of light. */
   dwarf0: { ramp: [C.steel, C.starBlue, C.starWhiteBlue, C.white, C.white], low: 0.6, high: 2.65, limb: 0.6, amp: 0.7, pattern: SMOOTH, halo: [C.navy, C.steel, C.starBlue, C.starWhiteBlue], rim: C.starBlue, rays: { least: 0.06, more: 0.05, spiky: false }, spot: null, arch: null, light: 0.8 },
   dwarf1: { ramp: [C.slate, C.haze, C.starWhiteBlue, C.starWhiteBlue, C.white], low: 0.5, high: 3.2, limb: 0.6, amp: 0.8, pattern: SMOOTH, halo: [C.abyss, C.slate, C.steel, C.haze], rim: C.haze, rays: { least: 0.05, more: 0.04, spiky: false }, spot: null, arch: null, light: 0.8 },
@@ -46,6 +50,9 @@ export const STAR_KINDS = {
 } as const satisfies Record<string, StarKindLook>
 
 export type StarKind = keyof typeof STAR_KINDS
+
+/* A star swollen at its end: rough at the edge, a few great cells. */
+export const isSwollen = (kind: StarKind): boolean => kind === 'giant' || kind === 'carbon'
 
 /* The heat (K) from which a star is orange, like the Sun, white; from BLUE_FROM_K (star.constants.ts) it is blue. */
 export const ORANGE_FROM_K = 3300
@@ -120,6 +127,12 @@ export const SPOT_EDGE = { slow: 0.1, quick: 0.07, quickTurn: 2.1, core: 0.52, r
 
 /* The cells brighten and fade in turn, or the bands' waves pass: by so much, in so many seconds. */
 export const PULSE = { share: 0.17, period: 17, giant: 34 } as const
+/* A pattern stronger than this pulses no more than one so strong. */
+export const PULSE_AMP = 1.5
+/* A strong pattern on a still face smaller than this (px) is averaged under each pixel. */
+export const BOLD_WHOLE_PX = 24
+/* A brown dwarf's cloud bands: how they waver, how fine their threads are, where they tear open over the glow and how far that shows. */
+export const TORN = { wide: 2.2, waver: 0.18, band: 0.3, fine: [3, 24], thread: 0.55, hole: 3.2, holeLean: 1.5, from: 0.47, gain: 4.6, inBand: 0.35, bandUnder: -0.1, open: [0.05, 0.32], glow: 0.5, bright: 0.8 } as const
 /* The light outside the edge shifts this often. */
 export const EDGE_STEP_S = 1
 export const EDGE_ANGLES = 256

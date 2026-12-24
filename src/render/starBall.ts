@@ -79,6 +79,27 @@ export function eachBallPixel(ball: Ball, r: number, x0: number, x1: number, y0:
   }
 }
 
+/* The same ball flattened by its spin: `wide` times as wide as tall, leaning by `lean`. */
+export function paintFlatBall(fb: Framebuffer, sx: number, sy: number, r: number, ball: Ball, wide: number, lean: number, dim = 1): void {
+  const cx = Math.round(sx)
+  const cy = Math.round(sy)
+  const curve = curveFor(ball, r < 2)
+  const inks: readonly number[] = ball.blue ? HOT_INKS : COOL_INKS
+  const cos = Math.cos(lean) / wide
+  const sin = Math.sin(lean) / wide
+  const n = Math.ceil(r * wide)
+  for (let y = Math.max(-n, -cy); y <= Math.min(n, fb.height - 1 - cy); y++) {
+    for (let x = Math.max(-n, -cx); x <= Math.min(n, fb.width - 1 - cx); x++) {
+      const out = ((x * cos + y * sin) ** 2 + ((y * cos - x * sin) * wide) ** 2) / (r * r)
+      if (out <= 1 && (dim >= 1 || dim > bayer(cx + x, cy + y))) {
+        const v = curve[Math.floor(out * CURVE_STEPS)]
+        const i = Math.floor(v)
+        fb.pixels[(cy + y) * fb.width + cx + x] = v - i > bayer(x, y) ? inks[i + 1] : inks[i]
+      }
+    }
+  }
+}
+
 /* A ball too large to keep as a picture: a star past Z0 that is not the one looked at. */
 export function paintBall(fb: Framebuffer, sx: number, sy: number, r: number, ball: Ball, dim = 1): void {
   const cx = Math.round(sx)

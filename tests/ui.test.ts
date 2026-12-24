@@ -239,22 +239,20 @@ describe('Onboarding', () => {
   test('walks through the steps and persists completion', () => {
     const storage = memoryStorage()
     const onboarding = new Onboarding(storage)
-    expect(onboarding.hint).toBe('Click the Singularity, or press Space, to begin')
-
     onboarding.notify('bang', 0)
-    expect(onboarding.hint).toBe('Drag to pan · scroll or pinch to zoom')
+    expect(onboarding.hint).toBe('Drag to pan · scroll to zoom')
 
     onboarding.notify('zoomed', 0)
     expect(onboarding.hint).toBeNull()
 
     onboarding.notify('firstStar', 0)
-    expect(onboarding.hint).toBe('Click a star to inspect it · ? for all controls')
+    expect(onboarding.hint).toBe('Click a star · ? shows all keys')
 
     onboarding.notify('selected', 0)
-    expect(onboarding.hint).toBe('Space pauses · [ ] or the slider change speed · \\ resets')
+    expect(onboarding.hint).toBe('Space pauses · [ ] set speed')
 
     onboarding.notify('speedChanged', 0)
-    expect(onboarding.hint).toBe('Press D to reveal the dark matter')
+    expect(onboarding.hint).toBe('D shows the dark matter')
 
     onboarding.notify('darkMatterToggled', 0)
     expect(onboarding.hint).toBeNull()
@@ -277,16 +275,16 @@ describe('Onboarding', () => {
     onboarding.notify('firstStar', 0)
     onboarding.notify('tick', 1000)
     onboarding.notify('tick', 20999)
-    expect(onboarding.hint).toBe('Drag to pan · scroll or pinch to zoom')
+    expect(onboarding.hint).toBe('Drag to pan · scroll to zoom')
     onboarding.notify('tick', 21000)
-    expect(onboarding.hint).toBe('Click a star to inspect it · ? for all controls')
+    expect(onboarding.hint).toBe('Click a star · ? shows all keys')
   })
 
   test('reset restarts from the first step', () => {
     const storage = memoryStorage({ [ONBOARDING_KEY]: 'done' })
     const onboarding = new Onboarding(storage)
     onboarding.reset()
-    expect(onboarding.hint).toBe('Click the Singularity, or press Space, to begin')
+    expect(onboarding.hint).toBe('Drag to pan · scroll to zoom')
     expect(storage.data.get(ONBOARDING_KEY)).toBe('0')
   })
 })

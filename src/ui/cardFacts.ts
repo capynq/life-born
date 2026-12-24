@@ -77,9 +77,9 @@ export function starFacts(lines: CardLines, ended: boolean, summary: string | un
 export function planetFacts(lines: PlanetCardLines): CardFacts {
   return {
     word: lines.cls,
-    story: given([lines.life, lines.life === undefined || lines.life === '' ? lines.zone : undefined]),
-    chips: chipsOf([lines.mass, lines.radius, chipOf(lines.year, FACT_TIP.year)]),
-    more: rowsOf([lines.cls, lines.impact, lines.zone, lines.life, lines.lifeStep, lines.lifeSpan, lines.host, lines.mass, lines.radius, [lines.orbit, FACT_TIP.orbit], [lines.year, FACT_TIP.year], lines.temp, lines.moons]),
+    story: given([lines.life, lines.life === undefined || lines.life === '' ? (lines.mark?.story ?? lines.zone) : undefined]),
+    chips: chipsOf([lines.mass, lines.mark?.chip ?? lines.radius, chipOf(lines.year, FACT_TIP.year)]),
+    more: rowsOf([lines.cls, lines.impact, lines.mark?.chip?.tip, lines.mark?.note, lines.zone, lines.life, lines.lifeStep, lines.lifeSpan, lines.host, lines.mass, lines.radius, [lines.orbit, FACT_TIP.orbit], [lines.year, FACT_TIP.year], lines.temp, lines.moons]),
   }
 }
 

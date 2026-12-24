@@ -113,7 +113,7 @@ describe('milestone prompts', () => {
     milestones.notify('tick', STAR_PROMPT_AFTER_MS - 1)
     expect(milestones.line).toBeNull()
     milestones.notify('tick', STAR_PROMPT_AFTER_MS)
-    expect(milestones.line?.text).toBe('Stars take a while · ] speeds time up')
+    expect(milestones.line?.text).toBe('Stars take time · ] speeds it up')
     expect(milestones.line?.prompt).toBe(true)
     milestones.notify('tick', STAR_PROMPT_AFTER_MS + PROMPT_HOLD_MS + 1)
     milestones.notify('tick', STAR_PROMPT_AFTER_MS + 2 * PROMPT_HOLD_MS + 2)
@@ -148,7 +148,7 @@ describe('milestone prompts', () => {
     const milestones = new Milestones(() => {})
     milestones.notify('galaxy', 0)
     milestones.notify('logBadge', 0)
-    expect(milestones.line?.text).toBe('A galaxy has formed · press G to find it')
+    expect(milestones.line?.text).toBe('A galaxy formed · G finds it')
     milestones.notify('tick', PROMPT_HOLD_MS)
     expect(milestones.line?.text).toBe('L opens Story')
     milestones.notify('logBadge', PROMPT_HOLD_MS + 1)
@@ -163,11 +163,11 @@ describe('onboarding hold and fallback', () => {
     onboarding.notify('bang', 1000)
     expect(onboarding.lineAt(2000)).toBeNull()
     expect(onboarding.lineAt(4999)).toBeNull()
-    expect(onboarding.lineAt(5000)).toEqual({ text: 'Drag to pan · scroll or pinch to zoom', prompt: false })
+    expect(onboarding.lineAt(5000)).toEqual({ text: 'Drag to pan · scroll to zoom', prompt: false })
   })
 
   test('the saved step key still resumes the tips', () => {
-    expect(new Onboarding(memoryStorage({ [ONBOARDING_KEY]: '1' })).lineAt(0)?.text).toBe('Drag to pan · scroll or pinch to zoom')
+    expect(new Onboarding(memoryStorage({ [ONBOARDING_KEY]: '2' })).lineAt(0)?.text).toBe('Space pauses · [ ] set speed')
   })
 })
 

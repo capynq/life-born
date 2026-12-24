@@ -12,6 +12,9 @@ import { PLATE_TURN } from './plates.constants'
 import { neutronAxis, neutronPhase, drawNeutronStar } from './neutronStar'
 import { remnantBook } from './remnantBook'
 import { motionTime } from './stars'
+import { starMarks } from './rare/markBook'
+import { drawSoot, placeAt } from './rare/starMarks'
+import { onScreen } from './starSize'
 import { starTime } from './starTime'
 import { swarmTone } from './swarmSize'
 import { CLOSE_GLOW_CUT, CORE_SHARE } from './swarmSize.constants'
@@ -59,6 +62,9 @@ function drawSuns(fb: Framebuffer, s: SelfScene, glow: number): void {
     return
   }
   const rig = ownRig(s.ghosts)
+  if (glow >= 1 && focus.giant) {
+    drawSoot(fb, placeAt(s.cx, s.cy, onScreen(s.r, true), focus.id), starMarks.of(focus.id), s.realTime)
+  }
   drawSun(fb, rigs.suns[rig], { ...focus, dwarf: focus.kind === 'whiteDwarf', x: s.cx, y: s.cy, r: s.r, base: selfTarget(focus).basePx }, rigs.phaseOf(rig) + s.viewLon, s.realTime, glow)
 }
 

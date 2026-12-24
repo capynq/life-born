@@ -15,7 +15,7 @@ import { sunName } from './sunName'
 import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
 import type { RogueCauses } from '../ui/rogueCauses'
-import { rogueTitleOf } from '../ui/describeStar'
+import { rogueDefaultTitle } from './renameSubject'
 
 export interface CrumbWorld {
   selection: SelectionView
@@ -32,7 +32,7 @@ export interface CrumbWorld {
 
 /* What the breadcrumb path reads and the moves it can make. */
 export function createCrumbPort(w: CrumbWorld): CrumbPort {
-  const { selection, selector, galaxyWatch, naming, lookup, closeUp, cam, ended, rogueCauses, latest } = w
+  const { selection, selector, galaxyWatch, naming, lookup, closeUp, cam, ended, latest } = w
   const rogueTitle = (starId: number): string | null => {
     const frame = latest()
     const index = frame ? indexOfId(frame.id, frame.count, starId) : -1
@@ -40,8 +40,7 @@ export function createCrumbPort(w: CrumbWorld): CrumbPort {
       return null
     }
     const sysId = lookup.systemIdOfBody(starId)
-    const title = rogueTitleOf(rogueCauses.get(sysId, frame.rogueIdx[index])?.origin ?? lookup.hostSpecOf(sysId, starId).designation, frame.rogueIdx[index])
-    return naming.rogueTitle(sysId, frame.rogueIdx[index], title)
+    return naming.rogueTitle(sysId, frame.rogueIdx[index], rogueDefaultTitle(w, sysId, frame.rogueIdx[index]))
   }
   const bodyTitle = (starId: number): string => rogueTitle(starId) ?? naming.bodyTitle(starId)
   /* A body the choice passed to is in no galaxy until the page has looked again: the last one known stands in. */

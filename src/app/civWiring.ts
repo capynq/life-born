@@ -47,6 +47,7 @@ export interface CivPageDeps {
   ui: HTMLElement
   client: { readonly latest: FrameData | null; command(command: Command): void; readonly swarms?: SwarmRows }
   storage: KeyValueStorage
+  tipsOn(): boolean
   saved: { readonly rows: readonly SavedRef[]; planetSaved(sysId: number, planet: number): boolean }
   systemOf(bodyId: number): number
   log: { hasPinned(pin: PinKey): boolean; push(draft: FeedDraft): unknown }
@@ -117,7 +118,7 @@ export class CivPage {
     const shields = new CivShields({ seed: d.seed, book, hues: this.layer.hues, nodOf: (civ) => this.layer.nods?.nodOf(civ) ?? null })
     this.faces = new CivFaces({ seed: d.seed, book, shields })
     this.looks = new CivLooks({ seed: d.seed, book, hues: this.layer.hues, phase: this.layer.fx.phase })
-    this.watch = new CivWatch({ seed: d.seed, book, client: d.client, saved: d.saved, systemOf: d.systemOf, hueOf: (civ) => this.layer.hues.hueOf(civ), log: d.log, toasts: d.toasts, storage: d.storage, autopilot: d.autopilot, visible: () => document.visibilityState === 'visible' })
+    this.watch = new CivWatch({ seed: d.seed, book, client: d.client, saved: d.saved, systemOf: d.systemOf, hueOf: (civ) => this.layer.hues.hueOf(civ), log: d.log, toasts: d.toasts, storage: d.storage, tipsOn: d.tipsOn, autopilot: d.autopilot, visible: () => document.visibilityState === 'visible' })
     this.firsts = new CivFirsts({ seed: d.seed, book, log: d.log, toasts: d.toasts, galaxies: d.galaxies, hueOf: (civ) => this.layer.hues.hueOf(civ), whereOf: (civ, frame) => this.watch.whereOf(civ, frame), swarms: this.layer.swarms, pulse: (sysId, civ) => this.layer.fx.pulse(sysId, civ, 'found', this.eventAt) })
     this.presence = new CivPresence({ seed: d.seed, ui: d.ui, layer: this.layer, shields, storage: d.storage, focus: (target) => d.focus(target), civTab: (sysId, planet) => d.civTab?.(sysId, planet), watch: (civ) => this.toggleWatch(civ), watching: () => this.watching?.watched ?? -1, shown: (at) => this.shownCiv(at), askOf: (civ) => this.questionOf(civ) })
     this.people = new CivPeople({ seed: d.seed, layer: this.layer, book, chronicle: this.chronicle, presence: this.presence, faces: this.faces, watched: () => this.watching?.watched ?? -1 })

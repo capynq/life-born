@@ -263,7 +263,7 @@ export class ToastPacer {
 }
 
 export interface ToastDisplay {
-  push(messages: readonly string[], onClick?: () => void): void
+  push(messages: readonly string[], onClick?: () => void, picture?: HTMLElement): void
   hint?(text: string): void | (() => void)
 }
 
@@ -311,10 +311,10 @@ export function observedToasts(display: ToastDisplay, observe: (message: Message
     if (onClick === undefined && focus !== undefined && messages.some((message) => message.where !== undefined)) {
       for (const message of messages) {
         const where = message.where
-        display.push([message.text], where === undefined ? undefined : () => focus(where))
+        display.push([message.text], where === undefined ? undefined : () => focus(where), message.picture)
       }
     } else if (messages.length > 0) {
-      display.push(messages.map((message) => message.text), onClick)
+      display.push(messages.map((message) => message.text), onClick, messages[0].picture)
     }
   }
   const gap = new MessagePacer(

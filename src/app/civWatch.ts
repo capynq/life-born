@@ -18,6 +18,7 @@ import { timeOfYear } from './civFirsts'
 
 export const WATCH_SYNC_MS = 500
 export const ASK_HINT_KEY = 'lifeborn.hint.civAsk'
+const ASK_HINT_SHOWN = 'shown'
 const FOCUS_MAX_CHARS = 24
 /* A sent answer that has not closed its ask after the loop ran this many years past it was refused (an option no longer open): the panel offers the ask again. */
 const REFUSED_YEARS = 2
@@ -41,6 +42,8 @@ export interface CivWatchDeps {
   log: { push(draft: FeedDraft): unknown }
   toasts: Pick<ToastSink, 'push' | 'hint'>
   storage: KeyValueStorage
+  /* How to answer is a tip: it obeys the player's switch. */
+  tipsOn(): boolean
   /* An autopilot holds the camera (the idle tour, the finale): no player is watching, so the worker neither holds at an ask nor caps the rate. */
   autopilot(): boolean
   visible(): boolean
@@ -63,7 +66,7 @@ export class CivWatch {
   private hinted = false
 
   constructor(private readonly d: CivWatchDeps) {
-    this.hinted = d.storage.get(ASK_HINT_KEY) !== null
+    this.hinted = d.storage.get(ASK_HINT_KEY) === ASK_HINT_SHOWN
   }
 
   /* True while a player watches: the page is visible and no autopilot holds the camera. */
@@ -79,9 +82,14 @@ export class CivWatch {
     return this.list.length > 0
   }
 
-  /* True until the player answers an ask for the first time: the panel shows how to answer. */
+  /* True until the player answers an ask for the first time with the tips on: the panel shows how to answer. */
   get firstAsk(): boolean {
-    return !this.hinted
+    return !this.hinted && this.d.tipsOn()
+  }
+
+  hintAgain(): void {
+    this.hinted = false
+    this.d.storage.set(ASK_HINT_KEY, '')
   }
 
   watched(civ: number): boolean {
@@ -179,9 +187,9 @@ export class CivWatch {
   choose(ask: OpenAsk, option: number): void {
     const year = this.d.client.latest?.worldYear ?? 0
     this.answered.set(keyOfAsk(ask.civ, ask.tp), { option, year })
-    if (!this.hinted) {
+    if (this.firstAsk) {
       this.hinted = true
-      this.d.storage.set(ASK_HINT_KEY, 'shown')
+      this.d.storage.set(ASK_HINT_KEY, ASK_HINT_SHOWN)
     }
     if (option >= 0) {
       this.told.add(`chose:${keyOfAsk(ask.civ, ask.tp)}`)
