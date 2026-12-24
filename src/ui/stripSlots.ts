@@ -85,6 +85,7 @@ export function isGhostStatus(status: SlotStatus): status is GhostStatus {
 
 export class UpgradeSchedule {
   private readonly pending: boolean[] = new Array<boolean>(STRIP_MAX_SLOTS).fill(false)
+  private turn = 0
 
   get remaining(): number {
     let total = 0
@@ -110,13 +111,18 @@ export class UpgradeSchedule {
 
   clear(): void {
     this.pending.fill(false)
+    this.turn = 0
   }
 
-  step(upgrade: (index: number) => void): boolean {
-    for (let i = 0; i < STRIP_MAX_SLOTS; i++) {
+  /* The slots take turns. One whose upgrade answers false keeps the turn until it is done, and one marked again meanwhile waits for the others. */
+  step(upgrade: (index: number) => unknown): boolean {
+    for (let k = 0; k < STRIP_MAX_SLOTS; k++) {
+      const i = (this.turn + k) % STRIP_MAX_SLOTS
       if (this.pending[i]) {
         this.pending[i] = false
-        upgrade(i)
+        const held = upgrade(i) === false
+        this.pending[i] ||= held
+        this.turn = held ? i : (i + 1) % STRIP_MAX_SLOTS
         break
       }
     }

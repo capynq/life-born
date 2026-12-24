@@ -4,13 +4,12 @@ import { colonyMark, type ColonyLook } from '../render/colonies/colonyRule'
 import { ColonyView } from '../render/colonies/colonyView'
 import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
-import { LOOK } from '../render/planetGeometry'
 import { Presenter } from '../render/present'
 import { cloudClock } from '../render/relief/cloudClock'
 import { lockFor } from '../render/surfaceSlot'
 import { MorphSurface } from '../render/morphSlot'
 import type { WorldMap } from '../render/worldMap'
-import { axialTiltRad, planetSeed } from '../surface'
+import { axialTiltRad, planetSeed, type Surface } from '../surface'
 import { civKeyOf, CIV_KEYS, type CivLook } from '../surface/civLook'
 import { NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
 import type { PlanetClass, PlanetSpec, PlanetState } from '../systems/types'
@@ -24,6 +23,8 @@ import { lifeTintOf } from './describeLife'
 import { lifeCodeOf } from '../surface/lifeGate'
 import { isCloudClass } from '../surface/morphPlan'
 import type { HabitableMark } from './stripSlots'
+import { runFor } from './runFor'
+import { paintStripDisc } from './stripDisc'
 import { STRIP_MAX_SLOTS, slotStyleFor, slotCount, habitableMark, slotTooltip, isPickable, ghostTooltip, isGhostStatus, UpgradeSchedule, refreshPaint, planetIndexOfSlot, type SlotStatus } from './stripSlots'
 export { STRIP_MAX_SLOTS, slotStyleFor, lostSlotStatus, slotCount, habitableMark, slotTooltip, isPickable, ghostTooltip, isGhostStatus, UpgradeSchedule, refreshPaint, planetIndexOfSlot } from './stripSlots'
 export type { SlotStatus, GhostStatus, HabitableMark, SlotStyle, SlotPaint } from './stripSlots'
@@ -33,13 +34,11 @@ export const SLOT_ART_SIZE = SMALL_ART
 
 const SLOT_CENTER = SLOT_ART_SIZE / 2
 const SLOT_RADIUS = SLOT_CENTER - 0.5
-const SLOT_RADIUS_SQ = SLOT_RADIUS * SLOT_RADIUS
-const SLOT_RIM_SQ = (SLOT_RADIUS - 1) * (SLOT_RADIUS - 1)
-const LIT_TERMINATOR = -0.2
 const CLIMATE_BUCKET_K = 5
 const NO_SEED = -1
 const NO_CURRENT = -1
-const DASH_COUNT = 16
+/* What making a world's surfaces may take of one frame, in ms. */
+const BAKE_MS = 2
 
 export interface StripSystem {
   key: number
@@ -57,10 +56,6 @@ export interface StripSystem {
   civ?: readonly (CivLook | undefined)[]
   colony?: readonly (ColonyLook | null)[]
   lifeWords?: readonly string[]
-}
-
-function dashOn(dx: number, dy: number): boolean {
-  return Math.floor(((Math.atan2(dy, dx) + Math.PI) / (2 * Math.PI)) * DASH_COUNT) % 2 === 0
 }
 
 interface Slot {
@@ -84,6 +79,27 @@ interface Slot {
   colony: ColonyView
   view: MorphSurface
   stamp: number
+  /* Whether the view holds the surfaces of what the slot now stands for, and the work that is making them. */
+  made: boolean
+  job: Bake | null
+  /* The world the slot stands for, as last told. */
+  now: Subject | null
+}
+
+interface Subject {
+  planet: PlanetSpec
+  state: PlanetState
+}
+
+/* A globe made over frames, with what it was begun for: it is drawn with that when done, however the world has warmed or changed meanwhile. */
+interface Bake {
+  slices: ReturnType<MorphSurface['makeSlices']>
+  planet: PlanetSpec
+  cls: PlanetClass
+  tempK: number
+  look: PlanetLook
+  bucket: number
+  gate: number
 }
 
 /* The worlds of a system in the card's row of pictures (LB-135): a small globe each, a green line under one in the habitable zone, a saved mark; a lost world is a small cross and one that left its star a small ring, each with its tip. The one shown is framed. */
@@ -97,6 +113,7 @@ export class PlanetStrip {
   private readonly slots: Slot[] = []
   private readonly statuses: SlotStatus[] = new Array<SlotStatus>(STRIP_MAX_SLOTS).fill('present')
   private readonly schedule = new UpgradeSchedule()
+  private readonly discs: Slot[] = []
   private readonly bloom = new Bloom(1)
   private readonly opts: GlobeOptions = { rotation: 0, lightDir: { x: -1, y: 0 }, clouds: true, gameTime: 0, season: 0 }
   private planets: readonly PlanetSpec[] = []
@@ -194,6 +211,7 @@ export class PlanetStrip {
         this.refresh(i)
       }
     })
+    this.drawDiscs()
     this.node.hidden = false
     this.kick()
   }
@@ -205,6 +223,7 @@ export class PlanetStrip {
     this.statuses[index] = status
     if (index < this.count) {
       this.refresh(index)
+      this.drawDiscs()
       this.kick()
     }
   }
@@ -248,6 +267,9 @@ export class PlanetStrip {
       colony: new ColonyView(),
       view: new MorphSurface(),
       stamp: -1,
+      made: false,
+      job: null,
+      now: null,
     }
     button.addEventListener('click', () => {
       this.tooltip.hide()
@@ -297,6 +319,7 @@ export class PlanetStrip {
     const planet = this.planets[index]
     const state = this.states[index]
     const status = this.statuses[index]
+    const now = (slot.now = { planet, state })
     const seed = planetSeed(this.starSeed, planet.index)
     const bucket = Math.round(state.tempK / CLIMATE_BUCKET_K)
     const letter = planetLetter(planet.index)
@@ -318,7 +341,9 @@ export class PlanetStrip {
     } else {
       slot.button.dataset.life = String(tint)
     }
-    const stamp = status === 'present' ? this.track(slot, planet, state, index, seed) : -1
+    const sameGround = seed === slot.seed && state.cls === slot.cls && planet.wet === slot.wet
+    const held = slot.made && sameGround && bucket === slot.bucket && gate === slot.gate
+    const stamp = status === 'present' ? this.track(slot, held, now, index, seed) : -1
     const map = this.mapOf(planet)
     const home = map === null ? '' : `${map.rec}|${map.era}|${Math.round(4 * Math.log2(1 + map.living))}`
     const settled = colonyMark(this.colonies[index] ?? null)
@@ -347,51 +372,67 @@ export class PlanetStrip {
       slot.button.setAttribute('aria-disabled', String(!isPickable(status)))
     }
     if (paint === 'disc') {
-      this.drawDisc(slot, state.cls, status)
+      this.discs.push(slot)
+    }
+    slot.made = held
+    if (!sameGround) {
+      slot.job = null
     }
     this.schedule.mark(index)
   }
 
-  private drawDisc(slot: Slot, cls: PlanetClass, status: SlotStatus): void {
-    const fb = slot.fb
-    fb.clear(C.void)
-    if (slotStyleFor(status).filled) {
-      const look = LOOK[cls]
-      for (let y = 0; y < SLOT_ART_SIZE; y++) {
-        for (let x = 0; x < SLOT_ART_SIZE; x++) {
-          const dx = x + 0.5 - SLOT_CENTER
-          const dy = y + 0.5 - SLOT_CENTER
-          if (dx * dx + dy * dy > SLOT_RADIUS_SQ) {
-            continue
-          }
-          fb.set(x, y, -dx / SLOT_RADIUS > LIT_TERMINATOR ? look.lit : look.shade)
-        }
-      }
-    } else {
-      for (let y = 0; y < SLOT_ART_SIZE; y++) {
-        for (let x = 0; x < SLOT_ART_SIZE; x++) {
-          const dx = x + 0.5 - SLOT_CENTER
-          const dy = y + 0.5 - SLOT_CENTER
-          const d2 = dx * dx + dy * dy
-          if (d2 <= SLOT_RADIUS_SQ && d2 >= SLOT_RIM_SQ && dashOn(dx, dy)) {
-            fb.set(x, y, C.slate)
-          }
-        }
+  /* After all of the row's page writes: a canvas drawn between them makes the page work out its styles again each time. */
+  private drawDiscs(): void {
+    for (const slot of this.discs) {
+      if (slot.cls !== null) {
+        paintStripDisc(slot.fb, slot.cls, slot.status)
+        slot.presenter.present(slot.fb, this.bloom)
       }
     }
-    slot.presenter.present(fb, this.bloom)
+    this.discs.length = 0
   }
 
-  private readonly upgradeSlot = (index: number): void => {
+  private readonly upgradeSlot = (index: number): boolean => {
     const slot = this.slots[index]
-    if (slot === undefined || index >= this.count || slot.status !== 'present' || slot.cls === null) {
-      return
+    if (slot === undefined || index >= this.count || slot.status !== 'present' || slot.cls === null || slot.now === null) {
+      return true
     }
-    const planet = this.planets[index]
-    const tilt = axialTiltRad(slot.seed)
-    const surface = slot.view.select(planet, slot.cls, this.starSeed, planet.index, slot.bucket * CLIMATE_BUCKET_K, 0, tilt, this.lookAt(index))
+    if (slot.made) {
+      const { planet } = slot.now
+      this.paintGlobe(slot, index, planet, slot.view.select(planet, slot.cls, this.starSeed, planet.index, slot.bucket * CLIMATE_BUCKET_K, 0, axialTiltRad(slot.seed), this.lookAt(index)))
+      return true
+    }
+    const job = (slot.job ??= this.startBake(slot, slot.now, index, slot.cls))
+    const step = runFor(job.slices, BAKE_MS)
+    if (step.done !== true) {
+      return false
+    }
+    slot.job = null
+    const { planet, cls, tempK, look } = job
+    this.paintGlobe(slot, index, planet, slot.view.show(step.value.view, planet, cls, this.starSeed, planet.index, tempK, 0, axialTiltRad(slot.seed), look))
+    slot.made = job.bucket === slot.bucket && job.gate === slot.gate && planet.bare === slot.now.planet.bare
+    if (!slot.made) {
+      this.schedule.mark(index)
+    }
+    return true
+  }
+
+  private startBake(slot: Slot, begun: Subject, index: number, cls: PlanetClass): Bake {
+    const { planet } = begun
+    const tempK = slot.bucket * CLIMATE_BUCKET_K
+    const look = this.lookAt(index)
+    const slices = slot.view.makeSlices(() => this.followNow(slot, slot.now ?? begun, index), planet, cls, this.starSeed, planet.index, tempK, 0, look)
+    return { slices, planet, cls, tempK, look, bucket: slot.bucket, gate: slot.gate }
+  }
+
+  /* Tells the morph book what the slot's world is now: a globe being made asks again when done, and must not put back what it was begun for. */
+  private followNow(slot: Slot, { planet, state }: Subject, index: number): ReturnType<MorphSurface['follow']> {
+    return slot.view.follow(planet, state.cls, this.starSeed, planet.index, state.tempK, this.lookAt(index))
+  }
+
+  private paintGlobe(slot: Slot, index: number, planet: PlanetSpec, surface: Surface): void {
     const climate = slot.view.climateMap ?? undefined
-    this.opts.axialTilt = tilt
+    this.opts.axialTilt = axialTiltRad(slot.seed)
     const lock = lockFor(planet, this.look)
     this.opts.rotation = lock === 'locked' ? lockedRotation(this.opts.lightDir) : 0
     this.opts.sky = cloudClock.turns
@@ -412,8 +453,13 @@ export class PlanetStrip {
     return this.lives[index] === undefined ? this.look : { ...this.look, life: this.lives[index], ...(civ === undefined ? {} : { civ }) }
   }
 
-  /* Moves the slot's look latch (LB-125) and tells whether the picture it paints changed: -1 when settled. */
-  private track(slot: Slot, planet: PlanetSpec, state: PlanetState, index: number, seed: number): number {
+  /* Moves the slot's look latch (LB-125) and tells whether the picture it paints changed: -1 when settled, and while its surfaces are still to be made (upgradeSlot makes them over frames). */
+  private track(slot: Slot, held: boolean, now: Subject, index: number, seed: number): number {
+    const { planet, state } = now
+    if (!held) {
+      this.followNow(slot, now, index)
+      return -1
+    }
     slot.view.select(planet, state.cls, this.starSeed, planet.index, state.tempK, 0, axialTiltRad(seed), this.lookAt(index))
     return slot.view.morph === null ? -1 : slot.view.pictureStamp
   }

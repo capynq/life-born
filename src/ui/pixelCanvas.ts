@@ -6,7 +6,8 @@ export function pixelDataUrl(w: number, h: number, colourAt: (x: number, y: numb
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
-  const ctx = canvas.getContext('2d')
+  /* Kept in memory: reading a picture back from the graphics card costs milliseconds each. */
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (ctx === null) {
     return ''
   }
