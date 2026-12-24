@@ -13,6 +13,8 @@ export interface TagDisc {
   y: number
   r: number
   side?: number
+  /* Where something only passes now and then: a tag goes elsewhere if it can, and else lies over it. */
+  soft?: boolean
 }
 
 /* What the last draw of the system view leaves for the tags: the named worlds and every disc. */

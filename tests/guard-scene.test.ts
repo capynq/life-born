@@ -22,7 +22,7 @@ interface Star {
   rebel?: boolean
   links?: number[]
 }
-const person = (p: Partial<CivInfo>): CivInfo => ({ id: 1, parent: -1, stage: STAGE.starfaring, stageYear: YEAR - 1e6, seatHost: 110, seatSlot: 2, homeSys: 10, pattern: -1, lights: 6, ...p }) as CivInfo
+const person = (p: Partial<CivInfo>): CivInfo => ({ id: 1, parent: -1, stage: STAGE.starfaring, stageYear: YEAR - 1e6, seatHost: 110, seatSlot: 2, homeSys: 10, pattern: -1, lights: 6, lostConflict: 0, ...p }) as CivInfo
 const dead = (p: Partial<Epitaph>): Epitaph => ({ id: 7, homeSys: 10, slot: 2, stars: true, peak: 4, ended: YEAR - 10, cause: END.other, joined: -1, ...p }) as Epitaph
 const row = (p: Partial<WarRow>): WarRow => ({ civ: 1, sysId: 10, slot: 2, stage: STAGE.spacefaring, wars: 1, bits: 0, ended: -1, ...p })
 
@@ -99,14 +99,23 @@ describe('what is left of it', () => {
 
   test('a star taken by another people: its guard for a time, and the loser\'s wrecks', () => {
     const scene = new GuardScene()
-    const both = [person({}), person({ id: 2, seatHost: 120 })]
-    seen(scene, bookOf(both, [{ sys: 11, civ: 1 }]))
+    const both = [person({ lostConflict: 1 }), person({ id: 2, seatHost: 120 })]
+    seen(scene, bookOf([person({}), both[1]], [{ sys: 11, civ: 1 }]))
     const [site] = seen(scene, bookOf(both, [{ sys: 11, civ: 2 }], YEAR + 1), [], 9).get(11)!
     expect(site.ships.map((s) => [s.civ, s.foe, s.came])).toEqual(Array.from({ length: TAKER_SHIPS }, () => [2, false, 9]))
     expect(site.wrecks.map((w) => w.civ)).toEqual([1])
     seen(scene, bookOf(both, [{ sys: 11, civ: 2 }], YEAR + 1 + TAKER_YEARS), [], 20)
     scene.sync(bookOf(both, [{ sys: 11, civ: 2 }], YEAR + 1 + TAKER_YEARS), hues, null, 30, false)
     expect([scene.sites.get(11)![0].ships.length, scene.sites.get(11)![0].wrecks.length]).toEqual([0, 1])
+  })
+
+  test('no fight for a star let go and claimed by others between two reads: only as many as the loser lost by force', () => {
+    const at = (civ: number, more: number, lost: number): Book => bookOf([person({ lostConflict: lost }), person({ id: 2, seatHost: 120 })], [11, 12, 13].map((sys) => ({ sys, civ })), YEAR + more)
+    for (const [before, after, fights] of [[0, 0, 0], [4, 4, 0], [4, 5, 1], [0, 3, 3]]) {
+      const scene = new GuardScene()
+      seen(scene, at(1, 0, before))
+      expect(seen(scene, at(2, 1, after)).size).toBe(fights)
+    }
   })
 
   test('no fight for stars a breakaway people takes along, or on the first look', () => {
@@ -157,18 +166,19 @@ describe('what is left of it', () => {
   test('natives that leap take over their own star from the people that had settled it: no fight', () => {
     const settlers = person({ id: 2, seatHost: 120, homeSys: 20 })
     const natives = (stage: number): CivInfo => person({ stage })
+    const beaten = { ...settlers, lostConflict: 1 }
     const held = [{ sys: 10, civ: 2 }, { sys: 20, civ: 2 }]
     const scene = new GuardScene()
     seen(scene, bookOf([settlers, natives(STAGE.spacefaring)], held))
     expect(seen(scene, bookOf([settlers, natives(STAGE.starfaring)], [{ sys: 10, civ: 1 }, held[1]], YEAR + 1), [], 9).size).toBe(0)
-    expect([...seen(scene, bookOf([settlers, natives(STAGE.starfaring)], [{ sys: 10, civ: 1 }, { sys: 20, civ: 1 }], YEAR + 2), [], 19).keys()]).toEqual([20])
+    expect([...seen(scene, bookOf([beaten, natives(STAGE.starfaring)], [{ sys: 10, civ: 1 }, { sys: 20, civ: 1 }], YEAR + 2), [], 19).keys()]).toEqual([20])
   })
 
   test('a people that takes its home star back by force leaves a fight there', () => {
     const both = [person({}), person({ id: 2, seatHost: 120, homeSys: 20 })]
     const scene = new GuardScene()
     seen(scene, bookOf(both, [{ sys: 10, civ: 2 }, { sys: 11, civ: 1 }]))
-    expect([...seen(scene, bookOf(both, [{ sys: 10, civ: 1 }, { sys: 11, civ: 1 }], YEAR + 1)).keys()]).toEqual([10])
+    expect([...seen(scene, bookOf([both[0], { ...both[1], lostConflict: 1 }], [{ sys: 10, civ: 1 }, { sys: 11, civ: 1 }], YEAR + 1)).keys()]).toEqual([10])
   })
 
   describe('a home world watched', () => {

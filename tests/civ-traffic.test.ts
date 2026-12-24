@@ -288,4 +288,22 @@ describe('a ship flies its real flight', () => {
     expect(clock.year).toBe(frozen)
     expect(clock.moving).toBe(false)
   })
+
+  test('runs on evenly where the frames tell whole years, and never more than a year ahead', () => {
+    const clock = new CivClock()
+    const years: number[] = []
+    for (let k = 0; k <= 120; k++) {
+      const at = k / 60
+      if (k % 3 === 0) {
+        clock.note(Math.floor(1000 + at * 10), 10, at)
+      }
+      clock.step(at)
+      years.push(clock.year)
+      expect(clock.year).toBeGreaterThanOrEqual(Math.floor(1000 + at * 10))
+      expect(clock.year).toBeLessThanOrEqual(1000 + at * 10 + 1.01)
+    }
+    const steps = years.slice(13).map((y, k) => y - years[k + 12])
+    expect(Math.max(...steps)).toBeLessThan(0.4)
+    expect(Math.min(...steps)).toBeGreaterThan(0.1)
+  })
 })

@@ -53,7 +53,7 @@ function tablesOf(peoples: readonly People[]): Tables {
     civRows[o + 25] = p.homeSys
   })
   const civEpitaphs = new Float64Array(gone.length * CIV_EPITAPH_COLUMNS)
-  gone.forEach((p, k) => civEpitaphs.set([p.id, p.homeSys, p.born, p.born + 1, 0, 1, p.parent, p.slot, p.ice ? 1 : 0, 0, -1], k * CIV_EPITAPH_COLUMNS))
+  gone.forEach((p, k) => civEpitaphs.set([p.id, p.homeSys, p.born, p.born + 1, 0, 1, p.parent, p.slot, p.ice ? 1 : 0, 0, -1, 0], k * CIV_EPITAPH_COLUMNS))
   return { civRows, civEpitaphs }
 }
 

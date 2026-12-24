@@ -54,7 +54,7 @@ export const SLOW_SHARE = 0.16
 
 /* As a lane is drawn longer more craft fly it: each doubling of its room, GAP_PX of lane to a craft, halves the gaps, up to MOST_LEVELS times, and the new ones grow in from a speck. A craft stands off its even place by up to JITTER of its gap and differs in length by up to SIZE_VARIES, so no two in a row look like a pattern. */
 export const GAP_PX = 380
-export const MOST_LEVELS = 4
+export const MOST_LEVELS = 3
 export const JITTER = 0.75
 export const SIZE_VARIES = 0.12
 
@@ -74,9 +74,11 @@ export const LEG_TRAIL_PX = 11
 export const FLOW_BURN = 0.45
 export const TRIP_BURN = 0.7
 export const LEG_BURN = 1
-/* A launch's leg runs from its world to LEG_REACH x the system's outermost drawn orbit, at least LEG_MIN_PX, at an even speed. */
+/* A launch's leg runs from its world to LEG_REACH x the system's outermost drawn orbit, at least LEG_MIN_PX, at an even speed unless it leaves a slip. */
 export const LEG_REACH = 1.3
 export const LEG_MIN_PX = 40
+/* The share of its leg in which a ship that leaves a slip comes to its full length, still on the slip. */
+export const LEG_GROWS = 0.08
 
 /* Real trips (the watched system's rows, sceneTrips.ts): a lane is drawn from its rows once one trip lasts PROMOTE_S wall seconds at the clock's pace, and goes back to the flow under DEMOTE_S (trafficHandover.ts). A lost trip ends in a small dim flash at its place for FLASH_S wall seconds: FLASH_INKS from its first pixel outward. A craft is hovered within TRIP_HOVER_PX framebuffer pixels of its middle, or half its length. */
 export const PROMOTE_S = 1.5

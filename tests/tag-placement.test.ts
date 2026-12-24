@@ -125,3 +125,19 @@ describe('the banner that sizes are read from', () => {
     })
   })
 })
+
+test('a tag goes clear of a soft disc while it can, lies over one rather than give way, and never on a hard one', () => {
+  const board = new TagBoard()
+  const world = ask('n', 700, 400, 1)
+  const right: TagDisc = { x: 760, y: 400, r: 30, soft: true }
+  const put = (discs: TagDisc[], boxes: Box[] = []): Box | undefined => board.place([world], discs, boxes, W, H).get('n')
+  const free = put([])!
+  expect(free.x).toBeGreaterThan(world.x)
+  const aside = put([right])!
+  expect(boxMeetsDisc(aside, right, 0)).toBe(false)
+  expect(put([])).toEqual(aside)
+  const everywhere: TagDisc = { x: 700, y: 400, r: 300, soft: true }
+  expect(put([everywhere])).toEqual(aside)
+  expect(new TagBoard().place([world], [everywhere], [], W, H).get('n')).toEqual(free)
+  expect(put([{ ...everywhere, soft: false }])).toBeUndefined()
+})

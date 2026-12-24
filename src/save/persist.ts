@@ -229,6 +229,7 @@ export class SavePersistence {
   private pending: { id: number; following: boolean } | null
   private savedAt: number | null = null
   private failedShown = false
+  private held = false
   private readonly exports: ((record: SaveRecord | null) => void)[] = []
 
   constructor(deps: SaveDeps) {
@@ -288,6 +289,11 @@ export class SavePersistence {
     this.deps.setWorkerAutosave(on ? SAVE_INTERVAL_MS : 0)
   }
 
+  /* While an opened file goes into the store, and after it until the page moves on, nothing of this page's universe is written: it may be the same universe. The player's autosave setting stays as it is. */
+  hold(held: boolean): void {
+    this.held = held
+  }
+
   forget(): void {
     const store = this.deps.store
     const namesCleared = clearSavedNames()
@@ -331,7 +337,7 @@ export class SavePersistence {
       resolve(record)
     }
     const store = this.deps.store
-    if (!this.on || store === null) {
+    if (!this.on || this.held || store === null) {
       return
     }
     commitSave(store, localIndexStorage(), record).then(

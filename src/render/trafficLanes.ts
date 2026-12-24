@@ -28,6 +28,13 @@ function lane(kind: number, from: PlanetSpec, to: PlanetSpec | null, moon: numbe
   return { kind, from, to, moon, count, years, speedPx, both }
 }
 
+/* The world a swarm's builders leave from: the one in `slot`, else the innermost rocky world inside the shell. */
+export function builderWorld(planets: readonly PlanetSpec[], slot: number, shellX: number): PlanetSpec {
+  const own = slot < 0 ? undefined : planets.find((p) => p.index === slot)
+  const inner = planets.filter((p) => p.composition === 'rocky' && p.x < shellX).sort((p, q) => p.x - q.x)[0]
+  return own ?? inner ?? planets.reduce((p, q) => (q.x < p.x ? q : p))
+}
+
 /* The lanes of `craft` over the drawn system's present worlds; `shellX` is the orbit the swarm's shell is sized from. */
 export function lanesOf(craft: SystemCraft, planets: readonly PlanetSpec[], massSun: number, shellX: number): Lane[] {
   const out: Lane[] = []
@@ -51,9 +58,7 @@ export function lanesOf(craft: SystemCraft, planets: readonly PlanetSpec[], mass
     out.push(lane(LANE.shuttle, seat, null, 0, Math.min(MAX_SHUTTLES, craft.habitats), SHUTTLE_YEARS, SHUTTLE_SPEED_PX, true))
   }
   if (craft.builders > 0 && planets.length > 0) {
-    const own = craft.builderSeat < 0 ? undefined : planets.find((p) => p.index === craft.builderSeat)
-    const inner = planets.filter((p) => p.composition === 'rocky' && p.x < shellX).sort((p, q) => p.x - q.x)[0]
-    const from = own ?? inner ?? planets.reduce((p, q) => (q.x < p.x ? q : p))
+    const from = builderWorld(planets, craft.builderSeat, shellX)
     out.push(lane(LANE.builders, from, null, -1, craft.builders, hohmannYears(from.x, shellX, massSun), BUILDER_SPEED_PX, false))
   }
   return out

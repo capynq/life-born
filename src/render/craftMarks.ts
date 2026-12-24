@@ -1,9 +1,9 @@
 import type { Drawn } from './craftDraw'
 import type { ActiveSystem } from './sceneState'
 import { TRIP_HOVER_PX } from './sceneTraffic.constants'
-import type { TripCraft } from './trafficTypes'
+import type { CraftLeg, TripCraft } from './trafficTypes'
 
-/* The craft of the last draw and where each stood (LB-141): the steady flow's by lane and number, and the real trips' by their rows, which alone the pointer finds. */
+/* The craft of the last draw and where each stood (LB-141): the steady flow's by lane and number, the launches' by their legs, and the real trips' by their rows, which alone the pointer finds. */
 
 /* A drawn trip: its row, its system, its host star's body id, its place in framebuffer pixels and the trip clock's year it was drawn at. */
 export interface TripMark extends Drawn {
@@ -18,6 +18,16 @@ export interface FlowMark extends Drawn {
   id: number
 }
 
+/* A drawn launch: its leg and its system. */
+export interface LegMark {
+  leg: CraftLeg
+  sysId: number
+  x: number
+  y: number
+  len: number
+}
+
+const legs: LegMark[] = []
 const flow: FlowMark[] = []
 const trips: TripMark[] = []
 let flowCount = 0
@@ -26,7 +36,14 @@ let tripCount = 0
 export function clearCraftMarks(): void {
   flowCount = 0
   tripCount = 0
+  legs.length = 0
 }
+
+export function legMark(leg: CraftLeg, sysId: number, x: number, y: number, len: number): void {
+  legs.push({ leg, sysId, x, y, len })
+}
+
+export const legMarks = (): readonly LegMark[] => legs
 
 export function flowMark(lane: number, id: number): FlowMark {
   const m = (flow[flowCount++] ??= { lane, id, x: 0, y: 0, len: 0, hidden: true })

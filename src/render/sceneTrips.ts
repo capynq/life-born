@@ -2,25 +2,26 @@ import type { PlanetSpec } from '../systems'
 import { hash32 } from '../sim/rng'
 import { TRIP_CARGO, TRIP_KIND, TRIP_PLACE } from '../systems/civ/trips.constants'
 import { passOver } from './craftDiscs'
-import { drawOnWay, faceSpot, putCraftPixel, type Craft } from './craftDraw'
+import { drawOnWay, faceSpot, putCraftPixel, type Berth, type Craft } from './craftDraw'
 import { craftLane, keyOf, turnedOf, wayOf, type LaneRef } from './craftLane'
 import { tripMark, type TripMark } from './craftMarks'
 import { alongAt } from './craftWay'
+import { variedPx } from './flowLane'
 import type { Framebuffer } from './framebuffer'
 import type { ActiveSystem, SceneState } from './sceneState'
-import { FLASH_INKS, SIZE_VARIES, TRIP_BURN } from './sceneTraffic.constants'
+import { berthOn } from './sceneYards'
+import { FLASH_INKS, TRIP_BURN } from './sceneTraffic.constants'
 import { familyOf } from './ships/family'
-import { shipPx } from './ships/shipSize'
 import { PURPOSE } from './ships/ships.constants'
 import { handover, rowDrawn } from './trafficHandover'
 import { LANE } from './trafficLanes'
 import type { CivScene } from './territoryScene'
 import type { TripCraft } from './trafficTypes'
+import { slipOfTrip } from './yards/yardRule'
 
 /* The watched system's real trips (LB-133 sysTrips; design 3.1): one craft a row, at its share of its trip, on the same lanes and ways as the steady flow and in its people's ships, on the lanes the handover gives to the rows (trafficHandover.ts). Their engines burn brighter than the flow's, and only they answer the pointer (craftMarks.ts). A recalled craft flies home from where it turned; a lost one is a small dim flash at its place. */
 
-const UNIT = 1 / 4294967296
-
+const berth: Berth = { x: 0, y: 0, over: 1, share: 0, slip: 1 }
 const craft: Craft = { purpose: 0, family: familyOf(0, 0, 0), len: 0, light: 0, burn: TRIP_BURN }
 
 /* What flies a real trip, by its load: collectors go by builder, people by liner between worlds and by shuttle near home, ore by freighter or miner. */
@@ -115,14 +116,19 @@ export function drawTrips(fb: Framebuffer, state: SceneState, sys: ActiveSystem,
     craft.purpose = purposeOf(trip, l.kind)
     craft.family = familyOf(seed, trip.civ, civ.civHue(trip.civ))
     craft.light = Math.atan2(sys.sy - lane.lay.a.y, sys.sx - lane.lay.a.x)
-    craft.len = shipPx(craft.purpose, zoom) * (1 + SIZE_VARIES * (2 * hash32(trip.id, 1) * UNIT - 1)) * lane.shown * alpha
+    craft.len = variedPx(craft.purpose, zoom, trip.id) * lane.shown * alpha
     if (trip.flash >= 0) {
       passOver(faceSpot(way, d, back, craft.len, lane.discs, mark))
       n += flashAt(fb, mark, trip.flash)
       passOver(-1)
       continue
     }
-    n += drawOnWay(fb, way, lane.lay, d, back, craft, lane.discs, mark)
+    const builder = l.kind === LANE.builders
+    if (builder) {
+      berthOn(lane, slipOfTrip(trip.id), zoom, back, berth)
+      berth.share *= berth.slip
+    }
+    n += drawOnWay(fb, way, lane.lay, d, back, craft, lane.discs, mark, builder ? berth : null)
   }
   return n
 }

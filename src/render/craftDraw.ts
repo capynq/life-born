@@ -26,7 +26,17 @@ export interface Drawn {
   hidden: boolean
 }
 
+/* The berth a craft sets out from beside its way, at the end of the round at A, instead of from behind that world: how far off the way it lies, the pixels in which the craft comes over to the way the share of its size it has there and how far its slip has come in beside the first, 0 to 1. */
+export interface Berth {
+  x: number
+  y: number
+  over: number
+  share: number
+  slip: number
+}
+
 const TURN = (2 * Math.PI) / TURNS
+const off = { x: 0, y: 0 }
 const spot: Spot = { x: 0, y: 0, z: 0, at: -1, a: 0 }
 const normal = { x: 0, y: 0 }
 const pose: ShipPose = { x: 0, y: 0, heading: 0, len: 0, burn: 0, light: 0, over: false }
@@ -123,22 +133,38 @@ export function faceSpot(w: Way, d: number, back: boolean, len: number, discs: r
   return over
 }
 
-/* Draws craft `c` at `d` pixels along way `w`, flying on to B or `back` to A; `discs` are the two worlds' discs. Where it stood goes into `out`. A craft is left out only when its whole length and trail are off the screen. */
-export function drawOnWay(fb: Framebuffer, w: Way, l: Lay, d: number, back: boolean, c: Craft, discs: readonly [number, number], out: Drawn): number {
+/* How far off its way a craft flies at `d` pixels along it, `side` to the right and nearer its berth over there, into `off`. */
+function offAt(w: Way, d: number, len: number, side: number, berth: Berth | null): void {
+  sideOf(w, d, len, normal)
+  const on = berth === null ? 1 : smoothstep((d - w.endA) / berth.over)
+  off.x = normal.x * side * on + (berth === null ? 0 : berth.x * (1 - on))
+  off.y = normal.y * side * on + (berth === null ? 0 : berth.y * (1 - on))
+}
+
+/* How far a craft on its way over from its berth turns from the way's heading `a`. */
+function slantAt(w: Way, d: number, a: number, berth: Berth): number {
+  const t = Math.min(1, Math.max(0, (d - w.endA) / berth.over))
+  return Math.atan(((berth.x * Math.sin(a) - berth.y * Math.cos(a)) * 6 * t * (1 - t)) / berth.over)
+}
+
+/* Draws craft `c` at `d` pixels along way `w`, flying on to B or `back` to A; `discs` are the two worlds' discs. A craft with a `berth` sets out from there. Where it stood goes into `out`. A craft is left out only when its whole length and trail are off the screen. */
+export function drawOnWay(fb: Framebuffer, w: Way, l: Lay, d: number, back: boolean, c: Craft, discs: readonly [number, number], out: Drawn, berth: Berth | null = null): number {
   spotAt(w, d, spot)
-  const { x, y, z, at, a } = spot
+  const { x, y, z, at } = spot
+  const a = spot.a + (berth === null ? 0 : slantAt(w, d, spot.a, berth))
   const full = c.len
-  c.len *= endShare(l.a.r, d, full) * endShare(l.dock ? 0 : l.b.r, w.len - d, full)
+  const from = berth === null ? 0 : w.endA
+  c.len *= (berth === null ? endShare(l.a.r, d, full) : berth.share + (1 - berth.share) * smoothstep((d - from) / (1.5 * full))) * endShare(l.dock ? 0 : l.b.r, w.len - d, full)
   if (at >= 0 && z > 0) {
     c.len *= faceShare(at === 0 ? l.a.r : l.b.r, z)
   }
   const side = sideAt(back, full, d, w.len)
-  sideOf(w, d, full, normal)
-  out.x = x + normal.x * side
-  out.y = y + normal.y * side
+  offAt(w, d, full, side, berth)
+  out.x = x + off.x
+  out.y = y + off.y
   out.len = c.len
   out.hidden = true
-  const reach = sternPx(full) + trailPx(full) + Math.abs(side) + 2
+  const reach = sternPx(full) + trailPx(full) + Math.hypot(off.x, off.y) + 2
   if (out.x < -reach || out.y < -reach || out.x > fb.width + reach || out.y > fb.height + reach) {
     c.len = full
     return 0
@@ -147,13 +173,13 @@ export function drawOnWay(fb: Framebuffer, w: Way, l: Lay, d: number, back: bool
   let n = 0
   for (let k = trail - 1; k >= 0; k--) {
     const s = d + (back ? 1 : -1) * (sternPx(c.len) + k)
-    if (s < 0 || s > w.len) {
+    if (s < from || s > w.len) {
       continue
     }
     placeAt(w, s, spot)
     passOver(spot.at >= 0 && spot.z > 0 ? discs[spot.at] : -1)
-    sideOf(w, s, full, normal)
-    n += drawTrailPixel(fb, spot.x + normal.x * side, spot.y + normal.y * side, k / trail)
+    offAt(w, s, full, side, berth)
+    n += drawTrailPixel(fb, spot.x + off.x, spot.y + off.y, k / trail)
   }
   const over = passOver(at >= 0 && z > 0 ? discs[at] : -1)
   out.hidden = c.len < SPECK_STEPS[0] || onDisc(Math.floor(out.x), Math.floor(out.y))

@@ -7,6 +7,8 @@ export interface TagDisc {
   y: number
   r: number
   side?: number
+  /* Where something only passes now and then: a tag goes elsewhere if it can, and else lies over it. */
+  soft?: boolean
 }
 
 /* A tag asking for a place beside its world: the world's centre and drawn reach, the tag's own size and how much it matters. */
@@ -54,18 +56,21 @@ export function boxMeetsDisc(b: Box, d: TagDisc, gap: number): boolean {
   return dx * dx + dy * dy < reach * reach
 }
 
-/* The names and banners of one screen, placed most important first: each keeps the spot it had while that is free, else takes the first free one round its world, else gives way. A placed tag lies whole on the screen and touches no disc, no box and no other tag. */
+/* The names and banners of one screen, placed most important first: each keeps the spot it had while that is free, else takes the first free one round its world, else one that only soft discs reach, else gives way. A placed tag lies whole on the screen and touches no other disc, no box and no other tag. */
 export class TagBoard {
   private held = new Map<string, number>()
 
   place(asks: readonly TagAsk[], discs: readonly TagDisc[], boxes: readonly Box[], width: number, height: number): Map<string, Box> {
     const placed = new Map<string, Box>()
     const kept = new Map<string, number>()
+    const hard = discs.filter((d) => d.soft !== true)
+    const soft = discs.filter((d) => d.soft === true)
+    const clear = (box: Box, gap: number): boolean => !soft.some((d) => boxMeetsDisc(box, d, gap))
     const free = (box: Box, gap: number): boolean => {
       if (box.x < 0 || box.y < 0 || box.x + box.w > width || box.y + box.h > height) {
         return false
       }
-      if (discs.some((d) => boxMeetsDisc(box, d, gap)) || boxes.some((b) => boxesMeet(box, b, gap))) {
+      if (hard.some((d) => boxMeetsDisc(box, d, gap)) || boxes.some((b) => boxesMeet(box, b, gap))) {
         return false
       }
       for (const other of placed.values()) {
@@ -77,12 +82,14 @@ export class TagBoard {
     }
     for (const ask of [...asks].sort((a, b) => b.rank - a.rank || (a.key < b.key ? -1 : 1))) {
       const had = this.held.get(ask.key)
-      if (had !== undefined && free(SPOTS[had](ask), HELD_GAP_PX)) {
-        placed.set(ask.key, SPOTS[had](ask))
-        kept.set(ask.key, had)
+      const holds = had !== undefined && free(SPOTS[had](ask), HELD_GAP_PX) ? had : undefined
+      if (holds !== undefined && clear(SPOTS[holds](ask), HELD_GAP_PX)) {
+        placed.set(ask.key, SPOTS[holds](ask))
+        kept.set(ask.key, holds)
         continue
       }
-      const spot = (ask.over ? OVER : BESIDE).find((k) => free(SPOTS[k](ask), NEW_GAP_PX))
+      const open = (ask.over ? OVER : BESIDE).filter((k) => free(SPOTS[k](ask), NEW_GAP_PX))
+      const spot = open.find((k) => clear(SPOTS[k](ask), NEW_GAP_PX)) ?? holds ?? open[0]
       if (spot !== undefined) {
         placed.set(ask.key, SPOTS[spot](ask))
         kept.set(ask.key, spot)

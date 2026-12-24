@@ -58,7 +58,8 @@ export class ScarBook {
   before = -1
   private holders = new Map<number, number>()
   private posts = new Map<string, Post>()
-  private known = new Set<number>()
+  /* The peoples of the last read, with the stars each had lost by force. */
+  private known = new Map<number, number>()
   private year = -1
 
   /* One read of the tables, with the worlds at war in it. */
@@ -72,7 +73,7 @@ export class ScarBook {
     this.year = worldYear
     this.noteEnds(book, posts)
     this.noteTaken(book, fresh)
-    this.known = new Set(book.civs.keys())
+    this.known = new Map([...book.civs.values()].map((c) => [c.id, c.lostConflict]))
     for (const [key, s] of this.scars) {
       if (!ruinShown(s.year, worldYear)) {
         this.scars.delete(key)
@@ -127,10 +128,11 @@ export class ScarBook {
     this.posts = now
   }
 
-  /* A settled star that went from one living people to another: a flip of the sim's conflict. A people born of the other takes its own stars along without a fight, and so does one whose first star is that of its home: it was born among the other's stars, and its leap hands it over. */
+  /* A settled star that went from one living people to another by force: as many of a people's as the sim counted since the last read, for between two reads one may also be let go and claimed. A people born of the other takes its own stars along without a fight, and so does one whose first star is that of its home: it was born among the other's stars, and its leap hands it over. */
   private noteTaken(book: ScarSource, fresh: boolean): void {
     const next = new Map<number, number>()
     const settled = new Set(this.holders.values())
+    const lost = new Map<number, number>()
     for (let r = 0; r < book.count; r++) {
       if (book.isMark(r)) {
         continue
@@ -147,6 +149,11 @@ export class ScarBook {
       if (taker === undefined || loser === undefined || taker.parent === before || loser.parent === civ || (taker.homeSys === sys && !settled.has(civ))) {
         continue
       }
+      const left = lost.get(before) ?? loser.lostConflict - (this.known.get(before) ?? loser.lostConflict)
+      if (left <= 0) {
+        continue
+      }
+      lost.set(before, left - 1)
       this.taken.set(sys, { slot, civ, year: book.worldYear })
       this.add({ sys, slot, civ: before, side: SIDE.own, foe: false }, WRECKS.taken, book.worldYear)
     }

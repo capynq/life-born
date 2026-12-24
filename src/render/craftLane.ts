@@ -206,13 +206,11 @@ function takeShares(l: CraftLane, sys: ActiveSystem, r: LaneRef, first: PlanetSp
   if (second !== null) {
     const b = trueWorld(trueB, second, t)
     layRound(trueLay, a, b, 0, 0, sweptAngle(a, b, 0, 0), bend, low)
-  } else if (r.kind === LANE.moon) {
+  } else {
     const moon = first.moons[r.moon]
     moonAnchorInto(trueB, a.x, a.y, closeMoonPathsPx(sys.full, first, orbits)[r.moon], moon, t)
     trueB.r = moonBasePx(a.r, moon.radiusEarth, first.radiusEarth)
     layLane(trueLay, a, trueB, bend, low)
-  } else {
-    layLane(trueLay, a, shellEnd(trueB, sys, first, a.x, a.y, 0, 0, shellRadiusPx(sys, Z0) * BUILDER_DEPTH), bend, low)
   }
   l.lay.takeA = trueLay.roundA / trueLay.len
   l.lay.takeB = trueLay.roundB / trueLay.len
@@ -306,6 +304,13 @@ export function craftLane(state: SceneState, sys: ActiveSystem, r: LaneRef, zoom
     to = shellEnd(toEnd, sys, first, home.x, home.y, sys.sx, sys.sy, shellRadiusPx(sys, zoom) * BUILDER_DEPTH)
   }
   layLane(l.lay, home, to, bend, low)
+  if (r.kind === LANE.builders) {
+    /* The builders set out from the yard at the end of the round at their world (sceneYards.ts), so the lane is only what lies past it. */
+    l.lay.len = l.lay.mid
+    l.lay.takeA = 0
+    l.lay.takeB = 0
+    return l
+  }
   takeShares(l, sys, r, first, null, bend, low, t)
   return l
 }

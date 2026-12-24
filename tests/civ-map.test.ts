@@ -425,7 +425,7 @@ describe('civ roster', () => {
     roster.observe(book, 1, 1.1e10)
     expect(roster.statusOf(1, book.civs.get(1), 30)).toBe('brink')
     const ended = frameOf(STARS, [civRow(2, 13, 103, 1)], [lightRow(103, 13, 2)])
-    ;(ended as { civEpitaphs: Float64Array }).civEpitaphs = Float64Array.from([1, 100, 0, 1, 1, 9, -1, 1, 0, 1, -1])
+    ;(ended as { civEpitaphs: Float64Array }).civEpitaphs = Float64Array.from([1, 100, 0, 1, 1, 9, -1, 1, 0, 1, -1, 0])
     book.read(ended)
     roster.observe(book, 2, 1.2e10)
     const rows = roster.rows(book, 2)

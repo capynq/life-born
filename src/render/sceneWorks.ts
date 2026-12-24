@@ -9,12 +9,15 @@ import { clearGuard, drawGuard, forgetGuard, guardDiscs, type GuardView } from '
 import { clearMining, drawMining, miningDiscs } from './mining/drawMining'
 import { forgetMiningPictures } from './mining/miningPicture'
 import type { ActiveSystem, SceneState } from './sceneState'
+import { clearBerths, forgetBerths } from './sceneYards'
+import { clearSights, drawSight, forgetSights, sightDiscs } from './sights/drawSight'
 import { forgetStations } from './stations/drawStations'
 import { clearSeats, drawSeat, seatDiscs, type StationSeat } from './stations/stationHomes'
 import type { TagDisc } from './systemTag'
 import type { CivScene } from './territoryScene'
+import { clearYards, forgetYards, yardDiscs } from './yards/drawYard'
 
-/* What a people keeps in space round the worlds of a system (LB-143), drawn with its craft: stations and ferries, miners, and the ships and wrecks of its wars. */
+/* What a people keeps in space round the worlds of a system (LB-143), drawn with its craft: stations and ferries, miners, the ships and wrecks of its wars, and the rare sights. The yards are drawn before the craft (sceneYards.ts). */
 
 export interface WorksView {
   /* The universe's seed. */
@@ -31,12 +34,15 @@ const mineAt: End = { x: 0, y: 0, r: 0 }
 const guardAt: End = { x: 0, y: 0, r: 0 }
 
 /* The room all of it took in the last draw, for the names beside it. */
-export const worksDiscs = (): readonly TagDisc[] => [...seatDiscs(), ...miningDiscs(), ...guardDiscs()]
+export const worksDiscs = (): readonly TagDisc[] => [...seatDiscs(), ...miningDiscs(), ...guardDiscs(), ...yardDiscs(), ...sightDiscs()]
 
 export function clearWorks(): void {
   clearSeats()
   clearMining()
   clearGuard()
+  clearYards()
+  clearBerths()
+  clearSights()
 }
 
 /* Everything kept is let go, as when the universe changes. */
@@ -44,6 +50,9 @@ export function forgetWorks(): void {
   forgetStations()
   forgetMiningPictures()
   forgetGuard()
+  forgetYards()
+  forgetBerths()
+  forgetSights()
 }
 
 function drawOverSeat(fb: Framebuffer, state: SceneState, sys: ActiveSystem, seat: StationSeat, civ: CivScene, v: WorksView): number {
@@ -62,6 +71,7 @@ function beltsOf(sys: ActiveSystem): { belt: BeltSpec; seed: number }[] {
   return sys.spec.belts.map((belt, k) => ({ belt, seed: sys.sysId + k })).filter(({ belt }) => pair === null || pairKeepsBelt(pair, belt))
 }
 
+/* The ships and wrecks of a war, and the rare sight, on one side of their worlds. */
 function drawGuards(fb: Framebuffer, state: SceneState, sys: ActiveSystem, civ: CivScene, v: WorksView, near: boolean): number {
   const { seed, zoom, alpha, t } = v
   let n = 0
@@ -73,7 +83,13 @@ function drawGuards(fb: Framebuffer, state: SceneState, sys: ActiveSystem, civ: 
       n += drawGuard(fb, site, view, near)
     }
   }
-  return n
+  const sight = civ.sights.get(sys.sysId)
+  const p = sight === undefined ? undefined : v.planets.find((q) => q.index === sight.slot)
+  if (sight === undefined || p === undefined) {
+    return n
+  }
+  const at = planetPlace(state, sys, p, zoom, t, guardAt)
+  return n + drawSight(fb, sight, { seed, sysId: sys.sysId, at, disc: discOf(sight.slot, -1), light: lightAt(sys, at), zoom, alpha, clock: civ.stationClock }, near)
 }
 
 /* Draws it all for one system, whose discs are placed. Returns the pixels written. */

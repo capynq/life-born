@@ -24,7 +24,7 @@ What is selected shows on one card on the bottom bar: a people, a world, a star,
 - Button icons are 10 x 10 letter grids in palette tones (`icons.constants.ts`, `iconTones.constants.ts`).
 - The clock track is a painted strip, one picture a band and one dot a stop (`clockStrip*.ts`); the dots belong to the slider, the pictures are band buttons, names in tooltips and labels.
 - Every story row has a 21 x 21 scene from `scenes/`, painted one step a turn and cached.
-- Shields: a charge from seed and civ id (`shieldCharge.ts`, 60 drawings in `shieldCharges.constants.ts`), a shape from the home world's kind or a torn banner for a breakaway, a gem once among the stars, grey and cracked when gone; `shieldImage.ts` caches by look. Origins come from `civRows` and, for ended peoples, the last four `civEpitaphs` columns (parent, slot, ice, stars).
+- Shields: a charge from seed and civ id (`shieldCharge.ts`, 60 drawings in `shieldCharges.constants.ts`), a shape from the home world's kind or a torn banner for a breakaway, a gem once among the stars, grey and cracked when gone; `shieldImage.ts` caches by look. Origins come from `civRows` and, for ended peoples, the `civEpitaphs` columns parent, slot, ice and stars.
 - Portraits are painted by `faces/` in slices (clothes follow the map hue, as the shield does) and shown by `civPortrait.ts`, still while paused or under reduced motion.
 - Star faces on cards use the map's own surface (`starFace.ts`); black hole and neutron star words are `remnantWords.ts`.
 

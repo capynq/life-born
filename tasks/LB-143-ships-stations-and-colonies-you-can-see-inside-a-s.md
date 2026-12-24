@@ -35,8 +35,8 @@ Should have:
 
 Nice to have:
 
-- [ ] 9. Big yards where a colony ship or a swarm's builder is put together before it leaves.
-- [ ] 10. Rare sights: a liner fleet in a golden age, an old derelict drifting, the sci-fi peoples' own odd hulls (original drawings).
+- [x] 9. Big yards where a colony ship or a swarm's builder is put together before it leaves.
+- [x] 10. Rare sights: a liner fleet in a golden age, an old derelict drifting, the sci-fi peoples' own odd hulls (original drawings).
 
 For every step: facts first (who, how many and how big come from the people's stage, wealth, ring, colonies and wars; nothing before the space age), page only unless a step says why not, deterministic by seed, calm under pause and reduced motion, at most 0.8 ms a frame for all of it in the busiest system, and nothing covers a name.
 

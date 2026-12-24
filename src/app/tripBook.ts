@@ -25,6 +25,7 @@ export class TripBook {
   private takes = 0
   private readonly trips = new Map<number, PageTrip>()
   private readonly out: TripCraft[] = []
+  private readonly due: TripCraft[] = []
 
   get size(): number {
     return this.trips.size
@@ -111,6 +112,17 @@ export class TripBook {
       }
     }
     return this.out
+  }
+
+  /* The builders' trips told of but not yet left at `year` (one list reused each call). */
+  dueAt(year: number): readonly TripCraft[] {
+    this.due.length = 0
+    for (const t of this.trips.values()) {
+      if (t.kind === TRIP_KIND.builder && t.depart > year) {
+        this.due.push(t)
+      }
+    }
+    return this.due
   }
 
   /* The trips in flight at `year` by kind (TRIP_KIND), for the card. */

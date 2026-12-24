@@ -1,6 +1,6 @@
 import { CLOCK_STALE_S, EXTRAP_MAX_S } from './civTraffic.constants'
 
-/* The civ layer's own copy of the world clock (LB-133 step 2). `frame.worldYear` is the civ loop's year, the one the ship rows' launch and arrive years are in, but it moves only when a frame arrives (and by whole years), so the clock carries it forward between frames by the commanded years a second, at most EXTRAP_MAX_S, and never backwards. A paused game (rate 0) or a clock that has had no frame for CLOCK_STALE_S is still: ships stand, flow dots hold. `flow` is the seconds the traffic has moved, the clock the flow dots ride; `run` the seconds the clock has run, reduced motion or not, the clock a streak glides on, so a paused streak stands. */
+/* The civ layer's own copy of the world clock (LB-133 step 2). `frame.worldYear` is the civ loop's year, the one the ship rows' launch and arrive years are in, but it moves only when a frame arrives (and by whole years), so the clock carries it forward between frames by the commanded years a second, at most EXTRAP_MAX_S, and never backwards; within the frame's whole year it runs on evenly, so a ship does not step from year to year at a slow clock. A paused game (rate 0) or a clock that has had no frame for CLOCK_STALE_S is still: ships stand, flow dots hold. `flow` is the seconds the traffic has moved, the clock the flow dots ride; `run` the seconds the clock has run, reduced motion or not, the clock a streak glides on, so a paused streak stands. */
 export class CivClock {
   year = 0
   rate = 0
@@ -38,7 +38,8 @@ export class CivClock {
     const age = Math.max(0, at - this.baseAt)
     this.moving = this.rate > 0 && age < CLOCK_STALE_S
     const ahead = this.moving ? this.rate * Math.min(age, EXTRAP_MAX_S) : 0
-    this.year = Math.max(this.year, this.base + ahead)
+    const on = this.moving ? this.year + this.rate * dt : this.year
+    this.year = Math.max(this.year, this.base + ahead, Math.min(on, this.base + ahead + 1))
     if (this.moving) {
       this.run += dt
       if (!still) {

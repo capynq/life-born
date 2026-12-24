@@ -36,9 +36,11 @@ export interface CivInfo {
   ring: number
   /* Its birth system for good, even once the star is gone (a breakaway's is the light it began on). `homeSysOf` is the system of the home star while the page can see it. */
   homeSys: number
+  /* How many stars it ever lost to another people's force. */
+  lostConflict: number
 }
 
-/* An ended civ (civEpitaphs): its home system, the years it was born and ended, why (END in systems/civ/config), its peak lights, the civ it broke away from (-1 for none), its birth slot (-1 for a breakaway), whether it lived under the ice and reached the stars, and the civ it joined (-1 for none). */
+/* An ended civ (civEpitaphs): its home system, the years it was born and ended, why (END in systems/civ/config), its peak lights, the civ it broke away from (-1 for none), its birth slot (-1 for a breakaway), whether it lived under the ice and reached the stars, the civ it joined (-1 for none) and whether it ascended at its brink. */
 export interface Epitaph {
   id: number
   homeSys: number
@@ -51,6 +53,7 @@ export interface Epitaph {
   ice: boolean
   stars: boolean
   joined: number
+  ascended: boolean
 }
 
 export interface LightChange {
@@ -215,7 +218,7 @@ export class CivBook {
       seen.add(id)
       let info = this.civs.get(id)
       if (info === undefined) {
-        info = { id, parent: -1, homeHost: -1, slot: -1, capitalSys: -1, galaxy: -1, stage: 0, stageYear: 0, born: 0, lights: 0, peak: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, K: 0, P: 0, cover: 0, seatHost: -1, seatSlot: -1, lostHost: -1, lostSlot: -1, lostAt: -1, ring: 0, homeSys: -1 }
+        info = { id, parent: -1, homeHost: -1, slot: -1, capitalSys: -1, galaxy: -1, stage: 0, stageYear: 0, born: 0, lights: 0, peak: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, K: 0, P: 0, cover: 0, seatHost: -1, seatSlot: -1, lostHost: -1, lostSlot: -1, lostAt: -1, ring: 0, homeSys: -1, lostConflict: 0 }
         this.civs.set(id, info)
       }
       info.parent = rows[o + 1]
@@ -242,6 +245,7 @@ export class CivBook {
       info.lostAt = rows[o + 23]
       info.ring = rows[o + 24] ?? 0
       info.homeSys = rows[o + 25]
+      info.lostConflict = rows[o + 26]
     }
     for (const id of [...this.civs.keys()]) {
       if (!seen.has(id)) {
@@ -250,7 +254,7 @@ export class CivBook {
     }
     for (let o = 0; o + CIV_EPITAPH_COLUMNS <= epitaphs.length; o += CIV_EPITAPH_COLUMNS) {
       this.ended.set(epitaphs[o], epitaphs[o + 1])
-      this.epitaphs.set(epitaphs[o], { id: epitaphs[o], homeSys: epitaphs[o + 1], born: epitaphs[o + 2], ended: epitaphs[o + 3], cause: epitaphs[o + 4], peak: epitaphs[o + 5], parent: epitaphs[o + 6], slot: epitaphs[o + 7], ice: epitaphs[o + 8] === 1, stars: epitaphs[o + 9] === 1, joined: epitaphs[o + 10] })
+      this.epitaphs.set(epitaphs[o], { id: epitaphs[o], homeSys: epitaphs[o + 1], born: epitaphs[o + 2], ended: epitaphs[o + 3], cause: epitaphs[o + 4], peak: epitaphs[o + 5], parent: epitaphs[o + 6], slot: epitaphs[o + 7], ice: epitaphs[o + 8] === 1, stars: epitaphs[o + 9] === 1, joined: epitaphs[o + 10], ascended: epitaphs[o + 11] === 1 })
     }
   }
 

@@ -3,8 +3,10 @@ import { emptyHeld, type HeldStars } from './glass/held'
 import type { Lane } from './glass/lanes'
 import type { ShareRing } from './glass/shareRing'
 import type { GuardSite } from './guard/guardRule'
+import type { SightSite } from './sights/sightRule'
 import type { GroundRig, StationSeat } from './stations/stationHomes'
 import type { CraftLeg, SystemCraft, TripCraft } from './trafficTypes'
+import type { YardSite } from './yards/yardRule'
 
 /* The civ scene the page builds each tick and the glass draws (LB-9 C4, LB-133): the held stars, each people's in one run, the lanes and rings, and the marks. */
 
@@ -72,11 +74,16 @@ export interface CivScene extends CivMarks {
   /* The warships and wrecks round worlds by system id, and the world's year, by which wrecks go. */
   guards: ReadonlyMap<number, readonly GuardSite[]>
   worldYear: number
+  /* The yards where a people puts its ships together, and the rare sights, by system id. */
+  yards: ReadonlyMap<number, readonly YardSite[]>
+  sights: ReadonlyMap<number, SightSite>
   rigAt: (hostId: number, slot: number) => GroundRig | null
   /* Each people's hue, for the ships of its trips. */
   civHue: (civ: number) => number
   /* The watched system's real trips (LB-133 sysTrips, src/app/tripScene.ts): drawn one for one on its lanes slow enough to watch. */
   trips: readonly TripCraft[]
+  /* Its builders that have not left yet. */
+  tripsDue: readonly TripCraft[]
   tripSys: number
   tripLive: boolean
   tripYear: number
@@ -89,9 +96,11 @@ const NO_RINGS: ReadonlyMap<number, readonly HomeRing[]> = new Map()
 const NO_CRAFT: ReadonlyMap<number, SystemCraft> = new Map()
 const NO_STATIONS: ReadonlyMap<number, readonly StationSeat[]> = new Map()
 const NO_GUARDS: ReadonlyMap<number, readonly GuardSite[]> = new Map()
+const NO_YARDS: ReadonlyMap<number, readonly YardSite[]> = new Map()
+const NO_SIGHTS: ReadonlyMap<number, SightSite> = new Map()
 const NO_LEGS: readonly CraftLeg[] = []
 const NO_TRIPS: readonly TripCraft[] = []
 
 export function emptyScene(): CivScene {
-  return { swarms: NO_SWARMS, swarmHue: NO_HUES, homeRings: NO_RINGS, swarmSpin: 0, craft: NO_CRAFT, craftLegs: NO_LEGS, craftYears: 0, craftPace: 0, craftAlpha: 0, stations: NO_STATIONS, stationClock: 0, mineClock: 0, guards: NO_GUARDS, worldYear: 0, rigAt: () => null, civHue: () => 0, trips: NO_TRIPS, tripSys: -1, tripLive: false, tripYear: 0, tripPace: 0, held: emptyHeld(), lanes: [], shares: [], glass: { reach: 0, chosen: -1, hovered: -1, flow: 0, crowns: 1, crowned: [], dim: 1, eased: false, rest: false }, view: false, at: 0, pose: { x: 0, y: 0, zoom: 1 }, stale: 0, rings: [], diamonds: [], dots: [], crowns: [], ships: [] }
+  return { swarms: NO_SWARMS, swarmHue: NO_HUES, homeRings: NO_RINGS, swarmSpin: 0, craft: NO_CRAFT, craftLegs: NO_LEGS, craftYears: 0, craftPace: 0, craftAlpha: 0, stations: NO_STATIONS, stationClock: 0, mineClock: 0, guards: NO_GUARDS, worldYear: 0, yards: NO_YARDS, sights: NO_SIGHTS, rigAt: () => null, civHue: () => 0, trips: NO_TRIPS, tripsDue: NO_TRIPS, tripSys: -1, tripLive: false, tripYear: 0, tripPace: 0, held: emptyHeld(), lanes: [], shares: [], glass: { reach: 0, chosen: -1, hovered: -1, flow: 0, crowns: 1, crowned: [], dim: 1, eased: false, rest: false }, view: false, at: 0, pose: { x: 0, y: 0, zoom: 1 }, stale: 0, rings: [], diamonds: [], dots: [], crowns: [], ships: [] }
 }

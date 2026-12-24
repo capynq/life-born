@@ -199,14 +199,14 @@ describe('a zoom from the system view to the closest globe', () => {
 
   test('a rich home shows a handful of ships at the closest zoom, never one behind a globe', () => {
     const counts: number[] = []
-    for (let k = 0; k < 40; k++) {
+    for (let k = 0; k < 400; k++) {
       drawAt(sceneOf(ringed, (flown += 0.45)), CLOSEST, { planet: home.index, moon: -1 })
       counts.push(flowMarks().filter((m) => inView(m) && !m.hidden).length)
     }
     const mean = counts.reduce((a, b) => a + b, 0) / counts.length
     console.log(`ships in view at the closest zoom: mean ${mean.toFixed(1)}, ${Math.min(...counts)} to ${Math.max(...counts)}`)
-    expect(mean).toBeGreaterThan(5)
-    expect(mean).toBeLessThan(14)
+    expect(mean).toBeGreaterThan(6.5)
+    expect(mean).toBeLessThan(8.5)
   })
 })
 

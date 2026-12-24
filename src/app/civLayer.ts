@@ -15,10 +15,12 @@ import { SwarmIndex } from './civSwarms'
 import { hueOrFixed, SwarmScene } from './swarmScene'
 import { CraftScene } from './craftScene'
 import { GuardScene, type WatchedLog } from './guardScene'
+import { SightScene } from './sightScene'
 import { StationScene } from './stationScene'
 import type { TripRows } from './tripBook'
 import { TripScene } from './tripScene'
 import type { WorldWatch } from './worldWatch'
+import { YardScene } from './yardScene'
 import { RULES } from './zoomLadder'
 
 export type { CivAnchor, CivSceneInput, WorldLabel } from './civMap'
@@ -51,6 +53,8 @@ export class CivLayer {
   private readonly craftScene = new CraftScene()
   private readonly stationScene = new StationScene()
   private readonly guardScene = new GuardScene()
+  private readonly yardScene = new YardScene()
+  private readonly sightScene: SightScene
   /* The home worlds' records, set by CivPage: which are at war, and the log of the watched one. */
   worldWatch: Pick<WorldWatch, 'rows' | 'watched' | 'detailOf'> | null = null
   private warRows = NO_ROWS
@@ -62,7 +66,9 @@ export class CivLayer {
   readonly domMs: number[] = []
   private releaseAt = 0
 
-  constructor() {
+  /* `seed` is the universe's. */
+  constructor(seed = 0) {
+    this.sightScene = new SightScene(seed, (civ) => this.nods?.nodOf(civ) ?? null)
     this.map = new CivMapBuilder(this.book, this.fx, this.hues, this.shapes)
   }
 
@@ -232,9 +238,14 @@ export class CivLayer {
     this.stationScene.sync(this.book, this.hues, this.fx.phase)
     out.stations = this.stationScene.homes
     out.stationClock = this.stationScene.clock(this.book.worldYear, this.fx.clock.flow)
-    out.mineClock = input.still === true ? 0 : this.fx.clock.flow
-    this.guardScene.sync(this.book, this.hues, this.watchedLog(), out.stationClock, input.still === true)
+    const still = input.still === true
+    out.mineClock = still ? 0 : this.fx.clock.flow
+    this.guardScene.sync(this.book, this.hues, this.watchedLog(), out.stationClock, still)
     out.guards = this.guardScene.sites
+    this.yardScene.sync(this.book, this.craftScene, this.hues, out.stationClock, still)
+    out.yards = this.yardScene.sites
+    this.sightScene.sync(this.book, this.guardScene.sites, this.hues, out.stationClock, still)
+    out.sights = this.sightScene.sites
     out.worldYear = this.book.worldYear
   }
 

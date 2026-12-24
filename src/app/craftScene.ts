@@ -18,6 +18,8 @@ export class CraftScene {
   readonly craft = new Map<number, SystemCraft>()
   readonly legs: CraftLeg[] = []
   private readonly colony = new Map<number, number>()
+  /* A count of the changes to `craft`. */
+  rev = 0
   private key = ''
 
   sync(book: Pick<CivBook, 'civs' | 'rev' | 'count' | 'sys' | 'civ' | 'colony' | 'flags' | 'sysOfHost'>, swarms: Pick<SwarmIndex, 'byHost' | 'rev'>, hues: Pick<HueBook, 'hueOf' | 'changes' | 'size'>, phase: ReadonlyMap<number, number>): void {
@@ -30,6 +32,7 @@ export class CraftScene {
       return
     }
     this.key = key
+    this.rev++
     this.craft.clear()
     this.colony.clear()
     const short = new Set<number>()

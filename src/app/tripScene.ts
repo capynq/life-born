@@ -3,9 +3,10 @@ import { FLASH_S } from '../render/sceneTraffic.constants'
 import { TripBook, type TripRows } from './tripBook'
 import { TripClock } from './tripClock'
 
-/* What the system view needs of the watched system's real trips (LB-133 sysTrips), once a tick: the trip clock's year and pace, the trips placed at that year, the system they belong to and whether the worker still sends its rows. */
+/* What the system view needs of the watched system's real trips (LB-133 sysTrips), once a tick: the trip clock's year and pace, the trips placed at that year, the builders still to leave, the system they belong to and whether the worker still sends its rows. */
 export interface TripView {
   trips: readonly TripCraft[]
+  tripsDue: readonly TripCraft[]
   tripSys: number
   tripLive: boolean
   tripYear: number
@@ -37,6 +38,7 @@ export class TripScene {
     out.tripYear = year
     out.tripPace = this.clock.pace
     out.trips = this.rows === null || Number.isNaN(year) ? [] : this.book.craftAt(year, FLASH_S * this.clock.pace)
+    out.tripsDue = this.rows === null || Number.isNaN(year) ? [] : this.book.dueAt(year)
   }
 
   /* The trips of system `sysId` in flight now by TRIP_KIND, null when the page holds none for it. */

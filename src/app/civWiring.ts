@@ -83,7 +83,7 @@ export interface CivCardFacts {
 
 /* The page side of civilisations (LB-9): the C4 map layer, and C5's watch, firsts, questions and card lines, built here so main.ts wires one object. It hands the pace control the player flag, and re-syncs the pace when the tab hides or shows (no tick runs in a hidden tab). */
 export class CivPage {
-  readonly layer = new CivLayer()
+  readonly layer: CivLayer
   readonly looks: CivLooks
   readonly watch: CivWatch
   readonly firsts: CivFirsts
@@ -110,6 +110,7 @@ export class CivPage {
   private cardAt = Number.NEGATIVE_INFINITY
 
   constructor(private readonly d: CivPageDeps) {
+    this.layer = new CivLayer(d.seed)
     const book = this.layer.book
     this.attachNods()
     this.timeline = new CivTimeline(d.seed)

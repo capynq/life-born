@@ -19,7 +19,7 @@ import { foundingPlan, galaxyGraph, queuePlan, STEPS_PER_MIN } from './helpers/c
 import { FIXTURE_COARSE, foundTestCivs, openSave, worldOf } from './helpers/civSim'
 
 const rowsOf = (table: Float64Array): number[][] => Array.from({ length: table.length / CIV_EPITAPH_COLUMNS }, (_, k) => [...table.subarray(k * CIV_EPITAPH_COLUMNS, (k + 1) * CIV_EPITAPH_COLUMNS)])
-const originOf = (row: number[]): number[] => row.slice(6)
+const originOf = (row: number[]): number[] => row.slice(6, 11)
 
 describe('what an epitaph keeps of where a people came from', () => {
   test('the origin its people was born with, and whether it ever stood among the stars, for every people a long history ends', () => {
