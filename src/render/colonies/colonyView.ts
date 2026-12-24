@@ -66,8 +66,14 @@ export class ColonyView {
     this.stamp++
   }
 
-  /* The step to go to: on ground that has changed, down to the first buildings, or to none where they must move; there the new ones take over. */
+  /* The step to go to: on ground that has changed, down to the first buildings, or to none where they must move; there the new ones take over. Under a deck of cloud nothing is seen of it, and it goes with the ground. */
   private rebuilt(sites: readonly ColonySite[], full: number): number {
+    if (sites.length === 0) {
+      this.stamp += this.sites.length > 0 ? 1 : 0
+      this.sites = sites
+      this.grown = 0
+      return 0
+    }
     if (sameSites(sites, this.sites)) {
       this.sites = sites
       return full

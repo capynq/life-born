@@ -7,15 +7,15 @@ import type { Framebuffer } from './framebuffer'
 import type { PortraitSurface } from './surfaceSlot'
 import { blankShading, closeLightInto, NO_BYTES, NO_CELLS, type Shading } from './closeGlobeShade'
 import { buildTable, fillTable, makeTable, tableCount, type SpriteTable } from './closeGlobeTable'
-import { blit, ensureSprite, newSpriteBuffers, type SpriteBuffers } from './closeGlobeSprite'
-import { orbitPass, stationPass } from './closeGlobeOrbit'
+import { blit, newSpriteBuffers, type SpriteBuffers } from './closeGlobeSprite'
+import { homeRingPass, orbitPass } from './closeGlobeOrbit'
 import { ringInto, ringOuterE, ringPass } from './closeGlobeRing'
 import { cloudClock, skyStep, turnsOfStep } from './relief/cloudClock'
 import { driftAt, driftClock, type DriftNow } from './relief/deckDrift'
 import { GroundView } from './relief/groundView'
 import { landOf } from './relief/landCodes'
 import { reliefLookOf, type ReliefLook } from './relief/reliefLook'
-import { shadeRelief } from './relief/reliefShade'
+import { ShadedGround } from './shadedGround'
 import { isCloudWorld } from '../surface/morphPlan'
 import { sameKey, type FrameKey } from './closeGlobeKey'
 import { marksGlobe, projectGlobeCell, WorldGlobeLayer, type WorldPaintSource } from './worldGlobe'
@@ -25,7 +25,7 @@ import { ColonyView } from './colonies/colonyView'
 import type { LivingLayer } from './living/livingLayer'
 import { fieldsLayerOf } from './towns/townFields'
 import { TownLights } from './towns/townLights'
-import { townSitesOf } from './towns/townSites'
+import { NO_TOWNS, townSitesOf } from './towns/townSites'
 import { FIELDS_REST } from './towns/towns.constants'
 import type { Projected } from './worldMarks'
 
@@ -108,6 +108,7 @@ export class CloseGlobe {
   private lastR = Number.NaN
   private readonly sh: Shading = blankShading()
   private readonly buf: SpriteBuffers = newSpriteBuffers()
+  readonly shaded = new ShadedGround()
   private key: FrameKey | null = null
   private bodyVersion = 0
   private builtFor: readonly SurfaceLayer[] | undefined = undefined
@@ -117,7 +118,7 @@ export class CloseGlobe {
   private orbits: readonly OrbitSprite[] = NO_ORBITS
   private readonly ground = new GroundView()
   private readonly drift: DriftNow = { step: 0, a: 0, b: 0, shareA: 1 }
-  private worldLayer: WorldGlobeLayer | null = null
+  private readonly worldLayer = new WorldGlobeLayer()
   private readonly towns = new TownLights()
   private readonly colonies = new ColonyView()
   private fields: PaintLayer | null = null
@@ -165,7 +166,7 @@ export class CloseGlobe {
     const cloud = clouds ? skyStep(options.sky ?? cloudClock.turns, R) : -1
     const world = options.world !== undefined && known === options.world.map && marksGlobe(options.world) ? options.world : undefined
     if (!sample) {
-      this.towns.update(world !== undefined && world.view !== 'natural' ? null : townSitesOf(climate, known, surface.cols, surface.rows, surface.seed), surface.seed)
+      this.towns.update(world !== undefined && world.view !== 'natural' ? null : townSitesOf(climate, known, surface.cols, surface.rows, surface.seed) ?? NO_TOWNS, surface.seed, R)
       this.colonies.update(surface, climate, this.colony, slot.locked)
     }
     const key: FrameKey = {
@@ -189,7 +190,7 @@ export class CloseGlobe {
       compAngle,
       compAmt,
       dim: options.ambient === undefined ? 100 : Math.round(Math.min(1, Math.max(0, options.ambient)) * 100),
-      world: world?.key ?? 0,
+      world: world === undefined ? 0 : this.worldLayer.follow(world, R, sample),
       towns: this.towns.stamp,
       colony: this.colonies.stamp,
       ground: this.ground.stamp,
@@ -199,12 +200,12 @@ export class CloseGlobe {
       this.carryDither(key)
       const table = this.geometryFor(R, half)
       this.render(table, surface, climate, map, look, ring, key, world)
-      this.key = world !== undefined && this.worldLayer?.rough === true ? { ...key, world: -1 } : key
+      this.key = world !== undefined && this.worldLayer.rough ? { ...key, world: -1 } : key
       rendered = true
       this.stats.renders++
     }
     const hasOrbits = this.orbits.length > 0
-    const stations = climate?.orbits
+    const homeRing = climate?.orbits
     const ox = Math.round(cx)
     const oy = Math.round(cy)
     this.drawnX = ox
@@ -213,8 +214,8 @@ export class CloseGlobe {
     if (hasOrbits) {
       orbitPass(fb, this.orbits, ox, oy, R, time, ORBIT_BACK, glow)
     }
-    if (stations !== undefined) {
-      stationPass(fb, stations, ox, oy, R, time, ORBIT_BACK)
+    if (homeRing !== undefined) {
+      homeRingPass(fb, homeRing, ox, oy, R, time, ORBIT_BACK)
     }
     blit(fb, ix, iy, this.buf)
     if (!sample && options.ambient === undefined) {
@@ -227,8 +228,8 @@ export class CloseGlobe {
     if (hasOrbits) {
       orbitPass(fb, this.orbits, ox, oy, R, time, ORBIT_FRONT, glow)
     }
-    if (stations !== undefined) {
-      stationPass(fb, stations, ox, oy, R, time, ORBIT_FRONT)
+    if (homeRing !== undefined) {
+      homeRingPass(fb, homeRing, ox, oy, R, time, ORBIT_FRONT)
     }
     return rendered
   }
@@ -265,6 +266,8 @@ export class CloseGlobe {
     detail.bakeAll()
     this.ground.settle(reliefLookOf(surface, detail.bestClimate), R)
     this.living?.settle()
+    this.towns.settle()
+    this.worldLayer.settle()
     this.colonies.settle(surface, climate, this.colony, slot.locked)
   }
 
@@ -423,7 +426,7 @@ export class CloseGlobe {
     world: WorldPaintSource | undefined,
   ): void {
     const R = key.R
-    ensureSprite(this.buf, 2 * key.half)
+    const laid = this.shaded.lay(this.buf, key)
     const s = this.sh
     const angle = (key.angle * LIGHT_QUANTUM_DEG * Math.PI) / 180
     LIGHT_DIR_SCRATCH.x = Math.cos(angle)
@@ -470,14 +473,13 @@ export class CloseGlobe {
     }
 
     ringInto(s, ring)
-    const layer = world === undefined ? null : (this.worldLayer ??= new WorldGlobeLayer())
-    s.world = layer === null || world === undefined ? null : layer.prepare(this.buf, map, this.detail, surface, world)
-    shadeRelief(table, s, look, this.ground, this.buf)
+    s.world = world === undefined ? null : this.worldLayer.prepare(this.buf, map, this.detail, surface, world, laid)
+    this.shaded.shade(table, s, look, this.ground, this.buf, key, this.known !== null)
     const built = { s, buf: this.buf, half: key.half, halfY: key.half, clouds: s.clouds ? this.ground.clouds : null }
     this.towns.draw(built)
     this.colonies.draw(built)
-    if (layer !== null && world !== undefined) {
-      layer.apply(s, this.buf, surface, world)
+    if (world !== undefined) {
+      this.worldLayer.apply(s, this.buf, surface, world)
     }
     if (this.direct) {
       this.stats.directRenders++

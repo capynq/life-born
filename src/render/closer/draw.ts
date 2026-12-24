@@ -1,6 +1,7 @@
 import { hash32 } from '../../sim/rng'
 import { ERA, PURPOSE } from '../../systems/world/config'
 import { bayer } from '../dither'
+import type { LotWay } from '../way/lotWay'
 import { drawBuilding } from './buildings'
 import { drawDeep } from './deep'
 import { CORE_FRAME, sameFrame, type CloserFrame } from './frame'
@@ -237,6 +238,9 @@ function drawLots(s: CloserScene, city: CloserCity, time: number): void {
       spec.kind = city.gravity < 0.8 ? KIND.stepped : mega ? KIND.sprawl : city.family === FAMILY.frostholm ? KIND.dome : KIND.arcology
       spec.h = mega ? Math.round((8 + 4 * (seed & 3)) * city.gravity) : Math.round(spec.h * (city.gravity < 0.8 ? 1.1 : 1.35))
     }
+    if (layers.rise[k] < 1) {
+      spec.h = Math.max(1, Math.round(spec.h * layers.rise[k]))
+    }
     if (status === STATUS.built && era >= ERA.interstellar && spec.h >= 14 && spec.w >= 6) {
       s.tops.push(spec.x, spec.y - spec.h, spec.h)
     }
@@ -310,14 +314,15 @@ function drawUnder(s: CloserScene, city: CloserCity): void {
   }
 }
 
-/* The roles of the whole picture, row by row (s.frame gives its size). */
-export function drawCloser(s: CloserScene, city: CloserCity, time: number): Uint8Array {
+/* The roles of the whole picture, row by row (s.frame gives its size). With `way` (the live view) the town's changes are drawn as they come; a sheet or a card shows it as it stands. */
+export function drawCloser(s: CloserScene, city: CloserCity, time: number, way: LotWay | null = null): Uint8Array {
+  layLots(city, s.plan, s.core, s.layers)
+  const shown = way?.follow(city, s.layers, s.plan.d) ?? city
   if (city.family === FAMILY.deepglow) {
-    drawDeep(s, city, time)
+    drawDeep(s, shown, time)
     return s.pix.data
   }
-  layLots(city, s.plan, s.core, s.layers)
-  drawSurface(s, city, time)
+  drawSurface(s, shown, time)
   return s.pix.data
 }
 

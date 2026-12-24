@@ -30,6 +30,11 @@ export class CloseRigs {
 
   beginFrame(): void {
     this.next = this.pickNext()
+    for (const { rig, asked } of this.rigs.values()) {
+      if (asked === this.frame - 1) {
+        rig.rest()
+      }
+    }
     this.frame++
     this.frameBuilds = 0
     this.made = 0
@@ -48,6 +53,12 @@ export class CloseRigs {
       }
     }
     return best
+  }
+
+  /* A world's globe as it stands, null for one that is not made: a look that asks for no work. */
+  peek(key: string): CloseBodyRig | null {
+    const rig = this.rigs.get(key)?.rig
+    return rig?.ready === true ? rig : null
   }
 
   acquire(key: string, urgent: boolean, prep: () => RigPrep, light: Light, time: number): CloseBodyRig | null {

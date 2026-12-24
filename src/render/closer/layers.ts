@@ -36,6 +36,8 @@ export interface Layers {
   status: Uint8Array
   era: Uint8Array
   district: Uint8Array
+  /* The part of its height a building stands at (1 but while it is going up). */
+  rise: Float32Array
   /* Lots built (now), ever built (peak), and the downtown's size. */
   now: number
   peak: number
@@ -49,7 +51,7 @@ export interface Layers {
 }
 
 export function makeLayers(n: number): Layers {
-  return { status: new Uint8Array(n), era: new Uint8Array(n), district: new Uint8Array(n), now: 0, peak: 0, downtown: 0, landmark: 0, radius: 0, peakRadius: 0, dir: 0 }
+  return { status: new Uint8Array(n), era: new Uint8Array(n), district: new Uint8Array(n), rise: new Float32Array(n), now: 0, peak: 0, downtown: 0, landmark: 0, radius: 0, peakRadius: 0, dir: 0 }
 }
 
 function purposeDir(city: CloserCity, g: Ground): number {
@@ -116,6 +118,7 @@ export function layLots(city: CloserCity, plan: Plan, g: Ground, out: Layers): L
   out.dir = purposeDir(city, g)
   out.status.fill(STATUS.empty)
   out.district.fill(DISTRICT.home)
+  out.rise.fill(1)
   const width = city.purpose === PURPOSE.port || city.purpose === PURPOSE.mining ? 0.9 : 0.75
   const lots = dead ? peak : now
   /* After the Fall the survivors build in their own era's measure (a village of huts at the core) and live on in the dark shells of the old city beyond it. */

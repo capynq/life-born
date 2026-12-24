@@ -295,6 +295,21 @@ describe('how it grows', () => {
     expect(inner.sites[0].place.cell).toBe(was[0].place.cell)
   })
 
+  test('a world that goes under a deck of cloud loses it at once', () => {
+    const w = world('barren', 11)
+    const deck = world('gas-giant', 11)
+    const view = new ColonyView()
+    const inner = view as unknown as { grown: number; sites: readonly ColonySite[] }
+    view.update(w.surface, w.climate, look(1))
+    const was = view.stamp
+    view.update(deck.surface, deck.climate, look(1))
+    expect([inner.sites.length, inner.grown]).toEqual([0, 0])
+    expect(view.stamp).toBeGreaterThan(was)
+    const after = view.stamp
+    view.update(deck.surface, deck.climate, look(1))
+    expect(view.stamp).toBe(after)
+  })
+
   test('one whose world dries out, freezes or loses its air mostly stays where it stood', () => {
     let kept = 0
     for (let sys = 0; sys < 40; sys++) {

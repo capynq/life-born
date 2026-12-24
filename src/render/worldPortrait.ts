@@ -7,7 +7,7 @@ import { COAST_R, paintWorld } from './worldPaint'
 import { notePaintCost, WORLD_PAINT_COST } from './worldInk'
 import { drawWarMarks, paintWarBand } from './worldWarPaint'
 
-/* A home world's view on a small globe drawn by drawGlobe (LB-124 W4): the card's portrait. The same paint and marks as the close-up, on drawGlobe's own pixel to cell mapping, and the reverse of it for the hover (which cell is under the pointer). */
+/* A home world's view on a small globe drawn by drawGlobe (LB-124 W4): the card's portrait. The same paint and marks as the close-up, always of the state known now, on drawGlobe's own pixel to cell mapping, and the reverse of it for the hover (which cell is under the pointer). */
 const BORDER_R = 12
 const FRONT_Z = 0.08
 const LIGHT: GlobeLight = { x: 0, y: 0, z: 0 }
@@ -56,7 +56,7 @@ export class WorldPortraitLayer {
       }
     }
     const grid: MarkGrid = { stride: W, index: fb.pixels, cell, lit, owner: this.owner, x0, y0, x1, y1, phX: 0, phY: 0, emissive: fb.emissive }
-    paintWorld(grid, src.map, { view: src.view, borders: R >= BORDER_R, coast: R >= COAST_R, flash: src.flash, terrain: surface.terrain, owners: src.owners })
+    paintWorld(grid, src.map, { view: src.view, borders: R >= BORDER_R, coast: R >= COAST_R, terrain: surface.terrain })
     if (src.war !== undefined) {
       paintWarBand(grid, src.map, src.war, src.view, R)
     }
@@ -81,7 +81,7 @@ export class WorldPortraitLayer {
     }
     drawWorldMarks(grid, src.map, project, { view: src.view, radius: R })
     if (src.war !== undefined) {
-      drawWarMarks(grid, src.war, project, { view: src.view, radius: R, cx, cy, flash: src.flash })
+      drawWarMarks(grid, src.war, project, { view: src.view, radius: R, cx, cy })
     }
     notePaintCost(WORLD_PAINT_COST.portrait, performance.now() - t0, R)
   }

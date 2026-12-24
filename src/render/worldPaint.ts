@@ -6,9 +6,10 @@ import { C, PALETTE_RGB, PALETTE_SIZE } from './palette'
 import { DIM_BG, DIM_KEEP, WAR_REDS } from './worldPaint.constants'
 import { atWar, type WorldMap } from './worldMap'
 import { COUNTRY_STEP, countryInk, UNCLAIMED_INK, WORLD_MARK } from './worldInk'
+import type { WorldLook } from './way/worldWay'
 import { warBand } from './worldWarBand'
 
-/* The home world's views painted over a shaded globe (LB-124 W4), pixel by pixel on any palette picture: the close-up's sprite and the card's portrait each hand over a grid of land cells and light. Countries: every owned cell in its country's colour, shaded by the light and a little of the ground's relief, a one-pixel line where two countries meet (red, flashing, where they fight) and where a country meets the sea or unclaimed land, red stripes in a narrow band where a war is fought (worldWarBand), devastation as scars, unclaimed land greyed and the sea one plain blue (life's blooms would read as land). An owned cell the picture draws as water (its globe moved off the land it was founded on, or a past map on today's land) keeps its country as a solid fill a step darker, inside the same lines, so no country vanishes (LB-130). On a globe too small for the coast line the fill is flat (no relief) and a dark line round each country is drawn on the sea or unclaimed side, so a country reads as a political colour without the line eating a small one. Cities: the whole globe dimmed, the sea darker and plain, so the towns and routes read. Natural paints nothing. */
+/* The home world's views painted over a shaded globe (LB-124 W4), pixel by pixel on any palette picture: the close-up's sprite and the card's portrait each hand over a grid of land cells and light. Countries: every owned cell in its country's colour, shaded by the light and a little of the ground's relief, a one-pixel line where two countries meet (red where they fight) and where a country meets the sea or unclaimed land, red stripes in a narrow band where a war is fought (worldWarBand), devastation as scars, unclaimed land greyed and the sea one plain blue (life's blooms would read as land). An owned cell the picture draws as water (its globe moved off the land it was founded on, or a past map on today's land) keeps its country as a solid fill a step darker, inside the same lines, so no country vanishes (LB-130). On a globe too small for the coast line the fill is flat (no relief) and a dark line round each country is drawn on the sea or unclaimed side, so a country reads as a political colour without the line eating a small one. Cities: the whole globe dimmed, the sea darker and plain, so the towns and routes read. Natural paints nothing. Part way between two states of the world (WorldLook) the owners, stripes, scars and red lines are those it shows just then. */
 export type WorldView = 'countries' | 'cities' | 'natural'
 
 export interface PaintGrid {
@@ -34,11 +35,9 @@ export interface PaintOptions {
   borders: boolean
   /* A country's line also where it meets the sea or unclaimed land: on a globe big enough that the line does not swallow a small country (COAST_R). */
   coast: boolean
-  flash: boolean
   /* The terrain the picture drew, per land cell (null when its grid is not the land's): where it is water the sea is drawn plain, and an owned cell there is tinted. */
   terrain: Uint8Array | null
-  /* The owners per cell to show instead of the map's (a taken region sweeping in, LB-133). */
-  owners?: Uint8Array
+  look?: WorldLook | null
 }
 
 const NIGHT_EDGE = -0.06
@@ -176,11 +175,6 @@ export function drawnCells(map: WorldMap, terrain: Uint8Array | null): Uint8Arra
   return kind
 }
 
-/* Per land cell: the owner the picture shows there. Every owned cell keeps its owner, whatever the picture draws under it. */
-export function shownOwners(map: WorldMap): Uint8Array {
-  return map.ownerCell
-}
-
 /* Whether a pixel touches a globe pixel nobody owns (the sea, unclaimed land): a country's outer line. */
 function lineAt(grid: PaintGrid, k: number, x: number, y: number): boolean {
   const { cell, owner, stride } = grid
@@ -192,7 +186,7 @@ function lineAt(grid: PaintGrid, k: number, x: number, y: number): boolean {
   )
 }
 
-/* `owned`: the caller has already filled the grid's owner per pixel from shownOwners (NONE off the globe). */
+/* `owned`: the caller has already filled the grid's owner per pixel (NONE off the globe). */
 export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owned = false): void {
   const t = tablesOf()
   const { stride, index, cell, lit, owner } = grid
@@ -200,7 +194,7 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
   const cellRegion = map.land.cellRegion
   const kind = drawnCells(map, terrain)
   if (!owned) {
-    const owners = o.owners ?? shownOwners(map)
+    const owners = o.look?.owners ?? map.ownerCell
     for (let y = grid.y0; y <= grid.y1; y++) {
       for (let x = grid.x0; x <= grid.x1; x++) {
         const k = y * stride + x
@@ -221,26 +215,30 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
     }
     return
   }
+  const look = o.look ?? null
+  const colour = look?.colour ?? map.colour
   const inkBase = new Int32Array(256)
   for (let id = 0; id < 256; id++) {
-    inkBase[id] = countryInk(map.colour[id], 0)
+    inkBase[id] = countryInk(colour[id], 0)
+  }
+  const solo = look?.solo ?? null
+  if (solo?.includes(1) ?? map.alive === 1) {
+    paintSolo(grid, map, o, inkBase, kind)
+    if (solo?.includes(0) !== true) {
+      return
+    }
   }
   const grey = t.grey
   const lumOf = t.lum
-  const band = warBand(map).cells
-  const devast = map.devast
+  const band = look?.band ?? warBand(map).cells
+  const devast = look?.devast ?? map.devast
   const borders = o.borders
-  const hot = o.flash ? WORLD_MARK.frontHot : WORLD_MARK.front
   const frontInk = WORLD_MARK.front
   const scar = WORLD_MARK.scar
   const phX = grid.phX
   const phY = grid.phY
   const relief = o.coast ? RELIEF : 0
   const rim = borders && !o.coast
-  if (map.alive === 1) {
-    paintSolo(grid, map, o, inkBase, kind)
-    return
-  }
   for (let y = grid.y0; y <= grid.y1; y++) {
     const row = y * stride
     const by = ((y + phY) & 3) << 2
@@ -248,7 +246,7 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
     for (let x = grid.x0; x <= grid.x1; x++) {
       const k = row + x
       const c = cell[k]
-      if (c < 0) {
+      if (c < 0 || solo?.[c] === 1) {
         continue
       }
       const own = owner[k]
@@ -266,7 +264,7 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
         const down = y < grid.y1 ? owner[k + stride] : NONE
         const other = right !== own && right !== NONE ? right : down !== own && down !== NONE ? down : NONE
         if (other !== NONE) {
-          ink = atWar(map, own, other) ? hot : inkBase[own] + (l > 0 ? COUNTRY_STEP.edge : COUNTRY_STEP.day)
+          ink = (look === null ? atWar(map, own, other) : look.redAt(c, own, other)) ? frontInk : inkBase[own] + (l > 0 ? COUNTRY_STEP.edge : COUNTRY_STEP.day)
         } else if (o.coast && lineAt(grid, k, x, y)) {
           ink = inkBase[own] + (l > 0 ? COUNTRY_STEP.edge : COUNTRY_STEP.day)
         } else if (band[c] === 1 && ((x + phX + y + phY) & 3) === 0) {
@@ -274,7 +272,7 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
         }
       }
       const harm = devast[r]
-      if (harm > 0.05 && ink !== frontInk && ink !== hot && BAYER4[by2 | (((x + phX) >> 1) & 3)] < harm * 0.6) {
+      if (harm > 0.05 && ink !== frontInk && BAYER4[by2 | (((x + phX) >> 1) & 3)] < harm * 0.6) {
         ink = scar
       }
       index[k] = ink
@@ -289,7 +287,9 @@ function paintSolo(grid: PaintGrid, map: WorldMap, o: PaintOptions, inkBase: Int
   const t = tablesOf()
   const { stride, index, cell, lit, owner } = grid
   const cellRegion = map.land.cellRegion
-  const band = warBand(map).cells
+  const band = o.look?.band ?? warBand(map).cells
+  const devast = o.look?.devast ?? map.devast
+  const solo = o.look?.solo
   const { phX, phY } = grid
   for (let y = grid.y0; y <= grid.y1; y++) {
     const by = ((y + phY) & 3) << 2
@@ -297,7 +297,7 @@ function paintSolo(grid: PaintGrid, map: WorldMap, o: PaintOptions, inkBase: Int
     for (let x = grid.x0; x <= grid.x1; x++) {
       const k = y * stride + x
       const c = cell[k]
-      if (c < 0) {
+      if (c < 0 || solo?.[c] === 0) {
         continue
       }
       const own = owner[k]
@@ -324,7 +324,7 @@ function paintSolo(grid: PaintGrid, map: WorldMap, o: PaintOptions, inkBase: Int
       } else if (b < SOLO_TINT) {
         ink = inkBase[own] + fillStep(lit[k], lum, b / SOLO_TINT)
       }
-      const harm = map.devast[r]
+      const harm = devast[r]
       if (harm > 0.05 && ink !== WORLD_MARK.front && BAYER4[by2 | (((x + phX) >> 1) & 3)] < harm * 0.6) {
         ink = WORLD_MARK.scar
       }

@@ -7,11 +7,12 @@ export interface SystemTag {
   size: number
 }
 
-/* Something drawn that no tag may cover, in art px. */
+/* Something drawn that no tag may cover, in art px: a disc, or with a `side` a box that far to the right and left and `r` up and down. */
 export interface TagDisc {
   x: number
   y: number
   r: number
+  side?: number
 }
 
 /* What the last draw of the system view leaves for the tags: the named worlds and every disc. */

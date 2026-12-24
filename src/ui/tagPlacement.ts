@@ -1,11 +1,12 @@
 import type { Box } from './civBanners'
 import { CORNER_SHARE, HELD_GAP_PX, NEW_GAP_PX, TAG_LEAD_PX } from './tagPlacement.constants'
 
-/* A disc no tag may touch: a world with its rings, a star, a swarm's plates. */
+/* A disc no tag may touch: a world with its rings, a star, a swarm's plates. With a `side` it is a box, that far to the right and left and `r` up and down: a world with its stations, whose orbit is seen nearly from its edge. */
 export interface TagDisc {
   x: number
   y: number
   r: number
+  side?: number
 }
 
 /* A tag asking for a place beside its world: the world's centre and drawn reach, the tag's own size and how much it matters. */
@@ -21,16 +22,19 @@ export interface TagAsk extends TagDisc {
 type Spot = (a: TagAsk) => Box
 
 const at = (a: TagAsk, x: number, y: number): Box => ({ x: Math.round(x), y: Math.round(y), w: a.w, h: a.h })
+const sideOf = (a: TagAsk): number => a.side ?? a.r
 const corner = (a: TagAsk): number => a.r * CORNER_SHARE + TAG_LEAD_PX / 2
+/* A corner spot of a box lies over or under it. */
+const rise = (a: TagAsk): number => (a.side === undefined ? corner(a) : a.r + TAG_LEAD_PX)
 
-const right: Spot = (a) => at(a, a.x + a.r + TAG_LEAD_PX, a.y - a.h / 2)
-const left: Spot = (a) => at(a, a.x - a.r - TAG_LEAD_PX - a.w, a.y - a.h / 2)
+const right: Spot = (a) => at(a, a.x + sideOf(a) + TAG_LEAD_PX, a.y - a.h / 2)
+const left: Spot = (a) => at(a, a.x - sideOf(a) - TAG_LEAD_PX - a.w, a.y - a.h / 2)
 const above: Spot = (a) => at(a, a.x - a.w / 2, a.y - a.r - TAG_LEAD_PX - a.h)
 const below: Spot = (a) => at(a, a.x - a.w / 2, a.y + a.r + TAG_LEAD_PX)
-const upRight: Spot = (a) => at(a, a.x + corner(a), a.y - corner(a) - a.h)
-const downRight: Spot = (a) => at(a, a.x + corner(a), a.y + corner(a))
-const upLeft: Spot = (a) => at(a, a.x - corner(a) - a.w, a.y - corner(a) - a.h)
-const downLeft: Spot = (a) => at(a, a.x - corner(a) - a.w, a.y + corner(a))
+const upRight: Spot = (a) => at(a, a.x + corner(a), a.y - rise(a) - a.h)
+const downRight: Spot = (a) => at(a, a.x + corner(a), a.y + rise(a))
+const upLeft: Spot = (a) => at(a, a.x - corner(a) - a.w, a.y - rise(a) - a.h)
+const downLeft: Spot = (a) => at(a, a.x - corner(a) - a.w, a.y + rise(a))
 
 const SPOTS: readonly Spot[] = [right, left, above, below, upRight, downRight, upLeft, downLeft]
 const BESIDE: readonly number[] = [0, 1, 4, 5, 6, 7, 3, 2]
@@ -41,6 +45,9 @@ export function boxesMeet(a: Box, b: Box, gap: number): boolean {
 }
 
 export function boxMeetsDisc(b: Box, d: TagDisc, gap: number): boolean {
+  if (d.side !== undefined) {
+    return boxesMeet(b, { x: d.x - d.side, y: d.y - d.r, w: 2 * d.side, h: 2 * d.r }, gap)
+  }
   const dx = d.x - Math.min(b.x + b.w, Math.max(b.x, d.x))
   const dy = d.y - Math.min(b.y + b.h, Math.max(b.y, d.y))
   const reach = d.r + gap

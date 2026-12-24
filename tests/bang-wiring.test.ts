@@ -33,7 +33,7 @@ function composing(view: object = { count: 0, x: [], y: [] }, firstLight: object
     overlayPrefs: { enabled: false },
     milestones: { has: () => false, notify: nothing },
     flags: { darkMatter: false },
-    closeUp: { beginFrame: nothing, sceneSubject: () => null },
+    closeUp: { beginFrame: nothing, sceneSubject: () => null, worlds: {} },
     pace: { rate: 1 },
     input: { pointer: null },
     civs: { scene: () => null, seen: false },

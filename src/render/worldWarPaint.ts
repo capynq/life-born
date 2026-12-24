@@ -5,11 +5,13 @@ import type { WorldMap } from './worldMap'
 import type { MarkGrid, Project, Projected } from './worldMarks'
 import type { WorldView } from './worldPaint'
 import type { WarLook } from './worldWar'
+import { pairOf } from './way/battleWay'
+import type { TownRing, WorldLook } from './way/worldWay'
 import { warBand } from './worldWarBand'
-import { BATTLE_GLOW, BATTLE_INSET, BATTLE_R, BIG_BATTLE_R, BLINK_GLOW, MID_BATTLE_R, QUIET_R, SMALL_BATTLE_R, STRIPES_R } from './worldWar.constants'
+import { BATTLE_GLOW, BATTLE_INSET, BATTLE_R, BIG_BATTLE_R, RING_GLOW, MID_BATTLE_R, QUIET_R, SMALL_BATTLE_R, STRIPES_R } from './worldWar.constants'
 import { BATTLE_BIG, BATTLE_MID, BATTLE_QUIET, BATTLE_SMALL, BATTLE_TINY, TOWN_RING } from './worldWarSprites.constants'
 
-/* A war on the watched home world drawn over its view (LB-133). The Countries view paints the red front line and the stripes beside the fighting itself (worldPaint); the Cities view, which has no country colours, gets the stripes here. In both, crossed swords on a red disc stand on the edge the war is fought on (battleCell), larger on a larger globe, the newest war's a size up, glowing and beating with the front's flash, older ones smaller and still, grey from the third; a mark thins out as a war that has ended fades. A town just taken blinks white, one sacked blinks red. Natural: only a small quiet cross. Nothing is drawn with no war. */
+/* A war on the watched home world drawn over its view (LB-133). The Countries view paints the red front line and the stripes beside the fighting itself (worldPaint); the Cities view, which has no country colours, gets the stripes here. In both, crossed swords on a red disc stand on the edge the war is fought on (battleCell), larger on a larger globe, the newest war's a size up, glowing, older ones smaller, grey from the third; a mark thins out as a war that has ended fades. A town just taken wears a white ring that thins out, one sacked a red one (drawTownRings). Natural: only a small quiet cross. Nothing is drawn with no war. */
 const at: Projected = { x: 0, y: 0, front: false, lit: 0 }
 
 export interface MarkPlace {
@@ -18,7 +20,6 @@ export interface MarkPlace {
   radius: number
   cx: number
   cy: number
-  flash: boolean
 }
 
 type Inks = Readonly<Record<string, number>>
@@ -53,18 +54,18 @@ function stamp(g: MarkGrid, x: number, y: number, rows: readonly string[], inks:
 }
 
 /* The Cities view's stripes beside the fighting, over the paint and under the marks. */
-export function paintWarBand(g: MarkGrid, map: WorldMap, look: WarLook, view: WorldView, radius: number): void {
-  if (view !== 'cities' || radius < STRIPES_R || look.marks.length === 0) {
+export function paintWarBand(g: MarkGrid, map: WorldMap, look: WarLook, view: WorldView, radius: number, way: WorldLook | null = null): void {
+  if (view !== 'cities' || radius < STRIPES_R || (way === null && look.marks.length === 0)) {
     return
   }
-  const band = warBand(map)
-  if (!band.any) {
+  const cells = way?.band ?? warBand(map).cells
+  if (!cells.includes(1)) {
     return
   }
   for (let y = g.y0; y <= g.y1; y++) {
     for (let x = g.x0; x <= g.x1; x++) {
       const k = y * g.stride + x
-      if (((x + g.phX + y + g.phY) & 3) === 0 && g.cell[k] >= 0 && band.cells[g.cell[k]] === 1) {
+      if (((x + g.phX + y + g.phY) & 3) === 0 && g.cell[k] >= 0 && cells[g.cell[k]] === 1) {
         g.index[k] = WORLD_MARK.front
       }
     }
@@ -79,20 +80,21 @@ export function battleSprite(radius: number, rank: number): readonly string[] {
   return SIZES[Math.max(0, size - (rank > 0 ? 1 : 0))]
 }
 
-function battleInks(rank: number, flash: boolean): Inks {
-  const disc = rank > 1 ? WORLD_MARK.ruin : rank === 0 && flash ? WORLD_MARK.battleHot : WORLD_MARK.battle
+function battleInks(rank: number): Inks {
+  const disc = rank > 1 ? WORLD_MARK.ruin : WORLD_MARK.battle
   return { o: WORLD_MARK.outline, r: disc, w: WORLD_MARK.town, h: WORLD_MARK.crown }
 }
 
-/* The battle marks and the blinking towns, after the view's own marks. */
-export function drawWarMarks(g: MarkGrid, look: WarLook, project: Project, o: MarkPlace): void {
+/* The battle marks, after the view's own marks: part way between two states, where each has come to. */
+export function drawWarMarks(g: MarkGrid, look: WarLook, project: Project, o: MarkPlace, way: WorldLook | null = null): void {
   const quiet = o.view === 'natural'
   if (o.radius < (quiet ? QUIET_R : BATTLE_R)) {
     return
   }
   for (let i = look.marks.length - 1; i >= 0; i--) {
     const m = look.marks[i]
-    if (m.cell < 0 || !project(m.cell, at).front) {
+    const cell = way?.battles.get(pairOf(m.a, m.b)) ?? m.cell
+    if (cell < 0 || !project(cell, at).front) {
       continue
     }
     if (quiet) {
@@ -103,14 +105,14 @@ export function drawWarMarks(g: MarkGrid, look: WarLook, project: Project, o: Ma
     const far = Math.hypot(at.x - o.cx, at.y - o.cy)
     const most = Math.max(0, o.radius - rows.length / 2 - BATTLE_INSET)
     const pull = far > most ? most / far : 1
-    stamp(g, Math.round(o.cx + (at.x - o.cx) * pull), Math.round(o.cy + (at.y - o.cy) * pull), rows, battleInks(m.rank, o.flash), m.rank === 0 ? BATTLE_GLOW : 0, m.alpha)
+    stamp(g, Math.round(o.cx + (at.x - o.cx) * pull), Math.round(o.cy + (at.y - o.cy) * pull), rows, battleInks(m.rank), m.rank === 0 ? BATTLE_GLOW : 0, m.alpha)
   }
-  if (quiet) {
-    return
-  }
-  for (const f of look.flashes) {
-    if (f.on && project(f.cell, at).front) {
-      stamp(g, Math.round(at.x), Math.round(at.y), TOWN_RING, { x: f.razed ? WORLD_MARK.front : WORLD_MARK.town }, BLINK_GLOW, 1)
+}
+
+export function drawTownRings(g: MarkGrid, rings: readonly TownRing[], project: Project): void {
+  for (const ring of rings) {
+    if (project(ring.cell, at).front) {
+      stamp(g, Math.round(at.x), Math.round(at.y), TOWN_RING, { x: ring.razed ? WORLD_MARK.front : WORLD_MARK.town }, RING_GLOW * ring.alpha, ring.alpha)
     }
   }
 }

@@ -152,3 +152,21 @@ describe('a change that the card follows too', () => {
     expect(settled).toBeLessThan(900)
   })
 })
+
+test('a world lets its kept ground go once, in the first frame it is no longer asked for', () => {
+  const rigs = new CloseRigs()
+  rigs.beginFrame()
+  const rig = rigs.acquire('focus', true, () => FOCUS, LIGHT, 0) as CloseBodyRig
+  let freed = 0
+  rig.rest = () => {
+    freed++
+  }
+  rigs.beginFrame()
+  rigs.acquire('focus', true, () => FOCUS, LIGHT, 0)
+  rigs.beginFrame()
+  expect(freed).toBe(0)
+  rigs.beginFrame()
+  expect(freed).toBe(1)
+  rigs.beginFrame()
+  expect(freed).toBe(1)
+})

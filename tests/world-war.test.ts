@@ -1,14 +1,13 @@
 import { describe, expect, test } from 'bun:test'
-import { WORLD_CITY_NAMES, WORLD_COUNTRY_NAMES, WORLD_REGION_COLUMNS, WORLD_WAR_NAMES } from '../src/features/worlds/frame'
 import { cityWarOf } from '../src/app/citySurfaceWar'
 import { liveWarOf } from '../src/app/worldLiveWar'
 import { WorldWarBook } from '../src/app/worldWarBook'
 import { drawCityWar, smokeColumns } from '../src/render/cityWar'
 import { VIEW_H, VIEW_W } from '../src/render/closer/types'
 import { countryHex } from '../src/render/worldInk'
-import { buildWorldMap, countryNameOf, type WorldMap } from '../src/render/worldMap'
-import { NO_WAR, pairFront, sweepOf, sweepOwner, sweptOwners, warPlace, type WarMark } from '../src/render/worldWar'
-import { FADE_MS, MIN_SHOWN_MS, SWEEP_MS } from '../src/render/worldWar.constants'
+import { countryNameOf, type WorldMap } from '../src/render/worldMap'
+import { NO_WAR, pairFront, warPlace, type WarMark } from '../src/render/worldWar'
+import { FADE_MS, MIN_SHOWN_MS } from '../src/render/worldWar.constants'
 import { battleCell, warBand, warEdge } from '../src/render/worldWarBand'
 import { battleSprite, drawWarMarks, paintWarBand, type MarkPlace } from '../src/render/worldWarPaint'
 import { paintWorld } from '../src/render/worldPaint'
@@ -23,23 +22,10 @@ import { NONE, WORLD } from '../src/systems/world/config'
 import { createRun } from '../src/systems/world/run'
 import { advanceWorld } from '../src/systems/world/tick'
 import type { Land } from '../src/systems/world/land'
-import type { War, WorldState } from '../src/systems/world/types'
+import { mapOfWorld } from './helpers/worldHistory'
+import type { War } from '../src/systems/world/types'
 
-/* LB-133, a war you can see: the marks a war's rows make (live, a region taken, an end with nothing taken), the sweep as a pure function of the old owner, the new one, the cell's rank and the time, nothing drawn with no war, the city's smoke and enemy side, and the paint's cost. The maps come from the real model, one detail per step as the frame ships it. */
-function table<T>(list: readonly T[], names: readonly (keyof T)[]): Float64Array {
-  const out = new Float64Array(list.length * names.length)
-  list.forEach((item, k) => names.forEach((name, i) => (out[k * names.length + i] = (item[name] as number | undefined) ?? -1)))
-  return out
-}
-
-function mapOf(w: WorldState, land: Land): WorldMap {
-  const regions = new Float64Array(WORLD.regions * WORLD_REGION_COLUMNS)
-  for (let r = 0; r < WORLD.regions; r++) {
-    regions.set([w.owner[r], w.culture[r], w.pop[r] ?? 0, w.devast[r] ?? 0, w.city[r], w.takenAt[r] ?? -1, w.sickAt[r] ?? -1, w.hungerAt[r] ?? -1], r * WORLD_REGION_COLUMNS)
-  }
-  return buildWorldMap({ civ: w.civ, seed: w.seed, era: w.era, stage: w.stage, regions, countries: table(w.countries, WORLD_COUNTRY_NAMES), cities: table(w.cities, WORLD_CITY_NAMES), wars: table(w.wars, WORLD_WAR_NAMES) }, land)
-}
-
+/* LB-133, a war you can see: the marks a war's rows make (live, an end with nothing taken), nothing drawn with no war, the city's smoke and enemy side, and the paint's cost. The maps come from the real model, one detail per step as the frame ships it. */
 interface Seen {
   land: Land
   /* Consecutive maps around a take, around a war that ended with nothing taken, and one with a live war. */
@@ -65,7 +51,7 @@ function watch(): Seen {
     if (s.stage === STAGE.rising) {
       continue
     }
-    const map = mapOf(run.world, built.land)
+    const map = mapOfWorld(run.world, built.land)
     if (prev !== null) {
       const taken = built.land.habList.filter((r) => map.owner[r] !== prev!.owner[r] && map.takenAt[r] !== prev!.takenAt[r] && map.takenAt[r] >= 0)
       if (seen.took === null && taken.length === 1 && map.warList.length > 0) {
@@ -103,7 +89,7 @@ const flat = (land: Land) => (c: number, out: Projected): Projected => {
   return out
 }
 
-const placeOf = (land: Land, over: Partial<MarkPlace> = {}): MarkPlace => ({ view: 'countries', radius: 60, cx: land.cols / 2, cy: land.rows / 2, flash: false, ...over })
+const placeOf = (land: Land, over: Partial<MarkPlace> = {}): MarkPlace => ({ view: 'countries', radius: 60, cx: land.cols / 2, cy: land.rows / 2, ...over })
 
 describe('a war on the watched home world', () => {
   test('the model gives a live war, a take and a war that ended with nothing taken', () => {
@@ -172,7 +158,7 @@ describe('a war on the watched home world', () => {
     expect(inBand.length).toBeLessThan(frontCells / 2)
     expect(warBand(map)).toBe(warBand(map))
     const g = gridOf(map.land)
-    paintWorld(g, map, { view: 'countries', borders: true, coast: true, flash: false, terrain: null })
+    paintWorld(g, map, { view: 'countries', borders: true, coast: true, terrain: null })
     const red = [...g.index].flatMap((v, c) => (v === WORLD_MARK.front ? [c] : []))
     const line = (c: number): boolean => [c + 1, c + map.land.cols].some((n) => map.ownerCell[n] !== map.ownerCell[c])
     expect(red.filter((c) => band[c] === 1 && !line(c)).length).toBeGreaterThan(0)
@@ -261,45 +247,6 @@ describe('a war on the watched home world', () => {
     expect(at(rowed({ fought: -1 }).map)).toEqual(front)
   })
 
-  test('a taken region sweeps in from its old owner to its new one over SWEEP_MS, its town blinks, and the war keeps its mark', () => {
-    const [before, after] = seen.took!
-    const book = new WorldWarBook()
-    book.feed(before, 0)
-    book.feed(after, 1000)
-    const start = book.lookAt(1000)
-    expect(start.sweeps).toHaveLength(1)
-    const sw = start.sweeps[0]
-    expect(sw.from).toBe(before.owner[sw.region])
-    expect(sw.to).toBe(after.owner[sw.region])
-    const first = book.ownersOf(after, start)!
-    expect([...sw.cells].every((c) => first[c] === sw.from || first[c] === sw.to)).toBe(true)
-    const mid = book.lookAt(1000 + SWEEP_MS / 2)
-    const half = book.ownersOf(after, mid)!
-    const done = [...sw.cells].filter((c) => half[c] === sw.to).length
-    expect(done).toBeGreaterThan(0)
-    expect(book.lookAt(1000 + SWEEP_MS + 1).sweeps).toHaveLength(0)
-    expect(book.ownersOf(after, book.lookAt(1000 + SWEEP_MS + 1))).toBeUndefined()
-    expect(start.marks.length).toBeGreaterThan(0)
-  })
-
-  test('the sweep is a pure function of (before, after, rank, time)', () => {
-    expect(sweepOwner(3, 7, 0.5, 0.49)).toBe(3)
-    expect(sweepOwner(3, 7, 0.5, 0.5)).toBe(7)
-    expect(sweepOwner(3, 7, 1, 1)).toBe(7)
-    const [, after] = seen.took!
-    const r = after.land.habList.find((k) => after.owner[k] !== NONE)!
-    const a = sweepOf(after, r, 1, 2)
-    const b = sweepOf(after, r, 1, 2)
-    expect([...a.rank]).toEqual([...b.rank])
-    expect([...a.rank].every((v) => v > 0 && v <= 1)).toBe(true)
-    const out = new Uint8Array(after.ownerCell.length)
-    expect(sweptOwners(after.ownerCell, [], out)).toBe(after.ownerCell)
-    const end = sweptOwners(after.ownerCell, [{ ...a, progress: 1 }], out)
-    expect([...a.cells].every((c) => end[c] === 2)).toBe(true)
-    const start = sweptOwners(after.ownerCell, [{ ...a, progress: 0 }], out)
-    expect([...a.cells].every((c) => start[c] === 1)).toBe(true)
-  })
-
   test('a war that ends with nothing taken keeps its mark a moment, then fades it out', () => {
     const [before, after] = seen.quiet!
     const book = new WorldWarBook()
@@ -370,13 +317,12 @@ describe('a war on the watched home world', () => {
     const book = new WorldWarBook()
     book.feed(before, 0)
     book.feed(after, 1)
-    const look = book.lookAt(SWEEP_MS / 2)
+    const look = book.lookAt(300)
     const g = gridOf(after.land)
     const project = flat(after.land)
     const t0 = performance.now()
     const n = 50
     for (let i = 0; i < n; i++) {
-      book.ownersOf(after, look)
       paintWarBand(g, after, look, 'cities', 60)
       drawWarMarks(g, look, project, placeOf(after.land, { view: 'cities' }))
     }

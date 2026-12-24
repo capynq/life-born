@@ -171,10 +171,10 @@ export function placeDiscs(state: SceneState, sys: ActiveSystem, stars: readonly
   }
 }
 
-const discOf = (slot: number, moon: number): number => planetDisc.get(discKey(slot, moon)) ?? -1
+export const discOf = (slot: number, moon: number): number => planetDisc.get(discKey(slot, moon)) ?? -1
 
 /* The ring's radius round a world, as its mark on the map and then as the globe draws it. */
-function ringPx(r: number, zoom: number): number {
+export function ringPx(r: number, zoom: number): number {
   const mark = r + RING_MARK_PAD_PX
   return mark + (RING_REACH * r - mark) * smoothstep((zoom / Z0 - 1) / (DOCK_BLEND - 1))
 }

@@ -2,6 +2,7 @@ import { layoutGalaxyLabels } from '../../galaxies/labels'
 import { Z0 } from '../../render/closeup'
 import { darkAgesLine } from '../../render/opening'
 import { cloudClock } from '../../render/relief/cloudClock'
+import { wayClock } from '../../render/way/wayClock'
 import { driftClock } from '../../render/relief/deckDrift'
 import { type SceneState, farZoomOf, starLodAlpha } from '../../render/scene'
 import type { GalaxyTracker } from '../../galaxies/tracker'
@@ -112,6 +113,7 @@ export class DrawPhase {
     const still = reducedMotion()
     driftClock.step(systemTime, realTime, still)
     cloudClock.step(systemTime, realTime, still)
+    wayClock.step(systemTime, realTime, still, this.d.pace.rate)
     opening.stage.step(frame, realTime, this.d.pace.rate)
     closeUp.beginFrame()
     const closeScene = frame !== null && closeUp.sceneSubject() !== null && (closeUp.deep || closeUp.glide.active || (cam.glide.active && camera.zoom > Z0)) ? closeUp.buildFocus(frame, view, systemTime, realTime, c.spin) : null
@@ -149,9 +151,9 @@ export class DrawPhase {
       borderFade: cosmicOn ? fateDirector.borderFade(cosmicAge, at) : undefined,
       streaks: opening.finale.streakLook(frame),
       twinkle: opening.finale.twinkle(realTime),
-      civ: civSceneOf(this.d.civs, c, camera, { view: this.d.civPage.view, still, lookup: this.d.lookup }),
+      civ: civSceneOf(this.d.civs, c, camera, { view: this.d.civPage.view, still, lookup: this.d.lookup, rigAt: closeUp.worlds.peek }),
       impacts: this.d.impacts.look.set,
-      worldRig: closeUp.worldRig,
+      worldRig: closeUp.worlds.rig,
       ghz: c.index < 0 && c.trackedGalaxy !== undefined && galaxyWatch.sel !== null && c.galaxyNow !== null ? galaxyWatch.ghzRing(c.trackedGalaxy.uid, c.galaxyNow, frame?.period ?? 0) : undefined,
     }
     if (this.d.civs.seen) {

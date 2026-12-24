@@ -6,9 +6,9 @@ import { GAME_MASS_PER_SUN } from '../systems/star'
 import type { Camera } from './camera'
 import { bodyRadiusPx } from './closeup'
 import { drawCraft, drawOnWay, drawTrailPixel, sternPx, trailPx, type Craft } from './craftDraw'
-import { craftLane, forgetLanes, lanesDrawn, placeDiscs, turnedOf, wayOf } from './craftLane'
+import { craftLane, discOf, forgetLanes, lanesDrawn, placeDiscs, ringPx, turnedOf, wayOf } from './craftLane'
 import { clearCraftMarks, flowMark } from './craftMarks'
-import { planetPlace } from './craftPlaces'
+import { planetPlace, viewTurnOf } from './craftPlaces'
 import { alongAt, type End } from './craftWay'
 import { smoothstep } from './flight'
 import type { Framebuffer } from './framebuffer'
@@ -23,6 +23,8 @@ import { shipPx, speedGain } from './ships/shipSize'
 import { forgetShips } from './ships/shipSprite'
 import { PURPOSE } from './ships/ships.constants'
 import { starDiscs, type StarView } from './starDisc'
+import { forgetStations } from './stations/drawStations'
+import { clearSeats, drawSeat, type StationSeat } from './stations/stationHomes'
 import type { CivScene } from './territoryScene'
 import { flowDrawn, handover, handoverDrawn } from './trafficHandover'
 import { LANE, lanesOf, type Lane } from './trafficLanes'
@@ -36,6 +38,7 @@ const UNIT = 1 / 4294967296
 const stars: End[] = []
 const starEnds: readonly [End, End] = [{ x: 0, y: 0, r: 0 }, { x: 0, y: 0, r: 0 }]
 const legFrom: End = { x: 0, y: 0, r: 0 }
+const seatAt: End = { x: 0, y: 0, r: 0 }
 /* The seed of the universe drawn last. */
 let universe = Number.NaN
 const craft: Craft = { purpose: 0, family: familyOf(0, 0, 0), len: 0, light: 0, burn: 0 }
@@ -180,6 +183,17 @@ function drawLeg(fb: Framebuffer, state: SceneState, sys: ActiveSystem, leg: Cra
   return n + drawCraft(fb, craft, legFrom.x + ux * d, legFrom.y + uy * d, Math.atan2(uy, ux) + (leg.inbound ? Math.PI : 0), false)
 }
 
+/* The stations over a people's seat, and the ferries between them and its ground (LB-143). */
+function drawOverSeat(fb: Framebuffer, state: SceneState, sys: ActiveSystem, seat: StationSeat, planets: readonly PlanetSpec[], civ: CivScene, v: TrafficView, t: number, alpha: number): number {
+  const p = planets.find((q) => q.index === seat.slot)
+  if (p === undefined) {
+    return 0
+  }
+  const { zoom } = v.camera
+  const at = planetPlace(state, sys, p, zoom, t, seatAt)
+  return drawSeat(fb, seat, { seed: v.seed, sysId: sys.sysId, at, disc: discOf(seat.slot, -1), light: lightAt(sys, at), zoom, alpha, ringReach: ringPx(at.r, zoom) / at.r, clock: civ.stationClock, time: t, turned: viewTurnOf(state, sys, seat.slot), rig: civ.rigAt(sys.id, seat.slot) })
+}
+
 function starAt(k: 0 | 1, x: number, y: number, r: number): void {
   const s = starEnds[k]
   s.x = x
@@ -218,12 +232,14 @@ function hasLeg(legs: readonly CraftLeg[], host: number): boolean {
 export function drawSystemTraffic(fb: Framebuffer, state: SceneState, v: TrafficView): number {
   const { civ } = state
   clearCraftMarks()
+  clearSeats()
   if (v.seed !== universe) {
     universe = v.seed
     forgetLanes()
     forgetShips()
+    forgetStations()
   }
-  if (civ === undefined || (civ.craft.size === 0 && civ.craftLegs.length === 0 && civ.trips.length === 0) || v.alpha <= 0) {
+  if (civ === undefined || (civ.craft.size === 0 && civ.craftLegs.length === 0 && civ.trips.length === 0 && civ.stations.size === 0) || v.alpha <= 0) {
     return 0
   }
   const t = state.systemTime ?? 0
@@ -236,7 +252,8 @@ export function drawSystemTraffic(fb: Framebuffer, state: SceneState, v: Traffic
     const own = civ.craft.get(sys.id)
     const trips = sys.sysId === civ.tripSys && civ.trips.length > 0
     const legs = hasLeg(civ.craftLegs, sys.id)
-    if (own === undefined && !legs && !trips) {
+    const seats = civ.stations.get(sys.sysId)
+    if (own === undefined && !legs && !trips && seats === undefined) {
       continue
     }
     const alpha = v.alpha * focusDimFor(sys.id, state.focusStarId)
@@ -248,6 +265,9 @@ export function drawSystemTraffic(fb: Framebuffer, state: SceneState, v: Traffic
     }
     if (trips) {
       n += drawTrips(fb, state, sys, planets, civ, v.seed, v.camera.zoom, t, alpha)
+    }
+    for (const seat of seats ?? []) {
+      n += drawOverSeat(fb, state, sys, seat, planets, civ, v, t, alpha)
     }
     for (const leg of civ.craftLegs) {
       if (leg.host === sys.id) {

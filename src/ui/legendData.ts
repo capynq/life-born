@@ -173,7 +173,7 @@ export const LEGEND: readonly LegendEntry[] = [
     swatch: `repeating-linear-gradient(135deg, ${FRONT_HEX} 0 2px, ${COUNTRY_HEX[6]} 2px 6px)`,
     ring: FRONT_HEX,
     name: 'War on a home world',
-    note: 'close up on a home world: the border between two countries at war flashes red, and crossed swords and red stripes mark the stretch being fought over · a region that is taken fills with its new owner\'s colour from the border it was taken across',
+    note: 'close up on a home world: the border between two countries at war glows red, and crossed swords and red stripes mark the stretch being fought over · land that changes hands fills with its new owner\'s colour, spreading in from their border',
   },
   { swatch: 'transparent', ring: ENDED_HEX, dim: true, name: 'Ended civilisation', note: 'a broken grey outline where a civilisation ended, fading over a few seconds' },
   { swatch: PALETTE_HEX[C.slate], dim: true, dashed: true, name: 'Distant sky', note: 'decorative background, not an object' },

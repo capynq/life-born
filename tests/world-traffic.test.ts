@@ -4,7 +4,7 @@ import { CloseGlobe } from '../src/render/closeGlobe'
 import { Framebuffer } from '../src/render/framebuffer'
 import { C } from '../src/render/palette'
 import type { PortraitSurface } from '../src/render/surfaceSlot'
-import { worldPaintKey, type WorldPaintSource } from '../src/render/worldGlobe'
+import type { WorldPaintSource } from '../src/render/worldGlobe'
 import { WORLD_MARK } from '../src/render/worldInk'
 import { buildWorldMap, type WorldMap, type WorldRoute } from '../src/render/worldMap'
 import { rungOffset, WorldTraffic } from '../src/render/worldTraffic'
@@ -65,7 +65,7 @@ const mapAt = (era: number, edit?: (d: WorldDetail) => void): WorldMap => {
   return buildWorldMap({ civ: grown.civ, seed: grown.seed, era, stage: grown.stage, regions: d.regions, countries: d.countries, cities: d.cities, wars: d.wars }, built.land)
 }
 const map = mapAt(grown.era)
-const living: TrafficPeople = { ended: false, busy: 1, spacefaring: false, ring: 0, seated: true }
+const living: TrafficPeople = { ended: false, busy: 1 }
 const regionOf = (cell: number): number => built.land.cellRegion[cell]
 
 describe('who gets traffic', () => {
@@ -74,7 +74,7 @@ describe('who gets traffic', () => {
     expect(map.routes.length).toBeGreaterThan(8)
   })
 
-  test('by era: none in the camps, single marks for villages, more in the industrial age, air and orbit only in the space age', () => {
+  test('by era: none in the camps, single marks for villages, more in the industrial age, air only in the space age', () => {
     expect(planWorldTraffic(mapAt(ERA.camps), living).total).toBe(0)
     const villages = planWorldTraffic(mapAt(ERA.villages), living)
     expect(villages.links.length).toBeGreaterThan(0)
@@ -83,17 +83,12 @@ describe('who gets traffic', () => {
     expect(industry.total).toBeGreaterThan(villages.total)
     expect(Math.max(...industry.links.map((l) => l.marks))).toBeLessThanOrEqual(4)
     expect(industry.air.length).toBe(0)
-    expect(industry.orbit).toBeNull()
-    const space = planWorldTraffic(mapAt(AIR_ERA), { ...living, spacefaring: true })
-    expect(space.air.length).toBeGreaterThan(0)
-    expect(space.orbit).not.toBeNull()
-    expect(planWorldTraffic(mapAt(AIR_ERA), { ...living, spacefaring: true, ring: 0.5 }).orbit?.marks).toBeGreaterThan(space.orbit?.marks ?? 0)
+    expect(planWorldTraffic(mapAt(AIR_ERA), living).air.length).toBeGreaterThan(0)
   })
 
-  test('a people that ended, a dark age, or a world that is no longer the seat', () => {
+  test('a people that ended or a dark age', () => {
     expect(planWorldTraffic(map, { ...living, ended: true }).total).toBe(0)
     expect(planWorldTraffic(map, { ...living, busy: 0 }).total).toBe(0)
-    expect(planWorldTraffic(mapAt(AIR_ERA), { ...living, spacefaring: true, seated: false }).orbit).toBeNull()
     expect(planWorldTraffic(mapAt(ERA.kingdoms), { ...living, busy: 1.5 }).total).toBeGreaterThan(planWorldTraffic(mapAt(ERA.kingdoms), living).total)
   })
 
@@ -168,14 +163,14 @@ function drawn(globe: CloseGlobe, source: WorldPaintSource | undefined): Framebu
 function sourceOf(plan: TrafficPlan, flow: { t: number }): { src: WorldPaintSource; traffic: WorldTraffic } {
   const traffic = new WorldTraffic(() => flow.t)
   traffic.plan = plan
-  return { src: { map, view: 'cities', flash: false, key: worldPaintKey(map, 'cities', false), traffic }, traffic }
+  return { src: { map, view: 'cities', traffic }, traffic }
 }
 
 const TRAFFIC_INKS = new Set<number>([WORLD_MARK.traffic, WORLD_MARK.trafficSea, WORLD_MARK.trafficNight, WORLD_MARK.trafficAir])
 const marksIn = (fb: Framebuffer): number => fb.pixels.reduce((n, p) => n + (TRAFFIC_INKS.has(p) ? 1 : 0), 0)
 
 describe('the marks on the globe', () => {
-  const plan = planWorldTraffic(mapAt(AIR_ERA), { ...living, spacefaring: true, ring: 1 })
+  const plan = planWorldTraffic(mapAt(AIR_ERA), living)
 
   test('drawn over the sprite: the cached globe is never repainted for them, and they move with the clock', () => {
     const flow = { t: 0 }
@@ -218,7 +213,7 @@ describe('the marks on the globe', () => {
   test('no traffic: the same bytes as a globe without the layer; none below the radius where routes show', () => {
     const globe = new CloseGlobe()
     globe.settle(slot, R)
-    const plain = drawn(globe, { map, view: 'cities', flash: false, key: worldPaintKey(map, 'cities', false) })
+    const plain = drawn(globe, { map, view: 'cities' })
     const empty = drawn(globe, sourceOf(NO_TRAFFIC, { t: 1 }).src)
     expect(empty.pixels.join(',')).toBe(plain.pixels.join(','))
     const small = new Framebuffer(SIZE, SIZE)
@@ -262,7 +257,7 @@ describe('the marks on the globe', () => {
       const globe = new CloseGlobe()
       globe.settle(slot, R)
       drawn(globe, src)
-      drawn(globe, { ...src, view, key: worldPaintKey(map, view, false) })
+      drawn(globe, { ...src, view })
       return traffic.cost.marks
     }
     const cities = count('cities')

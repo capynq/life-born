@@ -20,6 +20,7 @@ import type { FrameData } from '../worker/protocol'
 import type { CivLayer, CivAnchor, WorldLabel } from './civLayer'
 import { crownBox } from './civMap'
 import { SystemTags, type TagSizes } from './systemTags'
+import { seatDiscs } from '../render/stations/stationHomes'
 import type { SceneTags } from '../render/systemTag'
 import type { NameTag } from '../ui/systemLabels'
 import { TagRuler } from '../ui/tagRuler'
@@ -303,7 +304,7 @@ export class CivPresence {
     const { anchors } = this.d.layer
     const inSystem = RULES.worldLabels.shown(bands)
     const avoid = [...galaxyBoxes, ...this.uiBoxes, ...(shown && !inSystem ? anchors.flatMap((a) => crownBox(a) ?? []) : [])]
-    const placed = this.tags.place(scene, inSystem && shown ? this.d.layer.worlds : [], (w) => this.worldItem(w), this.sizes, avoid, width, height)
+    const placed = this.tags.place({ ...scene, discs: [...scene.discs, ...seatDiscs()] }, inSystem && shown ? this.d.layer.worlds : [], (w) => this.worldItem(w), this.sizes, avoid, width, height)
     this.banners.render(inSystem || !shown ? placed.banners : placeBanners(this.bannerItems(anchors, at, farView), avoid, width, height, farView ? MAX_FAR : MAX_NEAR, this.sizes.banner))
     this.d.layer.noteDom(performance.now() - begin)
     return placed.names

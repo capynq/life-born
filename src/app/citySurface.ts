@@ -11,6 +11,7 @@ import type { WorldMap } from '../render/worldMap'
 import type { CityCardView } from '../ui/cityRow'
 import { CityOverlay } from '../render/cityOverlay'
 import { drawCityWar } from '../render/cityWar'
+import { LotWay } from '../render/way/lotWay'
 import { cityWarOf } from './citySurfaceWar'
 import { GlobeFace } from './citySurfaceFace'
 import { CityLook } from './cityLook'
@@ -61,6 +62,7 @@ export class CitySurface {
   private close: CityClose | null = null
   private view: CityOverlay | null = null
   private readonly look: CityLook
+  private readonly way = new LotWay()
   private readonly records = new CityRecords()
   private readonly face = new GlobeFace()
   private readonly scenes = new Map<number, CloserScene>()
@@ -258,7 +260,7 @@ export class CitySurface {
     this.view ??= new CityOverlay(this.d.mount(), placed.frame)
     const out = this.view.imageFor(placed.frame).data
     const t0 = performance.now()
-    drawCloser(scene, rec, this.anim)
+    drawCloser(scene, rec, this.anim, this.way)
     resolveCloser(scene, rec, this.night, out)
     const war = rec.cause === 0 ? cityWarOf(map, this.region, this.d.views.war?.marks ?? []) : null
     if (war !== null) {

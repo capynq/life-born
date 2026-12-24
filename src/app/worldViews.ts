@@ -1,7 +1,6 @@
 import { civName } from '../names/civNames'
 import { STAGE } from '../systems/civ/config'
 import type { WorldPaintSource } from '../render/worldGlobe'
-import { worldPaintKey } from '../render/worldGlobe'
 import { countriesBySize, countryNameOf, townNameOf, buildWorldMap, type EarlierRuin, type WorldMap } from '../render/worldMap'
 import type { WorldView } from '../render/worldPaint'
 import { countryHex, WORLD_PAINT_COST } from '../render/worldInk'
@@ -23,6 +22,7 @@ import type { HomePlanet, WorldStripPort } from './worldStrip'
 import { WorldWatch, type WorldPlace, type WorldRow, type WorldWatchSource } from './worldWatch'
 import { WorldWarBook } from './worldWarBook'
 import { FACE_ASK_TICKS } from './worldStrip.constants'
+import { wayClock } from '../render/way/wayClock'
 import { NO_WAR, pairFront, warSides, type WarLook, type WarMark } from '../render/worldWar'
 import { WorldTraffic } from '../render/worldTraffic'
 import { NO_TRAFFIC, planWorldTraffic } from '../render/worldTrafficPlan'
@@ -59,7 +59,6 @@ export interface TrafficCiv {
 }
 
 const VIEWS: readonly WorldView[] = ['countries', 'cities', 'natural']
-const FLASH_HZ = 4
 const LAND_BITS = 7
 const sameWorld = (a: WorldPlace | null, b: WorldPlace | null): boolean => a !== null && b !== null && a.sysId === b.sysId && a.slot === b.slot
 
@@ -74,7 +73,6 @@ export class WorldViews implements WorldStripPort {
   private mapKey = ''
   private mapPlace: WorldPlace | null = null
   private ticks = 0
-  private flash = false
   private source: WorldPaintSource | null = null
   private largest: { version: number; list: HomeWorldCard['largest'] } = { version: -1, list: [] }
   private readonly asks: LookBackQueue
@@ -103,7 +101,6 @@ export class WorldViews implements WorldStripPort {
   sync(selected: WorldPlace | null, realTime: number): void {
     this.ticks++
     const target = this.watch.sync(this.d.watchedCiv(), selected, this.d.lookedCiv?.() ?? -1)
-    this.flash = Math.floor(realTime * FLASH_HZ) % 2 === 0
     const key = selected === null ? '' : `${selected.sysId}:${selected.slot}`
     const row = selected === null ? null : this.watch.rowOf(selected.sysId, selected.slot)
     if (key !== this.viewFor) {
@@ -118,15 +115,16 @@ export class WorldViews implements WorldStripPort {
     }
     this.map = target === null ? null : this.mapFor(target)
     this.mapPlace = this.map === null ? null : target
+    const wayMs = wayClock.now * 1000
     if (this.map !== null) {
-      this.wars.feed(this.map, realTime * 1000)
+      this.wars.feed(this.map, wayMs)
     }
-    this.warLook = this.map === null ? NO_WAR : this.wars.lookAt(realTime * 1000)
+    this.warLook = this.map === null ? NO_WAR : this.wars.lookAt(wayMs)
     this.planTraffic(target)
     this.source = null
   }
 
-  /* The watched world's traffic plan, made again when its map or its people's pattern, stage, ring or seat change. */
+  /* The watched world's traffic plan, made again when its map or its people's pattern changes, or its people end. */
   private planTraffic(target: WorldPlace | null): void {
     const map = this.map
     const row = target === null || map === null ? null : this.watch.rowOf(target.sysId, target.slot)
@@ -138,13 +136,10 @@ export class WorldViews implements WorldStripPort {
     const info = this.d.people?.(row.civ)
     const ended = row.ended >= 0 || info === undefined || info.stage === STAGE.ended
     const busy = info === undefined ? 0 : patternBusy(info.pattern)
-    const seated = info !== undefined && info.seatHost === row.host && info.seatSlot === row.slot
-    const spacefaring = info !== undefined && info.stage >= STAGE.spacefaring
-    const ring = info?.ring ?? 0
-    const key = `${map.version}|${ended}|${busy}|${seated}|${spacefaring}|${ring > 0}`
+    const key = `${map.version}|${ended}|${busy}`
     if (key !== this.trafficKey) {
       this.trafficKey = key
-      this.traffic.plan = planWorldTraffic(map, { ended, busy, spacefaring, ring, seated })
+      this.traffic.plan = planWorldTraffic(map, { ended, busy })
     }
   }
 
@@ -227,16 +222,10 @@ export class WorldViews implements WorldStripPort {
 
   /* The paint for a world, when it is the one with a map: a Natural view paints nothing, but its towns light the night (render/towns). */
   paintFor(place: WorldPlace | null): WorldPaintSource | undefined {
-    const map = this.map
-    const war = this.warLook
-    if (map === null || !sameWorld(place, this.mapPlace)) {
+    if (this.map === null || !sameWorld(place, this.mapPlace)) {
       return undefined
     }
-    const flash = map.warList.length > 0 && this.flash
-    const key = worldPaintKey(map, this.view, flash) * 1048576 + war.key
-    if (this.source === null || this.source.key !== key) {
-      this.source = { map, view: this.view, flash, key, war, owners: this.wars.ownersOf(map, war), traffic: this.traffic }
-    }
+    this.source ??= { map: this.map, view: this.view, war: this.warLook, traffic: this.traffic }
     return this.source
   }
 
@@ -292,17 +281,17 @@ export class WorldViews implements WorldStripPort {
   }
 
   /* Dev: what the views hold now, with the war marks and the regions on a live war's front (LB-133). */
-  readout(): { target: WorldPlace | null; view: WorldView; map: { civ: number; version: number; countries: number; towns: number; wars: number; mode: number } | null; cost: typeof WORLD_PAINT_COST; war: { marks: Omit<WarMark, 'cell'>[]; sweeps: number; flashes: number; fronts: number[] }; traffic: { era: number; links: number; air: number; orbit: number; total: number; drawn: number; angle: number; ms: number; max: number; draws: number } } {
+  readout(): { target: WorldPlace | null; view: WorldView; map: { civ: number; version: number; countries: number; towns: number; wars: number; mode: number } | null; cost: typeof WORLD_PAINT_COST; war: { marks: Omit<WarMark, 'cell'>[]; fronts: number[] }; traffic: { era: number; links: number; air: number; total: number; drawn: number; angle: number; ms: number; max: number; draws: number } } {
     const m = this.map
     const war = this.warLook
     const fronts = m === null ? [] : [...new Set(m.warList.flatMap((w) => pairFront(m, w.a, w.b)))]
-    return { target: this.watch.watched, view: this.view, map: m === null ? null : { civ: m.civ, version: m.version, countries: m.alive, towns: m.living, wars: m.warList.length, mode: m.land.mode }, cost: WORLD_PAINT_COST, war: { marks: war.marks.map(({ cell: _cell, ...rest }) => rest), sweeps: war.sweeps.length, flashes: war.flashes.length, fronts }, traffic: this.trafficReadout() }
+    return { target: this.watch.watched, view: this.view, map: m === null ? null : { civ: m.civ, version: m.version, countries: m.alive, towns: m.living, wars: m.warList.length, mode: m.land.mode }, cost: WORLD_PAINT_COST, war: { marks: war.marks.map(({ cell: _cell, ...rest }) => rest), fronts }, traffic: this.trafficReadout() }
   }
 
   private trafficReadout(): ReturnType<WorldViews['readout']>['traffic'] {
     const p = this.traffic.plan
     const c = this.traffic.cost
-    return { era: p.era, links: p.links.length, air: p.air.length, orbit: p.orbit?.marks ?? 0, total: p.total, drawn: c.marks, angle: this.traffic.angle, ms: c.draws > 0 ? c.ms / c.draws : 0, max: c.max, draws: c.draws }
+    return { era: p.era, links: p.links.length, air: p.air.length, total: p.total, drawn: c.marks, angle: this.traffic.angle, ms: c.draws > 0 ? c.ms / c.draws : 0, max: c.max, draws: c.draws }
   }
 }
 

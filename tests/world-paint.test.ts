@@ -55,7 +55,7 @@ function gridOf(land: Land): PaintGrid {
 
 function paint(land: Land, map: WorldMap, terrain: Uint8Array, view: WorldView = 'countries', coast = true): PaintGrid {
   const grid = gridOf(land)
-  paintWorld(grid, map, { view, borders: true, coast, flash: false, terrain })
+  paintWorld(grid, map, { view, borders: true, coast, terrain })
   return grid
 }
 

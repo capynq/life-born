@@ -4,7 +4,7 @@ import { bayer } from '../dither'
 import type { CloserScene } from './draw'
 import { valueNoise } from './ground'
 import { LIT_SHARE } from './grammar'
-import { layLots, STATUS } from './layers'
+import { STATUS } from './layers'
 import { lightRole, ROLE } from './palette'
 import { dome, dot, makePix, rect, vline, windows, type Pix } from './sprites'
 import { CAUSE, EDGE_ROWS, VIEW_W, type CloserCity } from './types'
@@ -202,8 +202,7 @@ function deepRuin(p: Pix, city: CloserCity): void {
 }
 
 export function drawDeep(s: CloserScene, city: CloserCity, time: number): void {
-  const p = s.pix
-  const layers = layLots(city, s.plan, s.core, s.layers)
+  const { pix: p, layers } = s
   const dead = city.cause !== CAUSE.none
   const era = city.eraNow
   if (s.back === null) {
@@ -246,7 +245,7 @@ export function drawDeep(s: CloserScene, city: CloserCity, time: number): void {
       const broken = ruin && (city.cause === CAUSE.war || city.cause === CAUSE.fall || city.cause === CAUSE.impact) ? 0.4 + 0.4 * u : 0
       const closeness = 1 - c / Math.max(1, cols)
       const depth = DEPTH[e] * city.gravity * (0.5 + 0.5 * closeness) * (0.7 + 0.3 * u)
-      hanging(p, x, depth, e, e >= ERA.space ? 5 : 4, hash32(city.seed, c), lit, broken)
+      hanging(p, x, depth * layers.rise[k], e, e >= ERA.space ? 5 : 4, hash32(city.seed, c), lit, broken)
       if (broken > 0) {
         rect(p, x - 2, fy - 2, 5, 2, ROLE.rubbleD)
       }

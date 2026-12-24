@@ -25,7 +25,7 @@ export function bankRing(civ: Civ, year: number): void {
   civ.ringAt = Math.max(civ.ringAt, year)
 }
 
-/* The station dots on low orbits: a twelfth of the ring each. */
+/* The habitats of the home ring: a twelfth of it each. */
 export function habitatsOf(ring: number): number {
   return Math.floor(ring * SWARM.habitats)
 }

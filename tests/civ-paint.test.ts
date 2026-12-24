@@ -3,7 +3,6 @@ import { CivBook } from '../src/app/civBook'
 import { CivLooks } from '../src/app/civLooks'
 import { CIV_EPITAPH_COLUMNS, CIV_FLAG, CIV_LIGHT_COLUMNS, CIV_ROW_COLUMNS } from '../src/features/civs/frame'
 import { CloseGlobe } from '../src/render/closeGlobe'
-import { lineInk } from '../src/render/civInk'
 import { Framebuffer } from '../src/render/framebuffer'
 import { drawGlobe } from '../src/render/globe'
 import { C, PALETTE_SIZE } from '../src/render/palette'
@@ -171,48 +170,28 @@ describe('the civilisation paint on a globe', () => {
     expect(painted(sea.at(civ(STAGE.starfaring, 0.55)))).toBeGreaterThan(40)
   })
 
-  test('stations: none before the space age, more at the stars, fewer in a dark age, none for an ice world still at home', () => {
-    const orbits = (c: CivLook): number => land.at(c).orbits?.length ?? 0
-    expect(orbits(civ(STAGE.worldwide, 0.4))).toBe(0)
-    expect(orbits(civ(STAGE.spacefaring, 0.5))).toBeGreaterThanOrEqual(2)
-    expect(orbits(civ(STAGE.starfaring, 0.55))).toBeGreaterThan(orbits(civ(STAGE.spacefaring, 0.46)))
-    expect(orbits(civ(STAGE.starfaring, 0.55, CIV_MODE.dark))).toBeLessThan(orbits(civ(STAGE.starfaring, 0.55)))
-    expect(ice.at(civ(STAGE.spacefaring, 0.5, 0, { ice: true })).orbits).toBeUndefined()
-    expect(ice.at(civ(STAGE.starfaring, 0.55, 0, { ice: true })).orbits?.length ?? 0).toBeGreaterThan(0)
+  test('the home ring draws on a card-size globe and not on a strip-size one, and a people without one has nothing in orbit there', () => {
+    const bare = land.at(civ(STAGE.starfaring, 0.55))
+    const ringed = land.at(civ(STAGE.starfaring, 0.55, 0, { ring: 1 }))
+    expect(bare.orbits).toBeUndefined()
+    const changed = (size: number, R: number): number => {
+      const [a, b] = [bare, ringed].map((climate) => {
+        const fb = new Framebuffer(size, size)
+        fb.clear(C.void)
+        drawGlobe(fb, fb.emissive, size / 2, size / 2, R, land.surface, { rotation: 1.2, lightDir: { x: -1, y: -0.2 }, axialTilt: 0.4, clouds: false, gameTime: 0 }, climate)
+        return fb.pixels
+      })
+      return a.reduce((n, p, k) => n + (p === b[k] ? 0 : 1), 0)
+    }
+    expect(changed(64, 21)).toBeGreaterThan(20)
+    expect(changed(14, 6.5)).toBe(0)
   })
 
-  test('the stations draw as dots on a card-size globe and not on a strip-size one', () => {
-    const draw = (c: CivLook, size: number, R: number): Uint8Array => {
-      const fb = new Framebuffer(size, size)
-      fb.clear(C.void)
-      drawGlobe(fb, fb.emissive, size / 2, size / 2, R, land.surface, { rotation: 1.2, lightDir: { x: -1, y: -0.2 }, axialTilt: 0.4, clouds: false, gameTime: 0 }, land.at(c))
-      return fb.pixels
-    }
-    const bare = { ...civ(STAGE.starfaring, 0.55) }
-    const noStations = land.at(bare)
-    const withoutOrbits = { ...noStations, orbits: undefined }
-    const fb = new Framebuffer(48, 48)
-    fb.clear(C.void)
-    drawGlobe(fb, fb.emissive, 24, 24, 21, land.surface, { rotation: 1.2, lightDir: { x: -1, y: -0.2 }, axialTilt: 0.4, clouds: false, gameTime: 0 }, withoutOrbits)
-    const plain = Uint8Array.from(fb.pixels)
-    const dotted = draw(bare, 48, 21)
-    let changed = 0
-    for (let i = 0; i < plain.length; i++) {
-      changed += plain[i] !== dotted[i] ? 1 : 0
-    }
-    expect(changed).toBeGreaterThan(0)
-    expect(changed).toBeLessThan(12)
-    const strip = new Framebuffer(14, 14)
-    strip.clear(C.void)
-    drawGlobe(strip, strip.emissive, 7, 7, 6.5, land.surface, { rotation: 1.2, lightDir: { x: -1, y: -0.2 }, axialTilt: 0.4, clouds: false, gameTime: 0 }, withoutOrbits)
-    expect(Array.from(draw(bare, 14, 6.5))).toEqual(Array.from(strip.pixels))
-  })
-
-  test('the close-up draws the civ: the lights of its towns by night, stations as crosses from a big globe', () => {
+  test('the close-up draws the civ: the lights of its towns by night', () => {
     const planetSeedOf = planetSeed(11, 0)
     const planet = samplePlanet('temperate', 11)
     planet.period = 1000
-    const draw = (c: CivLook | undefined, R: number, lut: boolean): { pixels: Uint8Array; inks: number; line: number } => {
+    const draw = (c: CivLook | undefined, R: number, lut: boolean): { pixels: Uint8Array; inks: number } => {
       const slot = new PortraitSurface()
       slot.select(planet, 'temperate', 11, 0, 288, 0.25, undefined, { ...NEUTRAL_LOOK, life: 7, ...(c === undefined ? {} : { civ: c }) })
       expect(planetSeedOf).toBeGreaterThan(-1)
@@ -223,12 +202,10 @@ describe('the civilisation paint on a globe', () => {
       fb.clear(C.void)
       globe.draw(fb, size / 2, size / 2, R, slot, { x: 0.85, y: 0.3 }, 0.37 * slot.day, { clouds: false })
       let inks = 0
-      let line = 0
       for (const p of fb.pixels) {
         inks += p >= PALETTE_SIZE ? 1 : 0
-        line += p === lineInk(3) ? 1 : 0
       }
-      return { pixels: Uint8Array.from(fb.pixels), inks, line }
+      return { pixels: Uint8Array.from(fb.pixels), inks }
     }
     const look = civ(STAGE.starfaring, 0.55)
     for (const R of [40, 120]) {
@@ -237,10 +214,6 @@ describe('the civilisation paint on a globe', () => {
       expect(draw(undefined, R, true).inks).toBe(0)
       expect(Array.from(lutDraw.pixels)).toEqual(Array.from(draw(look, R, false).pixels))
     }
-    const small = draw(look, 40, true)
-    const big = draw(look, 120, true)
-    expect(big.line).toBeGreaterThan(0)
-    expect(small.line).toBeGreaterThan(0)
   })
 
   test('the look key tells every look apart and stays under its bound', () => {
@@ -295,11 +268,11 @@ describe('the civilisation paint on a globe', () => {
 const PINS = {
   settled: 1969818751,
   cities: 1488116014,
-  starfaring: 1256787041,
+  starfaring: 493895918,
   war: 3349703942,
-  golden: 2343687975,
+  golden: 1202917644,
   ended: 291935034,
-  ice: 712664412,
+  ice: 3249638809,
 }
 
 function civFrame(p: { rows?: number[][]; lights?: number[][]; epitaphs?: number[][]; stars?: { id: number; sys: number }[] }): FrameData {

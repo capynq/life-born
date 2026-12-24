@@ -89,8 +89,6 @@ export const SCATTER_SIZE = { bright: [12, 60], other: [0.4, 6] } as const
 /* How many sets of towns, and of fields, are kept to be found again. */
 export const SITES_KEPT = 12
 export const FIELDS_KEPT = 8
-/* Draws over which a changed set of towns takes over from the one before. */
-export const TAKE_OVER = 24
 
 /* Farmland: how far round a town of each size its fields run, in cells of the map, and how whole they are at the edge. */
 export const FIELDS_AROUND = [0, 1, 2, 3] as const

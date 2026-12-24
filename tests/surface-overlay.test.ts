@@ -354,7 +354,7 @@ describe('light layers', () => {
 })
 
 describe('orbit sprites', () => {
-  const sprite: OrbitSprite = { a: 2.5, tilt: 1.45, phase: 0.3, period: 40, glyph: 'dot', color: C.violet }
+  const sprite: OrbitSprite = { a: 2.5, tilt: 1.45, phase: 0.3, period: 40, glyph: 'cross', color: C.violet }
   const scratch: OrbitSample = { u: 0, v: 0, depth: 0 }
 
   test('far-side points inside the disc are hidden, far-side points outside it and near-side points are drawn', () => {

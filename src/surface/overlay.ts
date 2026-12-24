@@ -5,7 +5,7 @@ export interface OrbitSprite {
   tilt: number
   phase: number
   period: number
-  glyph: 'dot' | 'cross' | 'arc'
+  glyph: 'cross' | 'arc'
   color: number
   arc?: number
 }

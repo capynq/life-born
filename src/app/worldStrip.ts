@@ -345,7 +345,7 @@ export class WorldStrip {
     const link = this.links.find((l) => l.rec === subject)
     const people = link?.civ ?? this.civ
     const map = pastWorldMap(past, pastNow(home.map, people, this.d.port.snapshotsOf(subject)?.looks ?? []), land)
-    this.past = { snap, planet, source: { map, view: 'countries', flash: false, key: map.version }, face: pastFacing(map) }
+    this.past = { snap, planet, source: { map, view: 'countries' }, face: pastFacing(map) }
     const earlier = this.lookRec >= 0
     const founded = link !== undefined && Number.isFinite(link.founded) ? link.founded : (this.snaps[0]?.year ?? 0)
     const view = lookViewOf({

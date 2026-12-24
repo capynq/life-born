@@ -23,8 +23,8 @@ Must have:
 
 - [x] 1. Craft stay in view at every zoom, one path all the way in (LB-141).
 - [x] 2. A ship maker: every people's ships are drawn from its seed, so they have a family look (hull shape, fins, engines, its colour) and never two peoples the same. Kinds by purpose: shuttle, freighter, builder, miner, liner, colony ship, warship. Four sizes from small to huge, each with more detail the nearer one is, and one size rule that never shrinks on the way in.
-- [ ] 3. Ships round planets: ships in orbit, lifting off from real towns, landing, docking, passing behind the limb and in front of it.
-- [ ] 4. Space stations: a first small one in the space age, growing with the people's age and wealth into a port with docks and lights; empty and dark in a dark age, broken after their end.
+- [x] 3. Ships round planets: ships in orbit, lifting off from real towns, landing, docking, passing behind the limb and in front of it.
+- [x] 4. Space stations: a first small one in the space age, growing with the people's age and wealth into a port with docks and lights; empty and dark in a dark age, broken after their end.
 - [x] 5. Colonies on the other planets of a home system and on worlds of other stars, from the sim's own colony slot and share: domes, pads and lights that grow, built to fit the world (rock, ice, desert, floating over a gas giant), seen on the small globe, up close and on the card.
 
 Should have:

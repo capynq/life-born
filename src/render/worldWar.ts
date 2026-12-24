@@ -1,9 +1,9 @@
-import { NONE, WORLD } from '../systems/world/config'
+import { WORLD } from '../systems/world/config'
 import type { War } from '../systems/world/types'
 import type { WorldMap } from './worldMap'
 import { siteOf } from './worldSite'
 
-/* What a war on the watched home world shows (LB-133), pure functions of the map the page built from the sim's rows. A war's place is the front region the sim says it is fought over now (`fought`); with none (-1), the region it last took (`push`) or, before it has taken one, the middle of the two sides' front; the sweep of a taken region is a pure function of its old owner, its new owner, each cell's arrival rank and the time since the take. */
+/* What a war on the watched home world shows (LB-133), pure functions of the map the page built from the sim's rows. A war's place is the front region the sim says it is fought over now (`fought`); with none (-1), the region it last took (`push`) or, before it has taken one, the middle of the two sides' front. */
 export interface WarMark {
   a: number
   b: number
@@ -19,34 +19,16 @@ export interface WarMark {
   alpha: number
 }
 
-export interface WarSweep {
-  region: number
-  from: number
-  to: number
-  cells: Int32Array
-  /* Per cell of `cells`: 0 (at the border it was taken across) to 1 (farthest), when the new colour reaches it. */
-  rank: Float32Array
-  progress: number
-}
-
-export interface WarFlash {
-  cell: number
-  razed: boolean
-  on: boolean
-}
-
 export interface WarLook {
   marks: WarMark[]
-  sweeps: WarSweep[]
-  flashes: WarFlash[]
   /* Moves whenever what is drawn moves: folded into the globe's sprite key. */
   key: number
 }
 
-export const NO_WAR: WarLook = { marks: [], sweeps: [], flashes: [], key: 0 }
+export const NO_WAR: WarLook = { marks: [], key: 0 }
 
 export function hasWarMarks(look: WarLook | null | undefined): boolean {
-  return look !== null && look !== undefined && (look.marks.length > 0 || look.sweeps.length > 0 || look.flashes.length > 0)
+  return look !== null && look !== undefined && look.marks.length > 0
 }
 
 /* Whether region r of `side` borders `other` by land, or by sea within the era's reach: the sim's front rule (systems/world/wars.ts facesEnemy), read on the page's map. */
@@ -78,7 +60,8 @@ export function pairFront(map: WorldMap, a: number, b: number): number[] {
   return out
 }
 
-function unitOf(cell: number, cols: number, rows: number, out: number[]): number[] {
+/* A land cell's centre as a unit vector, z to the north. */
+export function unitOf(cell: number, cols: number, rows: number, out: number[]): number[] {
   const lon = (((cell % cols) + 0.5) / cols) * Math.PI * 2
   const lat = Math.PI / 2 - ((Math.floor(cell / cols) + 0.5) / rows) * Math.PI
   out[0] = Math.cos(lat) * Math.cos(lon)
@@ -136,86 +119,4 @@ export function warPlace(map: WorldMap, war: Pick<War, 'a' | 'b' | 'push' | 'fou
     }
   })
   return best
-}
-
-/* The cells of a region the new owner `to` fills, ranked by how far they lie from the border it was taken across (cells beside the land `to` held), or from the region's site when it came by sea. */
-export function sweepOf(map: WorldMap, region: number, from: number, to: number): WarSweep {
-  const { land, ownerCell } = map
-  const { cols, rows } = land
-  const list: number[] = []
-  for (let c = 0; c < land.cellRegion.length; c++) {
-    if (land.cellRegion[c] === region && ownerCell[c] !== NONE) {
-      list.push(c)
-    }
-  }
-  const at = new Map<number, number>()
-  list.forEach((c, i) => at.set(c, i))
-  const dist = new Int32Array(list.length).fill(-1)
-  const queue: number[] = []
-  const near = (c: number, k: number): number => {
-    const col = c % cols
-    const row = (c - col) / cols
-    if (k === 0) {
-      return row * cols + ((col + 1) % cols)
-    }
-    if (k === 1) {
-      return row * cols + ((col + cols - 1) % cols)
-    }
-    if (k === 2) {
-      return row > 0 ? c - cols : -1
-    }
-    return row < rows - 1 ? c + cols : -1
-  }
-  list.forEach((c, i) => {
-    for (let k = 0; k < 4; k++) {
-      const n = near(c, k)
-      if (n >= 0 && land.cellRegion[n] !== region && ownerCell[n] === to) {
-        dist[i] = 0
-        queue.push(i)
-        return
-      }
-    }
-  })
-  if (queue.length === 0 && list.length > 0) {
-    const site = at.get(siteOf(land, region)) ?? 0
-    dist[site] = 0
-    queue.push(site)
-  }
-  for (let q = 0; q < queue.length; q++) {
-    const c = list[queue[q]]
-    for (let k = 0; k < 4; k++) {
-      const n = near(c, k)
-      const j = n < 0 ? undefined : at.get(n)
-      if (j !== undefined && dist[j] < 0) {
-        dist[j] = dist[queue[q]] + 1
-        queue.push(j)
-      }
-    }
-  }
-  let far = 0
-  for (const d of dist) {
-    far = Math.max(far, d)
-  }
-  const rank = new Float32Array(list.length)
-  dist.forEach((d, i) => (rank[i] = d < 0 ? 1 : (d + 1) / (far + 1)))
-  return { region, from, to, cells: Int32Array.from(list), rank, progress: 0 }
-}
-
-/* The owner a cell shows `progress` (0 to 1) into a sweep: the new owner once the fill has reached its rank, else the old. */
-export function sweepOwner(before: number, after: number, rank: number, progress: number): number {
-  return progress >= rank ? after : before
-}
-
-/* The owners per cell the globe shows: the map's own, with each running sweep's cells still in their old owner until the fill reaches them. `out` is used only while a sweep runs. */
-export function sweptOwners(base: Uint8Array, sweeps: readonly WarSweep[], out: Uint8Array): Uint8Array {
-  if (sweeps.length === 0) {
-    return base
-  }
-  out.set(base)
-  for (const s of sweeps) {
-    for (let i = 0; i < s.cells.length; i++) {
-      out[s.cells[i]] = sweepOwner(s.from, s.to, s.rank[i], s.progress)
-    }
-  }
-  return out
 }

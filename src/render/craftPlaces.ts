@@ -42,6 +42,15 @@ export function planetPlace(state: SceneState, sys: ActiveSystem, p: PlanetSpec,
   return into
 }
 
+/* How far a world is turned beyond its own turning, in radians: by the player's hand, and by the slow turn the close-up gives the world it looks at while the clock hardly moves. */
+export function viewTurnOf(state: SceneState, sys: ActiveSystem, slot: number): number {
+  const { close } = state
+  if (close === undefined || close.starId !== sys.id) {
+    return 0
+  }
+  return close.actors.find((a) => a.planetIndex === slot && a.moonIndex === null)?.draw?.viewLon ?? 0
+}
+
 /* A moon's place round its planet at `home`, and how far its path stands from it. */
 export function moonPlace(state: SceneState, sys: ActiveSystem, p: PlanetSpec, home: End, moon: number, zoom: number, t: number, into: MoonEnd = { x: 0, y: 0, r: 0, orbit: 0 }): MoonEnd {
   into.orbit = moonPathsPx(sys.full, p, zoom, orbits)[moon]

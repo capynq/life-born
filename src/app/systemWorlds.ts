@@ -18,6 +18,8 @@ export class SystemWorlds {
     this.asked = 0
   }
 
+  readonly peek = (starId: number, planetIndex: number): CloseBodyRig | null => this.rigs.peek(planetKey(starId, planetIndex))
+
   readonly rig = (starId: number, planetIndex: number, light: Light, time: number): CloseBodyRig | null => {
     if (this.asked >= WORLDS_A_FRAME) {
       return null

@@ -1,6 +1,6 @@
 import type { Climate, Surface } from '../surface/types'
 import { ORBIT_BACK, ORBIT_FRONT } from '../surface/overlay'
-import { stationPass } from './closeGlobeOrbit'
+import { homeRingPass } from './closeGlobeOrbit'
 import type { Framebuffer } from './framebuffer'
 import type { GroundView } from './relief/groundView'
 import type { ColonyView } from './colonies/colonyView'
@@ -36,7 +36,7 @@ export interface GlobeOptions {
 
 export * from './globeLight'
 
-/* A globe drawn by itself on the framebuffer, by its ground or its cloud deck (relief/smallGlobe.ts), with its rings and stations. */
+/* A globe drawn by itself on the framebuffer, by its ground or its cloud deck (relief/smallGlobe.ts), with its rings and its people's home ring. */
 export function drawGlobe(
   fb: Framebuffer,
   emissive: Float32Array | undefined,
@@ -50,12 +50,12 @@ export function drawGlobe(
   if (!(radiusPx >= 1)) {
     return
   }
-  const stations = climate?.orbits
-  if (stations !== undefined) {
-    stationPass(fb, stations, cx, cy, radiusPx, opts.gameTime ?? 0, ORBIT_BACK)
+  const homeRing = climate?.orbits
+  if (homeRing !== undefined) {
+    homeRingPass(fb, homeRing, cx, cy, radiusPx, opts.gameTime ?? 0, ORBIT_BACK)
   }
   drawSmallGlobe(fb, emissive, cx, cy, radiusPx, surface, opts, climate)
-  if (stations !== undefined) {
-    stationPass(fb, stations, cx, cy, radiusPx, opts.gameTime ?? 0, ORBIT_FRONT)
+  if (homeRing !== undefined) {
+    homeRingPass(fb, homeRing, cx, cy, radiusPx, opts.gameTime ?? 0, ORBIT_FRONT)
   }
 }

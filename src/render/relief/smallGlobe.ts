@@ -123,7 +123,7 @@ export function drawSmallGlobe(fb: Framebuffer, emissive: Float32Array | undefin
   const built = { s, buf: sprite, half, halfY, clouds: s.clouds && look.sky !== null ? view.clouds : null }
   glow.clear()
   if (towns !== null) {
-    stampTowns({ ...built, glow }, towns, 0, 1)
+    stampTowns({ ...built, glow }, towns)
   }
   colony?.draw(built)
   if (ring !== null) {

@@ -29,6 +29,8 @@ export class CivLooks {
   private readonly ended = new Map<number, Epitaph[]>()
   /* Who holds each settled system, or held it when their people ended, and on which of its worlds. */
   private readonly settlers = new Map<number, { civ: number; planet: number }>()
+  /* The peoples this page has seen alive, whose settled systems it knows for itself. */
+  private readonly met = new Set<number>()
 
   constructor(private readonly d: CivLooksDeps) {}
 
@@ -50,6 +52,7 @@ export class CivLooks {
     this.lights.clear()
     this.ended.clear()
     for (const info of book.civs.values()) {
+      this.met.add(info.id)
       if (info.homeHost >= 0 && info.slot >= 0) {
         this.homes.set(keyOf(info.homeHost, info.slot), info)
       }
@@ -107,14 +110,14 @@ export class CivLooks {
     return colonyOf({ stage: info.stage, share, hue: this.hueOf(info.id), dark, own, peak: info.peak, leapt: true })
   }
 
-  /* What an ended people left on a settled world: where they still held the light when they ended, or in their home system where only one world can have been their colony. An epitaph names no other. A people that held any light at all had a colony, one that turned inward too. */
+  /* What an ended people left on a settled world: where the page saw them still hold the light when they ended, or for a people it never saw alive, in their home system where only one world can have been their colony. An epitaph names no other. A people that held any light at all had a colony, one that turned inward too. */
   private ruinedColony(sysId: number, planet: number): ColonyLook | null {
     const { book } = this.d
     const last = this.settlers.get(sysId)
     const seen = last?.planet === planet ? book.epitaphs.get(last.civ) : undefined
-    const left = [...(seen === undefined ? [] : [seen]), ...(this.ended.get(sysId) ?? []).filter((e) => e.peak > 0 && this.onlyColony(e) === planet)]
-    const e = left.find((one) => ruinShown(one.ended, book.worldYear))
-    return e === undefined ? null : colonyOf({ stage: STAGE.ended, share: 0, hue: this.hueOf(e.id), dark: true, own: false, peak: e.peak, leapt: true })
+    const left = [...(seen === undefined ? [] : [seen]), ...(this.ended.get(sysId) ?? []).filter((e) => e.peak > 0 && !this.met.has(e.id) && this.onlyColony(e) === planet)]
+    const e = this.lastShown(left)
+    return e === null ? null : colonyOf({ stage: STAGE.ended, share: 0, hue: this.hueOf(e.id), dark: true, own: false, peak: e.peak, leapt: true })
   }
 
   /* The one world of an ended people's home system that the sim's colony rule could have named (features/civs/colony.ts), or -1: with two or more to choose from, the life they carried then decided, and no record keeps it. */
@@ -134,13 +137,18 @@ export class CivLooks {
     return { stage: info.stage, hue: this.hueOf(info.id), cover: info.cover, mode: this.modeOf(info), ice: (info.flags & CIV_FLAG.ice) !== 0, ...(info.ring > 0 ? { ring: info.ring } : {}) }
   }
 
-  /* An ended civ leaves ruins on its birth world, which its epitaph names (a breakaway has none). */
+  /* An ended civ leaves ruins on its birth world, which its epitaph names (a breakaway has none): the last to end there, as on its card. */
   private ruinLook(sysId: number, planet: number): CivLook | undefined {
-    for (const e of this.ended.get(sysId) ?? []) {
-      if (e.slot === planet && ruinShown(e.ended, this.d.book.worldYear)) {
-        return { stage: STAGE.ended, hue: this.hueOf(e.id), cover: 0, mode: CIV_MODE.calm, ice: false }
-      }
+    const e = this.lastShown((this.ended.get(sysId) ?? []).filter((one) => one.slot === planet))
+    return e === null ? undefined : { stage: STAGE.ended, hue: this.hueOf(e.id), cover: 0, mode: CIV_MODE.calm, ice: false }
+  }
+
+  /* The last of them to end, while its ruins show. */
+  private lastShown(of: readonly Epitaph[]): Epitaph | null {
+    let last: Epitaph | null = null
+    for (const e of of) {
+      last = last === null || e.ended >= last.ended ? e : last
     }
-    return undefined
+    return last !== null && ruinShown(last.ended, this.d.book.worldYear) ? last : null
   }
 }

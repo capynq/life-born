@@ -17,8 +17,8 @@ Owner: "consider lightening boundaries of generations, so we can see some more r
 
 ## Done when
 
-- [ ] A study of today's limits, real rare bodies, what physics allows and how often a player should meet one, checked by an independent reviewer.
-- [ ] Example pictures drawn by the game's own painters, shown to the owner.
+- [x] A study of today's limits, real rare bodies, what physics allows and how often a player should meet one, checked by an independent reviewer.
+- [ ] Example pictures drawn by the game's own painters (made: docs/design/2026-12-24-rare-worlds), shown to the owner.
 - [ ] The first wave is built in the order the owner agrees to; items that move the same goldens go in one batch.
 - [ ] Rare things come from causes in the sim (collisions, flybys, stripping, feeding) wherever there is one.
 - [ ] Each rare thing has a name on its card and can be found.
@@ -28,3 +28,4 @@ Owner: "consider lightening boundaries of generations, so we can see some more r
 - 2026-12-24: the study found that much is already there but not shown (brown dwarfs drawn as red dwarfs, planets round both stars of a pair, runaway stars), and one fault: a moon can outweigh its planet.
 - 2026-12-24, review of the study. Order: (A) page only, no sim pins: every gas giant is born with a great disc sized from its Hill radius that thins into moons and old rings with age (no dice, no saved state); brown dwarfs get their name and look; tails, super-puffs, debris discs, bow shocks; a "Rare" list in the finder. (B) one batch, one RULES_VERSION and one re-pin, with the speed gate: a moon never outweighs its planet, a giant never outweighs what its star can hold, wide cold giants (the way to rings larger than J1407 b's), resonant chains, double planets, very eccentric orbits with their climate last. (C) later: merged stars that survive, a rare tail of massive stars, ring and jellyfish galaxies.
 - At the next RULES_VERSION bump, also drop two dead fields kept only so that saved state did not change with the old-save removal: `lifeWait` (always `[]`) and `KeyHeap.stride` (`src/systems/civ/heap.ts`).
+- 2026-12-24 Batch B also takes LB-145 (birth galaxy of a people, for stable colours), since both need a new `RULES_VERSION`.

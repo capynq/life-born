@@ -297,7 +297,10 @@ describe('one size for the disc, its ring, the pointer and the glass', () => {
   test('reaches the glass of a people through the scene\'s input', () => {
     let asked = 0
     let given: ((index: number) => number) | undefined
-    const civs = { scene: (input: { discAt?: (index: number) => number }) => void (given = input.discAt) }
+    const civs = { scene: (input: { discAt?: (index: number) => number }) => {
+      given = input.discAt
+      return null
+    } }
     const camera = new Camera()
     const view = viewOf({ mass: 14, flags: Flag.Giant, life: 0.9 })
     const lookup = { discPx: (v: typeof view, index: number, zoom: number) => (asked++, starReachPx(v, index, zoom, SEED)) }

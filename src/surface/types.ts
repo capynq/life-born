@@ -49,6 +49,6 @@ export interface Climate {
   mix?: MorphMix
   airless?: boolean
   paleSky?: boolean
-  /* The dots a civilisation keeps on a low orbit (LB-9 C6), drawn over the globe and not part of its map. */
+  /* A people's home ring (homeRing.ts), drawn over the globe and not part of its map. */
   orbits?: readonly OrbitSprite[]
 }

@@ -9,19 +9,25 @@ import { mainRoads, sizeClass } from '../worldRoads'
 import { ERA_OF_STAGE, LEAST_GRADE, LIGHT, MOST_GRADE, ROAD_CLASS, ROAD_STEP, SCATTER_SALT, SCATTER_SIZE, SITES_KEPT } from './towns.constants'
 import { siteAt, type TownSite } from './townSite'
 
+/* The lights along the road from the town on cell `a` to that on cell `b`, in order: three numbers each, with the ground under them (turns round and share down). */
+export interface RoadLights {
+  a: number
+  b: number
+  at: Float32Array
+  under: Float32Array
+}
+
 /* The towns whose lights a globe shows (LB-134): the real ones where the page holds the world's map (render/worldMap.ts), else a scatter over the cells its picture gives the people. The same towns give the same object, so a globe can tell when they changed. */
 export interface TownSites {
   sites: readonly TownSite[]
-  /* The lights along the roads, three numbers each, with the ground under them (turns round and share down), and each one's place on its road. */
-  roads: Float32Array
-  under: Float32Array
-  places: Uint16Array
+  links: readonly RoadLights[]
   /* Towns that stand on the water. */
   afloat: boolean
 }
 
-const NO_ROADS = new Float32Array(0)
-const NO_PLACES = new Uint16Array(0)
+/* A world with nobody on it. */
+export const NO_TOWNS: TownSites = { sites: [], links: [], afloat: false }
+
 const byKey = new Map<string, TownSites>()
 const ofMap = new WeakMap<WorldMap, TownSites>()
 const ofShade = new WeakMap<Uint8Array, TownSites | null>()
@@ -45,27 +51,23 @@ function litRoads(map: WorldMap, standing: readonly WorldTown[]): readonly World
   return mainRoads(map).filter((road) => !road.lane && large.has(road.a) && large.has(road.b))
 }
 
-function roadLights(roads: readonly WorldRoute[], sites: ReadonlyMap<number, TownSite>): Pick<TownSites, 'roads' | 'under' | 'places'> {
-  const at: number[] = []
-  const under: number[] = []
-  const places: number[] = []
-  for (const road of roads) {
-    const a = sites.get(road.a) as TownSite
-    const b = sites.get(road.b) as TownSite
-    const arc = Math.acos(Math.max(-1, Math.min(1, a.x * b.x + a.y * b.y + a.z * b.z)))
-    const n = Math.floor(arc / ROAD_STEP)
-    for (let k = 1; k < n; k++) {
-      const p = Math.sin(arc * (1 - k / n)) / Math.sin(arc)
-      const q = Math.sin((arc * k) / n) / Math.sin(arc)
-      const x = p * a.x + q * b.x
-      const y = p * a.y + q * b.y
-      const z = p * a.z + q * b.z
-      at.push(x, y, z)
-      under.push(Math.atan2(z, x) / (2 * Math.PI), 0.5 - Math.asin(Math.max(-1, Math.min(1, y))) / Math.PI)
-      places.push(k)
-    }
+function lightsOf(road: WorldRoute, sites: ReadonlyMap<number, TownSite>): RoadLights {
+  const a = sites.get(road.a) as TownSite
+  const b = sites.get(road.b) as TownSite
+  const arc = Math.acos(Math.max(-1, Math.min(1, a.x * b.x + a.y * b.y + a.z * b.z)))
+  const n = Math.max(1, Math.floor(arc / ROAD_STEP))
+  const at = new Float32Array(3 * (n - 1))
+  const under = new Float32Array(2 * (n - 1))
+  for (let k = 1; k < n; k++) {
+    const p = Math.sin(arc * (1 - k / n)) / Math.sin(arc)
+    const q = Math.sin((arc * k) / n) / Math.sin(arc)
+    const x = p * a.x + q * b.x
+    const y = p * a.y + q * b.y
+    const z = p * a.z + q * b.z
+    at.set([x, y, z], 3 * (k - 1))
+    under.set([Math.atan2(z, x) / (2 * Math.PI), 0.5 - Math.asin(Math.max(-1, Math.min(1, y))) / Math.PI], 2 * (k - 1))
   }
-  return { roads: Float32Array.from(at), under: Float32Array.from(under), places: Uint16Array.from(places) }
+  return { a: road.a, b: road.b, at, under }
 }
 
 /* The towns that stand on the map, which may be none. */
@@ -77,7 +79,8 @@ function fromMap(map: WorldMap): TownSites {
   let hit = byKey.get(key)
   if (hit === undefined) {
     const sites = standing.map((t) => siteAt(t.cell, cols, rows, sizeClass(t.size), gradeOf(t.size), Math.max(t.era, map.era), LIGHT.core, map.seed))
-    hit = { sites, ...roadLights(roads, new Map(sites.map((s) => [s.cell, s]))), afloat: mode === MODE.shelf }
+    const byCell = new Map(sites.map((s) => [s.cell, s]))
+    hit = { sites, links: roads.map((road) => lightsOf(road, byCell)), afloat: mode === MODE.shelf }
   }
   byKey.delete(key)
   byKey.set(key, hit)
@@ -117,7 +120,7 @@ function scattered(shade: Uint8Array, { civ }: CivMarks, cols: number, rows: num
       sites.push(siteAt(cell, cols, rows, sizeClass(size), gradeOf(size), era, kind === CIV_KIND.dim ? LIGHT.dim : LIGHT.core, seed))
     }
   }
-  return { sites, roads: NO_ROADS, under: NO_ROADS, places: NO_PLACES, afloat: true }
+  return { sites, links: [], afloat: true }
 }
 
 /* The map that decides where the towns stand. One that began in the star age keeps no cities, not even ruins, though its people fill the land: they are read from its paint instead. */

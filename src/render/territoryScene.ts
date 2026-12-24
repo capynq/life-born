@@ -2,6 +2,7 @@ import type { CivMarks } from './civMarks'
 import { emptyHeld, type HeldStars } from './glass/held'
 import type { Lane } from './glass/lanes'
 import type { ShareRing } from './glass/shareRing'
+import type { GroundRig, StationSeat } from './stations/stationHomes'
 import type { CraftLeg, SystemCraft, TripCraft } from './trafficTypes'
 
 /* The civ scene the page builds each tick and the glass draws (LB-9 C4, LB-133): the held stars, each people's in one run, the lanes and rings, and the marks. */
@@ -62,6 +63,10 @@ export interface CivScene extends CivMarks {
   craftYears: number
   craftPace: number
   craftAlpha: number
+  /* The seats with stations over them by system id, the seconds the stations go by, and a world's globe as it stands now, null for one not made yet (LB-143). */
+  stations: ReadonlyMap<number, readonly StationSeat[]>
+  stationClock: number
+  rigAt: (hostId: number, slot: number) => GroundRig | null
   /* Each people's hue, for the ships of its trips. */
   civHue: (civ: number) => number
   /* The watched system's real trips (LB-133 sysTrips, src/app/tripScene.ts): drawn one for one on its lanes slow enough to watch. */
@@ -76,9 +81,10 @@ const NO_SWARMS: ReadonlyMap<number, SwarmLook> = new Map()
 const NO_HUES: ReadonlyMap<number, number> = new Map()
 const NO_RINGS: ReadonlyMap<number, readonly HomeRing[]> = new Map()
 const NO_CRAFT: ReadonlyMap<number, SystemCraft> = new Map()
+const NO_STATIONS: ReadonlyMap<number, readonly StationSeat[]> = new Map()
 const NO_LEGS: readonly CraftLeg[] = []
 const NO_TRIPS: readonly TripCraft[] = []
 
 export function emptyScene(): CivScene {
-  return { swarms: NO_SWARMS, swarmHue: NO_HUES, homeRings: NO_RINGS, swarmSpin: 0, craft: NO_CRAFT, craftLegs: NO_LEGS, craftYears: 0, craftPace: 0, craftAlpha: 0, civHue: () => 0, trips: NO_TRIPS, tripSys: -1, tripLive: false, tripYear: 0, tripPace: 0, held: emptyHeld(), lanes: [], shares: [], glass: { reach: 0, chosen: -1, hovered: -1, flow: 0, crowns: 1, crowned: [], dim: 1, eased: false, rest: false }, view: false, at: 0, pose: { x: 0, y: 0, zoom: 1 }, stale: 0, rings: [], diamonds: [], dots: [], crowns: [], ships: [] }
+  return { swarms: NO_SWARMS, swarmHue: NO_HUES, homeRings: NO_RINGS, swarmSpin: 0, craft: NO_CRAFT, craftLegs: NO_LEGS, craftYears: 0, craftPace: 0, craftAlpha: 0, stations: NO_STATIONS, stationClock: 0, rigAt: () => null, civHue: () => 0, trips: NO_TRIPS, tripSys: -1, tripLive: false, tripYear: 0, tripPace: 0, held: emptyHeld(), lanes: [], shares: [], glass: { reach: 0, chosen: -1, hovered: -1, flow: 0, crowns: 1, crowned: [], dim: 1, eased: false, rest: false }, view: false, at: 0, pose: { x: 0, y: 0, zoom: 1 }, stale: 0, rings: [], diamonds: [], dots: [], crowns: [], ships: [] }
 }

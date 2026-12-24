@@ -18,6 +18,8 @@ export interface CivSceneOpts {
   still: boolean
   /* The slot reading: a ring or label goes only round a planet that is there now; and the host's worlds and pair, for the size of its swarm's plates. */
   lookup: Pick<WorldLookup, 'slotAt' | 'hostAt' | 'hostAged' | 'discPx'>
+  /* A world's globe as it stands, for the ground its ferries come down to. */
+  rigAt: CivScene['rigAt']
 }
 
 const anchor = { x: 0, y: 0 }
@@ -50,5 +52,10 @@ export function civSceneOf(civs: Pick<CivLayer, 'scene'>, c: TickContext, camera
     const { pair } = opts.lookup.hostAged(frame, index)
     return swarmRadiusPx({ radius: view.radius[index], base: swarmBasePx(frame.kind[index], frame.flags[index], pair, frame.life[index]), spec: system > 0 ? opts.lookup.hostAt(frame, index) : null, pair }, camera.zoom, system)
   }
-  return civs.scene({ view, camera, at: c.realTime, far, system, selected: c.index, hovered: c.hoverIndex, galaxies: c.galaxiesImaged, records: galaxyRowsOf(frame.galaxies), civView: opts.view, still: opts.still, worldAt, plateAt, discAt: (index) => opts.lookup.discPx(view, index, camera.zoom) }) ?? undefined
+  const scene = civs.scene({ view, camera, at: c.realTime, far, system, selected: c.index, hovered: c.hoverIndex, galaxies: c.galaxiesImaged, records: galaxyRowsOf(frame.galaxies), civView: opts.view, still: opts.still, worldAt, plateAt, discAt: (index) => opts.lookup.discPx(view, index, camera.zoom) })
+  if (scene === null) {
+    return undefined
+  }
+  scene.rigAt = opts.rigAt
+  return scene
 }

@@ -8,9 +8,11 @@ import { PortraitSurface } from '../src/render/surfaceSlot'
 import { fieldsLayerOf } from '../src/render/towns/townFields'
 import { TownLights } from '../src/render/towns/townLights'
 import { townSitesOf } from '../src/render/towns/townSites'
-import { LIGHT_INK, TAKE_OVER } from '../src/render/towns/towns.constants'
+import { LIGHT_INK } from '../src/render/towns/towns.constants'
 import { projectGlobeCell, type WorldPaintSource } from '../src/render/worldGlobe'
 import type { WorldMap, WorldTown } from '../src/render/worldMap'
+import { WAY_MOST_S } from '../src/render/way/way.constants'
+import { wayClock } from '../src/render/way/wayClock'
 import { planetSeed, representativeTempK, samplePlanet, type Climate, type Surface } from '../src/surface'
 import { BIOME, BIOME_SHADE_BASE, CIV_SHADE_BASE, CIV_SHADE_SCORCH, RIVER_SHADE } from '../src/surface/biomes'
 import { TERRAIN } from '../src/surface/terrain'
@@ -35,10 +37,10 @@ const landOfSlot = (slot: PortraitSurface): [Surface, Climate] => [slot.current 
 let seeds = 0
 function mapOf(surface: Surface, towns: Partial<WorldTown>[], more: Partial<WorldMap> = {}): WorldMap {
   const full = towns.map((t, id) => ({ id, region: id, cell: 0, size: 50, era: ERA.space, purpose: 0, ruin: false, capital: false, country: 0, diedAt: 0, ...t }))
-  return { version: ++seeds, civ: 1, rec: 1, seed: 7, era: ERA.space, stage: 3, land: { cols: surface.cols, rows: surface.rows, mode: MODE.surface }, towns: full, routes: [], ...more } as unknown as WorldMap
+  return { version: ++seeds, civ: 1, rec: 1, seed: 7, era: ERA.space, stage: 3, land: { cols: surface.cols, rows: surface.rows, mode: MODE.surface }, towns: full, routes: [], ownerCell: new Uint8Array(surface.cols * surface.rows), front: new Uint8Array(0), devast: new Float32Array(0), colour: new Uint8Array(256), wars: new Set(), warList: [], ...more } as unknown as WorldMap
 }
 
-const sourceOf = (map: WorldMap, view: WorldPaintSource['view'] = 'natural'): WorldPaintSource => ({ map, view, flash: false, key: map.version })
+const sourceOf = (map: WorldMap, view: WorldPaintSource['view'] = 'natural'): WorldPaintSource => ({ map, view })
 
 function night(slot: PortraitSurface, options: Parameters<CloseGlobe['settle']>[2], lightX = 0): { fb: Framebuffer; lit: number[]; globe: CloseGlobe } {
   const globe = new CloseGlobe()
@@ -314,19 +316,24 @@ describe('the lights of a home world', () => {
     const slot = slotOf({ life: 7, civ: civ(STAGE.spacefaring) })
     const [surface, climate] = landOfSlot(slot)
     const [a, b] = [10, 60].map((size) => townSitesOf(climate, mapOf(surface, [{ cell: 4000, size }]), surface.cols, surface.rows, 1))
+    const { globe } = night(slot, { clouds: false }, -1)
+    const { sh: s, buf } = globe as unknown as { sh: Parameters<TownLights['draw']>[0]['s']; buf: Parameters<TownLights['draw']>[0]['buf'] }
     const lights = new TownLights()
-    lights.update(a, 1)
-    const first = lights.stamp
-    lights.update(a, 1)
-    expect(lights.stamp).toBe(first)
-    for (let k = 0; k < TAKE_OVER; k++) {
-      lights.update(b, 1)
+    let at = 0
+    const frames = (n: number, sites: typeof a, world = 1): number => {
+      const { stamp } = lights
+      for (let k = 0; k < n; k++) {
+        wayClock.step(++at, at / 20, false)
+        lights.update(sites, world, R)
+        lights.draw({ s, buf, half: SIZE / 2, halfY: SIZE / 2, clouds: null })
+      }
+      return lights.stamp - stamp
     }
-    expect(lights.stamp).toBe(first + TAKE_OVER)
-    lights.update(b, 1)
-    expect(lights.stamp).toBe(first + TAKE_OVER)
-    lights.update(a, 2)
-    expect(lights.stamp).toBe(first + TAKE_OVER + 1)
+    expect(frames(1, a)).toBe(1)
+    expect(frames(20, a)).toBe(0)
+    expect(frames(20 * WAY_MOST_S + 1, b)).toBeGreaterThan(2)
+    expect(frames(20, b)).toBe(0)
+    expect(frames(20, a, 2)).toBe(1)
   })
 
   test('the picture carries none of the hue marks the map holds', () => {

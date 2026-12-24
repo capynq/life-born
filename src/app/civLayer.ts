@@ -12,6 +12,7 @@ import { CivShapes } from './civShapes'
 import { SwarmIndex } from './civSwarms'
 import { hueOrFixed, SwarmScene } from './swarmScene'
 import { CraftScene } from './craftScene'
+import { StationScene } from './stationScene'
 import type { TripRows } from './tripBook'
 import { TripScene } from './tripScene'
 import { RULES } from './zoomLadder'
@@ -43,6 +44,7 @@ export class CivLayer {
   readonly swarms = new SwarmIndex()
   private readonly swarmScene = new SwarmScene()
   private readonly craftScene = new CraftScene()
+  private readonly stationScene = new StationScene()
   readonly trips = new TripScene()
   readonly map: CivMapBuilder
   readonly buildMs: number[] = []
@@ -134,11 +136,11 @@ export class CivLayer {
     push(this.domMs, ms)
   }
 
-  /* The scene for this tick, or null when there is nothing to draw (no civ yet): the layer then writes no pixel. */
+  /* The scene for this tick, or null when there is nothing to draw (no civ yet, and inside a system none that ended): the layer then writes no pixel. */
   scene(input: CivSceneInput): CivScene | null {
     const b = this.book
     const fx = this.fx
-    if (b.civs.size === 0 && b.count === 0 && fx.embers.length === 0 && fx.fades.length === 0 && fx.pulses.length === 0 && this.swarms.size === 0) {
+    if (b.civs.size === 0 && b.count === 0 && fx.embers.length === 0 && fx.fades.length === 0 && fx.pulses.length === 0 && this.swarms.size === 0 && (b.epitaphs.size === 0 || !RULES.systemCraft.shown(input))) {
       this.map.seen = false
       this.map.anchors.length = 0
       this.map.worlds.length = 0
@@ -205,6 +207,9 @@ export class CivLayer {
     out.civHue = this.civHue
     out.craft = this.craftScene.craft
     out.craftLegs = this.craftScene.legs
+    this.stationScene.sync(this.book, this.hues, this.fx.phase)
+    out.stations = this.stationScene.homes
+    out.stationClock = this.stationScene.clock(this.book.worldYear, this.fx.clock.flow)
   }
 
   private assignHues(input: CivSceneInput): void {

@@ -16,7 +16,7 @@ export interface PlacedTags {
   banners: { item: BannerItem; box: Box }[]
 }
 
-const scaled = (d: TagDisc): TagDisc => ({ x: d.x * ART_SCALE, y: d.y * ART_SCALE, r: d.r * ART_SCALE })
+const scaled = (d: TagDisc): TagDisc => ({ x: d.x * ART_SCALE, y: d.y * ART_SCALE, r: d.r * ART_SCALE, ...(d.side === undefined ? {} : { side: d.side * ART_SCALE }) })
 
 /* One placement for everything written inside a system: the civilisations' banners first (capital, home, colony), then the planets' names, the biggest planet first. */
 export class SystemTags {
@@ -26,7 +26,11 @@ export class SystemTags {
     const items = worlds.map(itemOf)
     const discs = [...scene.discs, ...worlds].map(scaled)
     /* A world's reach is the most of its own disc and its people's marks: a tag measured from less would touch its own world everywhere and never show. */
-    const reachOf = (at: TagDisc): TagDisc => ({ ...at, r: Math.max(at.r, ...[...scene.discs, ...worlds].filter((d) => Math.hypot(d.x - at.x, d.y - at.y) < SAME_WORLD_PX).map((d) => d.r)) })
+    const reachOf = (at: TagDisc): TagDisc => {
+      const same: TagDisc[] = [at, ...scene.discs, ...worlds].filter((d) => Math.hypot(d.x - at.x, d.y - at.y) < SAME_WORLD_PX)
+      const r = Math.max(...same.map((d) => d.r))
+      return { x: at.x, y: at.y, r, ...(same.some((d) => d.side !== undefined) ? { side: Math.max(r, ...same.map((d) => d.side ?? 0)) } : {}) }
+    }
     const asks: TagAsk[] = worlds.map((w, k) => ({ ...scaled(reachOf(w)), ...sizes.banner(items[k]), key: items[k].key, rank: BANNER_RANK + items[k].size, over: true }))
     for (const n of scene.names) {
       asks.push({ ...scaled(reachOf(n)), ...sizes.name(n.text), key: `n${n.text}`, rank: n.size, over: false })

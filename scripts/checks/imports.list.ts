@@ -2,7 +2,7 @@ import type { Frozen } from './imports'
 
 /* Today's wrong-way imports and the imports that sit inside a loop. Both lists may only shrink: an entry that is no longer true fails the check, and each entry says why it is there. */
 
-export const IMPORTS_CEILING = { edges: 30, loops: 34 }
+export const IMPORTS_CEILING = { edges: 29, loops: 34 }
 const WAS_THERE = 'there when the check came in'
 
 export const IMPORTS: Frozen = {
@@ -30,7 +30,6 @@ export const IMPORTS: Frozen = {
     'src/surface/biomes.ts -> src/render/civInk.ts': WAS_THERE,
     'src/surface/biomes.ts -> src/render/palette.ts': WAS_THERE,
     'src/surface/civLook.ts -> src/render/civInk.ts': WAS_THERE,
-    'src/surface/civPaint.ts -> src/render/civInk.ts': WAS_THERE,
     'src/surface/homeRing.ts -> src/render/civInk.ts': WAS_THERE,
     'src/surface/look.ts -> src/render/palette.ts': WAS_THERE,
     'src/surface/terrain.ts -> src/render/palette.ts': WAS_THERE,

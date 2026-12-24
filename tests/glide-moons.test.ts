@@ -122,7 +122,7 @@ class Flight {
     closeUp.beginFrame()
     const gliding = closeUp.glide.active
     const scene = closeUp.deep || gliding ? closeUp.buildFocus(this.frame as never, this.frame as never, this.years, this.at / 1000) : null
-    const state = { epoch: 'cosmos', time: 0, realTime: this.at / 1000, systemTime: this.years, showDarkMatter: false, focusStarId: this.star, worldRig: closeUp.worldRig } as SceneState
+    const state = { epoch: 'cosmos', time: 0, realTime: this.at / 1000, systemTime: this.years, showDarkMatter: false, focusStarId: this.star, worldRig: closeUp.worlds.rig } as SceneState
     this.renderer.draw(this.frame as never, camera, { ...state, close: scene ?? undefined })
     this.plain.draw(this.frame as never, camera, state)
     return { zoom: camera.zoom, gliding, scene, drawn: this.renderer.fb.pixels, map: this.plain.fb.pixels }

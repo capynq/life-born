@@ -3,9 +3,9 @@ import { ERA, NONE } from '../systems/world/config'
 import { cellDirInto, type Dir3 } from './worldGlobe'
 import { atWar, countryOf, type WorldMap, type WorldTown } from './worldMap'
 import { mainRoads } from './worldRoads'
-import { AIR_BUSY_SIZE, AIR_ERA, AIR_MAX_ARC, AIR_MIN_ARC, AIR_PAIRS, AIR_TOWNS, CLOSED_BORDER, ERA_MAX, ERA_WEIGHT, JITTER, LADDER, LADDER_AT, OPEN_BORDER, ORBIT_MARKS, ORBIT_RING_MARKS, PEOPLE_SCALE } from './worldTraffic.constants'
+import { AIR_BUSY_SIZE, AIR_ERA, AIR_MAX_ARC, AIR_MIN_ARC, AIR_PAIRS, AIR_TOWNS, CLOSED_BORDER, ERA_MAX, ERA_WEIGHT, JITTER, LADDER, LADDER_AT, OPEN_BORDER, PEOPLE_SCALE } from './worldTraffic.constants'
 
-/* Who moves on a home world's globe (LB-133 step 4), read once per map from what the page holds of the watched world. Real: the links are the routes the Cities view draws (the main ones of the roads between the towns of bordering regions and the sea lanes between ports: worldRoads, of the same graph the sim's plague walks), and a link's volume comes from its two towns' people, its two countries (none between two at war, thin across a closed border), the devastation and famine of its two regions and the people's running pattern (a golden age or a boom fills the roads, a dark age empties them). A ruined or starving town sends nothing, and nothing moves on a world whose people ended. Convention: the marks themselves (a flow, never a trip with a record), the air arcs between the biggest towns of the space age and the stream to orbit from the capital of a spacefaring people. */
+/* Who moves on a home world's globe (LB-133 step 4), read once per map from what the page holds of the watched world. Real: the links are the routes the Cities view draws (the main ones of the roads between the towns of bordering regions and the sea lanes between ports: worldRoads, of the same graph the sim's plague walks), and a link's volume comes from its two towns' people, its two countries (none between two at war, thin across a closed border), the devastation and famine of its two regions and the people's running pattern (a golden age or a boom fills the roads, a dark age empties them). A ruined or starving town sends nothing, and nothing moves on a world whose people ended. Convention: the marks themselves (a flow, never a trip with a record) and the air arcs between the biggest towns of the space age. What climbs to orbit is the stations' ferries (render/stations). */
 export interface TrafficLink {
   a: number
   b: number
@@ -20,25 +20,22 @@ export interface TrafficLink {
 }
 
 export interface TrafficPlan {
+  /* The record of the world it is made for. */
+  rec: number
   era: number
   links: TrafficLink[]
   air: TrafficLink[]
-  /* The capital the stream to orbit rises from, with its marks; null for none. */
-  orbit: { cell: number; dir: Dir3; marks: number; seed: number } | null
   /* Total marks the plan holds before any screen cap. */
   total: number
 }
 
-/* What the page knows of the people beyond the map: whether the world's people ended, the pattern's multiplier (systemTraffic's patternBusy), its stage, its ring and whether this world is still its seat. */
+/* What the page knows of the people beyond the map: whether the world's people ended and the pattern's multiplier (systemTraffic's patternBusy). */
 export interface TrafficPeople {
   ended: boolean
   busy: number
-  spacefaring: boolean
-  ring: number
-  seated: boolean
 }
 
-export const NO_TRAFFIC: TrafficPlan = { era: 0, links: [], air: [], orbit: null, total: 0 }
+export const NO_TRAFFIC: TrafficPlan = { rec: -1, era: 0, links: [], air: [], total: 0 }
 const UNIT = 1 / 4294967296
 
 function ladderOf(weight: number): number {
@@ -85,7 +82,7 @@ function sendersOf(map: WorldMap): Map<number, WorldTown> {
 export function planWorldTraffic(map: WorldMap, people: TrafficPeople): TrafficPlan {
   const era = Math.max(0, Math.min(ERA_MAX.length - 1, map.era))
   if (people.ended || people.busy <= 0 || era < ERA.villages) {
-    return { ...NO_TRAFFIC, era }
+    return { ...NO_TRAFFIC, rec: map.rec, era }
   }
   const towns = sendersOf(map)
   const cellRegion = map.land.cellRegion
@@ -117,9 +114,7 @@ export function planWorldTraffic(map: WorldMap, people: TrafficPeople): TrafficP
   for (const l of air) {
     total += l.marks
   }
-  const orbit = orbitOf(map, towns, people)
-  total += orbit?.marks ?? 0
-  return { era, links, air, orbit, total }
+  return { rec: map.rec, era, links, air, total }
 }
 
 /* The space age's air routes: pairs of the biggest living towns far enough apart, not across a war, the biggest pairs first. */
@@ -152,21 +147,4 @@ function airOf(map: WorldMap, towns: Map<number, WorldTown>, busy: number): Traf
     lane: false,
     seed: hash32(map.civ * 65536 + p.a.id * 256 + p.b.id, 0xa1a),
   }))
-}
-
-/* The stream to orbit: from the largest living capital of a spacefaring people still seated on this world (or one with a home ring), more with the ring. */
-function orbitOf(map: WorldMap, towns: Map<number, WorldTown>, people: TrafficPeople): TrafficPlan['orbit'] {
-  if (!people.seated || !(people.spacefaring || people.ring > 0)) {
-    return null
-  }
-  let best: WorldTown | null = null
-  for (const t of towns.values()) {
-    if (t.capital && (best === null || t.size > best.size)) {
-      best = t
-    }
-  }
-  if (best === null) {
-    return null
-  }
-  return { cell: best.cell, dir: dirOf(map, best.cell), marks: people.ring > 0 ? ORBIT_RING_MARKS : ORBIT_MARKS, seed: hash32(map.civ, 0x0b17) }
 }

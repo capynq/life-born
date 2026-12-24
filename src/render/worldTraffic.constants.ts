@@ -1,6 +1,6 @@
 import { ERA } from '../systems/world/config'
 
-/* Traffic on a home world's globe (LB-133 step 4): flow marks on the drawn roads and sea lanes, air arcs between the biggest cities and a stream to orbit. Numbers only; the rules are in worldTrafficPlan.ts and the drawing in worldTraffic.ts. */
+/* Traffic on a home world's globe (LB-133 step 4): flow marks on the drawn roads and sea lanes and air arcs between the biggest cities. Numbers only; the rules are in worldTrafficPlan.ts and the drawing in worldTraffic.ts. */
 
 /* The globe radius in pixels from which marks move: once the main roads stand apart, in the Countries view (which draws no roads) as in the Cities view. */
 export const TRAFFIC_R = 40
@@ -38,14 +38,6 @@ export const AIR_ALT = 0.07
 export const AIR_TRAIL = 2
 /* A pair of towns this big each (millions) flies two marks. */
 export const AIR_BUSY_SIZE = 40
-
-/* The stream to orbit from the capital: marks rise eastward over ORBIT_SWEEP radians of longitude to ORBIT_ALT globe radii and fade out near the top; more when the people has a home ring. */
-export const ORBIT_MARKS = 2
-export const ORBIT_RING_MARKS = 4
-export const ORBIT_SWEEP = 0.45
-export const ORBIT_ALT = 0.4
-export const ORBIT_SPEED_PX = 9
-export const ORBIT_FADE_T = 0.85
 
 /* On screen: no mark within this many pixels of a link's ends (the towns), and marks at least MIN_GAP_PX apart (a short link drops to the step that fits), several times a mark's own length. */
 export const INSET_PX = 4

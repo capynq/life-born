@@ -121,6 +121,12 @@ export class CloseBodyRig {
     return this.built
   }
 
+  /* The world has left the view: its picture stays, what only makes the next one cheaper goes. */
+  rest(): void {
+    this.globe.shaded.free()
+    this.small.shaded.free()
+  }
+
   /* How much of the world is let through while it dissolves in, 0 to 1. */
   get shown(): number {
     return this.built ? Math.min(1, this.frames / DISSOLVE_FRAMES) : 0

@@ -66,6 +66,9 @@ export function portraitRotation(gameTime: number, day: number): number {
   return (TAU * gameTime) / day
 }
 
+/* What a home world's view draws besides its map: another picture when it changes. */
+const paintOf = (world: WorldPaintSource | undefined): string => (world === undefined ? '' : `${world.view}|${world.war?.key ?? 0}`)
+
 export class PlanetPortrait {
   readonly canvas: HTMLCanvasElement
   private readonly presenter: Presenter
@@ -98,7 +101,7 @@ export class PlanetPortrait {
   private gameTime = 0
   private world: WorldPaintSource | undefined = undefined
   private worldLayer: WorldPortraitLayer | null = null
-  private drawnWorld = 0
+  private drawnWorld = ''
   /* The world's map alone, under a Natural view: nothing is painted, its towns light the night. */
   private map: WorldMap | null = null
   /* A picture that turns on its own clock (look back, LB-124 W4b): its rotation in radians; null turns it with the planet's day. */
@@ -132,7 +135,7 @@ export class PlanetPortrait {
   setWorld(world: WorldPaintSource | undefined): void {
     this.world = world?.view === 'natural' ? undefined : world
     const map = world?.map ?? null
-    if ((this.world?.key ?? 0) !== this.drawnWorld || map !== this.map) {
+    if (paintOf(this.world) !== this.drawnWorld || map !== this.map) {
       this.map = map
       this.dirty = true
     }
@@ -210,7 +213,7 @@ export class PlanetPortrait {
       this.worldLayer ??= new WorldPortraitLayer()
       this.worldLayer.apply(this.fb, this.center, this.center, this.radius, surface, opts, this.world)
     }
-    this.drawnWorld = this.world?.key ?? 0
+    this.drawnWorld = paintOf(this.world)
     this.bloom.process(this.fb, 1)
     this.presenter.present(this.fb, this.bloom)
     this.lastMs = nowMs

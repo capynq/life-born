@@ -120,6 +120,26 @@ describe('what an ended people leaves', () => {
     expect([looks, looksOf(tables)].map((l) => l.colonyAt(11, 11, 4))).toEqual([null, null])
   })
 
+  test('none on a second world of its home system either, once the page has seen that light go', () => {
+    const { sys, slots: [birth, other] } = systemWith(2)
+    const alive = person({ homeHost: 99, homeSys: sys, slot: birth })
+    const tables = new Tables().set([alive], [{ sys, civ: 1, share: 1, colony: other }])
+    const looks = looksOf(tables)
+    looks.observe()
+    tables.set([alive], [])
+    expect(looks.colonyAt(99, sys, other)).toBeNull()
+    tables.set([], [], [epitaph({ homeSys: sys, slot: birth })])
+    expect(looks.colonyAt(99, sys, other)).toBeNull()
+  })
+
+  test('a birth world of two peoples shows the ruins of the last to end', () => {
+    const ends = [epitaph({ id: 1, ended: YEAR - 9e5 }), epitaph({ id: 2, ended: YEAR - 1e5 })]
+    for (const order of [ends, [...ends].reverse()]) {
+      const looks = new CivLooks({ seed: SEED, book: new Tables().set([], [], order) as unknown as CivBook, hues: { hueOf: (civ: number) => civ }, phase: new Map() })
+      expect(looks.markOf(99, 10, 2)?.hue).toBe(2)
+    }
+  })
+
   test('the same ruins before and after a reload from a people that turned inward, and on every birth world', () => {
     const { sys, slots: [birth, other] } = systemWith(2)
     const inward = epitaph({ homeSys: sys, slot: birth, stars: false, peak: 1 })

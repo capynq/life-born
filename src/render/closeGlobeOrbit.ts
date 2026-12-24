@@ -5,25 +5,13 @@ const ORBIT_ARC_MAX = 512
 const ORBIT_GLOW = 0.6
 const CROSS_OFFSETS = [1, 0, -1, 0, 0, 1, 0, -1]
 const ORBIT_SCRATCH: OrbitSample = { u: 0, v: 0, depth: 0 }
-/* The dots a civilisation keeps on a low orbit (LB-9 C6): single pixels that cast no light, and small crosses once the globe is big enough to carry them; none below ORBIT_MIN_R, where there is no room. */
+/* A home ring's line and its habitats cast no light; the habitats are small crosses. None below ORBIT_MIN_R, where there is no room. */
 export const ORBIT_MIN_R = 12
-const CROSS_FROM_R = 60
-const crossed = new WeakMap<readonly OrbitSprite[], readonly OrbitSprite[]>()
 
-export function stationPass(fb: Framebuffer, orbits: readonly OrbitSprite[], cx: number, cy: number, R: number, time: number, pass: number): void {
-  if (R < ORBIT_MIN_R) {
-    return
+export function homeRingPass(fb: Framebuffer, ring: readonly OrbitSprite[], cx: number, cy: number, R: number, time: number, pass: number): void {
+  if (R >= ORBIT_MIN_R) {
+    orbitPass(fb, ring, cx, cy, R, time, pass, 0)
   }
-  let sprites = orbits
-  if (R >= CROSS_FROM_R) {
-    let hit = crossed.get(orbits)
-    if (hit === undefined) {
-      hit = orbits.map((sprite) => (sprite.glyph === 'arc' ? sprite : { ...sprite, glyph: 'cross' as const }))
-      crossed.set(orbits, hit)
-    }
-    sprites = hit
-  }
-  orbitPass(fb, sprites, cx, cy, R, time, pass, 0)
 }
 
 export function orbitPass(fb: Framebuffer, orbits: readonly OrbitSprite[], cx: number, cy: number, R: number, time: number, pass: number, glow: number): void {

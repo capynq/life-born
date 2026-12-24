@@ -62,3 +62,8 @@ export function sameKey(a: FrameKey | null, b: FrameKey): boolean {
     a.ground === b.ground
   )
 }
+
+/* Whether two pictures stand on the same shaded ground: they differ at most in what is painted on it. */
+export function sameGround(a: FrameKey | null, b: FrameKey): boolean {
+  return a !== null && (a.world === 0) === (b.world === 0) && sameKey(a, { ...b, world: a.world, towns: a.towns, colony: a.colony })
+}
