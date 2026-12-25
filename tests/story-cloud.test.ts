@@ -12,7 +12,7 @@ const BARE = 0xff00ff00 | 0
 const RIM = { x: 0, y: 0, r: Infinity }
 
 /* How many cells of the picture are not under the cloud, `ran` far along it. */
-function bareAt(q: number, shut: boolean, ran = 0): number {
+function bareAt(q: number, shut: number, ran = 0): number {
   const p = Object.assign(Object.create(Screen.prototype) as Screen, { w: W, h: H, px32: new Uint32Array(W * H).fill(BARE) })
   const here = new Here()
   Object.assign(here.view, { cx: 680, cy: 350, sx: W / 2, sy: H / 2, z: 0.42 })
@@ -23,15 +23,15 @@ function bareAt(q: number, shut: boolean, ran = 0): number {
 describe('the cloud between two places of one world', () => {
   test('has no gap in which another land could be seen to change', () => {
     for (const ran of [0, 90, 260, 700, 1500]) {
-      expect(bareAt(HOP.over, true, ran)).toBe(0)
+      expect(bareAt(HOP.over, 1, ran)).toBe(0)
     }
   })
 
   test('has gaps, and is open round her, when she comes from the stars', () => {
-    expect(bareAt(HOP.over, false)).toBeGreaterThan(1000)
+    expect(bareAt(HOP.over, 0)).toBeGreaterThan(1000)
   })
 
   test('is gone before she is down', () => {
-    expect(bareAt(VEIL.gone, true)).toBe(W * H)
+    expect(bareAt(VEIL.gone, 1)).toBe(W * H)
   })
 })

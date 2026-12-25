@@ -28,6 +28,15 @@ export class Lens {
     this.by = this.py - sy * c.zoom
   }
 
+  /* The picture hangs on a place of space at a cell instead, for a landing, and she on another cell. */
+  hang(vx: number, vy: number, x: number, y: number, z: number, px: number, py: number): void {
+    this.z = z
+    this.px = px
+    this.py = py
+    this.bx = x - vx * z
+    this.by = y - vy * z
+  }
+
   /* Everything but her moves aside by so many cells. */
   slide(dx: number, dy: number): void {
     this.bx += dx

@@ -13,10 +13,10 @@ export class Glass {
   private frostKey = ''
   private readonly broken = new BrokenPane()
 
-  /* `shown` thins the frost without laying it anew. */
-  paint(p: Screen, mist: number, whole: number, shown = 1): void {
-    this.paintMist(p, mist, shown)
-    this.broken.paint(p, 1 - whole)
+  /* `felt` thins the frost and `seen` all of the pane, without laying it anew. */
+  paint(p: Screen, mist: number, whole: number, felt = 1, seen = 1): void {
+    this.paintMist(p, mist, felt * seen)
+    this.broken.paint(p, 1 - whole, seen)
   }
 
   private paintMist(p: Screen, mist: number, shown: number): void {

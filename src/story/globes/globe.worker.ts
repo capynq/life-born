@@ -37,7 +37,7 @@ addEventListener('message', ({ data }: MessageEvent<ToGlobes>) => {
   } else if (data.type === 'order') {
     desk.sort(data.ids)
   } else if (data.type === 'globe') {
-    send(data.gen, desk.globe(data.ask, performance.now() / 1000))
+    send(data.gen, { ...desk.globe(data.ask, performance.now() / 1000), apart: data.ask.apart })
   } else {
     send(data.gen, desk.sunAt(data.r, data.turn, data.time, data.buffer))
   }

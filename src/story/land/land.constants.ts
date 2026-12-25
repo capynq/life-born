@@ -1,4 +1,5 @@
 import type { RGB } from '../base/math'
+import { GLOBE_MOST } from '../globes/globes.constants'
 
 /* How long she is on the ground, and how high she hangs over it before she sets down. */
 export const SHIP = { len: 62, hover: 24, leg: 9, shade: 14, sway: 1.2, swayPace: 1.3 } as const
@@ -12,8 +13,11 @@ export const FALL = { down: 0.34, up: 0.42, wait: 0.05, turn: 0.6, rest: 14, dus
 /* From one place of a world to another she goes no higher than over its cloud: so far of the way up, so many seconds along it, how fast it runs by below her and how soon it slows, and how quickly she turns to where she goes. `free` is where the ground alone is seen again. */
 export const HOP = { over: 0.45, glide: 1.1, fast: 300, slows: 1.6, turn: 2, free: 0.62 } as const
 
-/* The world as it swells under her: the size its picture is asked for, and the size it has when the clouds take it. */
-export const FACE = { r: 430, deep: 1100, far: 0.42 } as const
+/* What must not leap on the way: the seconds in which the cloud closes for a hop and the air grows hot, how soon she stops sliding over the disc, and how soon she comes round to where the ground is. */
+export const SOFTLY = { shut: 0.35, hot: 0.3, stops: 4, aims: 5 } as const
+
+/* The world as it swells under her: what lies before it passes from `parts` on, and its picture is asked for anew each time it has grown by `step`, up to `most`, and `deep` is its size when the clouds take it. */
+export const FACE = { most: GLOBE_MOST, step: 1.4, slack: 1.15, deep: 1100, far: 0.42, parts: 0.24 } as const
 
 /* How the pilot is hit by a click: half as wide, from under his boots to over his head. */
 export const BODY_AT = { half: 7, under: -3, top: 20 } as const

@@ -7,8 +7,12 @@ export const HELD_MOST = 36
 /* So many of them, the most wanted, have their ground and clouds made as fine as a globe of this radius reads them, before she is there. */
 export const FINE = { worlds: 3, r: 190 }
 
-/* A picture asked for again although nothing but the light and the turning moved: so often at most. */
+/* No picture is made larger than this radius: what is nearer is seen larger than its picture. */
+export const GLOBE_MOST = 430
+
+/* A picture asked for again although nothing but the light and the turning moved: so often at most, and one larger than `FRESH_R` less often, as its cost grows. */
 export const FRESH_S = 0.1
+export const FRESH_R = 190
 
 /* The first world shows her its open side: so many ways it may be turned, every which cell is read, and what sea and both together are worth against land. */
 export const OPEN_SIDE = { ways: 48, stride: 2, sea: 1.5, both: 2 }

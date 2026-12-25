@@ -30,6 +30,10 @@ export interface Fall {
   world: { x: number; y: number; r: number }
   /* The world's own air, as the flight paints its glow. */
   air: RGB
+  /* How bright that glow is. */
+  glow: number
+  /* How she slides over the world as she is sent down, in cells a second. */
+  slide: { x: number; y: number }
   /* How hard she comes down, 0 a landing to 1 a fall. */
   fast?: number
   /* Which moon of the planet it is, -1 for the planet itself. */
@@ -72,6 +76,10 @@ export interface LandPorts {
   face(r: number, nowS: number): Sheet | null
   /* All that lies behind the world, while its middle is at a cell of the picture and it is `r` cells large. */
   behind(s: Screen, x: number, y: number, r: number, nowS: number): void
+  /* All that is seen before it and is no part of it. */
+  before(s: Screen, x: number, y: number, r: number, nowS: number): void
+  /* What is on her window, `share` of it still seen. */
+  pane(s: Screen, share: number): void
   /* The world where the piece for a part lies, tiny, once it was seen from near. */
   worldOf(limb: Limb): Sheet | null
   sow(sysId: number, slot: number, cell: number): void

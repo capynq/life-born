@@ -16,7 +16,7 @@ import type { Shuttle } from '../craft/shuttle'
 import { FORE } from '../ground/ground.constants'
 import type { Ground } from '../ground/ground'
 import type { Cell, Here } from '../here'
-import { ALOFT, FACE, LADDER, SHIP } from '../land.constants'
+import { ALOFT, LADDER, SHIP } from '../land.constants'
 import type { Lands } from '../lands'
 import type { Phase } from '../landScene'
 import type { Fall, LandPorts, News } from '../ports'
@@ -76,7 +76,7 @@ export class Picture {
     const show = g === null ? 0 : smooth(0.46, 0.6, q)
     let rim: Rim = { x: 0, y: 0, r: Infinity }
     if (show < 1) {
-      rim = way.paint(p, here, fall, this.scene.ports.face(FACE.r, nowS), this.scene.ports.behind, nowS)
+      rim = way.paint(p, here, fall, this.scene.ports, nowS)
     }
     if (g !== null && show > 0) {
       const { was } = lands
@@ -90,7 +90,7 @@ export class Picture {
       board.dream.paint(p, here.view)
     }
     const stand = standOf(this.scene, fall)
-    const sky = { x: stand.x, y: stand.y - stand.z, ran: way.ran, shut: way.hops }
+    const sky = { x: stand.x, y: stand.y - stand.z, ran: way.ran, shut: way.shut }
     readWear(this.wear, this.scene.ports.needs)
     const through = q < VEIL.gone
     if (g !== null && show >= 1) {
@@ -177,7 +177,8 @@ export class Picture {
     if (night > 0) {
       paintDark(p, night)
     }
-    ports.dash.narrow.paint(p, ports.needs.breath.want * smooth(0, 1, way.q))
+    ports.dash.narrow.paint(p, ports.needs.breath.want)
+    ports.pane(p, (1 - smooth(0, 0.3, way.q)) * (1 - way.dusk))
     board.over(p, ports, { x: here.x(ship.col), y: here.y(ship.row, ship.col) - ship.z.x }, phase === 'aboard')
     if (ports.input.seen) {
       this.pointer(p, ports.input)

@@ -1,7 +1,7 @@
 import { reducedMotion } from '../../ui/motion'
 import type { Place } from '../grow/places'
 import type { StorySystem } from '../system/storySystem'
-import { FRESH_S } from './globes.constants'
+import { FRESH_R, FRESH_S, GLOBE_MOST } from './globes.constants'
 import { SUN_ID, type Facing, type FromGlobes, type Picture, type ToGlobes } from './messages'
 import { rigPrepsOf } from './rigPreps'
 
@@ -12,6 +12,9 @@ export interface Sheet {
   made: boolean
   cells: Uint32Array
 }
+
+/* Beside the pictures the worlds are shown by there may be one apart of each, of a size of its own. */
+const apartOf = (id: number): number => -2 - id
 
 interface Slot {
   sheet: Sheet | null
@@ -81,19 +84,19 @@ export class GlobeClient {
     this.post({ type: 'order', ids: near.map((w) => w.id) })
   }
 
-  /* The picture of a world at radius `r` lit from bearing `light`, as fresh as it is: null until the first one came. */
-  world(id: number, r: number, light: number, time: number, nowS: number): Sheet | null {
-    const slot = this.slot(id)
-    const size = Math.max(3, Math.round(r * 2) / 2)
+  /* The picture of a world at radius `r` lit from bearing `light`, as fresh as it is: null until the first one came. One asked for `apart` never takes the place of the one the world is shown by. */
+  world(id: number, r: number, light: number, time: number, nowS: number, apart = false): Sheet | null {
+    const slot = this.slot(apart ? apartOf(id) : id)
+    const size = Math.max(3, Math.round(Math.min(GLOBE_MOST, r) * 2) / 2)
     if (this.due(slot, size, nowS)) {
-      this.post({ type: 'globe', gen: this.gen, ask: { id, r: size, lx: Math.cos(light), ly: Math.sin(light), time, buffer: this.spares.pop() ?? null } })
+      this.post({ type: 'globe', gen: this.gen, ask: { id, r: size, lx: Math.cos(light), ly: Math.sin(light), time, buffer: this.spares.pop() ?? null, apart } })
     }
     return slot.sheet
   }
 
   sun(r: number, turn: number, time: number, nowS: number): Sheet | null {
     const slot = this.slot(SUN_ID)
-    const size = Math.round(r * 2) / 2
+    const size = Math.round(Math.min(GLOBE_MOST, r) * 2) / 2
     if (this.due(slot, size, nowS)) {
       this.post({ type: 'sun', gen: this.gen, r: size, turn, time, buffer: this.spares.pop() ?? null })
     }
@@ -110,7 +113,7 @@ export class GlobeClient {
   }
 
   private due(slot: Slot, r: number, nowS: number): boolean {
-    if (slot.asked || (slot.r === r && nowS - slot.at < FRESH_S)) {
+    if (slot.asked || (slot.r === r && nowS - slot.at < FRESH_S * Math.max(1, r / FRESH_R) ** 2)) {
       return false
     }
     slot.asked = true
@@ -119,8 +122,8 @@ export class GlobeClient {
     return true
   }
 
-  private take({ id, r, size, made, turn, places, beds, buffer }: Picture): void {
-    const slot = this.slot(id)
+  private take({ id, r, size, made, turn, places, beds, buffer, apart }: Picture): void {
+    const slot = this.slot(apart === true ? apartOf(id) : id)
     slot.asked = false
     if (slot.sheet !== null) {
       this.spares.push(slot.sheet.cells.buffer as ArrayBuffer)

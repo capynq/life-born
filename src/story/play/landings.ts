@@ -11,8 +11,9 @@ import { GroundCues } from '../hints/groundCues'
 import { SkyCues } from '../hints/skyCues'
 import { LandScene } from '../land/landScene'
 import type { Fall, LandPorts, News } from '../land/ports'
-import { paintFace } from '../land/view/face'
+import { VEIL } from '../land/view/sky/clouds.constants'
 import { FAR_INK } from '../paint/space'
+import { glowOf } from '../paint/worldPaint'
 import { globeTime, type World } from '../system/storySystem'
 import type { BeltPost } from '../belt/beltPost'
 import type { Post } from '../station/post'
@@ -20,9 +21,6 @@ import { smooth } from '../base/math'
 import type { Screen } from '../base/screen'
 import type { FlightScene } from './flightScene'
 import type { Scene } from './scene'
-
-/* A globe is never made larger than this for a landing. */
-const LARGEST = 430
 
 /* From this far of its middle, in its radii, a click on a world's disc is a landing, and how near the disc's rim that click may be. */
 const REACH = { ship: 1.5, rim: 0.97 }
@@ -76,6 +74,12 @@ export class Landings implements Scene {
       dash: ports.scene.dash, input, needs: flight.needs, finds, gear, deeds, calm, sow, runTo,
       face: (r, nowS) => (this.world === null ? null : ports.globes.world(this.world.id, r, this.light, this.time, nowS)),
       behind: (s, x, y, r, nowS) => this.behind(s, x, y, r, nowS),
+      before: (s, x, y, r, nowS) => this.before(s, x, y, r, nowS),
+      pane: (s, share) => {
+        if (share > 0) {
+          ports.scene.pane(s, 1, 1, share)
+        }
+      },
       news: () => {
         const w = this.world
         return ports.news(w === null ? -1 : flight.system.facts.planets[w.planet].slot, w?.moon ?? -1)
@@ -132,8 +136,14 @@ export class Landings implements Scene {
   }
 
   fit(s: Screen): void {
-    this.ports.scene.fit(s)
+    const { scene, flight } = this.ports
+    scene.fit(s)
     this.land.fit(s)
+    const { fall } = this.land
+    if (this.world !== null && fall !== null) {
+      flight.look(s.w, s.h)
+      Object.assign(fall, this.seenAt(this.world))
+    }
     this.ports.post?.fit(s)
     this.ports.belt?.fit(s)
   }
@@ -142,6 +152,7 @@ export class Landings implements Scene {
     if (this.world !== null) {
       this.land.step(dt)
       this.ground.step(dt)
+      this.flight.fade(dt)
       this.renewed += dt
       if (this.renewed > RENEW_S && !this.asleep) {
         this.renewed = 0
@@ -199,12 +210,22 @@ export class Landings implements Scene {
     const fall: Fall = {
       prep: rigPrepsOf(system)[w.id].prep, sysId: system.facts.sysId, slot: planet.slot, moon: w.moon, u, v,
       light: { x: Math.cos(this.light), y: Math.sin(this.light) }, time: this.time, turn: globes.turnOf(w.id) ?? 0,
-      ship: { x: lens.px, y: lens.py, heading: ship.heading, len: flight.size },
-      world: { x: lens.x(w.x), y: lens.y(w.y), r: w.r * lens.z },
+      ...this.seenAt(w),
+      slide: { x: (ship.vx - w.vx) * lens.z, y: (ship.vy - w.vy) * lens.z },
       air: FAR_INK[w.cls],
+      glow: glowOf(w),
       fast: smooth(DASH.from, DASH.most, ship.speed),
     }
     this.land.begin(fall)
+  }
+
+  /* Where she and the world are on the picture of the flight. */
+  private seenAt(w: World): Pick<Fall, 'ship' | 'world'> {
+    const { lens, ship, size } = this.flight
+    return {
+      ship: { x: lens.px, y: lens.py, heading: ship.heading, len: size },
+      world: { x: lens.x(w.x), y: lens.y(w.y), r: w.r * lens.z },
+    }
   }
 
   /* The old ship has her place before one comes down on her world. */
@@ -215,35 +236,27 @@ export class Landings implements Scene {
     }
   }
 
+  /* The flight's own picture goes on round the disc: its lens follows the world as it swells. */
   private behind(s: Screen, x: number, y: number, r: number, nowS: number): void {
-    const { scene, flight, globes } = this.ports
-    const { system } = flight
+    const { scene, flight } = this.ports
+    const { lens, system, far } = flight
     const w = this.world
-    scene.sky(s)
-    if (w === null) {
-      return
+    if (w !== null) {
+      const { sx, sy } = this.land.here.view
+      lens.hang(w.x, w.y, x, y, r / w.r, sx, sy)
+      far.place(lens, system.sunR)
+      scene.behind(s, nowS, system.worlds.indexOf(w), this.land.way.rush)
     }
-    const z = r / w.r
-    const sx = x - w.x * z
-    const sy = y - w.y * z
-    const sunR = system.sunR * z
-    if (Math.hypot(sx - s.w / 2, sy - s.h / 2) < sunR + s.w) {
-      const sheet = globes.sun(Math.min(LARGEST, sunR), flight.t * 0.02, flight.t, nowS)
-      if (sheet !== null) {
-        paintFace(s, sheet, sx, sy, sunR, 1)
-      }
-    }
-    for (const o of system.worlds) {
-      const or = o.r * z
-      const ox = x + (o.x - w.x) * z
-      const oy = y + (o.y - w.y) * z
-      if (o === w || or < 2.6 || ox + or < 0 || oy + or < 0 || ox - or > s.w || oy - or > s.h) {
-        continue
-      }
-      const sheet = globes.world(o.id, Math.min(LARGEST, or), Math.atan2(-o.y, -o.x), this.time, nowS)
-      if (sheet !== null) {
-        paintFace(s, sheet, ox, oy, or, 1)
-      }
+  }
+
+  /* What lies before it, and what is left of her flight. */
+  private before(s: Screen, x: number, y: number, r: number, nowS: number): void {
+    const { scene, flight: { lens, system } } = this.ports
+    const { world: w, land: { way, here: { view }, fall } } = this
+    if (w !== null && fall !== null) {
+      lens.hang(w.x, w.y, x, y, r / w.r, view.sx, view.sy)
+      scene.before(s, nowS, system.worlds.indexOf(w) + 1, 1 - smooth(0, VEIL.from, way.q))
+      scene.wake(s, way.rush, fall.ship.len)
     }
   }
 
@@ -253,12 +266,8 @@ export class Landings implements Scene {
     this.world = null
     this.ports.news(-1, -1)
     if (w !== null) {
-      const { ship } = flight
-      ship.x = w.x + (over?.u ?? 0) * w.r
-      ship.y = w.y + (over?.v ?? 0) * w.r
-      ship.vx = w.vx
-      ship.vy = w.vy
-      ship.heading = this.land.ship.heading
+      flight.put(w, over ?? { u: 0, v: 0 }, this.land.ship.heading)
+      flight.look(this.land.w, this.land.h)
     }
     flight.pilot.goal = null
     input.forget()

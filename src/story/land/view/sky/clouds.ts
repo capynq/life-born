@@ -53,12 +53,12 @@ interface Veil {
   over: Over
 }
 
-/* Where she is on the screen, how far the cloud has run by below her, and whether it is shut under her too, without a gap. */
+/* Where she is on the screen, how far the cloud has run by below her, and how far it is shut under her too, without a gap. */
 export interface Over {
   x: number
   y: number
   ran: { x: number; y: number }
-  shut: boolean
+  shut: number
 }
 
 /* How thick the cloud is over a cell, and how much of the sun its lit side takes. */
@@ -75,7 +75,7 @@ function veilAt(v: Veil, here: Here, i: number, j: number, out: Line, k: number)
   const sx = i - v.over.x
   const sy = (j - v.over.y) * 1.2
   const near = sx * sx + sy * sy
-  e -= near < ABOUT * ABOUT && !v.over.shut ? (1 - Math.sqrt(near) / ABOUT) * 0.45 : 0
+  e -= near < ABOUT * ABOUT ? (1 - Math.sqrt(near) / ABOUT) * 0.45 * (1 - v.over.shut) : 0
   if (v.late) {
     e = mix(e, Math.max(e, RIM.thick), smooth(0, RIM.soft, beyond(here, i, j, v.reach)))
   }
@@ -100,7 +100,7 @@ export function paintClouds(p: Screen, here: Here, q: number, over: Over, rim: R
     return
   }
   const thick = smooth(VEIL.from, VEIL.close, q) * (1 - smooth(VEIL.open, VEIL.to, q))
-  const v: Veil = { cut: 1 - thick * (0.74 + (over.shut ? SHUT.more * (1 - smooth(SHUT.from, SHUT.to, q)) : 0)), scale: Math.exp((0.5 - q) * GROW), hole: smooth(VEIL.hole, VEIL.clear, q) * Math.hypot(p.w, p.h) * 0.62, late: q > 0.4, reach: 1 - smooth(RIM.from, RIM.to, q), over }
+  const v: Veil = { cut: 1 - thick * (0.74 + SHUT.more * over.shut * (1 - smooth(SHUT.from, SHUT.to, q))), scale: Math.exp((0.5 - q) * GROW), hole: smooth(VEIL.hole, VEIL.clear, q) * Math.hypot(p.w, p.h) * 0.62, late: q > 0.4, reach: 1 - smooth(RIM.from, RIM.to, q), over }
   const inks = (dry ? hazeOf(dust) : CLOUD).map((c) => packed(c[0], c[1], c[2]))
   const block = v.scale > BLOCK.small ? BLOCK.fine : BLOCK.wide
   const cloth: Cloth = { inks, rim, block }

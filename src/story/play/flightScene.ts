@@ -128,20 +128,57 @@ export class FlightScene implements Scene {
 
   /* `round`: what is painted over all that lies round her, and under her. */
   outside(s: Screen, nowS: number, round?: (s: Screen) => void): void {
-    const { flight: f, pose, lamp } = this
-    const { lens, ship, system, camera } = f
-    const { field } = ship
-    const vx = ship.vx - field.vx
-    const vy = ship.vy - field.vy
+    const { flight: f, pose } = this
+    this.behind(s, nowS)
+    this.before(s, nowS)
+    round?.(s)
+    pose.night = 0
+    pose.shade = this.shade.step(s, pose.x, pose.y, pose.len)
+    this.trail.paint(s, f.lens, f.trail)
+    readWear(this.wear, f.needs)
+    paintFlames(s, pose, this.wear, f.t)
+    this.ship.paint(s, pose, this.wear, f.t)
+    this.dust(s, true, 1)
+    this.scout?.paint(s, pose)
+  }
+
+  /* As a landing sees it: what of her flight is still seen round her, `len` cells long, with `rush` of her way left. */
+  wake(s: Screen, rush: number, len: number): void {
+    const { flight: f, pose, wear } = this
+    this.stand()
+    pose.len = len
+    pose.main *= rush
+    pose.boost *= rush
+    readWear(wear, f.needs)
+    this.trail.paint(s, f.lens, f.trail)
+    paintFlames(s, pose, wear, f.t)
+    this.dust(s, true, rush)
+  }
+
+  private dust(s: Screen, front: boolean, rush: number): void {
+    const { camera, lens, ship: { vx, vy, field } } = this.flight
+    paintDust(s, camera, lens, (vx - field.vx) * rush, (vy - field.vy) * rush, front)
+  }
+
+  /* All that lies behind world `upTo`, or behind and with all of them. */
+  behind(s: Screen, nowS: number, upTo = Infinity, rush = 1): void {
+    const { t, lens, system } = this.flight
     this.sky(s)
-    paintDust(s, camera, lens, vx, vy, false)
+    this.dust(s, false, rush)
     this.light.under(s, lens, system.sunR)
-    this.worlds.sun(s, lens, f.t, nowS)
+    this.worlds.sun(s, lens, t, nowS)
     this.light.over(s, lens, system.sunR)
-    this.worlds.paint(s, lens, f.t, nowS)
+    this.worlds.paint(s, lens, t, nowS, 0, upTo)
+  }
+
+  /* All that is seen before the worlds, and those from the `from`th on; `far` of the lights at the picture's rim. */
+  before(s: Screen, nowS: number, from = Infinity, far = 1): void {
+    const { flight: f, lamp } = this
+    const { lens, ship, system } = f
+    this.worlds.paint(s, lens, f.t, nowS, from)
     const near = nearestOf(system.anchors)
     if (near < 1) {
-      paintFar(s, f.far, this.sunInk, f.t, 1 - near)
+      paintFar(s, f.far, this.sunInk, f.t, far * (1 - near))
     }
     for (const k of this.beside) {
       k.beside(s)
@@ -157,15 +194,6 @@ export class FlightScene implements Scene {
     if (mark !== null) {
       paintMark(s, lens.x(goalX(mark)), lens.y(goalY(mark)), markShare)
     }
-    round?.(s)
-    pose.night = 0
-    pose.shade = this.shade.step(s, pose.x, pose.y, pose.len)
-    this.trail.paint(s, lens, f.trail)
-    readWear(this.wear, f.needs)
-    paintFlames(s, pose, this.wear, f.t)
-    this.ship.paint(s, pose, this.wear, f.t)
-    paintDust(s, camera, lens, vx, vy, true)
-    this.scout?.paint(s, pose)
   }
 
   /* Her sill sinks as he steps out of her, and comes up again when he is back. */
@@ -198,13 +226,18 @@ export class FlightScene implements Scene {
     }
   }
 
+  /* What is on her window: frost, breath and where it is broken; `seen` thins all three where they are. */
+  pane(s: Screen, share: number, felt = 1, seen = 1): void {
+    const { needs } = this.flight
+    this.cabin.glass.paint(s, needs.mist * share, 1 - (1 - needs.shown.window.x) * share, felt, seen)
+    paintHaze(s, needs.breath.want * felt * share, needs.breath.out, seen)
+  }
+
   /* Beside a dark station the picture closes in as well when he is out of her and her sill is down. */
   sill(s: Screen, felt = 1): void {
     const { needs, system } = this.flight
-    const thin = needs.breath.want * felt
-    this.dash.narrow.paint(s, thin * Math.max(this.share, nearestOf(system.anchors)))
-    this.cabin.glass.paint(s, needs.mist * this.share, 1 - (1 - needs.shown.window.x) * this.share, felt)
-    paintHaze(s, thin * this.share, needs.breath.out)
+    this.dash.narrow.paint(s, needs.breath.want * felt * Math.max(this.share, nearestOf(system.anchors)))
+    this.pane(s, this.share, felt)
     if (this.share > 0) {
       this.dash.paint(s, needs, this.share)
     }

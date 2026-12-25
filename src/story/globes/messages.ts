@@ -25,6 +25,8 @@ export interface GlobeAsk {
   ly: number
   time: number
   buffer: ArrayBuffer | null
+  /* It is a picture beside the one the world is shown by. */
+  apart?: boolean
 }
 
 /* `gen` counts the systems asked about: a picture of an earlier one is worth nothing any more. */
@@ -43,6 +45,7 @@ export interface Picture {
   /* How far the world is turned beside its own spin, in radians. */
   turn: number
   buffer: ArrayBuffer
+  apart?: boolean
   /* What is worth coming down for on it, told once and again when the world has changed. */
   places?: Place[]
   /* Where the old ship may lie on it, told with them. */

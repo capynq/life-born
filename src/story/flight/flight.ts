@@ -120,6 +120,26 @@ export class Flight {
     this.far.place(this.lens, this.system.sunR)
   }
 
+  /* Hanging over a place of a world, at rest beside it. */
+  put(w: World, over: { u: number; v: number }, heading: number): void {
+    const s = this.ship
+    Object.assign(s, { x: w.x + over.u * w.r, y: w.y + over.v * w.r, vx: w.vx, vy: w.vy, heading, turn: 0 })
+    s.main.put(0)
+    s.boost.put(0)
+  }
+
+  /* While she comes down only what she left behind goes on, and passes. */
+  fade(dt: number): void {
+    this.trail.step(dt)
+    this.pilot.fade(dt)
+  }
+
+  /* Looked at as she hangs now, with nothing moved on: after a landing, or in a window of another size. */
+  look(w: number, h: number): void {
+    this.ship.feel(this.system)
+    this.view(0, w, h)
+  }
+
   private bend(w: number, h: number): void {
     for (const a of this.system.anchors) {
       a.bend(this.camera, w, h)

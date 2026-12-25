@@ -14,7 +14,7 @@ const FINE = 9
 const stepped = (sun: SunWay | null): SunWay | null => (sun === null ? null : { x: Math.round(sun.x * FINE) / FINE, y: Math.round(sun.y * FINE) / FINE, z: sun.z })
 
 /* How she is seen now, from the last of space to the ground. */
-export function standOf({ ship, here, way, phase, board }: { ship: Shuttle; here: Here; way: Descent; phase: string; board: Aboard }, fall: Fall): Stand {
+export function standOf({ ship, here, way, board }: { ship: Shuttle; here: Here; way: Descent; board: Aboard }, fall: Fall): Stand {
   const { q } = way
   const near = smooth(0.1, 0.8, q)
   const high = q >= 1 ? 0 : 92 * smooth(0.12, 0.5, q) * (1 - smooth(0.5, 1, q))
@@ -29,7 +29,7 @@ export function standOf({ ship, here, way, phase, board }: { ship: Shuttle; here
     legs: ship.legs.x,
     sun: here.ground !== null && q > 0.3 ? stepped(board.dream.sun) ?? here.ground.sun : { x: fall.light.x, y: fall.light.y, z: SUN_UP.least },
     door: ship.door.x,
-    heat: phase === 'down' && !way.hops ? smooth(0.12, 0.28, q) * (1 - smooth(0.4, 0.6, q)) * (1 + (fall.fast ?? 0)) : 0,
+    heat: way.hot * smooth(0.12, 0.28, q) * (1 - smooth(0.4, 0.6, q)) * (1 + (fall.fast ?? 0)),
     tip: ship.tip,
     moss: board.moss,
     home: board.home * smooth(0.3, 0.8, q),

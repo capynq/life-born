@@ -36,9 +36,10 @@ export class BrokenPane {
   private shards = 0
   private edges: { o: number; ink: RGB; a: number }[] = []
 
-  paint(p: Screen, much: number): void {
+  /* `shown` below 1 lets what is behind it come through. */
+  paint(p: Screen, much: number, shown = 1): void {
     const step = Math.round(much * BROKEN.steps)
-    if (much < BROKEN.from || step === 0) {
+    if (much < BROKEN.from || step === 0 || shown <= 0) {
       return
     }
     const key = `${p.w}x${p.h}:${step}`
@@ -56,12 +57,20 @@ export class BrokenPane {
       const c = seen[k]
       const lit = Math.max(0, tone[k])
       const kept = 256 + Math.min(0, tone[k])
+      const o = to[k] * 4
       const red = Math.min(255, ((c & 255) * kept + r * lit) >> 8)
       const green = Math.min(255, (((c >> 8) & 255) * kept + g * lit) >> 8)
       const blue = Math.min(255, (((c >> 16) & 255) * kept + b * lit) >> 8)
-      px32[to[k]] = (0xff000000 | (blue << 16) | (green << 8) | red) >>> 0
+      if (shown >= 1) {
+        px32[to[k]] = (0xff000000 | (blue << 16) | (green << 8) | red) >>> 0
+        continue
+      }
+      px[o] += (red - px[o]) * shown
+      px[o + 1] += (green - px[o + 1]) * shown
+      px[o + 2] += (blue - px[o + 2]) * shown
     }
-    for (const { o, ink, a } of this.edges) {
+    for (const { o, ink, a: full } of this.edges) {
+      const a = full * shown
       px[o] += (ink[0] - px[o]) * a
       px[o + 1] += (ink[1] - px[o + 1]) * a
       px[o + 2] += (ink[2] - px[o + 2]) * a

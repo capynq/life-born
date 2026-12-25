@@ -34,6 +34,14 @@ export class Pilot {
 
   constructor(private readonly system: StorySystem, private readonly far: FarLights) {}
 
+  /* The mark of the last click passes. */
+  fade(dt: number): void {
+    this.markAge += dt
+    if (this.markAge > MARK_S) {
+      this.mark = null
+    }
+  }
+
   step(dt: number, s: Ship, n: Needs, i: Hands, l: Lens): Wish {
     const q = this.wish
     const burn = i.down('ShiftLeft', 'ShiftRight')
@@ -42,10 +50,7 @@ export class Pilot {
     const on = Math.max(burn, i.down('KeyW', 'ArrowUp')) * (1 - back)
     const drift = i.down('Space') === 1
     const touched = side !== 0 || back + on > 0 || drift
-    this.markAge += dt
-    if (this.markAge > MARK_S) {
-      this.mark = null
-    }
+    this.fade(dt)
     if (i.click()) {
       this.goal = this.point(s, i.mx, i.my, l)
       this.mark = this.goal

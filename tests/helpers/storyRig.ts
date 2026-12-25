@@ -70,8 +70,8 @@ export interface Rig {
   until(so: () => boolean, frames?: number): boolean
 }
 
-/* The real journey over the real simulation, with hands of the test's own and no page. `calm`: for eyes that want less motion. */
-export function storyRig(calm = false): Rig {
+/* The real journey over the real simulation, with hands of the test's own and no page. `calm`: for eyes that want less motion; `pictures`: what the globes' worker gives, which else is nothing. */
+export function storyRig(calm = false, pictures: object = {}): Rig {
   const { host, frame, seed } = openAge600()
   const found = firstStar(frame, seed)
   let latest = frame
@@ -103,7 +103,7 @@ export function storyRig(calm = false): Rig {
   let turned = 0
   let saves = 0
   const wheel = { take: () => { const t = turned; turned = 0; return t } }
-  const globes = { open: () => undefined, renew: () => undefined, turnOf: () => 0, bedsOn: () => [], placesOn: () => [], world: () => null, sun: () => null, sort: () => undefined }
+  const globes = { open: () => undefined, renew: () => undefined, turnOf: () => 0, bedsOn: () => [], placesOn: () => [], world: () => null, sun: () => null, sort: () => undefined, ...pictures }
   const needs = new Needs()
   const ports = {
     loop: loop as unknown as Loop, stage: { screen, cell: 2 }, input, wheel, link, sky: new Universe(link.matter), globes, needs, lore: new Lore(), did: (act: Act) => void rig.done.push(act), burst: { paint: () => undefined }, calm,

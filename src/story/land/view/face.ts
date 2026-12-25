@@ -1,4 +1,4 @@
-import { bayer, type RGB } from '../../base/math'
+import { bayer, smooth, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { Sheet } from '../../globes/globeClient'
 import { LIGHT } from '../../globes/globes.constants'
@@ -50,9 +50,12 @@ export function paintFace(p: Screen, sheet: Sheet, x: number, y: number, r: numb
   }
 }
 
+/* Up to this radius its air is seen whole, and from that one on not at all. */
+const AIR = { whole: 210, gone: 330 }
+
 /* Its air, while it is small enough to be seen whole. */
 export function paintAir(p: Screen, x: number, y: number, r: number, c: RGB, a: number): void {
-  if (r < 330) {
-    p.glow(x, y, r * 1.32 + 3, c, a, 6)
+  if (r < AIR.gone && a > 0) {
+    p.glow(x, y, r * 1.32 + 3, c, a * (1 - smooth(AIR.whole, AIR.gone, r)), 6)
   }
 }

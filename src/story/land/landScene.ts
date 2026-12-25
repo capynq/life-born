@@ -130,6 +130,7 @@ export class LandScene implements Scene {
     const cleft = finds.cleftOn(fall.slot, fall.moon)
     const yonder = cleft === null ? undefined : { south: cleft.south, pull: pullOf(fall.prep) }
     this.lands.open(fall, cell, { find: true, home: finds.spotOn(fall.slot, fall.moon), marks: this.ports.needs.grown.has('eye'), yonder }, this.news)
+    this.way.look(this.here, this.ship, fall, this.w, this.h, true)
     this.starless.put(this.news.star === 'burns' ? 0 : 1)
     this.ports.input.forget()
   }

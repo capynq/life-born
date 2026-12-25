@@ -11,6 +11,9 @@ const SPECK_PX = 2.6
 
 const AIRLESS = new Set(['barren', 'lava', 'desert'])
 
+/* How bright the glow of its air is; a moon has none. */
+export const glowOf = ({ moon, cls }: World): number => (moon >= 0 ? 0 : AIRLESS.has(cls) && cls !== 'lava' ? 0.16 : 0.32)
+
 /* Lays a sheet on the picture with its body `r` cells large at a cell; the sheet may be a little older and of another size. */
 function lay(s: Screen, sheet: Sheet, x: number, y: number, r: number): void {
   const { cells, size } = sheet
@@ -51,8 +54,9 @@ export class WorldPaint {
     return globeTime(this.from, t)
   }
 
-  paint(s: Screen, l: Lens, t: number, nowS: number): void {
-    for (const w of this.system.worlds) {
+  /* Those from the `from`th on and before the `to`th: the later lie before the earlier. */
+  paint(s: Screen, l: Lens, t: number, nowS: number, from = 0, to = Infinity): void {
+    for (const w of this.system.worlds.slice(from, to)) {
       const r = w.r * l.z
       if (l.sees(w.x, w.y, w.r * 2.6 + 4 / l.z)) {
         this.world(s, l, w, r, t, nowS)
@@ -68,8 +72,9 @@ export class WorldPaint {
       speck(s, x, y, r, c)
       return
     }
-    if (w.moon < 0) {
-      s.glow(x, y, r * 1.32 + 3, c, AIRLESS.has(w.cls) && w.cls !== 'lava' ? 0.16 : 0.32, 6)
+    const glow = glowOf(w)
+    if (glow > 0) {
+      s.glow(x, y, r * 1.32 + 3, c, glow, 6)
     }
     const sheet = this.globes.world(w.id, r, Math.atan2(-w.y, -w.x), this.timeAt(t), nowS)
     if (sheet === null) {

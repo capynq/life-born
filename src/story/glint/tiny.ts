@@ -14,7 +14,7 @@ export class Tiny {
     if (w === null || this.kept !== null) {
       return this.kept
     }
-    const sheet = globes.world(w.id, TINY, Math.atan2(-w.y, -w.x), globeTime(since, flight.t), nowS)
+    const sheet = globes.world(w.id, TINY, Math.atan2(-w.y, -w.x), globeTime(since, flight.t), nowS, true)
     if (sheet?.made === true && sheet.r === TINY) {
       this.kept = { ...sheet, cells: sheet.cells.slice(0, sheet.size * sheet.size) }
     }

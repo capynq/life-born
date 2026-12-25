@@ -71,7 +71,7 @@ export function withWorker<T>(what: (worker: () => SlowWorker) => T): T {
 export const quietNews = (over: Partial<News> = {}): News => ({ year: 100, prep: greenPrep, mode: 1, rung: LAND_RUNG, peopled: false, lived: false, people: null, acts: [], star: 'burns', arrived: false, sun: [255, 240, 200], ...over })
 
 const FALL: Fall = {
-  prep: greenPrep, sysId: 5, slot: 2, moon: -1, u: 0.1, v: -0.05, light: { x: 0.9, y: 0.4 }, time: 100, turn: 0, air: [120, 160, 220],
+  prep: greenPrep, sysId: 5, slot: 2, moon: -1, u: 0.1, v: -0.05, light: { x: 0.9, y: 0.4 }, time: 100, turn: 0, air: [120, 160, 220], glow: 0.32, slide: { x: 0, y: 0 },
   ship: { x: 360, y: 200, heading: 0, len: 16 }, world: { x: 360, y: 225, r: 90 },
 }
 
@@ -81,7 +81,7 @@ const step = 1 / 30
 export function landing(worker: () => SlowWorker) {
   const input: Input = Object.assign(Object.create(Input.prototype), { mx: 0, my: 0, held: false, aim: false, clicked: false, seen: true, byMouse: true, fresh: new Set<string>(), keys: new Set<string>() })
   const says = { news: quietNews(), ran: [] as (number | null)[] }
-  const ports = { input, needs: new Needs(), dash: { step: () => undefined }, finds: new Finds(noFinds(null)), calm: true, face: () => null, behind: () => undefined, sow: () => undefined, runTo: (year: number | null) => void says.ran.push(year), news: () => says.news, done: () => undefined, oldWorld: () => null } as unknown as LandPorts
+  const ports = { input, needs: new Needs(), dash: { step: () => undefined }, finds: new Finds(noFinds(null)), calm: true, face: () => null, behind: () => undefined, before: () => undefined, pane: () => undefined, sow: () => undefined, runTo: (year: number | null) => void says.ran.push(year), news: () => says.news, done: () => undefined, oldWorld: () => null } as unknown as LandPorts
   const scene = new LandScene(ports)
   scene.begin(FALL)
   const desk = worker()
