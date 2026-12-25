@@ -1,0 +1,197 @@
+import type { RGB } from '../../base/math'
+import type { Screen } from '../../base/screen'
+import { paintLoad } from '../../hands/things/load'
+import { FORE } from '../../land/ground/ground.constants'
+import type { Here } from '../../land/here'
+import { BLADE, BODY, CHILD, CLAY, EDGE, GROWN, HAFT, HAT, LEGS, LONG, NO, SHADE, SHEAF, STROKE, WOOD } from './folk.constants'
+import type { Person } from './person'
+
+/* How far one is bent over what he does, 0 to 1, and how far his arms are up. A stroke is a slow lift and a quick fall, and after some strokes one stops for breath. */
+export function strokeOf({ does, since, id }: Pick<Person, 'does' | 'since' | 'id'>): { bend: number; up: number } {
+  if (does === 'draw' || does === 'lay') {
+    return { bend: 1, up: 0 }
+  }
+  if (does !== 'hoe' && does !== 'chop') {
+    return { bend: 0, up: 0 }
+  }
+  const beat = STROKE.beat + ((id * 13) % 7) * STROKE.more
+  const strokes = STROKE.strokes + (id % 3)
+  const k = since / beat
+  if (Math.floor(k) % (strokes + 1) === strokes) {
+    return { bend: 0, up: 0 }
+  }
+  const f = k % 1
+  return f < STROKE.up ? { bend: 0.5 - f * 0.8, up: f / STROKE.up } : f < STROKE.falls ? { bend: 0.6, up: 0.4 } : { bend: does === 'chop' ? 0.5 : 1, up: 0 }
+}
+
+/* Which way the head is turned of one who says no: -1 left, 1 right. */
+export function shakeOf({ refuses }: Pick<Person, 'refuses'>): number {
+  const t = NO.lasts - refuses - NO.looks
+  const sway = refuses <= 0 || t < 0 ? 0 : Math.sin(t * NO.sways * Math.PI * 2)
+  return Math.abs(sway) < NO.turned ? 0 : Math.sign(sway)
+}
+
+/* The upper part, its head turned aside if he shakes it. */
+function upperOf(q: Person): readonly string[] {
+  const { child } = q.looks
+  const all = child ? CHILD : GROWN
+  const way = shakeOf(q)
+  const rows = all[q.refuses > 0 && q.refuses < NO.lasts - NO.looks ? 'front' : q.face]
+  const head = child ? NO.childHead : NO.head
+  return way === 0 ? rows : [...all.side.slice(0, head).map((r) => (way > 0 ? r : [...r].reverse().join(''))), ...rows.slice(head)]
+}
+
+function bodyOf(q: Person): readonly string[] {
+  const { looks, does, gait, face } = q
+  const side = face === 'side' ? 'side' : 'front'
+  const body = upperOf(q)
+  const legs = (looks.long ? LONG : LEGS)[side][Math.floor(gait * 4) % 4]
+  const rows = looks.hat ? [...HAT, ...body.slice(2)] : body
+  return does === 'sit' ? [...rows, side === 'side' ? '..llf..' : '..f.f..'] : [...rows, ...(looks.child ? legs.slice(1) : legs)]
+}
+
+type Ink = (i: number, j: number) => RGB | undefined
+
+/* The sprite, its upper part leaning over by so much. */
+function inkOf(q: Person, rows: readonly string[], bend: number): Ink {
+  const flip = q.face === 'side' && q.left && shakeOf(q) === 0
+  const low = Math.round(bend * 2)
+  return (i, j) => {
+    const row = j < BODY.waist ? j - low : j
+    const lean = j < BODY.waist ? Math.round((BODY.waist - j) * bend * 0.55) : 0
+    const at = (flip ? BODY.wide - 1 - i : i) - lean
+    return row < 0 || row >= rows.length || at < 0 || at >= BODY.wide ? undefined : q.looks.inks[rows[row][at]]
+  }
+}
+
+export function paintPerson(p: Screen, q: Person, here: Here, t: number): void {
+  const g = here.ground
+  const X = here.x(q.col)
+  const Y = here.y(q.row, q.col)
+  if (g === null || X < -20 || Y < -10 || X > p.w + 20 || Y > p.h + 30) {
+    return
+  }
+  const { bend, up } = strokeOf(q)
+  const rows = bodyOf(q)
+  const wet = q.gait >= 0 && here.wet(q.col, q.row) > 0 ? 2 : 0
+  const bob = Math.floor(q.gait * 4) % 2
+  const x = Math.round(X) - BODY.mid
+  const y = Math.round(Y) - rows.length + 1 - bob + wet - (q.does === 'sit' ? 2 : 0)
+  const end = rows.length - wet
+  const at = Math.round(q.row)
+  for (let k = 1; k < rows.length; k++) {
+    p.ink(X - g.sun.x * k * 1.15, Y - g.sun.y * k * 0.7 * FORE, SHADE, 0.32)
+    p.ink(X - g.sun.x * k * 1.15 + 1, Y - g.sun.y * k * 0.7 * FORE, SHADE, 0.32)
+  }
+  const ink = inkOf(q, rows, bend)
+  for (let j = -1; j <= end; j++) {
+    for (let i = -2; i <= BODY.wide + 4; i++) {
+      const c = j < end ? ink(i, j) : undefined
+      const rim = c === undefined && j < end && (ink(i - 1, j) ?? ink(i + 1, j) ?? ink(i, j - 1) ?? ink(i, j + 1)) !== undefined
+      if ((c === undefined && !rim) || here.hides(x + i, y + j, at)) {
+        continue
+      }
+      if (c !== undefined) {
+        p.ink(x + i, y + j, c)
+      } else {
+        p.ink(x + i, y + j, EDGE, 0.62)
+      }
+    }
+  }
+  if (!here.hides(x + BODY.mid, y + 4, at)) {
+    paintBurden(p, q, x, y, up, bend)
+    paintWave(p, q, x, y, t)
+    paintBorne(p, q, x, y, t)
+  }
+}
+
+/* Something of the stranger's, or for him, held high in both hands; bent down it is on the ground before him. */
+function paintBorne(p: Screen, q: Person, x: number, y: number, t: number): void {
+  if (q.bears === null) {
+    return
+  }
+  const cx = x + BODY.mid
+  if (q.does === 'lay') {
+    paintLoad(p, q.bears, cx + (q.left ? -9 : 9), y + 12, t)
+    return
+  }
+  const { s, c } = q.looks.inks
+  for (const side of [-4, 4]) {
+    p.ink(cx + side, y + 3, c)
+    p.ink(cx + side, y + 2, c)
+    p.ink(cx + side, y + 1, s)
+    p.ink(cx + side, y, s)
+  }
+  paintLoad(p, q.bears, cx, y - 4, t)
+}
+
+/* What is in the hands, or on the head. */
+function paintBurden(p: Screen, q: Person, x: number, y: number, up: number, bend: number): void {
+  const way = q.left ? -1 : 1
+  const cx = x + BODY.mid
+  const { s } = q.looks.inks
+  if (q.load === 'jar') {
+    if (q.does === 'draw' || q.does === 'lay') {
+      jar(p, cx + way * 7, y + 9)
+      return
+    }
+    jar(p, cx, y - 4)
+    p.ink(cx + way * 2, y + 1, s)
+    p.ink(cx + way * 3, y + 2, s)
+    p.ink(cx + way * 3, y + 3, s)
+  } else if (q.load === 'wood') {
+    for (let i = -5; i <= 5; i++) {
+      p.ink(cx + i, y + 3, WOOD[(i + 9) % 4 === 0 ? 1 : 0])
+      p.ink(cx + i + 1, y + 4, WOOD[(i + 9) % 3 === 0 ? 0 : 1])
+    }
+  } else if (q.load === 'sheaf') {
+    for (let j = 0; j < 5; j++) {
+      for (let i = -1; i <= 1; i++) {
+        p.ink(cx + way * 2 + i + (j === 0 ? Math.sign(i) : 0), y + 4 + j, SHEAF[(i + j) & 1])
+      }
+    }
+  } else if (q.load === 'hoe') {
+    hoe(p, q, cx, y, way, up, bend)
+  }
+}
+
+function jar(p: Screen, x: number, y: number): void {
+  for (const [j, half] of [[0, 1], [1, 0], [2, 1], [3, 2], [4, 1]] as const) {
+    for (let i = -half; i <= half; i++) {
+      p.ink(x + i, y + j, CLAY[i > 0 ? 1 : 0])
+    }
+  }
+}
+
+/* Over the shoulder on the way; else it goes up behind him and comes down before him. */
+function hoe(p: Screen, q: Person, cx: number, y: number, way: number, up: number, bend: number): void {
+  const works = q.does === 'hoe' || q.does === 'chop'
+  const a = works ? (up > 0 ? -0.5 - up * 1.5 : bend > 0.4 ? 0.75 : -1.2) : -2.2
+  const hx = cx + way * (works ? 3 + Math.round(bend * 2) : 2)
+  const hy = y + 6 + Math.round(bend * 2)
+  const long = 9
+  for (let k = works && up === 0 && bend < 0.4 ? -6 : -2; k <= long; k++) {
+    p.ink(hx + way * Math.cos(a) * k, hy + Math.sin(a) * k, HAFT)
+  }
+  const ex = hx + way * Math.cos(a) * long
+  const ey = hy + Math.sin(a) * long
+  p.ink(ex, ey, BLADE)
+  p.ink(ex - way * Math.sin(a) * -1, ey + Math.cos(a), BLADE)
+  p.ink(ex - way * Math.sin(a) * -2, ey + Math.cos(a) * 2, BLADE)
+  p.ink(hx, hy, q.looks.inks.s)
+}
+
+/* An arm up, going slowly from side to side. */
+function paintWave(p: Screen, q: Person, x: number, y: number, t: number): void {
+  if (!q.waves || q.load === 'jar' || q.bears !== null) {
+    return
+  }
+  const { s, c } = q.looks.inks
+  const way = q.left ? -1 : 1
+  const low = q.looks.child ? 3 : 4
+  const sway = Math.round(Math.sin(t * 7 + q.id * 2) * 1.3)
+  p.ink(x + BODY.mid + way * 4, y + low, c)
+  p.ink(x + BODY.mid + way * 5, y + low - 1, c)
+  p.ink(x + BODY.mid + way * 5 + (sway > 0 ? 1 : 0), y + low - 2, s)
+  p.ink(x + BODY.mid + way * 5 + sway, y + low - 3, s)
+}

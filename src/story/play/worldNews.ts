@@ -6,8 +6,9 @@ import type { FrameData } from '../../worker/protocol'
 import { rigPrepsOf } from '../globes/rigPreps'
 import type { News } from '../land/ports'
 import { starInk } from '../sky/starInk'
+import type { VillageWatch } from '../village/villageWatch'
 import type { StorySystem } from '../system/storySystem'
-import { COLONY_AT, PEOPLE_AT } from './play.constants'
+import { BORN_AT, COLONY_AT, PEOPLE_AT } from './play.constants'
 import { systemOf, type StarWatch } from './starWatch'
 
 /* A people was born here, sits here or has settled here. */
@@ -33,7 +34,7 @@ export class WorldNews {
   private acts: readonly ActRow[] = []
   private readonly held = new Map<number, boolean>()
 
-  constructor(private readonly latest: () => FrameData | null, private readonly watch: StarWatch) {
+  constructor(private readonly latest: () => FrameData | null, private readonly watch: StarWatch, private readonly villages: VillageWatch) {
     this.system = systemOf(watch.facts)
   }
 
@@ -45,10 +46,30 @@ export class WorldNews {
     const planet = facts.planets.findIndex((p) => p.slot === slot)
     const id = system.worlds.findIndex((w) => w.planet === planet && w.moon === moon)
     const row = moon < 0 ? this.life.find((k) => k.slot === slot) : undefined
+    const peopled = this.hasPeople(slot)
+    const place = slot >= 0 && moon < 0 ? { sysId: facts.sysId, slot } : null
+    const people = this.villages.look(place, performance.now(), { year: this.at, bornIn: this.bornIn })
     return {
       year: this.at, prep: id < 0 ? null : rigPrepsOf(system)[id].prep, mode: row?.mode ?? 0, rung: row?.rung ?? 0,
-      peopled: this.held.get(slot) ?? false, acts: this.acts, star: watch.star, arrived: this.arrived, sun: starInk(facts.mass / GAME_MASS_PER_SUN),
+      peopled, lived: peopled || (place !== null && this.villages.isKnown(place)), people, acts: this.acts, star: watch.star, arrived: this.arrived, sun: starInk(facts.mass / GAME_MASS_PER_SUN),
     }
+  }
+
+  /* Asked of any of her worlds, whichever one she stands on: unlike `of` it leaves the watch over the villages where it is. */
+  hasPeople(slot: number): boolean {
+    this.read()
+    return this.held.get(slot) ?? false
+  }
+
+  /* The year a people rose, as long as it lives. */
+  private readonly bornIn = (civ: number): number | null => {
+    const rows = this.latest()?.civRows ?? []
+    for (let o = 0; o < rows.length; o += CIV_ROW_COLUMNS) {
+      if (rows[o] === civ) {
+        return rows[o + BORN_AT]
+      }
+    }
+    return null
   }
 
   private get arrived(): boolean {

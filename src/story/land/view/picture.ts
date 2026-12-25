@@ -2,9 +2,12 @@ import { smooth } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { Input } from '../../flight/input'
 import type { Works } from '../../hands/works'
+import { paintKnobs } from '../../knob/paintKnobs'
+import type { Villages } from '../../village/villages'
 import { paintPointer } from '../../paint/pointer'
 import { newWear, readWear } from '../../paint/shipWear'
 import type { Glass } from '../../scan/glass'
+import { paintPrints } from '../../yonder/paint/paintPrints'
 import type { Aboard } from '../aboard/aboard'
 import type { Afoot } from '../afoot'
 import type { Descent } from '../craft/descent'
@@ -25,10 +28,12 @@ import type { Stand } from './ship/hull'
 import { footSpots, paintLander } from './ship/lander'
 import { paintHeat, paintLift, paintShade } from './ship/lift'
 import { standOf } from './ship/standOf'
-import { paintClouds, type Rim } from './sky/clouds'
+import { paintClouds, type Rim, type Weather } from './sky/clouds'
+import { VEIL } from './sky/clouds.constants'
 import { paintStarless } from './sky/starless'
 import type { Tracks } from './tracks'
 import { underLight } from './underLight'
+import { AFAR } from '../../village/village.constants'
 
 /* What of a landing is painted. */
 export interface Seen {
@@ -47,10 +52,10 @@ export interface Seen {
   readonly puffs: Puffs
   readonly tracks: Tracks
   readonly works: Works
+  readonly villages: Villages
   readonly glass: Glass
   readonly afoot: Afoot
   readonly ports: LandPorts
-  onShip(x: number, y: number): boolean
   even(at: Cell): Cell
 }
 
@@ -58,6 +63,8 @@ export interface Seen {
 export class Picture {
   private readonly kept = new KeptGround()
   private readonly wear = newWear()
+  /* What the cloud of this world is made of, kept while she is between two places of it. */
+  private weather: Weather | null = null
 
   constructor(private readonly scene: Seen) {}
 
@@ -83,11 +90,16 @@ export class Picture {
       board.dream.paint(p, here.view)
     }
     const stand = standOf(this.scene, fall)
-    paintClouds(p, here, q, { x: stand.x, y: stand.y - stand.z }, rim, g?.dry ?? true, g?.dust ?? fall.air)
+    const sky = { x: stand.x, y: stand.y - stand.z, ran: way.ran, shut: way.hops }
     readWear(this.wear, this.scene.ports.needs)
-    if (g !== null && q > 0.62) {
-      this.stood(p, g, stand)
-    } else {
+    const through = q < VEIL.gone
+    if (g !== null && show >= 1) {
+      this.stood(p, g, stand, !through)
+    }
+    if (through) {
+      paintClouds(p, here, q, sky, rim, this.weatherOf(g, fall))
+    }
+    if (through || g === null) {
       this.craft(p, stand)
     }
     const cold = this.scene.starless.x * show
@@ -98,6 +110,15 @@ export class Picture {
     this.over(p)
   }
 
+  private weatherOf(ground: Ground | null, { air }: Fall): Weather {
+    if (ground !== null) {
+      this.weather = ground
+    } else if (!this.scene.way.hops) {
+      this.weather = null
+    }
+    return this.weather ?? { dry: true, dust: air }
+  }
+
   private craft(p: Screen, stand: Stand): void {
     const { ship, here, way, t } = this.scene
     if (stand.heat > 0.05) {
@@ -105,24 +126,31 @@ export class Picture {
     }
     paintLift(p, stand, ship.power.x * smooth(0.5, 0.8, way.q), t, here.wet(ship.col, ship.row) > 0)
     paintLander(p, stand, this.wear, t)
+    if (way.q >= 1) {
+      paintKnobs(p, this.scene.works, t)
+    }
   }
 
-  /* What stands on the ground in the light of the hour, her shadow before it and her own small light after it. */
-  private stood(p: Screen, g: Ground, stand: Stand): void {
-    const { ship, way, board } = this.scene
-    const { dream } = board
+  /* What stands on the ground in the light of the hour, her shadow before it and her own small light after it. While there is cloud she is above it and they are below: `low` is whether she is among them. */
+  private stood(p: Screen, g: Ground, stand: Stand, low: boolean): void {
+    const { ship, way, board: { dream }, villages, t } = this.scene
     paintShade(p, stand, Math.max(ship.z.x, dream.share * SHIP.shade) + (way.q < 1 ? stand.z - SHIP.leg : 0), dream.sun ?? g.sun, smooth(0.62, 0.78, way.q))
-    underLight(p, dream.tint, () => this.standing(p, g, stand))
+    underLight(p, dream.tint, () => this.standing(p, g, low ? stand : null))
+    if (way.q >= 1) {
+      villages.glow(p, t, dream)
+    }
   }
 
   /* All that stands on the ground, from the furthest row to the nearest. */
-  private standing(p: Screen, g: Ground, stand: Stand): void {
-    const { here, ship, puffs, way, phase, wait, tracks, works, afoot, glass } = this.scene
+  private standing(p: Screen, g: Ground, stand: Stand | null): void {
+    const { here, ship, puffs, way, phase, wait, tracks, works, afoot, glass, villages, board, t } = this.scene
     if (way.q >= 1) {
+      paintPrints(p, here, g.yonder?.prints ?? [])
       tracks.paint(p, here)
+      afoot.springs.brink.paint(p, puffs.dust)
     }
     const out = phase === 'foot' || (phase === 'in' && wait < LADDER.seen)
-    const things = [{ row: ship.row, paint: () => this.craft(p, stand) }, ...works.standing(p, g), ...(out ? afoot.things(p, () => this.borne(p)) : [])].sort((a, b) => a.row - b.row)
+    const things = [...(stand === null ? [] : [{ row: ship.row, paint: () => this.craft(p, stand) }]), ...works.standing(p, g), ...villages.standing(p, t, board.dream), ...(out ? afoot.things(p, () => this.borne(p)) : [])].sort((a, b) => a.row - b.row)
     let from = -Infinity
     for (const k of things) {
       puffs.paint(p, (c) => here.x(c), (r) => here.flat(r), from, k.row)
@@ -130,6 +158,9 @@ export class Picture {
       from = k.row
     }
     puffs.paint(p, (c) => here.x(c), (r) => here.flat(r), from, Infinity)
+    if (way.q >= 1) {
+      villages.paintAfar(p, t)
+    }
     works.over(p, phase === 'foot')
     glass.over(p)
   }
@@ -153,9 +184,11 @@ export class Picture {
   }
 
   private pointer(p: Screen, { mx, my, held }: Input): void {
-    const { here, ship, way, phase, t } = this.scene
+    const { here, ship, way, phase, villages: { afar }, t } = this.scene
     const low = phase === 'low'
-    if (way.q >= 1 && (low || phase === 'foot') && this.scene.onShip(mx, my)) {
+    if (way.q >= 1 && (low || phase === 'foot' || phase === 'aboard') && afar.hit(mx, my)) {
+      paintWay(p, afar.foot.x, afar.foot.y - AFAR.high - 14, -1, t)
+    } else if (way.q >= 1 && (low || phase === 'foot') && this.scene.ship.isAt(this.scene.here, mx, my)) {
       paintWay(p, here.x(ship.col), here.y(ship.row, ship.col) - ship.z.x - 45, low ? 1 : -1, t)
     } else if (way.q >= 1 && low) {
       const at = this.scene.even(here.under(mx, my))

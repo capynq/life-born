@@ -11,8 +11,11 @@ export const PLACED = { from: 7, rim: 0.94, sun: 0.1 } as const
 /* A place for her is good when it lies in the light now and so many of the world's own seconds later. */
 export const LATER = 45
 
-/* The small picture of her world in the empty place of the lens. */
+/* The light in the cleft: how long a beat lasts and when the strong one follows the weak, in seconds; how far it shines on a disc and on a light far off; the way of the crack, column by column, and how many of the disc's radii go on one cell of its half; how dark its walls are. */
+export const RIFT = { beat: 0.8, next: 0.62, glow: 9, far: 7, way: [1, 0, 0, -1, 0, 1, 0, 0, -1], share: 3, walls: 0.6 } as const
+export const DEPTH: RGB = [44, 22, 84]
+export const VIOLET: RGB = [196, 160, 255]
+export const PALE: RGB = [244, 232, 255]
+
+/* The small picture of a world in the empty place of what lies there. */
 export const TINY = 5
-/* Its night is lifted by this power, as it is only ten cells wide, and the ship gleams on it so much more often. */
-export const TINY_LIFT = 0.5
-export const TINY_OFTEN = 2

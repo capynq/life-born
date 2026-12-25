@@ -99,7 +99,8 @@ export class Voyage {
 
   /* Once a frame of the page. */
   step(): void {
-    const { loop, wheel } = this.ports
+    const { loop, wheel, needs } = this.ports
+    this.grown.jump ||= needs.grown.has('jump')
     const here = this.ports.here()
     if (here === null || loop.now !== here.landings || here.landings.asleep) {
       if (!(loop.now instanceof MapScene)) {
@@ -123,7 +124,7 @@ export class Voyage {
   private note({ cradle, since, turn, watch, finds, news, landings, scene }: Here): void {
     const { link } = this.ports
     const was = this.chart.of(cradle.hostId)
-    const seen = { cradle, since, turn: turn(), facts: scene.flight.system.facts, finds, dead: watch.star !== 'burns', year: link.frame?.worldYear ?? 0, on: landings.on, peopled: (slot: number) => news.of(slot, -1).peopled }
+    const seen = { cradle, since, turn: turn(), facts: scene.flight.system.facts, finds, dead: watch.star !== 'burns', year: link.frame?.worldYear ?? 0, on: landings.on, peopled: (slot: number) => news.hasPeople(slot) }
     this.chart.keep(noteOf(seen, was))
   }
 

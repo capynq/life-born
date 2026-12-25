@@ -17,6 +17,8 @@ export class Held {
   grip = false
   private readonly x = new Soft(0, EAGER)
   private readonly y = new Soft(0, EAGER)
+  /* Where his boots were a step ago. */
+  private boots: Spot = { x: 0, y: 0 }
 
   constructor(private readonly bench: Bench, private readonly spots: HullSpots) {}
 
@@ -32,9 +34,16 @@ export class Held {
     return seenAt(this.bench.here, this.bench.pilot)
   }
 
+  /* His boots as they are seen, in the air too. */
+  private get aloft(): Spot {
+    const { pilot } = this.bench
+    return { x: pilot.col, y: this.feet - pilot.climb }
+  }
+
   raise(item: Item, x: number, y: number): void {
     const { pilot } = this.bench
     this.item = item
+    this.boots = this.aloft
     pilot.laden = true
     this.x.put(x)
     this.y.put(y)
@@ -53,6 +62,7 @@ export class Held {
   /* It follows the pointer as far as his arm goes, and he follows it further. `since`: how long the button is down. */
   step(dt: number, r: Reach, since: number): void {
     const { pilot } = this.bench
+    this.boots = this.aloft
     pilot.arms = this.item !== null && !this.grip
     if (this.item === null) {
       return
@@ -80,6 +90,19 @@ export class Held {
     }
     const h = this.spots.at(to)
     return { x: x + (h.x - x) * DRAWN, y: y + (h.y - y) * DRAWN }
+  }
+
+  /* The springs have him: it is close in his arms and goes where he goes, whatever the pointer pulled at. */
+  ride(dt: number): void {
+    const { x, y, boots } = this
+    const now = this.aloft
+    this.boots = now
+    this.grip = false
+    this.bench.pilot.arms = this.item !== null
+    x.x += now.x - boots.x
+    y.x += now.y - boots.y
+    x.step(now.x, dt)
+    y.step(now.y - ARM.over, dt)
   }
 
   /* Up the ladder it stays over his head. */

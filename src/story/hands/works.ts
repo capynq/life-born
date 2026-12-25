@@ -1,19 +1,25 @@
 import type { RigPrep } from '../../render/closeBodyRig'
 import type { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
+import { paintOldKnob } from '../knob/oldKnob'
 import type { Ground } from '../land/ground/ground'
-import type { Cell, Standing } from '../land/here'
+import { nearestOf } from '../land/footing'
+import type { Standing } from '../land/here'
+import { RARE } from '../scan/scan.constants'
+import { paintGems } from '../yonder/paint/paintGems'
+import { rareOf } from '../yonder/yonderSights'
+import { inHomes, overHomes, overHouse } from '../village/homes'
+import type { Hamlet } from '../village/village'
 import type { Bench } from './bench'
 import type { GroundKey } from './finds'
 import { Hands } from './hands'
 import { lying, paintBorne, paintOver } from './paintHands'
 import type { Reach } from './weld/seam'
 import { Hulk } from './yard/hulk'
-import { HULK } from './yard/wreck.constants'
 import { furnish, inWreck, noYard } from './yard/yard'
 
-/* She sets down this far from the old ship and from what lies about, beyond her own feet. */
-const CLEAR = { wreck: 36, thing: 32 } as const
+/* She sets down this far from the old ship and from what lies about, beyond her own feet; and so far one looks for a free place. */
+const CLEAR = { wreck: 36, thing: 32, seek: 170 } as const
 
 /* Where the old ship stands among the rows. */
 const FRONT = 12
@@ -22,36 +28,44 @@ const FRONT = 12
 export class Works {
   readonly hands: Hands
   readonly hulk = new Hulk()
+  /* The villages on this ground. */
+  homes: readonly Hamlet[] = []
 
   constructor(readonly bench: Bench) {
     this.hands = new Hands(bench)
   }
 
+  /* The same ground with houses that were not there: what would lie in one of them is found before its walls. */
+  rebuilt(homes: readonly Hamlet[]): void {
+    this.homes = homes
+    const { here, yard: { things, wreck } } = this.bench
+    for (const k of things.filter((q) => overHouse(homes, q))) {
+      Object.assign(k, nearestOf(k, CLEAR.seek, (at) => here.at(at.col, at.row) >= 0 && here.wet(at.col, at.row) === 0 && !overHouse(homes, at) && !inWreck(wreck, at.col, at.row)))
+    }
+  }
+
   leave(): void {
     this.hands.clear()
     this.bench.yard = noYard()
+    this.homes = []
   }
 
   arrive(g: Ground, prep: RigPrep, key: GroundKey): void {
     this.bench.yard = furnish(g, prep, key, this.bench.finds, this.bench.needs.grown)
+    this.homes = g.hamlets
     const { wreck } = this.bench.yard
     if (wreck !== null) {
       this.hulk.prepare(wreck, g)
     }
   }
 
-  /* One does not walk through the old ship. */
-  readonly blocked = (col: number, row: number): boolean => inWreck(this.bench.yard.wreck, col, row)
+  /* One does not walk through the old ship, nor through a house. */
+  readonly blocked = (col: number, row: number): boolean => inWreck(this.bench.yard.wreck, col, row) || inHomes(this.homes, { col, row })
 
-  /* Nor does the new one come down on her, or on anything that lies there. */
+  /* Nor does the new one come down on her, on anything that lies there, or where people live. */
   readonly full = (col: number, row: number): boolean => {
     const { wreck, things } = this.bench.yard
-    return inWreck(wreck, col, row, CLEAR.wreck) || things.some((k) => Math.hypot(k.col - col, k.row - row) < CLEAR.thing)
-  }
-
-  get round(): { at: Cell; r: number } | null {
-    const { wreck } = this.bench.yard
-    return wreck === null ? null : { at: wreck, r: HULK.round + 3 }
+    return inWreck(wreck, col, row, CLEAR.wreck) || things.some((k) => Math.hypot(k.col - col, k.row - row) < CLEAR.thing) || overHomes(this.homes, { col, row })
   }
 
   reach(input: Input, wx: number, wy: number): Reach {
@@ -62,8 +76,10 @@ export class Works {
   standing(p: Screen, g: Ground): Standing[] {
     const { bench, hulk } = this
     const { wreck } = bench.yard
-    const old = wreck === null ? [] : [{ row: wreck.row + FRONT, paint: () => hulk.paint(p, wreck, g, bench.here.x(wreck.col), bench.here.y(wreck.row, wreck.col)) }]
-    return [...old, ...lying(p, this.hands, bench, g)]
+    const old = wreck === null ? [] : [{ row: wreck.row + FRONT, paint: () => hulk.paint(p, wreck, g, bench.here.x(wreck.col), bench.here.y(wreck.row, wreck.col)) }, { row: wreck.row + FRONT, paint: () => paintOldKnob(p, this) }]
+    const word = rareOf(g.spot)
+    const gems = (g.isles ?? []).filter((k) => k.gem).map((k) => ({ row: k.row, paint: () => paintGems(p, Math.round(bench.here.x(k.col)), Math.round(bench.here.y(k.row, k.col)), RARE[word], this.hands.t) }))
+    return [...old, ...gems, ...lying(p, this.hands, bench, g)]
   }
 
   borne(p: Screen): void {

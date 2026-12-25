@@ -1,4 +1,5 @@
 import { Lore } from '../lore/lore'
+import type { CleftPlace } from '../yonder/yonder'
 
 /* A ground she has come down on: the world and the cell of its map. `moon` is -1 for the planet itself. */
 export interface GroundKey {
@@ -31,6 +32,8 @@ export interface FindsState {
   known: boolean
   /* What the scanner has told of from space. */
   seen?: Seen[]
+  /* Where the ground is broken open. */
+  cleft?: CleftPlace
 }
 
 export const noFinds = (wreck: WreckPlace | null): FindsState => ({ taken: [], wreck, told: [], known: false })
@@ -43,6 +46,7 @@ export class Finds {
   private readonly wreck: WreckPlace | null
   private readonly parts: Set<string>
   private readonly seen: Seen[]
+  private readonly cleft: CleftPlace | undefined
   known: boolean
 
   constructor(kept: FindsState, readonly lore = new Lore()) {
@@ -50,6 +54,7 @@ export class Finds {
     this.wreck = kept.wreck === null ? null : { ...kept.wreck }
     this.parts = new Set(kept.told)
     this.known = kept.known
+    this.cleft = kept.cleft === undefined ? undefined : { ...kept.cleft }
     this.seen = (kept.seen ?? []).map((k) => ({ ...k }))
   }
 
@@ -60,6 +65,7 @@ export class Finds {
       told: [...this.parts],
       known: this.known,
       seen: this.seen.map((k) => ({ ...k })),
+      ...(this.cleft === undefined ? {} : { cleft: { ...this.cleft } }),
     }
   }
 
@@ -79,10 +85,20 @@ export class Finds {
     return this.wreck
   }
 
-  /* Her place on that world, for good. */
+  /* Where the ground is broken open at this star. */
+  get rift(): Readonly<CleftPlace> | null {
+    return this.cleft ?? null
+  }
+
+  /* Her place on that world, for good, and that of the cleft with it where both are on one world. */
   lies(spot: number): void {
-    if (this.wreck !== null && this.wreck.spot < 0) {
-      this.wreck.spot = spot
+    const { wreck } = this
+    if (wreck !== null && wreck.spot < 0) {
+      wreck.spot = spot
+      const cleft = this.cleftOn(wreck.slot, wreck.moon)
+      if (cleft !== null) {
+        cleft.spot = spot
+      }
     }
   }
 
@@ -94,10 +110,15 @@ export class Finds {
     this.parts.add(part)
   }
 
-  /* The cell of the map to come down on so as to find the old ship there; null where she does not lie, or her world was never near. */
-  wreckSpot(slot: number, moon: number): number | null {
-    const { wreck } = this
-    return wreck !== null && wreck.slot === slot && wreck.moon === moon && wreck.spot >= 0 ? wreck.spot : null
+  /* The cell of the map to come down on so as to find what a world has: the old ship, or the cleft. Null where neither is, or her place is not known yet. */
+  spotOn(slot: number, moon: number): number | null {
+    const known = [this.wreck, this.cleft].find((k) => k?.slot === slot && k.moon === moon && k.spot >= 0)
+    return known?.spot ?? null
+  }
+
+  cleftOn(slot: number, moon: number): CleftPlace | null {
+    const { cleft } = this
+    return cleft?.slot === slot && cleft.moon === moon ? cleft : null
   }
 
   /* Whether the old ship lies on this ground: without a place of her own yet, on the first ground of her world. */

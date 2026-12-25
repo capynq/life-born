@@ -24,9 +24,13 @@ export interface Reach {
   wy: number
 }
 
+/* So much farther off is what is closed already, to one who looks for a gap. */
+const FAR = 1000
+
 const ROUND_BEAD = [[1, 0], [-1, 0], [0, -1], [1, -1], [-1, -1], [0, -2]] as const
 
-function layWay(shape: number): Spot[] {
+/* The seam of a plate, cell by cell and all round, about its middle. */
+export function layWay(shape: number): Spot[] {
   const way: Spot[] = []
   for (let k = 0; k + 1 < SEAM_WAY.length; k++) {
     const [a, b] = SEAM_WAY[k]
@@ -52,6 +56,9 @@ function beadInk(h: number): RGB {
 export class Seam {
   readonly item: Item
   left: number
+  /* Which plate it was before it was beaten flat, and where along the seam its last gap closed, 0 to 1. */
+  readonly cut: number
+  end = 0
   private readonly way: Spot[]
   /* 0 open, else how hot the bead still is, never quite 0. */
   private readonly bead: Float32Array
@@ -60,6 +67,7 @@ export class Seam {
   /* A lump is beaten flat as it is set on. */
   constructor(readonly part: Place, item: Item) {
     this.item = { ...item, shape: item.shape % PLATES }
+    this.cut = item.shape
     this.way = layWay(item.shape)
     this.bead = new Float32Array(this.way.length)
     this.left = this.way.length
@@ -78,8 +86,9 @@ export class Seam {
     return out
   }
 
-  start(): Spot {
-    return this.way[Math.max(0, this.bead.findIndex((v) => v === 0))]
+  /* The open place nearest to a hand: there one begins, and so it is one's own hand that says where the seam will end. */
+  start(x: number, y: number): Spot {
+    return this.way[this.index(x, y, FAR)]
   }
 
   nearest(x: number, y: number, r: number): Spot | null {
@@ -91,17 +100,17 @@ export class Seam {
   along(at: Spot, wx: number, wy: number, d: number): Spot {
     const { way } = this
     const q = this.index(at.x, at.y, 0)
-    const last = way.length - 1
+    const n = way.length
     let to = q
     let most = 0.2
     for (const e of [-1, 1]) {
-      const n = way[clamp(q + e * 2, 0, last)]
-      const dx = n.x - way[q].x
-      const dy = n.y - way[q].y
+      const next = way[(q + e * 2 + n) % n]
+      const dx = next.x - way[q].x
+      const dy = next.y - way[q].y
       const v = (dx * wx + dy * wy) / (Math.hypot(dx, dy) || 1)
       if (v > most) {
         most = v
-        to = clamp(q + e, 0, last)
+        to = (q + e + n) % n
       }
     }
     return to === q ? at : toward(at, way[to], d)
@@ -114,6 +123,7 @@ export class Seam {
       if (Math.hypot(k.x - x, k.y - y) <= r) {
         if (this.bead[q] === 0) {
           this.left--
+          this.end = Math.round((q / this.way.length) * 1000) / 1000
           fresh = true
         }
         this.bead[q] = 1

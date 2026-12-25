@@ -13,16 +13,16 @@ const PAST = 1.12
 export type Blocked = (col: number, row: number) => boolean
 
 /* Whether all her feet would stand on dry, even ground there. */
-function even(here: Here, at: Cell, feet: readonly { x: number; y: number }[], blocked: Blocked): boolean {
+export function even(here: Here, at: Cell, feet: readonly { x: number; y: number }[], blocked: Blocked): boolean {
   const g = here.ground
-  if (g === null || at.col < RIM.side || at.row < RIM.top || at.col > g.w - RIM.side || at.row > g.h - RIM.side || here.wet(at.col, at.row) > 0 || blocked(at.col, at.row)) {
+  if (g === null || at.col < RIM.side || at.row < RIM.top || at.col > g.w - RIM.side || at.row > g.h - RIM.side || here.wet(at.col, at.row) > 0 || here.lost(at.col, at.row) || blocked(at.col, at.row)) {
     return false
   }
-  const h = here.height(at.col, at.row)
+  const h = here.crown(at.col, at.row)
   return feet.every((f) => {
     const c = at.col + f.x
     const r = at.row + f.y * FORE
-    return here.wet(c, r) === 0 && Math.abs(here.height(c, r) - h) <= EVEN
+    return here.wet(c, r) === 0 && Math.abs(here.crown(c, r) - h) <= EVEN
   })
 }
 
@@ -44,10 +44,21 @@ function search(at: Cell, step: number, most: number, good: (c: Cell) => boolean
 /* The nearest place she can stand on. */
 export const nearestEven = (here: Here, at: Cell, feet: readonly { x: number; y: number }[], blocked: Blocked): Cell => search(at, 3, FARTHEST, (c) => even(here, c, feet, blocked)) ?? { ...MIDDLE }
 
-/* Where the sea is too deep to stand he goes to the nearest place that is not. */
+/* So far in from an edge a thing comes to lie. */
+const EDGE_IN = 10
+const BESIDE = [[0, 0], [EDGE_IN, 0], [-EDGE_IN, 0], [0, EDGE_IN * FORE], [0, -EDGE_IN * FORE]] as const
+
+/* Where the sea is too deep to stand, or there is no ground, he goes to the nearest place that is not. */
 export function nearestShallow(here: Here, at: Cell): Cell {
   const g = here.ground
-  return g === null ? at : (search(at, 2, DEEPEST, ({ col, row }) => col > 6 && row > 20 && col < g.w - 7 && row < g.h - 7 && here.wet(col, row) < WET.deep) ?? at)
+  return g === null ? at : (search(at, 2, DEEPEST, ({ col, row }) => col > 6 && row > 20 && col < g.w - 7 && row < g.h - 7 && here.wet(col, row) < WET.deep && !here.lost(col, row)) ?? at)
+}
+
+/* The same for a thing that is to lie there and be seen to: a little way in from the edge. */
+export function nearestFirm(here: Here, at: Cell): Cell {
+  const { col, row } = nearestShallow(here, at)
+  const firm = (c: Cell): boolean => BESIDE.every(([i, j]) => here.wet(c.col + i, c.row + j) < WET.deep && !here.lost(c.col + i, c.row + j))
+  return search({ col, row }, 2, 3 * EDGE_IN, firm) ?? { col, row }
 }
 
 /* The nearest place about one that will do, as far as one sees. */

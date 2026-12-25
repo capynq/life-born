@@ -1,5 +1,6 @@
 import type { FrameData } from '../../src/worker/protocol'
 import type { SimHost } from '../../src/worker/simHost'
+import { WorldTablesStore } from '../../src/worker/worldTables'
 import { Screen } from '../../src/story/base/screen'
 import { Needs } from '../../src/story/flight/needs'
 import { Journey, type JourneyPorts } from '../../src/story/journey'
@@ -76,13 +77,16 @@ export function storyRig(calm = false): Rig {
   let latest = frame
   let change: ((frame: FrameData) => FrameData) | null = null
   const send = (message: object): void => void host.handle(message as Parameters<SimHost['handle']>[0])
+  const worlds = new WorldTablesStore()
   const client = {
+    worlds,
     get latest() { return latest },
     onFrame: null as (() => void) | null, onSave: null,
     drainEvents: () => [], drainFeed: () => undefined,
     setSpeed: (speed: number) => send({ type: 'speed', speed }),
     setPace: () => undefined, setRest: (on: boolean) => send({ type: 'rest', on }),
     runTo: (year: number | null) => send({ type: 'runTo', year }),
+    watchWorld: (world: { sysId: number; slot: number } | null) => send({ type: 'watchWorld', world }),
     setAutosave: () => undefined, requestSave: () => { saves++ }, command: () => undefined,
   }
   const link = new Link(client as never, seed)
@@ -116,6 +120,7 @@ export function storyRig(calm = false): Rig {
       host.advance(16)
       const next = host.snapshot(0).frame
       latest = change === null ? next : change(next)
+      worlds.take(latest)
       client.onFrame?.()
       link.step(dt)
       journey.step(dt)

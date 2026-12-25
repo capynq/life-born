@@ -4,10 +4,11 @@ import type { Screen } from '../../base/screen'
 import { Soft } from '../../base/soft'
 import { FRAME } from '../ground/ground.constants'
 import type { View } from '../view/groundView'
-import { CREEP, OVER, SNOW, TIDE } from './aboard.constants'
+import { CREEP, HOMES, OVER, SNOW, TIDE } from './aboard.constants'
 import type { Ages } from './ages/ages'
 import { SHORE } from './ages/ages.constants'
-import { Growth } from './view/growth'
+import type { Growth } from './growth/growth'
+import { growthOf } from './growth/growthOf'
 import { InkTable, type Stuffs } from './view/inkTable'
 import { Page } from './view/page'
 import { paintAges, type Moment } from './view/paintAges'
@@ -20,17 +21,19 @@ interface Sheet {
   before: Uint8Array
   film: Uint8Array
   table: InkTable
+  growth: Growth
 }
 
 /* The land as a sleeper sees it. It lies over the ground while he sleeps, and is gone when all stands still again. */
 export class Dream {
   readonly wheel: Wheel
-  readonly growth = new Growth()
   /* How much of it lies over the ground. */
   share = 0
   private now: Sheet | null = null
   private was: Sheet | null = null
   private show = 1
+  /* Seconds since all that comes has come. */
+  private rests = 0
   /* How far the green has crept. */
   private crept = 0
   private readonly stream = new Stream()
@@ -48,26 +51,34 @@ export class Dream {
   /* The ages of a ground are there. The first ones wait for a sleep; later ones come through those before. */
   take(ages: Ages): void {
     const { now } = this
-    const lived = now !== null && now.ages.stages > 1
     const goesOn = now !== null && this.share > 0
+    const had = goesOn ? now.ages.kind : null
+    const grows = goesOn && (ages.kind === 'homes' ? had !== 'homes' : ages.kind === 'wood' && had === 'bare')
+    const growth = goesOn && had === ages.kind ? now.growth : growthOf(ages, grows ? 0 : 1)
+    const old = now !== null && ages.kind === 'wood' && !growth.grown ? now : { before: ages.land, film: ages.film }
     this.was = goesOn ? now : null
     this.show = goesOn ? 0 : 1
-    const grows = goesOn && !lived && ages.stages > 1
-    const old = grows || (goesOn && lived && !this.growth.grown)
-    const { before, film } = old && now !== null ? now : { before: ages.land, film: ages.film }
-    this.now = { ages, before, film, table: new InkTable() }
+    this.now = { ages, before: old.before, film: old.film, table: new InkTable(), growth }
     if (!goesOn) {
       this.page.blot()
       this.wheel.put(ages.home)
-      this.growth.put(1, ages.stages)
-    } else if (grows) {
-      this.growth.put(0, ages.stages)
     }
   }
 
   /* The land about her lives. */
   get isGreen(): boolean {
-    return this.now !== null && this.now.ages.stages > 1 && this.share > 0
+    return this.now !== null && this.now.ages.kind !== 'bare' && this.share > 0
+  }
+
+  /* How much of the village stands: all of it when he is awake. */
+  get homes(): number {
+    const { now, share, show } = this
+    return share <= 0 ? 1 : now?.ages.kind === 'homes' && (show >= 1 || now.growth.front > 0) ? now.growth.front : 0
+  }
+
+  /* The village has come, and he has seen it for a moment. */
+  get settled(): boolean {
+    return this.now?.ages.kind === 'homes' && this.rests > HOMES.beat
   }
 
   drop(): void {
@@ -79,14 +90,14 @@ export class Dream {
 
   /* `kelvin` is how warm the world is now, `spread` how far from the first steps it is green. */
   step(dt: number, asleep: boolean, kelvin: number, spread: number): void {
-    const { now, wheel, growth } = this
+    const { now, wheel } = this
     if (now === null) {
       return
     }
     this.t += dt
-    const { home, stages } = now.ages
+    const { growth, ages: { home, kind } } = now
     this.crept = this.share <= 0 ? spread : Math.min(spread, this.crept + dt * (asleep ? CREEP.asleep : CREEP.awake))
-    const over = asleep || !wheel.isHome(home) || !growth.grown || this.show < 1 || this.crept < Math.min(spread, CREEP.all)
+    const over = asleep || !wheel.isHome(home) || this.isUnderWay(growth, spread)
     this.share = clamp(this.share + (over ? dt / OVER.come : -dt / OVER.go))
     this.show = Math.min(1, this.show + dt / OVER.change)
     if (this.show >= 1) {
@@ -96,15 +107,20 @@ export class Dream {
       this.page.blot()
       return
     }
-    wheel.step(dt, asleep && this.share >= 1, home)
-    growth.step(dt, asleep, stages, this.calm ? 0 : wheel.soft)
-    if (stages === 1) {
-      growth.put(1, 1)
+    wheel.step(dt, asleep && this.share >= 1, home, kind === 'homes' && this.show >= 1)
+    if (kind !== 'homes' || this.show >= 1) {
+      growth.step(dt, asleep, this.calm ? 0 : wheel.soft)
     }
+    this.rests = growth.grown && this.show >= 1 ? this.rests + dt : 0
     this.stream.step(dt, asleep && !this.calm)
     this.snow.step(asleep && now.ages.tidal ? 64 - this.winter(kelvin) : 64, dt)
     this.wash(this.much.step(asleep && now.ages.tidal && !this.calm ? 1 : 0, dt))
     this.light = wheel.sun(now.ages)
+  }
+
+  /* Something is still to come before his eyes. */
+  private isUnderWay({ grown }: Growth, spread: number): boolean {
+    return !grown || this.show < 1 || this.crept < Math.min(spread, CREEP.all)
   }
 
   /* How far down the snow lies now: as far as the warmth of the world lets it, and it comes and goes. */
@@ -132,26 +148,31 @@ export class Dream {
       return
     }
     const { page, show, crept: reach } = this
-    page.look(p, view)
+    page.look(p, view, was !== null || share < 1)
     if (was !== null) {
-      this.lay(was, light, reach, show, 2)
+      this.lay(was, light, reach, 1)
     }
-    this.lay(now, light, reach, 0, was === null ? 2 : show)
+    this.lay(now, light, reach, was === null ? 1 : show)
     page.over(p, view, share)
   }
 
-  private lay({ ages, before, film, table }: Sheet, light: Sun, reach: number, from: number, to: number): void {
-    const { wheel, growth, stream, tide } = this
+  private lay({ ages, before, film, table, growth }: Sheet, light: Sun, reach: number, share: number): void {
+    const { wheel, stream, tide } = this
     const snow = this.snow.x
     const stuffs: Stuffs = [before, film, ages.land]
     table.mix(stuffs, ages.mats, light, snow < 63)
-    const moment: Moment = { wheel, growth, stream, table, reach, snow, tide, from, to }
+    const moment: Moment = { wheel, growth, stream, table, reach, snow, tide, share: Math.round(share * 256) }
     paintAges(this.page, ages, moment)
   }
 
   /* Where the light comes from now, for what stands on the ground; null when the ground's own sun shines. */
   get sun(): Sun | null {
     return this.share > 0 ? this.light : null
+  }
+
+  /* How far it is night, 0 to 1. */
+  get night(): number {
+    return this.share * (this.light?.lamps ?? 0)
   }
 
   /* What is left of the day's colours on things that stand there: white by day, blue at night. */

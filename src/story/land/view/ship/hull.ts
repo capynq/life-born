@@ -100,6 +100,30 @@ export class Hull {
     }
   }
 
+  /* From a place about her middle inward to the first where she is metal all round it; the place itself while she is not drawn. */
+  onto(x: number, y: number): { x: number; y: number } {
+    const n = Math.ceil(Math.hypot(x, y))
+    for (let k = 0; k < n; k++) {
+      const i = Math.round(x * (1 - k / n))
+      const j = Math.round(y * (1 - k / n))
+      if (this.metal(i, j)) {
+        return { x: i, y: j }
+      }
+    }
+    return { x, y }
+  }
+
+  private metal(x: number, y: number): boolean {
+    for (let j = y - 1; j <= y + 2; j++) {
+      for (let i = x - 1; i <= x + 2; i++) {
+        if (Math.max(Math.abs(i), Math.abs(j)) >= HALF || this.cells[(j + HALF) * SIDE + i + HALF] <= RIM) {
+          return false
+        }
+      }
+    }
+    return true
+  }
+
   private draw(f: Frame, wear: Wear): void {
     const { cells } = this
     const reach = Math.min(HALF - 1, Math.ceil(f.half * TABLE.along) + 1)

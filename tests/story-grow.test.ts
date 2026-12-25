@@ -36,7 +36,7 @@ import { firstStar, flownSystem, openAge600 } from './helpers/storyStar'
 const DT = 1 / 60
 const prep = (cls: 'barren' | 'ocean', seed: number): RigPrep => ({ planet: samplePlanet(cls, seed), cls, starSeed: seed, seedIndex: 1, tempK: 290, look: { ...NEUTRAL_LOOK } })
 const PREP = prep('barren', 77)
-const ask = { prep: PREP, cell: 7000, find: true, light: { x: 0.8, y: 0.6 }, time: 100, turn: 0 }
+const ask = { prep: PREP, people: null, cell: 7000, find: true, light: { x: 0.8, y: 0.6 }, time: 100, turn: 0 }
 const GROUND = bakeGround(ask)
 const KEY: GroundKey = { sysId: 5, slot: 2, moon: -1, spot: GROUND.spot }
 
@@ -52,7 +52,7 @@ function scene(finds = 0) {
   for (let k = 0; k < finds; k++) {
     found.lore.note('ground', `thing${k}`)
   }
-  const works = new Works({ here, ship, pilot, needs, finds: found, puffs: new Puffs(), tracks: new Tracks(), yard: noYard(), water: () => null, sow: () => undefined, oldWorld: () => null })
+  const works = new Works({ here, ship, pilot, needs, finds: found, puffs: new Puffs(), tracks: new Tracks(), yard: noYard(), water: () => null, sow: () => undefined, worldOf: () => null, folk: { at: () => null, owed: () => null, ask: () => undefined, refuse: () => undefined, among: () => false } })
   works.arrive(GROUND, PREP, KEY)
   const run = (s: number, at: { x: number; y: number; held?: boolean }): void => {
     for (let k = 0; k < s / DT; k++) {
@@ -81,6 +81,17 @@ describe('what counts as a find', () => {
     expect(again.finds).toBe(1)
   })
 
+  test('the empty socket shows the world of the piece she grows next, but not on the ground where it lies', () => {
+    const { works, hands, needs } = scene(2)
+    const asked: string[] = []
+    works.bench.worldOf = (limb) => (asked.push(limb), null)
+    const growing = new Growing(works.bench, hands)
+    expect(growing.sockets?.world).toBeUndefined()
+    needs.grown.grow('eye')
+    growing.sockets?.world?.()
+    expect(asked).toEqual(['jump'])
+  })
+
   test('each flies to her as a spark, and is seen in its socket when it is there', () => {
     const { works, hands } = scene(2)
     const growing = new Growing(works.bench, hands)
@@ -100,7 +111,7 @@ describe('what counts as a find', () => {
     expect(yard.wreck).not.toBeNull()
     expect(growing.sockets?.world).toBeUndefined()
     yard.wreck = null
-    expect(growing.sockets?.world).toBe(works.bench.oldWorld)
+    expect(growing.sockets?.world).toBeDefined()
   })
 })
 
@@ -141,7 +152,7 @@ describe('the lens of the old ship', () => {
     }
     expect(seam.left).toBe(0)
     expect(needs.grown.has('eye')).toBe(true)
-    expect(needs.grown.next).toBeNull()
+    expect(needs.grown.next).toBe('jump')
     const again = new Needs()
     again.restore(needs.state)
     expect(again.grown.has('eye')).toBe(true)

@@ -62,7 +62,7 @@ describe('where the old ship lies', () => {
     expect(beds.length).toBeGreaterThan(5)
     expect(bedsOf(world)).toEqual(beds)
     expect(beds.filter((cell) => isPool(world, cell))).toEqual([])
-    expect(bakeGround({ prep, cell: 4000, find: true, home: beds[0], light: { x: 1, y: 0 }, time: 0, turn: 0 }).spot).toBe(beds[0])
+    expect(bakeGround({ prep, people: null, cell: 4000, find: true, home: beds[0], light: { x: 1, y: 0 }, time: 0, turn: 0 }).spot).toBe(beds[0])
   })
 
   test('is a lit place before her when her world is first near, and stays', () => {
@@ -147,18 +147,18 @@ test('the scanner in her nose passes the old ship on until she was seen whole', 
     scout.step(1 / 60, true, 450)
     return scout.ray.near.find((k) => k.id === `world${old.id}`)?.model
   }
-  expect(model()).toBe('rocket')
+  expect(model()).toBe('ship')
   finds.known = true
   expect(model()).toBeDefined()
-  expect(model()).not.toBe('rocket')
+  expect(model()).not.toBe('ship')
 })
 
 test('her world answers the scan with her outline and no word, until she was read', () => {
   const { flight, old } = sky()
   const look = { x: flight.lens.px, y: flight.lens.py, dir: 0, aim: null, reach: 400 }
   const of = (w: typeof old | null) => spaceSights(flight, look, w).find((s) => s.id === `world${old.id}`)
-  expect(of(old)).toMatchObject({ model: 'rocket', word: '' })
-  expect(of(null)?.model).not.toBe('rocket')
+  expect(of(old)).toMatchObject({ model: 'ship', word: '' })
+  expect(of(null)?.model).not.toBe('ship')
 })
 
 test('her world is seen in the empty socket once it was near, asked for only until it is made', () => {

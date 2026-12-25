@@ -1,6 +1,7 @@
 import { mix, type RGB } from '../../../base/math'
 import type { Screen } from '../../../base/screen'
 import { paintEye } from '../../../paint/eyePaint'
+import { HEART_AT, paintHeart } from '../../../yonder/paint/paintGleam'
 import { DARK, EDGE, EYE } from '../../../paint/ship.constants'
 import type { Wear } from '../../../paint/shipWear'
 import { FORE } from '../../ground/ground.constants'
@@ -56,6 +57,9 @@ function leg(p: Screen, f: Frame, k: number, foot: Foot, weak: number): void {
 
 const hull = new Hull()
 
+/* The place on her metal nearest inward of one about her middle, as she was last drawn. */
+export const onHull = (x: number, y: number): Foot => hull.onto(x, y)
+
 function legs(p: Screen, f: Frame, front: boolean, weak: number): void {
   if (f.s.legs < 0.05) {
     return
@@ -109,6 +113,9 @@ function lamps(p: Screen, f: Frame, wear: Wear, t: number): void {
   if (wear.eye) {
     const [x, y] = at(EYE.at, 0, f.thick * 0.9)
     paintEye(p, x, y, f.s.len * 0.055, 1, t)
+  }
+  if (wear.heart) {
+    paintHeart(p, ...at(HEART_AT, 0, f.thick), f.s.len * 0.05, 1, t)
   }
   if (f.s.heat > 0) {
     p.glow(f.x, f.y, f.s.len * 0.95, GLOW_IN, f.s.heat * 0.55, 5)

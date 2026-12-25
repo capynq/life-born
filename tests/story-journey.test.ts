@@ -21,6 +21,9 @@ import { LAND_RUNG } from '../src/surface/lifeGate'
 import { updateSettings } from '../src/ui/settingsModel'
 import { browserStorage } from '../src/ui/storage'
 import type { FrameData } from '../src/worker/protocol'
+import type { Fall } from '../src/story/land/ports'
+import { pullOf } from '../src/story/leap/gravity'
+import { PULL } from '../src/story/leap/leap.constants'
 import { answerGround, openPage, StillWorker, storyAt, wakeStory } from './helpers/storyPage'
 import { firstStar, openAge600 } from './helpers/storyStar'
 
@@ -78,6 +81,39 @@ function landed(speed = 0) {
   expect(landings.land.phase).toBe('foot')
   return { ...s, landings, land: landings.land, fast, ground }
 }
+
+describe('the cleft', () => {
+  test('is there for a story kept before it was, on a world where she can come down, with its place', () => {
+    const { finds, scene } = awake().stay
+    const { rift } = finds
+    expect(rift).not.toBeNull()
+    expect(rift?.spot).toBeGreaterThanOrEqual(0)
+    const { planets } = scene.flight.system.facts
+    expect(scene.flight.system.worlds.some((w) => planets[w.planet].slot === rift?.slot && w.moon === rift.moon)).toBe(true)
+  })
+
+  test('lies where she comes down on its world, and he leaps there as it pulls', () => {
+    const s = awake()
+    const { landings, scene, finds } = s.stay
+    const { system, ship } = scene.flight
+    const { rift } = finds
+    const world = system.worlds.find((w) => system.facts.planets[w.planet].slot === rift?.slot && w.moon === rift?.moon)
+    if (rift === null || world === undefined) {
+      throw new Error('no cleft')
+    }
+    Object.assign(ship, { x: world.x + world.r, y: world.y, vx: world.vx, vy: world.vy })
+    ship.feel(system)
+    landings.begin(world, 0, 0)
+    const ground = answerGround()
+    expect(ground.spot).toBe(rift.spot)
+    expect(ground.yonder?.isles.length).toBeGreaterThan(1)
+    s.step(12)
+    const { land } = landings
+    expect(land.afoot.springs.leap.pull).toBeCloseTo(pullOf((land as unknown as { fall: Fall }).fall.prep), 6)
+    expect(land.afoot.springs.leap.pull).not.toBe(PULL.earth)
+    expect(land.here.ground?.yonder).toEqual(ground.yonder)
+  })
+})
 
 /* He lies down, and the years run. */
 function asleep() {

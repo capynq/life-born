@@ -14,13 +14,14 @@ import { CLOCK, DRIFT, MARK, MOSS, WINDOW } from './aboard.constants'
 import { Dream } from './dream'
 import { Sleep } from './sleep'
 
-/* What he does next: takes off, moves her a little, or climbs out, perhaps toward a place on the screen. */
-export type Next = 'rise' | 'hover' | 'out'
+/* What he does next: takes off, moves her a little, goes over to those whose smoke he sees, or climbs out, perhaps toward a place on the screen. */
+export type Next = 'rise' | 'hover' | 'away' | 'out'
 
-/* Where the pointer is: on her, or on the mark over her. */
+/* Where the pointer is: on her, on the mark over her, or on smoke that rises beyond the ground. */
 export interface Aim {
   ship: boolean
   mark: boolean
+  smoke: boolean
 }
 
 /* He is aboard, and she stands where she stood: he sleeps, takes off or climbs out again. */
@@ -48,8 +49,9 @@ export class Aboard {
     this.moss = 0
   }
 
-  enter(): void {
-    this.next = null
+  /* `next` is what he came in for. */
+  enter(next: Next | null = null): void {
+    this.next = next
     this.free = false
   }
 
@@ -80,6 +82,11 @@ export class Aboard {
     this.sill.step(inside ? 1 : 0, dt)
     this.drift.step(sleep.asleep && !this.calm ? 1 : 0, dt)
     dash.step(dt, 0)
+  }
+
+  /* How far her sill has come up into the picture. */
+  get sillUp(): number {
+    return this.sill.x
   }
 
   /* How near a world her old clock thinks she is: asleep the years run past her, and it runs with them. */
@@ -129,6 +136,9 @@ export class Aboard {
 function nextOf(will: Will, aim: Aim): Next | null {
   if (will.rise || will.y < -0.5 || (will.click !== null && aim.mark)) {
     return 'rise'
+  }
+  if (will.click !== null && aim.smoke) {
+    return 'away'
   }
   if (will.y > 0.5 || (will.click !== null && !aim.ship)) {
     return 'out'

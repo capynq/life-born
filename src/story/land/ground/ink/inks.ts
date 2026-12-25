@@ -10,6 +10,7 @@ import { globeInks } from './globeTones'
 import type { SunWay } from '../ground'
 import { BARE_INK, DRY_INK, FILM_INK, FROST_INK, GREY_INK, LAVA_INK, SUN_UP, type Inks } from '../ground.constants'
 import type { GroundWorld } from '../groundWorld'
+import { darkRock } from '../../../yonder/ground/deepen'
 
 export interface GroundInks {
   bare: Uint32Array
@@ -45,20 +46,21 @@ export interface Stuff {
   tint: Rgb
 }
 
-export function stuffOf(world: GroundWorld, site: CloserSite, dry: boolean): Stuff {
+export function stuffOf(world: GroundWorld, site: CloserSite, dry: boolean, dyes: Inks): Stuff {
   const inputs = world.climate.tint
   const rock = inputs === undefined ? null : rockTintOf(inputs.look.metals, inputs.look.age, inputs.massEarth, inputs.tempK)
   const kind = bareInkOf(world, dry)
   const seen = kind === FROST_INK || kind === GREY_INK
   const own = kind !== null && seen ? globeInks(world, kind, kind === FROST_INK) : kind
-  const lay = (inks: Inks, stained: boolean): Albedo => layAlbedo(site, inks, SUMMER, 0, new Uint8Array(MAT_NAMES.length * 3), stained ? rock : null)
+  const lay = (inks: Inks, stained: boolean): Albedo => layAlbedo(site, { ...dyes, ...inks }, SUMMER, 0, new Uint8Array(MAT_NAMES.length * 3), stained ? rock : null)
   const land = lay(own ?? {}, !seen)
+  darkRock(land)
   return { land, film: own === null ? land.slice() : lay({ ...own, ...FILM_INK }, false), tint: (inputs === undefined ? null : starTintOf(inputs)) ?? [1, 1, 1] }
 }
 
 /* Two tables for one ground, as it is and as life would have it, under the sun of the place. */
-export function mixInks(world: GroundWorld, site: CloserSite, dry: boolean, side: number, up: number): GroundInks {
-  const { land, film, tint } = stuffOf(world, site, dry)
+export function mixInks(world: GroundWorld, site: CloserSite, dry: boolean, side: number, up: number, dyes: Inks): GroundInks {
+  const { land, film, tint } = stuffOf(world, site, dry, dyes)
   const sun = sunAt(side, Math.min(SUN_UP.most, Math.max(SUN_UP.least, up)), tint)
   const bare = new Uint32Array(TONES * 2)
   const green = new Uint32Array(TONES * 2)

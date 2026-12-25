@@ -14,6 +14,14 @@ export const ramp = (...colours: string[]): readonly RGB[] => colours.map(hex)
 /* One opaque cell as the picture holds it. */
 export const packed = (r: number, g: number, b: number): number => (0xff000000 | (b << 16) | (g << 8) | r) >>> 0
 
+/* One opaque cell laid over another: `share` runs from 0, all the first, to 256, all the second. */
+export function blended(a: number, b: number, share: number): number {
+  const rest = 256 - share
+  const rb = ((Math.imul(a & 0xff00ff, rest) + Math.imul(b & 0xff00ff, share)) >>> 8) & 0xff00ff
+  const g = ((Math.imul(a & 0xff00, rest) + Math.imul(b & 0xff00, share)) >>> 8) & 0xff00
+  return (0xff000000 | rb | g) >>> 0
+}
+
 export const clamp = (v: number, a = 0, b = 1): number => (v < a ? a : v > b ? b : v)
 
 export function smooth(a: number, b: number, v: number): number {

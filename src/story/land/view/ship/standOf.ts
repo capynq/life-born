@@ -29,7 +29,7 @@ export function standOf({ ship, here, way, phase, board }: { ship: Shuttle; here
     legs: ship.legs.x,
     sun: here.ground !== null && q > 0.3 ? stepped(board.dream.sun) ?? here.ground.sun : { x: fall.light.x, y: fall.light.y, z: SUN_UP.least },
     door: ship.door.x,
-    heat: phase === 'down' ? smooth(0.12, 0.28, q) * (1 - smooth(0.4, 0.6, q)) * (1 + (fall.fast ?? 0)) : 0,
+    heat: phase === 'down' && !way.hops ? smooth(0.12, 0.28, q) * (1 - smooth(0.4, 0.6, q)) * (1 + (fall.fast ?? 0)) : 0,
     tip: ship.tip,
     moss: board.moss,
     home: board.home * smooth(0.3, 0.8, q),

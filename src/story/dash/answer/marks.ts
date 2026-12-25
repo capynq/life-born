@@ -3,7 +3,7 @@ import { rigPrepsOf } from '../../globes/rigPreps'
 import type { Finds } from '../../hands/finds'
 import { tellOf } from '../../scan/space/tells'
 import type { StorySystem, World } from '../../system/storySystem'
-import type { FarLight } from '../../view/farLights'
+import type { FarLights } from '../../view/farLights'
 import type { Lens } from '../../view/lens'
 import type { Picture } from './answer.constants'
 import { wantsOf } from './answers'
@@ -40,15 +40,15 @@ export class Marks {
     return w === undefined ? null : (w.parent ?? w)
   }
 
-  /* Over the world itself, or beside its light at the edge of the picture; a moon's stands by its planet's. */
-  all(lens: Lens, far: readonly FarLight[], asked: Need | null): Mark[] {
+  /* Over the world itself, or beside its light at the edge of the picture, which may be its planet's. */
+  all(lens: Lens, far: FarLights, asked: Need | null): Mark[] {
     const out: Mark[] = []
     for (const w of [null, ...this.system.worlds]) {
       const picture = w === null ? this.sun(asked) : this.helps(w, asked)
       if (picture === null) {
         continue
       }
-      const light = far.find((k) => k.shown && k.world === (w?.parent ?? w))
+      const light = far.of(w)
       const x = light?.x ?? lens.x(w?.x ?? 0)
       const y = light?.y ?? lens.y(w?.y ?? 0) - (w?.r ?? this.system.sunR) * lens.z
       if (!out.some((k) => Math.abs(k.x - x) < 12 && Math.abs(k.y - y) < 12)) {

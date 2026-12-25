@@ -1,14 +1,14 @@
 import { layGround } from '../../../render/closer/land/bareGround'
 import { makeField, type Field } from '../../../render/closer/land/field'
-import { lightPicture, stepsOf } from '../../../render/closer/light/lut'
+import { lightPicture, MAT_AT, stepsOf } from '../../../render/closer/light/lut'
 import { NORMALS } from '../../../render/closer/light/normals'
 import { crease, makePicture, takePicture } from '../../../render/closer/light/picture'
 import { castShade } from '../../../render/closer/light/shadow'
 import { sunAt } from '../../../render/closer/light/sun'
 import { FAMILY, type CloserSite } from '../../../render/closer/types'
 import { LAND_RUNG } from '../../../surface/lifeGate'
-import type { Ground, GroundAsk, Stone } from './ground'
-import { FORE, FRAME, SUN_UP } from './ground.constants'
+import type { Ground, GroundAsk, Stone, Tree } from './ground'
+import { DOOR_LIGHT, DRY_SHARE, FORE, FRAME, SOON, SUN_UP } from './ground.constants'
 import { groundWorldOf, isAirless, isMolten, isOpenWater, type GroundWorld } from './groundWorld'
 import { mixInks } from './ink/inks'
 import { markBy, placeBy, placesOf, type PlaceKind } from '../../grow/places'
@@ -20,22 +20,27 @@ import { layStones } from './stones'
 import { layShelves, shoreDistances } from './tide'
 import { WideLand } from './wideLand'
 import { layWoods } from './woods'
-
-/* Ground this far from the water is the last that life takes. */
-const DRY_REACH = 260
-
-const DRY_SHARE = 0.08
+import { layVillages, raiseVillages, type Laid, type Taken } from '../../village/lay/layVillages'
+import { openDoors } from '../../village/lay/raise'
+import { inkOfPeople } from '../../village/dyes'
+import { deepen } from '../../yonder/ground/deepen'
+import { layIslets } from '../../yonder/ground/islets'
+import { CleftPlan } from '../../yonder/ground/cleftPlan'
+import { raiseDry } from '../../yonder/ground/dryLand'
+import { layCleft } from '../../yonder/ground/layCleft'
+import type { Islet, Yonder } from '../../yonder/yonder'
 
 /* How soon life takes each cell: what is wet first, the rest in ragged patches. */
 function soonOf(f: Field, land: WideLand, far: Float32Array, wet: Uint8Array): Uint8Array {
+  const { reach, late, patch, fine, grain, least, more } = SOON
   const out = new Uint8Array(far.length)
   for (let o = 0; o < out.length; o++) {
     const i = o % f.w
     const x = i - FRAME.ox
     const y = ((o - i) / f.w - FRAME.oy) / FORE
-    const n = land.noise.fbm(x / 34 + 17, y / 34 + 3) * 0.75 + land.noise.at(x / 5, y / 5 + 90) * 0.25
-    const near = wet[o] > 0 ? 1 : 1 - Math.min(1, far[o] / DRY_REACH) * 0.7
-    out[o] = Math.round(255 * Math.min(1, Math.max(0, (0.15 + n * 1.3) * near)))
+    const n = land.noise.fbm(x / patch + 17, y / patch + 3) * (1 - grain) + land.noise.at(x / fine, y / fine + 90) * grain
+    const near = wet[o] > 0 ? 1 : 1 - Math.min(1, far[o] / reach) * late
+    out[o] = Math.round(255 * Math.min(1, Math.max(0, (least + n * more) * near)))
   }
   return out
 }
@@ -44,6 +49,7 @@ function light(f: Field, side: number, up: number): { tones: Uint16Array; cell: 
   const p = makePicture(FRAME.w, FRAME.h)
   takePicture(f, p)
   crease(f, p)
+  deepen(p)
   const sun = sunAt(side, Math.min(SUN_UP.most, Math.max(SUN_UP.least, up)))
   const shade = new Int16Array(f.top.length)
   const steps = new Uint8Array(NORMALS)
@@ -74,46 +80,75 @@ export interface Bed {
   far: Float32Array
   wet: Uint8Array
   soon: Uint8Array
+  /* The villages that stand on it, and what they keep free. */
+  villages: Laid
   stones: Stone[]
   dry: boolean
   molten: boolean
+  /* The cleft and what lies about it, where there is one. */
+  yonder: Yonder | null
+  plan: CleftPlan | null
+  isles: Islet[]
   holds: PlaceKind | null
   side: number
   up: number
 }
 
-export function layBed({ prep, cell: asked, find, marks = false, home = null, light: way, time, turn }: Pick<GroundAsk, 'prep' | 'cell' | 'find' | 'marks' | 'home' | 'light' | 'time' | 'turn'>): Bed {
+export function layBed({ prep, cell: asked, find, marks = false, home = null, people, light: way, time, turn, known = [], stood = null, yonder: ask }: Omit<GroundAsk, 'key' | 'ship'>): Bed {
   const hang = hangOf(prep, way, time, turn)
   const world = groundWorldOf(prep, hang.season)
   const { cols } = world.surface
   const places = placesOf(world, prep)
   const cell = !find ? asked : ((marks ? markBy(places, asked, cols, home) : null) ?? home ?? landingCell(world, asked))
+  /* The cleft runs through one ground of its world only. */
+  const yonder = find && home !== null && cell !== home ? undefined : ask
   const molten = world.surface.terrain.some((_, c) => isMolten(world.surface, c))
   const site = siteAt(world, cell)
   const land = new WideLand(site, FAMILY.riverstone)
   const f = makeField(FRAME)
   layGround(f, land)
-  const far = shoreDistances(f.matTop, f.w)
+  const plan = yonder === undefined ? null : new CleftPlan(yonder, site.key, land.noise)
+  const inside = plan?.everywhere(f.w, f.h) ?? null
+  if (plan !== null && inside !== null) {
+    raiseDry(f, plan, inside)
+  }
+  const open = shoreDistances(f.matTop, f.w)
+  const isles = molten || yonder !== undefined ? [] : layIslets(f, land.noise, open, site.key)
+  const far = isles.length === 0 ? open : shoreDistances(f.matTop, f.w)
   const wet = layShelves(f, land, far, molten)
   const soon = soonOf(f, land, far, wet)
-  return { world, cell, site, land, f, far, wet, soon, stones: layStones(f, land, site.key), dry: isDry(world), molten, holds: placeBy(places, cell, cols, 0)?.kind ?? null, ...sunOver(hang, cell) }
+  const cleft = plan === null || inside === null ? null : layCleft(f, plan, inside, soon, wet)
+  const lie = { w: f.w, h: f.h, top: f.top, wet }
+  /* No one settles where the ground is torn open. */
+  const villages = layVillages(f, lie, land.noise, world, { people: plan === null ? people : null, spot: cell, known, stood })
+  return { world, cell, site, land, f, far, wet, soon, villages, stones: layStones(f, land, site.key, villages.taken, plan), yonder: cleft, plan, isles, dry: isDry(world), molten, holds: placeBy(places, cell, cols, 0)?.kind ?? null, ...sunOver(hang, cell) }
 }
+
+/* What stays free of trees: what the villages need, and what they have felled. */
+export const clearedBy = ({ taken, felled }: Laid): Taken => (col, row, r) => taken(col, row, r) || felled(col, row)
 
 /* The ground about a cell of a world: the game's own near ground, larger, with stones, woods and the way into the water. */
 export function bakeGround(ask: Omit<GroundAsk, 'key'>): Ground {
-  const { world, cell, site, land, f, far, wet, soon, stones, dry, molten, holds, side, up } = layBed(ask)
-  if (world.rung >= LAND_RUNG) {
-    layWoods(f, land, ask.ship)
+  const { world, cell, site, land, f, far, wet, soon, villages, stones, dry, molten, holds, yonder, plan, isles, side, up } = layBed(ask)
+  const { hamlets, ruins } = villages
+  let trees: Tree[] = []
+  raiseVillages(f, villages)
+  const floor = f.top.slice()
+  if (world.rung >= LAND_RUNG || hamlets.length > 0) {
+    trees = layWoods(f, land, clearedBy(villages), ask.ship, 1, plan)
   }
   for (let o = 0; o < wet.length; o++) {
     wet[o] = f.owner[o] === 0 ? wet[o] : 0
   }
-  const inks = mixInks(world, site, dry, side, up)
+  const inks = mixInks(world, site, dry, side, up, inkOfPeople(ask.people))
   const { tones, cell: shown } = light(f, side, up)
+  for (const h of hamlets) {
+    openDoors(f, h, shown, (o, mat) => (tones[o] = (mat << MAT_AT) | DOOR_LIGHT))
+  }
   const ground: Ground = {
-    w: FRAME.w, h: FRAME.h, rows: f.h, tones, cell: shown, ink: new Uint32Array(tones.length), bare: inks.bare, green: inks.green, top: f.top, wet,
+    w: FRAME.w, h: FRAME.h, rows: f.h, tones, cell: shown, ink: new Uint32Array(tones.length), bare: inks.bare, green: inks.green, top: f.top, floor, wet,
     shore: Uint8Array.from(far, (d) => Math.min(255, Math.round(d * 2))), soon, spot: cell, sun: inks.way, dust: inks.dust,
-    dry, airless: isAirless(world.surface), molten, stones, holds,
+    dry, airless: isAirless(world.surface), molten, stones, trees, hamlets, ruins, holds, ...(yonder === null ? {} : { yonder }), ...(isles.length === 0 ? {} : { isles }),
   }
   for (let row = 0; row < FRAME.h; row++) {
     layRow(ground, row, 0, FRAME.w, 0, [])

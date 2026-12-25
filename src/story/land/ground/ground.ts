@@ -2,12 +2,22 @@ import type { RigPrep } from '../../../render/closeBodyRig'
 import type { AgesAsk } from '../aboard/ages/ages'
 import type { PlaceKind } from '../../grow/places'
 import type { Cell } from '../here'
+import type { Hamlet, People, Rooted } from '../../village/village'
+import type { Islet, Yonder, YonderAsk } from '../../yonder/yonder'
 
 /* A stone that lies about, in cells of the ground. */
 export interface Stone {
   col: number
   row: number
   r: number
+}
+
+/* A tree by its foot, and how high its crown stands. */
+export interface Tree {
+  col: number
+  row: number
+  high: number
+  kind: number
 }
 
 /* The way to the sun: right, toward the viewer, up. */
@@ -31,6 +41,8 @@ export interface Ground {
   /* The cell of the field a cell of the picture shows, and how high each cell of the field is. */
   cell: Int32Array
   top: Int16Array
+  /* The same without the trees: where the boots go. */
+  floor: Int16Array
   wet: Uint8Array
   /* Twice the distance to the shoreline, on land and in water alike. */
   shore: Uint8Array
@@ -44,6 +56,15 @@ export interface Ground {
   airless: boolean
   molten: boolean
   stones: Stone[]
+  trees: Tree[]
+  /* The villages that stand on it. */
+  hamlets: Hamlet[]
+  /* What is left of those that fell. */
+  ruins: Hamlet[]
+  /* The cleft and what lies about it, where there is one. */
+  yonder?: Yonder
+  /* Small islands off the shores. */
+  isles?: Islet[]
   /* What the place itself is rich in, as the marks on the world's disc tell. */
   holds: PlaceKind | null
 }
@@ -54,6 +75,8 @@ export interface GroundAsk {
   /* The cell of the world's map, row * cols + col; `find` lets her come down on the nearest shore instead. */
   cell: number
   find: boolean
+  /* Who lives on this world, if anyone does. */
+  people: People | null
   /* She sees where iron and gleaming things lie, and comes down there when one points at it. */
   marks?: boolean
   /* Else, with `find`, she comes down here, where something waits. */
@@ -64,6 +87,11 @@ export interface GroundAsk {
   turn: number
   /* Where she stands by now: no tree comes up there. */
   ship?: Cell
+  /* The villages and ruins that lie here already: they stay where they are. */
+  known?: readonly Rooted[]
+  /* Where she stands by now: whatever they build or sow they leave her that place, and no new village comes close. */
+  stood?: Cell | null
+  yonder?: YonderAsk
 }
 
 /* All that can be asked of the worker. */

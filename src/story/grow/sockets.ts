@@ -1,9 +1,6 @@
 import type { Screen } from '../base/screen'
 import { BACK, BOW, EMPTY, GOLD, GROWTHS } from './grow.constants'
 import type { Sheet } from '../globes/globeClient'
-import { TINY_OFTEN, STEEL } from '../glint/glint.constants'
-import { gleamAt } from '../glint/glint'
-import { rays } from '../paint/space'
 import { paintFace } from '../land/view/face'
 import type { Grown, Limb, Piece } from './grown'
 import { paintMissing, paintPiece } from './paintPiece'
@@ -59,8 +56,6 @@ export function paintPlaceOf(p: Screen, { piece, has, world }: Sockets, x: numbe
     paintMissing(p, piece, cx, cy, GOLD, a * (0.7 + 0.3 * Math.sin(t * 3)))
     if (sheet !== null) {
       paintFace(p, sheet, cx + 0.5, cy + 0.5, sheet.r, 1)
-      const gleam = gleamAt(t * TINY_OFTEN)
-      rays(p, cx + 1, cy - 1, Math.round(3 * gleam), STEEL, gleam)
     }
   }
 }

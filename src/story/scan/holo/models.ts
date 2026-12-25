@@ -1,8 +1,10 @@
 import { hash, mix, TAU } from '../../base/math'
 import { arc, ball, line, moved, ring, wheel, type Line, type P } from './lines'
+import { knobLines } from '../../knob/knobLines'
 import { shipLines } from './shipLines'
+import { gleamLines, heartLines, hoopsLines, printLines } from '../../yonder/paint/yonderLines'
 
-export type Model = 'stone' | 'plate' | 'drop' | 'sprout' | 'nose' | 'nozzle' | 'dome' | 'pod' | 'leg' | 'ship' | 'globe' | 'bands' | 'star' | 'lens' | 'eye' | 'rocket'
+export type Model = 'stone' | 'plate' | 'drop' | 'sprout' | 'nose' | 'nozzle' | 'dome' | 'pod' | 'leg' | 'ship' | 'globe' | 'bands' | 'star' | 'knob' | 'print' | 'hoops' | 'gleam' | 'heart' | 'lens' | 'eye'
 
 /* Stones come in so many shapes. */
 const STONES = 6
@@ -11,8 +13,6 @@ const CORNERS = 6
 const BELL = [[0.34, 0.9], [0.4, 0.5], [0.24, 0.24], [0.42, -0.2], [0.66, -0.62], [0.8, -0.9]] as const
 const DROP = [[0, 1], [0.14, 0.66], [0.38, 0.24], [0.6, -0.18], [0.62, -0.5], [0.4, -0.82], [0, -0.95]] as const
 const NOSE = [[0, 1], [0.24, 0.84], [0.42, 0.5], [0.54, 0], [0.6, -0.6], [0.6, -0.9]] as const
-const HULL = [[0, 1.25], [0.16, 1.02], [0.34, 0.6], [0.42, 0.1], [0.36, -0.45], [0.26, -0.72]] as const
-const FLUE = [[0.16, -0.72], [0.28, -1.02]] as const
 const TORN = [[-1, -0.1], [-0.6, -0.55], [0.15, -0.5], [0.7, -0.62], [1, 0], [0.55, 0.5], [-0.2, 0.42], [-0.7, 0.6], [-1, -0.1]] as const
 
 /* Three rows of corners and a peak, with a vein through it. */
@@ -111,25 +111,14 @@ const star = (): Line[] => [
   }),
 ]
 
-/* A ship of her make from far off, upright as she once stood: only as many lines as so small a drawing can bear. */
-const rocket = (): Line[] => [
-  ...wheel(HULL, 6, [2, 4]), ...wheel(FLUE, 6, [1]),
-  ...moved([line(2, ...ring(0.17, 0, 14))], ([x, , z]) => [x, z + 0.36, 0.42]),
-  ...[0, 1, 2].flatMap((k): Line[] => {
-    const a = (k / 3) * TAU + 0.5
-    const out = (r: number, y: number): P => [Math.cos(a) * r, y, Math.sin(a) * r]
-    return [line(1, out(0.4, 0.05), out(0.86, -0.5), out(0.92, -1.1), out(0.62, -0.72), out(0.34, -0.55))]
-  }),
-]
-
-const MAKE: Record<Model, (seed: number) => Line[]> = { stone, plate, drop: () => wheel(DROP, 7, [2, 3, 4, 5]), sprout, nose, nozzle, dome, pod, leg, ship: shipLines, globe: () => ball(1, 9, 5), bands, star, lens, eye, rocket }
+const MAKE: Record<Model, (seed: number) => Line[]> = { stone, plate, drop: () => wheel(DROP, 7, [2, 3, 4, 5]), sprout, nose, nozzle, dome, pod, leg, ship: shipLines, globe: () => ball(1, 9, 5), bands, star, knob: knobLines, print: printLines, hoops: hoopsLines, lens, eye, gleam: gleamLines, heart: heartLines }
 
 /* The drawings, each made when it is first wanted. */
 export class Models {
   private readonly made = new Map<string, Line[]>()
 
   of(m: Model, seed: number): Line[] {
-    const shape = m === 'stone' ? seed % STONES : 0
+    const shape = m === 'stone' ? seed % STONES : m === 'knob' ? seed : 0
     const id = `${m}${shape}`
     const was = this.made.get(id)
     if (was !== undefined) {

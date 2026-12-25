@@ -1,7 +1,7 @@
 import type { Blocked } from '../footing'
 import { FORE, WET } from '../ground/ground.constants'
 import type { Cell, Here } from '../here'
-import { EDGE, PACE, STEP_UP, type Facing } from './pilot.constants'
+import { CLIMB, EDGE, PACE, STEP_UP, type Facing } from './pilot.constants'
 
 const WAYS = [0.35, 0.7, 1.05, 1.4, 1.8]
 /* So near a place he is there; into water he goes all the way. */
@@ -22,13 +22,21 @@ export class Pilot implements Cell {
   /* Something lies in his arms, held up over his head. */
   laden = false
   arms = false
+  /* Seconds left of shaking his head. */
+  nay = 0
+  /* Hoops under his boots, and whether they have him in the air now, `climb` over the ground. */
+  springs = false
+  aloft = false
+  /* How fast he goes up or, below 0, down; 1 is as he left the ground. */
+  lift = 0
   /* The way he last walked: there he looks. */
   look = Math.PI / 2
   goal: Cell | null = null
   /* Where he walks first on the way there. */
   via: Cell | null = null
-  private vx = 0
-  private vy = 0
+  /* Cells a second, right and toward the viewer. */
+  vx = 0
+  vy = 0
   private side = 1
   private stuck = 0
 
@@ -38,7 +46,9 @@ export class Pilot implements Cell {
     this.goal = goal
     this.stop()
     this.climb = 0
+    this.nay = 0
     this.bend = 0
+    this.aloft = false
     this.face = 'front'
   }
 
@@ -51,6 +61,7 @@ export class Pilot implements Cell {
   /* One step of time; (wx, wy) is where the keys send him. True whenever a boot is set down. */
   step(dt: number, wx: number, wy: number, here: Here, blocked: Blocked): boolean {
     const keys = wx !== 0 || wy !== 0
+    this.nay = keys || this.goal !== null ? 0 : Math.max(0, this.nay - dt)
     if (keys) {
       this.goal = null
     }
@@ -87,9 +98,11 @@ export class Pilot implements Cell {
 
   private move(dt: number, here: Here, blocked: Blocked): void {
     const from = here.height(this.col, this.row)
+    const [up, down] = this.stuck > CLIMB.after ? [CLIMB.up, CLIMB.down] : [STEP_UP, STEP_UP]
+    const steps = (rise: number): boolean => rise <= up && rise >= -down
     const free = (col: number, row: number): boolean => {
       const g = here.ground
-      return g !== null && col >= EDGE.x && row >= EDGE.top && col <= g.w - EDGE.x && row <= g.h - EDGE.foot && here.wet(col, row) < WET.deep && Math.abs(here.height(col, row) - from) <= STEP_UP && !blocked(col, row)
+      return g !== null && col >= EDGE.x && row >= EDGE.top && col <= g.w - EDGE.x && row <= g.h - EDGE.foot && here.wet(col, row) < WET.deep && !here.lost(col, row) && steps(here.height(col, row) - from) && !blocked(col, row)
     }
     const col = this.col + this.vx * dt
     const row = this.row + this.vy * FORE * dt
@@ -104,7 +117,8 @@ export class Pilot implements Cell {
       this.vx = 0
       this.vy = 0
     }
-    if (this.goal !== null && ++this.stuck > (slid ? PATIENCE.sliding : PATIENCE.blocked)) {
+    this.stuck++
+    if (this.goal !== null && this.stuck > (slid ? PATIENCE.sliding : PATIENCE.blocked)) {
       this.goal = null
       this.stuck = 0
     }

@@ -1,5 +1,6 @@
 import { bayer, type RGB } from '../base/math'
 import type { Screen } from '../base/screen'
+import { GLEAM_R, paintGleam } from '../yonder/paint/paintGleam'
 import type { Piece } from './grown'
 
 const BRASS: readonly RGB[] = [[92, 58, 40], [188, 132, 70], [255, 220, 140]]
@@ -32,7 +33,7 @@ function lens(p: Screen, x: number, y: number, t: number): void {
 }
 
 /* How each looks, and the radius of its outline in a socket. */
-const LOOKS: Record<Piece, { paint: (p: Screen, x: number, y: number, t: number) => void; r: number }> = { lens: { paint: lens, r: R } }
+const LOOKS: Record<Piece, { paint: (p: Screen, x: number, y: number, t: number) => void; r: number }> = { lens: { paint: lens, r: R }, gleam: { paint: paintGleam, r: GLEAM_R } }
 
 export const paintPiece = (p: Screen, piece: Piece, x: number, y: number, t: number): void => LOOKS[piece].paint(p, x, y, t)
 

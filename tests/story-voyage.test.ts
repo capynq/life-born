@@ -257,6 +257,20 @@ describe('for calm eyes', () => {
     expect(changed).toBeLessThan(0.01)
   }, 60_000)
 
+  test('on foot the picture does not run ahead of a leap', () => {
+    const ahead = (calm: boolean): number => {
+      const afoot = begun({}, calm).journey.stay?.landings.land.afoot
+      if (afoot === undefined) {
+        throw new Error('no star')
+      }
+      Object.assign(afoot.springs.leap, { aloft: true })
+      afoot.pilot.vx = 60
+      return afoot.springs.eye.col - afoot.pilot.col
+    }
+    expect(ahead(false)).toBeGreaterThan(5)
+    expect(ahead(true)).toBe(0)
+  }, 60_000)
+
   test('the map is there at once, and no star on it breathes', () => {
     const r = begun({}, true)
     r.press('KeyM')
@@ -342,6 +356,15 @@ describe('what is kept', () => {
     expect(inside(again.journey).resume(story, 0)).toBe(true)
     expect(again.journey.voyage.grown.jump).toBe(true)
     expect(again.journey.voyage.chart.state).toEqual(story.chart ?? [])
+  }, 60_000)
+
+  test('she can leap once the gleaming lump is welded to her', () => {
+    const r = begun({ grown: { jump: false } })
+    r.until(() => false, 3)
+    expect(r.journey.voyage.grown.jump).toBe(false)
+    r.needs.grown.grow('jump')
+    r.until(() => false, 3)
+    expect(r.journey.voyage.grown.jump).toBe(true)
   }, 60_000)
 
   test('a place that is no more puts her down before a world of the star, not into its fire', () => {

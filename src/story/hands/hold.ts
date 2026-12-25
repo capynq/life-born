@@ -22,10 +22,10 @@ export class Hold {
   keep({ kind, shape }: Item): void {
     const { needs } = this.bench
     this.glad = 1
-    if (isBall(kind)) {
-      needs.give(GIVES[kind])
-    } else {
+    if (kind === 'iron' || isPiece(kind)) {
       this.lay(kind, shape)
+    } else if (kind !== 'hoops') {
+      needs.give(GIVES[kind])
     }
   }
 
@@ -70,21 +70,21 @@ export class Hold {
     const { ship } = this.bench
     items.forEach((item, k) => {
       const side = k % 2 === 1 ? 1 : -1
-      this.loose.toss(item, { col: ship.col + side * 4, row: ship.row + LADDER.row + 5 }, { z: 9, vc: side * (26 + 9 * k), vr: 12 + 5 * k, vz: 30 }, true)
+      this.loose.toss(item, { col: ship.col + side * 4, row: ship.row + LADDER.row + 5 }, { z: 9, vc: side * (26 + 9 * k), vr: 12 + 5 * k, vz: 30 }, { out: true })
     })
   }
 
-  /* What came out and was not used goes back in. */
+  /* What came out and was not used goes back in, and all that is hers wherever he let it fall. */
   gather(): void {
-    for (const k of this.bench.yard.things.filter((q) => q.id === NO_ID)) {
+    for (const k of this.bench.yard.things.filter((q) => q.id === NO_ID && q.given !== true && (!isBall(q.kind) || q.laid !== true || !this.bench.folk.among(q)))) {
       this.loose.drop(k)
       this.loose.send(k, k.col, seenAt(this.bench.here, k), 'hatch')
     }
   }
 
   /* A seam is closed: what was broken is better, and what was not there has grown. */
-  closed({ part }: Seam): void {
-    const { needs, ship } = this.bench
+  closed({ part, cut, end }: Seam): void {
+    const { needs, ship, finds } = this.bench
     const at = this.spots.at(part)
     const row = ship.row + 14
     if (isLimb(part)) {
@@ -92,6 +92,7 @@ export class Hold {
       this.loose.cheer(at, row, GREW.ring, GREW.wide, GLAD)
     } else {
       needs.mend(part, PLATE.mends, PLATE.whole)
+      finds.lore.knobs.add({ part, shape: cut, at: end })
     }
     this.loose.cheer(at, row, TORCH.ring, 46, SPARKS[0])
   }

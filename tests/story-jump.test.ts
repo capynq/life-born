@@ -168,7 +168,7 @@ describe('a star she comes back to', () => {
     expect(there?.turn).toBe(1.25)
     expect(there?.finds).toEqual(finds.state)
     const again = new Finds(there?.finds ?? noFinds(null), new Lore())
-    expect(again.wreckSpot(found.cradle.wet, -1)).toBe(40)
+    expect(again.spotOn(found.cradle.wet, -1)).toBe(40)
     expect([again.gone(ground, 3), again.gone(ground, 11), again.gone(ground, 4)]).toEqual([true, true, false])
     expect(there?.facts.planets.map((p) => [p.slot, p.angle])).toEqual(found.facts.planets.map((p) => [p.slot, p.angle]))
   })
@@ -187,10 +187,11 @@ describe('a star she comes back to', () => {
   test('one that shines on with the worlds of another has none of her places, and still what she took of the old ones', () => {
     const { chart } = left(home)
     const was = chart.of(home)
-    const other = { ...was, cradle: { ...found.cradle, sysId: found.cradle.sysId + 1 } }
+    const finds = { ...(was?.finds ?? noFinds(null)), cleft: { slot: found.cradle.wet, moon: -1, south: false, spot: 40 } }
+    const other = { ...was, finds, cradle: { ...found.cradle, sysId: found.cradle.sysId + 1 } }
     const there = thereAt(host.snapshot(0).frame, seed, home, other)
     expect(there?.cradle).toEqual({ ...found.cradle, wet: -1, dead: -1, giant: -1, belt: false })
-    expect([there?.turn, there?.finds.wreck]).toEqual([null, null])
+    expect([there?.turn, there?.finds.wreck, there?.finds.cleft]).toEqual([null, null, undefined])
     expect(there?.finds.taken).toEqual(was?.finds?.taken ?? [])
   })
 

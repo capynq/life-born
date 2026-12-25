@@ -28,6 +28,11 @@ export class Tracks {
     }
   }
 
+  /* The prints of his boots that are still to be seen. */
+  get steps(): readonly Cell[] {
+    return this.prints
+  }
+
   ring(col: number, row: number): void {
     this.rings.push({ col, row, age: 0 })
   }

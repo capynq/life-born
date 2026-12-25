@@ -5,11 +5,13 @@ import { INK, LINE, LINES, SIGNS, SMALL, type Sign, type Way } from './hints.con
 import { paintKey, roomOf, rowsAt } from './keycap'
 
 /* Seconds of one press, one hold and one stroke, and how far the hand goes in it. */
-const BEAT = { press: 1.3, hold: 2.1, move: 2.2, down: 0.42, held: 0.78, far: 9 } as const
+const BEAT = { press: 1.3, hold: 2.1, move: 2.2, pull: 1.9, down: 0.42, held: 0.78, far: 9 } as const
 const GAP = 6
 const RIM = 5
 const RING = { r: 4, dots: 24 } as const
 const OVER = 7
+
+const wideOf = (word: string): number => [...word].reduce((n, c) => n + SMALL[c][0].length + 1, 0)
 
 /* A small word; how wide it is comes back. */
 function smallWord(p: Screen, word: string, x: number, y: number, a: number): number {
@@ -23,13 +25,15 @@ function smallWord(p: Screen, word: string, x: number, y: number, a: number): nu
   return at - x
 }
 
-/* The keys of a place, small and quiet, on one line. */
+/* The keys of a place, small and quiet, on one line; on snow as on the dark. */
 export function paintLine(p: Screen, place: Place, share: number): void {
   const a = LINE.a * share
   const low = LINE.y + roomOf('wasd', 'small').h
   let x: number = LINE.x
   for (const { key, word } of LINES[place]) {
     const { w, h } = roomOf(key, 'small')
+    const half = (w + LINE.word + wideOf(word)) / 2
+    paintBack(p, x + half, low - h / 2, half + LINE.back, h / 2 + LINE.back, share)
     paintKey(p, key, 'small', { x, y: low - h, a, down: false })
     x += w + LINE.word
     x += smallWord(p, word, x, low - 9, a) + LINE.gap
@@ -43,6 +47,9 @@ function beat(how: Way['how'], t: number): { down: boolean; full: number; dx: nu
     return { down: f < BEAT.down, full: 0, dx: 0 }
   }
   const down = f < BEAT.held
+  if (how === 'pull') {
+    return { down, full: 0, dx: Math.round((down ? f / BEAT.held : (1 - f) / (1 - BEAT.held)) * BEAT.far * 1.6) }
+  }
   return { down, full: down && how === 'hold' ? f / BEAT.held : 0, dx: how === 'move' && down ? Math.round((f / BEAT.held - 0.5) * 2 * BEAT.far) : how === 'move' ? Math.round((1 - (2 * (f - BEAT.held)) / (1 - BEAT.held)) * BEAT.far) : 0 }
 }
 
@@ -56,6 +63,15 @@ function tether(p: Screen, x: number, y: number, to: { x: number; y: number }, a
   for (let i = 0; i < RING.dots; i++) {
     const turn = (i / RING.dots) * Math.PI * 2
     p.ink(Math.round(to.x + Math.cos(turn) * RING.r), Math.round(to.y + Math.sin(turn) * RING.r), INK.lit, a)
+  }
+}
+
+/* A band that is drawn out while the button is down, and gone when it is let go. */
+function pulled(p: Screen, x: number, y: number, dx: number, down: boolean, a: number): void {
+  p.ink(x, y, INK.lit, a)
+  p.ink(x, y - 1, INK.lit, a)
+  for (let i = 1; i <= dx && down; i++) {
+    p.ink(x + i, y, INK.lit, a * (i % 3 === 0 ? 0.4 : 0.9))
   }
 }
 
@@ -77,6 +93,9 @@ export function paintHint(p: Screen, { x, y, to }: Cue, { key, how, and }: Way, 
       p.ink(x0 + Math.floor(room.w / 2) + i, y0 + room.h + 3, i <= dx && down ? INK.lit : INK.edge, a * (i <= dx && down ? 1 : 0.4))
     }
   }
+  if (how === 'pull') {
+    pulled(p, x0 + Math.floor(room.w / 2), y0 + room.h + 3, dx, down, a)
+  }
   paintKey(p, key, 'large', { x: x0 + dx, y: y0, a, down })
   if (how === 'hold') {
     for (let i = 0; i < room.w; i++) {
@@ -88,7 +107,7 @@ export function paintHint(p: Screen, { x, y, to }: Cue, { key, how, and }: Way, 
     paintKey(p, and, 'small', { x: x0 + room.w + GAP, y: y0 + Math.round((room.h - lead.h) / 2), a, down })
   }
   if (mark !== null) {
-    const mx = x0 + wide - mark.rows[0].length + (how === 'move' ? BEAT.far : 0)
+    const mx = x0 + wide - mark.rows[0].length + (how === 'move' || how === 'pull' ? BEAT.far : 0)
     const my = y0 + Math.round((room.h - mark.rows.length) / 2)
     rowsAt(p, mark.rows, mx + 1, my + 1, INK.dark, a * 0.8)
     rowsAt(p, mark.rows, mx, my, mark.c, a)

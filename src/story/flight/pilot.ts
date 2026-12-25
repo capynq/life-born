@@ -6,6 +6,7 @@ import type { Input } from './input'
 import type { Lens } from '../view/lens'
 import type { Needs } from './needs'
 import { restingWish, type Ship, type Wish } from './ship'
+import { COURSE } from './ship.constants'
 
 /* A button held this long is followed. */
 const HELD_S = 0.22
@@ -21,6 +22,8 @@ export class Pilot {
   mark: Goal | null = null
   markAge = 0
   private hold = 0
+  /* The goal she is on the way to, how near she has come, and for how long no nearer. */
+  private readonly way: { to: Goal | null; least: number; stale: number } = { to: null, least: 0, stale: 0 }
   readonly wish: Wish = restingWish()
 
   constructor(private readonly system: StorySystem, private readonly far: FarLights) {}
@@ -52,7 +55,7 @@ export class Pilot {
     }
     this.rest(q)
     if (this.goal !== null) {
-      if (flyTo(this.system, s, this.goal, q) && !i.held) {
+      if ((flyTo(this.system, s, this.goal, q) || this.inVain(dt, s)) && !i.held) {
         this.goal = null
       }
     } else {
@@ -70,6 +73,19 @@ export class Pilot {
     }
     this.hurt(q, n)
     return q
+  }
+
+  /* No place holds her for good that she cannot come to. */
+  private inVain(dt: number, s: Ship): boolean {
+    const { way, goal } = this
+    const left = this.left(s)
+    if (way.to !== goal || left < way.least - 1) {
+      way.to = goal
+      way.least = left
+      way.stale = 0
+    }
+    way.stale += dt
+    return way.stale > COURSE.gives
   }
 
   /* How old the last mark is, 0 to 1. */
@@ -106,7 +122,13 @@ export class Pilot {
       return this.beside(s)
     }
     const world = this.worldAt(x, y, l.z)
-    return world === null ? { x, y, world } : { x: x - world.x, y: y - world.y, world }
+    return world === null ? { x, y, world } : this.onto(world, x - world.x, y - world.y)
+  }
+
+  /* A click at the rim or just beside it means the world too: she comes to rest over its disc. */
+  private onto(world: World, x: number, y: number): Goal {
+    const share = Math.min(1, (world.r * COURSE.disc) / (Math.hypot(x, y) || 1))
+    return { x: x * share, y: y * share, world }
   }
 
   private beside(s: Ship): Goal {
@@ -127,7 +149,7 @@ export class Pilot {
     return best
   }
 
-  /* How far she still has to go, for the tests and the tools. */
+  /* How far she still has to go. */
   left(s: Ship): number {
     return this.goal === null ? 0 : Math.hypot(goalX(this.goal) - s.x, goalY(this.goal) - s.y)
   }

@@ -1,6 +1,6 @@
 import { clamp, hash, TAU, type RGB } from '../../base/math'
 import { FORE, WET } from '../../land/ground/ground.constants'
-import { nearestShallow } from '../../land/footing'
+import { nearestFirm } from '../../land/footing'
 import type { Cell } from '../../land/here'
 import { seenAt, type Bench } from '../bench'
 import { FALL, SEND_S } from '../hands.constants'
@@ -37,10 +37,10 @@ export class Loose {
     this.sent.push({ item, x, y, to, t })
   }
 
-  toss(item: Item, at: Cell, air: Tossed, out = false): void {
+  toss(item: Item, at: Cell, air: Tossed, how: Pick<Thing, 'out' | 'laid' | 'given' | 'whole'> = {}): void {
     const g = this.bench.here.ground
     if (g !== null) {
-      this.bench.yard.things.push({ ...item, col: clamp(at.col, RIM.side, g.w - RIM.side - 1), row: clamp(at.row, RIM.top, g.h - RIM.side - 1), air, out })
+      this.bench.yard.things.push({ ...item, col: clamp(at.col, RIM.side, g.w - RIM.side - 1), row: clamp(at.row, RIM.top, g.h - RIM.side - 1), air, ...how })
     }
   }
 
@@ -90,7 +90,7 @@ export class Loose {
     }
   }
 
-  /* Over the ground, back from a step in it or from the old hull. */
+  /* Over the ground, back from a step in it or from the old hull; what the deep gives back comes over its edge. */
   private move(k: Thing, air: Tossed, dt: number): void {
     const { here, yard } = this.bench
     const g = here.ground
@@ -99,7 +99,7 @@ export class Loose {
     }
     const to = { col: clamp(k.col + air.vc * dt, RIM.side, g.w - RIM.side - 1), row: clamp(k.row + air.vr * dt, RIM.top, g.h - RIM.side - 1) }
     const rise = here.height(to.col, to.row) - here.height(k.col, k.row)
-    if (rise > air.z + FALL.step || inWreck(yard.wreck, to.col, to.row, -6)) {
+    if ((rise > air.z + FALL.step && air.back !== true) || inWreck(yard.wreck, to.col, to.row, -6)) {
       air.vc *= -FALL.blunt
       air.vr *= -FALL.blunt
       return
@@ -109,7 +109,7 @@ export class Loose {
     air.z = Math.max(0, air.z - rise)
   }
 
-  /* It strikes the ground: water bursts, and life with it; all else bounces and lies, and the deep sea gives it back. */
+  /* It strikes the ground: water bursts, and life with it; all else bounces and lies, and the deep sea gives it back, as does the cleft. */
   private land(k: Thing, air: Tossed): void {
     const { here, tracks } = this.bench
     const wet = here.wet(k.col, k.row)
@@ -117,7 +117,7 @@ export class Loose {
     if (wet > 0) {
       tracks.ring(k.col, k.row)
     }
-    if (isBall(k.kind)) {
+    if (isBall(k.kind) && !this.softly(k, air)) {
       this.spray(k, k.kind, 22)
       this.drop(k)
       for (const [a, b] of k.kind === 'green' ? DROPS : []) {
@@ -130,17 +130,25 @@ export class Loose {
     } else {
       this.dust(k)
     }
-    if (wet >= WET.deep) {
-      const to = nearestShallow(here, k)
-      const s = (2 * FALL.deep) / FALL.pull
-      k.air = { z: 0, vz: FALL.deep, vc: (to.col - k.col) / s, vr: (to.row - k.row) / s }
-    } else if (air.vz < -FALL.soft) {
+    if (wet >= WET.deep || here.lost(k.col, k.row)) {
+      const to = nearestFirm(here, k)
+      const up = Math.max(0, here.height(to.col, to.row) - here.height(k.col, k.row))
+      const vz = Math.sqrt(FALL.deep ** 2 + 2 * FALL.pull * up)
+      const s = (vz + FALL.deep) / FALL.pull
+      k.air = { z: 0, vz, vc: (to.col - k.col) / s, vr: (to.row - k.row) / s, back: true }
+    } else if (air.vz < -FALL.soft && air.back !== true) {
       air.vz *= -FALL.bounce
       air.vc *= FALL.slide
       air.vr *= FALL.slide
     } else {
       this.rest(k)
     }
+  }
+
+  /* Set down before those who live here, or by them before him, it stays whole. */
+  private softly(k: Thing, { vc, vr }: Tossed): boolean {
+    const { here, folk } = this.bench
+    return k.whole === true || (k.laid === true && Math.hypot(vc, vr) < FALL.gentle && here.wet(k.col, k.row) === 0 && folk.among(k))
   }
 
   private rest(k: Thing): void {

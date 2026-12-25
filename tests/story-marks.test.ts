@@ -15,7 +15,7 @@ const begin = () => {
   const finds = new Finds(noFinds(null))
   const marks = new Marks(flight.system, flight.needs, finds)
   PARTS.forEach((k) => (flight.needs.parts[k] = 1))
-  return { flight, finds, marks, wet, slotOf, all: (asked: 'air' | 'fuel' | null = null) => marks.all(flight.lens, flight.far.all, asked) }
+  return { flight, finds, marks, wet, slotOf, all: (asked: 'air' | 'fuel' | null = null) => marks.all(flight.lens, flight.far, asked) }
 }
 
 describe('the marks by worlds that help', () => {

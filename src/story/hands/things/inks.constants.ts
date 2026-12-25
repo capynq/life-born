@@ -34,3 +34,10 @@ export const BALLS: Record<'water' | 'green', readonly RGB[]> = {
 }
 export const BALL_GLOW: Record<'water' | 'green', { r: number; c: RGB; a: number }> = { water: { r: 12, c: [140, 210, 255], a: 0.34 }, green: { r: 17, c: [150, 240, 130], a: 0.5 } }
 export const CORK = hex('#c8603a')
+
+/* A jar of theirs with its painted band, and a sheaf of what they have sown. */
+export const WARES = {
+  jar: ['...kkk...', '..aabbc..', '...abc...', '..aabbc..', '.aaabbbc.', '.wrwrwrw.', '.rwrwrwr.', '.aabbbbc.', '.abbbbcc.', '..bbbcc..', '...ccc...'],
+  sheaf: ['.y..y.y..y.', 'yYy.yYy.yYy', '.YyYyYyYyY.', '.yYyYyYyYy.', '..YyYyYyY..', '...gGgGg...', '...rrrrr...', '...GgGgG...', '..gGgGgGg..', '..G.gGg.G..'],
+} as const
+export const WARE_INKS: Readonly<Record<string, RGB>> = { k: hex('#5c4030'), a: hex('#f0b480'), b: hex('#c9794a'), c: hex('#8a4a30'), w: hex('#f6ead0'), r: hex('#a83c34'), y: hex('#ffe9a0'), Y: hex('#e6c266'), g: hex('#c89c48'), G: hex('#94703a') }

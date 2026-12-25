@@ -18,4 +18,5 @@ export const ORDER = { everyS: 0.7, aheadS: 2.5 }
 
 /* Columns of the sim's tables of peoples (`features/civs/frame.ts`), each a star and a slot: a people's birth world and its seat in the rows, a colony in the lights. */
 export const PEOPLE_AT = [{ host: 2, slot: 3 }, { host: 19, slot: 20 }] as const
+export const BORN_AT = 8
 export const COLONY_AT = { host: 1, slot: 11 } as const

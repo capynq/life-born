@@ -23,7 +23,7 @@ export const DUSK = { deep: 0.52, from: 34, to: 150, pace: 2.6 } as const
 /* The drawings of light, in cells: a thing's, the ship's as it rises, and how high over the wreck. */
 export const SIZE = { thing: 19, from: 18, ship: 54, over: 82, turn: 0.7 } as const
 
-export const WORDS = { ship: 'ship', lens: 'lens', iron: 'iron', water: 'water', life: 'life', age: '41 billion years' } as const
+export const WORDS = { ship: 'ship', lens: 'lens', iron: 'iron', water: 'water', life: 'life', gleam: 'gleam', knob: 'seam', print: 'print', hoops: 'spring', age: '41 billion years' } as const
 
 /* What stones can be made of, each with the colour of its own light. */
 export const STUFF = {
@@ -36,6 +36,9 @@ export const STUFF = {
   magnesium: [206, 226, 190],
   ice: [190, 232, 255],
 } as const satisfies Record<string, RGB>
+
+/* What grows only on small islands, a leap from any shore. */
+export const RARE = { cobalt: [96, 150, 255], titanium: [236, 220, 255], uranium: [170, 255, 110] } as const satisfies Record<string, RGB>
 
 /* The old ship tells in three parts; `u` runs to her nose, `up` over the ground. */
 export const OLD: readonly { id: string; u: number; up: number; r: number; model: Model; word: string }[] = [

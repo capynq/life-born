@@ -21,6 +21,7 @@ import { Link } from '../../src/story/start/link'
 import { flownSystem } from './storyStar'
 import type { SimClient } from '../../src/worker/client'
 import type { FrameData } from '../../src/worker/protocol'
+import { WorldTablesStore } from '../../src/worker/worldTables'
 
 const DT = 1 / 60
 const [W, H] = [720, 450]
@@ -92,6 +93,7 @@ export function openPage() {
 export class StillClient {
   readonly told: (readonly unknown[])[] = []
   readonly events: SimEvent[] = []
+  readonly worlds = new WorldTablesStore()
   onFrame: () => void = () => undefined
   onSave: (save: never) => void = () => undefined
 
@@ -117,6 +119,7 @@ export class StillClient {
   requestSave(): void { this.told.push(['save']) }
   setAutosave(...a: unknown[]): void { this.told.push(['autosave', ...a]) }
   command(...a: unknown[]): void { this.told.push(['command', ...a]) }
+  watchWorld(...a: unknown[]): void { this.told.push(['watchWorld', ...a]) }
 }
 
 /* Her place beside the first world of a star, as a save would have it. */

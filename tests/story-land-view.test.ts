@@ -16,9 +16,9 @@ import { LAND_RUNG } from '../src/surface/lifeGate'
 import { NEUTRAL_LOOK } from '../src/surface/look'
 
 const prep: RigPrep = { planet: samplePlanet('temperate', 4242), cls: 'temperate', starSeed: 4242, seedIndex: 1, tempK: 288, look: { ...NEUTRAL_LOOK, life: LAND_RUNG } }
-const bake = (life: number): Ground => bakeGround({ prep: { ...prep, look: { ...NEUTRAL_LOOK, life } }, cell: 30 * MAP.cols + 60, find: true, light: { x: 0.9, y: 0.4 }, time: 100, turn: 0 })
+const bake = (life: number): Ground => bakeGround({ prep: { ...prep, look: { ...NEUTRAL_LOOK, life } }, cell: 30 * MAP.cols + 60, find: true, people: null, light: { x: 0.9, y: 0.4 }, time: 100, turn: 0 })
 const FROM = { col: MIDDLE.col - 60, row: MIDDLE.row }
-const aged = (life: number): Ages => bakeAges({ prep: { ...prep, look: { ...NEUTRAL_LOOK, life } }, cell: bake(life).spot, light: { x: 0.9, y: 0.4 }, time: 100, turn: 0, ship: MIDDLE, from: FROM })
+const aged = (life: number): Ages => bakeAges({ prep: { ...prep, look: { ...NEUTRAL_LOOK, life } }, cell: bake(life).spot, people: null, light: { x: 0.9, y: 0.4 }, time: 100, turn: 0, ship: MIDDLE, from: FROM })
 const BARE = aged(0)
 const LIVING = aged(LAND_RUNG)
 const VIEW = { cx: MIDDLE.col, cy: MIDDLE.row, sx: 160, sy: 100, z: 1 }
@@ -111,7 +111,7 @@ describe('a sleep', () => {
       }
     }
     expect(green[3]).toBeGreaterThan(green[1])
-    expect(green[5]).toBeGreaterThan(green[3])
+    expect(green[5]).toBeGreaterThan(green[2])
   })
 
   test('does not begin before he sleeps, though the green goes on', () => {

@@ -2,6 +2,7 @@ import { bayer, clamp, type RGB } from '../base/math'
 import type { Screen } from '../base/screen'
 import { DARK, EDGE, EYE, NOZZLES, SMOKE } from './ship.constants'
 import { paintEye } from './eyePaint'
+import { HEART_AT, paintHeart } from '../yonder/paint/paintGleam'
 import { deck, hit } from './shipDeck'
 import { worn, type Wear } from './shipWear'
 
@@ -130,6 +131,9 @@ export class ShipPaint {
     s.glow(atX(-0.05, -0.68), atY(-0.05, -0.68), 3 + p.len * 0.08, LAMP, 0.75 * (0.5 + 0.5 * Math.sin(t * 2.1)) ** 2 * p.alpha, 3)
     if (w.eye) {
       paintEye(s, atX(EYE.at, 0), atY(EYE.at, 0), p.len * 0.055, p.alpha, t)
+    }
+    if (w.heart) {
+      paintHeart(s, atX(HEART_AT, 0), atY(HEART_AT, 0), p.len * 0.05, p.alpha, t)
     }
     if (p.heat > 0) {
       s.glow(x, y, p.len * 0.9, HEAT, p.heat * 0.6, 5)

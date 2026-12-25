@@ -68,3 +68,13 @@ Built and not landed yet: star map and jump, the ship's eye, villages, the leap 
 
 2026-12-25, landed second: the star map and the jump to another star, the ship's eye (six finds and the old ship's lens, welded to the nose; a scanned world then shows where iron and water lie), and the glint of the wreck from space. Rules version 25. The jump works but cannot be earned yet: the lump that opens it comes with the leap and its cleft. Measured on the joined page: median 2.7 ms, 95th percentile 5.7 at 1440x900.
 Known, being mended: walking home by click can stick at deep water in a bay (20 of 428 places).
+
+2026-12-25, settled for what comes next (none of it confirmed by the owner yet):
+- Yard and relay: wild peoples that ended are practically never within reach (0 of 12 in three universes run to 10.6 billion years within four jumps of the first star). So the great shipyard is built by the people the player sowed, at their home star: alive first (they reach space some 10 million years after the first villages), a ruin once they have ended, the same rooms in both states, with a picture of the player's ship on the wall. The small relay is the other pilot's.
+- Towns: a village grows into an old town, a brick town, a glass city and garden towers, each people in its own hand; the hearth becomes the square, gifts stay as well, garden and steel.
+- Belts: ore only in asteroid belts (about 22% of systems with planets), shown on the star map; ice in the far belts. Three pieces and a few finds give the ship a skin against heat and knocks, the third growth; it opens the too hot worlds and later the black hole.
+- Want of air is seen: mist, breath, a pilot who stops to rest. Nobody dies of it.
+
+2026-12-25, landed: villages one can meet (gifts given and asked back by hand, growth in the sleep, smoke seen from afar and flown to), the way round water and rocks, the leap by mouse and by Space, the cleft with its lump that gives the ship the jump, lights at the edge for moons, the keys readable on snow. The jump can now be earned in play. A click on a small moon now ends within landing reach. RULES_VERSION 26.
+Known and small: smoke clicked in mid-leap while a key still steers is forgotten by the ship (`land/craft/voyage.ts`, mended in the next set); the first sleep after a landing does not tell the ages which villages were known (`land/lands.ts`, suspected).
+

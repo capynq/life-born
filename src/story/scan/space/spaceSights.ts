@@ -31,12 +31,12 @@ function touch(l: Look, x: number, y: number, r: number): { x: number; y: number
 }
 
 /* A body as it stands on the picture; only what is disc of it is run over by the light. */
-function bodySight(l: Look, id: string, at: { x: number; y: number; r: number }, { model, size, c, word, use }: Tell): Sight {
+function bodySight(l: Look, id: string, at: { x: number; y: number; r: number }, { model, c, word, use }: Tell): Sight {
   const e = clamp(at.r, REACH.least, REACH.most)
   const on = touch(l, at.x, at.y, at.r)
   const dx = on.x - at.x
   const dy = on.y - at.y
-  return { ...on, id, rx: e, ry: e, model, size, seed: 0, c, word, use, top: at.y - at.r, cover: (i, j) => Math.hypot(dx + i, dy + j) <= at.r }
+  return { ...on, id, rx: e, ry: e, model, seed: 0, c, word, use, top: at.y - at.r, cover: (i, j) => Math.hypot(dx + i, dy + j) <= at.r }
 }
 
 function rockSight(k: Rock, x: number, y: number, r: number): Sight {

@@ -3,6 +3,7 @@ import type { Screen } from '../base/screen'
 import type { Bench } from '../hands/bench'
 import type { Hands } from '../hands/hands'
 import { GROWTHS, OVER } from './grow.constants'
+import { isPiece, limbOf, type Limb } from './grown'
 import { paintBow, paintPlaceOf, socketsOf, type Sockets } from './sockets'
 import { Sparks } from './sparks'
 
@@ -19,15 +20,23 @@ export class Growing {
 
   constructor(private readonly bench: Bench, private readonly hands: Hands) {}
 
-  /* What the part she grows next still needs. */
+  /* The part she grows next, or the one he bears the piece for. */
+  get limb(): Limb | null {
+    const { grown } = this.bench.needs
+    const kind = this.hands.held.item?.kind ?? ''
+    return isPiece(kind) && !grown.has(limbOf(kind)) ? limbOf(kind) : grown.next
+  }
+
+  /* What that part still needs. */
   get sockets(): Sockets | null {
-    const { needs, finds, yard, oldWorld } = this.bench
-    const { next } = needs.grown
-    if (next === null) {
+    const { needs, finds, yard, here } = this.bench
+    const { limb } = this
+    if (limb === null) {
       return null
     }
-    const out = socketsOf(next, needs.grown, finds.lore.finds - this.sparks.count, this.hands.held.item?.kind ?? null)
-    return GROWTHS[next].old && yard.wreck === null ? { ...out, world: oldWorld } : out
+    const out = socketsOf(limb, needs.grown, finds.lore.finds - this.sparks.count, this.hands.held.item?.kind ?? null)
+    const lies = GROWTHS[limb].old ? yard.wreck !== null : here.ground?.yonder !== undefined
+    return lies ? out : { ...out, world: () => this.bench.worldOf(limb) }
   }
 
   /* Something new was read at a place; it counts at once, and is seen to when the spark is there. */
@@ -56,7 +65,7 @@ export class Growing {
   paint(p: Screen, hidden: boolean): void {
     const { sockets, sparks, bench, hands } = this
     const { here } = bench
-    const at = hands.spots.at(bench.needs.grown.next ?? 'hatch')
+    const at = hands.spots.at(this.limb ?? 'hatch')
     const x = here.x(at.x)
     const y = here.flat(at.y)
     const over = { x: clamp(x, OVER.side, p.w - OVER.side), y: clamp(y - OVER.up, OVER.top, p.h - OVER.foot) }

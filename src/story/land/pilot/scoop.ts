@@ -1,7 +1,7 @@
-import { rungOf } from './ground/groundWorld'
-import type { Cell, Here } from './here'
-import type { News } from './ports'
-import { isGreen, type Patch } from './view/groundView'
+import { rungOf } from '../ground/groundWorld'
+import type { Cell, Here } from '../here'
+import type { News } from '../ports'
+import { isGreen, type Patch } from '../view/groundView'
 
 /* What the hands would lift out of a place: water, water with life in it, or nothing. */
 export function waterAt(here: Here, patches: readonly Patch[], news: News, at: Cell): 'water' | 'green' | null {

@@ -48,14 +48,17 @@ export function flyTo(system: StorySystem, s: Ship, g: Goal, w: Wish): boolean {
   w.boost = !round && far > 800 ? smooth(800, 1100, far) : 0
   w.far = true
   if (d < 46 && v < 90) {
-    /* The last steps on small jets, the nose left where it was. */
-    w.px = clamp(tx * 0.045 - rx * 0.03, -1, 1)
-    w.py = clamp(ty * 0.045 - ry * 0.03, -1, 1)
+    /* The last steps on small jets, the nose left where it was. Towards a world her pace is taken against that world: the stream round its planet would else hold her off a small moon for good. */
+    const px = g.world === null ? rx : s.vx - g.world.vx
+    const py = g.world === null ? ry : s.vy - g.world.vy
+    w.px = clamp(tx * 0.045 - px * 0.03, -1, 1)
+    w.py = clamp(ty * 0.045 - py * 0.03, -1, 1)
     w.nose = v > 24 ? Math.atan2(dy, dx) : null
     w.brake = 0.25
-    /* Beside a world she is carried round it: near enough is there, and it may take her on. */
-    const carried = Math.hypot(s.field.vx - s.field.wx, s.field.vy - s.field.wy) > COURSE.carried
-    return carried ? d < COURSE.reached && v < COURSE.slow : d < 5 && v < 6
+    /* In space beside a world she is carried round it: near enough is there, and it may take her on. Sent to the world itself she goes all the way, or a small moon would never have her over it. */
+    const carried = g.world === null && Math.hypot(s.field.vx - s.field.wx, s.field.vy - s.field.wy) > COURSE.carried
+    const there = g.world === null ? COURSE.there : Math.min(COURSE.there, g.world.r * COURSE.onto)
+    return carried ? d < COURSE.reached && v < COURSE.slow : d < there && v < 6
   }
   const toward = rx * dx + ry * dy
   const deep = deepAt(system, s.x, s.y)

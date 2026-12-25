@@ -1,7 +1,9 @@
-import { bayer, hash, TAU, type RGB } from '../../base/math'
+import { bayer, hash, smooth, TAU, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { SPRAY } from '../land.constants'
 import { FORE } from '../ground/ground.constants'
+import type { Here } from '../here'
+import type { Shuttle } from './shuttle'
 
 const MOST = 420
 
@@ -40,6 +42,15 @@ export class Puffs {
   add(p: Puff): void {
     if (this.all.length < MOST) {
       this.all.push({ fall: 0, ...p, age: 0 })
+    }
+  }
+
+  /* What her engines stir up below her; `q` is how far she is down from space. */
+  under(dt: number, { col, row, power, z }: Shuttle, q: number, here: Here): void {
+    const fire = power.x * (q >= 1 ? 1 : smooth(0.8, 0.97, q))
+    if (fire > 0.15 && here.ground !== null) {
+      const low = Math.min(1, Math.max(0, 1 - (z.x - 4) / 60))
+      this.blow(col, row, fire * low, here.wet(col, row) > 0, dt)
     }
   }
 
@@ -101,7 +112,7 @@ export class Puffs {
   }
 }
 
-function paintPuff(s: Screen, p: Flying, x: number, y: number): void {
+function paintPuff(s: Screen, p: Pick<Flying, 'age' | 'life' | 'r' | 'grow' | 'a' | 'c'>, x: number, y: number): void {
   const f = p.age / p.life
   const r = p.r + p.grow * f
   const a = p.a * (1 - f * f)

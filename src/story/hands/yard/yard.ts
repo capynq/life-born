@@ -5,11 +5,14 @@ import type { Ground } from '../../land/ground/ground'
 import { FORE, MIDDLE } from '../../land/ground/ground.constants'
 import type { Cell } from '../../land/here'
 import { isPiece, type Grown } from '../../grow/grown'
+import { overHomes } from '../../village/homes'
 import type { Finds, GroundKey } from '../finds'
 import { PLATES, SHAPES } from '../things/inks.constants'
 import type { Thing } from '../things/load'
 import { lumpsOf } from './lumps'
 import { HULK, LENS_AT } from './wreck.constants'
+import { TRAIL_FREE } from '../../yonder/yonder.constants'
+import { yonderThings } from '../../yonder/yonderThings'
 
 /* The old ship on the ground, and which way her nose lies. */
 export interface Wreck extends Cell {
@@ -36,6 +39,9 @@ export const inWreck = (w: Wreck | null, col: number, row: number, more = 0): bo
 /* How ill a place suits her: hills and water under her hull. */
 function roughness(g: Ground, at: Cell): number {
   const h = heightAt(g, at.col, at.row)
+  if (h < 0) {
+    return Infinity
+  }
   let sum = 0
   for (let k = 0; k < 24; k++) {
     const a = (k / 24) * TAU
@@ -64,8 +70,13 @@ function layWreck(g: Ground): Wreck {
   return out
 }
 
+const offTrail = ({ yonder }: Ground, col: number, row: number): boolean => yonder === undefined || yonder.prints.every((k) => Math.hypot(k.col - col, k.row - row) > TRAIL_FREE)
+
 function isOpen(g: Ground, col: number, row: number): boolean {
   const h = heightAt(g, col, row)
+  if (h < 0) {
+    return false
+  }
   for (let j = -5; j <= 9; j += 2) {
     for (let i = -8; i <= 8; i += 2) {
       if (Math.abs(heightAt(g, col + i, row + j) - h) > EVEN || wetAt(g, col + i, row + j) > 0) {
@@ -73,7 +84,7 @@ function isOpen(g: Ground, col: number, row: number): boolean {
       }
     }
   }
-  return Math.hypot(col - MIDDLE.col, row - MIDDLE.row) > NEAR.free
+  return Math.hypot(col - MIDDLE.col, row - MIDDLE.row) > NEAR.free && offTrail(g, col, row)
 }
 
 /* `n` pieces of iron on open ground about a place. */
@@ -87,7 +98,7 @@ function scatter(g: Ground, about: Cell, n: number, seed: number, wreck: Wreck |
     const d = near + hash(k + seed, 302) * over
     const col = Math.round(about.col + Math.cos(a) * d)
     const row = Math.round(about.row + Math.sin(a) * d * FORE)
-    if (isOpen(g, col, row) && !inWreck(wreck, col, row, 8) && out.every((q) => Math.hypot(q.col - col, q.row - row) > NEAR.apart)) {
+    if (isOpen(g, col, row) && !inWreck(wreck, col, row, 8) && !overHomes(g.hamlets, { col, row }) && out.every((q) => Math.hypot(q.col - col, q.row - row) > NEAR.apart)) {
       const id = out.length
       out.push({ kind: 'iron', col, row, id, shape: from + ((id + seed) % (from === 0 ? PLATES : SHAPES.length - PLATES)), air: null })
     }
@@ -116,5 +127,5 @@ export function furnish(g: Ground, prep: Pick<RigPrep, 'look'>, key: GroundKey, 
   const wreck = finds.hasWreck(key) ? layWreck(g) : null
   const iron = wreck === null ? scatter(g, MIDDLE, lumpsOf(prep, g.airless) + (g.holds === 'iron' ? RICH : 0), key.spot, null) : scatter(g, wreck, HULK.plates, key.spot, wreck)
   const things = wreck === null ? iron : [...iron, lensOf(g, wreck, iron)]
-  return { key, wreck, things: things.filter((k) => (isPiece(k.kind) ? !grown.owns(k.kind) : !finds.gone(key, k.id))) }
+  return { key, wreck, things: [...things, ...yonderThings(g, key.spot, finds.lore.grown)].filter((k) => (isPiece(k.kind) ? !grown.owns(k.kind) : !finds.gone(key, k.id))) }
 }

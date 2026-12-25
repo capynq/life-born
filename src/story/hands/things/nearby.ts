@@ -1,6 +1,7 @@
 import { FORE } from '../../land/ground/ground.constants'
 import type { Cell } from '../../land/here'
-import { apart, seenAt, type Bench } from '../bench'
+import { apart } from '../../village/lay/lie'
+import { seenAt, type Bench } from '../bench'
 import { ARM, ROUND_ABOUT } from '../hands.constants'
 import type { Thing } from './load'
 

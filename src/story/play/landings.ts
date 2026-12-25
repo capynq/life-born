@@ -2,6 +2,7 @@ import type { Flight } from '../flight/flight'
 import type { GlobeClient } from '../globes/globeClient'
 import { rigPrepsOf } from '../globes/rigPreps'
 import { oldWorldOf } from '../glint/oldWorld'
+import { GROWTHS } from '../grow/grow.constants'
 import { canLand } from '../land/ground/groundWorld'
 import type { Input } from '../flight/input'
 import type { Act, Cue, Place } from '../hints/cue'
@@ -71,7 +72,7 @@ export class Landings implements Scene {
         return ports.news(w === null ? -1 : flight.system.facts.planets[w.planet].slot, w?.moon ?? -1)
       },
       done: (over) => this.rise(over),
-      oldWorld: () => ports.scene.glint?.face(this.nowS) ?? null,
+      worldOf: (limb) => (GROWTHS[limb].old ? ports.scene.glint : ports.scene.rift)?.face(this.nowS) ?? null,
     })
     this.sky = new SkyCues(ports.scene, finds, ports)
     this.ground = new GroundCues(this.land, input, ports.did)
@@ -213,6 +214,7 @@ export class Landings implements Scene {
     const { flight, renew, input } = this.ports
     const w = this.world
     this.world = null
+    this.ports.news(-1, -1)
     if (w !== null) {
       const { ship } = flight
       ship.x = w.x + (over?.u ?? 0) * w.r

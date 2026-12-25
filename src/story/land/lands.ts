@@ -1,34 +1,59 @@
 import type { RigPrep } from '../../render/closeBodyRig'
 import type { Ages } from './aboard/ages/ages'
+import { housesOf } from '../village/lay/houses'
+import type { People, Rooted } from '../village/village'
+import { PATIENCE } from '../village/village.constants'
+import { inSight, villageBy } from '../village/sight'
 import type { Ground, GroundAsk } from './ground/ground'
 import { MIDDLE } from './ground/ground.constants'
 import { GroundDesk } from './groundDesk'
 import type { Cell, Here } from './here'
 import { RENEW } from './land.constants'
-import type { Fall } from './ports'
+import type { Fall, News } from './ports'
+import type { YonderAsk } from '../yonder/yonder'
 
-/* What of a world changes its ground: its kind, whether green covers it, and how warm it is. */
-const looksOf = ({ cls, look, tempK }: RigPrep): string => `${cls}|${(look?.life ?? 0) >= RENEW.rung}|${Math.round(tempK / RENEW.warm)}`
+/* What of a world changes its ground: its kind, whether green covers it, how warm it is, and which villages stand on it. */
+const looksOf = ({ cls, look, tempK }: RigPrep, homes: string): string => `${cls}|${(look?.life ?? 0) >= RENEW.rung}|${Math.round(tempK / RENEW.warm)}|${homes}`
+
+/* The villages about a place as far as they change its ground: their age and how many houses each has. */
+const homesOf = (people: People | null, spot: number): string => (people === null ? '' : [people.villages, people.ruins].map((all) => inSight(all, spot).map((v) => `${v.id}:${v.era}:${housesOf(v.size)}`).join()).join('|'))
 
 const cellOf = ({ col, row }: Cell): Cell => ({ col, row })
 
+/* `find`: she may come down beside the cell that was asked for, at a marked place, at `home` or on a shore. */
+type How = Pick<GroundAsk, 'find' | 'home' | 'marks' | 'yonder'>
+
 /* Who hears of a ground and of its ages. */
 interface Heirs {
-  landed(ground: Ground): void
+  /* `fresh`: it is no other face of the ground she stands on, but a place she has come to. */
+  landed(ground: Ground, fresh: boolean): void
   slept(ages: Ages): void
 }
 
 /* The ground under her, made once for a landing and made anew when the world itself has become another; while he is aboard its ages with it. */
 export class Lands {
   was: Ground | null = null
+  /* Who lives on this world, as far as this ground may show it: no village comes up under his boots. */
+  people: People | null = null
   /* How much of the new ground has come through the old one. */
   show = 1
+  /* A ground is being made. */
+  busy = false
   private fall: Fall | null = null
   /* The world the ground was last asked for, and where she stood then: no tree comes up there. */
   private prep: RigPrep | null = null
   private looks = ''
+  /* What was last asked of the villages: word of them comes far more seldom than a frame. */
+  private told: { people: People | null; spot: number; homes: string } = { people: null, spot: -1, homes: '' }
   private clear: Cell = MIDDLE
-  private asked = false
+  /* The villages that lay here when it was last asked for: each stays about its own fire. */
+  private known: readonly Rooted[] = []
+  /* She stands here: a village grows round her, and a new one keeps away. */
+  private stood: Cell | null = null
+  /* Where she wants to come down, while it is not known yet whether a village stands near. */
+  private due: { cell: number; how: How; left: number } | null = null
+  /* What breaks this ground open, now and every time it is made anew. */
+  private yonder: YonderAsk | undefined
   /* Where life began, while he is aboard and the ages are wanted. */
   private from: Cell | null = null
   private readonly desk: GroundDesk
@@ -41,22 +66,50 @@ export class Lands {
     return this.here.ground
   }
 
-  /* The ground about a cell of a world: with `marks` the marked place it lies at, else `home`, else the shore that is nearest to it. */
-  open(fall: Fall, cell: number, home: number | null, marks: boolean): void {
+  /* The ground about a cell of a world, as `how` says: the marked place it lies at, else `home`, else the village and then the shore that is nearest to it. `yonder` breaks it open. */
+  open(fall: Fall, cell: number, how: How, { lived, people }: News): void {
     this.fall = fall
+    this.prep = fall.prep
     this.here.ground = null
     this.was = null
     this.show = 1
     this.clear = MIDDLE
+    this.known = []
+    this.stood = null
     this.shut()
-    this.ask(fall, fall.prep, cell, { find: true, home, marks })
+    this.people = people
+    this.yonder = how.yonder
+    this.due = { cell, how, left: lived ? PATIENCE.landing : 0 }
+    this.settle(0)
   }
 
-  private ask({ light, time, turn }: Fall, prep: RigPrep, cell: number, how: Pick<GroundAsk, 'find' | 'home' | 'marks'>): void {
+  private looksAt(prep: RigPrep, spot: number): string {
+    const { people, told } = this
+    if (told.people !== people || told.spot !== spot) {
+      this.told = { people, spot, homes: homesOf(people, spot) }
+    }
+    return looksOf(prep, this.told.homes)
+  }
+
+  private settle(dt: number): void {
+    const { due, fall, people } = this
+    if (due === null || fall === null) {
+      return
+    }
+    due.left -= dt
+    if (people !== null || due.left <= 0) {
+      const { cell, how } = due
+      this.due = null
+      this.ask(fall, fall.prep, cell, { ...how, home: how.home ?? villageBy(people, cell)?.cell ?? null })
+    }
+  }
+
+  private ask({ light, time, turn }: Fall, prep: RigPrep, cell: number, how: How): void {
+    const { people, clear, known, stood } = this
     this.prep = prep
-    this.looks = looksOf(prep)
-    this.asked = true
-    this.desk.ask({ prep, cell, ...how, light, time, turn, ship: this.clear })
+    this.looks = this.looksAt(prep, cell)
+    this.busy = true
+    this.desk.ask({ prep, cell, ...how, people, light, time, turn, ship: clear, known, stood })
   }
 
   /* He is aboard: the ages of this ground are made, for life that began at `from`, and again with every new ground. */
@@ -71,35 +124,40 @@ export class Lands {
   }
 
   private askAges(): void {
-    const { fall, prep, now, from, clear } = this
+    const { fall, prep, now, from, clear, known, stood, people, yonder } = this
     if (fall !== null && prep !== null && now !== null && from !== null) {
       const { light, time, turn } = fall
-      this.desk.askAges({ prep, cell: now.spot, light, time, turn, ship: clear, from })
+      this.desk.askAges({ prep, cell: now.spot, people, light, time, turn, ship: clear, known, stood, from, yonder })
     }
   }
 
   private take(ground: Ground): void {
     const { here } = this
-    const first = here.ground === null
-    this.asked = false
-    this.was = here.ground
-    this.show = first ? 1 : 0
+    const old = here.ground
+    this.busy = false
+    this.was = old
+    this.show = old === null ? 1 : 0
     here.ground = ground
-    if (first) {
-      this.heirs.landed(ground)
+    this.yonder = ground.yonder === undefined ? undefined : this.yonder
+    if (this.prep !== null) {
+      this.looks = this.looksAt(this.prep, ground.spot)
     }
+    this.heirs.landed(ground, old?.spot !== ground.spot)
   }
 
   /* `prep` is the world as the sim has it now, `ship` where she stands. */
   step(dt: number, prep: RigPrep | null, ship: Cell): void {
     const { now, fall } = this
+    this.settle(dt)
     this.show = Math.min(1, this.show + dt / RENEW.fade)
     if (this.show >= 1) {
       this.was = null
     }
-    if (prep !== null && now !== null && fall !== null && !this.asked && this.was === null && looksOf(prep) !== this.looks) {
+    if (fall !== null && prep !== null && now !== null && !this.busy && this.was === null && this.looksAt(prep, now.spot) !== this.looks) {
       this.clear = cellOf(ship)
-      this.ask(fall, prep, now.spot, { find: false })
+      this.stood = this.clear
+      this.known = [...now.hamlets, ...now.ruins].map(({ id, hearth }) => ({ id, hearth }))
+      this.ask(fall, prep, now.spot, { find: false, yonder: this.yonder })
       this.askAges()
     }
   }

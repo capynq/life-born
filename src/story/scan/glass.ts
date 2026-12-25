@@ -54,7 +54,7 @@ export class Glass {
   /* His breast, or her middle, in the picture of the ground. */
   private from(by: Holder): { x: number; y: number } {
     const { here, pilot, ship } = this.works.bench
-    return by === 'foot' ? { x: pilot.col, y: seenAt(here, pilot) - REACH.breast } : { x: ship.col, y: seenAt(here, ship) - ship.z.x - SHIP.leg }
+    return by === 'foot' ? { x: pilot.col, y: seenAt(here, pilot) - pilot.climb - REACH.breast } : { x: ship.col, y: seenAt(here, ship) - ship.z.x - SHIP.leg }
   }
 
   private get aim(): { x: number; y: number } | null {

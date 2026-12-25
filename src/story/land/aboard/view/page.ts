@@ -1,4 +1,4 @@
-import { BAYER, clamp } from '../../../base/math'
+import { blended, clamp } from '../../../base/math'
 import type { Screen } from '../../../base/screen'
 import { FRAME } from '../../ground/ground.constants'
 import type { View } from '../../view/groundView'
@@ -12,13 +12,15 @@ export interface Part {
 }
 
 const BESIDE = 3
+const TURNS = { one: 2, two: 4 }
 const { w: W, h: H } = FRAME
 
-/* The picture of the sleep, kept in the ground's own cells: every other row is laid anew in one frame and the rest in the next. */
+/* The picture of the sleep, kept in the ground's own cells: every other row is laid anew in one frame and the rest in the next; every fourth one while two pictures lie over each other, which costs twice. */
 export class Page {
   readonly px = new Uint32Array(W * H)
-  /* The rows that are due: 0 the even ones, 1 the odd ones, -1 all of them. */
+  /* Which rows of each `of` are due; -1 for all of them. */
   turn = -1
+  of = TURNS.one
   readonly part: Part = { c0: 0, c1: 0, r0: 0, r1: 0 }
 
   /* Nothing of it can be used any more. */
@@ -26,8 +28,10 @@ export class Page {
     this.turn = -1
   }
 
-  look(p: Screen, v: View): Part {
+  look(p: Screen, v: View, over: boolean): Part {
     const { part } = this
+    this.of = over ? TURNS.two : TURNS.one
+    this.turn = this.turn < 0 ? -1 : this.turn % this.of
     const left = Math.floor(v.cx - v.sx)
     const top = Math.floor(v.cy - v.sy)
     part.c0 = clamp(left - BESIDE, 0, W)
@@ -40,10 +44,11 @@ export class Page {
   /* Lays it over the picture; `share` below 1 lets what is there come through. */
   over(p: Screen, v: View, share: number): void {
     const { px } = this
-    this.turn = this.turn === 0 ? 1 : 0
+    this.turn = (this.turn + 1) % this.of
     const left = Math.floor(v.cx - v.sx)
     const from = Math.max(0, -left)
     const to = Math.min(p.w, W - left)
+    const part = Math.round(share * 256)
     for (let j = 0; j < p.h; j++) {
       const row = Math.floor(v.cy + j - v.sy)
       if (row < 0 || row >= H || to <= from) {
@@ -54,11 +59,8 @@ export class Page {
         p.px32.set(px.subarray(at + from, at + to), j * p.w + from)
         continue
       }
-      const by = (row & 3) << 2
       for (let i = from; i < to; i++) {
-        if (BAYER[by | ((left + i) & 3)] < share) {
-          p.px32[j * p.w + i] = px[at + i]
-        }
+        p.px32[j * p.w + i] = blended(p.px32[j * p.w + i], px[at + i], part)
       }
     }
   }

@@ -11,8 +11,6 @@ export interface Sight {
   rx: number
   ry: number
   model: Model
-  /* How large it is drawn, in cells, if not as all things. */
-  size?: number
   seed: number
   c: RGB
   word: string

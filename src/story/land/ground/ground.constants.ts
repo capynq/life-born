@@ -20,7 +20,7 @@ export const WET = { land: 0, shallow: 1, knee: 2, deep: 3 } as const
 export const SHELVES = { shallow: 5, near: 15, sea: 34 } as const
 
 export const STONES = { draws: 640, from: 0.52, free: 34, small: 1.6, big: 7.5, wide: 5, wideFree: 60 } as const
-export const TREES = { step: 11, from: 0.3, free: 40 } as const
+export const TREES = { step: 11, from: 0.3, free: 40, off: 5 } as const
 
 /* The sun a landing is lit by never stands lower than this: at night she comes down at first light. */
 export const SUN_UP = { least: 0.26, most: 0.72 } as const
@@ -67,3 +67,12 @@ export const FILM_INK: Inks = {
   grassA: '#86a052', grassB: '#73924c', grassC: '#5f8246', meadow: '#9fb260', dry: '#a3a65a', sand: '#b4b468', sandDark: '#93a056', wetSand: '#64864a', mud: '#5a6f42',
   rockA: '#97a07a', rockB: '#7b8a66', rockC: '#5f6e54', deep: '#1f5a80', sea: '#277a8e', river: '#359a8c', shallow: '#5cb896',
 }
+
+/* How life takes the land: the last of it lies `reach` cells from the water and is taken by so much the later; patches of two sizes and how much the fine ones count, how much is sure and how much is chance. */
+export const SOON = { reach: 260, late: 0.7, patch: 34, fine: 5, grain: 0.25, least: 0.15, more: 1.3 } as const
+
+/* A world with less open water than this share is a dry one. */
+export const DRY_SHARE = 0.08
+
+/* So much light falls into an open door. */
+export const DOOR_LIGHT = 2

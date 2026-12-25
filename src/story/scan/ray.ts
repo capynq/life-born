@@ -120,11 +120,10 @@ export class Ray {
     const { onto } = this
     const x = onto.x(this.x.x)
     const y = onto.y(this.y.x)
-    const { size = SIZE.thing } = s
     const inside = (v: number): number => clamp(v, EDGE.side, p.w - EDGE.side)
-    const at = { x: inside(x), y: Math.min(y - s.ry, s.top === undefined ? Infinity : onto.y(s.top)) - size - 15 }
+    const at = { x: inside(x), y: Math.min(y - s.ry, s.top === undefined ? Infinity : onto.y(s.top)) - SIZE.thing - 15 }
     if (at.y < EDGE.top && s.top !== undefined) {
-      at.y = y - s.ry - size - 15
+      at.y = y - s.ry - SIZE.thing - 15
     }
     if (at.y < EDGE.top) {
       at.x = inside(x + (x > p.w / 2 ? -1 : 1) * (s.rx + 40))
@@ -143,11 +142,10 @@ export class Ray {
     if (s === null || look === null) {
       return
     }
-    const { size = SIZE.thing } = s
     const show = smooth(0.12, 0.62, age) * this.up.x
     const { x, y } = this.place(p, s, hand)
-    paintBeam(p, { x0: onto.x(this.x.x), y0: onto.y(this.y.x) - s.ry * 0.4, x1: x, y1: y + size * 0.8, wide: 9 }, s.c, show)
-    paintHolo(p, this.models.of(s.model, s.seed), s.c, { x, y, size, turn: t * 0.85, tilt: s.model === 'plate' ? 0.62 : 0.34, show, t })
+    paintBeam(p, { x0: onto.x(this.x.x), y0: onto.y(this.y.x) - s.ry * 0.4, x1: x, y1: y + SIZE.thing * 0.8, wide: 9 }, s.c, show)
+    paintHolo(p, this.models.of(s.model, s.seed), s.c, { x, y, size: SIZE.thing, turn: t * 0.85, tilt: s.model === 'plate' ? 0.62 : 0.34, show, t })
     const say = clamp((age - 0.5) / 0.28)
     if (s.sockets !== undefined && say > 0) {
       paintBow(p, s.sockets, { x, y, r: ROUND_HOLO.r }, say)
@@ -157,7 +155,7 @@ export class Ray {
       const { use } = s
       const sign = use === undefined ? 0 : SIGN
       const x0 = x - (letters.wide(s.word) + sign) / 2
-      const y0 = y - size - 15
+      const y0 = y - SIZE.thing - 15
       if (s.top !== undefined) {
         paintShade(p, x, y0 + 5, letters.wide(s.word) / 2 + sign + 6, say)
       }

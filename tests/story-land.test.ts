@@ -26,7 +26,7 @@ const prepOf = (cls: RigPrep['cls'], seed: number, tempK: number, life = 0): Rig
 const WET = prepOf('temperate', 4242, 288)
 const LIGHTS = [0.4, 2.6].map((a) => ({ x: Math.cos(a), y: Math.sin(a) }))
 
-const news = (extra: Partial<News> = {}): News => ({ year: 100, prep: WET, mode: 1, rung: 0, peopled: false, acts: [], star: 'burns', arrived: false, sun: [255, 240, 200], ...extra })
+const news = (extra: Partial<News> = {}): News => ({ year: 100, prep: WET, mode: 1, rung: 0, peopled: false, lived: false, people: null, acts: [], star: 'burns', arrived: false, sun: [255, 240, 200], ...extra })
 const will = (extra: Partial<Will> = {}): Will => ({ x: 0, y: 0, keys: false, click: null, held: false, act: false, rest: false, rise: false, ...extra })
 
 describe('the ground is the globe one saw', () => {
@@ -83,7 +83,7 @@ describe('the ground is the globe one saw', () => {
   })
 
   test('the same landing makes the same ground, with a dry place to stand', () => {
-    const ask = { prep: WET, cell: 30 * MAP.cols + 60, find: true, light: LIGHTS[0], time: 100, turn: 0 }
+    const ask = { prep: WET, cell: 30 * MAP.cols + 60, find: true, people: null, light: LIGHTS[0], time: 100, turn: 0 }
     const a = bakeGround(ask)
     const b = bakeGround(ask)
     expect(Bun.hash(a.tones.buffer)).toBe(Bun.hash(b.tones.buffer))
@@ -232,7 +232,7 @@ describe('the sleep', () => {
 })
 
 describe('aboard', () => {
-  const nowhere: Aim = { ship: false, mark: false }
+  const nowhere: Aim = { ship: false, mark: false, smoke: false }
   const click = { x: 9, y: 9 }
   const wants = (w: Partial<Will>, aim = nowhere): Next | null => {
     const board = new Aboard(() => undefined, true)
@@ -243,11 +243,11 @@ describe('aboard', () => {
 
   test('up, out and a little aside, by the mouse and by the keys', () => {
     expect(wants({ keys: true, y: -1 })).toBe('rise')
-    expect(wants({ click }, { ship: false, mark: true })).toBe('rise')
+    expect(wants({ click }, { ship: false, mark: true, smoke: false })).toBe('rise')
     expect(wants({ keys: true, y: 1 })).toBe('out')
     expect(wants({ click })).toBe('out')
     expect(wants({ keys: true, x: 1 })).toBe('hover')
-    expect(wants({ click }, { ship: true, mark: false })).toBeNull()
+    expect(wants({ click }, { ship: true, mark: false, smoke: false })).toBeNull()
   })
 
   test('the key that brought him in does nothing until it was let go', () => {

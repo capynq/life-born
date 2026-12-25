@@ -12,5 +12,5 @@ addEventListener('message', ({ data }: MessageEvent<DeskAsk>) => {
   }
   const ground = bakeGround(data)
   const made: GroundMade = { kind: 'ground', key: data.key, ground }
-  postMessage(made, { transfer: [ground.tones, ground.ink, ground.bare, ground.green, ground.cell, ground.top, ground.wet, ground.shore, ground.soon].map((a) => a.buffer) })
+  postMessage(made, { transfer: [ground.tones, ground.ink, ground.bare, ground.green, ground.cell, ground.top, ground.floor, ground.wet, ground.shore, ground.soon].map((a) => a.buffer) })
 })

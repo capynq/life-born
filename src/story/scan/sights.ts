@@ -2,14 +2,19 @@ import { hash } from '../base/math'
 import { PARTS } from '../flight/ship.constants'
 import { groundAt, seenAt } from '../hands/bench'
 import { GROWTHS } from '../grow/grow.constants'
-import { isBall, type Thing } from '../hands/things/load'
+import { isPiece, type Piece } from '../grow/grown'
+import type { Load, Thing } from '../hands/things/load'
 import type { Growing } from '../grow/growing'
 import type { Works } from '../hands/works'
 import { HULK } from '../hands/yard/wreck.constants'
+import { knobPlace } from '../knob/knobPlace'
+import { knobSeed } from '../knob/knobSpot'
+import { oldKnobSight } from '../knob/oldKnob'
 import { FORE } from '../land/ground/ground.constants'
 import type { Look, Sight } from './pick'
-import { GLASS, HURT, IRON, LIFE, OLD, OWN, OWN_ID, STUFF, WATER, WORDS } from './scan.constants'
+import { AGE_INK, GLASS, HURT, IRON, LIFE, OLD, OWN, OWN_ID, STUFF, WATER, WORDS } from './scan.constants'
 import type { Stuff } from './stuffs'
+import { yonderSights } from '../yonder/yonderSights'
 
 /* Half the old ship's length in cells. */
 const LONG = 40
@@ -24,12 +29,18 @@ const poolSight = (at: { x: number; y: number }, kind: Pool, cover: Sight['cover
   ...(kind === 'green' ? { model: 'sprout', c: LIFE, word: WORDS.life } : { model: 'drop', c: WATER, word: WORDS.water }),
 })
 
+/* What is in it. */
+const HOLDS: Record<Exclude<Load, 'iron' | 'hoops' | Piece>, Pool> = { water: 'water', jar: 'water', green: 'green', sheaf: 'green' }
+
 function thingSight(k: Thing, y: number): Sight {
   const at = { x: k.col, y: y - (k.air?.z ?? 0) - 2 }
-  if (isBall(k.kind)) {
-    return { ...poolSight(at, k.kind, undefined), wide: false, rx: 6, ry: 6 }
+  if (k.kind === 'hoops') {
+    return { ...at, id: 'hoops', rx: 8, ry: 6, model: 'hoops', seed: 0, c: AGE_INK, word: WORDS.hoops }
   }
-  return k.kind === 'iron' ? { ...at, id: `iron${k.id}-${k.shape}`, rx: 8, ry: 4.5, model: 'plate', seed: k.shape, c: IRON, word: WORDS.iron, use: 'hull' } : { ...at, id: `piece-${k.kind}`, rx: 9, ry: 8, model: k.kind, seed: 0, c: GLASS, word: WORDS[k.kind] }
+  if (isPiece(k.kind)) {
+    return { ...at, id: `piece-${k.kind}`, rx: 9, ry: 8, model: k.kind, seed: 0, c: GLASS, word: WORDS[k.kind] }
+  }
+  return k.kind === 'iron' ? { ...at, id: `iron${k.id}-${k.shape}`, rx: 8, ry: 4.5, model: 'plate', seed: k.shape, c: IRON, word: WORDS.iron, use: 'hull' } : { ...poolSight(at, HOLDS[k.kind], undefined), wide: false, rx: 6, ry: 6 }
 }
 
 /* The parts of the old ship; only what is hull of a part is run over by the light. */
@@ -50,14 +61,16 @@ function oldSights({ bench, hulk }: Works): Sight[] {
 /* What is broken on her own ship. */
 const ownSights = ({ bench, hands }: Works): Sight[] => PARTS.filter((k) => bench.needs.hurt(k) || hands.spots.seams.some((s) => s.part === k)).map((k) => ({ ...hands.spots.at(k), id: `${OWN_ID}${k}`, rx: 8, ry: 7, model: OWN[k].model, seed: 0, c: HURT, word: OWN[k].word, use: 'hull' }))
 
+/* The knobs of the seams she wears, each the size of a plate in the glass. */
+const knobSights = (works: Works): Sight[] => works.bench.finds.lore.knobs.list.map((k) => ({ ...knobPlace(works, k), id: `knob-${k.part}-${knobSeed(k)}`, rx: 5, ry: 5, model: 'knob', seed: knobSeed(k), c: IRON, word: WORDS.knob }))
+
 /* What she will grow next, as it will be. */
-function grownSight({ bench, hands }: Works, { sockets }: Growing): Sight[] {
-  const { next } = bench.needs.grown
-  if (next === null || sockets === null) {
+function grownSight({ hands }: Works, { sockets, limb }: Growing): Sight[] {
+  if (limb === null || sockets === null) {
     return []
   }
-  const { model, word } = GROWTHS[next]
-  return [{ ...hands.spots.at(next), id: `${OWN_ID}${next}`, rx: 7, ry: 6, model, seed: 0, c: GLASS, word, sockets }]
+  const { model, word } = GROWTHS[limb]
+  return [{ ...hands.spots.at(limb), id: `${OWN_ID}${limb}`, rx: 7, ry: 6, model, seed: 0, c: GLASS, word, sockets }]
 }
 
 /* Water and green are found by looking along the ground, or lie under the pointer. */
@@ -89,6 +102,6 @@ export function sightsOf(works: Works, growing: Growing, stuffs: readonly Stuff[
     return { id: `stone${n}`, x: k.col, y: seenAt(here, k) + k.r * 0.2, rx: Math.max(3, k.r), ry: Math.max(2.5, k.r * 0.85), model: 'stone', seed: n, c: STUFF[word], word }
   })
   const free = stones.filter((s) => yard.wreck === null || Math.hypot(s.x - yard.wreck.col, s.y - seenAt(here, yard.wreck)) > HULK.round * 0.7)
-  const all = [...free, ...yard.things.map((k) => thingSight(k, seenAt(here, k))), ...oldSights(works), ...ownSights(works), ...grownSight(works, growing), ...poolSights(works, l)]
+  const all = [...free, ...yard.things.map((k) => thingSight(k, seenAt(here, k))), ...oldSights(works), ...ownSights(works), ...grownSight(works, growing), ...knobSights(works), ...poolSights(works, l), ...yonderSights(works, l), ...oldKnobSight(works)]
   return all.filter((s) => Math.abs(s.x - l.x) < l.reach + MARGIN && Math.hypot(s.x - l.x, s.y - l.y) - Math.max(s.rx, s.ry) < l.reach)
 }

@@ -2,21 +2,22 @@ import type { RGB } from '../base/math'
 import type { Screen } from '../base/screen'
 import type { Flight } from '../flight/flight'
 import type { GlobeClient } from '../globes/globeClient'
-import { rigPrepsOf } from '../globes/rigPreps'
+import { hangNow } from '../glint/onWorld'
 import type { Finds } from '../hands/finds'
 import { rowsAt } from '../hints/keycap'
-import { hangOf, placeOf } from '../land/spot'
-import { globeTime, type World } from '../system/storySystem'
+import { placeOf } from '../land/spot'
+import type { World } from '../system/storySystem'
 import { BACK, DISC, DISH, MARKS } from './grow.constants'
+import type { Place } from './places'
 
 const ROUND = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const
 
-function dish(p: Screen, x: number, y: number, c: RGB, a: number): void {
-  for (let j = -DISH.r; j <= DISH.r; j++) {
-    for (let i = -DISH.r; i <= DISH.r; i++) {
+function dish(p: Screen, x: number, y: number, r: number, c: RGB, a: number): void {
+  for (let j = -r; j <= r; j++) {
+    for (let i = -r; i <= r; i++) {
       const d = Math.hypot(i, j)
-      if (d <= DISH.r + 0.3) {
-        p.ink(x + i, y + j, d > DISH.r - 0.7 ? c : BACK, a * (d > DISH.r - 0.7 ? 0.8 : DISH.a))
+      if (d <= r + 0.3) {
+        p.ink(x + i, y + j, d > r - 0.7 ? c : BACK, a * (d > r - 0.7 ? 0.8 : DISH.a))
       }
     }
   }
@@ -32,7 +33,7 @@ export class WorldMarks {
   private seen(w: World): boolean {
     const { lens, system } = this.flight
     const r = w.r * lens.z
-    return r >= DISC.least && lens.sees(w.x, w.y, w.r) && this.finds.scanned(system.facts.planets[w.planet].slot, w.moon)
+    return r >= DISC.gleam && lens.sees(w.x, w.y, w.r) && this.finds.scanned(system.facts.planets[w.planet].slot, w.moon)
   }
 
   step(dt: number): void {
@@ -55,15 +56,27 @@ export class WorldMarks {
     }
   }
 
+  /* What its globe tells, and the cleft, which is one of the story's own and lies on one world only: the hoops before it, and once he has them the lump. */
+  private places(w: World): readonly Place[] {
+    const { flight, finds, globes } = this
+    const all = globes.placesOn(w.id)
+    if (flight.needs.grown.owns('gleam')) {
+      return all
+    }
+    const cell = finds.cleftOn(flight.system.facts.planets[w.planet].slot, w.moon)?.spot ?? -1
+    return cell < 0 ? all : [...all, { kind: finds.lore.grown.springs === true ? 'gleam' : 'hoops', cell }]
+  }
+
   private world(p: Screen, w: World, a: number): void {
     const { flight, globes, since } = this
-    const { lens, system, t } = flight
-    const far = Math.hypot(w.x, w.y) || 1
+    const { lens } = flight
     const r = w.r * lens.z
-    const hang = hangOf(rigPrepsOf(system)[w.id].prep, { x: -w.x / far, y: -w.y / far }, globeTime(since, t), globes.turnOf(w.id) ?? 0)
-    globes.placesOn(w.id).forEach(({ kind, cell }, k, all) => {
+    const hang = hangNow({ flight, globes, since }, w)
+    this.places(w).forEach(({ kind, cell }, k, all) => {
       const at = placeOf(hang, cell)
-      const show = Math.min(1, Math.max(0, a * (all.length + 2) - k)) * DISC.a
+      const cleft = kind === 'gleam' || kind === 'hoops'
+      const near = cleft ? 1 : Math.min(1, Math.max(0, r - DISC.least + 1))
+      const show = Math.min(1, Math.max(0, a * (all.length + 2) - k)) * near * DISC.a
       if (!at.front || Math.hypot(at.x, at.y) > DISC.rim || show <= 0) {
         return
       }
@@ -71,8 +84,8 @@ export class WorldMarks {
       const [mx, my] = [Math.round(lens.x(w.x) + at.x * r), Math.round(lens.y(w.y) + at.y * r)]
       const x = mx - Math.floor(rows[0].length / 2)
       const y = my - Math.floor(rows.length / 2)
-      if (r > DISH.from) {
-        dish(p, mx, my, c, show)
+      if (r > DISH.from || cleft) {
+        dish(p, mx, my, r > DISH.from ? DISH.r : DISH.small, c, show)
       }
       for (const [i, j] of ROUND) {
         rowsAt(p, rows, x + i, y + j, BACK, 0.6 * show)

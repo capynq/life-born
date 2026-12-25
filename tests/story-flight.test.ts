@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { Flight } from '../src/story/flight/flight'
 import type { Hands } from '../src/story/flight/pilot'
+import { starFactsAt } from '../src/story/system/starFacts'
 import type { World } from '../src/story/system/storySystem'
 import { firstStar, flownSystem, openAge600 } from './helpers/storyStar'
 
@@ -98,6 +99,97 @@ describe('her flight', () => {
     play.keys.add('KeyA')
     run(DT)
     expect(flight.pilot.goal).toBeNull()
+  })
+
+  test('a click on a world beside her brings her over it, however small it is, so that the next one takes her down', () => {
+    for (const r of [8, 14, 22, 30, 54]) {
+      for (const [u, v] of [[0, 0], [0.8, 0], [-0.6, 0.6], [0, -1.05]]) {
+        const { flight, play, run } = begin()
+        const { ship, lens, system } = flight
+        const world = system.worlds.find((w) => w.parent !== null) ?? system.worlds[0]
+        Object.assign(world, { r })
+        ship.x = world.x + r * 1.65
+        ship.y = world.y
+        ship.vx = world.vx
+        ship.vy = world.vy
+        run(DT)
+        play.at(lens.x(world.x + u * r), lens.y(world.y + v * r))
+        run(DT)
+        expect(flight.pilot.goal?.world).toBe(world)
+        expect(run(12, () => flight.pilot.goal === null)).toBeLessThan(8)
+        expect(Math.hypot(ship.x - world.x, ship.y - world.y) / r).toBeLessThan(1.5)
+      }
+    }
+  })
+
+  test('told to go to a world, whatever its size and wherever on it or just beside its rim, she comes to rest over it and stays', () => {
+    const lost: string[] = []
+    for (const r of [8, 10, 14, 18, 30, 54, 67, 72]) {
+      for (const share of [0, 0.5, 0.8, 1, 1.1, 1.2]) {
+        for (let k = 0; k < 6; k++) {
+          const { flight, play, run } = begin()
+          const { ship, lens, system } = flight
+          const world = system.worlds.find((w) => (w.parent !== null) === r < 30) ?? system.worlds[0]
+          Object.assign(world, { r, at0: world.at0 + k * 1.3 })
+          run(DT)
+          const from = k * 1.05 + 0.4
+          ship.x = world.x + Math.cos(from) * r * 2
+          ship.y = world.y + Math.sin(from) * r * 2
+          ship.vx = world.vx
+          ship.vy = world.vy
+          run(DT)
+          const at = k * 2.1
+          play.at(lens.x(world.x + Math.cos(at) * share * r), lens.y(world.y + Math.sin(at) * share * r))
+          run(DT)
+          if (flight.pilot.goal?.world !== world) {
+            continue
+          }
+          const took = run(12, () => flight.pilot.goal === null)
+          let most = 0
+          run(6, () => {
+            most = Math.max(most, Math.hypot(ship.x - world.x, ship.y - world.y) / r)
+            return false
+          })
+          if (took >= 9 || most > 1.2) {
+            lost.push(`r ${r}, ${share} out, way ${k}: ${took.toFixed(1)} s, ${most.toFixed(2)} r`)
+          }
+        }
+      }
+    }
+    expect(lost).toEqual([])
+  })
+
+  test('a moon deep in the stream round its planet has her over it all the same, from every side', () => {
+    const facts = starFactsAt(frame, seed, 110)
+    for (let k = 0; k < 4; k++) {
+      const flight = new Flight(flownSystem({ ...found, facts }))
+      const { ship, system, pilot } = flight
+      const world = system.worlds[3]
+      expect(world.parent).not.toBeNull()
+      expect(world.r).toBeLessThan(10)
+      world.at0 += k * 1.7
+      flight.berth(system.worlds[4], W, H)
+      flight.step(DT, new Play(), W, H)
+      ship.x = world.x + Math.cos(k * 1.57) * world.r * 2.2
+      ship.y = world.y + Math.sin(k * 1.57) * world.r * 2.2
+      pilot.goal = { x: Math.cos(k * 2.3) * 0.7 * world.r, y: Math.sin(k * 2.3) * 0.7 * world.r, world }
+      let t = 0
+      for (; t < 12 && pilot.goal !== null; t += DT) {
+        flight.step(DT, new Play(), W, H)
+      }
+      expect(t).toBeLessThan(9)
+      expect(Math.hypot(ship.x - world.x, ship.y - world.y) / world.r).toBeLessThan(1.1)
+    }
+  })
+
+  test('what she can never come to she lets be after some seconds', () => {
+    const { flight, run } = begin()
+    const world = flight.system.worlds.find((w) => w.parent !== null) ?? flight.system.worlds[0]
+    Object.assign(world, { orbit: 900, rate: 4 })
+    flight.pilot.goal = { x: 0, y: 0, world }
+    expect(run(5)).toBeGreaterThan(4.9)
+    expect(flight.pilot.goal).not.toBeNull()
+    expect(run(60, () => flight.pilot.goal === null)).toBeLessThan(45)
   })
 
   test('a held button is followed: the goal goes where the hand goes', () => {

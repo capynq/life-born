@@ -68,6 +68,11 @@ export class Spread {
     return slot < 0 ? undefined : { sysId, slot }
   }
 
+  /* The cell of the map her ground is made about. */
+  get spot(): number {
+    return this.world.spot
+  }
+
   stand(spot: number): void {
     this.world.spot = spot
   }

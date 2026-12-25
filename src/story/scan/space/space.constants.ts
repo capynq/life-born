@@ -14,7 +14,6 @@ export const NOSE = 0.52
 
 export interface Tell {
   model: Model
-  size?: number
   c: RGB
   word: string
   /* The gauge it can fill, only where that truly works. */
@@ -40,7 +39,7 @@ export const TELL = {
 } as const satisfies Record<string, Tell>
 
 /* Her world answers with the old ship as she once was, and with no word, until she was read. */
-export const OLD_SHIP: Tell = { model: 'rocket', size: 26, c: GLASS, word: '' }
+export const OLD_SHIP: Tell = { model: 'ship', c: GLASS, word: '' }
 
 /* What the stones of a belt are made of, the first now and then. */
 export const ROCKS = { iron: IRON, nickel: STUFF.nickel, silicon: STUFF.silicon, ice: STUFF.ice } as const

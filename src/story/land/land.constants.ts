@@ -9,17 +9,20 @@ export const LOW = { push: 150, fast: 110, gentle: 60, ease: 1.5, gain: 3, idle:
 /* The way down and up, 0 out in space to 1 over the ground. `wait` is as far as she goes before the ground is made; `dusk` is how many seconds it takes to grow dark where nothing may rush by. */
 export const FALL = { down: 0.34, up: 0.42, wait: 0.05, turn: 0.6, rest: 14, dusk: 0.8 } as const
 
+/* From one place of a world to another she goes no higher than over its cloud: so far of the way up, so many seconds along it, how fast it runs by below her and how soon it slows, and how quickly she turns to where she goes. `free` is where the ground alone is seen again. */
+export const HOP = { over: 0.45, glide: 1.1, fast: 300, slows: 1.6, turn: 2, free: 0.62 } as const
+
 /* The world as it swells under her: the size its picture is asked for, and the size it has when the clouds take it. */
 export const FACE = { r: 430, deep: 1100, far: 0.42 } as const
 
 /* How the pilot is hit by a click: half as wide, from under his boots to over his head. */
 export const BODY_AT = { half: 7, under: -3, top: 20 } as const
 
-/* The way from the ladder to the ground, and how long he climbs. */
-export const LADDER = { row: 13, out: { col: 2, row: 9 }, open: 0.75, climb: 1.5, pace: 20, seen: 0.7, near: 5 } as const
+/* The way from the ladder to the ground, and how long he climbs. One who pushes toward it is drawn in from a little farther. */
+export const LADDER = { row: 13, out: { col: 2, row: 9 }, open: 0.75, climb: 1.5, pace: 20, seen: 0.7, near: 5, draws: 9 } as const
 
 /* He does not walk through her: this far from her middle, but for the way to the ladder. */
-export const ROUND = { r: 15, past: 18, lane: 5, from: 6 } as const
+export const ROUND = { r: 15, lane: 5, from: 6 } as const
 
 /* A button held this long leads him; before that it was a click. */
 export const LEAD_S = 0.25

@@ -103,7 +103,7 @@ export class SkyCues {
     if (w === undefined) {
       return null
     }
-    const light = far.all.find((k) => k.world === w && k.shown)
-    return light === undefined ? { act: 'go', ...this.top(w) } : { act: 'go', x: light.x, y: light.y }
+    const light = far.of(w)
+    return light === null ? { act: 'go', ...this.top(w) } : { act: 'go', x: light.x, y: light.y }
   }
 }

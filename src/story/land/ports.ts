@@ -6,7 +6,9 @@ import type { Dash } from '../dash/dash'
 import type { Input } from '../flight/input'
 import type { Needs } from '../flight/needs'
 import type { Sheet } from '../globes/globeClient'
+import type { Limb } from '../grow/grown'
 import type { Finds } from '../hands/finds'
+import type { People } from '../village/village'
 
 /* Where she comes from: her place on the screen, the world under her and how it is lit. */
 export interface Fall {
@@ -41,6 +43,10 @@ export interface News {
   mode: number
   rung: number
   peopled: boolean
+  /* A people lives or has lived on this planet: there is word of its towns. */
+  lived: boolean
+  /* That people and its villages; null while nothing is known of them. */
+  people: People | null
   acts: readonly ActRow[]
   star: 'burns' | 'dead' | 'gone'
   /* The run of years asked for has ended, at its year or earlier because a people has its first villages. */
@@ -61,8 +67,8 @@ export interface LandPorts {
   face(r: number, nowS: number): Sheet | null
   /* All that lies behind the world, while its middle is at a cell of the picture and it is `r` cells large. */
   behind(s: Screen, x: number, y: number, r: number, nowS: number): void
-  /* The old ship's world, tiny, once it was seen from near. */
-  oldWorld(): Sheet | null
+  /* The world where the piece for a part lies, tiny, once it was seen from near. */
+  worldOf(limb: Limb): Sheet | null
   sow(sysId: number, slot: number, cell: number): void
   /* The sim's clock to a year, or called off; a people that rises on `world` ends the run at its first villages. */
   runTo(year: number | null, world?: { sysId: number; slot: number }): void

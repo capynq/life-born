@@ -18,6 +18,7 @@ import type { Facing } from './globes/messages'
 import { WorldMarks } from './grow/worldMarks'
 import type { GlobeClient } from './globes/globeClient'
 import { Glint } from './glint/glint'
+import { Rift } from './glint/rift'
 import { PLACE_S, SLEEP_YEARS } from './keep/keep.constants'
 import { logbookOf, type Kept, type Universe } from './keep/logbook'
 import { lastPlace, notePlace, noteStars } from './keep/place'
@@ -37,6 +38,7 @@ import type { Stage } from './play/stage'
 import { StarWatch, systemOf } from './play/starWatch'
 import { WorldNews } from './play/worldNews'
 import { Scout } from './scan/space/scout'
+import { VillageWatch } from './village/villageWatch'
 import type { Universe as Sky } from './sky/universe'
 import type { SkyView } from './sky/view'
 import { Arrival } from './start/arrival'
@@ -48,6 +50,7 @@ import { Opening, type Left } from './start/opening'
 import { ARRIVE, VIEW, WAKE } from './start/start.constants'
 import { globeTime, moveWorlds, type StorySystem, type World } from './system/storySystem'
 import { starFactsAt, type StarFacts } from './system/starFacts'
+import { withCleft } from './yonder/cleftWorld'
 
 export interface JourneyPorts {
   loop: Loop
@@ -246,13 +249,15 @@ export class Journey {
     const { link, globes, input, needs, lore } = this.ports
     const system = systemOf(facts)
     globes.open(system, facingOf(system, cradle.wet, since, turn))
+    const finds = new Finds(withCleft(found ?? noFinds(wreckWorldOf(system, cradle)), system, since), lore)
     const scene = new FlightScene(new Flight(system, needs), this.cabin, globes, input, since, () => undefined)
     const watch = new StarWatch(() => link.frame, link.seed, facts, since)
-    const news = new WorldNews(() => link.frame, watch)
-    const finds = new Finds(found ?? noFinds(wreckWorldOf(system, cradle)), lore)
+    const news = new WorldNews(() => link.frame, watch, new VillageWatch(link.client, link.seed))
     scene.scout = new Scout(scene.flight, input, finds)
     scene.marks = new WorldMarks(scene.flight, globes, finds, since)
-    scene.glint = new Glint({ flight: scene.flight, globes, finds, since, calm: this.ports.calm })
+    const signs = { flight: scene.flight, globes, finds, since, calm: this.ports.calm }
+    scene.glint = new Glint(signs)
+    scene.rift = new Rift(signs)
     scene.voice = new Voice(scene.flight, input, finds)
     const landings = new Landings({
       scene, flight: scene.flight, globes, input, since, calm: this.ports.calm, finds, did: this.ports.did, leaps: () => this.voyage.grown.jump,

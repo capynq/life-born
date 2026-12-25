@@ -44,7 +44,7 @@ export class Voice {
   paint(p: Screen): void {
     const { said, answers, flight } = this
     const { over, calls } = answers
-    paintMarks(p, this.marks.all(flight.lens, flight.far.all, over === 'clock' ? null : over))
+    paintMarks(p, this.marks.all(flight.lens, flight.far, over === 'clock' ? null : over))
     if (said !== null && this.share.x > 0.03) {
       if (calls !== null) {
         paintStir(p, calls, this.share.x)

@@ -2,7 +2,8 @@ import { clamp, mix, smooth, turnTo } from '../../base/math'
 import { Soft } from '../../base/soft'
 import { FORE, MIDDLE } from '../ground/ground.constants'
 import type { Cell, Here } from '../here'
-import { LEAN, LOW, SHIP } from '../land.constants'
+import { MARK } from '../aboard/aboard.constants'
+import { HOP, LEAN, LOW, SHIP } from '../land.constants'
 
 /* What she does with herself in a step of time: how high she wants to be, her engines, her legs and her hatch. */
 export interface Trim {
@@ -28,6 +29,15 @@ export class Shuttle implements Cell {
   tip = 0
   shake = 0
   private tipV = 0
+
+  /* Whether a cell of the screen is on her, or on the mark over her that says up. */
+  isAt(here: Here, x: number, y: number): boolean {
+    return Math.hypot(x - here.x(this.col), (y - here.y(this.row, this.col) + this.z.x + SHIP.leg + 6) * 1.3) < 27
+  }
+
+  isMark(here: Here, x: number, y: number): boolean {
+    return Math.hypot(x - here.x(this.col), y - here.y(this.row, this.col) + this.z.x + MARK.up) < MARK.r
+  }
 
   /* High over the middle of a new ground, still in the air. */
   reset(heading: number): void {
@@ -84,6 +94,13 @@ export class Shuttle implements Cell {
       return true
     }
     return false
+  }
+
+  /* She turns to where she is going, and leans into it. */
+  turn(dt: number, to: number): void {
+    const turn = turnTo(this.heading, to)
+    this.heading += turn * (1 - Math.exp(-dt * HOP.turn))
+    this.bank.step(clamp(turn * 0.35, -0.5, 0.5), dt)
   }
 
   /* She strikes the ground and swings on what is left of her legs. */

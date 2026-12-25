@@ -1,18 +1,23 @@
 import { bayer, hash, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { Cell } from '../../land/here'
-import type { Piece } from '../../grow/grown'
+import { paintHoops } from '../../yonder/paint/paintHoops'
+import { isPiece, type Piece } from '../../grow/grown'
 import { paintPiece } from '../../grow/paintPiece'
 import { BALL_GLOW, BALLS, CORK, LINE, SHAPE_INKS, SHAPES } from './inks.constants'
+import { paintWare, type Ware } from './wares'
 
-/* What a pilot can carry in two hands, one at a time. */
+/* What a pilot can take: most of it is carried in two hands, one at a time; the hoops go on his boots at once. */
 export type Ball = 'water' | 'green'
-export type Load = 'iron' | Ball | Piece
+export type Load = 'iron' | Ball | Piece | Ware | 'hoops'
 
+/* A ball of glass, which bursts where it is thrown. */
 export const isBall = (kind: Load): kind is Ball => kind === 'water' || kind === 'green'
 
 /* What she brought along lay on no ground here. */
 export const NO_ID = -1
+/* What those who live here have set down for him. */
+export const GIVEN = -2
 
 export interface Item {
   kind: Load
@@ -20,6 +25,8 @@ export interface Item {
   shape: number
   /* Its number on the ground it was found on, or NO_ID. */
   id: number
+  /* Handed to one of those who live here: he may ask for it again. */
+  given?: boolean
 }
 
 /* A thing in the air: how high it is and how it goes. */
@@ -28,12 +35,18 @@ export interface Tossed {
   vc: number
   vr: number
   vz: number
+  /* The sea or the cleft gives it back: where it comes down it stays. */
+  back?: true
 }
 
 export interface Thing extends Item, Cell {
   air: Tossed | null
   /* Just handed out of the hatch: she does not take it back. */
   out?: boolean
+  /* He let go of it here himself: whoever wants it may take it. */
+  laid?: boolean
+  /* Given back to him: it is set down whole, and none of them wants it again. */
+  whole?: boolean
 }
 
 const WIDE = 15
@@ -107,10 +120,14 @@ export function paintLoad(p: Screen, { kind, shape }: Pick<Item, 'kind' | 'shape
   if (kind === 'iron') {
     paintIron(p, X, Y, shape)
     glint(p, X, Y, t, shape, shine)
+  } else if (kind === 'hoops') {
+    paintHoops(p, X, Y, t, shine)
   } else if (isBall(kind)) {
     paintBall(p, kind, X, Y, t)
-  } else {
+  } else if (isPiece(kind)) {
     paintPiece(p, kind, X, Y - 1, t)
     glint(p, X, Y, t, shape, shine)
+  } else {
+    paintWare(p, kind, X, Y)
   }
 }

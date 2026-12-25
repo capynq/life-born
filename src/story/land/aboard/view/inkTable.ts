@@ -15,6 +15,8 @@ const LEVELS = 29
 const SIDES = 2 << LEVEL_BITS
 const CREASE = { sky: 0.74, sun: 0.86 }
 const WALL = 0.8
+/* No snow lies on what stands upright. */
+const SHEER: ReadonlySet<number> = new Set([M.timber, M.timberDark, M.wattle, M.plasterA, M.plasterB, M.plasterC, M.stoneA, M.stoneB, M.stoneDark, M.brickA, M.brickB, M.adobeA, M.adobeB, M.pane, M.door, M.dark, M.peopleA, M.peopleB, M.peopleC])
 const ALWAYS = [M.shallow, M.wetSand]
 
 export type Stuffs = readonly [bare: Uint8Array, film: Uint8Array, own: Uint8Array]
@@ -65,7 +67,7 @@ export class InkTable {
   private lay(stuff: Uint8Array, look: number, m: number): void {
     const { inks, light, over } = this
     const at = m * 3
-    const snowy = look === LOOK.snow
+    const snowy = look === LOOK.snow && !SHEER.has(m)
     const r = snowy ? white(stuff, at) : stuff[at]
     const g = snowy ? white(stuff, at + 1) : stuff[at + 1]
     const b = snowy ? white(stuff, at + 2) : stuff[at + 2]

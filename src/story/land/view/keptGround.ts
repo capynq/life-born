@@ -1,4 +1,4 @@
-import { BAYER, clamp } from '../../base/math'
+import { blended, clamp } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { Ground } from '../ground/ground'
 import type { Patch, View } from './groundView'
@@ -65,6 +65,7 @@ export class KeptGround {
       this.cols = new Int32Array(w)
     }
     const { cols } = this
+    const share = Math.round(show * 256)
     for (let i = 0; i < w; i++) {
       const col = Math.floor(v.cx + (i - v.sx) / v.z)
       cols[i] = col >= 0 && col < g.w ? col : -1
@@ -74,10 +75,10 @@ export class KeptGround {
       if (row < 0 || row >= g.h) {
         continue
       }
-      const by = (j & 3) << 2
       for (let i = 0; i < w; i++) {
-        if (cols[i] >= 0 && BAYER[by | (i & 3)] < show) {
-          px32[j * w + i] = g.ink[row * g.w + cols[i]]
+        if (cols[i] >= 0) {
+          const ink = g.ink[row * g.w + cols[i]]
+          px32[j * w + i] = share < 256 ? blended(px32[j * w + i], ink, share) : ink
         }
       }
     }

@@ -6,10 +6,14 @@ import { seenAt } from '../src/story/hands/bench'
 import { Finds, noFinds, type FindsState, type GroundKey } from '../src/story/hands/finds'
 import type { Reach } from '../src/story/hands/weld/seam'
 import { Seam } from '../src/story/hands/weld/seam'
+import { GROWTHS } from '../src/story/grow/grow.constants'
+import { HandTable } from '../src/story/hands/table'
+import { GIVEN, NO_ID, type Thing } from '../src/story/hands/things/load'
 import { Works } from '../src/story/hands/works'
 import { lumpsOf } from '../src/story/hands/yard/lumps'
 import { furnish, noYard } from '../src/story/hands/yard/yard'
 import { Afoot } from '../src/story/land/afoot'
+import { NAY } from '../src/story/land/pilot/pilot.constants'
 import { Puffs } from '../src/story/land/craft/puffs'
 import { Shuttle } from '../src/story/land/craft/shuttle'
 import { bakeGround } from '../src/story/land/ground/bakeGround'
@@ -19,13 +23,15 @@ import { MAP } from '../src/story/land/spot'
 import { Tracks } from '../src/story/land/view/tracks'
 import { Scan } from '../src/story/scan/scan'
 import { TELLS } from '../src/story/scan/scan.constants'
+import { FORE, MIDDLE, WET } from '../src/story/land/ground/ground.constants'
 import { samplePlanet } from '../src/surface'
 import { NEUTRAL_LOOK } from '../src/surface/look'
 import { METAL_POOR_Z, METAL_RICH_Z } from '../src/systems/metallicity'
+import { afootOn, madeGround } from './helpers/storyAfoot'
 
 const DT = 1 / 60
 const PREP: RigPrep = { planet: samplePlanet('barren', 77), cls: 'barren', starSeed: 77, seedIndex: 1, tempK: 300, look: { ...NEUTRAL_LOOK } }
-const GROUND = bakeGround({ prep: PREP, cell: 30 * MAP.cols + 60, find: true, light: { x: 0.8, y: 0.6 }, time: 100, turn: 0 })
+const GROUND = bakeGround({ prep: PREP, cell: 30 * MAP.cols + 60, find: true, people: null, light: { x: 0.8, y: 0.6 }, time: 100, turn: 0 })
 const KEY: GroundKey = { sysId: 5, slot: 2, moon: -1, spot: GROUND.spot }
 
 function scene(kept: FindsState = noFinds({ slot: 2, moon: -1, spot: -1 }), key = KEY) {
@@ -37,7 +43,7 @@ function scene(kept: FindsState = noFinds({ slot: 2, moon: -1, spot: -1 }), key 
   pilot.put({ col: ship.col, row: ship.row + 16 }, null)
   const needs = new Needs()
   const finds = new Finds(kept)
-  const works = new Works({ here, ship, pilot, needs, finds, puffs: new Puffs(), tracks: new Tracks(), yard: noYard(), water: () => null, sow: () => undefined, oldWorld: () => null })
+  const works = new Works({ here, ship, pilot, needs, finds, puffs: new Puffs(), tracks: new Tracks(), yard: noYard(), water: () => null, sow: () => undefined, worldOf: () => null, folk: { at: () => null, owed: () => null, ask: () => undefined, refuse: () => undefined, among: () => false } })
   works.arrive(GROUND, PREP, key)
   const still: Reach = { x: -999, y: -999, held: false, key: false, pressed: false, wx: 0, wy: 0 }
   const run = (s: number, r: Partial<Reach> = {}): void => {
@@ -62,12 +68,34 @@ function takeOne(s: ReturnType<typeof scene>): void {
   s.run(0.1, at)
 }
 
+describe('a ball given back to him', () => {
+  test('lies whole, green even wakes no life, and none of them comes for it again', () => {
+    for (const kind of ['water', 'green'] as const) {
+      const s = scene()
+      let sown = 0
+      Object.assign(s.works.bench, { sow: () => sown++, folk: { at: () => null, owed: () => null, ask: () => undefined, refuse: () => undefined, among: () => true } })
+      s.pilot.put({ col: s.yard.things[0].col - 14, row: s.yard.things[0].row }, null)
+      Object.assign(s.ship, { col: 60, row: 60 })
+      const n = s.yard.things.length
+      const table = new HandTable(s.works.bench, s.hands.loose)
+      table.give({ kind, shape: 0, id: NO_ID, given: true }, { col: s.pilot.col, row: s.pilot.row })
+      s.run(2)
+      expect(s.yard.things.length).toBe(n + 1)
+      expect(s.yard.things[n]).toMatchObject({ kind, air: null })
+      expect(sown).toBe(0)
+      expect(table.laid).toEqual([])
+      table.forget()
+      expect(s.yard.things.length).toBe(n)
+    }
+  })
+})
+
 describe('what lies on a ground', () => {
   test('the old ship and her plates lie on the first ground of her world, and always there', () => {
     const { yard, finds } = scene()
     expect(yard.wreck).not.toBeNull()
     expect(yard.things.length).toBeGreaterThan(2)
-    expect(finds.wreckSpot(2, -1)).toBe(KEY.spot)
+    expect(finds.spotOn(2, -1)).toBe(KEY.spot)
     expect(scene(finds.state, { ...KEY, spot: KEY.spot + 9 }).yard.wreck).toBeNull()
     expect(scene(finds.state).yard).toEqual(yard)
   })
@@ -163,6 +191,87 @@ describe('taking and putting', () => {
   })
 })
 
+describe('those who live here', () => {
+  const lies = (over: Partial<Thing>): Thing => ({ kind: 'iron', shape: 1, id: NO_ID, air: null, laid: true, col: 0, row: 0, ...over })
+
+  function met() {
+    const s = scene()
+    const { bench } = s.works
+    const table = new HandTable(bench, s.hands.loose)
+    const far = { col: s.ship.col + 200, row: s.ship.row }
+    const folk = { at: { ...far, col: far.col + 30 }, asked: 0, refused: 0, owes: false }
+    const near = (x: number): { at: typeof folk.at; near: number } | null => (Math.abs(x - folk.at.col) < 8 ? { at: folk.at, near: 26 } : null)
+    bench.folk = { at: near, owed: (x) => (folk.owes ? near(x) : null), ask: () => void folk.asked++, refuse: () => void folk.refused++, among: () => true }
+    s.yard.things.length = 0
+    s.pilot.put(far, null)
+    return { ...s, table, far, folk, bench }
+  }
+
+  test('want the water he sets down, and leave all iron and whatever lies about her', () => {
+    const { table, yard, far, ship } = met()
+    const water = lies({ kind: 'water', ...far })
+    yard.things.push(lies({ ...far }), lies({ ...far, id: 4 }), lies({ ...far, laid: false, id: 5 }), water, lies({ kind: 'water', col: ship.col + 30, row: ship.row }))
+    expect(table.laid).toEqual([water])
+  })
+
+  test('get what he gives to one of them by a click, iron too, and a click asks for it again', () => {
+    const { table, yard, hands, run, folk, far, needs } = met()
+    hands.held.raise({ kind: 'iron', shape: 2, id: NO_ID }, far.col, far.row)
+    expect(hands.press(folk.at.col, seenAt(scene().here, folk.at) - 7, false)).toBe(true)
+    run(3)
+    expect(hands.held.item).toBeNull()
+    expect(table.laid.map((k) => [k.kind, k.given])).toEqual([['iron', true]])
+    hands.hold.gather()
+    run(3)
+    expect(needs.hold).toEqual([])
+    expect(table.take(yard.things[0])).toEqual({ kind: 'iron', shape: 2, id: NO_ID, given: true })
+    hands.press(folk.at.col, far.row, false)
+    run(1)
+    expect(folk.asked).toBe(0)
+    folk.owes = true
+    hands.press(folk.at.col, far.row, false)
+    run(1)
+    expect(folk.asked).toBe(1)
+  })
+
+  test('take none of the pieces she grows by, not even as a gift: he keeps it in his arms', () => {
+    const { table, yard, hands, run, folk, far } = met()
+    for (const { piece } of Object.values(GROWTHS)) {
+      hands.held.empty()
+      hands.held.raise({ kind: piece, shape: 0, id: NO_ID }, far.col, far.row)
+      expect(hands.press(folk.at.col, far.row, false)).toBe(true)
+      run(3)
+      expect(hands.held.item?.kind).toBe(piece)
+    }
+    expect(folk.refused).toBe(Object.keys(GROWTHS).length)
+    expect(yard.things).toEqual([])
+    expect(table.laid).toEqual([])
+  })
+
+  test('hand it back as it was, and iron that was not given comes home with him', () => {
+    const { table, yard, hands, run, far, needs } = met()
+    table.give({ kind: 'iron', shape: 2, id: NO_ID, given: true }, far)
+    run(2)
+    expect(yard.things[0]).toMatchObject({ kind: 'iron', shape: 2, id: NO_ID })
+    expect(table.laid).toEqual([])
+    hands.hold.gather()
+    run(3)
+    expect(needs.hold).toEqual([2])
+  })
+
+  test('what they took is gone from this ground for good, and ages bury the rest', () => {
+    const { table, yard, finds, far } = met()
+    yard.things.push(lies({ ...far, id: 4, given: true }))
+    table.take(yard.things[0])
+    expect(yard.things).toEqual([])
+    expect(new Finds(finds.state).gone(KEY, 4)).toBe(true)
+    const iron = lies({ ...far })
+    yard.things.push(lies({ kind: 'jar', id: GIVEN, laid: false, ...far }), lies({ kind: 'water', ...far }), iron)
+    table.forget()
+    expect(yard.things).toEqual([iron])
+  })
+})
+
 describe('mending', () => {
   test('a plate set on the window holds only when its seam was drawn all round', () => {
     const s = scene()
@@ -188,6 +297,84 @@ describe('mending', () => {
   })
 })
 
+describe('one who lives here', () => {
+  /* He bears a jar and has pressed one of them, who stands `off` from him; `moat`: with deep water all round. */
+  function visit(moat: boolean) {
+    const g = madeGround((col, row) => ({ wet: moat && Math.abs(Math.hypot(col - MIDDLE.col - 130, row - MIDDLE.row - 40) - 30) < 8 ? WET.deep : WET.land }))
+    const s = afootOn(g, { col: MIDDLE.col + 40, row: MIDDLE.row + 40 })
+    const { hands, bench } = s.works
+    const who = { col: MIDDLE.col + 130, row: MIDDLE.row + 40 }
+    const asked: unknown[] = []
+    Object.assign(bench.folk, { at: () => ({ at: who, near: 26 }), owed: () => ({ at: who, near: 26 }), ask: (at: unknown) => asked.push(at) })
+    const press = (laden: boolean): void => {
+      if (laden) {
+        hands.held.raise({ kind: 'jar', shape: 0, id: 990 }, s.pilot.col, s.pilot.row - 24)
+        s.run(0.8)
+      }
+      s.step({ click: { x: s.here.x(who.col), y: s.here.y(who.row, who.col) } })
+    }
+    let shook = 0
+    const run = (seconds: number, each: () => void = () => undefined): void => {
+      for (let t = 0; t < seconds; t += DT) {
+        each()
+        s.step()
+        shook += s.pilot.nay > 0 ? DT : 0
+      }
+    }
+    return { ...s, hands, who, asked, press, run, home: s.run, shook: () => shook }
+  }
+
+  test('gets what is brought, and is followed when he walks on', () => {
+    const s = visit(false)
+    s.press(true)
+    let far = Infinity
+    s.run(12, () => {
+      if (s.hands.held.item !== null) {
+        s.who.row += 14 * DT
+        far = Math.hypot(s.pilot.col - s.who.col, (s.pilot.row - s.who.row) / FORE)
+      }
+    })
+    expect([s.hands.held.item, s.shook()]).toEqual([null, 0])
+    expect(s.who.row).toBeGreaterThan(MIDDLE.row + 50)
+    expect(far).toBeLessThan(28)
+  })
+
+  test('beyond deep water is given up on the shore with one shake of the head, standing or walking about', () => {
+    for (const laden of [true, false]) {
+      for (const pace of [0, 7]) {
+        const s = visit(true)
+        s.press(laden)
+        let t = 0
+        s.run(9, () => { s.who.col += Math.cos((t += DT) * 1.3) * pace * DT })
+        expect(s.shook()).toBeCloseTo(NAY.s, 1)
+        expect([s.pilot.goal, s.hands.held.item?.kind, s.asked.length]).toEqual([null, laden ? 'jar' : undefined, 0])
+        const { col } = s.pilot
+        s.run(2)
+        expect(s.pilot.col).toBe(col)
+      }
+    }
+  })
+
+  test('is forgotten when he is sent home by the smoke, or elsewhere', () => {
+    for (const laden of [true, false]) {
+      const s = visit(false)
+      s.press(laden)
+      s.run(0.4)
+      s.afoot.send(null)
+      expect(s.home(20)).toBe(true)
+      expect([s.hands.held.item?.kind, s.asked.length]).toEqual([laden ? 'jar' : undefined, 0])
+      const far = visit(false)
+      far.press(laden)
+      far.run(0.4)
+      const to = { col: MIDDLE.col - 90, row: MIDDLE.row + 60 }
+      far.afoot.send(to)
+      far.run(12)
+      expect(Math.hypot(far.pilot.col - to.col, far.pilot.row - to.row)).toBeLessThan(6)
+      expect(far.shook()).toBe(0)
+    }
+  })
+})
+
 describe('the way home', () => {
   /* A click on her middle, `held` seconds long, with a plate on her that was not welded yet. */
   function click(part: Part, heading: number, held: number): { home: boolean; busy: boolean } {
@@ -209,6 +396,33 @@ describe('the way home', () => {
     }
     return { home: false, busy }
   }
+
+  test('to a place beyond deep water ends on the shore, where he shakes his head until he is sent on', () => {
+    const { here, ship, works: { bench } } = scene()
+    const afoot = new Afoot(here, ship, bench.puffs, bench.tracks, () => false)
+    const works = new Works({ ...bench, pilot: afoot.pilot })
+    const { pilot } = afoot
+    bench.yard.things.length = 0
+    pilot.put({ col: ship.col + 40, row: ship.row + 40 }, null)
+    const to = { col: ship.col + 130, row: ship.row + 40 }
+    const g = here.ground!
+    here.ground = { ...g, wet: g.wet.map((w, o) => (Math.abs(Math.hypot((o % g.w) - to.col, Math.floor(o / g.w) - to.row) - 30) < 8 ? 3 : w)) }
+    const input: Input = Object.assign(Object.create(Input.prototype), { mx: 0, my: 0, held: false, down: () => 0, took: () => false })
+    let shook = 0
+    const run = (seconds: number, click: { x: number; y: number } | null, y = 0): void => {
+      for (let k = 0; k < seconds / DT; k++) {
+        afoot.step(DT, { x: 0, y, keys: y !== 0, click: k === 0 ? click : null, held: false, rise: false, act: false, rest: false }, input, works, () => false)
+        shook += pilot.nay > 0 ? DT : 0
+      }
+    }
+    run(5, { x: here.x(to.col), y: here.y(to.row, to.col) })
+    expect(shook).toBeCloseTo(NAY.s, 1)
+    expect(Math.hypot(pilot.col - to.col, pilot.row - to.row)).toBeLessThan(60)
+    run(3.4, { x: here.x(to.col), y: here.y(to.row, to.col) })
+    pilot.nay = NAY.s
+    run(DT, null, 1)
+    expect(pilot.nay).toBe(0)
+  })
 
   test('Space and a press on himself leave him where he is', () => {
     const { here, ship, works: { bench } } = scene()
@@ -250,6 +464,27 @@ describe('the way home', () => {
       for (let k = 0; k < 8; k++) {
         expect({ part, k, ...click(part, k * 0.8 - 3, 0) }).toEqual({ part, k, home: true, busy: false })
       }
+    }
+  })
+
+  test('one click on her with something in his arms brings both aboard', () => {
+    for (const kind of ['water', 'iron'] as const) {
+      const { here, ship, needs, works: { bench } } = scene()
+      const afoot = new Afoot(here, ship, bench.puffs, bench.tracks, () => false)
+      const works = new Works({ ...bench, pilot: afoot.pilot })
+      afoot.pilot.put({ col: ship.col + 30, row: ship.row + 24 }, null)
+      works.hands.held.raise({ kind, shape: 2, id: -1 }, ship.col + 30, ship.row)
+      const input: Input = Object.assign(Object.create(Input.prototype), { mx: here.x(ship.col), my: here.y(ship.row, ship.col) - 15, held: false, down: () => 0, took: () => false })
+      let home = false
+      for (let k = 0; k < 8 / DT && !home; k++) {
+        const at = k === 0 ? { x: input.mx, y: input.my } : null
+        home = afoot.step(DT, { x: 0, y: 0, keys: false, click: at, held: false, rise: false, act: false, rest: false }, input, works, () => true)
+      }
+      expect({ kind, home, bears: works.hands.held.item?.kind }).toEqual({ kind, home: true, bears: kind })
+      const air = needs.air
+      works.hands.stow()
+      expect(works.hands.held.item).toBeNull()
+      expect(kind === 'iron' ? needs.hold.length : Number(needs.air >= air)).toBe(1)
     }
   })
 

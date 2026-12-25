@@ -3,10 +3,10 @@ import type { RGB } from '../../base/math'
 /* How long the hatch takes to shut her in and one to fall asleep, how long the button is held before it is no click, and how far a sleep may reach in years. */
 export const SLEEP = { falls: 1.05, deep: 0.94, hold: 0.22, years: 1e10 } as const
 
-/* The wheel of days, in days a second: the first slow ones, then quicker, then only a slow swing of the shadows. `melt` is when the days run into one light, in seconds of sleep. */
-export const DAYS = { first: 0.1, quick: 0.5, from: 0.4, to: 4.4, swing: 0.055, melt: { from: 2, to: 7.4 }, haze: 0.6, home: 0.6 } as const
+/* The wheel of days, in days a second: the first slow ones, then quicker, then only a slow swing of the shadows. `melt` is when the days run into one light, in seconds of sleep. Beside people they pass one by one again: so `slow`, and the light is clear after so many seconds. */
+export const DAYS = { first: 0.1, quick: 0.5, from: 0.4, to: 4.4, swing: 0.055, melt: { from: 2, to: 7.4 }, haze: 0.6, home: 0.6, slow: 0.115, clears: 1.8 } as const
 
-/* How the pictures of the sleep come over the ground and go again, in seconds. */
+/* How the pictures of the sleep come over the ground and go again, and how one gives way to the next, in seconds. */
 export const OVER = { come: 0.5, go: 0.7, change: 1.1, clear: 0.55 } as const
 
 /* How fast the green creeps out from the first steps in cells a second, asleep and when he wakes, and how far off none is seen any more. */
@@ -14,6 +14,9 @@ export const CREEP = { asleep: 130, awake: 900, all: 1300 } as const
 
 /* The wood: seconds until it has come from where life began to the edge of the land, asleep and when he wakes; how much of that each tree needs; and how it lives on, some falling and some coming up again. */
 export const WOOD = { asleep: 13, awake: 1.3, each: 0.34, falls: 0.74, most: 3 } as const
+
+/* A village: seconds until all of it stands, asleep and when he wakes, and how long he still sleeps by it. */
+export const HOMES = { asleep: 11, awake: 1.6, beat: 1.4 } as const
 
 /* The tide in cells of the ground, how fast it comes and goes, and how the line of it wanders. */
 export const TIDE = { most: 6, pace: 0.42, wander: 5 } as const

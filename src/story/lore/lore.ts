@@ -1,3 +1,6 @@
+import { Knobs, type Knob } from '../knob/knobs'
+import { newGrown, type Grown } from '../leap/grown'
+
 /* Where a thing was looked at with the scanner. */
 export type Realm = 'sky' | 'ground'
 
@@ -7,6 +10,9 @@ export interface LoreState {
   kinds: string[]
   /* How often the pilot has done what a hint shows. */
   acts: Record<string, number>
+  /* What the pilot has grown into, and the knobs of the seams the pilot closed. */
+  grown?: Grown
+  knobs?: Knob[]
   /* The worlds something was first read on, each by its star and place. */
   worlds?: string[]
 }
@@ -15,6 +21,8 @@ export interface LoreState {
 export class Lore {
   private readonly kinds = new Set<string>()
   private readonly acts = new Map<string, number>()
+  readonly grown = newGrown()
+  readonly knobs = new Knobs()
   private readonly worlds = new Set<string>()
   /* How many of the kinds were read on the ground. */
   private grounded = 0
@@ -61,10 +69,12 @@ export class Lore {
   }
 
   get state(): LoreState {
-    return { kinds: [...this.kinds], acts: Object.fromEntries(this.acts), ...(this.worlds.size > 0 && { worlds: [...this.worlds] }) }
+    return { kinds: [...this.kinds], acts: Object.fromEntries(this.acts), ...(this.worlds.size > 0 && { worlds: [...this.worlds] }), ...(this.grown.springs && { grown: { ...this.grown } }), ...(this.knobs.list.length > 0 && { knobs: this.knobs.list.map((k) => ({ ...k })) }) }
   }
 
-  restore({ kinds, acts, worlds = [] }: LoreState): void {
+  restore({ kinds, acts, worlds = [], grown, knobs }: LoreState): void {
+    this.grown.springs ||= grown?.springs === true
+    this.knobs.restore(knobs ?? [])
     this.kinds.clear()
     this.worlds.clear()
     worlds.forEach((k) => this.worlds.add(k))

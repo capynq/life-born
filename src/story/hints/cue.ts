@@ -1,5 +1,5 @@
 /* What a hint can show, each an act of the pilot's own hand. */
-export type Act = 'begin' | 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'stow' | 'aboard' | 'sleep' | 'rise' | 'out' | 'scan' | 'map' | 'leap' | 'read'
+export type Act = 'begin' | 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'give' | 'stow' | 'aboard' | 'sleep' | 'rise' | 'out' | 'scan' | 'spring' | 'over' | 'lay' | 'map' | 'leap' | 'read'
 
 /* An act that can be done right now, and in cells of the picture the top of the thing it is about. */
 export interface Cue {
@@ -15,7 +15,7 @@ export interface Cue {
 }
 
 /* Where one is, as far as the keys are concerned; `none` has no keys to show. `map` is the view drawn back with a leap in hand, `stars` without one, `gaze` from the ground. */
-export type Place = 'none' | 'drift' | 'cold' | 'fly' | 'over' | 'down' | 'low' | 'foot' | 'aboard' | 'asleep' | 'map' | 'stars' | 'gaze'
+export type Place = 'none' | 'drift' | 'cold' | 'fly' | 'over' | 'down' | 'low' | 'foot' | 'sprung' | 'aboard' | 'asleep' | 'map' | 'stars' | 'gaze'
 
 /* What a scene tells of what can be done in it. */
 export interface Tells {

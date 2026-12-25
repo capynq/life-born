@@ -2,6 +2,7 @@ import { clamp } from '../base/math'
 import type { Ground } from './ground/ground'
 import { MIDDLE } from './ground/ground.constants'
 import type { View } from './view/groundView'
+import { LOST } from '../yonder/yonder.constants'
 
 export interface Cell {
   col: number
@@ -27,9 +28,26 @@ export class Here {
     return g === null || c < 0 || r < 0 || c >= g.w || r >= g.rows ? -1 : r * g.w + c
   }
 
-  height(col: number, row: number): number {
+  /* How high the ground is there, or how deep down in the cleft. */
+  deep(col: number, row: number): number {
+    const o = this.at(col, row)
+    return o < 0 ? 0 : (this.ground?.floor[o] ?? 0)
+  }
+
+  /* The same with what grows there. */
+  crown(col: number, row: number): number {
     const o = this.at(col, row)
     return o < 0 ? 0 : (this.ground?.top[o] ?? 0)
+  }
+
+  /* As far as anyone can stand: over the cleft it is only a little lower than the ground beside it. */
+  height(col: number, row: number): number {
+    return Math.max(LOST, this.deep(col, row))
+  }
+
+  /* Whether there is nothing to stand on. */
+  lost(col: number, row: number): boolean {
+    return this.deep(col, row) <= LOST
   }
 
   wet(col: number, row: number): number {
@@ -64,11 +82,25 @@ export class Here {
     return { col: cell % g.w, row: Math.floor(cell / g.w) }
   }
 
+  /* Whether leaves are seen at a cell of the screen. */
+  leafy(x: number, y: number): boolean {
+    const { col, row } = this.under(x, y)
+    return this.crown(col, row) > this.height(col, row)
+  }
+
   /* Whether something nearer covers a cell of the screen for one who stands on `row`. */
   hides(x: number, y: number, row: number): boolean {
+    return this.covers(x - this.view.sx + this.view.cx, y - this.view.sy + this.view.cy, row)
+  }
+
+  /* Whether one sees what lies on the ground there, before a house and not behind it, wherever the view is. */
+  shows({ col, row }: Cell): boolean {
+    return !this.covers(col, row - this.height(col, row) - 1, row)
+  }
+
+  /* The same in the ground's own picture. */
+  private covers(c: number, r: number, row: number): boolean {
     const g = this.ground
-    const c = x - this.view.sx + this.view.cx
-    const r = y - this.view.sy + this.view.cy
     return g !== null && c >= 0 && r >= 0 && c < g.w && r < g.h && Math.floor(g.cell[Math.floor(r) * g.w + Math.floor(c)] / g.w) > row + 3
   }
 }

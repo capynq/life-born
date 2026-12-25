@@ -40,19 +40,26 @@ export class Wheel {
     return this.hour === home && this.soft < 0.02
   }
 
-  step(dt: number, asleep: boolean, home: number): void {
+  /* `slows`: there is something to see, and the days pass one by one. */
+  step(dt: number, asleep: boolean, home: number, slows = false): void {
     this.since = asleep ? this.since + dt : 0
     if (this.calm) {
       this.soft = clamp(this.soft + (asleep ? dt : -dt) / 1.6)
     } else if (asleep) {
-      this.roll(dt)
+      this.roll(dt, slows)
     } else {
       this.settle(dt, home)
     }
     this.weigh()
   }
 
-  private roll(dt: number): void {
+  private roll(dt: number, slows: boolean): void {
+    if (slows) {
+      this.rate += (DAYS.slow - this.rate) * Math.min(1, dt * 1.4)
+      this.hour = wrap(this.hour + this.rate * ALL * dt, ALL)
+      this.soft = Math.max(0, this.soft - dt / DAYS.clears)
+      return
+    }
     const melt = smooth(DAYS.melt.from, DAYS.melt.to, this.since)
     const to = mix(mix(DAYS.first, DAYS.quick, smooth(DAYS.from, DAYS.to, this.since)), DAYS.swing, melt)
     this.rate += (to - this.rate) * Math.min(1, dt * 3)

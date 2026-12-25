@@ -32,6 +32,9 @@ export function startStory(plan: BootPlan, env: StartEnv): void {
     link.tempo.rest()
   }
   const lore = new Lore()
+  if (import.meta.env.DEV) {
+    lore.grown.springs = new URLSearchParams(location.search).has('springs')
+  }
   const hints = new Hints(lore, input)
   const loop = new Loop(stage, (dt) => {
     link.step(dt)

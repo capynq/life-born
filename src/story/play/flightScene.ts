@@ -6,6 +6,7 @@ import type { Flight } from '../flight/flight'
 import type { Input } from '../flight/input'
 import type { Hands } from '../flight/pilot'
 import type { Glint } from '../glint/glint'
+import type { Rift } from '../glint/rift'
 import type { WorldMarks } from '../grow/worldMarks'
 import type { GlobeClient } from '../globes/globeClient'
 import { paintMark, paintPointer } from '../paint/pointer'
@@ -40,6 +41,8 @@ export class FlightScene implements Scene {
   marks: WorldMarks | null = null
   /* The old ship's metal in the sun. */
   glint: Glint | null = null
+  /* The light in the cleft. */
+  rift: Rift | null = null
   /* What her gauges tell. */
   voice: Voice | null = null
   private readonly wear = newWear()
@@ -77,11 +80,13 @@ export class FlightScene implements Scene {
     if (this.share >= 1) {
       this.voice?.step(dt, this.w, this.h)
     }
+    f.far.sought = [this.glint?.sought ?? null, this.rift?.sought ?? null]
     f.step(dt, this.hands, this.w, this.h)
     this.dash.step(dt, f.shove)
     this.scout?.step(dt, this.share >= 1, this.h)
     this.marks?.step(dt)
     this.glint?.step()
+    this.rift?.step()
     this.due -= dt
     if (this.due <= 0) {
       this.due = ORDER.everyS
@@ -122,8 +127,9 @@ export class FlightScene implements Scene {
     this.light.under(s, lens, system.sunR)
     this.worlds.sun(s, lens, f.t, nowS)
     this.light.over(s, lens, system.sunR)
-    paintFar(s, f.far, this.sunInk, f.t)
     this.worlds.paint(s, lens, f.t, nowS)
+    paintFar(s, f.far, this.sunInk, f.t)
+    this.rift?.paint(s)
     this.marks?.paint(s)
     this.glint?.paint(s)
     lamp.x = ship.x - Math.cos(ship.heading) * 14

@@ -1,24 +1,24 @@
 import { clamp } from '../base/math'
 import { isPiece, type Piece } from '../grow/grown'
 import type { Cell } from '../land/here'
-import { LEAD_S } from '../land/land.constants'
-import { apart, groundAt, seenAt, type Bench } from './bench'
+import { apart } from '../village/lay/lie'
+import { groundAt, seenAt, type Bench } from './bench'
+import { run, type Errand } from './errands'
 import { ARM, TORCH } from './hands.constants'
 import { GLAD, WATERY } from './things/inks.constants'
+import { clasp } from '../yonder/clasp'
 import { Held } from './held'
 import { Hold } from './hold'
 import { HullSpots, type Goal } from './hullSpots'
-import { isBall, NO_ID, type Item, type Thing } from './things/load'
+import { GIVEN, isBall, NO_ID, type Item, type Thing } from './things/load'
 import { Loose } from './things/loose'
 import { Nearby } from './things/nearby'
 import { Seam, type Reach } from './weld/seam'
 import { Torch } from './weld/torch'
 
-type Errand = { what: 'take'; thing: Thing } | { what: 'put'; to: Goal } | { what: 'weld'; seam: Seam; ship: boolean } | { what: 'scoop'; at: Cell }
-
 /* Taking, putting down, throwing and welding, each by an own act: a press, a pull or a key, never by standing and waiting. */
 export class Hands {
-  /* A short press on her is the way home, even where a seam is open: welding is a press that is held. */
+  /* A short press on her is the way home, with what he bears and even where a seam is open: welding is a press that is held. */
   homeward = false
   t = 0
   readonly spots: HullSpots
@@ -27,13 +27,13 @@ export class Hands {
   readonly held: Held
   readonly nearby: Nearby
   readonly hold: Hold
-  private errand: Errand | null = null
-  private pressed = 0
+  errand: Errand | null = null
+  pressed = 0
   private moved = 0
-  private fromArms = false
+  fromArms = false
   private from = { x: 0, y: 0 }
 
-  constructor(private readonly bench: Bench) {
+  constructor(readonly bench: Bench) {
     this.spots = new HullSpots(bench)
     this.loose = new Loose(bench, this.spots, (item, to) => this.arrive(item, to))
     this.hold = new Hold(bench, this.spots, this.loose)
@@ -85,17 +85,21 @@ export class Hands {
     this.homeward = false
   }
 
-  private lift(k: Thing): void {
+  lift(k: Thing): void {
     const { finds, yard, here } = this.bench
     this.loose.drop(k)
     if (yard.key !== null) {
       finds.take(yard.key, k.id)
     }
+    if (k.kind === 'hoops') {
+      clasp(this.bench, this.loose, k)
+      return
+    }
     this.held.raise({ kind: k.kind, shape: k.shape, id: k.id }, k.col, seenAt(here, k) - (k.air?.z ?? 0))
     this.loose.dust(k, 2)
   }
 
-  private scoop(at: Cell): void {
+  scoop(at: Cell): void {
     const kind = this.bench.water(at)
     if (kind !== null) {
       this.held.raise({ kind, shape: 0, id: NO_ID }, at.col, seenAt(this.bench.here, at))
@@ -135,6 +139,11 @@ export class Hands {
       }
       return true
     }
+    const owed = ship ? null : bench.folk.owed(x, y)
+    if (owed !== null) {
+      this.errand = { what: 'ask', to: owed, sent: null }
+      return true
+    }
     const at = groundAt(here, x, y)
     if (ship || bench.water(at) === null) {
       return false
@@ -159,10 +168,13 @@ export class Hands {
       this.lay()
       return this.pressEmpty(x, y, ship)
     }
-    if (!ship && this.spots.takes(kind, x, y, 9) === null) {
-      return false
+    const to = this.spots.takes(kind, x, y, ARM.part)
+    if (to === null || to === 'hatch') {
+      const who = to === null ? this.bench.folk.at(x, y) : null
+      this.homeward = who === null && (ship || to !== null)
+      this.errand = who === null ? null : { what: 'give', to: who, sent: null }
+      return this.homeward || who !== null
     }
-    const to = this.spots.takes(kind, x, y, 60) ?? 'hatch'
     this.errand = { what: 'put', to }
     this.bench.pilot.goal = this.spots.stand(to)
     return true
@@ -186,13 +198,13 @@ export class Hands {
     }
   }
 
-  /* Gently, a step before him. */
-  private lay(): void {
+  /* Gently, a step before him; `given`: to one of those who live here. */
+  lay(given = false): void {
     const { face, left } = this.bench.pilot
-    this.letGo(face === 'side' ? (left ? -38 : 38) : 0, face === 'back' ? -40 : face === 'front' ? 40 : 6, 22)
+    this.letGo(face === 'side' ? (left ? -38 : 38) : 0, face === 'back' ? -40 : face === 'front' ? 40 : 6, 22, given)
   }
 
-  private letGo(vx: number, vy: number, up: number | null = null): void {
+  private letGo(vx: number, vy: number, up: number | null = null, given = false): void {
     const { held, bench } = this
     const { item, feet } = held
     if (item === null) {
@@ -209,10 +221,10 @@ export class Hands {
     const below = y > feet + 3
     const at = below ? groundAt(bench.here, x, y) : { col: x, row: bench.pilot.row + 1 }
     held.empty()
-    this.loose.toss(item, at, { z: below ? 2 : Math.max(2, feet - y), vc: vx * k, vr: vy * k * 0.75, vz: up ?? clamp(-vy * k * 0.35 + v * k * 0.2, -40, 70) })
+    this.loose.toss(item, at, { z: below ? 2 : Math.max(2, feet - y), vc: vx * k, vr: vy * k * 0.75, vz: up ?? clamp(-vy * k * 0.35 + v * k * 0.2, -40, 70) }, { laid: item.id !== GIVEN, given })
   }
 
-  private send(to: Goal): void {
+  send(to: Goal): void {
     const { item, at } = this.held
     if (item !== null) {
       this.held.empty()
@@ -281,9 +293,14 @@ export class Hands {
     if (keys) {
       this.errand = null
     }
-    this.run(r)
+    run(this, r)
     this.held.step(dt, r, this.pressed)
     this.nearby.step(dt, this.held.item === null && !this.busy)
+  }
+
+  /* The springs have him: what he bears goes with him. */
+  ride(dt: number): void {
+    this.held.ride(dt)
   }
 
   /* What goes on whether he is there or not. */
@@ -292,59 +309,5 @@ export class Hands {
     this.hold.step(dt)
     this.loose.step(dt)
     this.spots.step(dt)
-  }
-
-  /* What was asked for is done when he is there. */
-  private run(r: Reach): void {
-    const k = this.errand
-    const { pilot } = this.bench
-    if (k === null) {
-      return
-    }
-    if (k.what === 'take') {
-      this.runTake(k.thing, r.held)
-    } else if (k.what === 'scoop') {
-      /* A button that stays down leads him instead. */
-      const led = r.held && this.pressed > LEAD_S
-      if (led || pilot.goal === null) {
-        this.errand = null
-        if (!led) {
-          this.scoop(apart(k.at, pilot) < ARM.pool ? k.at : pilot)
-        }
-      }
-    } else if (k.what === 'put') {
-      const h = this.spots.at(k.to)
-      if (apart(this.spots.stand(k.to), pilot) < 7 || Math.hypot(h.x - pilot.col, h.y - this.held.feet + ARM.breast) < 26) {
-        pilot.goal = null
-        this.send(k.to)
-      } else if (pilot.goal === null) {
-        this.errand = null
-      }
-    } else if (this.torch.near(k.seam)) {
-      pilot.goal = null
-      this.errand = null
-      if (r.held) {
-        this.torch.light(k.seam, r)
-      }
-    } else if (pilot.goal === null) {
-      this.errand = null
-    }
-  }
-
-  private runTake(k: Thing, held: boolean): void {
-    const { pilot, yard } = this.bench
-    const d = apart(k, pilot)
-    if (!yard.things.includes(k)) {
-      this.errand = null
-    } else if (d < ARM.near || (pilot.goal === null && d < ARM.reach)) {
-      this.lift(k)
-      pilot.goal = null
-      this.errand = null
-      this.held.grip = held
-      this.fromArms = false
-      this.pressed = 1
-    } else if (pilot.goal === null) {
-      this.errand = null
-    }
   }
 }

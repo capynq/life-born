@@ -33,7 +33,8 @@ export class Torch {
 
   light(seam: Seam, at: Spot | null): void {
     const h = this.spots.at(seam.part)
-    const s = seam.start()
+    const { pilot, here } = this.bench
+    const s = seam.start(pilot.col + Math.cos(pilot.look) * TORCH.eyes - h.x, seenAt(here, pilot) - ARM.breast + Math.sin(pilot.look) * TORCH.eyes - h.y)
     this.flame = { seam, x: at?.x ?? h.x + s.x, y: at?.y ?? h.y + s.y, hot: false, mouse: at !== null }
   }
 

@@ -5,8 +5,8 @@ export const PUSH = { main: 205, side: 135, brake: 330 }
 export const REACH = 6
 export const TURN = 2.9
 
-/* She flies herself: the plain pace, how gently she runs out, and the berth she gives the sun, in its radii. */
-export const COURSE = { fast: 430, slowing: 165, berth: 2.4, far: 640, deep: 730, carried: 8, reached: 34, slow: 45 }
+/* She flies herself: the plain pace, how gently she runs out, and the berth she gives the sun, in its radii. There is so many cells from the goal, on a small world this share of its radius; and she is sent no nearer to a world's rim than `disc`, for past it she would be carried off again. What she comes no nearer to for `gives` seconds she lets be. */
+export const COURSE = { fast: 430, slowing: 165, berth: 2.4, far: 640, deep: 730, carried: 8, reached: 34, slow: 45, there: 5, onto: 0.15, disc: 0.88, gives: 10 }
 
 /* What of her can be hurt, each by itself: 1 is whole, 0 as bad as it gets. Even then she limps on. */
 export const PARTS = ['engine', 'fins', 'window', 'legs'] as const

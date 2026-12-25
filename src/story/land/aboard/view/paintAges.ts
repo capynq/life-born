@@ -1,9 +1,9 @@
-import { BAYER } from '../../../base/math'
+import { BAYER, blended } from '../../../base/math'
 import { M } from '../../../../render/closer/mats.constants'
 import { STREAM } from '../aboard.constants'
 import type { Ages } from '../ages/ages'
 import { ORDERS, PLACE, REACH, SHORE, WORD } from '../ages/ages.constants'
-import type { Growth } from './growth'
+import type { Growth } from '../growth/growth'
 import { AIRS, LEVEL_BITS, LOOK, SHEET_BITS, type InkTable } from './inkTable'
 import type { Page } from './page'
 import type { Stream } from './stream'
@@ -26,9 +26,8 @@ export interface Moment {
   snow: number
   /* How far the sea has come in at a column and at a row, in steps of the way to the shoreline. */
   tide: { col: Int16Array; row: Int16Array }
-  /* Only cells whose grain lies from the one up to the other are laid. */
-  from: number
-  to: number
+  /* How much of it is laid over what the page shows already, 0 to 256. */
+  share: number
 }
 
 const offsets = new Uint32Array(ORDERS)
@@ -46,7 +45,7 @@ const bandOf = (thick: number): number => (thick > STREAM.full ? 2 : thick > STR
 
 /* One piece of a row, no longer than a block of the clouds: `c` is how thick they are at its first cell and `slope` how that changes. */
 interface Piece {
-  /* Its first cell, and how many cells it has. */
+  /* Its first cell, and how many it has. */
   o: number
   n: number
   c: number
@@ -61,25 +60,26 @@ interface Piece {
 const piece: Piece = { o: 0, n: 0, c: 0, slope: 0, air: 0, by: 0, col: 0, tide: 0 }
 
 /* Lays the land of a sleep on its page: one word of light and stuff, one of time and tide, and a colour, for every cell. */
-export function paintAges({ px, part: { c0: start, c1: end, r0, r1 }, turn }: Page, a: Ages, m: Moment): void {
+export function paintAges({ px, part: { c0: start, c1: end, r0, r1 }, turn, of }: Page, a: Ages, m: Moment): void {
   sort(a, m.growth)
+  const last = Math.min(end, a.w)
   for (let row = r0; row < r1; row++) {
     const part = row % STREAM.rows
     if (a.cloudy && (part === 0 || row === r0)) {
       m.stream.lines(a.w, 0, row - part)
     }
-    if (turn >= 0 && (row & 1) !== turn) {
+    if ((turn >= 0 && row % of !== turn) || row >= a.h) {
       continue
     }
     const { up, low } = m.stream
     const share = part / STREAM.rows
     piece.by = (row & 3) << 2
     piece.tide = m.tide.row[row]
-    for (let k = Math.floor(start / BLOCK); k * BLOCK < end; k++) {
+    for (let k = Math.floor(start / BLOCK); k * BLOCK < last; k++) {
       const col = Math.max(start, k * BLOCK)
       const c0 = a.cloudy ? up[k] + (low[k] - up[k]) * share : STREAM.clear
       const c1 = a.cloudy ? up[k + 1] + (low[k + 1] - up[k + 1]) * share : STREAM.clear
-      piece.n = Math.min(end, (k + 1) * BLOCK) - col
+      piece.n = Math.min(last, (k + 1) * BLOCK) - col
       piece.col = col
       piece.o = row * a.w + col
       piece.slope = (c1 - c0) / BLOCK
@@ -92,7 +92,7 @@ export function paintAges({ px, part: { c0: start, c1: end, r0, r1 }, turn }: Pa
 }
 
 function layPiece(px: Uint32Array, { words, place }: Ages, m: Moment, { o, n, c, slope, air: all, by, col, tide: tideRow }: Piece): void {
-  const { from, to: until, snow } = m
+  const { share, snow } = m
   const { inks } = m.table
   const { ka, kb, ks, a, b } = m.wheel
   const sa = a * 3
@@ -101,9 +101,6 @@ function layPiece(px: Uint32Array, { words, place }: Ages, m: Moment, { o, n, c,
   const tide = m.tide.col
   for (let k = 0; k < n; k++) {
     const grain = BAYER[by | ((col + k) & 3)]
-    if (grain < from || grain >= until) {
-      continue
-    }
     const at = place[o + k]
     const q = at & 127
     const word = words[offsets[q] + o + k]
@@ -125,6 +122,7 @@ function layPiece(px: Uint32Array, { words, place }: Ages, m: Moment, { o, n, c,
         air = 3
       }
     }
-    px[o + k] = inks[((look * AIRS + air) << SHEET_BITS) | (stuff << LEVEL_BITS) | level]
+    const ink = inks[((look * AIRS + air) << SHEET_BITS) | (stuff << LEVEL_BITS) | level]
+    px[o + k] = share < 256 ? blended(px[o + k], ink, share) : ink
   }
 }

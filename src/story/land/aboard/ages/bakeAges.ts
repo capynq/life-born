@@ -7,12 +7,18 @@ import { sunAt } from '../../../../render/closer/light/sun'
 import { WATERS } from '../../../../render/closer/mats.constants'
 import { LAND_RUNG } from '../../../../surface/lifeGate'
 import { clamp, hash, mix } from '../../../base/math'
-import { layBed, type Bed } from '../../ground/bakeGround'
+import { clearedBy, layBed, type Bed } from '../../ground/bakeGround'
 import { FORE, FRAME, SUN_UP } from '../../ground/ground.constants'
 import { stuffOf } from '../../ground/ink/inks'
 import { layWoods } from '../../ground/woods'
+import { inkOfPeople } from '../../../village/dyes'
+import { FIRST_OWNER, OWNERS } from '../../../village/village.constants'
+import { raiseVillages } from '../../../village/lay/layVillages'
+import { openDoors } from '../../../village/lay/raise'
 import type { Cell } from '../../here'
+import { deepen } from '../../../yonder/ground/deepen'
 import type { Ages, AgesAsk, Hour } from './ages'
+import { darkWord, homesOrder, raiseHomes } from './homesAges'
 import { COLD, GROWN, HOURS, NIGHT, ORDER, ORDERS, PLACE, REACH, SHORE, WORD } from './ages.constants'
 
 const CELLS = FRAME.w * FRAME.h
@@ -29,6 +35,7 @@ function hoursOf(side: number, up: number): { home: number; hours: Hour[] } {
 function light(f: Field, p: Picture, hours: readonly Hour[], out: Uint32Array): void {
   takePicture(f, p)
   crease(f, p)
+  deepen(p)
   const shade = new Int16Array(f.top.length)
   const steps = new Uint8Array(NORMALS)
   const tones = new Uint16Array(CELLS)
@@ -68,10 +75,11 @@ function coldOf({ land }: Bed): (col: number, row: number, grain: number) => num
   }
 }
 
-/* When life, wood, tide and snow come to each cell of the picture, read from the wood at its full height. */
-function placesOf(bed: Bed, f: Field, p: Picture, from: Cell): Uint32Array {
+/* When life, wood, tide and snow come to each cell of the picture, read from the wood at its full height. Before a house is there, snow lies on its place as all about it: `wild` has the cells seen then. */
+function placesOf(bed: Bed, f: Field, p: Picture, from: Cell, wild: Int32Array): Uint32Array {
   const out = new Uint32Array(CELLS)
   const cold = coldOf(bed)
+  const homesTo = FIRST_OWNER + bed.villages.hamlets.length * OWNERS
   for (let o = 0; o < CELLS; o++) {
     const c = p.cell[o]
     const col = c % f.w
@@ -84,31 +92,63 @@ function placesOf(bed: Bed, f: Field, p: Picture, from: Cell): Uint32Array {
     const reach = bed.soon[c] === 0 ? REACH.never : Math.min(REACH.never, Math.floor((far * 255) / bed.soon[c] / REACH.cells))
     const way = Math.min(SHORE.most, Math.round(bed.far[c] * SHORE.steps) + 1)
     const shore = own > 0 ? SHORE.most : WATERS.has(f.matTop[c]) ? -way : way - 1
-    const frost = Math.floor(clamp(cold(col, row, own > 0 ? hash(own, 11) : hash(col * 7 + row * 4099, 11))) * 63)
+    const homes = own >= FIRST_OWNER && own < homesTo
+    const x = homes ? wild[o] % f.w : col
+    const y = homes ? Math.floor(wild[o] / f.w) : row
+    const frost = Math.floor(clamp(cold(x, y, own > 0 && !homes ? hash(own, 11) : hash(x * 7 + y * 4099, 11))) * 63)
     out[o] = (order | (reach << PLACE.reach) | ((shore + SHORE.zero) << PLACE.shore) | (frost << PLACE.cold)) >>> 0
   }
   return out
 }
 
+/* One stage: what stands on the land then, or nothing. */
+type Stage = (f: Field) => void
+
 /* The ground about her as it will be through a sleep. */
 export function bakeAges(ask: Omit<AgesAsk, 'key'>): Ages {
   const bed = layBed({ ...ask, find: false })
-  const { f, world, land, dry, molten } = bed
-  const grown = world.rung >= LAND_RUNG ? GROWN : [0]
+  const { world, dry, molten, villages } = bed
+  const { hamlets } = villages
+  const kind = hamlets.length > 0 ? 'homes' : world.rung >= LAND_RUNG ? 'wood' : 'bare'
+  /* Before the village the land lay as if no one had ever come, or as those left it who fell. */
+  const wild = kind === 'homes' ? layBed({ ...ask, people: ask.people === null ? null : { ...ask.people, villages: [] }, find: false }) : bed
+  const bare: Stage = (f) => raiseVillages(f, wild.villages)
+  const wood = (share: number): Stage => (f) => {
+    bare(f)
+    layWoods(f, wild.land, clearedBy(wild.villages), ask.ship, share, wild.plan)
+  }
+  const stages: Record<Ages['kind'], readonly Stage[]> = {
+    bare: [bare],
+    wood: GROWN.map((share) => (share > 0 ? wood(share) : bare)),
+    homes: [wood(1), (f) => raiseHomes(f, villages, () => layWoods(f, bed.land, clearedBy(villages), ask.ship, 1, bed.plan))],
+  }
   const { home, hours } = hoursOf(bed.side, bed.up)
-  const words = new Uint32Array(CELLS * grown.length)
+  const n = stages[kind].length
+  const words = new Uint32Array(CELLS * n)
   const p = makePicture(FRAME.w, FRAME.h)
   const seen = new Set<number>()
-  let wood = f
-  grown.forEach((share, k) => {
-    if (share > 0) {
-      wood = makeField(FRAME)
-      copyField(f, wood)
-      layWoods(wood, land, ask.ship, share)
+  let was = { f: bed.f, p }
+  let place: Uint32Array = new Uint32Array(0)
+  stages[kind].forEach((grow, k) => {
+    const f = makeField(FRAME)
+    const shown = kind === 'homes' ? makePicture(FRAME.w, FRAME.h) : p
+    copyField(k === 0 ? wild.f : bed.f, f)
+    grow(f)
+    light(f, shown, hours, words.subarray(k * CELLS, (k + 1) * CELLS))
+    shown.mat.forEach((m) => seen.add(m))
+    if (k === n - 1) {
+      place = placesOf(bed, f, shown, ask.from, was.p.cell)
+      if (kind === 'homes') {
+        const stage = words.subarray(k * CELLS)
+        hamlets.forEach((h) => openDoors(f, h, shown.cell, (o, mat) => {
+          stage[o] = darkWord(mat)
+          seen.add(mat)
+        }))
+        homesOrder(hamlets, { was, now: { f, p: shown }, words, place })
+      }
     }
-    light(wood, p, hours, words.subarray(k * CELLS, (k + 1) * CELLS))
-    p.mat.forEach((m) => seen.add(m))
+    was = { f, p: shown }
   })
-  const { land: stuff, film, tint } = stuffOf(world, bed.site, dry)
-  return { w: FRAME.w, h: FRAME.h, stages: grown.length, words, place: placesOf(bed, wood, p, ask.from), land: stuff, film, tint, mats: [...seen], home, hours, cloudy: !dry && !molten, tidal: !dry && !molten }
+  const { land: stuff, film, tint } = stuffOf(world, bed.site, dry, inkOfPeople(ask.people))
+  return { kind, w: FRAME.w, h: FRAME.h, stages: n, words, place, land: stuff, film, tint, mats: [...seen], home, hours, cloudy: !dry && !molten, tidal: !dry && !molten }
 }

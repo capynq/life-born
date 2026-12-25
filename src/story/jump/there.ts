@@ -26,7 +26,8 @@ export function leftAt(sysId: number, was: Left): Left {
     return was
   }
   const { cradle, since, finds } = was
-  return { cradle: { ...cradle, sysId, wet: -1, dead: -1, giant: -1, belt: false }, since, turn: null, finds: finds === null ? noFinds(null) : { ...finds, wreck: null, seen: [] } }
+  const { cleft: _, ...took } = finds ?? noFinds(null)
+  return { cradle: { ...cradle, sysId, wet: -1, dead: -1, giant: -1, belt: false }, since, turn: null, finds: { ...took, wreck: null, seen: [] } }
 }
 
 /* `was`: what she knows of it. A star she has been at is hers again as she left it, what she took and where the old ship lies and all, older by the years between. Of another she knows nothing yet, and no old ship lies there. Null when it burns no more. */

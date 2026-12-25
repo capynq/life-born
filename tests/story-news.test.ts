@@ -4,10 +4,12 @@ import { Kind } from '../src/sim/bodies'
 import { StarWatch } from '../src/story/play/starWatch'
 import { WorldNews } from '../src/story/play/worldNews'
 import { starFactsAt } from '../src/story/system/starFacts'
+import { VillageWatch } from '../src/story/village/villageWatch'
 import { LAND_RUNG } from '../src/surface/lifeGate'
 import { CIV_ROW_COLUMNS } from '../src/features/civs/frame'
 import { LIFE_COLUMNS, lifeRowsOf } from '../src/features/life/frame'
 import type { FrameData } from '../src/worker/protocol'
+import { WorldTablesStore } from '../src/worker/worldTables'
 import { FIXTURE_COARSE, FIXTURE_MINDS, openSave } from './helpers/civSim'
 import { firstStar, openAge600 } from './helpers/storyStar'
 
@@ -16,7 +18,9 @@ const indexOf = (frame: FrameData, hostId: number): number => frame.id.subarray(
 function newsOf(first: FrameData, seed: number, hostId: number) {
   const line = { frame: first }
   const watch = new StarWatch(() => line.frame, seed, starFactsAt(first, seed, indexOf(first, hostId), first.time), first.time)
-  return { line, watch, news: new WorldNews(() => line.frame, watch) }
+  const watched: (number | null)[] = []
+  const villages = new VillageWatch({ worlds: new WorldTablesStore(), watchWorld: (world) => void watched.push(world?.slot ?? null) }, seed)
+  return { line, watch, watched, news: new WorldNews(() => line.frame, watch, villages) }
 }
 
 /* The worlds of the stars peoples live at, by the page's own reader of the same tables: born there, sitting there, settled there. */
@@ -37,6 +41,15 @@ function lived(frame: FrameData) {
 }
 
 describe('a world is held by a people', () => {
+  test('and to ask it of another world does not turn the watch from the one she stands on', () => {
+    const { frame, seed } = openAge600()
+    const { news, watch, watched } = newsOf(frame, seed, firstStar(frame, seed).cradle.hostId)
+    const [here, there] = watch.facts.planets
+    news.of(here.slot, -1)
+    expect(news.hasPeople(there.slot)).toBe(news.of(here.slot, -1).peopled)
+    expect(watched).toEqual([here.slot])
+  })
+
   for (const [name, path] of [['two peoples', FIXTURE_MINDS], ['many peoples', FIXTURE_COARSE]] as const) {
     test(`where the game says one was born, sits or has settled: ${name}`, () => {
       const host = openSave(path)

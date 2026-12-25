@@ -4,8 +4,11 @@ import { M } from '../../../render/closer/mats.constants'
 import { hash32 } from '../../../sim/rng'
 import { BIOME } from '../../../surface/biomes'
 import type { Cell } from '../here'
+import type { Tree } from './ground'
 import { FORE, FRAME, MIDDLE, TREES } from './ground.constants'
 import type { WideLand } from './wideLand'
+import type { Taken } from '../../village/lay/layVillages'
+import type { CleftPlan } from '../../yonder/ground/cleftPlan'
 
 /* Owners of trees start here, above those of stones. */
 const FIRST_TREE = 4096
@@ -28,15 +31,17 @@ function kindAt(land: WideLand, home: number, x: number, y: number, h: number): 
 /* How a crown is at a share of its full growth: a bush is wide for its height. */
 const wideAt = (grown: number): number => 0.3 + 0.7 * grown
 
-function plant(f: Field, x: number, y: number, kind: number, grow: number, owner: number, grown: number): void {
+function plant(f: Field, x: number, y: number, kind: number, grow: number, owner: number, grown: number): Tree {
   const pointed = POINTED.has(kind)
   const low = LOW.has(kind)
   const high = (pointed ? 19 : low ? 4 : 15) * grow * grown
   stampCrown(f, { x, y }, (pointed ? 4.2 : low ? 2.2 : 5.6) * grow * wideAt(grown), high, kind, owner, pointed)
+  return { col: x + FRAME.ox, row: y * FORE + FRAME.oy, high, kind }
 }
 
-/* Trees where the land is wooded, as the game's woods stand, large enough to walk among. A land without life has no wood to read, so it stays empty. `ship` keeps the ground under her clear; `grown` below 1 is the same wood when it was young. */
-export function layWoods(f: Field, land: WideLand, ship: Cell = MIDDLE, grown = 1): void {
+/* Trees where the land is wooded, as the game's woods stand, large enough to walk among. A land without life has no wood to read, so it stays empty. `ship` keeps the ground under her clear; `grown` below 1 is the same wood when it was young. None grows where the cleft or the way to it is. Gives where they stand. */
+export function layWoods(f: Field, land: WideLand, taken: Taken, ship: Cell = MIDDLE, grown = 1, cleft: CleftPlan | null = null): Tree[] {
+  const trees: Tree[] = []
   const home = biomeOf(land.site)
   const from = -FRAME.ox
   const top = -FRAME.oy / FORE
@@ -48,10 +53,11 @@ export function layWoods(f: Field, land: WideLand, ship: Cell = MIDDLE, grown = 
       const y = top + (j + ((h >>> 8) & 255) / 255) * TREES.step
       const thick = land.wood(x, y) + (land.noise.fbm(x / 54 + 40, y / 54) - 0.5) * 1.1
       const c = cellAt(f, x, y)
-      if (c < 0 || thick < TREES.from + ((h >>> 16) & 255) / 400 || !land.dry(x, y) || Math.hypot(x - sx, y - sy) < TREES.free || f.owner[c] !== 0) {
+      if (c < 0 || thick < TREES.from + ((h >>> 16) & 255) / 400 || !land.dry(x, y) || Math.hypot(x - sx, y - sy) < TREES.free || f.owner[c] !== 0 || taken(x + FRAME.ox, y * FORE + FRAME.oy, 0) || cleft?.free({ col: x + FRAME.ox, row: y * FORE + FRAME.oy }, TREES.off) === false) {
         continue
       }
-      plant(f, x, y, kindAt(land, home, x, y, h >>> 3), 0.72 + ((h >>> 21) & 255) / 510, FIRST_TREE + ((h >>> 4) & 0x3fff), grown)
+      trees.push(plant(f, x, y, kindAt(land, home, x, y, h >>> 3), 0.72 + ((h >>> 21) & 255) / 510, FIRST_TREE + ((h >>> 4) & 0x3fff), grown))
     }
   }
+  return trees
 }

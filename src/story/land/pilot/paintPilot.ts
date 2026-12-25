@@ -1,13 +1,18 @@
 import type { RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { SunWay } from '../ground/ground'
+import { airLegs, leanOf } from '../../leap/airPose'
+import { paintDrop, springRows } from '../../leap/paintSprings'
 import { FORE } from '../ground/ground.constants'
 import type { Here } from '../here'
 import { pool } from '../view/pool'
 import type { Pilot } from './pilot'
-import { BODY, GLASS_LIGHT, INKS, LANTERN, LEGS, OUTLINE, SHADOW, SUNK } from './pilot.constants'
+import { BODY, GLASS_LIGHT, INKS, LANTERN, LEGS, NAY, OUTLINE, SHADOW, SUNK, TURNED } from './pilot.constants'
 
 const WIDE = 11
+const STILL_LEGS = LEGS.side[0].length
+/* So many rows of him are head and breast. */
+const BREAST = 9
 
 type Ink = (i: number, j: number) => RGB | undefined
 
@@ -19,9 +24,20 @@ function armInk(side: boolean, i: number, j: number): string | null {
   return side && j >= -3 && j <= 7 && (i === 4 || i === 5) && (j < 0 || j > 5) ? (j < -1 ? 'b' : 'w') : null
 }
 
+const MIRRORED = TURNED.map((row) => [...row].reverse().join(''))
+
+/* While he shakes his head it looks to one side, ahead, and to the other. */
+function bodyOf(q: Pilot): readonly string[] {
+  const body = BODY[q.face]
+  const turn = Math.round(2 * Math.sin((q.nay / NAY.s) * NAY.turns * Math.PI))
+  return turn === 0 || q.nay === 0 ? body : [...(turn < 0 ? MIRRORED : TURNED), ...body.slice(TURNED.length)]
+}
+
 function inkOf(q: Pilot, rows: readonly string[], sunk: number): Ink {
   const side = q.face === 'side'
-  return (i, j) => {
+  const lean = leanOf(q)
+  return (at, j) => {
+    const i = j < BREAST ? at - lean : at
     if (j >= rows.length - sunk || i < 0 || i >= WIDE) {
       return undefined
     }
@@ -42,6 +58,9 @@ function shadow(p: Screen, x: number, y: number, sun: SunWay): void {
   }
 }
 
+/* Among trees every other point of him still shows, so that he is never lost. */
+const isLost = (here: Here, x: number, y: number, row: number): boolean => here.hides(x, y, row) && (((x + y) & 1) === 0 || !here.leafy(x, y))
+
 /* The pilot where he stands: his shadow, his lamp, himself in an outline, cut off by whatever is nearer. */
 export function paintPilot(p: Screen, q: Pilot, here: Here): void {
   const g = here.ground
@@ -53,19 +72,25 @@ export function paintPilot(p: Screen, q: Pilot, here: Here): void {
   const row = Math.round(q.row)
   const sunk = q.climb > 0 ? 0 : SUNK[here.wet(q.col, q.row)]
   const bent = Math.round(q.bend * 4) > 2
-  const legs = LEGS[q.face === 'side' ? 'side' : 'front'][Math.floor(q.gait * 4) % 4]
-  const rows = [...BODY[q.face], ...legs.slice(bent ? 2 : 0)]
+  const legs = q.aloft ? airLegs(q) : LEGS[q.face === 'side' ? 'side' : 'front'][Math.floor(q.gait * 4) % 4]
+  const tucked = STILL_LEGS - legs.length
+  const rows = [...bodyOf(q), ...legs.slice(bent ? 2 : 0)]
+  if (q.springs) {
+    rows.push(...springRows(rows[rows.length - 1], q))
+  }
   const bob = q.gait > 0 && Math.floor(q.gait * 4) % 2 === 1 ? 1 : 0
   const x = Math.round(X) - 5
-  const y = Math.round(Y) - rows.length + 1 - bob + sunk + (bent ? 1 : 0)
+  const y = Math.round(Y) - rows.length + 1 - tucked - bob + sunk + (bent ? 1 : 0)
   if (q.climb === 0) {
     shadow(p, X, Y, g.sun)
     pool(p, x + 5, y + rows.length - sunk - 2, 24, LANTERN, 0.3)
+  } else if (q.aloft) {
+    paintDrop(p, q, here)
   }
   const ink = inkOf(q, rows, sunk)
   for (let j = -4; j <= rows.length; j++) {
     for (let i = -1; i <= WIDE; i++) {
-      if (here.hides(x + i, y + j, row)) {
+      if (isLost(here, x + i, y + j, row)) {
         continue
       }
       const c = ink(i, j)

@@ -2,12 +2,30 @@ import type { Sheet } from '../globes/globeClient'
 import type { Needs } from '../flight/needs'
 import type { Puffs } from '../land/craft/puffs'
 import type { Shuttle } from '../land/craft/shuttle'
-import { FORE } from '../land/ground/ground.constants'
 import type { Cell, Here } from '../land/here'
 import type { Pilot } from '../land/pilot/pilot'
 import type { Tracks } from '../land/view/tracks'
+import type { Limb } from '../grow/grown'
 import type { Finds } from './finds'
 import type { Yard } from './yard/yard'
+
+export interface Met {
+  at: Cell
+  near: number
+}
+
+/* Those who live here, as far as his hands have to do with them. */
+export interface Neighbours {
+  /* One of them at a place of the ground's picture, and how near he lets one come. */
+  at(x: number, y: number): Met | null
+  /* The same, if he handed them something they still keep; and he asks for it. */
+  owed(x: number, y: number): Met | null
+  ask(at: Cell): void
+  /* What he holds out to one of them is not for them. */
+  refuse(at: Cell): void
+  /* Whether a place lies where they live. */
+  among(at: Cell): boolean
+}
 
 /* What the hands work with. */
 export interface Bench {
@@ -19,16 +37,14 @@ export interface Bench {
   tracks: Tracks
   finds: Finds
   yard: Yard
-  /* The old ship's world as small as a lens, null until it was seen. */
-  oldWorld(): Sheet | null
+  /* The world where the piece for a part lies, as small as that piece; null until it was seen. */
+  worldOf(limb: Limb): Sheet | null
   /* Whether the water at a place has life in it; null where there is none to scoop. */
   water(at: Cell): 'water' | 'green' | null
+  folk: Neighbours
   /* Living water runs out here. */
   sow(at: Cell): void
 }
-
-/* The way between two places over the ground, in cells of its width. */
-export const apart = (a: Cell, b: Cell): number => Math.hypot(a.col - b.col, (a.row - b.row) / FORE)
 
 /* The row of the ground's picture where a place is seen. The hands work in that picture: a column, and such a row. */
 export const seenAt = (here: Here, { col, row }: Cell): number => row - here.height(col, row)

@@ -1,7 +1,7 @@
-import { BAYER, clamp, packed, smooth, type RGB } from '../../../base/math'
+import { BAYER, clamp, mix, packed, smooth, type RGB } from '../../../base/math'
 import type { Screen } from '../../../base/screen'
 import type { Here } from '../../here'
-import { ABOUT, BLOCK, CLOUD, GROW, HAZE, VEIL } from './clouds.constants'
+import { ABOUT, BLOCK, CLOUD, GROW, HAZE, RIM, SHUT, VEIL } from './clouds.constants'
 import { cloud } from '../puff'
 
 /* Two sheets of the same noise, one turned against the other, so that nothing is seen to repeat. */
@@ -9,14 +9,19 @@ const thickAt = (x: number, y: number): number => cloud(x * 0.31 + 4000, y * 0.3
 
 const hazeOf = (dust: RGB): RGB[] => HAZE.map((k) => [Math.min(255, dust[0] * k), Math.min(255, dust[1] * k), Math.min(255, dust[2] * k)])
 
-/* How far beyond the made ground a cell of the screen lies; cloud covers its edge. */
-function beyond({ ground, view: v }: Here, x: number, y: number): number {
+/* How far beyond the made ground a cell of the screen lies; cloud covers its edge, and reaches in over it in tongues, `reach` of them. */
+function beyond({ ground, view: v }: Here, x: number, y: number, reach: number): number {
   if (ground === null) {
     return -1
   }
   const left = v.sx - v.cx * v.z
   const top = v.sy + (6 - v.cy) * v.z
-  return Math.max(left - x, x - left - ground.w * v.z, top - y, y - top - (ground.h - 12) * v.z) + 26
+  const over = Math.max(left - x, x - left - ground.w * v.z, top - y, y - top - (ground.h - 12) * v.z)
+  if (over < -RIM.in - RIM.torn) {
+    return over
+  }
+  const n = cloud(((x - left) / v.z) * RIM.fine, ((y - top) / v.z) * RIM.fine)
+  return over + Math.max(RIM.least, (RIM.in + (n - 0.5) * RIM.torn) * reach)
 }
 
 /* Where cloud may be seen: the round of the world while its rim is in the picture. */
@@ -44,26 +49,35 @@ interface Veil {
   scale: number
   hole: number
   late: boolean
-  ship: { x: number; y: number }
+  reach: number
+  over: Over
+}
+
+/* Where she is on the screen, how far the cloud has run by below her, and whether it is shut under her too, without a gap. */
+export interface Over {
+  x: number
+  y: number
+  ran: { x: number; y: number }
+  shut: boolean
 }
 
 /* How thick the cloud is over a cell, and how much of the sun its lit side takes. */
 function veilAt(v: Veil, here: Here, i: number, j: number, out: Line, k: number): void {
   const dx = i - here.view.sx
   const dy = (j - here.view.sy) * 1.25
-  const x = dx * v.scale
-  const y = dy * v.scale
+  const x = dx * v.scale + v.over.ran.x
+  const y = dy * v.scale + v.over.ran.y
   const n = thickAt(x, y)
   let e = n - v.cut
   if (v.hole > 0) {
     e -= clamp((v.hole - Math.sqrt(dx * dx + dy * dy) * (0.45 + n * 1.1)) / (v.hole * 0.45 + 1)) * 0.95 * clamp(v.hole / 70)
   }
-  const sx = i - v.ship.x
-  const sy = (j - v.ship.y) * 1.2
+  const sx = i - v.over.x
+  const sy = (j - v.over.y) * 1.2
   const near = sx * sx + sy * sy
-  e -= near < ABOUT * ABOUT ? (1 - Math.sqrt(near) / ABOUT) * 0.45 : 0
+  e -= near < ABOUT * ABOUT && !v.over.shut ? (1 - Math.sqrt(near) / ABOUT) * 0.45 : 0
   if (v.late) {
-    e += Math.max(0, beyond(here, i, j)) / 40
+    e = mix(e, Math.max(e, RIM.thick), smooth(0, RIM.soft, beyond(here, i, j, v.reach)))
   }
   out.e[k] = e
   if (e > -0.12) {
@@ -74,13 +88,19 @@ function veilAt(v: Veil, here: Here, i: number, j: number, out: Line, k: number)
   }
 }
 
-/* The cloud she falls through, which opens from the place she falls to. A world without water has haze of its own dust. `ship` is where she is on the screen. */
-export function paintClouds(p: Screen, here: Here, q: number, ship: { x: number; y: number }, rim: Rim, dry: boolean, dust: RGB): void {
+/* What a world's cloud is made of: water, or haze of its own dust. */
+export interface Weather {
+  readonly dry: boolean
+  readonly dust: RGB
+}
+
+/* The cloud she falls through, which opens from the place she falls to. */
+export function paintClouds(p: Screen, here: Here, q: number, over: Over, rim: Rim, { dry, dust }: Weather): void {
   if (q <= VEIL.from || q >= VEIL.gone) {
     return
   }
   const thick = smooth(VEIL.from, VEIL.close, q) * (1 - smooth(VEIL.open, VEIL.to, q))
-  const v: Veil = { cut: 1 - thick * 0.74, scale: Math.exp((0.5 - q) * GROW), hole: smooth(VEIL.hole, VEIL.clear, q) * Math.hypot(p.w, p.h) * 0.62, late: q > 0.4, ship }
+  const v: Veil = { cut: 1 - thick * (0.74 + (over.shut ? SHUT.more * (1 - smooth(SHUT.from, SHUT.to, q)) : 0)), scale: Math.exp((0.5 - q) * GROW), hole: smooth(VEIL.hole, VEIL.clear, q) * Math.hypot(p.w, p.h) * 0.62, late: q > 0.4, reach: 1 - smooth(RIM.from, RIM.to, q), over }
   const inks = (dry ? hazeOf(dust) : CLOUD).map((c) => packed(c[0], c[1], c[2]))
   const block = v.scale > BLOCK.small ? BLOCK.fine : BLOCK.wide
   const cloth: Cloth = { inks, rim, block }
