@@ -1,4 +1,3 @@
-import { yearsPerSecondOf } from '../../speedLadder'
 import type { SimClient } from '../../worker/client'
 
 type Clock = Pick<SimClient, 'setSpeed' | 'setPace' | 'setRest' | 'runTo'>
@@ -11,11 +10,6 @@ export class Tempo {
   plain(): void {
     this.client.setSpeed(1)
     this.client.setPace(1, false, true)
-  }
-
-  /* On to a year and no further, at so many of the game's own seconds in one. */
-  toward(year: number, rate: number): void {
-    this.client.runTo(year, yearsPerSecondOf(rate))
   }
 
   /* The years go by as fast as the machine makes them, on to `year`; a people that rises on `world` ends the run at its first villages. */

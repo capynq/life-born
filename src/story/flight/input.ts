@@ -14,6 +14,8 @@ export class Input {
   /* Keys that went down since they were last taken. */
   private readonly fresh = new Set<string>()
   private readonly keys = new Set<string>()
+  /* Keys that count only from their next press on. */
+  private readonly stale = new Set<string>()
 
   constructor(canvas: HTMLElement, private readonly cell: () => number) {
     addEventListener('mousemove', this.at)
@@ -33,9 +35,13 @@ export class Input {
     })
     addEventListener('contextmenu', (e) => e.preventDefault())
     addEventListener('keydown', this.press)
-    addEventListener('keyup', (e: KeyboardEvent) => this.keys.delete(e.code))
+    addEventListener('keyup', (e: KeyboardEvent) => {
+      this.keys.delete(e.code)
+      this.stale.delete(e.code)
+    })
     addEventListener('blur', () => {
       this.keys.clear()
+      this.stale.clear()
       this.held = false
       this.aim = false
     })
@@ -63,6 +69,13 @@ export class Input {
     this.clicked = false
   }
 
+  /* What is held now does nothing until it is pressed anew. */
+  letGo(): void {
+    this.keys.forEach((code) => this.stale.add(code))
+    this.keys.clear()
+    this.forget()
+  }
+
   private readonly at = (e: MouseEvent): void => {
     const x = e.clientX / this.cell()
     const y = e.clientY / this.cell()
@@ -81,6 +94,10 @@ export class Input {
     }
     if (!e.repeat) {
       this.fresh.add(e.code)
+      this.stale.delete(e.code)
+    }
+    if (this.stale.has(e.code)) {
+      return
     }
     this.keys.add(e.code)
     this.byMouse &&= !STEERS.has(e.code)

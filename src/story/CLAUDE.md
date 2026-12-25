@@ -1,13 +1,13 @@
 # Story
 
-One small hurt ship in the player's own hands, in the same simulated universe Explore shows. The Singularity waits; one click; the burst throws her out; she drifts while the universe runs up; she comes to rest at a real star with its real worlds.
+One small hurt ship in the player's own hands, in the same simulated universe Explore shows. The Singularity waits; one click; the burst throws her out; one looks at her from near while the universe runs up; she comes to rest at a real star with its real worlds.
 
 ## What must stay true
 
 - No drawn course, no windows, cards, toasts or sentences: the picture, her dashboard, little drawn keys, one word at most. A click flies there, a held button is followed, any key takes over, and nothing pulls that one cannot see.
 - Nothing is told ahead: a hint stands by what can be done now, a gauge shows a question mark until the pilot has found out what helps. The old ship's secret is never hinted at.
 - She is tiny, heavy and slow to turn; worlds are huge. Nothing keeps one size on the screen while one comes nearer.
-- Nothing flashes more than 3 times a second. Reduced motion (`calm`): no flight down to the star, no spinning clouds or ship, threads that hang still.
+- Nothing flashes more than 3 times a second. Reduced motion (`calm`): no flight down to the star, no spinning clouds or ship.
 - 60 frames a second at 1440x900 and 2560x1440: a frame's median under 6 ms, its 95th percentile under 9, buffers and sheets are kept, a frame makes only a few small lists. `window.__story.loop` (`devStory.ts`, dev only) keeps the cost of the last frames.
 - Only `src/main.ts` imports this folder at runtime; the rest of the page may import its types. It may import everything but `src/bench` and `src/dev`.
 
@@ -28,8 +28,10 @@ One small hurt ship in the player's own hands, in the same simulated universe Ex
 
 ## The universe's clock
 
-- `start/link.ts` holds the `SimClient` and the newest frame. Frames are recycled: copy what you keep. `start/tempo.ts` is the only place that asks for a pace: `toward` (the run-up, `runTo`), `rest` (she is at a star). A run that has not arrived outlives `setRest(true)`, so `rest` calls it off first.
-- The first star: `start/cradle.ts` asks the sim's `cradleSearch` in a worker, at even years only, so that a seed always gives the same star. `dead` and `giant` may be -1.
+- `start/link.ts` holds the `SimClient` and the newest frame. Frames are recycled: copy what you keep. `start/tempo.ts` is the only place that asks for a pace: `plain` (the burst), `sleep` (as fast as the machine makes it, `runTo`: the run-up and his sleep), `rest` (she is at a star). A run that has not arrived outlives `setRest(true)`, so `rest` calls it off first.
+- The wait for the first star is 20 to 40 s of simulation. `start/opening.ts`: from `RUNS_AT` it runs at full speed; there is only the ship, the wheel, the age and the bar (`start/wait/`). What does nothing is not offered: no key, no hint and no answer before `WAKES.keysFrom`. The bar follows a curve measured over 48 seeds (`YEARS`, `BAR`): even in time, never back, never full by itself; measure again when the first look for a star or the sim's speed changes.
+- `start/near/`: the ship from near, a real body of meshes and painted skins, lit cell by cell in software. `castaway.ts` goes over to the small `ShipPaint` below `DETAIL`; a wound or a part drawn on one belongs on the other too. Behind her only `wait/haze.ts`, one soft grid of all matter that costs the same however much there is; `sky/` paints again when she wakes. The dear things here are painted now and then and laid on every frame: the fire (`start/fire.ts`, painted in one frame, lit in the next), her body (`ANEW`), the clouds (`SERVES`), and `link.everyS` spaces the looks at the bodies; wire, sparks and smoke are live.
+- The first star: `start/cradle.ts` asks the sim's `cradleSearch` in a worker, at even years only, so that a seed always gives the same star; facts and `since` are those of the frame that was asked, however late the answer. `dead` and `giant` may be -1.
 - After an act on her star or a sleep, `play/starWatch.ts` reads the star again: the same, changed (new surfaces, she stays where she is), or others (a world or the star is gone; she keeps her place, or drifts until another star is found).
 
 ## Which side a world shows

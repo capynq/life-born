@@ -10,15 +10,16 @@ import { Starfield } from '../../render/background'
 import { drawWaiting } from '../../render/sceneOpening'
 import type { FrameData } from '../../worker/protocol'
 import type { SkyView } from '../sky/view'
+import { Fire } from './fire'
 import { Plate } from './plate'
-import { EMBERS, FIRE_CELL, POINT, TILES_MS } from './start.constants'
+import { EMBERS, FIRE, POINT, TILES_MS } from './start.constants'
 
 /* The Singularity that waits, the press, and the game's own Big Bang, laid over Story's picture. */
 export class Burst {
   readonly fx: BangFx
   private show: BangShow | null
   private readonly plate = new Plate()
-  private readonly fire = new Plate(FIRE_CELL)
+  private readonly fire = new Fire()
   private readonly far: Starfield
   private readonly still = new Camera()
   private readonly point: SingularityPose = { x: 0, y: 0, t: 0, hover: 0, toX: 0, toY: 0, gather: 0, calm: false }
@@ -64,11 +65,12 @@ export class Burst {
       this.show = null
       return
     }
-    const { fire } = this
-    const box = view.box / FIRE_CELL
-    fire.clear(s)
-    const { width: w, height: h } = fire.fb
-    this.show.under(fire.fb, { w, h, ox: s.w / 2 / FIRE_CELL - view.u * box, oy: s.h / 2 / FIRE_CELL - view.v * box, box }, age, this.calm)
-    fire.lay(s, 1 - smooth(EMBERS.from, EMBERS.to, age))
+    const { fire, show } = this
+    const box = view.box / FIRE.cell
+    fire.step(s, 1 - smooth(EMBERS.from, EMBERS.to, age), (fb) => {
+      const { width: w, height: h } = fb
+      show.under(fb, { w, h, ox: s.w / 2 / FIRE.cell - view.u * box, oy: s.h / 2 / FIRE.cell - view.v * box, box }, age, this.calm)
+    })
+    fire.lay(s, age <= EMBERS.from)
   }
 }

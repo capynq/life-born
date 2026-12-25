@@ -11,7 +11,7 @@ export interface Found {
 }
 
 /* What the simulation's own search says of one frame. */
-export type Ask = (frame: FrameData) => Promise<Cradle | null>
+export type Ask = (frame: FrameData) => Promise<Found | null>
 
 export interface ToCradle {
   frame: FrameData
@@ -21,8 +21,8 @@ export interface ToCradle {
 /* The search takes tens of milliseconds, so it has a worker of its own, which lives until a star is found. */
 export function cradleWorker(seed: number): { ask: Ask; close: () => void } {
   const worker = new Worker(new URL('./cradle.worker.ts', import.meta.url), { type: 'module' })
-  const waiting: ((cradle: Cradle | null) => void)[] = []
-  worker.addEventListener('message', ({ data }: MessageEvent<Cradle | null>) => waiting.shift()?.(data))
+  const waiting: ((found: Found | null) => void)[] = []
+  worker.addEventListener('message', ({ data }: MessageEvent<Found | null>) => waiting.shift()?.(data))
   worker.addEventListener('error', ({ message }) => {
     throw new Error(`The search for a first star failed: ${message}`)
   })
@@ -44,7 +44,7 @@ export function firstLook(worldYear: number): number {
 export class CradleSeeker {
   /* The year the universe runs to: the next look is there. */
   stop = -1
-  private cradle: Cradle | null = null
+  private found: Found | null = null
 
   constructor(private readonly seed: number, private readonly ask: Ask) {}
 
@@ -55,22 +55,18 @@ export class CradleSeeker {
     }
     if (frame.runTo === this.stop && frame.worldYear >= this.stop) {
       this.stop += CRADLE.searchEvery
-      void this.ask(frame).then((cradle) => {
-        this.cradle ??= cradle
+      void this.ask(frame).then((found) => {
+        this.found ??= found
       })
     }
-    const { cradle } = this
-    this.cradle = null
-    return cradle === null ? null : this.read(frame, cradle)
+    const { found } = this
+    this.found = null
+    return found !== null && this.stands(frame, found.cradle) ? found : null
   }
 
-  /* Nothing is found when the star or its wet world went in the moment since the look. */
-  private read(frame: FrameData, cradle: Cradle): Found | null {
-    const index = frame.id.subarray(0, frame.count).indexOf(cradle.hostId)
-    if (index < 0) {
-      return null
-    }
-    const facts = starFactsAt(frame, this.seed, index)
-    return facts.planets.some((p) => p.slot === cradle.wet) ? { cradle, facts, since: frame.time } : null
+  /* Whether the star and its wet world are still there in the moment since the look. */
+  private stands(frame: FrameData, { hostId, wet }: Cradle): boolean {
+    const index = frame.id.subarray(0, frame.count).indexOf(hostId)
+    return index >= 0 && starFactsAt(frame, this.seed, index).planets.some((p) => p.slot === wet)
   }
 }

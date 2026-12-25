@@ -282,6 +282,12 @@ describe('her star burns out', () => {
     expect(s.loop.now).toBeInstanceOf(Opening)
     expect([...s.needs.hold].sort()).toEqual([1, 2, 3])
     expect(StillWorker.of('ground.worker').closed).toBe(true)
+    /* The wheel is the opening's now, not the map's. */
+    const { zoom } = s.loop.now as Opening
+    const was = zoom.share
+    s.canvas.dispatchEvent(Object.assign(new Event('wheel'), { deltaY: -200, deltaMode: 0 }))
+    s.step(0.5)
+    expect(zoom.share).toBeGreaterThan(was * 1.2)
   })
 })
 

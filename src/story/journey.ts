@@ -141,13 +141,13 @@ export class Journey {
 
   /* The scene a new Story begins with. */
   opening(begun = false): Opening {
-    const { link, sky, burst, input, needs, calm, stage, universe } = this.ports
+    const { link, sky, burst, input, wheel, needs, calm, stage, universe } = this.ports
     const { ask, close } = cradleWorker(universe.seed)
     const onward = ({ found, view, ship }: Left): void => {
       close()
       this.arrive(found, view, ship)
     }
-    return new Opening({ link, universe: sky, burst, input, needs, calm, ask, begun, cell: stage.cell, onward })
+    return new Opening({ link, universe: sky, burst, input, wheel, needs, calm, ask, begun, cell: stage.cell, onward })
   }
 
   /* The scene a kept Story begins with; `shown` is told once there is something to see. */

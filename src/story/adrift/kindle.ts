@@ -1,12 +1,12 @@
 import { clamp, hash, smooth, TAU, type RGB } from '../base/math'
 import type { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
-import type { Hands } from '../flight/pilot'
 import type { FlightScene } from '../play/flightScene'
 import type { Cue, Place } from '../hints/cue'
 import type { Scene } from '../play/scene'
 import { BIT } from '../trail/trail.constants'
 import { KINDLE } from './adrift.constants'
+import { coldHands } from './coldHands'
 import type { DrySpark } from './drySpark'
 
 const FIRE: RGB = [255, 190, 110]
@@ -32,13 +32,7 @@ export class Kindle implements Scene {
 
   constructor(private readonly ports: KindlePorts) {
     ports.input.forget()
-    ports.flight.hands = this.still()
-  }
-
-  /* The keys turn her a little, and nothing else answers. */
-  private still(): Hands {
-    const { input } = this.ports
-    return { down: (first, second) => (first === 'KeyA' || first === 'KeyD' ? input.down(first, second) * KINDLE.turn : 0), click: () => false, held: false, mx: 0, my: 0 }
+    ports.flight.hands = coldHands(ports.input)
   }
 
   /* Where the engine is on the picture, while it waits to be asked. */

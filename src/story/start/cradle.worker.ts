@@ -1,6 +1,6 @@
-import { cradleSearch } from '../../features/acts/cradle'
 import type { ToCradle } from './cradle'
+import { foundIn } from './wait/foundIn'
 
 addEventListener('message', ({ data }: MessageEvent<ToCradle>) => {
-  postMessage(cradleSearch(data.frame, data.seed).cradle)
+  postMessage(foundIn(data.frame, data.seed))
 })

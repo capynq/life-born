@@ -39,6 +39,11 @@ export function turnTo(from: number, to: number): number {
   return d > Math.PI ? d - TAU : d < -Math.PI ? d + TAU : d
 }
 
+/* The turn between two headings, followed on from what it was a moment ago: it grows past half a turn and never leaps to the other side. */
+export function turnOn(turned: number, from: number, to: number): number {
+  return turned + turnTo(turned, to - from)
+}
+
 /* A fixed number from 0 to 1 for a whole number and a salt. */
 export function hash(n: number, salt = 0): number {
   let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(salt + 0x7f4a, 0xc2b2ae35)
@@ -47,3 +52,6 @@ export function hash(n: number, salt = 0): number {
   h ^= h >>> 15
   return (h >>> 0) / 4294967296
 }
+
+/* The brighter of two cells, channel by channel. */
+export const lighter = (a: number, b: number): number => ((0xff000000 | Math.max(a & 0xff0000, b & 0xff0000) | Math.max(a & 0xff00, b & 0xff00) | Math.max(a & 0xff, b & 0xff)) >>> 0)

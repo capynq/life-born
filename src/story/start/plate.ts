@@ -1,4 +1,3 @@
-import { bayer } from '../base/math'
 import type { Screen } from '../base/screen'
 import { Bloom } from '../../render/bloom'
 import { Framebuffer } from '../../render/framebuffer'
@@ -7,61 +6,28 @@ import { C, PALETTE_ABGR } from '../../render/palette'
 /* A cell of the bloom is so many of the picture's wide. */
 const BLOOM = 4
 
-/* A sheet the game's own painters paint on, laid over Story's picture with its bloom: where it is empty, what lies behind stays. Its own cells may be `coarse` of the picture's wide. */
+/* A sheet the game's own painters paint on, laid over Story's picture with its bloom: where it is empty, what lies behind stays. */
 export class Plate {
   readonly fb = new Framebuffer(8, 8)
-  private readonly bloom: Bloom
+  private readonly bloom = new Bloom(BLOOM)
   private row = new Float32Array(0)
 
-  constructor(private readonly coarse: 1 | 2 = 1) {
-    this.bloom = new Bloom(BLOOM / coarse)
-  }
-
   clear(s: Screen): void {
-    const w = Math.ceil(s.w / this.coarse)
-    const h = Math.ceil(s.h / this.coarse)
-    if (this.fb.width !== w || this.fb.height !== h) {
-      this.fb.resize(w, h)
+    if (this.fb.width !== s.w || this.fb.height !== s.h) {
+      this.fb.resize(s.w, s.h)
     }
     this.fb.clear(C.void)
   }
 
-  /* `shown`: the share of its cells that is left while it goes. */
-  lay(s: Screen, shown = 1): void {
-    const { pixels, width, height } = this.fb
-    for (let y = 0, k = 0; y < height; y++) {
-      for (let x = 0; x < width; x++, k++) {
-        if (pixels[k] === C.void) {
-          continue
-        }
-        if (shown < 1 && bayer(x, y) >= shown) {
-          pixels[k] = C.void
-        } else {
-          this.cell(s, x, y, PALETTE_ABGR[pixels[k]])
-        }
+  lay(s: Screen): void {
+    const { pixels } = this.fb
+    for (let k = 0; k < pixels.length; k++) {
+      if (pixels[k] !== C.void) {
+        s.px32[k] = PALETTE_ABGR[pixels[k]]
       }
     }
     this.bloom.process(this.fb)
     this.shine(s)
-  }
-
-  private cell({ px32, w, h }: Screen, x: number, y: number, ink: number): void {
-    if (this.coarse === 1) {
-      px32[y * w + x] = ink
-      return
-    }
-    const o = y * 2 * w + x * 2
-    const wide = x * 2 + 1 < w
-    px32[o] = ink
-    if (wide) {
-      px32[o + 1] = ink
-    }
-    if (y * 2 + 1 < h) {
-      px32[o + w] = ink
-      if (wide) {
-        px32[o + w + 1] = ink
-      }
-    }
   }
 
   /* The soft light round what is bright, two cells by two at a time: first down between two rows of the bloom, then along. */

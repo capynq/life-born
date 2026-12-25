@@ -124,7 +124,8 @@ export class Voyage {
     this.reading?.step()
     this.reading = this.reading?.done === true ? null : this.reading
     if (here === null || loop.now !== here.landings || here.landings.asleep || here.landings.out) {
-      if (!(loop.now instanceof MapScene)) {
+      /* Without a star she drifts, and the wheel is the opening's. */
+      if (here !== null && !(loop.now instanceof MapScene)) {
         wheel.take()
       }
       return

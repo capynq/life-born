@@ -1,5 +1,5 @@
-import { PACE } from '../adrift/adrift.constants'
-import { clamp, mix, smooth, turnTo } from '../base/math'
+import { coldHands } from '../adrift/coldHands'
+import { clamp, mix, smooth, turnOn } from '../base/math'
 import type { Dissolve } from '../base/dissolve'
 import type { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
@@ -27,7 +27,7 @@ export interface ArrivalPorts {
   calm: boolean
   /* Seconds; 0 when only her worlds are others and she stays where she is. */
   lastsS: number
-  /* She comes with her engine out, and the stream brings her: nothing she does moves her yet. */
+  /* She comes with her engine out, and nothing she does moves her yet but to turn her. */
   castaway?: Castaway
   /* She comes from another star, at her dashboard all the while: what the leap has left about her. */
   coming?: Coming
@@ -47,19 +47,19 @@ export class Arrival implements Scene {
   private readonly lasts: number
   /* How far she has turned herself meanwhile. */
   private sway = 0
+  /* The turn from where she pointed to where the flight has her. */
+  private turned = 0
 
   constructor(private readonly ports: ArrivalPorts, from: SkyView, ship: Pose) {
     this.from = { u: from.u, v: from.v, box: from.box }
     this.view = { ...this.from }
     this.wasShip = { ...ship }
     this.lasts = ports.lastsS === 0 ? 0.001 : ports.calm ? CALM_S : ports.lastsS
-    ports.flight.hands = RESTING
+    ports.flight.hands = ports.castaway === undefined ? RESTING : coldHands(ports.input)
     ports.flight.share = ports.coming === undefined ? 0 : 1
     ports.flight.sky = (s) => {
-      const { pose } = ports.flight
       ports.universe.paint(s, this.view, this.at, this.bright)
-      ports.coming?.under(s, pose)
-      ports.castaway?.stream.paint(s, pose.x, pose.y, 1 - smooth(0.62, 0.94, this.share))
+      ports.coming?.under(s, ports.flight.pose)
     }
   }
 
@@ -92,7 +92,7 @@ export class Arrival implements Scene {
     scene.flight.camera.far = Math.pow(ARRIVE.small, Math.pow(1 - fall, 1.25))
     scene.share = this.ports.coming === undefined ? smooth(ARRIVE.sill, 1, e) : 1
     this.ports.coming?.step(dt)
-    this.drift(dt, e)
+    this.drift(dt)
     if (e >= ARRIVE.handsFrom && scene.hands === RESTING && this.ports.castaway === undefined) {
       input.forget()
       scene.hands = input
@@ -100,17 +100,14 @@ export class Arrival implements Scene {
     scene.step(dt)
   }
 
-  /* The stream still has her: the keys turn her a little, and the engine is dry. */
-  private drift(dt: number, e: number): void {
+  /* The engine is dry, and the keys turn her as they did when she drifted. */
+  private drift(dt: number): void {
     const { castaway, input, flight } = this.ports
     if (castaway === undefined) {
       return
     }
-    const { lens } = flight.flight
-    const { pose } = flight
-    this.sway += (input.down('KeyD', 'ArrowRight') - input.down('KeyA', 'ArrowLeft')) * THROWN.keys * dt
-    castaway.stream.step(dt, e > 0.8 ? null : Math.atan2(lens.y(0) - pose.y, lens.x(0) - pose.x), mix(PACE.drift, PACE.fall, smooth(0, 0.3, e)) * (1 - 0.8 * smooth(0.6, 1, e)))
-    castaway.spark.step(dt, input.down('KeyW', 'ArrowUp') + input.down('ShiftLeft', 'ShiftRight') > 0, pose)
+    this.sway += (input.down('KeyD', 'ArrowRight') - input.down('KeyA', 'ArrowLeft')) * THROWN.turn * dt
+    castaway.spark.step(dt, input.down('KeyW', 'ArrowUp') + input.down('ShiftLeft', 'ShiftRight') > 0, flight.pose)
   }
 
   paint(s: Screen, nowS: number): void {
@@ -152,7 +149,8 @@ export class Arrival implements Scene {
     const { wasShip: was } = this
     p.x = mix(was.x, p.x, f)
     p.y = mix(was.y, p.y, f)
-    p.heading = was.heading + turnTo(was.heading, p.heading) * f + this.sway * (1 - f)
+    this.turned = turnOn(this.turned, was.heading, p.heading)
+    p.heading = was.heading + this.turned * f + this.sway * (1 - f)
     p.len = mix(was.len, p.len, f)
   }
 

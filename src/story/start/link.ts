@@ -14,6 +14,9 @@ export class Link {
   heard: ((event: SimEvent) => void) | null = null
   private fresh = false
   private taken = -1
+  private takenS = -Infinity
+  /* So long at least from one look at the bodies to the next, in seconds: the picture glides between them. */
+  everyS = 0
   private nowS = 0
 
   constructor(readonly client: SimClient, readonly seed: number) {
@@ -52,8 +55,13 @@ export class Link {
     }
     this.client.drainFeed()
     const { frame } = this
+    if (this.nowS - this.takenS < this.everyS) {
+      this.matter.step(this.nowS)
+      return
+    }
     if (this.fresh && this.watching && frame !== null && this.age >= 0 && frame.time !== this.taken) {
       this.taken = frame.time
+      this.takenS = this.nowS
       this.matter.take(frame, this.nowS)
     }
     this.fresh = false

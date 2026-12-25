@@ -1,4 +1,3 @@
-import { Kind } from '../../sim/bodies'
 import { GAME_MASS_PER_SUN } from '../../systems/star'
 import type { FrameData } from '../../worker/protocol'
 
@@ -85,30 +84,6 @@ export class Matter {
       }
     }
     return -1
-  }
-
-  /* The middle of the thickest crowd of stars, a near one before a far one: what the view leans to. */
-  heart(from = { u: 0.5, v: 0.5 }): { u: number; v: number } | null {
-    const { count, kind, u, v } = this.now
-    let best = -1
-    let most = 0
-    for (let i = 0; i < count; i++) {
-      if (kind[i] !== Kind.Star) {
-        continue
-      }
-      let near = 0
-      for (let j = 0; j < count; j++) {
-        if (kind[j] === Kind.Star && Math.abs(half(u[j] - u[i])) + Math.abs(half(v[j] - v[i])) < 0.05) {
-          near++
-        }
-      }
-      near *= 1 - Math.hypot(half(u[i] - from.u), half(v[i] - from.v))
-      if (near > most) {
-        most = near
-        best = i
-      }
-    }
-    return best < 0 ? null : { u: u[best], v: v[best] }
   }
 
   private index(m: Moment): void {

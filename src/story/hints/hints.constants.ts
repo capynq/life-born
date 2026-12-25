@@ -60,6 +60,7 @@ export const RESTS: Partial<Record<Act, number>> = { begin: 1, light: 1, walk: 1
 /* The quiet line above: the keys of the place one is in, one word each. */
 export const LINES: Record<Place, readonly { key: Key; word: string }[]> = {
   none: [],
+  waits: [{ key: 'wheel', word: 'look' }],
   drift: [{ key: 'ad', word: 'turn' }],
   cold: [{ key: 'w', word: 'engine' }, { key: 'ad', word: 'turn' }],
   fly: [{ key: 'wasd', word: 'fly' }, { key: 'shift', word: 'burn' }, { key: 'space', word: 'drift' }, { key: 'left', word: 'go' }, { key: 'q', word: 'scan' }, { key: 'wheel', word: 'stars' }],
