@@ -11,8 +11,9 @@ import type { Landings } from '../play/landings'
 import type { Scene } from '../play/scene'
 import type { Matter } from '../sky/matter'
 import { acrossOf, downOf, type SkyView } from '../sky/view'
-import { Charge } from '../jump/charge'
-import { paintGather } from '../jump/gather'
+import { Filling } from '../jump/filling'
+import type { JumpLook, Leaving } from '../jump/look/jumpLook'
+import { Nearer } from '../jump/nearer'
 import { showPrice } from '../jump/price'
 import { Bend, farOf } from './bend'
 import type { Chart } from './stars/chart'
@@ -45,23 +46,25 @@ export interface MapPorts {
   input: Input
   calm: boolean
   jumps: boolean
+  look: JumpLook
   /* Whether a star has worlds. */
   worlds(id: number): boolean
   year(): number
   /* The first moment she gathers light: what she is now ought to be kept. */
   gathers(): void
   read(id: number): void
-  leap(way: Way, view: SkyView, ship: Pose): void
+  leap(way: Way, view: SkyView, ship: Pose, leaving: Leaving): void
   done(): void
 }
 
 /* The view drawn back from her: her system is a point of light among the real stars. What she knows of them stands beside them; an open one answers when it is pointed at, and held on to it takes her there. On foot one only looks. */
 export class MapScene implements Scene {
   readonly lights: Light[]
-  readonly charge = new Charge()
+  readonly filling: Filling
   /* The star pointed at. */
   on: Light | null = null
   private readonly bend: Bend
+  private readonly nearer: Nearer
   private readonly pulled: Pulled | null
   private readonly foot: boolean
   private readonly sky: FlightScene['sky']
@@ -96,8 +99,10 @@ export class MapScene implements Scene {
     this.foot = landings.down
     this.pulled = this.foot ? new Pulled() : null
     this.home = { id: starId, du: 0, dv: 0, units: 0, suns: matter.now.suns[star], kind: matter.now.kind[star], open: false }
+    this.filling = new Filling(ports.look, ports.calm, this.home)
     this.lights = lightsRound(matter, starId, { jumps: jumps && !this.foot, sights: chart.beenFrom(starId), been: (id) => chart.been(id), worlds })
-    this.bend = new Bend(behind, { u: matter.u(star), v: matter.v(star) })
+    this.nearer = new Nearer(ports.calm)
+    this.bend = new Bend(behind, { u: matter.u(star), v: matter.v(star) }, this.nearer)
     this.standing = new Standing([this.home, ...this.lights])
     this.known = new Known(chart, this.standing)
     this.look()
@@ -154,7 +159,7 @@ export class MapScene implements Scene {
   }
 
   cues(): readonly Cue[] {
-    const { on, charge } = this
+    const { on, filling: { charge } } = this
     if (this.place !== 'map' || charge.share > 0) {
       return []
     }
@@ -165,7 +170,7 @@ export class MapScene implements Scene {
     const { draw, scene, input } = this.ports
     this.t += dt
     this.look()
-    draw.step(dt, this.charge.share === 0)
+    draw.step(dt, this.filling.charge.share === 0, this.filling.bound !== null)
     if (!this.foot) {
       this.drift(dt)
       this.lie(dt)
@@ -197,25 +202,29 @@ export class MapScene implements Scene {
 
   /* The cells she takes up beside her sun. */
   private get her(): Spot[] {
-    const { x, y } = this.berth
+    const { x, y } = this.berth(this.nearer.grows)
     return this.foot ? [] : [{ x, y }, { x: x * BERTH.middle, y: y * BERTH.middle }]
   }
 
-  private get berth(): Spot {
+  private berth(grown = 1): Spot {
     const a = this.side ?? BERTH.first
-    return { x: Math.cos(a) * BERTH.gap, y: Math.sin(a) * BERTH.gap }
+    return { x: Math.cos(a) * BERTH.gap * grown, y: Math.sin(a) * BERTH.gap * grown }
+  }
+
+  /* How large the box stands on the map when the view is not nearer to her. */
+  private get rested(): number {
+    return this.bend.view.box / this.nearer.opens
   }
 
   /* She drifts over to the quietest side of her sun. */
   private lie(dt: number): void {
     const { side } = this
-    const best = berthOf(this.round(BERTH.gap + BERTH.enough), side)
+    const best = berthOf(this.round(BERTH.gap + BERTH.enough, this.rested), side)
     this.side = side === null ? best : side + turnTo(side, best) * Math.min(1, dt * BERTH.eager)
   }
 
   /* The stars at most so many cells from hers; the lights stand by their distance. */
-  private round(cells: number): Spot[] {
-    const { box } = this.bend.view
+  private round(cells: number, box: number): Spot[] {
     const spots: Spot[] = []
     for (const { du, dv } of this.lights) {
       if (Math.hypot(du, dv) * box > cells) {
@@ -239,10 +248,10 @@ export class MapScene implements Scene {
       this.mouse = false
       this.nose += side * PLACE.keys * dt
     }
-    const { charge, open } = this
+    const { open, filling: { charge, bound } } = this
     if (!open) {
       this.on = null
-    } else if (charge.share === 0 || !this.pressed) {
+    } else if (bound === null && (charge.share === 0 || !this.pressed) && !(this.mouse && this.nearer.stays(input.mx, input.my))) {
       this.on = this.mouse ? (input.seen ? underPointer(this.lights, this.onto, input.mx, input.my) : null) : beforeNose(this.lights, this.nose)
     }
     if (this.on !== null && (this.mouse || charge.share > 0)) {
@@ -261,16 +270,17 @@ export class MapScene implements Scene {
   }
 
   private reach(dt: number): void {
-    const { scene, input, chart, read, gathers, leap, year } = this.ports
+    const { scene, input, chart, draw, read, gathers, leap, year } = this.ports
     const { needs } = scene.flight
-    const { on, charge } = this
+    const { on, filling } = this
     const open = on !== null && on.open ? on : null
-    const held = open !== null && this.pressed ? open : null
+    const held = open !== null && this.pressed && !draw.leaves ? open : null
     if (held !== null && !this.kept) {
       this.kept = true
       gathers()
     }
-    const full = charge.step(dt, held, needs.fuel)
+    const goes = filling.step(dt, held, needs.fuel)
+    this.comes(dt, filling.bound ?? held)
     showPrice(needs, open === null ? 0 : yearsOf(open.units), dt)
     const reads = readable(on) && (input.aim || input.down('KeyQ') === 1)
     this.readS = reads ? this.readS + dt : 0
@@ -280,21 +290,37 @@ export class MapScene implements Scene {
     const lit = open ?? (reads ? on : null)
     this.rung = lit ?? this.rung
     this.ring.step(lit === null ? 0 : 1, dt)
-    if (full && held !== null) {
+    if (goes && filling.bound !== null) {
       this.left = true
       scene.sky = this.sky
       scene.stand()
-      leap({ home: this.home, to: held, lights: this.lights }, { ...this.bend.view }, { ...this.stood() })
+      leap({ home: this.home, to: filling.bound, lights: this.lights }, { ...this.bend.view }, { ...this.stood() }, filling.moment)
     }
+  }
+
+  /* The view comes nearer for as long as she is held for a star. */
+  private comes(dt: number, to: Light | null): void {
+    const { input } = this.ports
+    const { nearer, rested, w, h } = this
+    if (to === null) {
+      nearer.step(dt, null)
+      return
+    }
+    nearer.step(dt, {
+      star: this.bend.mid, ship: this.berth(), to: { x: to.du * rested, y: to.dv * rested },
+      pointer: { x: input.mx, y: input.my }, w, h,
+    })
   }
 
   /* Her place and size on the map: beside her sun. */
   private stood(): Pose {
     const { pose } = this.ports.scene
     const f = smooth(OUT.berths, 1, this.ports.draw.closed)
-    pose.x = mix(pose.x, this.bend.mid.x + this.berth.x, f)
-    pose.y = mix(pose.y, this.bend.mid.y + this.berth.y, f)
-    pose.len = mix(pose.len, PLACE.length, f)
+    const { bend: { at }, nearer: { grows } } = this
+    const off = this.berth(grows)
+    pose.x = mix(pose.x, at.x + off.x, f)
+    pose.y = mix(pose.y, at.y + off.y, f)
+    pose.len = mix(pose.len, PLACE.length * grows, f)
     pose.main *= 1 - f
     pose.boost *= 1 - f
     return pose
@@ -335,7 +361,7 @@ export class MapScene implements Scene {
     scene.stand()
     this.bend.look(s, closed, wide, this.bend.flight(flight, closed))
     this.stood()
-    scene.outside(s, nowS)
+    this.filling.paint(s, nowS, scene)
     /* The map is for reading: it is clear before what she knows comes up. */
     scene.inside(s, 1 - smooth(0, OUT.known, closed))
   }
@@ -358,8 +384,9 @@ export class MapScene implements Scene {
 
   private own(s: Screen, a: number): void {
     if (a > 0) {
-      const next = nextOf([...this.round(SUN.home / SUN.spills), ...this.her])
-      paintHome(s, this.bend.mid.x, this.bend.mid.y, { light: this.home, next }, a)
+      const next = nextOf([...this.round(SUN.home / SUN.spills, this.bend.view.box), ...this.her])
+      const { x, y } = this.bend.at
+      paintHome(s, x, y, { light: this.home, next }, a)
     }
   }
 
@@ -383,10 +410,9 @@ export class MapScene implements Scene {
     }
   }
 
-  /* The ring on the star, drawn closer the longer one holds; the light that gathers in her. */
+  /* The ring on the star, drawn closer the longer one holds. */
   private answer(s: Screen): void {
-    const { rung, ring, charge, readS } = this
-    const { calm, scene } = this.ports
+    const { rung, ring, filling: { charge }, readS } = this
     if (rung !== null && ring.x > RING.least) {
       const { share } = charge
       const read = clamp(readS / READING.holdS)
@@ -394,6 +420,5 @@ export class MapScene implements Scene {
       const r = mix(RING.r, least, Math.max(share, read)) + (1 - ring.x) * RING.opens
       paintRing(s, this.onto.x(rung), this.onto.y(rung), r, read > 0 ? READ_INK : RING_INK, ring.x * (RING.bright + RING.full * share))
     }
-    paintGather(s, scene.pose.x, scene.pose.y, charge.share, this.t, calm)
   }
 }

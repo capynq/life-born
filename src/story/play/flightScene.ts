@@ -14,7 +14,7 @@ import type { GlobeClient } from '../globes/globeClient'
 import { paintMark, paintPointer } from '../paint/pointer'
 import { RockPaint } from '../paint/rockPaint'
 import { Shade } from '../paint/shade'
-import { newPose, paintFlames, ShipPaint } from '../paint/shipPaint'
+import { newPose, paintFlames, ShipPaint, WHOLE } from '../paint/shipPaint'
 import { newWear, readWear } from '../paint/shipWear'
 import { paintDust, paintFar } from '../paint/space'
 import { SunLight } from '../paint/sunPaint'
@@ -118,9 +118,11 @@ export class FlightScene implements Scene {
     p.main = ship.main.x * f.needs.cough
     p.boost = ship.boost.x
     p.heat = ship.field.heat
+    Object.assign(p, WHOLE)
   }
 
-  outside(s: Screen, nowS: number): void {
+  /* `round`: what is painted over all that lies round her, and under her. */
+  outside(s: Screen, nowS: number, round?: (s: Screen) => void): void {
     const { flight: f, pose, lamp } = this
     const { lens, ship, system, camera } = f
     const { field } = ship
@@ -148,6 +150,7 @@ export class FlightScene implements Scene {
     if (mark !== null) {
       paintMark(s, lens.x(goalX(mark)), lens.y(goalY(mark)), markShare)
     }
+    round?.(s)
     pose.shade = this.shade.step(s, pose.x, pose.y, pose.len)
     this.trail.paint(s, lens, f.trail)
     readWear(this.wear, f.needs)

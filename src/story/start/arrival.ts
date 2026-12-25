@@ -11,6 +11,7 @@ import type { Place } from '../hints/cue'
 import type { Scene } from '../play/scene'
 import type { Universe } from '../sky/universe'
 import { half, type SkyView } from '../sky/view'
+import type { Coming } from '../jump/coming'
 import type { Pose } from '../paint/shipPaint'
 import type { Castaway } from './castaway'
 import { ARRIVE, CALM_S, THROWN } from './start.constants'
@@ -28,8 +29,8 @@ export interface ArrivalPorts {
   lastsS: number
   /* She comes with her engine out, and the stream brings her: nothing she does moves her yet. */
   castaway?: Castaway
-  /* She comes from another star, at her dashboard all the while. */
-  aboard?: boolean
+  /* She comes from another star, at her dashboard all the while: what the leap has left about her. */
+  coming?: Coming
   /* For calm eyes: the picture this one comes out of. */
   fade?: Dissolve
   done: () => void
@@ -53,10 +54,11 @@ export class Arrival implements Scene {
     this.wasShip = { ...ship }
     this.lasts = ports.lastsS === 0 ? 0.001 : ports.calm ? CALM_S : ports.lastsS
     ports.flight.hands = RESTING
-    ports.flight.share = ports.aboard === true ? 1 : 0
+    ports.flight.share = ports.coming === undefined ? 0 : 1
     ports.flight.sky = (s) => {
       const { pose } = ports.flight
       ports.universe.paint(s, this.view, this.at, this.bright)
+      ports.coming?.under(s, pose)
       ports.castaway?.stream.paint(s, pose.x, pose.y, 1 - smooth(0.62, 0.94, this.share))
     }
   }
@@ -88,7 +90,8 @@ export class Arrival implements Scene {
     const e = this.share
     const fall = calm ? 1 : smooth(0, 1, e)
     scene.flight.camera.far = Math.pow(ARRIVE.small, Math.pow(1 - fall, 1.25))
-    scene.share = this.ports.aboard === true ? 1 : smooth(ARRIVE.sill, 1, e)
+    scene.share = this.ports.coming === undefined ? smooth(ARRIVE.sill, 1, e) : 1
+    this.ports.coming?.step(dt)
     this.drift(dt, e)
     if (e >= ARRIVE.handsFrom && scene.hands === RESTING && this.ports.castaway === undefined) {
       input.forget()
@@ -111,14 +114,16 @@ export class Arrival implements Scene {
   }
 
   paint(s: Screen, nowS: number): void {
-    const { flight: scene, calm, castaway, fade } = this.ports
+    const { flight: scene, calm, castaway, coming, fade } = this.ports
     const e = this.share
     this.at = nowS
     scene.stand()
     this.look(s, calm ? 1 : smooth(0, 1, e))
     this.carry(scene.pose, calm ? 1 : smooth(0, ARRIVE.aside, e))
+    coming?.her(scene.pose)
     scene.outside(s, nowS)
     castaway?.spark.paint(s, scene.pose)
+    coming?.over(s, scene.pose)
     fade?.over(s, 1 - smooth(0, 1, e))
     scene.inside(s)
     if (e >= 1) {

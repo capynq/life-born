@@ -22,9 +22,17 @@ export interface Pose {
   alpha: number
   /* On bright gas she stays the one dark-edged thing. */
   shade: number
+  /* Only what of her lies between these two is there: -1 her stern, 1 her nose. */
+  from: number
+  to: number
+  /* How white with light she is, 0 to 1; it leaves her bow first. */
+  lit: number
 }
 
-export const newPose = (): Pose => ({ x: 0, y: 0, heading: 0, bank: 0, len: 17, light: 0, main: 0, boost: 0, heat: 0, alpha: 1, shade: 0 })
+/* All of her, and all that sticks out of her. */
+export const WHOLE = { from: -2, to: 2, lit: 0 } as const
+
+export const newPose = (): Pose => ({ x: 0, y: 0, heading: 0, bank: 0, len: 17, light: 0, main: 0, boost: 0, heat: 0, alpha: 1, shade: 0, ...WHOLE })
 
 const N = 160
 const MID = N / 2
@@ -32,12 +40,16 @@ const WINDOW: RGB = [130, 230, 225]
 const LAMP: RGB = [255, 110, 80]
 const HEAT: RGB = [255, 130, 50]
 const FIRE: RGB = [255, 150, 60]
+const WHITE: RGB = [236, 244, 255]
 
 export class ShipPaint {
   /* Which cells of her square she covers. */
   private readonly cell = new Uint8Array(N * N)
 
   paint(s: Screen, p: Pose, w: Wear, t: number): void {
+    if (p.alpha <= 0) {
+      return
+    }
     if (p.shade > 0.02) {
       this.shade(s, p)
     }
@@ -46,7 +58,9 @@ export class ShipPaint {
       return
     }
     this.body(s, p, w)
-    this.lights(s, p, w, t)
+    if (p.from <= -1 && p.to >= 1) {
+      this.lights(s, p, w, t)
+    }
   }
 
   /* So far off she is a spark with a nose. */
@@ -90,7 +104,7 @@ export class ShipPaint {
       for (let i = -reach; i <= reach; i++) {
         const u = (i * c + j * n) / half
         const v = ((-i * n + j * c) / half + lean * 0.05) / thin
-        if (!deck(u, v)) {
+        if (u < p.from || u > p.to || !deck(u, v)) {
           continue
         }
         const nv = hit.nv * thin + lean * 0.75
@@ -98,6 +112,9 @@ export class ShipPaint {
         const k = (hit.nu * lc + nv * ln) * 0.72 + nz * 0.5 + 0.02
         cell[(j + MID) * N + i + MID] = 1
         s.ink(x + i, y + j, worn(w, u, v, hit.ramp)[clamp(Math.floor(k * 4.2 + 0.25 + bayer(x + i, y + j) * 0.55), 0, 4)], p.alpha)
+        if (p.lit > 0) {
+          s.ink(x + i, y + j, WHITE, Math.floor(clamp(p.lit * 2 - (u + 1) / 2) * 4 + bayer(x + i, y + j)) / 4)
+        }
       }
     }
     for (let j = -reach - 1; j <= reach + 1; j++) {
@@ -143,7 +160,7 @@ export class ShipPaint {
 
 /* The three flames; the mended nozzle's is short and uneven while the engine is hurt. */
 export function paintFlames(s: Screen, p: Pose, w: Wear, t: number): void {
-  if (p.main < 0.03 || p.len < 5) {
+  if (p.main < 0.03 || p.len < 5 || p.alpha <= 0 || p.from > -1) {
     return
   }
   const half = p.len / 2

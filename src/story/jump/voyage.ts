@@ -26,7 +26,11 @@ import { chartedOf, noteOf, worldsOf } from '../map/stars/noted'
 import { lightsRound, yearsOf, type Knows, type Way } from '../map/stars/reach'
 import { OLD } from '../map/map.constants'
 import type { Wheel } from '../map/wheel'
+import type { Coming } from './coming'
+import { fold } from './fold/fold'
 import { Leap } from './leap'
+import type { JumpLook, Leaving } from './look/jumpLook'
+import { still } from './look/still'
 import { Passage } from './passage'
 import { fuelAfter } from './price'
 import { indexIn, thereAt, type There } from './there'
@@ -76,7 +80,7 @@ export interface VoyagePorts {
   keep(): void
   /* She leaves her star; until she is at one again nothing is written down. */
   part(): void
-  arrive(there: There, view: SkyView, ship: Pose, way: number): void
+  arrive(there: There, view: SkyView, ship: Pose, coming: Coming): void
   lost(): void
 }
 
@@ -87,6 +91,8 @@ export class Voyage {
   private readonly draw: Draw
   private readonly mapSky: MapSky
   readonly fade = new Dissolve()
+  /* How a jump looks: her heart makes it. */
+  private readonly look: JumpLook
   /* The planet she stood on when it was last written down. */
   private stood = -1
   /* An old chart that is being set beside the sky. */
@@ -95,6 +101,7 @@ export class Voyage {
   constructor(private readonly ports: VoyagePorts) {
     this.draw = new Draw(ports.wheel, ports.input, ports.calm)
     this.mapSky = new MapSky(ports.sky)
+    this.look = ports.calm ? still : fold
   }
 
   get state(): VoyageState {
@@ -150,12 +157,12 @@ export class Voyage {
     did('map')
     loop.go(new MapScene({
       landings, scene, input, calm, sky: this.mapSky, behind: backdrop.seen, matter: link.matter, starId: cradle.hostId,
-      chart: this.chart, draw: this.draw, jumps: this.grown.jump,
+      chart: this.chart, draw: this.draw, jumps: this.grown.jump, look: this.look,
       worlds: (id) => (this.factsOf(id)?.planets.length ?? 0) > 0,
       year: () => this.year,
       gathers: keep,
       read: (id) => this.read(id),
-      leap: (way, view, ship) => this.leap(here, way, view, ship),
+      leap: (way, view, ship, leaving) => this.leap(here, way, view, ship, leaving),
       done: () => loop.go(landings),
     }))
   }
@@ -213,7 +220,7 @@ export class Voyage {
     this.ports.did('read')
   }
 
-  private leap(here: Here, { home, to, lights }: Way, view: SkyView, ship: Pose): void {
+  private leap(here: Here, { home, to, lights }: Way, view: SkyView, ship: Pose, leaving: Leaving): void {
     const { link, loop, sky, needs, input, calm, part, did } = this.ports
     const years = yearsOf(to.units)
     this.stood = -1
@@ -221,16 +228,15 @@ export class Voyage {
     did('leap')
     part()
     const passage = new Passage(link.tempo, this.year, years)
-    const way = Math.atan2(to.dv, to.du)
     loop.go(new Leap({
-      scene: here.scene, universe: sky, needs, input, calm, fade: this.fade, home, to, lights, years,
+      scene: here.scene, universe: sky, needs, input, calm, fade: this.fade, home, to, lights, years, look: this.look, leaving,
       over: () => passage.over(link.frame),
-      done: (at, pose) => this.land([to.id, here.cradle.hostId], to.units, at, pose, way),
+      done: (at, pose, coming) => this.land([to.id, here.cradle.hostId], to.units, at, pose, coming),
     }, view, ship))
   }
 
   /* She comes out at the star she meant; when it burnt out on the way, at the one she left. */
-  private land(ids: readonly number[], units: number, view: SkyView, ship: Pose, way: number): void {
+  private land(ids: readonly number[], units: number, view: SkyView, ship: Pose, coming: Coming): void {
     const { link, needs, arrive, lost } = this.ports
     const { frame, seed } = link
     needs.fuel = fuelAfter(needs.fuel, units)
@@ -238,7 +244,7 @@ export class Voyage {
     for (const id of ids) {
       const there = frame === null ? null : thereAt(frame, seed, id, this.chart.of(id))
       if (there !== null) {
-        arrive(there, view, ship, way)
+        arrive(there, view, ship, coming)
         return
       }
     }

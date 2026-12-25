@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { Kind } from '../src/sim/bodies'
+import { Coming } from '../src/story/jump/coming'
+import { fold } from '../src/story/jump/fold/fold'
 import { thereAt, type There } from '../src/story/jump/there'
 import { Leap } from '../src/story/jump/leap'
 import { MapScene } from '../src/story/map/mapScene'
@@ -145,7 +147,7 @@ describe('a star that has lost all its worlds', () => {
     const there = bare(woken)
     const state = keptAt(woken, { cradle: there.cradle, since: there.since, finds: there.finds, grown: { jump: true, station: { star: there.cradle.hostId, sys: there.cradle.sysId, taken: false } } })
     expect(inside(woken.journey).resume(state, 0)).toBe(true)
-    inside(back.journey).reach(bare(back), { u: 0.5, v: 0.5, box: 1 }, newPose(), 0)
+    inside(back.journey).reach(bare(back), { u: 0.5, v: 0.5, box: 1 }, newPose(), new Coming(fold, { x: 0, y: 0, way: 0, len: 12, t: 0, clock: 0, ink: [255, 255, 255], seed: 0 }))
     for (const r of [woken, back]) {
       expect(postOf(r)).toBeNull()
       expect(r.until(() => free(r), 1500)).toBe(true)

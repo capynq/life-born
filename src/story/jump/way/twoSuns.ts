@@ -1,7 +1,7 @@
-import { mix, smooth, type RGB } from '../base/math'
-import type { Screen } from '../base/screen'
-import { inkOf, paintBody, sizeOf, type Shining } from '../map/suns'
-import { AHEAD, BEHIND, NEW_SUN, OLD_SUN } from './jump.constants'
+import { mix, smooth, type RGB } from '../../base/math'
+import type { Screen } from '../../base/screen'
+import { inkOf, paintBody, sizeOf, type Shining } from '../../map/suns'
+import { AHEAD, BEHIND, NEW_SUN, OLD_SUN } from '../jump.constants'
 
 const between = (a: RGB, b: RGB, f: number): RGB => [mix(a[0], b[0], f), mix(a[1], b[1], f), mix(a[2], b[2], f)]
 

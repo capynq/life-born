@@ -3,6 +3,7 @@ import type { Screen } from '../base/screen'
 import type { Flight } from '../flight/flight'
 import { half, type SkyView } from '../sky/view'
 import { SKY } from '../play/play.constants'
+import type { Nearer } from '../jump/nearer'
 import { SMALL, WHOLE } from './map.constants'
 
 interface Star {
@@ -19,14 +20,21 @@ export class Bend {
   readonly mid = { x: 0, y: 0 }
 
   /* `from` is what the middle of the flight's picture shows of the sky now, `star` where hers stands. */
-  constructor(private readonly from: SkyView, private readonly star: Star) {
+  constructor(private readonly from: SkyView, private readonly star: Star, private readonly nearer: Nearer) {
     this.view = { ...from }
+  }
+
+  /* The cell it stands on now, for the view may be nearer to her. */
+  get at(): { x: number; y: number } {
+    const { mid, nearer: { by } } = this
+    return { x: mid.x + by.x, y: mid.y + by.y }
   }
 
   /* Moves the flight's picture; the lens must stand as her camera has it. */
   flight({ lens, far, system }: Flight, closed: number): { x: number; y: number } {
     const f = smooth(0, 1, closed)
-    lens.slide(Math.round((this.mid.x - lens.x(0)) * f), Math.round((this.mid.y - lens.y(0)) * f))
+    const { at } = this
+    lens.slide(Math.round((at.x - lens.x(0)) * f), Math.round((at.y - lens.y(0)) * f))
     far.place(lens, system.sunR)
     return { x: lens.x(0), y: lens.y(0) }
   }
@@ -38,7 +46,7 @@ export class Bend {
     const x = mix(half(star.u - from.u) * from.box, sun.x - s.w / 2, f)
     const y = mix(half(star.v - from.v) * from.box, sun.y - s.h / 2, f)
     const close = from.box * Math.pow(this.near / from.box, f)
-    view.box = close * Math.pow((s.w * WHOLE) / close, wide)
+    view.box = close * Math.pow((s.w * WHOLE) / close, wide) * Math.pow(this.nearer.opens, f)
     view.u = star.u - x / view.box
     view.v = star.v - y / view.box
   }

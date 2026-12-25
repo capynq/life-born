@@ -1,5 +1,6 @@
 import { expect } from 'bun:test'
 import type { Journey } from '../../src/story/journey'
+import type { Coming } from '../../src/story/jump/coming'
 import type { There } from '../../src/story/jump/there'
 import type { StoryState } from '../../src/story/keep/storyState'
 import type { Pose } from '../../src/story/paint/shipPaint'
@@ -11,7 +12,7 @@ export interface Inside {
   resume(story: StoryState, lastsS: number): boolean
   kept(): { story: StoryState } | null
   refresh(): void
-  reach(there: There, view: SkyView, ship: Pose, way: number): void
+  reach(there: There, view: SkyView, ship: Pose, coming: Coming): void
 }
 
 export type Stay = NonNullable<Journey['stay']>

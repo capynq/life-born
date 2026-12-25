@@ -33,8 +33,9 @@ export class Draw {
     this.first = first
   }
 
-  step(dt: number, free: boolean): void {
-    const turned = this.wheel.take() + this.keys()
+  /* `free`: the wheel moves it. `bound`: she is about to leap, and nothing does. */
+  step(dt: number, free: boolean, bound = false): void {
+    const turned = this.wheel.take() + this.keys(bound)
     if (free && turned !== 0) {
       this.turn(turned)
       this.idle = 0
@@ -62,9 +63,11 @@ export class Draw {
     }
   }
 
-  private keys(): number {
+  /* Pressed in vain they are taken all the same, so that they do nothing later either. */
+  private keys(bound: boolean): number {
     const { input } = this
-    if (input.took(KEYS.map) || input.took(KEYS.home)) {
+    const goes = [KEYS.map, KEYS.home].map((key) => input.took(key)).includes(true)
+    if (goes && !bound) {
       this.to = this.to >= DRAW.stars ? 0 : this.first
     }
     return (input.took(KEYS.out) ? 2 : 0) - (input.took(KEYS.near) ? 2 : 0)
@@ -89,6 +92,11 @@ export class Draw {
   /* How far the universe is drawn in after that, 0 to 1. */
   get wide(): number {
     return smooth(0, 1, (this.at.x - DRAW.stars) / (1 - DRAW.stars))
+  }
+
+  /* On the way back to her. */
+  get leaves(): boolean {
+    return this.to < DRAW.least
   }
 
   get done(): boolean {

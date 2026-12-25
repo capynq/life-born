@@ -1,9 +1,9 @@
-import { clamp, hash, mix, smooth, type RGB } from '../base/math'
-import type { Screen } from '../base/screen'
-import { inkOf, paintBody, sizeOf } from '../map/suns'
-import { SUN } from '../map/map.constants'
-import type { Light } from '../map/stars/reach'
-import { AHEAD, BEHIND, FAINT, PASSING, TAIL } from './jump.constants'
+import { clamp, hash, mix, smooth, type RGB } from '../../base/math'
+import type { Screen } from '../../base/screen'
+import { inkOf, paintBody, sizeOf } from '../../map/suns'
+import { SUN } from '../../map/map.constants'
+import type { Light } from '../../map/stars/reach'
+import { AHEAD, BEHIND, FAINT, PASSING, TAIL } from '../jump.constants'
 
 /* Something that shines beside the way: how far along it and how far off, in ways, to which side, and how it looks. */
 interface Beside {
@@ -33,6 +33,8 @@ export interface Moment {
   how: Rush
   gone: number
   pace: number
+  /* How much farther she would be if the years outside had not kept her: the faint ones went on by, and are never seen to come back. */
+  more: number
   on(star: Light): { x: number; y: number }
 }
 
@@ -90,8 +92,11 @@ export class Passing {
   }
 
   /* Where one is when so much of the way is behind her: 1 at the sun before her, -1 at the one behind. */
-  private place(b: Beside, gone: number): number {
-    return (b.along - gone) / this.seenFor(b.off)
+  private place(b: Beside, gone: number, more: number): number {
+    const seen = this.seenFor(b.off)
+    const span = 1 + 2 * seen
+    const along = b.star === null && more > 0 ? ((((b.along + seen - more) % span) + span) % span) - seen : b.along
+    return (along - gone) / seen
   }
 
   /* All goes by beside her, a little closer to the way toward both its ends. */
@@ -103,14 +108,14 @@ export class Passing {
     return { x: x + c * along - n * across, y: y + n * along + c * across }
   }
 
-  paint(s: Screen, { rush, how, gone, pace, on }: Moment): void {
+  paint(s: Screen, { rush, how, gone, pace, more, on }: Moment): void {
     for (const b of this.all) {
-      const place = this.place(b, gone)
+      const place = this.place(b, gone, more)
       if (b.star === null && Math.abs(place) > PASSING.ends) {
         continue
       }
       const sky = this.spot(b, place, how)
-      const was = this.spot(b, this.place(b, gone - TAIL.way * pace), how)
+      const was = this.spot(b, this.place(b, gone, more) + (TAIL.way * pace) / this.seenFor(b.off), how)
       const thin = 1 - smooth(1, PASSING.ends, Math.abs(place))
       if (b.star === null) {
         if (beyond(s, sky, was, 1)) {

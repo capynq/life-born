@@ -1,5 +1,6 @@
 import type { Cradle } from '../features/acts/cradle'
 import { Kindle } from './adrift/kindle'
+import type { Coming } from './jump/coming'
 import { LAND } from './jump/jump.constants'
 import { landfall } from './jump/landfall'
 import { indexIn, leftAt, type There } from './jump/there'
@@ -122,7 +123,7 @@ export class Journey {
       here: () => this.stay,
       keep: () => this.keep(),
       part: () => this.part(),
-      arrive: (there, view, ship, way) => this.reach(there, view, ship, way),
+      arrive: (there, view, ship, coming) => this.reach(there, view, ship, coming),
       lost: () => this.adrift(),
     })
     this.key = universeKey(universe.seed, universe.options)
@@ -198,10 +199,10 @@ export class Journey {
   }
 
   /* She comes out of a leap, and falls toward the star as she did the first time, with her engine alight. */
-  private reach({ facts, cradle, since, turn, finds }: There, view: SkyView, ship: Pose, way: number): void {
+  private reach({ facts, cradle, since, turn, finds }: There, view: SkyView, ship: Pose, coming: Coming): void {
     const { w, h } = this.ports.stage.screen
-    landfall(this.settle(facts, cradle, since, turn, this.voyage.placed(systemOf(facts), finds)).scene.flight, way, w, h)
-    this.enter(view, ship, LAND.lastsS, undefined, true)
+    landfall(this.settle(facts, cradle, since, turn, this.voyage.placed(systemOf(facts), finds)).scene.flight, coming.at.way, w, h)
+    this.enter(view, ship, LAND.lastsS, undefined, coming)
   }
 
   private keep(): void {
@@ -284,8 +285,8 @@ export class Journey {
     }
   }
 
-  /* `castaway`: she comes without an engine, and lights it herself once she is there. `aboard`: she comes from another star. */
-  private enter(view: SkyView, pose: Pose, lastsS: number, castaway?: Castaway, aboard = false): void {
+  /* `castaway`: she comes without an engine, and lights it herself once she is there. `coming`: she comes out of a leap. */
+  private enter(view: SkyView, pose: Pose, lastsS: number, castaway?: Castaway, coming?: Coming): void {
     const { link, sky, input, calm, loop } = this.ports
     const { stay } = this
     if (stay === null) {
@@ -299,7 +300,7 @@ export class Journey {
     const place = { u: link.matter.u(star), v: link.matter.v(star) }
     const free = (): void => loop.go(stay.landings)
     const done = castaway === undefined ? free : (): void => loop.go(new Kindle({ flight: stay.scene, input, spark: castaway.spark, calm, lit: () => this.ports.did('light'), done: free }))
-    loop.go(new Arrival({ flight: stay.scene, universe: sky, backdrop: stay.backdrop, input, starId, star: place, calm, lastsS, castaway, aboard, fade: calm && aboard ? this.voyage.fade : undefined, done }, view, pose))
+    loop.go(new Arrival({ flight: stay.scene, universe: sky, backdrop: stay.backdrop, input, starId, star: place, calm, lastsS, castaway, coming, fade: calm && coming !== undefined ? this.voyage.fade : undefined, done }, view, pose))
     link.client.setAutosave(this.book.autosaveMs)
     link.client.requestSave()
   }
