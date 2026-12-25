@@ -68,6 +68,7 @@ export function captureHost(region: Region, index: number): HostState {
     vx: bodies.vx[index],
     vy: bodies.vy[index],
     mass: bodies.mass[index],
+    originMass: bodies.progenitor[index] > 0 ? bodies.progenitor[index] : bodies.mass[index],
     record: recordOf(region, id),
   }
 }

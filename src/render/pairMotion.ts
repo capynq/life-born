@@ -1,7 +1,10 @@
 import type { PairDisplay } from '../systems/pairDisplay'
 import { clearShapeInto, drawnShapeOf, farthestOf, meanOnPath, pairAnomaly, pairMotionRate, pairPlacesInto, type PairPlaces, type PairShape } from '../systems/pairOrbit'
+import { contactDepth } from '../systems/contact'
 import { lodGrow } from './closeup'
-import { CALM_FROM, CALM_TO, CATCH_EASE_S, CATCH_RATE, ENVELOPE_SHARE, LAG_NIL, PAIR_GAP_CLOSE_PX, PAIR_GAP_FLOW_PX, PAIR_GAP_PX, PAIR_STEP_MOST_S, RATE_EASE_S, SHAPE_EASE_S, SHAPE_NIL, STILL_RUN } from './pairMotion.constants'
+import { CALM_FROM, CALM_TO, CATCH_EASE_S, CATCH_RATE, ENVELOPE_SHARE, LAG_NIL, PAIR_GAP_CLOSE_PX, PAIR_GAP_FLOW_PX, PAIR_GAP_PX, PAIR_STEP_MOST_S, RATE_EASE_S, REST_NIL, SHAPE_EASE_S, SHAPE_NIL, STILL_RUN } from './pairMotion.constants'
+import { JOIN_S, REST_EASE_S, REST_TURN } from './touching.constants'
+import { areTouching, joinedAt, levelOf } from './touchingShape'
 
 /* What a pair on screen carries from frame to frame (LB-137): how far its drawn turn lags the true one, and its shape on the way to the one it has now. The geometry itself is systems/pairOrbit.ts. */
 
@@ -22,6 +25,10 @@ export interface PairMotion {
   sunk: number
   /* The room kept between their discs, art pixels. */
   gap: number
+  /* How far it has gone, evenly, from two stars to one body that shares a skin, and that way eased; how deep the two sit in each other (touchingShape.ts). */
+  join: number
+  joined: number
+  depth: number
   /* Its shape is the one it has now, so while it stands no step changes it. */
   settled: boolean
   /* Left unstepped since: only `mean` holds. */
@@ -40,15 +47,25 @@ export interface PairStep {
   from?: number
 }
 
+type PairForm = Pick<PairMotion, 'shape' | 'sunk' | 'gap' | 'join' | 'joined' | 'depth'>
+
 const sunkOf = (pair: PairDisplay): number => (pair.stage === 'commonEnvelope' ? 1 : 0)
 const gapOf = (pair: PairDisplay): number => (pair.stage === 'accreting' ? PAIR_GAP_FLOW_PX : pair.regime === 'close' ? PAIR_GAP_CLOSE_PX : PAIR_GAP_PX)
+const joinOf = (pair: PairDisplay): number => (areTouching(pair) ? 1 : 0)
+/* A pair that comes apart keeps the depth it had. */
+const depthOf = (pair: PairDisplay, had: number): number => contactDepth(pair) ?? had
 const wrapLag = (lag: number): number => lag - TAU * Math.ceil(lag / TAU)
 const ease = (dt: number, over: number): number => 1 - Math.exp(-dt / over)
 
 /* A pair not seen before stands where its birth put it, as every pair on the map does. */
 export function newPairMotion(pair: PairDisplay, t: number, trueNow = false): PairMotion {
   const lag = trueNow ? 0 : wrapLag(pair.m0 - pairAnomaly(pair, t))
-  return { mean: pairAnomaly(pair, t) + lag, lag, turns: 0, run: trueNow ? 1 : 0, t, ...pairStanding(pair), settled: true, asleep: false }
+  const m: PairMotion = { mean: 0, lag, turns: 0, run: trueNow ? 1 : 0, t, ...pairStanding(pair), settled: true, asleep: false }
+  if (!trueNow) {
+    restJoined(m, pair, 1)
+  }
+  m.mean = pairAnomaly(pair, t) + m.lag
+  return m
 }
 
 /* The share of a turn rate that is drawn. */
@@ -66,7 +83,19 @@ function stepShape(m: PairMotion, pair: PairDisplay, k: number): void {
   shape.omega = to.omega
   m.sunk += (sunkOf(pair) - m.sunk) * k
   m.gap += (gapOf(pair) - m.gap) * k
-  m.settled = Math.abs(to.a - shape.a) + Math.abs(to.e - shape.e) + Math.abs(to.shareA - shape.shareA) + Math.abs(sunkOf(pair) - m.sunk) + Math.abs(gapOf(pair) - m.gap) < SHAPE_NIL
+  m.depth += (depthOf(pair, m.depth) - m.depth) * k
+  m.settled = m.join === joinOf(pair) && Math.abs(depthOf(pair, m.depth) - m.depth) + Math.abs(to.a - shape.a) + Math.abs(to.e - shape.e) + Math.abs(to.shareA - shape.shareA) + Math.abs(sunkOf(pair) - m.sunk) + Math.abs(gapOf(pair) - m.gap) < SHAPE_NIL
+}
+
+/* One body in no motion of its own turns to where its two halves are plain to see, by the shorter way; it is there once this is under LAG_NIL. */
+function restJoined(m: PairMotion, pair: PairDisplay, k: number): number {
+  if (m.joined === 0) {
+    return 0
+  }
+  const past = m.shape.omega + pairAnomaly(pair, m.t) + m.lag - REST_TURN
+  const off = past - Math.PI * Math.round(past / Math.PI)
+  m.lag = wrapLag(m.lag - off * m.joined * k)
+  return Math.abs(off)
 }
 
 /* Takes up a pair that was left standing: `from` is the clock one step ago. */
@@ -95,7 +124,13 @@ export function stepPairMotion(m: PairMotion, pair: PairDisplay, { t, wall, open
     if (m.run > 0 && (m.lag > -LAG_NIL || (still && m.run >= STILL_RUN))) {
       m.lag = 0
     }
+    const step = still ? 1 : dt / JOIN_S
+    m.join += Math.min(step, Math.max(-step, joinOf(pair) - m.join))
+    m.joined = joinedAt(m.join)
     stepShape(m, pair, still ? 1 : ease(dt, SHAPE_EASE_S))
+    if (m.run === 0) {
+      m.settled = restJoined(m, pair, still ? 1 : ease(dt, REST_EASE_S)) < REST_NIL && m.settled
+    }
   }
   m.mean = pairAnomaly(pair, t) + m.lag
   return m
@@ -110,11 +145,15 @@ export interface PairReach {
 const fitted: PairShape = { a: 0, e: 0, omega: 0, shareA: 0.5 }
 
 /* The path a pair is drawn on at a zoom (`ppw`, art pixels a world unit), in world units: rounder where the discs would meet at its nearest; a pair in one envelope is as near as its gas is, whatever its path. Past Z0 the room between the discs grows with them, so nothing shifts. */
-export function pairShapeAt({ shape, sunk, gap }: Pick<PairMotion, 'shape' | 'sunk' | 'gap'>, ppw: number, { a, b }: PairReach, out: PairShape = fitted): PairShape {
+export function pairShapeAt({ shape, sunk, gap, joined, depth }: PairForm, ppw: number, { a, b }: PairReach, out: PairShape = fitted): PairShape {
   clearShapeInto(out, shape, (a + b + gap * lodGrow(ppw)) / ppw)
   if (sunk > 0) {
     out.a += ((ENVELOPE_SHARE * (a + b)) / ppw - out.a) * sunk
     out.e *= 1 - sunk
+  }
+  if (joined > 0) {
+    out.a += (((1 - depth) * (a + b)) / ppw - out.a) * joined
+    out.e *= 1 - joined
   }
   return out
 }
@@ -127,17 +166,25 @@ export function pairMeanAt(m: Pick<PairMotion, 'mean' | 'shape'>, drawn: Pick<Pa
 /* The one answer to where both stars and the middle of the planets' paths are, in world units from the body: the map, the system view, close-ups, the pointer, the follow, marks, craft and tags all ask here. */
 export function pairDrawnInto(out: PairPlaces, m: PairMotion, pair: PairDisplay, ppw: number, discs: PairReach): PairPlaces {
   const drawn = pairShapeAt(m, ppw, discs)
-  return pairPlacesInto(out, drawn, pairMeanAt(m, drawn), pair.regime !== 'close')
+  pairPlacesInto(out, drawn, pairMeanAt(m, drawn), pair.regime !== 'close')
+  if (m.joined > 0) {
+    const level = levelOf(m.joined)
+    out.ay *= level
+    out.by *= level
+    out.uy *= level
+  }
+  return out
 }
 
 /* How far from the common centre, on screen, the farther of the two discs can reach, whatever the time. */
-export function pairReachPx(m: Pick<PairMotion, 'shape' | 'sunk' | 'gap'>, ppw: number, discs: PairReach): number {
+export function pairReachPx(m: PairForm, ppw: number, discs: PairReach): number {
   const drawn = pairShapeAt(m, ppw, discs)
   const far = farthestOf(drawn) * ppw
   return Math.max(far * drawn.shareA + discs.a, far * (1 - drawn.shareA) + discs.b)
 }
 
 /* A pair's shape with nothing of a motion in it: what sizes are set by where no one follows it from frame to frame. */
-export function pairStanding(pair: PairDisplay): Pick<PairMotion, 'shape' | 'sunk' | 'gap'> {
-  return { shape: drawnShapeOf(pair), sunk: sunkOf(pair), gap: gapOf(pair) }
+export function pairStanding(pair: PairDisplay): PairForm {
+  const join = joinOf(pair)
+  return { shape: drawnShapeOf(pair), sunk: sunkOf(pair), gap: gapOf(pair), join, joined: join, depth: depthOf(pair, 0) }
 }

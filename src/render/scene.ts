@@ -175,7 +175,7 @@ export class SceneRenderer {
     const alpha = systemViewAlpha(camera.zoom * ART_SCALE)
     const close = lens === undefined ? closeAlpha(camera.zoom) : lens.fade
     fillDiscs(view, state.simTime, this.worldSeed)
-    fillLoneDiscs(view, state.simTime, this.worldSeed)
+    fillLoneDiscs(view, state.simTime, this.worldSeed, camera.period)
     beginDiscs()
     collectSystems(this.roster, view, camera, alpha, this.resolveSystem, this.worldSeed, this.systemVisibility)
     fillWears(view, state.simTime, this.worldSeed, this.roster, state.realTime)

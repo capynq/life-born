@@ -74,7 +74,7 @@ function escRig(previewOpen: () => boolean, asking: () => boolean = () => false)
     selector: recorder(calls, 'selector', { snapshot: () => ({ star: 5, planet: 'b', following: true, galaxy: null }) }),
     ended: recorder(calls, 'ended', { active: false }),
     settingsPanel: recorder(calls, 'settingsPanel', { isOpen: false, uiHidden: false }),
-    civs: recorder(calls, 'civs', { watchActive: asking(), get questionUp() { return asking() } }),
+    civs: recorder(calls, 'civs', { storyOpen: false, watchActive: false, get endedStands() { return asking() }, get questionUp() { return asking() } }),
     closeUp: recorder(calls, 'closeUp', { stop: () => 'close', atSystemStop: () => false }),
     camera: recorder(calls, 'camera', { inSystemRange: () => true, viewW: 427, viewH: 267 }),
     cam: recorder(calls, 'cam', { returning: () => false }),

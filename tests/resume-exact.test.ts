@@ -16,9 +16,9 @@ const RESUME_STEP = 3900
 const FULL_STEP = 9000
 const LIFE_SAVE_STEP = 6000
 const LIFE_END_STEP = 9000
-const CIV_DIGEST = '71d15b844d6b0ea8'
+const CIV_DIGEST = '94080b32826b9da6'
 const HAND_END_STEP = 7200
-const HAND_DIGEST = '625b23a42851cb60'
+const HAND_DIGEST = '14147b2345e767df'
 const TIMEOUT = 120_000
 
 function bangedHost(): SimHost {

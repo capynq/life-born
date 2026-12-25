@@ -22,8 +22,8 @@ import { landOf, leapYear, newRun } from './helpers/worldRun'
 const TIMEOUT = 300_000
 const SETUP = 60
 const AFTER = 400
-/* A founding stride with a home world that a climate step takes from lava to barren; the default stride has no home a step moves to another class, and a step into lava does not settle (its temperature is read anew). */
-const EVERY = 14
+/* A founding stride with a home world that a climate step moves to another class, which not every stride has; a step into lava does not settle (its temperature is read anew). */
+const EVERY = 5
 
 function resumed(host: SimHost): SimHost {
   const save = host.takeSave(0)
@@ -91,8 +91,11 @@ describe('a hand climate step on a home world', () => {
     expect(landKeyText(next)).not.toBe(before)
     expect(row[0]).toBe(worldOf(host).civYear)
     expect(landKeyText(record.key)).toBe(before)
-    plainTo(host, host.region.steps + AFTER)
-    catchUpWorlds(host.region)
+    /* A busy world's log holds its latest rows only, so it is read as soon as the row is taken. */
+    for (let k = 0; k < AFTER && landRowsOf(record).length > 0; k++) {
+      host.region.step()
+      catchUpWorlds(host.region)
+    }
     expect(landRowsOf(record).length).toBe(0)
     expect(landKeyText(record.key)).toBe(landKeyText(next))
     expect(record.world.landKey).toBe(landKeyText(next))
@@ -148,7 +151,7 @@ describe('a hand climate step on a home world', () => {
 })
 
 describe('a world whose land never changes', () => {
-  test('carries no land row, and its world equals the base tree\'s but for the stored land key (cross-tree pin)', () => {
+  test('carries no land row, stores its own land key, and the rest of its world keeps its pin', () => {
     const { host } = homeSetUp()
     plainTo(host, host.region.steps + 600)
     catchUpWorlds(host.region)
@@ -169,7 +172,7 @@ describe('a world whose land never changes', () => {
       }
       out.push(parseInt(numbersDigest(codes).slice(0, 8), 16))
     }
-    expect(numbersDigest(out)).toBe('96a3798da819b091')
+    expect(numbersDigest(out)).toBe('5bc1ae54903d5dc0')
   }, TIMEOUT)
 })
 

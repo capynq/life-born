@@ -81,7 +81,7 @@ The owner's global instructions make the main session an **orchestrator**: it re
 | Frame phase order (a contract) | `docs/frame-order.md` |
 | Tasks and the board | `tasks/LB-<n>-*.md`, `tasks/README.md`, `tasks/BOARD.md` (generated) |
 | Civilisation model, world model | `src/systems/civ`, `src/systems/world` (pure); `src/features/civs`, `src/features/worlds` (in the sim) |
-| World views on the page | `src/app/worldWatch.ts` (the one owner of which world is watched), `worldViews.ts`, `worldStrip.ts`, `worldChronicle.ts`, `src/render/world*.ts`, `src/ui/worldBar.ts`, `lookBackPanel.ts`, `watchWorldLane.ts` |
+| World views on the page | `src/app/worldWatch.ts` (the one owner of which world is watched), `worldViews.ts`, `people/story/worldStory.ts`, `worldChronicle.ts`, `src/render/world*.ts`, `src/ui/worldBar.ts`, `lookBackPanel.ts` |
 | Clock | `src/ui/clockDock.ts`, `src/app/civHold.ts`, `PaceControl` |
 | Guides | `src/ui/guides.ts`, `guideText.ts`, `scripts/guideShots.ts`, `scripts/guideScenes.ts`, pictures in `public/guide/` |
 | Tools | `scripts/speedLock.ts` (speed), `scripts/trace.ts` (behaviour), `scripts/artProbe.ts` (whole pixels), `scripts/tune` (headless runs), `world-lab.html` (the world model alone) |

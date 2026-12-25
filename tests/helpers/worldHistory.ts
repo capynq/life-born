@@ -9,7 +9,7 @@ import { createRun } from '../../src/systems/world/run'
 import { advanceWorld } from '../../src/systems/world/tick'
 import type { WorldState } from '../../src/systems/world/types'
 
-function table<T>(list: readonly T[], names: readonly (keyof T)[]): Float64Array {
+export function table<T>(list: readonly T[], names: readonly (keyof T)[]): Float64Array {
   const out = new Float64Array(list.length * names.length)
   list.forEach((item, k) => names.forEach((name, i) => (out[k * names.length + i] = (item[name] as number | undefined) ?? -1)))
   return out

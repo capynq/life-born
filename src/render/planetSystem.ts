@@ -26,7 +26,7 @@ import { drawBirthDisc } from './birthDisc/discDraw'
 import { wearOf } from './worldWear/wearBook'
 import { drawWearTail, drawWorn, tailTag, wearReachPx } from './worldWear/wearDraw'
 import { ballShare, shownPlanetPx } from './worldWear/wornSize'
-import { discPlaceOf, discReachPx, discRoom, discTags, ringShareOf } from './birthDisc/discPlace'
+import { discPlaceOf, discReachPx, discRoom, discSeenPx, discTags, ringShareOf } from './birthDisc/discPlace'
 import type { StarBehind } from './birthDisc/discCrossing'
 
 export interface SystemAnchor {
@@ -184,7 +184,7 @@ export function drawSystemFront(
     }
     const kept = Math.max(body, moons <= body + TAG_MOON_REACH_PX ? moons + 1 : 0)
     options.discs?.push({ x: anchor.x, y: anchor.y, r: kept })
-    if (discPx > 0 && disc !== null && options.discs !== null) {
+    if (disc !== null && options.discs !== null && discSeenPx(disc) > kept) {
       discTags(options.discs, disc, anchor.x, anchor.y)
     }
     options.names?.push({ text: p.name, x: anchor.x, y: anchor.y, ...discRoom(disc, kept), size: p.radiusEarth })

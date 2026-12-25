@@ -36,7 +36,7 @@ class Marks {
 }
 
 /* The light on a disc that reaches `outer` px. */
-const lightOf = (power: number, outer: number): number => power * (1 - (1 - DISC_WALL_LIGHT) * over(DISC_WALL_PX, outer))
+export const lightOf = (power: number, outer: number): number => power * (1 - (1 - DISC_WALL_LIGHT) * over(DISC_WALL_PX, outer))
 
 /* A disc's painting, kept while it looks the same. */
 export class KeptDisc {
@@ -83,7 +83,7 @@ export class KeptDisc {
     }
     this.stale = false
     this.painted = true
-    paintPicture(this.picture, shape, { table: this.table, power: lightOf(stage.power, outer), dusty: stage.dusty, own }, { left: clipDown(-cx), top: clipDown(-cy), right: clipUp(width - cx), bottom: clipUp(height - cy) })
+    paintPicture(this.picture, shape, { table: this.table, power: lightOf(stage.power, outer), dusty: stage.dusty, own, great: of.great }, { left: clipDown(-cx), top: clipDown(-cy), right: clipUp(width - cx), bottom: clipUp(height - cy) })
   }
 }
 
@@ -126,7 +126,7 @@ export function beginDiscs(): void {
 }
 
 const kept = new WeakMap<DiscPlace, KeptDisc>()
-const scene: DiscScene = { light: { x: 0, y: 0 }, power: 1, alpha: 1, own: false, star: null }
+const scene: DiscScene = { light: { x: 0, y: 0 }, power: 1, alpha: 1, turned: 0, own: false, star: null }
 
 /* One half of a giant's birth disc round (x, y): the far one goes before the giant, the near one after it. */
 export function drawBirthDisc(fb: Framebuffer, place: DiscPlace, x: number, y: number, light: Light, alpha: number, half: DiscHalf, star: StarBehind | null = null): void {

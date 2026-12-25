@@ -8,6 +8,7 @@ import { stellarEvolutionFeature } from '../src/features/stellarEvolution'
 import { setFuel } from '../src/features/stellarFuel'
 import { Kind } from '../src/sim/bodies'
 import { bodyStateHash } from '../src/sim/stateHash'
+import { pairOf } from '../src/systems/binary'
 import { barrenMask, formsWith, isGiant } from '../src/systems/formation'
 import { firstRockyWorld } from '../src/systems/host'
 import { slotStatus } from '../src/systems/lost'
@@ -72,6 +73,10 @@ describe('formsWith, the metal rule for planet slots', () => {
 describe('the metal rule in the sim', () => {
   test('early stars are born barren: the slots go to never and hidden, and the frame carries them', () => {
     const region = createGameRegion(1, {})
+    const birthMass = new Map<number, number>()
+    region.events.on('starBorn', (event) => {
+      birthMass.set(event.id, event.mass)
+    })
     region.enqueue({ type: 'bang' })
     const steps = Math.round(420 / GAME_SIM.dt)
     for (let s = 0; s < steps; s++) {
@@ -84,7 +89,10 @@ describe('the metal rule in the sim', () => {
       const barren = r.barren ?? 0
       expect(barren & ~(r.never ?? 0)).toBe(0)
       expect(barren & ~(r.hidden ?? 0)).toBe(0)
-      expect(barrenMask(region.seed, r.sysId, systemOfStar(region.seed, r.sysId).planets, r.bornZ!)).toBe(barren)
+      const mass = birthMass.get(r.sysId)!
+      const pair = pairOf(region.seed, r.sysId, mass)
+      const host = pair.binary && pair.regime !== 'close' ? pair.mA : mass
+      expect(barrenMask(region.seed, r.sysId, systemOfStar(region.seed, r.sysId).planets, r.bornZ!, host)).toBe(barren)
     }
     const frame = allocateFrame(region.bodies.count)
     fillFrame(region, frame)
@@ -160,13 +168,16 @@ describe('the page side of barren systems', () => {
     { index: 2, composition: 'gasGiant' as const },
   ]
 
-  test('the card line', () => {
-    expect(barrenLine(0.025, planets, 0b011)).toBe('No rocky worlds · too few metals at birth')
-    expect(barrenLine(0, planets, 0b111)).toBe('No planets formed · no metals at birth')
-    expect(barrenLine(0.5, planets, 0b100)).toBe('1 giant never formed · too few metals at birth')
-    expect(barrenLine(0.06, planets, 0b001)).toBe('1 world never formed · too few metals at birth')
-    expect(barrenLine(0.06, [...planets, { index: 3, composition: 'rocky' as const }], 0b1001)).toBe('2 worlds never formed · too few metals at birth')
-    expect(barrenLine(0.5, planets, 0)).toBeUndefined()
+  test('the card line names only the causes that hold', () => {
+    const metals = (): boolean => true
+    const host = (): boolean => false
+    expect(barrenLine(0.025, planets, 0b011, metals)).toBe('No rocky worlds · too few metals at birth')
+    expect(barrenLine(0, planets, 0b111, metals)).toBe('No planets formed · no metals at birth')
+    expect(barrenLine(0.5, planets, 0b100, host)).toBe('1 giant never formed · too light a host')
+    expect(barrenLine(0.5, planets, 0b101, (p) => p.index === 0)).toBe('2 worlds never formed · too few metals and too light a host')
+    expect(barrenLine(0.06, planets, 0b001, metals)).toBe('1 world never formed · too few metals at birth')
+    expect(barrenLine(0.06, [...planets, { index: 3, composition: 'rocky' as const }], 0b1001, metals)).toBe('2 worlds never formed · too few metals at birth')
+    expect(barrenLine(0.5, planets, 0, metals)).toBeUndefined()
   })
 
   test('the first rocky world reaches the Story, and a never-formed rocky slot does not count', () => {

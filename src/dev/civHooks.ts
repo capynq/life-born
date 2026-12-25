@@ -4,7 +4,7 @@ import type { CivLayer } from '../app/civLayer'
 import type { SwarmMark } from '../app/civSwarms'
 import type { FlowStats } from '../app/civFlow'
 
-const ROW_NAMES = ['id', 'parent', 'homeHost', 'slot', 'capital', 'galaxy', 'stage', 'stageYear', 'born', 'lights', 'peak', 'tpMask', 'flags', 'pattern', 'patternStart', 'K', 'P', 'C', 'cover', 'seatHost', 'seatSlot', 'lostHost', 'lostSlot', 'lostAt', 'ring', 'homeSys', 'lostConflict', 'birthGalaxy'] as const
+const ROW_NAMES = ['id', 'parent', 'homeHost', 'slot', 'capital', 'galaxy', 'stage', 'stageYear', 'born', 'lights', 'peak', 'tpMask', 'flags', 'pattern', 'patternStart', 'K', 'P', 'C', 'cover', 'seatHost', 'seatSlot', 'lostHost', 'lostSlot', 'lostAt', 'ring', 'homeSys', 'lostConflict', 'birthGalaxy', 'dK', 'dP', 'endIn', 'foe'] as const
 const EPITAPH_NAMES = ['id', 'homeSys', 'born', 'ended', 'cause', 'peak', 'parent', 'slot', 'ice', 'stars', 'joined', 'ascended', 'birthGalaxy'] as const
 const ASK_NAMES = ['civ', 'tp', 'cause', 'opened', 'deadline'] as const
 
@@ -48,13 +48,14 @@ export interface CivHooks {
   /* Each settled light's civ and world place (unwrapped), and the box period: for map measurements. */
   civPlaces(): { period: number; civ: number[]; x: number[]; y: number[]; share: number[] } | null
   civWatch(sysId: number, slot: number, on?: boolean): void
+  civMayAsk(civ: number, on?: boolean): void
   civChoice(civ: number, tp: number, option: number): void
 }
 
 export interface CivSource {
   layer?: CivLayer
   latest(): FrameData | null
-  command(command: { type: 'civWatch'; sysId: number; slot: number; on: boolean } | { type: 'civChoice'; civ: number; tp: number; option: number }): void
+  command(command: { type: 'civWatch'; sysId: number; slot: number; on: boolean } | { type: 'civMayAsk'; civ: number; on: boolean } | { type: 'civChoice'; civ: number; tp: number; option: number }): void
 }
 
 function rowsOf<const N extends readonly string[]>(table: Float64Array, width: number, names: N): Record<N[number], number>[] {
@@ -99,7 +100,7 @@ function layerReadout(layer: CivLayer, frame: FrameData | null): CivLayerReadout
   return { read: quantiles(layer.readMs), build: quantiles(layer.buildMs), draw: quantiles(layer.drawMs), dom: quantiles(layer.domMs), hues, inView, clash: new Set(shown).size !== shown.length, tally: layer.tally(), capitals: capitalsOf(layer, frame), worlds: layer.worlds.map((w) => ({ ...w })), nods: layer.nods?.all() ?? [], nodsMissed: [...(layer.nods?.missed ?? [])] }
 }
 
-/* Dev only (LB-9 C3): `civs()` decodes the latest frame's civ tables; `civWatch` and `civChoice` send the year-keyed commands the C5 card will send. */
+/* Dev only (LB-9 C3): `civs()` decodes the latest frame's civ tables; `civWatch`, `civMayAsk` and `civChoice` send the year-keyed commands the C5 card will send. */
 export function civHooksOf(source: CivSource): CivHooks {
   return {
     civs: () => {
@@ -175,6 +176,7 @@ export function civHooksOf(source: CivSource): CivHooks {
       return out
     },
     civWatch: (sysId, slot, on = true) => source.command({ type: 'civWatch', sysId, slot, on }),
+    civMayAsk: (civ, on = true) => source.command({ type: 'civMayAsk', civ, on }),
     civChoice: (civ, tp, option) => source.command({ type: 'civChoice', civ, tp, option }),
   }
 }

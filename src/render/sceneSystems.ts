@@ -4,6 +4,7 @@ import { effectiveSpec, hostsSystem, systemReachWorld, visibleSpec, type SystemS
 import { pairAt, type PairDisplay } from '../systems/pairDisplay'
 import { drawnShapeOf, farthestOf } from '../systems/pairOrbit'
 import { hostClimate } from '../systems/handRows'
+import { hostCeiling } from '../systems/lost'
 import { ageHost, habitabilityLight, hostTimeOf } from '../systems/habitability'
 import { drawComets } from './cometDraw'
 import { drawSystemBack, drawSystemFront, type SystemAnchor, type SystemVisibility } from './planets'
@@ -56,7 +57,7 @@ export function collectSystems(
     }
     const id = view.id ? view.id[i] : i
     const sysId = view.sysId !== undefined && view.sysId[i] >= 0 ? view.sysId[i] : id
-    const full = effectiveSpec(resolveSystem(sysId), view.sysTraits ? view.sysTraits[i] : 0, hostClimate(view, i))
+    const full = effectiveSpec(resolveSystem(sysId), view.sysTraits ? view.sysTraits[i] : 0, hostClimate(view, i), hostCeiling(view, i))
     const forming = view.sysForming ? view.sysForming[i] : 0
     const spec = visibleSpec(full, view.sysMask ? view.sysMask[i] : 0, view.sysCut ? view.sysCut[i] : 0, undefined, forming)
     const starId = view.id ? view.id[i] : i

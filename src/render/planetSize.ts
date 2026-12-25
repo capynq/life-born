@@ -45,7 +45,7 @@ function moonCapOf(system: Planets, planet: PlanetSpec, own: number): number {
   /* The bound and the gap are read off the planets alone. */
   const spec = system as SystemSpec
   const bound = moonBoundPx(spec, planet.index, Z0)
-  const reach = system.planets.length > 1 ? orbitGapWorld(spec, planet.index) * Z0 : Infinity
+  const reach = system.planets.some((q) => q.index !== planet.index && q.wide !== true) ? orbitGapWorld(spec, planet.index) * Z0 : Infinity
   const ring = ringSpecFor(planet, RING_CLASS[planet.composition] ?? RING_CLASS_OTHER)
   const atOwn = moonWorldOrbitsPx(own, planet, bound, [])
   const paths: number[] = []
@@ -78,7 +78,8 @@ function tableOf(system: Planets): SizeTable {
   const paths = planets.map(pathOf)
   planets.forEach((p, i) => {
     table.base[i] = planetRadiusPx(p.radiusEarth)
-    table.near[i] = drawnOrbitRadius(p.x * (1 - p.e))
+    /* A wide giant is clear of its star at any zoom that shows it, and a late swell would overtake its moons. */
+    table.near[i] = p.wide === true ? Infinity : drawnOrbitRadius(p.x * (1 - p.e))
     table.moonCap[i] = moonCapOf(system, p, table.base[i])
     for (let j = 0; j < i; j++) {
       const gap = pathGap(paths[i], paths[j])

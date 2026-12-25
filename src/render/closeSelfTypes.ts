@@ -1,12 +1,13 @@
 import type { PairDisplay } from '../systems/pairDisplay'
 import type { SunIndex } from '../systems/pairStars'
 import type { Sun } from './closeSun'
-import type { PlanetSpec } from '../systems/types'
+import type { PlanetSpec, SystemSpec } from '../systems/types'
 import type { ClosePoint } from './closeup'
 import type { PairReach } from './pairMotion'
 import type { PairPoints } from './pairs'
 import type { PairFacts } from './sunFacts'
 import type { SelfKind } from './selfKind'
+import type { TouchForm } from './touchingPair'
 import type { SelfRigs } from './closeSelfRigs'
 
 export type DiscPhase = 'gas' | 'belt'
@@ -14,6 +15,8 @@ export type DiscPhase = 'gas' | 'belt'
 /* What the sim knows about the body a self close-up shows: all of it read from frame columns, none of it invented. omega is the signed angular velocity now (rad per real second); lambda is a hole's signed Eddington ratio (sign = disc sense); axis is a hole's jet axis as a screen angle. */
 export interface SelfRogue {
   spec: PlanetSpec
+  /* The whole system it was thrown out of. */
+  system: SystemSpec
   light: { x: number; y: number }
   starSeed: number
   index: number
@@ -53,6 +56,8 @@ export interface SelfSuns {
   r: readonly [number, number]
   reach: PairReach
   sunk: number
+  /* How far they have joined into one body that shares a skin. */
+  touch: TouchForm
 }
 
 /* `rig` is the surface it is drawn with, the one it had in its pair. */

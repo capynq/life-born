@@ -63,6 +63,11 @@ export class WorldWatch {
     return row === undefined ? null : { sysId: row.sysId, slot: row.slot }
   }
 
+  /* How many ruins the latest record of the civ's home world holds, or -1 without one. */
+  ruinsOf(civ: number): number {
+    return this.rows.filter((r) => r.civ === civ).at(-1)?.ruins ?? -1
+  }
+
   /* True while the living record of the civ's home world has a war on. */
   atWar(civ: number): boolean {
     return civ >= 0 && this.rows.some((r) => r.civ === civ && r.ended < 0 && r.wars > 0)

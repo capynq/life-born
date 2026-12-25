@@ -18,8 +18,8 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'rail.row': ['Every people, biggest first. Click a flag,', 'or press J, to fly; the foot folds the list.'],
   'rail.world': ['Point at a flag: their name and stage,', 'their stars, countries and cities.'],
   'rail.stars': ['How many stars they hold.', 'A picture instead: no star but their own.'],
-  'rail.badge': ['What is happening to them now: a golden', 'age, a war, a split. Hover it for words.'],
-  'rail.eye': ['Watch them: time slows to their pace', 'and one long line tells their story.'],
+  'rail.badge': ['Something new with them, a few seconds.', 'A low sun stays: their end is in sight.'],
+  'rail.eye': ['Watch them: time slows to their pace', 'and their card stays open.'],
   'rail.news': ['The newest big moment of any people.', 'Click it to go there.'],
 
   'map.view': ['The glass key on the list, or V, lays', "dark glass behind every people's stars."],
@@ -41,12 +41,12 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'home.cities': ['Cities: towns by size and age, roads,', 'sea lanes, and their lights at night.'],
   'home.counts': ['Their ruins, and crossed swords for a', 'war. Counts stand in the buttons.'],
 
-  'civ.head': ['Their shield, name, and stage or state.', 'Watch follows them at their pace (W).'],
-  'civ.ladder': ['Stages: fire, farms, cities, the leap,', 'then stars or home. A bar marks now.'],
-  'civ.holds': ['Stars held, worlds with cities, and stars', 'their probes reached; the line is growth.'],
-  'civ.meters': ['Unity, wealth, and how built up home is.', 'A fuller bar: more united, richer, busier.'],
-  'civ.turns': ['The three dots open their turning points,', 'newest first, and when each one came.'],
-  'civ.rel': ['Peoples they have met.', 'Click one to go to them.'],
+  'civ.now': ['How they are now, and why. Gold is a good', 'time, orange trouble, red a near end.'],
+  'civ.ask': ['One press and they ask you at a turning', 'point: time waits, and you choose for them.'],
+  'civ.pace': ['Slow down to see them change, or run on.', 'Near their end the clock slows once.'],
+  'civ.back': ['Look back: the moments of their life,', 'their ages and their wars.'],
+  'civ.more': ['More: how rich and united they are,', 'what they hold, and who they have met.'],
+  'civ.eye': ['The eye (W): the view and the clock follow', 'them until you press it again.'],
 
   'star.head': ['The star’s name.', 'Click it to give it a name of your own.'],
   'star.picture': ['The star as it looks. Red stars live long;', 'blue ones burn out fast.'],
@@ -66,15 +66,8 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'hole.lines': ['Its mass and age, and what it', 'is doing now.'],
   'hole.actions': ['Follow (F) keeps it in view.', 'The star saves it (B).'],
 
-  'watch.head': ['Who you watch, their stage and their stars:', 'the count ticks up or down as they change.'],
-  'watch.segs': ['Their stages, oldest on the left.', 'The bright line at the end is now.'],
-  'watch.area': ['The line over this stage is their stars:', 'higher when they hold more.'],
-  'watch.marks': ['Their big moments, over their stages.', 'Click one to fly to where it happened.'],
-  'watch.heirs': ['If they break apart, their heirs show', 'beside their name. Click one to watch it.'],
-  'watch.stop': ['Click Watching (or W, or Esc) to stop and', 'get your clock back. The crown: their card.'],
-
-  'past.icons': ['Their world’s big moments: wars, unions,', 'splits, plague. Hover one for who and when.'],
-  'past.look': ['Click a stage to look back', 'at their world as it was then.'],
+  'past.ages': ['The ages they came through. Click one that', 'is lit to see their world as it was then.'],
+  'past.moments': ['Their big moments, the oldest first.', 'Click one to go to it.'],
   'past.window': ['Their countries and cities in that age,', 'and how many. Esc or a click closes it.'],
   'past.chips': ['Each mark is a moment kept: an age, a', 'look, the Fall. Arrow keys step through.'],
 
@@ -97,7 +90,6 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'settings.advanced': ['Pick gas clouds with a click too, and', 'show the frame rate and the counts.'],
   'settings.saves': ['The universe saves itself in this browser.', 'Export it to a file, or open one.'],
 
-  'ask.head': ['A people on a saved world must choose.', 'Show flies you to them.'],
   'ask.question': ['What they face, in plain words.', 'Time slows to a year a second.'],
   'ask.answers': ['Pick an answer, or press its number.', 'Each says what it will do.'],
   'ask.left': ['How long they wait for you.', 'Then they decide on their own.'],

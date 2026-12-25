@@ -3,7 +3,7 @@ import type { Rotation } from '../systems/spin'
 import { DAY_S } from '../systems/spin'
 
 const HOUR_S = 3600
-const YEAR_DAYS = 365.25
+export const YEAR_DAYS = 365.25
 const FLOW_FROM = 1e-4
 const THIN_FROM = 0.01
 const CAP_RATIO = 0.95

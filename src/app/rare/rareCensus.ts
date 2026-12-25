@@ -2,20 +2,23 @@ import type { Galaxy } from '../../galaxies/trackerTypes'
 import { isCentralHoleState } from '../../galaxies/haloRows'
 import { COMPANION_SALT } from '../../render/pairs'
 import { starMarks } from '../../render/rare/markBook'
+import { areTouching } from '../../render/touchingShape'
+import { cappedSpec } from '../../systems/ceiling'
 import { Flag, Kind } from '../../sim/bodies'
 import { ageHost, habitabilityLight, hostTimeOf, slotStateOf } from '../../systems/habitability'
 import { hostClimate } from '../../systems/handRows'
-import { hostCut, hostForming, hostMask, hostsSystem, hostSystemId, hostTraits } from '../../systems/lost'
+import { hostCeiling, hostCut, hostForming, hostMask, hostsSystem, hostSystemId, hostTraits } from '../../systems/lost'
 import { livingIsB, pairAt, type PairDisplay } from '../../systems/pairDisplay'
 import { specFor } from '../../systems/specMemo'
 import type { RareKind } from '../../ui/rareKinds.constants'
 import type { FrameData } from '../../worker/protocol'
 import { FrameSweep } from './frameSweep'
-import { RARE_KINDS, type LoneEntry, type RareBody, type StarEntry, type StarSeen, type WorldEntry } from './rareKinds'
+import { RARE_KINDS, type LoneEntry, type PairEntry, type RareBody, type StarEntry, type StarSeen, type WorldEntry } from './rareKinds'
 
 export type RareLists = ReadonlyMap<RareKind, readonly RareBody[]>
 
 const STARS = RARE_KINDS.filter((e): e is StarEntry => e.of === 'star')
+const PAIRS = RARE_KINDS.filter((e): e is PairEntry => e.of === 'pair')
 const WORLDS = RARE_KINDS.filter((e): e is WorldEntry => e.of === 'world')
 const LOST = RARE_KINDS.filter((e): e is LoneEntry => e.of === 'lost')
 const HOLES = RARE_KINDS.filter((e): e is LoneEntry => e.of === 'hole')
@@ -84,6 +87,15 @@ export class RareCensus {
       this.star({ id, mass: f.mass[i], giant, paired: false, marks: starMarks.of(id) }, id, null)
       return
     }
+    for (const entry of PAIRS) {
+      if (entry.is(pair)) {
+        this.add(entry.kind, id)
+      }
+    }
+    /* Neither of two that share a skin shows anything of its own. */
+    if (areTouching(pair)) {
+      return
+    }
     const dead = livingIsB(pair)
     if (!dead) {
       this.star({ id, mass: pair.mA, giant, paired: true, marks: starMarks.of(id) }, id, 0)
@@ -100,7 +112,7 @@ export class RareCensus {
   }
 
   private worlds(f: FrameData, i: number, pair: PairDisplay | null): void {
-    const spec = specFor(this.seed, hostSystemId(f, i))
+    const spec = cappedSpec(specFor(this.seed, hostSystemId(f, i)), hostCeiling(f, i))
     if (spec.planets.length === 0) {
       return
     }

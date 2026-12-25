@@ -391,9 +391,9 @@ export class CloseUp {
   }
 
   /* The body a glide goes to is another now. */
-  passGoal(id: number, to: number): void {
-    this.goalBody = this.goalBody && heirBody(this.goalBody, id, to)
-    this.travel = this.travel && { ...this.travel, to: heirBody(this.travel.to, id, to) }
+  passGoal(id: number, to: number, planet?: number): void {
+    this.goalBody = this.goalBody && heirBody(this.goalBody, id, to, planet)
+    this.travel = this.travel && { ...this.travel, to: heirBody(this.travel.to, id, to, planet) }
   }
 
   /* The body in view has become one that cannot be seen from this near: a glide out to where it can. With `over` it is gone and another one is chosen in its place: a flight there. */

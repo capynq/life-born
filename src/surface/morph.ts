@@ -103,8 +103,12 @@ export function stepOf(latch: LookLatch): number {
   return Math.round(latch.p * MORPH_STEPS)
 }
 
+function lumRatioOf(latch: LookLatch): number {
+  return latch.lumRef > 0 ? latch.lum / latch.lumRef : 1
+}
+
 function start(latch: LookLatch, from: WorldLook, base: MorphBase | null, target: WorldLook, now: number): void {
-  latch.cause = causeOf(base === null ? from : base.step * 2 >= MORPH_STEPS ? base.to : base.from, target, latch.lumRef > 0 ? latch.lum / latch.lumRef : 1)
+  latch.cause = causeOf(base === null ? from : base.step * 2 >= MORPH_STEPS ? base.to : base.from, target, lumRatioOf(latch))
   latch.from = from
   latch.base = base
   latch.to = target
@@ -121,10 +125,11 @@ function noteLum(latch: LookLatch, lum: number, now: number): void {
   latch.lum = lum
 }
 
-/* Moves the latch to `now` toward `target`: the same look keeps going, the look it came from turns it round, and a third look starts a new change from what is on screen (mid-way, from the frozen mix). A young latch, and a latch whose change has run out, takes the look at once. */
+/* Moves the latch to `now` toward `target`: the same look keeps going, the look it came from turns it round, and a third look starts a new change from what is on screen (mid-way, from the frozen mix). A young latch, and a latch whose change has run out, takes the look at once. The light is noted first: a star dies in one tick, and the change it starts, or cuts into, is its death. */
 export function chase(latch: LookLatch, target: WorldLook, now: number, lum = latch.lum): LookLatch {
   const dt = Math.max(0, now - latch.seen)
   latch.seen = now
+  noteLum(latch, lum, now)
   if (now - latch.born < MORPH_SETTLE_MS && !sameLook(target, latch.to)) {
     Object.assign(latch, { from: target, to: target, base: null, p: 1, aim: 1 })
   } else if (sameLook(target, latch.to)) {
@@ -145,9 +150,11 @@ export function chase(latch: LookLatch, target: WorldLook, now: number, lum = la
   } else {
     start(latch, stepOf(latch) * 2 >= MORPH_STEPS ? latch.to : latch.base.step * 2 >= MORPH_STEPS ? latch.base.to : latch.base.from, null, target, now)
   }
-  noteLum(latch, lum, now)
   if (isSettled(latch)) {
     return latch
+  }
+  if ((latch.cause === 'star' || latch.cause === 'giant') && lumRatioOf(latch) < DEATH_RATIO) {
+    latch.cause = 'death'
   }
   const rate = dt / (MORPH_SECONDS[latch.cause] * 1000)
   latch.p = latch.aim === 1 ? Math.min(1, latch.p + rate) : Math.max(0, latch.p - rate)

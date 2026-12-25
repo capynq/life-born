@@ -1,8 +1,9 @@
-import { loneRingShare } from './birthDisc/loneBook'
-import { bodyRadiusPx } from './closeup'
+import { loneDiscOf, loneRingShare } from './birthDisc/loneBook'
+import type { CloseBodyRig, RigPrep } from './closeBodyRig'
+import type { Light } from './closeFrame'
 import { CloseRigs } from './closeRigs'
 import { lookFor } from './planets'
-import { rogueBasePx } from './smallBodies'
+import { lostPxOf } from './smallBodies'
 import type { CloseActor } from './closeTypes'
 import type { SelfRogue } from './closeSelfTypes'
 import type { PlanetClass } from '../systems/types'
@@ -23,6 +24,13 @@ export function rogueClassOf(spec: SelfRogue['spec']): PlanetClass {
   return spec.wet || spec.composition === 'icy' ? 'frozen' : 'barren'
 }
 
+export const rogueKey = (id: number): string => `rogue${id}`
+
+/* The globe of the lost world `id`, the same one on the map and close up. */
+export function rogueRig(globes: CloseRigs, id: number, urgent: boolean, { spec, starSeed, index }: Pick<SelfRogue, 'spec' | 'starSeed' | 'index'>, light: Light, time: number): CloseBodyRig | null {
+  return globes.acquire(rogueKey(id), urgent, (): RigPrep => ({ planet: spec, cls: rogueClassOf(spec), starSeed, seedIndex: index, tempK: ROGUE_TEMP_K }), light, time)
+}
+
 export interface RogueActorInput {
   rogue: SelfRogue
   starId: number
@@ -35,20 +43,22 @@ export interface RogueActorInput {
 
 export function rogueActor(globes: CloseRigs, input: RogueActorInput): CloseActor {
   const { rogue } = input
-  const cls = rogueClassOf(rogue.spec)
-  const light = rogue.light
+  /* One just torn away from its star still has some of its light. */
+  const young = loneDiscOf(input.starId)
+  const starlit = young === null ? 0 : 1 - young.turned
+  const light = starlit > 0 && young !== null ? young.light : rogue.light
   return {
     layer: LAYER_ROGUE,
     sx: input.cx,
     sy: input.cy,
-    r: bodyRadiusPx(rogueBasePx(rogue.spec), input.zoom),
+    r: lostPxOf(rogue.system, rogue.spec, input.zoom),
     planetIndex: rogue.index,
     moonIndex: null,
-    rig: globes.acquire(`rogue${input.starId}`, true, () => ({ planet: rogue.spec, cls, starSeed: rogue.starSeed, seedIndex: rogue.index, tempK: ROGUE_TEMP_K }), light, input.time),
-    fallback: lookFor(cls),
+    rig: rogueRig(globes, input.starId, true, rogue, light, input.time),
+    fallback: lookFor(rogueClassOf(rogue.spec)),
     light,
     time: input.time,
     ringShare: loneRingShare(input.starId),
-    draw: { viewLon: input.viewLon, clouds: false, ambient: ROGUE_AMBIENT },
+    draw: { viewLon: input.viewLon, clouds: false, ambient: ROGUE_AMBIENT + (1 - ROGUE_AMBIENT) * starlit },
   }
 }

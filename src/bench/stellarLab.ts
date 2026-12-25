@@ -71,7 +71,7 @@ const SAMPLES: readonly Sample[] = [
   { label: 'star torn apart', body: { id: 18, kind: Kind.BlackHole, mass: 40, radius: HOLE_RADIUS, flags: 0, life: 0 }, loop: 'tidal', loopS: TIDAL_LOOP_S },
   { label: 'close pair, 18 + 12 M', pair: { regime: 'close', stage: 'pair', mA: 18, mB: 12, sep: 0.06 } },
   { label: 'white dwarf + stream', pair: { regime: 'mid', stage: 'accreting', mA: 6, mB: 15, sep: 0 } },
-  { label: 'wide pair, companion outside', pair: { regime: 'wide', stage: 'pair', mA: 18, mB: 12, sep: 0 } },
+  { label: 'wide pair, companion outside', pair: { regime: 'wide', stage: 'pair', mA: 18, mB: 12, sep: 60 } },
 ]
 
 function starDied(id: number, x: number, y: number, supernova: boolean): SimEvent {

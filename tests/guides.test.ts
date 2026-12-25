@@ -27,11 +27,11 @@ function sources(dir: string): string {
 }
 
 describe('every window and tab has a [?] with a guide', () => {
-  test('each guide id is reached by a [?] button (a literal one, the card by tab and kind, the codex by tab) or by the next-guide link of one', () => {
+  test('each guide id is reached by a [?] button (a literal one, the card by kind, the codex by tab) or by the next-guide link of one', () => {
     const code = sources(join(ROOT, 'src', 'ui'))
     const literal = [...code.matchAll(/guideButton\('(\w+)'/g)].map((m) => m[1])
-    const card = (['world', 'moon', 'rogue', 'star', 'binary', 'dwarf', 'neutron', 'cloud', 'hole', 'galaxy'] as const).map((kind) => cardGuideOf('main', kind))
-    const buttons = new Set<string>([...literal, ...card, cardGuideOf('civ', 'world'), ...CODEX_TABS])
+    const card = (['world', 'moon', 'rogue', 'star', 'binary', 'dwarf', 'neutron', 'cloud', 'hole', 'galaxy'] as const).map((kind) => cardGuideOf(kind))
+    const buttons = new Set<string>([...literal, ...card, 'civ', 'ask', ...CODEX_TABS])
     const linked = GUIDE_IDS.filter((id) => buttons.has(id)).flatMap((id) => GUIDES[id].next ?? [])
     expect([...new Set([...buttons, ...linked])].sort()).toEqual([...GUIDE_IDS].sort())
     expect(code).toContain('setGuide(this.guide, this.current)')
@@ -43,13 +43,12 @@ describe('every window and tab has a [?] with a guide', () => {
     expect(GUIDE_IDS.flatMap((id) => GUIDES[id].next ?? []).filter((id) => literal.has(id))).toEqual([])
   })
 
-  test('the card guide follows the tab and the kind of body', () => {
-    expect(cardGuideOf('civ', 'star')).toBe('civ')
-    expect(cardGuideOf('main', 'moon')).toBe('world')
-    expect(cardGuideOf('main', 'hole')).toBe('hole')
-    expect(cardGuideOf('main', 'galaxy')).toBe('galaxy')
-    expect(cardGuideOf('main', 'neutron')).toBe('star')
-    expect(cardGuideOf('main', null)).toBe('star')
+  test('the card guide follows the kind of body', () => {
+    expect(cardGuideOf('moon')).toBe('world')
+    expect(cardGuideOf('hole')).toBe('hole')
+    expect(cardGuideOf('galaxy')).toBe('galaxy')
+    expect(cardGuideOf('neutron')).toBe('star')
+    expect(cardGuideOf(null)).toBe('star')
   })
 
   test('/ opens a guide and Esc closes an open guide before anything else', () => {
@@ -153,7 +152,7 @@ describe('guide placement', () => {
     expect(overlaps({ ...at, w: 328, h: 340 }, card)).toBe(false)
   })
 
-  test('at 1440 the watch guide clears the dock and the card', () => {
+  test('at 1440 the guide of a card over the dock clears the dock and the panels', () => {
     const wide = { w: 1440, h: 800 }
     const strip = { x: 380, y: 635, w: 680, h: 81 }
     const others = [

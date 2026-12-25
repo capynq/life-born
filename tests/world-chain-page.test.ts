@@ -272,8 +272,6 @@ describe('a world with two peoples, from real tables', () => {
     const lastEra = first.eras.filter((e) => snaps[e.index].kind === SNAP.era).at(-1)!
     expect(first.peak).toEqual(lastEra)
     expect(first.tip).toContain(', up to ')
-    expect(first.nextTip).toBe('After the P0, others')
-    expect(earlierOf(links, () => null, 'P6')[0].nextTip).toBe('After the P0, the P6')
     expect(earlierOf(links, () => null)[0].peak).toBeNull()
     expect(earlierOf(links, () => null)[0].eras).toEqual([])
     expect(earlierOf(chainBefore(rows, 0, names), () => null)).toEqual([])

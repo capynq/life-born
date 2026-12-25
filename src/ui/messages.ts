@@ -94,7 +94,6 @@ export const MESSAGE_TEXT = {
   civChose: (civ: string, did: string) => `${capitalise(civ)} ${did}`,
   civDecidedAlone: (civ: string, did: string) => `${capitalise(civ)} decided alone · they ${did}`,
   civEnded: (civ: string, why: string) => `${capitalise(civ)} have ended · ${why}`,
-  civAskHint: () => 'Press a number or click an answer · the clock holds at a year a second while you choose',
   savedWorldLifeEnded: (name: string, why: string) => `Life on ${name} has ended · ${why}`,
   noLongerHabitable: (name: string, why: string) => (why === '' ? `${name} is no longer habitable` : `${name} is no longer habitable · ${why}`),
   habitableWorlds: (n: number) => `${n} habitable worlds found`,

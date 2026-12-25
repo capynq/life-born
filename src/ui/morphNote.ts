@@ -24,6 +24,9 @@ function starLine(from: WorldLook, to: WorldLook, opener: string): string {
   if (COLD.has(to.cls)) {
     return `${opener}: the seas are freezing`
   }
+  if (from.cls === 'lava') {
+    return `${opener}: the rock is cooling`
+  }
   if (from.cls === 'greenhouse') {
     return `${opener}: the clouds are parting`
   }
@@ -54,12 +57,12 @@ export function morphLine(cause: MorphCause, from: WorldLook, to: WorldLook): st
     return (to.life ?? 0) < (from.life ?? 0) ? 'Life is dying back' : 'Life is spreading'
   }
   if (cause === 'death') {
-    return COLD.has(to.cls) ? 'The star has died: the world is freezing' : 'The star has died: the world is changing'
+    return COLD.has(to.cls) ? 'The star has died: the world is freezing' : from.cls === 'lava' ? 'The star has died: the rock is cooling' : 'The star has died: the world is changing'
   }
   if (cause === 'giant') {
     return starLine(from, to, 'The star is swelling into a giant')
   }
-  const brighter = HOT.has(to.cls) || to.cls === 'greenhouse' || COLD.has(from.cls)
+  const brighter = from.cls !== 'lava' && (HOT.has(to.cls) || COLD.has(from.cls))
   return starLine(from, to, brighter ? 'The star is brightening' : 'The star is dimming')
 }
 

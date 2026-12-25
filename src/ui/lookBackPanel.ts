@@ -7,7 +7,7 @@ import { guideShown, inGuide } from './guideZone'
 import { PlanetPortrait } from './portrait'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 
-/* Look back (LB-124 W4b, design 6.2 and 7): a small window over the life line that shows the home world as one of its snapshots holds it, its real borders, towns and ruins on a globe turned to face them, never touching the sim or the camera. Its head is pictures: the era's glyph, the years it covers, then its countries, cities and ruins; under the globe one chip per snapshot (an era's glyph, a dot for a keyframe) to step through them (also with the arrow keys). Esc, a click elsewhere or the cross closes it; a guide open over it takes Esc first (and the arrows while focus is in it), and a click in a guide or on a [?] is not elsewhere. */
+/* Look back (LB-124 W4b, design 6.2 and 7): a small window over the people's card that shows the home world as one of its snapshots holds it, its real borders, towns and ruins on a globe turned to face them, never touching the sim or the camera. Its head is pictures: the era's glyph, the years it covers, then its countries, cities and ruins; under the globe one chip per snapshot (an era's glyph, a dot for a keyframe) to step through them (also with the arrow keys). Esc, a click elsewhere or the cross closes it; a guide open over it takes Esc first (and the arrows while focus is in it), and a click in a guide or on a [?] is not elsewhere. */
 export interface LookBackChip {
   key: string
   icon: string
@@ -20,10 +20,10 @@ export interface LookBackView {
   eraTip: string
   band: string
   bandTip: string
-  /* Whose era it is, for an earlier people of the world; empty for the people the strip is on. */
+  /* Whose era it is, for an earlier people of the world; empty for the people the card is on. */
   who: string
   whoTip: string
-  /* Their shield in the ended grey, beside the name (empty for the people the strip is on). */
+  /* Their shield in the ended grey, beside the name (empty for the people the card is on). */
   whoEmblem: string
   countries: number
   cities: number
@@ -61,10 +61,10 @@ export class LookBackPanel {
   private opened = false
   private anchor: HTMLElement | null = null
 
-  /* `parent` is the HUD root (the window floats over hints and toasts); `strip` the life line it sits on. */
+  /* `parent` is the HUD root (the window floats over hints and toasts); `card` the card it sits on. */
   constructor(
     parent: HTMLElement,
-    private readonly strip: HTMLElement,
+    private readonly card: () => HTMLElement,
     private readonly tips: TipLayer,
     private readonly h: LookBackHandlers,
   ) {
@@ -116,7 +116,7 @@ export class LookBackPanel {
     return this.opened
   }
 
-  /* Opens above `anchor` (a stage block or a world picture on the strip), kept inside the strip's width. */
+  /* Opens above `anchor` (an age or a moment of the look-back), kept inside the card's width. */
   open(anchor: HTMLElement, view: LookBackView): void {
     this.show(view)
     this.root.hidden = false
@@ -129,21 +129,21 @@ export class LookBackPanel {
     this.place()
   }
 
-  /* Over the strip, centred on its anchor and kept inside the strip's width, on whole device pixels. */
+  /* Over the card, centred on its anchor and kept inside the card's width, on whole device pixels. */
   private place(): void {
     const host = this.root.offsetParent?.getBoundingClientRect()
-    const strip = this.strip.getBoundingClientRect()
-    const at = this.anchor?.getBoundingClientRect() ?? strip
+    const card = this.card().getBoundingClientRect()
+    const at = this.anchor?.getBoundingClientRect() ?? card
     if (host === undefined) {
       return
     }
     const width = this.root.offsetWidth
-    const gap = Number.parseFloat(getComputedStyle(this.strip).getPropertyValue('--gap')) || 12
-    const left = Math.max(strip.left, Math.min(strip.right - width, at.left + at.width / 2 - width / 2)) - host.left
+    const gap = Number.parseFloat(getComputedStyle(this.card()).getPropertyValue('--gap')) || 12
+    const left = Math.max(card.left, Math.min(card.right - width, at.left + at.width / 2 - width / 2)) - host.left
     const ratio = window.devicePixelRatio || 1
     const whole = (v: number): number => Math.round(v * ratio) / ratio
     this.root.style.left = `${whole(left)}px`
-    this.root.style.bottom = `${whole(host.bottom - strip.top + gap)}px`
+    this.root.style.bottom = `${whole(host.bottom - card.top + gap)}px`
   }
 
   show(view: LookBackView): void {
@@ -221,7 +221,7 @@ export class LookBackPanel {
 
   private readonly onPointer = (event: PointerEvent): void => {
     const target = event.target as Node | null
-    if (inGuide(target) || (target !== null && (this.root.contains(target) || (target instanceof Element && target.closest('.watch-seg, .watch-world-icon, .watch-earlier-chip') !== null)))) {
+    if (inGuide(target) || (target !== null && (this.root.contains(target) || (target instanceof Element && target.closest('.people-story, .people-back') !== null)))) {
       return
     }
     this.close()

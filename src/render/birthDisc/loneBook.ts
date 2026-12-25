@@ -1,103 +1,136 @@
 import { Flag, Kind } from '../../sim/bodies'
-import { formsAt, hostsSystem, systemOfStar, type PlanetSpec } from '../../systems'
+import { formsAt, systemOfStar, type PlanetSpec, type SystemSpec } from '../../systems'
+import { cappedSpec } from '../../systems/ceiling'
 import { bornWithDisc, discPart, discReachAU, dwarfDiscPart } from '../../systems/birthDisc'
+import { hostCeiling, type HostColumns } from '../../systems/lost'
 import { isBrownDwarf } from '../../systems/rareStars'
-import { GAME_MASS_PER_SUN } from '../../systems/star'
 import { pairAt } from '../../systems/pairDisplay'
 import type { CloseTarget } from '../closeup'
-import type { Framebuffer } from '../framebuffer'
 import type { BodyView } from '../view'
-import { DISC_CLEAR_PX, DISC_INNER, DISC_WIDTH_PX, HIT_DENSITY, LONE_FROST, LONE_RATIO_LEAST, LONE_SOFT, STAGE_STEPS } from './disc.constants'
-import { discSeed, discSize, discWay, type DiscSize, type DiscWay } from './discBook'
-import { KeptDisc } from './discDraw'
-import { glowDisc, layDisc, type DiscHalf, type DiscScene } from './discPaint'
-import { onDisc } from './discHit'
-import type { DiscShape } from './discPicture'
+import { LONE_FROST, LONE_RATIO_LEAST, LONE_SOFT, LONE_TURN_S, STAGE_STEPS, TURN_STEPS } from './disc.constants'
+import { ageTo, bareDisc, discSize, discWay, type BirthDisc, type DiscSize, type DiscWay } from './discBook'
 import { over, stageOf, type DiscStage } from './discStage'
-import type { DiscGap } from './discTable'
-import { warmBall, warmthAt } from './ownWarmth'
+import { originBornAt, originMass, originRow, towardLost, towardOrigin } from './loneOrigin'
+import { warmthAt } from './ownWarmth'
 
-/* The birth discs of those with no star (LB-144): a gas giant thrown out of its system while it still wore one, and a brown dwarf alone in the dark. Their own warmth is all that lights them. */
+export interface LoneGiant {
+  disc: BirthDisc
+  planet: PlanetSpec
+  sysId: number
+}
+
+/* The birth discs of those with no star (LB-144): a gas giant thrown out of its system while it still wore one, and a brown dwarf alone in the dark. Their own warmth is all that lights them, once a giant has left the light of its star behind. */
 export interface LoneDisc extends DiscSize {
   way: DiscWay
   part: number
   step: number
+  /* Its age as the light of a star shows it, and as its own warmth does. */
   stage: DiscStage
+  glow: DiscStage
   /* How much of its birth's warmth a giant still shows, 0 for a dwarf, which has a face of its own. */
   warmth: number
+  /* The disc a giant had round its star, which it takes along with the gaps of its moons; null for a dwarf. */
+  giant: LoneGiant | null
+  /* How far it has turned from its star's light, which came from `light`, to its own. */
+  turned: number
+  light: { x: number; y: number }
+  /* A number that changes when it looks different. */
+  look: number
 }
 
 interface Held extends LoneDisc {
-  kept: KeptDisc
-  shape: DiscShape
   seen: number
 }
 
-/* A lost giant and the moment it formed, null where that is not known: then it wears no disc. */
+/* A lost giant in the system it left, the moment it formed, null where that is not known: then it wears no disc, and the mass of its star as it left. */
 interface Lost {
+  system: SystemSpec
   planet: PlanetSpec
+  sysId: number
   from: number | null
+  host: number
   seen: number
 }
 
-const NO_GAPS: readonly DiscGap[] = []
 const discs = new Map<number, Held>()
 const lost = new Map<number, Lost>()
-const scene: DiscScene = { light: { x: 0, y: 0 }, power: 1, alpha: 1, own: true, star: null }
 let pass = 0
 let seedNow = Number.NaN
 
-/* When the system the lost world in row `at` came from was born, or null where nothing holds that any more: its own row says it, else the star it came from, which lives on after nearly every loss. */
-function originBornAt(view: BodyView, at: number, sysId: number): number | null {
-  const own = view.sysBornAt?.[at] ?? -1
-  if (own >= 0) {
-    return own
-  }
-  for (let i = 0; i < view.count; i++) {
-    if (view.sysId?.[i] === sysId && hostsSystem(view.kind[i], sysId)) {
-      const born = view.sysBornAt?.[i] ?? -1
-      return born >= 0 ? born : null
-    }
-  }
-  return null
-}
-
-function lostPart(view: BodyView, i: number, id: number, time: number, worldSeed: number): number | null {
+function lostAt(view: BodyView, i: number, id: number, worldSeed: number): Lost | null {
   let held = lost.get(id)
   if (held === undefined) {
     const sysId = view.sysId?.[i] ?? -1
     const slot = view.rogueIdx?.[i] ?? -1
-    const planet = systemOfStar(worldSeed, sysId).planets.find(({ index }) => index === slot)
+    const system = cappedSpec(systemOfStar(worldSeed, sysId), hostCeiling(view as HostColumns, i))
+    const planet = system.planets.find(({ index }) => index === slot)
     if (planet === undefined) {
       return null
     }
-    const born = bornWithDisc(planet) ? originBornAt(view, i, sysId) : null
-    held = { planet, from: born === null ? null : born + formsAt(worldSeed, sysId, planet), seen: pass }
+    const young = bornWithDisc(planet)
+    const row = young ? originRow(view, sysId) : -1
+    const born = young ? originBornAt(view, i, row) : null
+    held = { system, planet, sysId, from: born === null ? null : born + formsAt(worldSeed, sysId, planet), host: originMass(view, i, row), seen: pass }
     lost.set(id, held)
   }
   held.seen = pass
-  return held.from === null ? null : discPart(held.planet, GAME_MASS_PER_SUN, time - held.from)
+  return held
 }
 
-/* A lost giant's disc is as wide as it was round its star, and lasts as long, taken for a sun: which it was is not known any more. */
-function sizeOf(giant: PlanetSpec | null): DiscSize {
-  const size = giant === null ? { ratio: 0, great: 0 } : discSize(discReachAU(giant, GAME_MASS_PER_SUN))
-  return { ...size, ratio: Math.max(LONE_RATIO_LEAST, size.ratio) }
+/* A giant's disc is as wide as it was round its star, and lasts as long. */
+function newGiant({ system, planet, sysId, host }: Lost): LoneGiant {
+  const disc = bareDisc(system, planet)
+  const reach = discReachAU(planet, host)
+  Object.assign(disc, discSize(reach), { reach })
+  return { disc, planet, sysId }
 }
 
-function note(id: number, seed: number, part: number, giant: PlanetSpec | null): void {
+function hold(id: number, way: DiscWay, giant: LoneDisc['giant']): Held {
+  const { ratio, great } = giant?.disc ?? { ratio: LONE_RATIO_LEAST, great: 0 }
+  const disc: Held = { way, ratio, great, part: 0, step: -1, stage: stageOf(0), glow: stageOf(0), warmth: 0, giant, turned: 1, light: { x: 0, y: 0 }, look: 0, seen: pass }
+  discs.set(id, disc)
+  return disc
+}
+
+function age(disc: Held, part: number, turned: number): void {
   const step = Math.floor(part * STAGE_STEPS)
-  let disc = discs.get(id)
-  if (disc === undefined) {
-    disc = { way: discWay(seed), ...sizeOf(giant), part, step: -1, stage: stageOf(0), warmth: 0, kept: new KeptDisc(), shape: { r: 0, inner: 0, outer: 0, flat: 1, lean: 0 }, seen: pass }
-    discs.set(id, disc)
-  }
   disc.seen = pass
   disc.part = part
   if (step !== disc.step) {
     disc.step = step
-    disc.warmth = giant !== null ? warmthAt(part) : 0
-    disc.stage = { ...stageOf(step / STAGE_STEPS), fade: LONE_SOFT, frost: LONE_FROST }
+    disc.stage = stageOf(step / STAGE_STEPS)
+    disc.glow = { ...disc.stage, frost: LONE_FROST, ...(disc.giant === null ? { fade: LONE_SOFT } : {}) }
+    disc.warmth = disc.giant === null ? 0 : warmthAt(part)
+  }
+  if (disc.giant !== null) {
+    ageTo(disc.giant.disc, part)
+  }
+  disc.turned = Math.round(turned * TURN_STEPS) / TURN_STEPS
+  disc.look = (step + disc.turned) * TURN_STEPS
+}
+
+function noteGiant(view: BodyView, i: number, id: number, time: number, worldSeed: number, period: number): void {
+  const from = lostAt(view, i, id, worldSeed)
+  if (from === null || from.from === null) {
+    return
+  }
+  const part = discPart(from.planet, from.host, time - from.from)
+  if (part === null) {
+    return
+  }
+  let disc = discs.get(id)
+  if (disc === undefined) {
+    const giant = newGiant(from)
+    disc = hold(id, giant.disc, giant)
+  }
+  age(disc, part, over(LONE_TURN_S, view.age?.[i] ?? Infinity))
+  if (disc.turned < 1) {
+    const host = originRow(view, from.sysId)
+    if (host >= 0) {
+      towardOrigin(disc.light, view, i, host, period)
+    } else if (disc.light.x === 0 && disc.light.y === 0) {
+      towardLost(disc.light, from.planet, time - (view.age?.[i] ?? 0))
+    }
   }
 }
 
@@ -110,7 +143,7 @@ function forgetUnseen(held: Map<number, { seen: number }>): void {
 }
 
 /* Reads off the frame who alone in the dark still wears a disc, once a drawn frame, before anything asks. */
-export function fillLoneDiscs(view: BodyView, time: number | undefined, worldSeed: number): void {
+export function fillLoneDiscs(view: BodyView, time: number | undefined, worldSeed: number, period = 0): void {
   if (worldSeed !== seedNow) {
     seedNow = worldSeed
     lost.clear()
@@ -120,15 +153,11 @@ export function fillLoneDiscs(view: BodyView, time: number | undefined, worldSee
     for (let i = 0; i < view.count; i++) {
       const id = view.id[i]
       if (view.kind[i] === Kind.Planet && ((view.flags?.[i] ?? 0) & Flag.Rogue) !== 0) {
-        const part = lostPart(view, i, id, time, worldSeed)
-        const planet = lost.get(id)?.planet
-        if (part !== null && planet !== undefined) {
-          note(id, discSeed(planet), part, planet)
-        }
+        noteGiant(view, i, id, time, worldSeed, period)
       } else if (view.kind[i] === Kind.Star && isBrownDwarf(view.mass?.[i] ?? 0)) {
         const part = dwarfDiscPart(view.mass?.[i] ?? 0, view.age?.[i] ?? Infinity, pairAt(worldSeed, view, i, id) === null)
         if (part !== null) {
-          note(id, id, part, null)
+          age(discs.get(id) ?? hold(id, discWay(id), null), part, 1)
         }
       }
     }
@@ -147,60 +176,8 @@ export function loneRingShare(id: number): number {
   return discs.get(id)?.stage.ring ?? 1
 }
 
-/* How far a body of radius `r` px is drawn from its middle with its disc, 0 without one. */
-export function loneReachPx(id: number, r: number): number {
-  return (discs.get(id)?.ratio ?? 0) * r
-}
-
 /* The close-up of a body frames its disc with it. */
 export function framedWithDisc(target: CloseTarget, id: number): CloseTarget {
   const disc = discs.get(id)
   return disc === undefined ? target : { ...target, ringOuter: Math.max(target.ringOuter, disc.ratio) }
-}
-
-/* The disc where its body is drawn `r` px wide; what comes back is the width it would have with no least one. */
-function layShape({ shape, way, ratio }: Held, r: number): number {
-  const outer = ratio * r
-  shape.r = r
-  shape.inner = Math.max(r + DISC_CLEAR_PX, DISC_INNER * r)
-  shape.outer = Math.max(outer, shape.inner + 1)
-  shape.flat = way.flat
-  shape.lean = way.lean
-  return outer - shape.inner
-}
-
-/* Whether the point (dx, dy) from the lone body `id`, drawn `r` px wide, lies on its disc. */
-export function onLoneDisc(id: number, r: number, dx: number, dy: number): boolean {
-  const disc = discs.get(id)
-  return disc !== undefined && over(DISC_WIDTH_PX, layShape(disc, r)) * disc.stage.density >= HIT_DENSITY && onDisc(disc.shape, NO_GAPS, dx, dy)
-}
-
-/* One half of the disc of the lone body `id`, drawn `r` px wide at (x, y); nothing for one without. The far half goes before the body, the near one after it. */
-export function drawLoneDisc(fb: Framebuffer, id: number, x: number, y: number, r: number, half: DiscHalf, alpha = 1): void {
-  const disc = discs.get(id)
-  if (disc === undefined) {
-    return
-  }
-  const { shape, way, stage, kept } = disc
-  const cx = Math.round(x)
-  const cy = Math.round(y)
-  const outer = disc.ratio * r
-  if (half === 'near') {
-    warmBall(fb, cx, cy, r, disc.warmth * alpha)
-  }
-  if (cx + outer < 0 || cy + outer < 0 || cx - outer > fb.width || cy - outer > fb.height) {
-    return
-  }
-  scene.alpha = alpha * over(DISC_WIDTH_PX, layShape(disc, r))
-  if (scene.alpha <= 0) {
-    return
-  }
-  if (half === 'far') {
-    kept.paint({ seed: way.seed, great: disc.great }, stage, shape, NO_GAPS, true, cx, cy, fb.width, fb.height)
-  }
-  scene.power = stage.power
-  layDisc(fb, cx, cy, kept.picture, shape, scene, half)
-  if (half === 'far') {
-    glowDisc(fb, cx, cy, shape, stage.dusty * scene.alpha)
-  }
 }

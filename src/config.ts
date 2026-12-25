@@ -257,7 +257,7 @@ export const SMBH = {
 } as const
 
 export const TDE = { hillsMass: 400 } as const
-export const STRIP = { scale: 0.1, k: 1 / 3, maxRange: 6, rateHz: 2, ratioMin: 0.6, ratioMax: 1.6 } as const
+export const STRIP = { scale: 0.1, k: 1 / 3, maxRange: 6, rateHz: 2, ratioMin: 0.6, ratioMax: 1.6, edgeX: 2, outerPower: 0.15 } as const
 export const ROGUE = {
   maxActive: 160,
   mass: 0,
@@ -269,6 +269,8 @@ export const ROGUE = {
   mergerChance: 0.3,
   swallowChance: 0.3,
   selfCaptureWindow: 10,
+  /* Seconds a giant loosed from a wide orbit is left alone by every star and black hole. */
+  wideShelter: 120,
   unbindFactor: 1.5,
 } as const
 

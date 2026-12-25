@@ -4,7 +4,7 @@ import { galaxyShares } from '../src/app/civShare'
 import { civNoteOf, civPlaceOf, civTabView, galaxyCivLine, SAVE_TO_WATCH, type CivCardDeps } from '../src/app/civCard'
 import { CivChronicle } from '../src/app/civChronicle'
 import { CivFirsts, timeOfYear } from '../src/app/civFirsts'
-import { ASK_HINT_KEY, CivWatch } from '../src/app/civWatch'
+import { CivWatch } from '../src/app/civWatch'
 import { PaceControl } from '../src/app/paceControl'
 import type { Command } from '../src/engine/commands'
 import type { SimEvent } from '../src/engine/events'
@@ -72,11 +72,6 @@ function frameOf(p: FrameParts): FrameData {
   } as unknown as FrameData
 }
 
-function memoryStorage(): { get(key: string): string | null; set(key: string, value: string): void; map: Map<string, string> } {
-  const map = new Map<string, string>()
-  return { map, get: (key) => map.get(key) ?? null, set: (key, value) => { map.set(key, value) } }
-}
-
 interface Rig {
   watch: CivWatch
   book: CivBook
@@ -104,8 +99,6 @@ function rig(): Rig {
     systemOf: (id) => id + 1000,
     log: { push: (draft) => { rows.push(draft) } },
     toasts: { push: (m) => { toasts.push([...m]) }, hint: (t) => { hints.push(t) } },
-    storage: memoryStorage(),
-    tipsOn: () => true,
     autopilot: () => false,
     visible: () => true,
   })
@@ -191,7 +184,7 @@ describe('CivWatch', () => {
 
   test('asks are listed oldest first and an answer goes out as civChoice', () => {
     const r = rig()
-    const frame = frameOf({ rows: [civRow({ id: 1, host: 10, flags: CIV_FLAG.watched }), civRow({ id: 2, host: 11, flags: CIV_FLAG.watched })], asks: [[2, TP.leap, -1, 500, 560], [1, TP.filter, -1, 400, 460]], worldYear: 520 })
+    const frame = frameOf({ rows: [civRow({ id: 1, host: 10, flags: CIV_FLAG.mayAsk }), civRow({ id: 2, host: 11, flags: CIV_FLAG.mayAsk })], asks: [[2, TP.leap, -1, 500, 560], [1, TP.filter, -1, 400, 460]], worldYear: 520 })
     r.setFrame(frame)
     r.watch.observe(frame, 0)
     expect(r.watch.asks.map((a) => a.civ)).toEqual([1, 2])
@@ -204,7 +197,7 @@ describe('CivWatch', () => {
 
   test('toast policy: an ask, a turning point decided alone and an ending; the player\'s own answer only in the Story', () => {
     const r = rig()
-    const frame = frameOf({ rows: [civRow({ id: 1, host: 10, flags: CIV_FLAG.watched }), civRow({ id: 2, host: 11 })], asks: [[1, TP.filter, -1, 400, 460]], worldYear: 420 })
+    const frame = frameOf({ rows: [civRow({ id: 1, host: 10, flags: CIV_FLAG.mayAsk }), civRow({ id: 2, host: 11 })], asks: [[1, TP.filter, -1, 400, 460]], worldYear: 420 })
     r.setFrame(frame)
     r.watch.observe(frame, 0)
     const quiet: SimEvent[] = [
@@ -225,9 +218,7 @@ describe('CivWatch', () => {
     r.watch.noteEvent({ type: 'civAsk', civ: 1, year: 400, tp: TP.filter, deadline: 460 } as SimEvent)
     expect(r.toasts.length).toBe(1)
     expect(r.hints).toEqual([])
-    expect(r.watch.firstAsk).toBe(true)
     r.watch.choose(r.watch.asks[0], OPTION.restraint)
-    expect(r.watch.firstAsk).toBe(false)
     r.watch.noteEvent({ type: 'civTurn', civ: 1, year: 421, tp: TP.filter, option: OPTION.restraint } as SimEvent)
     expect(r.toasts.length).toBe(1)
     expect(r.rows.at(-1)?.text).toBe(`The ${civName(SEED, 1)} held back`)
@@ -239,39 +230,11 @@ describe('CivWatch', () => {
     expect(r.rows.length).toBe(3)
   })
 
-  test('the hint of a first question is a tip: silent and not used up with the tips off, back when they are asked for again', () => {
-    const storage = memoryStorage()
-    const frame = frameOf({ rows: [civRow({ id: 1, host: 10, flags: CIV_FLAG.watched })], asks: [[1, TP.filter, -1, 400, 460]], worldYear: 420 })
-    let tips = false
-    const watch = new CivWatch({ seed: SEED, book: new CivBook(), client: { latest: frame, command: () => {} }, saved: { rows: [] }, systemOf: (id) => id, log: { push: () => {} }, toasts: { push: () => {}, hint: () => {} }, storage, tipsOn: () => tips, autopilot: () => false, visible: () => true })
-    watch.observe(frame, 0)
-    expect(watch.asks).toHaveLength(1)
-    expect(watch.firstAsk).toBe(false)
-    watch.choose(watch.asks[0], OPTION.restraint)
-    expect(storage.get(ASK_HINT_KEY)).toBeNull()
-    tips = true
-    expect(watch.firstAsk).toBe(true)
-    watch.choose(watch.asks[0], OPTION.restraint)
-    expect(watch.firstAsk).toBe(false)
-    watch.hintAgain()
-    expect(watch.firstAsk).toBe(true)
-  })
-
-  test('the first-time hint in the panel is not shown again once stored', () => {
-    const storage = memoryStorage()
-    storage.set(ASK_HINT_KEY, 'shown')
-    const hints: string[] = []
-    const watch = new CivWatch({ seed: SEED, book: new CivBook(), client: { latest: frameOf({}), command: () => {} }, saved: { rows: [] }, systemOf: (id) => id, log: { push: () => {} }, toasts: { push: () => {}, hint: (t) => { hints.push(t) } }, storage, tipsOn: () => true, autopilot: () => false, visible: () => true })
-    watch.noteEvent({ type: 'civAsk', civ: 1, year: 1, tp: TP.filter, deadline: 61 } as SimEvent)
-    expect(hints).toEqual([])
-    expect(watch.firstAsk).toBe(false)
-  })
-
   test('the player flag goes to the worker through PaceControl and drops under an autopilot', () => {
     const sent: [number, boolean][] = []
     const pace = new PaceControl({ client: { setSpeed: () => {}, setPace: (scale, player) => { sent.push([scale, player === true]) } }, speed: { speed: 1 }, hold: () => null })
     let tour = false
-    const watch = new CivWatch({ seed: SEED, book: new CivBook(), client: { latest: null, command: () => {} }, saved: { rows: [] }, systemOf: (id) => id, log: { push: () => {} }, toasts: { push: () => {}, hint: () => {} }, storage: memoryStorage(), tipsOn: () => true, autopilot: () => tour, visible: () => true })
+    const watch = new CivWatch({ seed: SEED, book: new CivBook(), client: { latest: null, command: () => {} }, saved: { rows: [] }, systemOf: (id) => id, log: { push: () => {} }, toasts: { push: () => {}, hint: () => {} }, autopilot: () => tour, visible: () => true })
     pace.attachPlayer(() => watch.player())
     pace.step(true)
     expect(sent.at(-1)).toEqual([1, true])
@@ -353,11 +316,9 @@ describe('civ card facts', () => {
     book,
     chronicle,
     worldYear: 2e9,
-    statusOf: (_civ, info) => (info === undefined ? 'ended' : info.pattern === PATTERN.boom ? 'boom' : 'none'),
     historyOf: () => ({ values: [1, 2, 3], peak: 3, rev: 1 }),
     hueOf: () => '#6aa8ff',
     emblemOf: (civ, ended, large = false) => `${civ}${ended ? ' gone' : ''}${large ? ' large' : ''}`,
-    stageIconOf: () => 'stars',
   })
 
   test('a homeworld is its civ\'s seat; the tab lights the stages it passed and names its state', () => {
@@ -368,7 +329,6 @@ describe('civ card facts', () => {
     const view = civTabView(deps(book), place!)
     expect(view.name).toBe(`The ${civName(SEED, 1)}`)
     expect(view.ladder.map((s) => s.state)).toEqual(['on', 'on', 'on', 'on', 'now'])
-    expect(view.badge?.text).toBe('Boom')
     expect(view.holds[0].text).toBe('34')
     expect(view.lines[1]).toBe('A civilisation for 1.2 billion years')
     expect(view.turns.map((t) => t.text)).toEqual(['Among the stars', 'Boom began', 'The leap', 'The filter'])

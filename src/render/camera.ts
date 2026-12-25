@@ -53,10 +53,10 @@ export function systemViewAlpha(pxPerWorld: number): number {
   return c * c * (3 - 2 * c)
 }
 
-/* The zoom at which `reach` world units fill their share of a view `span` art pixels across, or closer where the paths of a system's worlds would else run together. What reaches past the worlds has to fit. */
+/* The zoom at which `reach` world units fill their share of a view `span` art pixels across, or closer where the paths of a system's worlds would else run together. What reaches past the worlds has to fit, and so does the orbit of a wide giant. */
 export function frameZoomFor(spec: SystemSpec, reach: number, span: number): number {
   const zoom = (FRAME_FRACTION * span) / Math.max(reach, Number.MIN_VALUE)
-  const gap = reach > systemReachWorld(spec) ? 0 : minOrbitGapWorld(spec)
+  const gap = reach > systemReachWorld(spec) || spec.planets.some((p) => p.wide === true) ? 0 : minOrbitGapWorld(spec)
   return gap > 0 ? Math.max(zoom, SYSTEM_GAP_MIN_PX / gap) : zoom
 }
 

@@ -16,7 +16,7 @@ The pure models are in `src/systems` (`civ`, `world`); `src/features` runs them 
 
 ## Civilisations (`src/features/civs`)
 
-- The model of `src/systems/civ` runs on the sim's own light graph (append-only light index per `sysId`, re-read from the bodies every 300 steps). A CivLoop jumps from key to key; one pass runs last in `post`. Commands are year-keyed (`civWatch`, `civChoice`). The digest covers the model's numbers and graph inputs, never watch or asks.
+- The model of `src/systems/civ` runs on the sim's own light graph (append-only light index per `sysId`, re-read from the bodies every 300 steps). A CivLoop jumps from key to key; one pass runs last in `post`. Commands are year-keyed (`civWatch`, `civMayAsk`, `civChoice`). Which peoples may ask is by civ id (`src/systems/civ/askers.ts`): a saved home world turns its people on, the card's key any people. The digest covers the model's numbers and graph inputs, never watch, askers or asks.
 - The worker's ask hold and 1 yr/s ceiling are gated by `setPace {scale, player}`.
 - The seat fields on `Civ` are lazy: absent means seated on the birth world.
 - Ships: a settle or probe key carries its launch year, so that launch <= civ year <= arrive. Star swarms (`src/systems/civ/swarm.ts`) raise production; a derelict decays on read. Trade flow per link ships in the `civLights` columns.

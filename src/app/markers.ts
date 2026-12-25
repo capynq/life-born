@@ -4,8 +4,8 @@ import { pickWithClose, type PickHit, type PickView } from '../render/pick'
 import { moonPathsPx } from '../render/moonLayout'
 import { MOON_DOT_PX, moonAnchorInto, moonDrawPx, planetAnchorInto, planetRadiusPx, type Point } from '../render/planets'
 import { shownPlanetPx } from '../render/worldWear/wornSize'
-import { discPlaceOf, discReachPx } from '../render/birthDisc/discPlace'
-import { loneReachPx } from '../render/birthDisc/loneBook'
+import { discPlaceOf, discSeenPx } from '../render/birthDisc/discPlace'
+import { loneSeenPx } from '../render/birthDisc/loneDraw'
 import type { BodyMarker } from '../render/scene'
 import { bodyDiscPx } from '../render/starDisc'
 import type { BodyView } from '../render/view'
@@ -101,7 +101,7 @@ export class Markers {
     const sx = camera.worldToScreenX(view.x[starIndex])
     const sy = camera.worldToScreenY(view.y[starIndex])
     planetAnchorInto(planetAnchor, sx, sy, camera.zoom, planet, t)
-    const radiusPx = Math.max(shownPlanetPx(host, planet, camera.zoom), discReachPx(discPlaceOf(host, planet, camera.zoom)))
+    const radiusPx = Math.max(shownPlanetPx(host, planet, camera.zoom), discSeenPx(discPlaceOf(host, planet, camera.zoom)))
     const moon = moonIndex === null ? undefined : planet.moons[moonIndex]
     if (moon !== undefined && moonIndex !== null) {
       const orbit = moonPathsPx(host, planet, camera.zoom, this.moonOrbits)[moonIndex]
@@ -136,7 +136,7 @@ export class Markers {
     return {
       ...bodyPlaceInto({ x: 0, y: 0 }, view, index),
       r: view.radius[index],
-      px: Math.max(px, view.id === undefined ? 0 : loneReachPx(view.id[index], px)),
+      px: Math.max(px, view.id === undefined ? 0 : loneSeenPx(view.id[index], px, zoom)),
     }
   }
 }

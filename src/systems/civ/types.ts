@@ -133,7 +133,7 @@ export type CivSink = (kind: CivEventKind, civ: number, year: number, a: number,
 export type CivScript = (w: CivWorld, year: number, civ?: number) => void
 
 export interface CivCommand {
-  type: 'civChoice' | 'civWatch'
+  type: 'civChoice' | 'civWatch' | 'civMayAsk'
   civ?: number
   tp?: number
   option?: number
@@ -167,6 +167,7 @@ export interface CivWorld {
   halted: boolean
   /* Outside the model state and the digest: inputs, ask rows and the event sink. */
   watch: Set<string>
+  askers?: Map<number, number>
   asks: Ask[]
   commands: { year: number; order: number; command: CivCommand }[]
   commandOrder: number

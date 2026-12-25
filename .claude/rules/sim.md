@@ -27,6 +27,7 @@ paths:
 - Halos (`src/features/halos`): bound dark-matter grains are absorbed into analytic NFW halos, which exert a field force and ship in `FrameData.halos`.
 - Galaxy model A (`GALAXY_A`) is the only galaxy model.
 - Galaxy records (`src/features/galaxyRecords`): one per halo, keyed by halo uid, every 2 game-s. A stellar body belongs to the halo it sits deepest in (out to `GALAXY_RECORDS.reach`); established after 12 stars for 30 s, big at 80. A merger ends the lighter key and points it at the survivor (`successor`, `liveKeyOf`). The frame ships `frame.galaxies`; the page tracker does not read them.
+- Rare worlds (LB-144, `src/systems/rareBirth.constants.ts`): moons clamped to a tenth of their planet, envelope planets to their host's share (`formation.ts`; the record's `ceiling`, `madeMass` for moon heat), a wide giant on a stream of its own, appended after the belts, and contact pairs (`contact.ts`). Read a host's planets through `effectiveSpec` with its ceiling. A rogue's `originBornAt` is for the page alone. A passing star tests `tearingX(planet.x)` (`strip.ts`), never `x` itself: past `STRIP.edgeX` it grows far slower than the orbit. A torn wide giant is left alone by every star and black hole for `ROGUE.wideShelter` seconds (`rogueHandlers.ts`).
 
 ## Impactors and things watched by the page
 

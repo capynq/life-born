@@ -44,7 +44,7 @@ export class CloseScenes {
       const frame = deps.client.latest
       const at = frame === null ? -1 : indexOfId(frame.id, frame.count, starId)
       return frame === null || at < 0 ? null : this.systemInput(frame, at, -1, -1, time, 0)
-    })
+    }, (sysId) => starSystemSeed(deps.seed, sysId))
   }
 
   beginFrame(): void {

@@ -7,7 +7,7 @@ import { railStars } from './civShare'
 import { TP_ICON } from './civCard'
 import { PATTERN_STATUS, STAGE_LOOK, STATUS_LOOK, type CivStatus } from './civRoster'
 
-/* Every civ's history as the page heard it (LB-124 life line): one entry per turning point, pattern start and end, contact, breakaway, ask, lost world and ending, with its year and the stage it fell in. It runs for every civ from page start (a few entries per civ per minute, capped), so a civ picked for watching mid-life already has a past. Stars won and lost are not entries (past about 100 stars they arrived every second and pushed the rare beats out of the cap): each civ keeps a series of its star count instead, one sample whenever the count the rail shows changed, thinned evenly once it is long. A civ first seen in a frame row (after a reload) gets what the row carries: its birth, the start of its stage, its pattern, its turning points without a year, a lost world. */
+/* Every civ's history as the page heard it (LB-124): one entry per turning point, pattern start and end, contact, breakaway, ask, lost world and ending, with its year and the stage it fell in. It runs for every civ from page start (a few entries per civ per minute, capped), so a civ picked for watching mid-life already has a past. Stars won and lost are not entries (past about 100 stars they arrived every second and pushed the rare beats out of the cap): each civ keeps a series of its star count instead, one sample whenever the count the rail shows changed, thinned evenly once it is long. A civ first seen in a frame row (after a reload) gets what the row carries: its birth, the start of its stage, its pattern, its turning points without a year, a lost world. */
 
 export type TimelineKind = 'found' | 'stage' | 'patternStart' | 'patternEnd' | 'tpOpen' | 'tpDecide' | 'ask' | 'contact' | 'split' | 'lostWorld' | 'ended'
 
@@ -32,6 +32,22 @@ export interface StarSample {
   year: number
   stage: number
   stars: number
+}
+
+export interface StarCount {
+  stars: number
+  /* The last change: positive for stars won, negative for stars lost, 0 for none heard; `at` names it. */
+  delta: number
+  at: number
+}
+
+export function starCountOf(samples: readonly StarSample[]): StarCount | null {
+  const last = samples[samples.length - 1]
+  if (last === undefined) {
+    return null
+  }
+  const before = samples[samples.length - 2]
+  return { stars: last.stars, delta: before === undefined ? 0 : last.stars - before.stars, at: last.seq }
 }
 
 interface Track {
@@ -97,7 +113,7 @@ export class CivTimeline {
     return this.tracks.get(civ)?.entries ?? EMPTY
   }
 
-  /* Each stage's start year as heard (or as a row gave it), for the strip's segments. */
+  /* Each stage's start year as heard (or as a row gave it), for the look-back's ages. */
   stagesOf(civ: number): ReadonlyMap<number, number> {
     return this.tracks.get(civ)?.stages ?? EMPTY_STAGES
   }

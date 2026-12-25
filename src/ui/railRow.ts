@@ -6,7 +6,7 @@ import { FLASH_MS, NEW_ROW_MS, RAIL_ICON } from './rail.constants'
 import { askLabel, rowLabel, starsLabel } from './railText'
 import type { RailRowView } from './railTypes'
 
-/* One people on the rail (LB-135): the shield, a badge while something is going on (gold with the question mark when they wait on an answer) and the stars held, or the picture of their age before they hold more than one. Rewritten only when its content changes. */
+/* One people on the rail (LB-135): the shield, a badge when something is new or an end is in sight (gold with the question mark when they wait on an answer) and the stars held, or the picture of their age before they hold more than one. Rewritten only when its content changes. */
 export class RailRow {
   readonly wrap: HTMLDivElement
   readonly button: HTMLButtonElement
@@ -47,7 +47,7 @@ export class RailRow {
   render(r: RailRowView, selected: boolean, watching: boolean): void {
     const ask = r.ask ?? ''
     const w = r.world ?? null
-    const sig = `${r.name}|${r.hue}|${r.emblem}|${r.stageIcon}|${r.stageText}|${r.stars}|${r.badge}|${r.badgeIcon}|${r.tone}|${r.trouble}|${r.ended}|${ask}|${selected}|${watching}|${w?.tip ?? ''}`
+    const sig = `${r.name}|${r.hue}|${r.emblem}|${r.stageIcon}|${r.stageText}|${r.stars}|${r.badge}|${r.badgeIcon}|${r.tone}|${r.trouble}|${r.sign}|${r.ended}|${ask}|${selected}|${watching}|${w?.tip ?? ''}`
     if (sig === this.sig) {
       return
     }
@@ -62,7 +62,7 @@ export class RailRow {
     this.button.setAttribute('aria-label', rowLabel([r.name, ask === '' ? '' : askLabel(ask), r.stageText, starsLabel(r.stars), w?.tip ?? '', r.badge]))
     this.button.setAttribute('aria-current', String(selected))
     this.emblem.style.backgroundImage = r.emblem === '' ? '' : `url(${r.emblem})`
-    const calm = r.badge === '' || r.tone === 'calm'
+    const calm = r.badge === '' || r.tone === 'calm' || !r.sign
     this.badge.hidden = ask === '' && calm
     this.badge.className = `civ-badge is-${ask === '' ? r.tone : 'gold'}`
     const icon = ask === '' ? r.badgeIcon : pixelUrl('bar-ask', ICONS[RAIL_ICON.ask])

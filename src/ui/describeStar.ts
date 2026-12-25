@@ -1,3 +1,4 @@
+import { areTouching } from '../render/touchingShape'
 import { Flag, Kind } from '../sim/bodies'
 import { AU_PER_X } from '../systems/constants'
 import type { PairDisplay } from '../systems/pairDisplay'
@@ -22,9 +23,11 @@ const PAIR_STAGE_NOTE: Partial<Record<PairStageLabel, string>> = {
 
 export const BINARY_KIND = 'Binary · two stars'
 
-/* What a pair is: one of the two may be too light to be a star. */
+export const TOUCHING_KIND = 'Touching stars'
+
+/* What a pair is: its two may share a skin, and one of them may be too light to be a star. */
 export function binaryKind(pair: PairDisplay): string {
-  return isBrownDwarf(pair.mB) && !isBrownDwarf(pair.mA) ? BROWN_WORDS.pair : BINARY_KIND
+  return areTouching(pair) ? TOUCHING_KIND : isBrownDwarf(pair.mB) && !isBrownDwarf(pair.mA) ? BROWN_WORDS.pair : BINARY_KIND
 }
 
 const PROGENITOR_KINDS: ReadonlySet<number> = new Set<number>([Kind.WhiteDwarf, Kind.NeutronStar])

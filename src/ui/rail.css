@@ -279,7 +279,7 @@
   margin: calc(var(--unit) * 3) 0 0 auto;
 }
 
-.civ-row.is-trouble > .civ-badge {
+.civ-row.is-trouble > .civ-badge.is-bad {
   animation: civ-pulse 1.2s ease-in-out infinite;
 }
 

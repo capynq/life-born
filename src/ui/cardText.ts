@@ -19,11 +19,6 @@ export const CARD_TEXT = {
   suns: 'Its two stars',
   moons: 'Its moons',
   portraitOfPeople: 'To the people here',
-  neighbours: 'Peoples they have met',
-  watch: 'Watch them',
-  watching: 'Watching',
-  watchTip: 'Watch them: follow them at their pace (W)',
-  watchingTip: 'Stop watching (W)',
   sparkTip: 'Stars they held over time; the white dot is now',
   sparkLabel: 'Stars held over time',
   release: 'Unsave',
@@ -52,10 +47,6 @@ export function pairTip(name: string): string {
 /* The mass of star A or B on the pair's card. */
 export function starMass(letter: string): { label: string; tip: string } {
   return { label: `Star ${letter}`, tip: `Mass of star ${letter}` }
-}
-
-export function neighbourTip(word: string, name: string): string {
-  return `${word}: ${name}. Click to go there`
 }
 
 /* What a fact means, where its line alone does not say it. */

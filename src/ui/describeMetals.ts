@@ -110,25 +110,29 @@ function plural(n: number, one: string, many: string): string {
   return n === 1 ? `1 ${one}` : `${n} ${many}`
 }
 
-/* The card line for a system whose birth metals left slots unbuilt: what never formed, and why. The metals line above it already gives the star's birth metals. A hot Jupiter that formed has swept the slots inside HOT_CLEAR_X, and one that never formed may have missed on its host's mass as well as its metals. */
-export function barrenLine(z: number, planets: readonly (Pick<PlanetSpec, 'index' | 'composition'> & { x?: number })[], barren: number): string | undefined {
+/* The card line for a system whose birth metals left slots unbuilt: what never formed, and why. The metals line above it already gives the star's birth metals. A hot Jupiter that formed has swept the slots inside HOT_CLEAR_X, and `metalShort` says whether a slot's metals alone kept it from forming: one they did not was too big for its host. */
+export function barrenLine<P extends Pick<PlanetSpec, 'index' | 'composition' | 'wide'> & { x?: number }>(z: number, planets: readonly P[], barren: number, metalShort: (planet: P) => boolean): string | undefined {
   if (barren === 0 || planets.length === 0) {
     return undefined
   }
-  const never = planets.filter((p) => p.index < 8 && ((barren >>> p.index) & 1) !== 0)
+  /* A wide giant is a rare extra, never one of the worlds a star is missing. */
+  const chain = planets.filter((p) => p.wide !== true)
+  const never = chain.filter((p) => p.index < 8 && ((barren >>> p.index) & 1) !== 0)
   if (never.length === 0) {
     return undefined
   }
-  const sweeper = planets.find((p) => p.composition === 'hotJupiter' && !never.includes(p))
+  const sweeper = chain.find((p) => p.composition === 'hotJupiter' && !never.includes(p))
   const swept = sweeper === undefined ? [] : never.filter((p) => p.index !== sweeper.index && (p.x ?? Infinity) < HOT_CLEAR_X)
   const left = never.filter((p) => !swept.includes(p))
-  const pool = planets.filter((p) => !swept.includes(p))
+  const pool = chain.filter((p) => !swept.includes(p))
   const parts: string[] = []
   if (swept.length > 0) {
     parts.push(`${plural(swept.length, 'world', 'worlds')} cleared by a hot Jupiter`)
   }
   if (left.length > 0) {
-    const cause = left.some((p) => p.composition === 'hotJupiter') ? 'too few metals or too light a host' : z > 0 ? 'too few metals at birth' : 'no metals at birth'
+    const metals = left.some(metalShort)
+    const host = !left.every(metalShort)
+    const cause = z <= 0 ? 'no metals at birth' : metals && host ? 'too few metals and too light a host' : host ? 'too light a host' : 'too few metals at birth'
     parts.push(`${neverPhrase(left, pool)} · ${cause}`)
   }
   const line = parts.join(' · ')

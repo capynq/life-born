@@ -22,6 +22,7 @@
   --fs: calc(16px * var(--ui-scale));
   --fs-sm: calc(14px * var(--ui-scale));
   --fs-xs: calc(13px * var(--ui-scale));
+  --fs-lg: calc(20px * var(--ui-scale));
   --fs-xl: calc(24px * var(--ui-scale));
   --dp: 1px;
   --q: calc(2 * var(--dp));
@@ -271,7 +272,7 @@
 }
 
 /* Keys: everything you press, from the bar's buttons to a choice in the settings, is one raised key with stepped corners. Its states: at rest, a dark key with a lit top edge; pointed at, its frame lights and its ground turns blue; pressed, the frame goes white and the picture sinks one art pixel under a shadow; on, a teal ground in a steady teal frame, calmer than the one under the pointer; off, a dark frame round a grey picture. */
-:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power, .ask-answer) {
+:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power) {
   --cut: var(--line-frame);
   color: var(--key-ink);
   background: var(--key);
@@ -281,31 +282,31 @@
 }
 
 /* The stepped corners of a key, a badge or a banner, --cut deep; a guide's outline and a count on a corner stand outside the box, so they lift it. */
-:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power, .ask-answer, .look-back-chip, .watch-mark, .guide-btn:not(.is-fresh), .guide-badge, .speed-pill, .civ-badge, .civ-news, .civ-banner, .civ-rung):not(.guide-live, :has(> .badge:not([hidden]), > .watch-count:not([hidden]))) {
+:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power, .look-back-chip, .guide-btn:not(.is-fresh), .guide-badge, .speed-pill, .civ-badge, .civ-news, .civ-banner, .civ-rung):not(.guide-live, :has(> .badge:not([hidden]))) {
   clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, calc(100% - var(--cut)) var(--cut), 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, var(--cut) calc(100% - var(--cut)), 0 calc(100% - var(--cut)), 0 var(--cut), var(--cut) var(--cut));
 }
 
-:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power, .ask-answer):is(:hover, :focus-visible):not(:disabled, .is-off, .is-waiting) {
+:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power):is(:hover, :focus-visible):not(:disabled, .is-off, .is-waiting) {
   background: var(--key-hot);
   border-color: var(--accent);
   box-shadow: inset 0 var(--unit) 0 var(--key-hot-lit);
   outline: none;
 }
 
-:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power, .ask-answer):is([aria-pressed='true'], .active, .is-on, .is-open) {
+:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power):is([aria-pressed='true'], .active, .is-on, .is-open) {
   color: var(--ink-strong);
   background: var(--key-on);
   border-color: var(--key-on-line);
   box-shadow: inset 0 var(--unit) 0 var(--key-on-lit);
 }
 
-:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power, .ask-answer):is([aria-pressed='true'], .active, .is-on, .is-open):is(:hover, :focus-visible) {
+:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power):is([aria-pressed='true'], .active, .is-on, .is-open):is(:hover, :focus-visible) {
   background: var(--key-on);
   border-color: var(--accent);
   box-shadow: inset 0 var(--unit) 0 var(--key-on-lit);
 }
 
-:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power, .ask-answer):active:not(:disabled, .is-off, .is-waiting) {
+:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power):active:not(:disabled, .is-off, .is-waiting) {
   background: var(--key-down);
   border-color: #f4f6ff;
   box-shadow: inset 0 var(--unit) 0 var(--shade);
@@ -315,18 +316,18 @@
   translate: 0 var(--unit);
 }
 
-:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power, .ask-answer):is(:disabled, .is-off, .is-waiting) {
+:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power):is(:disabled, .is-off, .is-waiting) {
   color: #56648a;
   background: var(--key);
   border-color: #1e2438;
   box-shadow: none;
 }
 
-:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power, .ask-answer):disabled {
+:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power):disabled {
   cursor: default;
 }
 
-:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power, .ask-answer):is(:disabled, .is-off, .is-waiting) .art {
+:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power):is(:disabled, .is-off, .is-waiting) .art {
   filter: grayscale(1) brightness(0.42);
 }
 
@@ -459,7 +460,7 @@
 }
 
 /* The tip stands aside for a question, and for the two windows that can reach it: the settings are taller than a card, the finder, unless folded to its bar, is wide in a narrow window or at a larger scale. */
-#ui.is-asking .hint,
+#ui.is-people:has(> .is-asked) .hint,
 #ui:has(> :is(.settings, .galaxy-list:not(.is-folded)):not([hidden])) .hint {
   visibility: hidden;
 }
@@ -2018,6 +2019,12 @@
   border-color: var(--attn-line);
 }
 
+.civ-badge.is-warn {
+  color: #f0a066;
+  background: #1a100a;
+  border-color: #a85a2a;
+}
+
 .civ-badge.is-bad {
   color: #ff9b8f;
   background: #1a0b0e;
@@ -2208,7 +2215,7 @@
   gap: var(--unit);
   max-width: calc(var(--unit) * 160);
 }
-/* A border is drawn on whole CSS pixels (1.5 device pixels at a 1.5 ratio), so the picture sits one unit in from the chip's edge, as on the life line's earlier chips, and stays on whole device pixels. */
+/* A border is drawn on whole CSS pixels (1.5 device pixels at a 1.5 ratio), so the picture sits one unit in from the chip's edge, and stays on whole device pixels. */
 .look-back-chip {
   --cut: var(--line-rule);
   display: block;

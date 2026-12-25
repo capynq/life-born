@@ -65,7 +65,7 @@ describe('one owner for the follow flag (LB-16)', () => {
 describe('one sender of the watched world (LB-124 W4)', () => {
   test('only WorldWatch asks the worker to watch a world; the dev hook pins through it', () => {
     expect(hits(/\.watchWorld\(/, ['src/app/worldWatch.ts'])).toEqual([
-      'src/app/civWiring.ts: w.lifeWatch.setMindsAction((host, slot, where) => mode.watchWorld(host, slot, where))',
+      'src/app/people/peopleWiring.ts: w.lifeWatch.setMindsAction((host, slot, where) => mode.watchWorld(host, slot, where))',
       'src/dev/worldHooks.ts: watchWorld: (sysId, slot = 0) => source.watchWorld(sysId === null ? null : { sysId, slot }),',
     ])
     expect(readFileSync(join(ROOT, 'src/app/devWiring.ts'), 'utf8')).toContain('watchWorld: (world: { sysId: number; slot: number } | null) => w.worldViews.watch.pin(world)')

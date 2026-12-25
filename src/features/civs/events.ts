@@ -1,6 +1,7 @@
 import type { Region } from '../../engine/region'
 import type { CivEventKind, CivSink } from '../../systems/civ/types'
 import { CIV } from '../../systems/civ/config'
+import { noteTaken } from './foes'
 import { lifeAfterEnd } from './people'
 import { civStateOf } from './state'
 
@@ -56,6 +57,9 @@ export function civSinkFor(region: Region): CivSink {
         return
       case 'split':
         ev.emit('civSplit', { civ, year, child: a })
+        return
+      case 'flip':
+        noteTaken(w, civ, b, year)
         return
       case 'swarmHalf':
         ev.emit('civSwarmHalf', { civ, year, sysId: w.graph.sys[a], host: civStateOf(region).host[a] ?? -1 })

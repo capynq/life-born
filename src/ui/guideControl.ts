@@ -17,7 +17,7 @@ const LOOK_BACK = '.look-back'
 const OTHERS = `${HOSTS}, ${LOOK_BACK}, .breadcrumb`
 /* Room kept round a part scrolled into view, so its outline (2 px out, 2 px wide) is not clipped. */
 const REVEAL_PX = 6
-const LIFE_CARD = '.life-card'
+const PEOPLE_CARD = '.people-card'
 
 function rectOf(node: Element): Rect {
   const b = node.getBoundingClientRect()
@@ -125,7 +125,7 @@ export class GuideControl {
     return this.openId
   }
 
-  /* The / key: the guide of the focused or hovered window (the Past guide for the look-back window, and for the life line under it while it is open), else the Past guide while the look-back window is open; false when there is none (the caller opens Help, the index). */
+  /* The / key: the guide of the focused or hovered window (the Past guide for the look-back window, and for the people's card under it while it is open), else the Past guide while the look-back window is open; false when there is none (the caller opens Help, the index). */
   fromKey(): boolean {
     const focused = document.activeElement instanceof HTMLElement && this.ui.contains(document.activeElement) ? document.activeElement : null
     if (this.panel !== null && this.openId !== null && focused !== null && this.panel.root.contains(focused)) {
@@ -134,7 +134,7 @@ export class GuideControl {
     }
     const hovered = [...document.querySelectorAll<HTMLElement>(':hover')].pop() ?? null
     for (const from of [focused, hovered]) {
-      if (from?.closest(LOOK_BACK) != null || (from?.closest(LIFE_CARD) != null && firstShown(this.ui, LOOK_BACK) !== null)) {
+      if (from?.closest(LOOK_BACK) != null || (from?.closest(PEOPLE_CARD) != null && firstShown(this.ui, LOOK_BACK) !== null)) {
         return this.openPast()
       }
       const host = from?.closest<HTMLElement>(HOSTS) ?? null
@@ -147,7 +147,7 @@ export class GuideControl {
     return firstShown(this.ui, LOOK_BACK) !== null && this.openPast()
   }
 
-  /* The look-back window floats outside the card and has no [?] of its own: the life line's Past guide is its guide. */
+  /* The look-back window floats outside the card and has no [?] of its own: the guide of the look-back is its guide. */
   private openPast(): boolean {
     if (this.openId === 'past') {
       this.close()

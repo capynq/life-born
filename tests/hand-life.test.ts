@@ -29,7 +29,7 @@ import type { FrameData } from '../src/worker/protocol'
 import { FIXTURE_MINDS, openSave } from './helpers/civSim'
 import { digestsOf, findPower, sendPower, type PowerTarget } from './helpers/handPowers'
 
-/* The glue between LB-8's hand (P2b) and life (P2c), on the minds fixture (seed 2 at 2,200 game-s): a climate nudge reaches the life read (record.hand.climate in the host facts, the (traits, climate) seen pair, a forced read at the nudge), a spell it ends is blamed on your hand (LIFE_CAUSE.hand), a step that would switch a living world's mode is refused at preview and apply, and the comet's fall carries cause hand, which LifeWatch keeps for the card and never tells. */
+/* The glue between LB-8's hand (P2b) and life (P2c), on the minds fixture (seed 2 at 2,400 game-s): a climate nudge reaches the life read (record.hand.climate in the host facts, the (traits, climate) seen pair, a forced read at the nudge), a spell it ends is blamed on your hand (LIFE_CAUSE.hand), a step that would switch a living world's mode is refused at preview and apply, and the comet's fall carries cause hand, which LifeWatch keeps for the card and never tells. */
 
 const TIMEOUT = 300_000
 
@@ -101,10 +101,13 @@ describe('a climate nudge reaches the life read', () => {
   test('a nudge that would switch a living world\'s mode is refused at the preview and at apply, and writes nothing', () => {
     const host = opened()
     const found = findTarget(host, 'climate', [-1, 1], (p, entry) => p.refusal === HAND_REFUSAL.endsLife && entry !== undefined && entry.mode !== 0 && entry.rung >= 1)
-    const before = entryAt(host, found.target) as LifeSlot
     expect({ cost: found.preview.cost, after: found.preview.after.mode }).toEqual({ cost: 0, after: found.preview.before.mode })
     send(host, 3, 'climate', found)
     expect(handStateOf(host.region)).toEqual({ spent: 0, last: [3, 0, HAND_REFUSAL.endsLife] })
+    /* The first press catches the world's life up to now, as every hand command does; the second finds it caught up. */
+    const before = { ...(entryAt(host, found.target) as LifeSlot) }
+    send(host, 4, 'climate', found)
+    expect(handStateOf(host.region)).toEqual({ spent: 0, last: [4, 0, HAND_REFUSAL.endsLife] })
     expect(recordAt(host, found.target).hand).toBeUndefined()
     expect(entryAt(host, found.target)).toMatchObject({ mode: before.mode, rung: before.rung, since: before.since })
   }, TIMEOUT)

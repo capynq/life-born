@@ -1,5 +1,8 @@
 import { hash32 } from '../sim/rng'
+import { EARTHS_PER_SUN } from './birthDisc.constants'
 import { AU_PER_X } from './constants'
+import { PLANET_HOST_SHARE, CLAMP_SLACK, WIDE } from './rareBirth.constants'
+import { isBrownDwarf } from './rareStars'
 import { GAME_MASS_PER_SUN } from './star'
 import { HOT_CLEAR_X, HOT_JUPITER_SPEC_CHANCE } from './variety'
 import type { PlanetSpec } from './types'
@@ -29,6 +32,8 @@ export const HOT_JUPITER_SOLAR_RATE = 0.007
 const HOT_HOST_EXPONENT = 2
 const UINT32_SCALE = 1 / 4294967296
 
+type Slot = Pick<PlanetSpec, 'index' | 'composition' | 'x' | 'wide'> & { massEarth?: number }
+
 export function isGiant(planet: Pick<PlanetSpec, 'composition'>): boolean {
   return planet.composition === 'gasGiant' || planet.composition === 'iceGiant' || planet.composition === 'hotJupiter'
 }
@@ -49,10 +54,36 @@ function slotDraw(worldSeed: number, sysId: number, index: number, salt: number)
   return hash32(hash32(hash32(worldSeed, sysId), index), salt) * UINT32_SCALE
 }
 
-/* Whether a slot forms around a star of `hostMass` (game mass) born at zRel = Z/Z☉ (the LB-63 planet rule). Every slot needs solids above the jittered Johnson & Li threshold at its clamped radius (a hot Jupiter's core forms out at the clamp and migrates in). A giant also needs its draw under 10^(β [Fe/H]), capped at 1, so the generator's giant rate stands for solar Z and richer stars gain none. A hot Jupiter follows its own rate instead. A star with no metals forms nothing. */
-export function formsWith(worldSeed: number, sysId: number, planet: Pick<PlanetSpec, 'index' | 'composition' | 'x'>, zRel: number, hostMass = GAME_MASS_PER_SUN): boolean {
-  if (!(zRel > 0)) {
+/* The most an envelope planet of a host of this birth mass may weigh, in Earths. */
+export function planetCeiling(hostMass: number): number {
+  return (PLANET_HOST_SHARE * hostMass * EARTHS_PER_SUN) / GAME_MASS_PER_SUN
+}
+
+/* No envelope planet forms round a brown dwarf, nor one too far over its host's ceiling. */
+function tooBigFor(planet: Pick<PlanetSpec, 'composition'> & { massEarth?: number }, hostMass: number): boolean {
+  return hasEnvelope(planet) && (isBrownDwarf(hostMass) || (planet.massEarth ?? 0) > CLAMP_SLACK * planetCeiling(hostMass))
+}
+
+/* The ceiling to hold a system's planets to, when one that forms is over it, else undefined. */
+export function clampCeiling(planets: readonly Pick<PlanetSpec, 'index' | 'composition' | 'massEarth'>[], never: number, hostMass: number): number | undefined {
+  const ceiling = planetCeiling(hostMass)
+  return planets.some((p) => hasEnvelope(p) && p.massEarth > ceiling && ((never >>> p.index) & 1) === 0) ? ceiling : undefined
+}
+
+/* Whether the star's birth mass lets the wide slot of its spec form: always from WIDE.heavySuns up, now and then from WIDE.midSuns, never below. */
+export function wideForms(worldSeed: number, sysId: number, hostMass: number): boolean {
+  const suns = hostMass / GAME_MASS_PER_SUN
+  const chance = suns >= WIDE.heavySuns ? WIDE.chance : suns >= WIDE.midSuns ? WIDE.chanceMid : 0
+  return slotDraw(worldSeed, sysId, 0, WIDE.gateSalt) * WIDE.chance < chance
+}
+
+/* Whether a slot forms around a star of `hostMass` (game mass) born at zRel = Z/Z☉ (the LB-63 planet rule). Every slot needs solids above the jittered Johnson & Li threshold at its clamped radius (a hot Jupiter's core forms out at the clamp and migrates in). A giant also needs its draw under 10^(β [Fe/H]), capped at 1, so the generator's giant rate stands for solar Z and richer stars gain none. A hot Jupiter follows its own rate instead. A star with no metals forms nothing. A wide giant is made by the disc breaking up, so any metals will do. */
+export function formsWith(worldSeed: number, sysId: number, planet: Slot, zRel: number, hostMass = GAME_MASS_PER_SUN): boolean {
+  if (!(zRel > 0) || tooBigFor(planet, hostMass)) {
     return false
+  }
+  if (planet.wide === true) {
+    return true
   }
   const feh = Math.log10(zRel)
   const hot = planet.composition === 'hotJupiter'
@@ -69,8 +100,16 @@ export function formsWith(worldSeed: number, sysId: number, planet: Pick<PlanetS
   return !isGiant(planet) || slotDraw(worldSeed, sysId, planet.index, GIANT_SALT) < Math.min(1, Math.pow(10, GIANT_BETA * feh))
 }
 
+/* A host no planet is too big for. */
+const ANY_HOST = 1000 * GAME_MASS_PER_SUN
+
+/* Whether the metals alone keep a slot from forming, whatever the star weighs. */
+export function metalsBlock(worldSeed: number, sysId: number, planet: Slot, zRel: number): boolean {
+  return !formsWith(worldSeed, sysId, planet, zRel, ANY_HOST)
+}
+
 /* A bit per slot that never forms for this metallicity and host. A hot Jupiter that forms has swept the inner system: every other slot inside HOT_CLEAR_X never forms. */
-export function barrenMask(worldSeed: number, sysId: number, planets: readonly Pick<PlanetSpec, 'index' | 'composition' | 'x'>[], zRel: number, hostMass = GAME_MASS_PER_SUN): number {
+export function barrenMask(worldSeed: number, sysId: number, planets: readonly Slot[], zRel: number, hostMass = GAME_MASS_PER_SUN): number {
   const sweeper = planets.find((planet) => planet.composition === 'hotJupiter' && formsWith(worldSeed, sysId, planet, zRel, hostMass))
   let bits = 0
   for (const planet of planets) {

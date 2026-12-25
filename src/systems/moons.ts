@@ -2,6 +2,7 @@ import { MOONS } from '../config'
 import { hash32 } from '../sim/rng'
 import { lightOfLum, planetStateFor } from './classify'
 import { AU_PER_X, FROZEN_K, T_EQ_K } from './constants'
+import { SNOW_X } from './moons.constants'
 import { isGiant } from './formation'
 import { modeOfState, type SlotMode } from './habitability'
 import { ladderOf, nextRung, PLANET_LIFE_SLOTS, type RungSpec } from './life'
@@ -46,7 +47,6 @@ const HEAT_RADIUS = 0.245
 const HEAT_ECC = 0.009
 const HEAT_XM = 0.085
 const AIR_REF_K = 288
-const SNOW_X = 1
 const KEY_MOONS = 8
 const MOON_DRAW_BASE = 64
 const ROGUE_DRAW_BASE = 128
@@ -121,7 +121,7 @@ export function moonWetDraw(sysSeed: number, slot: number, moon: number): number
 
 /* Icy beyond the snow line, as the generator's pickComposition; a giant's moon heated past volcanicHeat has lost its ice and is rock (an Io). Icy moons are wet; a rocky one is wet on a keyed draw. */
 export function moonFacts(sysSeed: number, parent: PlanetSpec, moon: MoonSpec, k: number): MoonFacts {
-  const heat = tidalHeat(parent.massEarth, moon)
+  const heat = tidalHeat(parent.madeMass ?? parent.massEarth, moon)
   const volcanic = isGiant(parent) && heat >= MOONS.volcanicHeat
   const composition: MoonComposition = parent.x >= SNOW_X && !volcanic ? 'icy' : 'rocky'
   const density = moonDensity(composition)

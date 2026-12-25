@@ -8,6 +8,7 @@ import { pairNowOf, placeDiscs, type PairNow } from './pairNow'
 import { PAIR_FRAME_MOST, PARTED_PX, SUNK_AS_ONE } from './pairPlace.constants'
 import { starDiscs, type StarView } from './starDisc'
 import { PAIR_FROM_PX } from './star.constants'
+import { areOne } from './touchingShape'
 
 /* Where one star of a pair is, or the pair as a whole, for all that looks at it: the follow, a flight, the wheel, a mark, a close-up (LB-137). */
 
@@ -58,9 +59,9 @@ export function drawnSunInto(out: { x: number; y: number }, now: PairNow, view: 
   return out
 }
 
-/* Whether the two are drawn as two stars that can be told apart. */
+/* Whether the two are drawn as two stars that can be told apart. Two that share a skin are one. */
 export function sunsParted(now: PairNow | undefined, view: Pick<StarView, 'radius'>, i: number, zoom: number): now is PairNow {
-  return now !== undefined && now.discs.b !== 0 && now.motion.sunk < SUNK_AS_ONE && now.places.sep * partedShare(view, i, zoom) * zoom >= PARTED_PX
+  return now !== undefined && now.discs.b !== 0 && now.motion.sunk < SUNK_AS_ONE && !areOne(now.motion.joined) && now.places.sep * partedShare(view, i, zoom) * zoom >= PARTED_PX
 }
 
 export function pairStarPlace(out: { x: number; y: number }, view: StarView & { x: ArrayLike<number>; y: ArrayLike<number> }, i: number, id: number, ask: PairAsk): PairNow | null {
@@ -75,7 +76,8 @@ export function pairStarPlace(out: { x: number; y: number }, view: StarView & { 
   starDiscs(view, i, zoom, seed, pair, discs)
   placeDiscs(now, zoom, discs, reach, places)
   const star = sun ?? ask.lead ?? leadSunOf(pair)
-  const share = partedShare(view, i, zoom) * (sun === undefined ? leadShare(zoom, pairFrameZoom(spec, motion.shape, pair.regime === 'close', view.pairs?.span ?? 0)) : 1)
+  /* A view of either of two that have joined holds both, so it does not swing with them. */
+  const share = partedShare(view, i, zoom) * (1 - motion.joined) * (sun === undefined ? leadShare(zoom, pairFrameZoom(spec, motion.shape, pair.regime === 'close', view.pairs?.span ?? 0)) : 1)
   out.x += (star === 0 ? places.ax : places.bx) * share - now.dx
   out.y += (star === 0 ? places.ay : places.by) * share - now.dy
   return now

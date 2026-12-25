@@ -41,8 +41,6 @@ export interface CardDom {
   ended: HTMLSpanElement
   byButton: HTMLButtonElement
   acts: CardActs
-  /* The end of the head: its keys, and those of the people watched. */
-  ends: HTMLDivElement
   portrait: PlanetPortrait
   starPortrait: StarPortrait
   galaxyPortrait: GalaxyPortrait
@@ -71,7 +69,7 @@ export interface CardDom {
   frame: CardFrame
 }
 
-/* The card's head: its name and what it is on the left (or its people's), its keys on the right. */
+/* The card's head: its name and what it is on the left, its keys on the right. */
 function buildHead(dom: CardDom, tips: TipLayer, handlers: InfoCardHandlers, beginRename: () => void): HTMLDivElement {
   dom.title = element('div', 'title')
   dom.titleText = element('span', 'title-text')
@@ -109,9 +107,7 @@ function buildHead(dom: CardDom, tips: TipLayer, handlers: InfoCardHandlers, beg
   kind.append(dom.word, dom.portrait.note.node, dom.alert)
   own.append(dom.title, dom.subtitle, dom.frame.handMark, kind, dom.ended, dom.byButton)
   const head = element('div', 'card-head')
-  dom.ends = element('div', 'card-ends')
-  dom.ends.append(dom.acts.root)
-  head.append(own, dom.frame.civ.head, dom.ends)
+  head.append(own, dom.acts.root)
   return head
 }
 
@@ -130,7 +126,7 @@ function buildSpark(tips: TipLayer): HTMLCanvasElement {
 export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRename: () => void, onTab: (tab: CardTab) => void): CardDom {
   const dom = {} as CardDom
   dom.root = element('div', 'panel card')
-  dom.frame = new CardFrame(tips, { pickCiv: (civ) => handlers.onPickCiv(civ), watch: handlers.onWatchCiv === undefined ? undefined : (civ) => handlers.onWatchCiv?.(civ) }, onTab, (action) => handlers.onHand?.(action))
+  dom.frame = new CardFrame(tips, onTab, (action) => handlers.onHand?.(action))
   dom.acts = new CardActs(tips, handlers)
   dom.portrait = new PlanetPortrait()
   dom.portrait.canvas.hidden = true
@@ -145,7 +141,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.galaxyPortrait.canvas.hidden = true
   dom.galaxyPortrait.canvas.classList.add('card-frame')
   const view = element('div', 'card-view')
-  view.append(dom.portrait.canvas, dom.starPortrait.canvas, dom.galaxyPortrait.canvas, dom.frame.civ.face)
+  view.append(dom.portrait.canvas, dom.starPortrait.canvas, dom.galaxyPortrait.canvas, dom.frame.face)
 
   const head = buildHead(dom, tips, handlers, beginRename)
 
@@ -173,7 +169,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.row = new SystemRow(tips, dom.strip, { star: () => handlers.onBack(), sun: (sun) => handlers.onSelectSun?.(sun), parent: () => handlers.onBackToPlanet(), moon: (index) => handlers.onSelectMoon(index), open: (tab) => dom.frame.tabs.open(tab) })
   dom.metalStrip = buildMetalStrip(tips)
   dom.foot = element('div', 'card-foot')
-  dom.foot.append(dom.row.root, dom.metalStrip.strip, dom.metalStrip.band, dom.frame.civ.neighbours)
+  dom.foot.append(dom.row.root, dom.metalStrip.strip, dom.metalStrip.band)
 
   dom.historyRows = Array.from({ length: HISTORY_ROWS }, () => element('div', 'line card-history-row'))
   dom.historyBox = element('div', 'card-history')
@@ -185,10 +181,10 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.releaseButton.dataset.tip = RELEASE_TIP
   attachElementTip(tips, dom.releaseButton)
   dom.releaseButton.addEventListener('click', () => handlers.onRelease())
-  dom.more = new MorePanel(tips, dom.acts.more, dom.frame.civ.more, [dom.strip.history, dom.historyBox, dom.releaseButton])
+  dom.more = new MorePanel(tips, dom.acts.more, [dom.strip.history, dom.historyBox, dom.releaseButton])
 
   const body = element('div', 'card-body')
-  body.append(head, dom.frame.tabs.mainPane, dom.frame.tabs.civPane, dom.foot)
+  body.append(head, dom.frame.tabs.mainPane, dom.foot)
   dom.root.append(view, body, dom.frame.guide)
   return dom
 }

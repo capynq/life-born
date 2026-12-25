@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { yearOfStep } from '../src/engine/civClock'
-import { CIV, END, STAGE, TP } from '../src/systems/civ/config'
+import { CIV, END, OPTION, STAGE, TP } from '../src/systems/civ/config'
 import { endCiv, endUniverse } from '../src/systems/civ/ends'
 import { galaxyMerged, homeWarning, homeWorldLost, hostLost, queueFound } from '../src/systems/civ/hooks'
 import { advance, advanceSteps } from '../src/systems/civ/loop'
+import { resolveTp } from '../src/systems/civ/outcomes'
 import { findCluster, queueBreakaway } from '../src/systems/civ/split'
 import { onLaunch } from '../src/systems/civ/stars'
 import type { CivWorld } from '../src/systems/civ/types'
@@ -100,6 +101,24 @@ describe('the end rule', () => {
     expect(b.tpState[TP.brink]).toBe(1)
     expect(b.tpCount).toBe(3)
     expect(b.stage).toBe(STAGE.inward)
+  })
+
+  test('a union the end rule refuses leaves the people standing and not joined; one it allows joins them', () => {
+    const g = galaxyGraph(4, 200, 50)
+    const w = createWorld(2, g, 0)
+    const [a, b] = injectStarfaring(w, [0, 100], w.civYear)
+    const meet = (tpCount: number): void => {
+      a.tpCount = tpCount
+      a.tpState[TP.contact] = 2
+      a.tpCause[TP.contact] = b.id
+      resolveTp(w, a, TP.contact, OPTION.union, w.civYear)
+    }
+    meet(2)
+    expect({ ended: a.ended, joined: a.joined }).toEqual({ ended: -1, joined: -1 })
+    meet(3)
+    expect({ cause: a.cause, joined: a.joined }).toEqual({ cause: END.other, joined: b.id })
+    expect(a.ended).toBeGreaterThanOrEqual(0)
+    expect(checkBooks(w)).toEqual([])
   })
 })
 

@@ -38,7 +38,6 @@ function rig(bodies: Body[]) {
   const view = { count: bodies.length, id: new Uint32Array(bodies.map((b) => b.id)), x: new Float64Array(bodies.map((b) => b.x)), y: new Float64Array(bodies.map((b) => b.y)), kind: new Uint8Array(bodies.length) }
   const drawn = { pick: view, systemTime: 0 }
   const cam = new CameraControl({
-    seed: 1,
     fate: {} as Fate,
     worldScale: 1,
     resumeSelected: null,

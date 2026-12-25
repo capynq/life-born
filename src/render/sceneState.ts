@@ -56,6 +56,8 @@ export interface SceneState {
   impacts?: ImpactDrawSet
   /* The drawn systems' worlds with their own surfaces (app/systemWorlds.ts); without it they are drawn in their class's two tones. */
   worldRig?: (starId: number, planetIndex: number, light: Light, time: number) => CloseBodyRig | null
+  /* The same for a giant alone with its disc. */
+  loneRig?: (id: number, light: Light, time: number) => CloseBodyRig | null
 }
 
 export interface ActiveSystem {

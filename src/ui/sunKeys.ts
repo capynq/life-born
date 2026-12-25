@@ -6,8 +6,20 @@ import { SUN_KEY_ART, SUN_KEY_LEAST, SUN_KEY_MOST } from './sunKeys.constants'
 
 export interface SunKeysView {
   suns: readonly { name: string; look: StarLook }[]
+  /* The one body the two make when they share a skin. */
+  whole?: StarLook | undefined
   /* The star the card shows, or null. */
   current: number | null
+}
+
+/* A key's picture; the key itself has the words. */
+export function keyPicture(): StarPortrait {
+  const picture = new StarPortrait(SUN_KEY_ART)
+  picture.canvas.className = 'art'
+  picture.canvas.removeAttribute('role')
+  picture.canvas.removeAttribute('aria-label')
+  picture.canvas.setAttribute('aria-hidden', 'true')
+  return picture
 }
 
 /* The two stars of a pair in the card's row of pictures (LB-137), each as it looks and as big against the other as on the map. */
@@ -26,11 +38,7 @@ export class SunKeys {
     this.keys = ([0, 1] as const).map((sun) => {
       const node = element('button', 'btn sys-sun')
       node.type = 'button'
-      const picture = new StarPortrait(SUN_KEY_ART)
-      picture.canvas.className = 'art'
-      picture.canvas.removeAttribute('role')
-      picture.canvas.removeAttribute('aria-label')
-      picture.canvas.setAttribute('aria-hidden', 'true')
+      const picture = keyPicture()
       node.append(picture.canvas)
       attachElementTip(tips, node)
       node.addEventListener('click', () => {

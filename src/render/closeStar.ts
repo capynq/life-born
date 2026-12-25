@@ -8,7 +8,8 @@ import { detailOf, StarEdge } from './starEdge'
 import { StarField } from './starField'
 import { StarMap, type Skin } from './starMap'
 import { markOf, overMark, spotsOfLook } from './starSpots'
-import { StarTones } from './starTones'
+import { tonesOf, type StarTones } from './starTones'
+import type { SkinSheet } from './smallSkin'
 import { turnOf } from './turnOf'
 import { drawCrowns } from './rare/crown'
 
@@ -46,17 +47,6 @@ type FaceInk = (x: number, y: number, px: number, py: number, o: number) => void
 
 /* The pixels x0 to x1 of row py: the first stands at (x, y) in radii of the face, the next (stepX, stepY) further on. */
 type RowRun = (py: number, x0: number, x1: number, x: number, y: number, stepX: number, stepY: number) => void
-
-const tones = new Map<StarKind, StarTones>()
-
-function tonesOf(kind: StarKind): StarTones {
-  let kept = tones.get(kind)
-  if (kept === undefined) {
-    kept = new StarTones(kind)
-    tones.set(kind, kept)
-  }
-  return kept
-}
 
 const LIT_TO = new Float64Array(16)
 
@@ -163,6 +153,12 @@ export class CloseStar {
   /* One slice of what the look still owes, once a drawn frame; the share of the surface that shows. */
   step(look: StarSurfaceLook): number {
     return stepBallTable() ? this.map.step(look) : 0
+  }
+
+  /* Its skin in this kind, once made as finely as it is read, for a pair that shares one skin (touchingDraw.ts). */
+  sheetOf(kind: StarKind): SkinSheet | null {
+    const { now, next, marks } = this.map
+    return next === null && now?.kind === kind && now.fine ? { points: now.points, marks, shift: 0 } : null
   }
 
   draw(fb: Framebuffer, cx: number, cy: number, r: number, look: StarSurfaceLook, view: StarView): void {

@@ -1,6 +1,8 @@
 import { whiteDwarfTempK } from '../render/closeRemnant'
 import type { PairsNow } from '../render/pairNow'
 import type { SunFacts } from '../render/sunFacts'
+import { sharedTempK, touchLookOf } from '../render/touchingLook'
+import { areTouching } from '../render/touchingShape'
 import { Flag, Kind } from '../sim/bodies'
 import type { PairDisplay } from '../systems/pairDisplay'
 import { AU_PER_X } from '../systems/constants'
@@ -36,10 +38,10 @@ export function pairTogetherLine(pair: PairDisplay, mean: number): string {
   return farthest - nearest < SWING_LEAST * farthest ? line : `${line} · ${PAIR_CARD_TEXT.swing(formatSignificant(nearest), formatSignificant(farthest))}`
 }
 
-function linesOf(star: SunFacts, age: number, name: string, naming: CardNaming | undefined): CardLines {
+function linesOf(star: SunFacts, age: number, name: string, naming: CardNaming | undefined, touching: boolean): CardLines {
   const own = naming === undefined ? undefined : { ...naming, name }
   if (!star.dwarf) {
-    return { ...rareStarLines(cardLines(Kind.Star, star.mass, star.giant ? Flag.Giant : 0, age, star.life, own), starMarks.of(star.id), true), title: name }
+    return { ...rareStarLines(cardLines(Kind.Star, star.mass, star.giant ? Flag.Giant : 0, age, star.life, own), touching ? undefined : starMarks.of(star.id), true), title: name }
   }
   /* Both stars are as old as each other: its years are counted from their one birth. */
   const lines = cardLines(Kind.WhiteDwarf, star.mass, 0, star.age, 0, own, { progenitor: progenitorOf(star.mass) })
@@ -53,16 +55,24 @@ export function pairStarCard(seed: number, frame: FrameData, index: number, sun:
     return null
   }
   const star = facts.suns[sun]
-  const own = { id: star.id, omega: star.omega, disc: null, marks: star.dwarf ? undefined : cardMarks(star.id) }
-  const kelvin = star.dwarf ? whiteDwarfTempK(star.age) : star.giant ? GIANT_K : starTempK(star.mass)
-  const lines = linesOf(star, frame.age[index], sunName(name, sun), naming)
+  /* A half of two that share a skin wears that skin, and nothing of its own. */
+  const touching = areTouching(facts.pair)
+  const own = { id: star.id, omega: star.omega, disc: null, marks: star.dwarf || touching ? undefined : cardMarks(star.id) }
+  const giant = touching ? facts.suns.some((one) => one.giant) : star.giant
+  const kelvin = star.dwarf ? whiteDwarfTempK(star.age) : giant ? GIANT_K : touching ? sharedTempK(facts.pair) : starTempK(star.mass)
+  const lines = linesOf(star, frame.age[index], sunName(name, sun), naming, touching)
   if (star.dwarf) {
     lines.stage = star.deadFor === null ? undefined : PAIR_CARD_TEXT.dead(formatYears(yearsOf(star.deadFor)))
+  }
+  const look = star.dwarf ? starLook(Kind.WhiteDwarf, 0, star.mass, star.age, 0, own) : starLook(Kind.Star, star.giant ? Flag.Giant : 0, star.mass, star.age, 0, own)
+  if (touching && look.face !== undefined) {
+    const { kind, spots } = touchLookOf(facts.pair, frame.id[index], giant)
+    look.face = { ...look.face, shared: true, surface: { kind, spots, oblate: 0, seed: star.id } }
   }
   return {
     lines,
     heat: PAIR_CARD_TEXT.heat(formatCount(Math.round(kelvin / HEAT_STEP_K) * HEAT_STEP_K)),
-    look: star.dwarf ? starLook(Kind.WhiteDwarf, 0, star.mass, star.age, 0, own) : starLook(Kind.Star, star.giant ? Flag.Giant : 0, star.mass, star.age, 0, own),
+    look,
     pair: pairTogetherLine(facts.pair, pairs?.of(frame.id[index])?.motion.mean ?? pairAnomaly(facts.pair, t)),
   }
 }

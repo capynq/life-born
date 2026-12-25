@@ -156,9 +156,12 @@ export class Codex implements FloatingPanel {
         clock,
       )
     }
-    if (this.current === 'saved' && at >= this.nextSavedAt) {
-      this.nextSavedAt = at + REFRESH_MS
-      this.savedList.render(this.savedRows())
+    if (this.current === 'saved') {
+      if (at >= this.nextSavedAt) {
+        this.nextSavedAt = at + REFRESH_MS
+        this.savedList.render(this.savedRows())
+      }
+      this.savedList.make()
     }
   }
 

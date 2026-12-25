@@ -2,13 +2,13 @@ import { describe, expect, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { BAND_H, BAND_W, GLOBE_W, SHIFT_W, TEMP_H, TEMP_W } from '../src/ui/cardPictures'
 import { applyArtUnit, ART_UNIT, artUnitPx, PORTRAIT_ART, SMALL_ART, SPRITE_ART } from '../src/ui/artUnit'
+import { LATE_FLIP } from '../src/ui/calendar.constants'
 import { CELL_H, CELL_W, CIV_SPARK_H, CIV_SPARK_W } from '../src/ui/civTab'
 import { EMBLEM_LARGE, EMBLEM_SMALL } from '../src/ui/civIcons'
 import { GALAXY_SPARK_H, GALAXY_SPARK_W } from '../src/ui/infoCardHistory'
 import { SLOT_ART_SIZE } from '../src/ui/planetStrip'
 import { CARD_PORTRAIT_ART } from '../src/ui/portrait'
 import { CARD_STAR_ART } from '../src/ui/starPortrait'
-import { areaColumns, WATCH_AREA_H } from '../src/ui/watchArea'
 
 /* The HUD's one pixel unit (LB-127): every picture in every window is its art size times one unit, the unit is whole device pixels at every UI scale and ratio, the picture sizes are few and named, and the windows share the line tokens, the one attention gold and the three type sizes. */
 
@@ -21,7 +21,7 @@ const list = (dir: string): string[] => readdirSync(new URL(`../src/${dir}`, imp
 const MODULES = [...list('ui').filter((f) => !f.startsWith('ui/guide')), ...list('app'), ...list('app/phases')]
 
 /* Where code sets a size for a reason other than a picture's box: the unit's own helpers, the small pictures drawn once at their art size, the camera's view size, and the watch strip's fill bars (percentages). */
-const SIZE_SETTERS: Record<string, number> = { 'ui/artUnit.ts': 2, 'ui/pixelCanvas.ts': 2, 'app/viewFit.ts': 2, 'ui/lifeTrack.ts': 2 }
+const SIZE_SETTERS: Record<string, number> = { 'ui/artUnit.ts': 2, 'ui/pixelCanvas.ts': 2, 'app/viewFit.ts': 2 }
 
 interface Rule {
   selector: string
@@ -103,7 +103,7 @@ describe('the HUD unit', () => {
     expect(CARD_STAR_ART).toBe(PORTRAIT_ART)
     expect(SLOT_ART_SIZE).toBe(SMALL_ART)
     expect(EMBLEM_LARGE).toEqual([EMBLEM_SMALL[0] * 2, EMBLEM_SMALL[1] * 2])
-    const sizes = [BAND_W, BAND_H, TEMP_W, TEMP_H, SHIFT_W, GLOBE_W, GALAXY_SPARK_W, GALAXY_SPARK_H, CIV_SPARK_W, CIV_SPARK_H, CELL_W, CELL_H, WATCH_AREA_H, ...EMBLEM_SMALL, ...EMBLEM_LARGE]
+    const sizes = [BAND_W, BAND_H, TEMP_W, TEMP_H, SHIFT_W, GLOBE_W, GALAXY_SPARK_W, GALAXY_SPARK_H, CIV_SPARK_W, CIV_SPARK_H, CELL_W, CELL_H, ...EMBLEM_SMALL, ...EMBLEM_LARGE]
     for (const size of sizes) {
       expect(Number.isInteger(size)).toBe(true)
       expect(size).toBeGreaterThan(0)
@@ -159,7 +159,7 @@ describe('the HUD unit', () => {
 })
 
 describe('whole device pixels', () => {
-  const PICTURE_HOLDERS = ['.controls', '.life-card', '.watch-mark', '.watch-now', '.watch-seg']
+  const PICTURE_HOLDERS = ['.controls', '.people-card', '.people-story']
 
   test('no length is a bare scale product: each is a --s token rounded to the device pixel grid', () => {
     const loose = CSS.replace(/--s\d+:[^;]*;/g, '').replace(/--(fs|unit)[\w-]*:[^;]*;/g, '')
@@ -228,11 +228,11 @@ describe('one HUD design', () => {
     expect(CSS).toMatch(/--attn: #ffd27a/)
   })
 
-  test('text takes one of the three sizes or the display size, outside the phone layout', () => {
+  test('text takes one of the three sizes, the state size of a people or the display size, outside the phone layout', () => {
     const bad: string[] = []
     for (const r of rules()) {
       for (const d of r.decls) {
-        if (/^font-size\s*:/.test(d) && !/var\(--fs(-sm|-xs|-xl)?\)|inherit/.test(d) && !r.phone) {
+        if (/^font-size\s*:/.test(d) && !/var\(--fs(-sm|-xs|-lg|-xl)?\)|inherit/.test(d) && !r.phone) {
           bad.push(`${r.selector} { ${d} }`)
         }
       }
@@ -241,15 +241,14 @@ describe('one HUD design', () => {
   })
 })
 
-describe('the area of the life line', () => {
-  test('is whole art pixels: one row per column inside the stage, none outside', () => {
-    const rows = areaColumns({ xs: [0.25, 0.5, 0.75], ys: [0, 1, 0.5], low: 0, top: 9 }, 41)
-    expect(rows.length).toBe(41)
-    expect(rows.slice(0, 10).every((y) => y === -1)).toBe(true)
-    expect(rows[10]).toBe(WATCH_AREA_H - 1)
-    expect(rows[21]).toBe(0)
-    expect(rows[30]).toBe(7)
-    expect(rows.slice(31).every((y) => y === -1)).toBe(true)
-    expect(rows.every((y) => Number.isInteger(y) && y < WATCH_AREA_H)).toBe(true)
+describe('words that were cut', () => {
+  test('the id on a card gives way before the name, and what is cut has its words in a tip', () => {
+    expect(CSS).toMatch(/\.card \.title \.name-tag \{\s*flex: 0 1000 auto;/)
+    expect(CSS).toMatch(/\.card \.name-text \{[^}]*text-overflow: ellipsis;/)
+  })
+
+  test('the late story words turn to the left of their line past the middle of the axis', () => {
+    expect(LATE_FLIP).toBe(0.5)
+    expect(CSS).toMatch(/\.calendar-late\.is-flipped \{[^}]*translate: round\(-100%, var\(--dp\)\) 0;/)
   })
 })

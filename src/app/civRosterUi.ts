@@ -27,6 +27,7 @@ import { TagRuler } from '../ui/tagRuler'
 import type { CivShields } from './civShields'
 import { CivRoster, STAGE_LOOK, STATUS_LOOK, type RosterRow } from './civRoster'
 import { galaxyShares, shareViewOf } from './civShare'
+import { dangerOf } from './people/view/peopleDanger'
 import { RailWorlds } from './railWorlds'
 import { ruinShown } from '../systems/world/ruins'
 import type { WorldRow } from './worldWatch'
@@ -328,7 +329,7 @@ export class CivPresence {
     for (const a of anchors) {
       const info = book.civs.get(a.civ)
       const hue = this.hueOf(a.civ, a.ended)
-      const status = this.roster.statusOf(a.civ, info, at)
+      const status = this.roster.happening(a.civ, info, at)
       out.push({
         key: `c${a.civ}`,
         civ: a.civ,
@@ -341,7 +342,7 @@ export class CivPresence {
         icon: iconUrl(a.ended ? 'ended' : this.stageIcon(a.civ, info?.stage ?? 0), a.ended),
         count: a.ended ? (ruinShown(book.epitaphs.get(a.civ)?.ended ?? book.worldYear, book.worldYear) ? 'ruins' : '') : String(a.stars),
         stars: !a.ended,
-        warn: status === 'war' || status === 'brink',
+        warn: status === 'war' || status === 'brink' || (info !== undefined && dangerOf(info) === 'near'),
         ended: a.ended,
         size: a.ended ? 0 : a.stars,
         small: a.ended || a.stars < SMALL_UNDER || farView,
@@ -409,6 +410,7 @@ export class CivPresence {
       badgeIcon: status.icon === null ? '' : iconUrl(status.icon),
       tone: status.tone,
       trouble: status.trouble,
+      sign: r.sign,
       ended: r.ended,
       ask: r.ended ? '' : (this.d.askOf?.(r.civ) ?? ''),
       world: r.ended ? null : this.worldOf(r.civ),

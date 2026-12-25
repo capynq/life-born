@@ -7,7 +7,7 @@ import type { SaveRecord } from '../src/save/format'
 import { foldBins, hazardRow } from '../src/systems/bombardment'
 import { openSimHost } from '../src/worker/simHost'
 
-const FIXTURES = ['save-seed2.600.v8.gz', 'save-seed2.2200.minds.v8.gz']
+const FIXTURES = ['save-seed2.600.v8.gz', 'save-seed2.2400.minds.v8.gz']
 const TIMEOUT = 300_000
 
 describe('the impact schedule on committed saves', () => {

@@ -43,6 +43,12 @@ export interface SystemRecord {
   never?: number
   bornZ?: number
   barren?: number
+  /* The most an envelope planet of this system weighs, in Earths, when one that formed is slightly over its host's share: it is read as this heavy. */
+  ceiling?: number
+  /* Only on a released rogue's record: when the system it comes from was born. The page alone reads it, for the disc a giant thrown out young still wears. */
+  originBornAt?: number
+  /* Only on a released rogue's record: what its host weighed as it was let go, game mass, the star's before its end where it died. The page alone reads it, for the width of that disc. */
+  originMass?: number
   /* The next bin of the impact schedule to fold (see systems/bombardment.ts). */
   bin?: number
   /* Two bits per slot: bit s, the wet state of slot s flipped from its spec; bit 8 + s, its air worn away. */
@@ -75,7 +81,10 @@ export interface HandRecord {
 export interface ReleaseOptions {
   guard?: number
   unbindMass?: number
+  origin?: RogueOrigin
 }
+
+export type RogueOrigin = Pick<SystemRecord, 'ceiling' | 'originBornAt' | 'originMass'>
 
 export interface PlanetLedger {
   stripped: Record<StripCause, number>
@@ -99,6 +108,8 @@ export interface Source {
 }
 
 export interface HostState extends Source {
+  /* The mass of the body, or for a remnant that of the star it was. */
+  originMass: number
   id: number
   kind: number
   record: SystemRecord | undefined

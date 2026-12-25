@@ -1,6 +1,9 @@
+import { MOONS } from '../config'
 import { Rng, hash32 } from '../sim/rng'
 import { SYSTEM_CACHE_CAP } from './constants'
+import { SNOW_X } from './moons.constants'
 import { moonPeriod, planetPeriod } from './kepler'
+import { MOON_MASS_SHARE, WIDE } from './rareBirth.constants'
 import { variantOf } from './variety'
 import type { BeltSpec, Composition, MoonSpec, PlanetSpec, SystemSpec } from './types'
 
@@ -68,8 +71,39 @@ export function generateSystem(starSeed: number): SystemSpec {
 function buildSystem(key: number): SystemSpec {
   const rng = new Rng(hash32(key, SALT_SYSTEM))
   const designation = `LB-${String(hash32(key, SALT_NAME) % 10000).padStart(4, '0')}`
-  const planets = buildPlanets(rng, key, designation)
-  return { designation, planets, belts: buildBelts(rng, planets) }
+  const chain = buildPlanets(rng, key, designation)
+  const belts = buildBelts(rng, chain)
+  const wide = buildWide(key, designation, chain)
+  return { designation, planets: wide === null ? chain : [...chain, wide], belts }
+}
+
+/* A cold giant past the chain and its comet belt, from its own stream so that both stay as they were. Whether it forms is up to the star's birth mass. */
+function buildWide(key: number, designation: string, chain: readonly PlanetSpec[]): PlanetSpec | null {
+  const rng = new Rng(hash32(key, WIDE.salt))
+  if (rng.next() >= WIDE.chance || chain.length >= WIDE.slotsMost) {
+    return null
+  }
+  const x = logUniform(rng, WIDE.x)
+  const e = rng.range(WIDE.ecc[0], WIDE.ecc[1])
+  const outer = chain.length > 0 ? chain[chain.length - 1].x : 0
+  if (x * (1 - e) <= KUIPER_TO * outer) {
+    return null
+  }
+  const omega = rng.range(0, TAU)
+  const m0 = rng.range(0, TAU)
+  const massEarth = logUniform(rng, WIDE.mass)
+  const index = chain.length
+  const name = planetName(designation, index)
+  const moons: MoonSpec[] = []
+  const moonCount = rng.int(0, GIANT_MOONS_MAX + 1)
+  for (let k = 0; k < moonCount; k++) {
+    moons.push(buildMoon(rng, name, k))
+  }
+  return { name, index, x, e, omega, m0, period: planetPeriod(x), composition: 'gasGiant', massEarth, radiusEarth: radiusFor('gasGiant', massEarth), wet: false, wide: true, moons }
+}
+
+function planetName(designation: string, index: number): string {
+  return `${designation} ${String.fromCharCode(LETTER_BASE + index)}`
 }
 
 function buildPlanets(rng: Rng, key: number, designation: string): PlanetSpec[] {
@@ -87,7 +121,7 @@ function buildPlanets(rng: Rng, key: number, designation: string): PlanetSpec[] 
 }
 
 function buildPlanet(rng: Rng, key: number, designation: string, index: number, chainX: number): PlanetSpec {
-  const name = `${designation} ${String.fromCharCode(LETTER_BASE + index)}`
+  const name = planetName(designation, index)
   const rolledE = rng.next() < ECC_RARE_CHANCE ? rng.range(ECC_RARE[0], ECC_RARE[1]) : rng.range(ECC[0], ECC[1])
   const omega = rng.range(0, TAU)
   const m0 = rng.range(0, TAU)
@@ -107,6 +141,10 @@ function buildPlanet(rng: Rng, key: number, designation: string, index: number, 
   for (let k = 0; k < moonCount; k++) {
     moons.push(buildMoon(rng, name, k))
   }
+  const radiusMost = moonRadiusMost(massEarth, x)
+  for (const moon of moons) {
+    moon.radiusEarth = Math.min(moon.radiusEarth, radiusMost)
+  }
   return {
     name,
     index,
@@ -121,6 +159,11 @@ function buildPlanet(rng: Rng, key: number, designation: string, index: number, 
     wet,
     moons: composition === 'hotJupiter' ? [] : moons,
   }
+}
+
+/* The widest a moon may be and still hold no more than its share of the planet's mass, at the density its side of the snow line gives it. */
+function moonRadiusMost(massEarth: number, x: number): number {
+  return Math.cbrt((MOON_MASS_SHARE * massEarth) / (x >= SNOW_X ? MOONS.icyDensity : MOONS.rockyDensity))
 }
 
 function buildMoon(rng: Rng, planetName: string, k: number): MoonSpec {

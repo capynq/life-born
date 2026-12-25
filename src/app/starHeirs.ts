@@ -8,10 +8,13 @@ import type { CloseUp } from './closeUp'
 import type { Passing } from './pairBook'
 import { pairDeaths } from './pairDeaths'
 import type { SelectionControl } from './selectionControl'
+import type { SystemWorlds } from './systemWorlds'
 
 /* The body an event makes of `id`: -1 where it leaves none, null where it does not touch it. */
 function madeOf(event: SimEvent, id: number): number | null {
   switch (event.type) {
+    case 'starDied':
+      return event.id === id && event.which === undefined ? event.remnantId : null
     case 'starCollision':
       return event.aId === id || event.bId === id ? event.remnantId : null
     case 'remnantCollapsed':
@@ -25,15 +28,20 @@ function madeOf(event: SimEvent, id: number): number | null {
   }
 }
 
+/* The body that the worlds of `id` go round after an event, null for none: of two stars that meet, the heavier keeps its own. */
+function hostOf(event: SimEvent, id: number): number | null {
+  return event.type === 'starDied' || (event.type === 'starCollision' && event.heavyId === id) ? madeOf(event, id) : null
+}
+
 export interface StarHeirsDeps {
   client: Pick<SimClient, 'latest'>
   intake: { readonly pairs: { readonly passing: Passing | null } }
-  selector: Pick<SelectionControl, 'sun' | 'snapshot' | 'passTo' | 'dropSun' | 'planet'>
+  selector: Pick<SelectionControl, 'sun' | 'self' | 'snapshot' | 'passTo' | 'dropSun' | 'planet'>
   cam: Pick<CameraControl, 'passFocus'>
-  closeUp: Pick<CloseUp, 'passGoal' | 'easeToCap'>
+  closeUp: Pick<CloseUp, 'passGoal' | 'easeToCap'> & { readonly worlds: Pick<SystemWorlds, 'passAll'> }
 }
 
-/* Who the choice goes to when a star of the chosen pair dies (LB-137): what the dead star left, if it left a body of its own, else the star that lives on, which keeps the pair's id; and from both to the one body the sim makes of them at the last death or a collision, which the worlds go on with. Told of the events ahead of the view's step, right after PairBook, so the camera goes on from the place it held. */
+/* Who the choice goes to when a star of the chosen pair dies (LB-137): what the dead star left, if it left a body of its own, else the star that lives on, which keeps the pair's id; and from both to the one body the sim makes of them at the last death or a collision, which the worlds go on with. The same for a star that was always alone, while a world of it or its own close-up is chosen (LB-144). Told of the events ahead of the view's step, right after PairBook, so the camera goes on from the place it held. */
 export class StarHeirs {
   private left: { id: number; which: SunIndex; remnant: number } | null = null
   /* A choice on its way to a body that the same frame has already used up: a later event of the batch says what became of it. */
@@ -47,9 +55,10 @@ export class StarHeirs {
   note(event: SimEvent): void {
     this.remember(event)
     this.follow(event)
+    const { selector } = this.d
     const { passing } = this.d.intake.pairs
-    if (passing !== null) {
-      this.passAll(passing)
+    if (passing !== null && passing.id === selector.snapshot().star) {
+      this.passAll(passing, selector.planet !== null || selector.sun === passing.at)
       return
     }
     if (event.type === 'starDied' && event.which !== undefined && event.remnantId !== event.id) {
@@ -57,25 +66,44 @@ export class StarHeirs {
       return
     }
     if (event.type !== 'pairBroken') {
+      this.passLone(event)
       return
     }
     const left = this.left
     this.left = null
-    const { selector } = this.d
     if (selector.snapshot().star === event.id && selector.planet === null) {
       this.pass(event.id, event.lost, left !== null && left.id === event.id && left.which === event.lost ? left.remnant : -1)
     }
   }
 
+  private passLone(event: SimEvent): void {
+    if (event.type !== 'starDied' && event.type !== 'starCollision') {
+      return
+    }
+    const { selector } = this.d
+    const { star } = selector.snapshot()
+    if (star === null || (selector.planet === null && !selector.self)) {
+      return
+    }
+    const to = this.heirIn(event, star)
+    if (to !== null && to >= 0) {
+      this.passAll({ id: star, to, at: 0 }, hostOf(event, star) !== null)
+    }
+  }
+
+  private heirIn(event: SimEvent, id: number): number | null {
+    return this.d.selector.planet === null ? madeOf(event, id) : hostOf(event, id)
+  }
+
   private follow(event: SimEvent): void {
     const owed = this.onward
-    const next = owed === null ? null : madeOf(event, owed.to)
+    const next = owed === null ? null : this.heirIn(event, owed.to)
     if (owed === null || next === null) {
       return
     }
     this.onward = null
     if (next >= 0) {
-      this.passAll({ ...owed, to: next }, true)
+      this.passAll({ ...owed, to: next }, false)
     }
   }
 
@@ -118,10 +146,10 @@ export class StarHeirs {
     closeUp.easeToCap()
   }
 
-  /* A world stays chosen where the new body has worlds; where it has none the sim has thrown them out. */
-  private passAll({ id, to, at }: Passing, far = false): void {
+  /* A world stays chosen where the new body has worlds; where it has none the sim has thrown them out. The view stays with `stays`; else, as over a chain, the new body is nowhere near the place held, and the follow goes over to it. */
+  private passAll({ id, to, at }: Passing, stays: boolean): void {
     const { client, selector, cam, closeUp } = this.d
-    const { sun, planet } = selector
+    const { planet } = selector
     const { latest } = client
     if (selector.snapshot().star !== id || latest === null) {
       return
@@ -135,10 +163,9 @@ export class StarHeirs {
       return
     }
     selector.passTo(to)
-    /* Over a chain the new body is nowhere near the place held, so the follow goes over to it. */
-    const stays = !far && (planet !== null || sun === at)
     cam.passFocus(id, stays ? at : null, to)
     closeUp.passGoal(id, to)
+    closeUp.worlds.passAll(id, to)
     closeUp.easeToCap(!stays)
   }
 }

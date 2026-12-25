@@ -24,10 +24,13 @@ import type { CivPage } from '../civWiring'
 import type { HandWiring } from '../handWiring'
 import type { Opening } from '../opening'
 import type { SelectionControl } from '../selectionControl'
+import type { SimEvent } from '../../engine/events'
 import type { TickContext } from '../tickContext'
 import type { CameraControl } from '../cameraControl'
 import type { CloseUp } from '../closeUp'
 import { StarHeirs } from '../starHeirs'
+import { noteTorn } from '../tornWorld'
+import type { WorldLookup } from '../worldLookup'
 
 const STAR_FLASH_RADIUS = 12
 const STAR_FLASH_DURATION = 0.9
@@ -60,6 +63,7 @@ export interface EventsPhaseDeps {
   cam: CameraControl
   closeUp: CloseUp
   planetResume: Pick<PlanetResume, 'restore'>
+  lookup: Pick<WorldLookup, 'hostAt'>
   input: Pick<Input, 'noteBang'>
 }
 
@@ -106,6 +110,12 @@ export class EventsPhase {
     this.d.civPage.stepWatch()
   }
 
+  /* A star that ends in another body, a world torn away from its star. */
+  private noteEnds(raw: SimEvent): void {
+    this.heirs.note(raw)
+    noteTorn(this.d, raw)
+  }
+
   private playSimEvents(c: TickContext): void {
     const { client, intake, scene, hud, feedWiring, opening, bangFx, galaxyWatch, milestones, onboarding, titleCard, input } = this.d
     const { at, realTime } = c
@@ -113,7 +123,7 @@ export class EventsPhase {
     remnantBook.clock(client.latest?.time ?? 0)
     for (const raw of client.drainEvents()) {
       const event = intake.pairs.note(raw)
-      this.heirs.note(raw)
+      this.noteEnds(raw)
       remnantBook.note(event, realTime)
       if (event.type === 'cosmicFate') {
         opening.onEvent(event.kind)

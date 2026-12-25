@@ -14,7 +14,7 @@ import { writeUniverseFile } from '../src/save/universeFile'
 import { SimHost } from '../src/worker/simHost'
 
 const TIMEOUT = 180_000
-const LATE = new URL('./fixtures/save-seed3.5888.coarse.v8.gz', import.meta.url).pathname
+const LATE = new URL('./fixtures/save-seed4.6012.coarse.v8.gz', import.meta.url).pathname
 const SEED = 2
 const SAVE_STEP = 6000
 const END_STEP = 9000

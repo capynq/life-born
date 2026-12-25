@@ -51,7 +51,7 @@ export function createCrumbPort(w: CrumbWorld): CrumbPort {
       seen = { starId, galaxy: { uid: galaxy.uid, name: galaxy.name }, at: performance.now() }
       return galaxy
     }
-    return seen !== null && selector.passedFrom(starId) === seen.starId && performance.now() - seen.at < GALAXY_STANDS_MS ? seen.galaxy : null
+    return seen !== null && starId === selection.id && selector.cameFrom(seen.starId) && performance.now() - seen.at < GALAXY_STANDS_MS ? seen.galaxy : null
   }
   return {
     starId: () => selection.id,

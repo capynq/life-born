@@ -4,11 +4,9 @@
   --s30: round(calc(30px * var(--ui-scale)), var(--q));
   --s34: round(calc(34px * var(--ui-scale)), var(--q));
   --s38: round(calc(38px * var(--ui-scale)), var(--q));
-  --s42: round(calc(42px * var(--ui-scale)), var(--q));
   --s48: round(calc(48px * var(--ui-scale)), var(--q));
   --s50: round(calc(50px * var(--ui-scale)), var(--q));
   --s164: round(calc(164px * var(--ui-scale)), var(--q));
-  --s240: round(calc(240px * var(--ui-scale)), var(--q));
   /* A picture shown at twice the size where the card has the room. */
   --unit-1: var(--unit);
   --unit-2: calc(var(--unit) * 2);
@@ -46,7 +44,7 @@
 
 /* Boxes as wide as their text, with a picture in or after them: rounded up to a device pixel, as style.css does for the other windows. */
 @supports (width: calc-size(fit-content, size)) {
-  :where(#ui) :is(.card-fact, .card-traffic-item, .card-civ-name, .card-civ-watch, .hand-pics, .hand-foot, .ask-title, .ask-left, .life-num, .life-tick, .watch-stop) {
+  :where(#ui) :is(.card-fact, .card-traffic-item, .card-civ-name, .hand-pics, .hand-foot, .ask-left, .life-num, .life-tick) {
     width: calc-size(fit-content, round(up, size, var(--dp)));
   }
 }
@@ -98,15 +96,11 @@
   display: block;
 }
 
-.card.is-civ .card-view > .card-frame {
-  display: none;
-}
-
-.card:is(.is-civ, .is-compact.has-face) .card-civ-frame {
+:is(.people-card, .card.is-compact.has-face) .card-civ-frame {
   display: block;
 }
 
-.card:not(.is-civ).is-compact .card-civ-frame {
+.card.is-compact .card-civ-frame {
   cursor: pointer;
 }
 
@@ -134,18 +128,12 @@
   gap: var(--s8);
 }
 
-.card-own,
-.card-civ-head {
+.card-own {
   flex: 1 1 0;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--s10);
-}
-
-.card.is-civ .card-own,
-.card:not(.is-civ) .card-civ-head {
-  display: none;
 }
 
 .card .title,
@@ -310,8 +298,7 @@
 }
 
 /* The band under it: columns with a thin line between them. */
-.card-pane,
-.card-civ {
+.card-pane {
   min-height: 0;
   min-width: 0;
   display: flex;
@@ -319,16 +306,11 @@
   gap: var(--col-gap);
 }
 
-.card-civ {
-  flex: 1 1 0;
-}
-
 .card-pane[hidden] {
   display: none;
 }
 
-.card-pane > :not(.card-civ, .card-tale),
-.card-civ > :not(.card-civ-life) {
+.card-pane > :not(.card-tale) {
   box-sizing: border-box;
   padding-left: var(--col-gap);
   border-left: var(--line-rule) solid var(--rule);
@@ -404,10 +386,6 @@
 .card-foot > .card-low > .card-traffic {
   flex-wrap: wrap;
   gap: 0 var(--s10);
-}
-
-.card.is-civ .card-foot > .card-low {
-  display: none;
 }
 
 /* Short facts: a quiet label and its value, three to a column. */
@@ -917,7 +895,7 @@
 }
 
 /* While it is open the row of pictures gives it its place, so its words are whole; the powers stay where they were. */
-.card:not(.is-civ):has(.hand-preview:not([hidden])) .card-foot {
+.card:has(.hand-preview:not([hidden])) .card-foot {
   display: none;
 }
 
@@ -1027,23 +1005,6 @@
   -webkit-font-smoothing: none;
 }
 
-.card-civ-head .civ-badge {
-  flex: none;
-  gap: var(--s4);
-  padding: 0 var(--s8) 0 var(--s2);
-}
-
-.card-civ-watch {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s6);
-  margin-left: auto;
-  padding: 0 var(--s8) 0 var(--s6);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-}
-
 .card-civ-life {
   flex: 1 1 0;
   min-width: 0;
@@ -1081,21 +1042,11 @@
   cursor: help;
 }
 
-.card-civ.is-ended .card-civ-holds {
-  display: none;
-}
-
-.card-foot > .card-civ-spark {
-  margin-left: auto;
-}
-
-.card:not(.is-civ) .card-foot > .card-civ-spark {
+.card-more-civ.is-ended .card-civ-holds {
   display: none;
 }
 
 .card-civ-meters {
-  flex: none;
-  width: var(--s240);
   display: grid;
   align-content: center;
   gap: var(--s2);
@@ -1114,14 +1065,6 @@
   cursor: help;
 }
 
-.card.is-narrow .card-civ-meters {
-  width: auto;
-}
-
-.card.is-narrow .card-civ-meter-label {
-  display: none;
-}
-
 .card-civ-bar {
   grid-column: 3;
   display: flex;
@@ -1137,11 +1080,6 @@
 .card-civ-bar i.is-on {
   background: var(--civ-hue, var(--accent));
   box-shadow: inset 0 var(--unit) 0 color-mix(in srgb, var(--civ-hue, var(--accent)) 60%, #f4f6ff), inset 0 calc(var(--unit) * -1) 0 color-mix(in srgb, var(--civ-hue, var(--accent)) 60%, var(--shade));
-}
-
-.card-civ > .card-civ-turns {
-  flex: none;
-  align-content: center;
 }
 
 .is-ended :is(.card-civ-emblem, .card-civ-ladder),
@@ -1337,32 +1275,7 @@
   border-color: var(--accent);
 }
 
-.card-civ-rel {
-  display: none;
-  align-items: center;
-  gap: var(--s3);
-  margin-left: auto;
-}
-
-.card.is-civ .card-civ-rel:not([hidden]) {
-  display: flex;
-}
-
-.card-civ-rel > .civ-icon {
-  margin-right: var(--s6);
-}
-
-.card .sys-shield.is-other {
-  width: var(--s36);
-  height: var(--s42);
-  background: color-mix(in srgb, var(--civ-hue, var(--border)) 22%, var(--key));
-}
-
 /* A galaxy's metals, zone by zone. */
-.card.is-civ :is(.card-metals, .card-band) {
-  display: none;
-}
-
 .card-metals {
   flex: none;
   display: flex;
@@ -1426,16 +1339,12 @@
 }
 
 /* Focus always shows inside the box: the stepped corners cut what stands outside it, and a key that is on already has a lit frame. */
-:is(.card, .card-more) :is(.btn, .btn-text, .world-view, .hand-power, .strip-slot, .civ-badge):focus-visible {
+:is(.card, .card-more) :is(.btn, .btn-text, .world-view, .hand-power, .strip-slot):focus-visible {
   outline: var(--line-frame) solid var(--ink-strong);
   outline-offset: calc(-2 * var(--line-frame));
 }
 
-.card .civ-badge:focus-visible {
-  outline-offset: calc(-1 * var(--line-frame));
-}
-
-.card [tabindex]:not(.civ-badge):focus-visible {
+.card [tabindex]:focus-visible {
   outline: var(--line-rule) solid var(--accent);
 }
 
@@ -1459,7 +1368,8 @@
   gap: var(--s10) var(--s24);
 }
 
-.card-more-main {
+.card-more-main,
+.card-more-civ {
   flex-wrap: wrap;
 }
 
@@ -1506,9 +1416,14 @@
   color: #c0cbdc;
 }
 
+/* Three blocks side by side, and under them a row of the peoples they met and the key to their star. */
 .card-more-civ > * {
-  flex: 0 0 round(down, calc((100% - 2 * var(--s24)) / 3), var(--dp));
+  flex: 0 0 max(calc(var(--unit) * 100), round(down, calc((100% - 2 * var(--s24)) / 3), var(--dp)));
   min-width: 0;
+}
+
+.card-more-civ > .card-civ-foot {
+  flex-basis: 100%;
 }
 
 .card-more-civ .card-civ-motto {
@@ -1544,9 +1459,14 @@
   white-space: nowrap;
 }
 
+.card-civ-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4) var(--s8);
+}
+
 .card-civ-met {
-  display: grid;
-  gap: var(--s4);
+  display: contents;
 }
 
 .card-civ-met[hidden] {
@@ -1556,6 +1476,7 @@
 .card-civ-other {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
+  width: auto;
   text-align: left;
   font-size: var(--fs-sm);
 }

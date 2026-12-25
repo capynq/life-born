@@ -1,6 +1,6 @@
 import type { Camera } from '../render/camera'
 import { stripMove } from '../render/selectionMove'
-import { isPresent, systemOfStar } from '../systems'
+import { isPresent } from '../systems'
 import type { Action } from '../ui/actions'
 import type { InfoCardHandlers } from '../ui/infoCard'
 import { indexOfId, type SelectionView } from '../ui/selection'
@@ -18,7 +18,6 @@ import type { SettingsUi } from './settingsWiring'
 import type { WorldLookup } from './worldLookup'
 
 export interface CardWorld {
-  seed: number
   client: Pick<SimClient, 'latest'>
   camera: Camera
   naming: Pick<Naming, 'beginRename' | 'checkName' | 'rename'>
@@ -30,7 +29,7 @@ export interface CardWorld {
   ended: () => Pick<EndedStar, 'followOffered'>
   settingsUi: Pick<SettingsUi, 'clouds' | 'setClouds'>
   dispatch: (action: Action) => void
-  civs: { presence: { pick(civ: number, frame: FrameData | null): void }; toggleWatch(civ: number): void }
+  civs: { presence: { pick(civ: number, frame: FrameData | null): void } }
   hand: Pick<HandWiring, 'act'>
 }
 
@@ -86,7 +85,7 @@ export function createCardHandlers(world: () => CardWorld): InfoCardHandlers {
       selector.selectPlanet(selection.id, selector.planet.index, selector.planet.name)
     },
     onSelectPlanet: (index) => {
-      const { seed, client, camera, selection, selector, lookup, cam, closeUp } = world()
+      const { client, camera, selection, selector, lookup, cam, closeUp } = world()
       const frame = client.latest
       const starId = selection.id
       if (!frame || starId === null) {
@@ -105,7 +104,7 @@ export function createCardHandlers(world: () => CardWorld): InfoCardHandlers {
         return
       }
       const move = closeUp.moveTo(starId)
-      const framing = camera.framesSystem(systemOfStar(seed, lookup.systemIdOfBody(starId)))
+      const framing = camera.framesSystem(lookup.systemAround(starId))
       selector.selectPlanet(starId, index, planet.name)
       if (stripMove(move, framing) === 'glide') {
         cam.glideToPlanet()
@@ -130,9 +129,6 @@ export function createCardHandlers(world: () => CardWorld): InfoCardHandlers {
     onPickCiv: (civ) => {
       const { civs, client } = world()
       civs.presence.pick(civ, client.latest ?? null)
-    },
-    onWatchCiv: (civ) => {
-      world().civs.toggleWatch(civ)
     },
     onHand: (action) => {
       world().hand.act(action)

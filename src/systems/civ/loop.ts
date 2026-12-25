@@ -1,4 +1,5 @@
 import { yearOfStep } from '../../engine/civClock'
+import { askByKey, closeAsk, watchWorld } from './askers'
 import { BRINK_CAUSE, END, KEY } from './config'
 import { civStride } from './curve'
 import { brink, endCiv } from './ends'
@@ -10,7 +11,7 @@ import { onProbe } from './probes'
 import { foundBreakaway } from './split'
 import { civTier, onAbandon, onLaunch, onSettle } from './stars'
 import { stepLights } from './trade'
-import { addAsk, closeAsk, decideTp, onTpOpen, optionAllowed, watchKey } from './turns'
+import { decideTp, onTpOpen, optionAllowed } from './turns'
 import type { CivCommand, CivWorld } from './types'
 import { drainRelabels, isLive } from './world'
 
@@ -18,23 +19,11 @@ const ports = new WeakMap<CivWorld, CommandPort>()
 
 function applyOne(w: CivWorld, command: CivCommand, year: number): void {
   if (command.type === 'civWatch') {
-    const key = `${command.sysId}:${command.slot}`
-    if (command.on === true) {
-      w.watch.add(key)
-    } else {
-      w.watch.delete(key)
-    }
-    for (const civ of w.civs) {
-      if (isLive(civ) && civ.slot >= 0 && watchKey(w, civ) === key) {
-        for (let tp = 0; tp < civ.tpState.length; tp++) {
-          if (civ.tpState[tp] === 2 && command.on === true) {
-            addAsk(w, civ, tp)
-          } else if (command.on !== true) {
-            closeAsk(w, civ.id, tp)
-          }
-        }
-      }
-    }
+    watchWorld(w, command.sysId ?? -1, command.slot ?? -1, command.on === true)
+    return
+  }
+  if (command.type === 'civMayAsk') {
+    askByKey(w, command.civ ?? -1, command.on === true)
     return
   }
   const civ = w.civs[command.civ ?? -1]
@@ -55,7 +44,7 @@ export function applyCommand(w: CivWorld, command: CivCommand, year: number): vo
   w.script?.(w, year)
 }
 
-/* The model's own year-keyed command queue (civChoice, civWatch), in the shape of Region's: commands at a year run before that year's keys, in (year, arrival) order. Inputs, not state: the digest leaves them out. */
+/* The model's own year-keyed command queue (civChoice, civWatch, civMayAsk), in the shape of Region's: commands at a year run before that year's keys, in (year, arrival) order. Inputs, not state: the digest leaves them out. */
 export function commandPort(w: CivWorld): CommandPort {
   let port = ports.get(w)
   if (port === undefined) {

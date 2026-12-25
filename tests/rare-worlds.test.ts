@@ -683,7 +683,7 @@ describe('swarms that share a giant\'s orbit', () => {
     let real: PlanetSpec | undefined
     while (real === undefined) {
       id++
-      real = systemOfStar(SEED, id).planets.find((p) => hasTrojans(p, SUN))
+      real = systemOfStar(SEED, id).planets.find((p) => !p.wide && hasTrojans(p, SUN))
     }
     const camera = new Camera()
     camera.setView(300, 300)

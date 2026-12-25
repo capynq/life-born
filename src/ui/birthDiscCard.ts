@@ -48,9 +48,9 @@ function paintAge(disc: BirthDisc, planet: PlanetSpec, age: number): Framebuffer
     const stage = stageOf(DISC_AGE_SHOWN[age])
     const still = new DiscStill()
     const r = still.ofGiant({ ...disc, stage }, planet, PICTURE.w, PICTURE.alone)
-    still.lay(fb, cx, cy, disc, stage, false, LIGHT, 'far')
+    still.lay(fb, cx, cy, disc, stage, LIGHT, 'far')
     paintBall(fb, cx, cy, r)
-    still.lay(fb, cx, cy, disc, stage, false, LIGHT, 'near')
+    still.lay(fb, cx, cy, disc, stage, LIGHT, 'near')
   } else {
     const ring = ringSpecFor(planet, 'gas-giant')
     if (ring !== null) {

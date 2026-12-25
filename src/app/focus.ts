@@ -48,19 +48,22 @@ export const focusKeyOf = (f: Focus): string => (f.kind === 'star' ? `s${f.id}${
 
 export const sameBody = (a: CloseBody, b: CloseBody): boolean => a.starId === b.starId && a.planetIndex === b.planetIndex && a.moonIndex === b.moonIndex && a.comet === b.comet && a.sun === b.sun
 
-/* A star of the pair `id`, or a world of its, once the body `to` stands for that pair. */
-export function heirBody(b: CloseBody, id: number, to: number): CloseBody {
-  if (b.starId !== id) {
+/* A star of the pair `id`, or a world of its, once the body `to` stands for that pair. With `planet` only that world of the star `id` goes on, alone, as the body `to`. */
+export function heirBody(b: CloseBody, id: number, to: number, planet?: number): CloseBody {
+  if (b.starId !== id || (planet !== undefined && b.planetIndex !== planet)) {
     return b
+  }
+  if (planet !== undefined) {
+    return { starId: to, planetIndex: null, moonIndex: null }
   }
   return b.planetIndex === null ? { starId: to, planetIndex: null, moonIndex: null } : to === id ? b : { ...b, starId: to }
 }
 
 /* The focus on a star of the pair `id`, or on that pair, once the pair is gone and the body `to` stands for it. */
-export function heirOf(f: Focus, id: number, to: number): Focus {
+export function heirOf(f: Focus, id: number, to: number, planet?: number): Focus {
   if (f.kind === 'star') {
-    return f.id === id && (f.sun !== undefined || f.lead !== undefined || to !== id) ? { kind: 'star', id: to } : f
+    return planet === undefined && f.id === id && (f.sun !== undefined || f.lead !== undefined || to !== id) ? { kind: 'star', id: to } : f
   }
-  const body = f.kind === 'body' ? heirBody(f.body, id, to) : null
+  const body = f.kind === 'body' ? heirBody(f.body, id, to, planet) : null
   return f.kind !== 'body' || body === null || body === f.body ? f : { kind: 'body', body }
 }

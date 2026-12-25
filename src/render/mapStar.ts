@@ -10,7 +10,7 @@ import { drawPairStars } from './pairDraw'
 import { newPairNow, pairOpenAt, pairStarsOf, placePair } from './pairNow'
 import { COMPANION_SALT, drawPairDot } from './pairs'
 import { SYSTEM_PAIR_MIN_ALPHA } from './sceneMath'
-import { drawRogue, lostKindOf } from './smallBodies'
+import { drawRogue, lostKindOf, lostWorldPx } from './smallBodies'
 import { BOOK_MAX, DRESSED_FROM_PX, HALO_TABLE_PX, RAYS_ZOOM, SPOTS_FROM, SPOTS_READ_S } from './star.constants'
 import { starMarks, type StarMarks } from './rare/markBook'
 import { openAt } from './rare/markPlace'
@@ -130,5 +130,5 @@ export function drawMapStar(fb: Framebuffer, view: BodyView, i: number, s: MapSt
 
 /* A planet thrown out of its system, on its own in the dark. */
 export function drawLostWorld(fb: Framebuffer, view: BodyView, i: number, id: number, sx: number, sy: number, zoom: number, worldSeed: number, light: { x: number; y: number }): void {
-  drawRogue(fb, sx, sy, lostKindOf(view, i, id, worldSeed), lodGrow(zoom), light)
+  drawRogue(fb, sx, sy, lostKindOf(view, i, id, worldSeed), lostWorldPx(view, i, id, worldSeed, zoom), light)
 }

@@ -43,6 +43,7 @@ function civRow(id: number, homeHost: number, capitalSys: number, lights: number
   row[6] = 4
   row[9] = lights
   row[13] = pattern
+  row.fill(-1, 30)
   return row
 }
 

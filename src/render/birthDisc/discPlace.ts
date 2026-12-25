@@ -1,7 +1,7 @@
 import { ringSpecFor } from '../../surface/rings'
 import type { PlanetSpec, SystemSpec } from '../../systems'
 import { drawnPlanetPx } from '../planetSize'
-import { DISC_WIDTH_PX, GAP_LEAST_PX, GAPS_MOST, MOON_FROM_GAP, PLACE_STEPS, TAG_END, TAG_THIN } from './disc.constants'
+import { DISC_WIDTH_PX, DUST_SEEN, GAP_LEAST_PX, GAPS_MOST, MOON_FROM_GAP, PLACE_STEPS, TAG_END, TAG_THIN } from './disc.constants'
 import { discOf, discStands, layPlanes, type BirthDisc } from './discBook'
 import { discEdges } from './discEdges'
 import { pickedMoon } from '../moonPlane'
@@ -100,13 +100,20 @@ export function discReachPx(place: DiscPlace | null): number {
   return place === null || place.alpha <= 0 ? 0 : place.shape.outer
 }
 
+/* The same as names and marks take it: it draws in to the giant as the last of the dust goes. */
+export function discSeenPx(place: DiscPlace | null): number {
+  return discReachPx(place) === 0 || place === null ? 0 : place.shape.r + (place.shape.outer - place.shape.r) * over(DUST_SEEN, place.disc.stage.density)
+}
+
 /* The box a world of reach `r` stands in with its disc, from beside which its own name is read. */
 export function discRoom(place: DiscPlace | null, r: number): { r: number; side?: number } {
-  if (discReachPx(place) <= r || place === null) {
+  const seen = discSeenPx(place)
+  if (seen <= r || place === null) {
     return { r }
   }
   const { wide, high } = discBox(place.shape)
-  return { r: Math.max(r, high), side: Math.max(r, wide) }
+  const share = seen / place.shape.outer
+  return { r: Math.max(r, high * share), side: Math.max(r, wide * share) }
 }
 
 /* What a name keeps off: discs along the disc's length, which cover it leaning as it does. */

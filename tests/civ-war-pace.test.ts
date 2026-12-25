@@ -78,13 +78,13 @@ describe('the war stop of their pace', () => {
 
   test('among the stars a war changes nothing', () => {
     const pace = new TheirPace(SEED)
-    expect(pace.choose(people({ stage: STAGE.starfaring }), 1_000_050, 0, true)).toBe(STOP.x4)
+    expect(pace.choose(people({ stage: STAGE.starfaring }), 1_000_050, 0, true)).toBe(STOP.x2)
     expect(pace.slowedForWar).toBe(false)
   })
 })
 
 function civ(over: Partial<CivInfo> = {}): CivInfo {
-  return { id: 3, parent: -1, homeHost: HOST, slot: SLOT, capitalSys: -1, galaxy: 0, birthGalaxy: 0, stage: STAGE.settled, stageYear: 1_000_000, born: 0, lights: 0, peak: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, K: 0.5, P: 0.5, cover: 0.2, seatHost: HOST, seatSlot: SLOT, lostHost: -1, lostSlot: -1, lostAt: -1, ring: 0, homeSys: -1, lostConflict: 0, ...over }
+  return { id: 3, parent: -1, homeHost: HOST, slot: SLOT, capitalSys: -1, galaxy: 0, birthGalaxy: 0, stage: STAGE.settled, stageYear: 1_000_000, born: 0, lights: 0, peak: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, K: 0.5, P: 0.5, cover: 0.2, seatHost: HOST, seatSlot: SLOT, lostHost: -1, lostSlot: -1, lostAt: -1, ring: 0, homeSys: -1, lostConflict: 0, dK: 0, dP: 0, endIn: -1, ...over }
 }
 
 function rig(info: CivInfo, pick = 1) {
@@ -254,7 +254,8 @@ describe('watch mode at war', () => {
     book.worldYear = 1_000_050
     const state = { war: false, now: 0 }
     let drops = 0
-    const mode = { civ: 3, mode: 'theirs', applied: Number.NaN, pace: new TheirPace(SEED), d: { speed, book, held: () => false, syncSpeed: () => {}, world: { watch: { atWar: () => state.war } }, dropAtOnce: () => void drops++ } }
+    const { rateBy } = WatchMode.prototype as unknown as { rateBy: unknown }
+    const mode = { civ: 3, mode: 'theirs', applied: Number.NaN, pace: new TheirPace(SEED), rateBy, d: { speed, book, held: () => false, syncSpeed: () => {}, world: { watch: { atWar: () => state.war } }, slowed: () => false, dropAtOnce: () => void drops++ } }
     const step = (ms: number, war: boolean): number => {
       state.war = war
       ;(WatchMode.prototype as unknown as { stepClock(this: typeof mode, at: number): void }).stepClock.call(mode, ms)

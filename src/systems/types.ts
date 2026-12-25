@@ -41,6 +41,10 @@ export interface PlanetSpec {
   bare?: boolean
   /* Set from LB-8's climate nudge: the share of its star's light the world takes in, so its warmth and zone read as if it orbited at a / sqrt(flux). Absent for an untouched world. */
   flux?: number
+  /* A cold giant made by the disc breaking up, past the chain: its metals do not matter, and it may not form at all. */
+  wide?: boolean
+  /* Set by the page on a planet cut down to its host's ceiling: the mass it was made with, which its moons' heat still reads. */
+  madeMass?: number
   moons: MoonSpec[]
 }
 

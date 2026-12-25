@@ -37,7 +37,7 @@ function countriesIn(past: PastWorld, table: readonly Country[]): Country[] {
   return table.filter((c) => held.has(c.id)).map((c) => ({ ...c, regions: held.get(c.id) ?? 0, ended: -1 }))
 }
 
-/* `land` is the land of the snapshot's own key when it has one (worldStrip, worldPastLand), else today's. */
+/* `land` is the land of the snapshot's own key when it has one (worldStory, worldPastLand), else today's. */
 export function pastWorldMap(past: PastWorld, now: WorldMap, land: Land = now.land): WorldMap {
   const ownerCell = new Uint8Array(land.cellRegion.length).fill(NONE)
   for (let cell = 0; cell < ownerCell.length; cell++) {

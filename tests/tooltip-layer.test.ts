@@ -88,10 +88,10 @@ describe('z-order scale', () => {
     expect(Object.fromEntries(declared)).toEqual(Z_SCALE)
   })
 
-  test('only scale tokens use z-index, and inside one window: the speed track, the life line, the card and the works on its row, the rail and a settings row', () => {
+  test('only scale tokens use z-index, and inside one window: the speed track, the card and the works on its row, the rail and a settings row', () => {
     const values = [...STYLE_CSS.matchAll(/z-index:\s*([^;]+);/g)].map((match) => match[1].trim())
     const literal = values.filter((value) => !value.startsWith('var(--z-'))
-    expect(literal).toEqual(['1', '2', '1', '2', '1', '1', '2', '4', '3', '1', '1'])
+    expect(literal).toEqual(['1', '2', '1', '1', '2', '4', '3', '1', '1'])
   })
 
   test('the ::after tooltip rules are gone', () => {

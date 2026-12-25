@@ -1,8 +1,10 @@
 import type { Light } from '../render/closeFrame'
 import type { CloseBodyRig } from '../render/closeBodyRig'
 import type { CloseRigs } from '../render/closeRigs'
-import { aroundIn, lookOf, planetKey } from '../render/closeSceneDraw'
+import { aroundIn, lookOf, planetKey, systemKey } from '../render/closeSceneDraw'
+import { rogueKey, rogueRig } from '../render/closeRogue'
 import type { CloseInput } from '../render/closeTypes'
+import { loneDiscOf } from '../render/birthDisc/loneBook'
 import { habitabilityOf } from '../systems/habitability'
 import { WORLDS_A_FRAME } from './systemWorlds.constants'
 
@@ -11,7 +13,7 @@ export class SystemWorlds {
   private readonly inputs = new Map<number, CloseInput | null>()
   private asked = 0
 
-  constructor(private readonly rigs: CloseRigs, private readonly inputOf: (starId: number, time: number) => CloseInput | null) {}
+  constructor(private readonly rigs: CloseRigs, private readonly inputOf: (starId: number, time: number) => CloseInput | null, private readonly seedOf: (sysId: number) => number) {}
 
   beginFrame(): void {
     this.inputs.clear()
@@ -19,6 +21,27 @@ export class SystemWorlds {
   }
 
   readonly peek = (starId: number, planetIndex: number): CloseBodyRig | null => this.rigs.peek(planetKey(starId, planetIndex))
+
+  /* A world torn away from its star takes its globe along. */
+  passOn(starId: number, planetIndex: number, rogueId: number): void {
+    this.rigs.passOn(planetKey(starId, planetIndex), rogueKey(rogueId))
+  }
+
+  /* The worlds of a star that ended go on round what it left, with their globes and their moons'. */
+  passAll(starId: number, to: number): void {
+    this.rigs.passAll(systemKey(starId), systemKey(to))
+  }
+
+  /* The globe of a giant alone with its disc, which its star's light has not left yet. */
+  readonly lone = (id: number, light: Light, time: number): CloseBodyRig | null => {
+    const giant = loneDiscOf(id)?.giant ?? null
+    if (giant === null) {
+      return null
+    }
+    const { planet, sysId } = giant
+    const rig = rogueRig(this.rigs, id, false, { spec: planet, starSeed: this.seedOf(sysId), index: planet.index }, light, time)
+    return rig?.ready === true ? rig : null
+  }
 
   readonly rig = (starId: number, planetIndex: number, light: Light, time: number): CloseBodyRig | null => {
     if (this.asked >= WORLDS_A_FRAME) {

@@ -4,21 +4,19 @@ import { civName, civTitle, civWord } from '../names/civNames'
 import type { SavedRef } from '../save/format'
 import { END } from '../systems/civ/config'
 import { askOptions, type AskOption } from '../ui/civAsks'
-import { endLine, tpWord } from '../ui/civText'
+import { tpWord } from '../ui/civText'
 import type { FeedDraft, FocusTarget } from '../ui/feedTypes'
 import { say } from '../ui/messages'
 import { huesOf, type StoryLook } from '../ui/scenes/look'
-import type { KeyValueStorage } from '../ui/onboarding'
 import { indexOfId } from '../ui/selection'
 import type { ToastSink } from '../ui/toastPolicy'
 import type { Command } from '../engine/commands'
 import type { FrameData } from '../worker/protocol'
 import type { CivBook } from './civBook'
 import { timeOfYear } from './civFirsts'
+import { endWords } from './people/view/peopleEnd'
 
 export const WATCH_SYNC_MS = 500
-export const ASK_HINT_KEY = 'lifeborn.hint.civAsk'
-const ASK_HINT_SHOWN = 'shown'
 const FOCUS_MAX_CHARS = 24
 /* A sent answer that has not closed its ask after the loop ran this many years past it was refused (an option no longer open): the panel offers the ask again. */
 const REFUSED_YEARS = 2
@@ -41,9 +39,6 @@ export interface CivWatchDeps {
   hueOf?(civ: number): number
   log: { push(draft: FeedDraft): unknown }
   toasts: Pick<ToastSink, 'push' | 'hint'>
-  storage: KeyValueStorage
-  /* How to answer is a tip: it obeys the player's switch. */
-  tipsOn(): boolean
   /* An autopilot holds the camera (the idle tour, the finale): no player is watching, so the worker neither holds at an ask nor caps the rate. */
   autopilot(): boolean
   visible(): boolean
@@ -51,7 +46,7 @@ export interface CivWatchDeps {
 
 const keyOfAsk = (civ: number, tp: number): string => `${civ}:${tp}`
 
-/* Which civilisations the player watches, and their open asks (LB-9 C5, design 1.4 and 5). Saving a world watches the civ that rises on it: every WATCH_SYNC_MS the saved planets are diffed against what was sent, and each change goes out as a year-keyed civWatch command (any writer of the saved list counts: the B key, a rename that saves, an unsave in the Codex, a resumed save). The civRows `watched` flag is the sim's answer. The open asks come from `civAsks`, oldest first; an answer goes out as civChoice and stays marked sent until its ask closes. Toasts and Story rows for a watched civ: each ask, a turning point it decided alone, its ending; a turning point the player answered gets its Story row only. */
+/* The peoples that may ask, and their open asks (LB-9 C5, design 1.4 and 5). A saved world's people may ask from the start (any other by the card's own switch): every WATCH_SYNC_MS the saved planets are diffed against what was sent, and each change goes out as a year-keyed civWatch command (any writer of the saved list counts: the B key, a rename that saves, an unsave in the Codex, a resumed save). The civRows `mayAsk` flag is the sim's answer. The open asks come from `civAsks`, oldest first; an answer goes out as civChoice and stays marked sent until its ask closes. Toasts and Story rows for such a people: a turning point it decided alone, its ending; a turning point the player answered gets its Story row only. */
 export class CivWatch {
   private readonly sent = new Map<string, string>()
   private syncAt = Number.NEGATIVE_INFINITY
@@ -63,11 +58,8 @@ export class CivWatch {
   private readonly causes = new Map<string, number>()
   /* The answer an ask closed with, until it opens again. */
   private readonly closed = new Map<string, number>()
-  private hinted = false
 
-  constructor(private readonly d: CivWatchDeps) {
-    this.hinted = d.storage.get(ASK_HINT_KEY) === ASK_HINT_SHOWN
-  }
+  constructor(private readonly d: CivWatchDeps) {}
 
   /* True while a player watches: the page is visible and no autopilot holds the camera. */
   player(): boolean {
@@ -82,19 +74,9 @@ export class CivWatch {
     return this.list.length > 0
   }
 
-  /* True until the player answers an ask for the first time with the tips on: the panel shows how to answer. */
-  get firstAsk(): boolean {
-    return !this.hinted && this.d.tipsOn()
-  }
-
-  hintAgain(): void {
-    this.hinted = false
-    this.d.storage.set(ASK_HINT_KEY, '')
-  }
-
-  watched(civ: number): boolean {
+  mayAsk(civ: number): boolean {
     const info = this.d.book.civs.get(civ)
-    return info !== undefined && (info.flags & CIV_FLAG.watched) !== 0
+    return info !== undefined && (info.flags & CIV_FLAG.mayAsk) !== 0
   }
 
   /* After CivLayer.observe in the same tick, so the book holds this frame's rows. */
@@ -187,10 +169,6 @@ export class CivWatch {
   choose(ask: OpenAsk, option: number): void {
     const year = this.d.client.latest?.worldYear ?? 0
     this.answered.set(keyOfAsk(ask.civ, ask.tp), { option, year })
-    if (this.firstAsk) {
-      this.hinted = true
-      this.d.storage.set(ASK_HINT_KEY, ASK_HINT_SHOWN)
-    }
     if (option >= 0) {
       this.told.add(`chose:${keyOfAsk(ask.civ, ask.tp)}`)
     }
@@ -253,13 +231,13 @@ export class CivWatch {
     if (event.type === 'civTurn' && event.option >= 0 && this.causes.has(keyOfAsk(event.civ, event.tp))) {
       this.closed.set(keyOfAsk(event.civ, event.tp), event.option)
     }
-    if (event.type === 'civTurn' && event.option >= 0 && this.watched(event.civ)) {
+    if (event.type === 'civTurn' && event.option >= 0 && this.mayAsk(event.civ)) {
       this.tellTurn(event.civ, event.tp, event.option, event.year, frame)
       return
     }
-    if (event.type === 'civEnded' && this.watched(event.civ)) {
+    if (event.type === 'civEnded' && this.mayAsk(event.civ)) {
       const where = this.whereOf(event.civ, frame)
-      const message = say('civEnded', civWord(seed, event.civ), endLine(event.cause).toLowerCase())
+      const message = say('civEnded', civWord(seed, event.civ), endWords(seed, event, frame))
       toasts.push([{ ...message, where: where ?? undefined }])
       this.story(message.text, where, frame, event.year, { scene: event.cause === END.other ? 'war' : 'lost', ...this.hue(event.civ) })
     }

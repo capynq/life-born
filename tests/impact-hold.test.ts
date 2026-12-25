@@ -157,7 +157,7 @@ describe('the hold before a watched fall', () => {
   }, TIMEOUT)
 
   test('letting go mid-hold lifts the ceiling at once, never bumps a lowered pick up to the cap, and the hit still lands on its step', () => {
-    const { host, store } = watched(fall, true)
+    const { host, store } = watched(fall, true, { maxStepsPerTick: 1 })
     const { region } = host
     let guard = 0
     while (guard++ < 400 && tick(host, store, 100).impactHold < 0) {
@@ -183,7 +183,7 @@ describe('the hold before a watched fall', () => {
     host.handle({ type: 'setPace', scale: 1, player: true })
     host.speed = 64
     let landed = -1
-    for (let i = 0; i < 400 && landed < 0; i++) {
+    for (let i = 0; i < 4000 && landed < 0; i++) {
       const frame = tick(host, store, 100)
       if (frame.heard.some((e) => e.type === 'planetImpact' && e.hostId === fall.hostId && e.index === fall.slot && e.bin === fall.bin)) {
         landed = region.steps

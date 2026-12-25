@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { moreText, chronicleOf, type ChronicleNames } from '../src/app/worldChronicle'
+import { chronicleOf, type ChronicleNames } from '../src/app/worldChronicle'
 import { keyText, landKeyOfRow, landKeyOfText } from '../src/app/worldLands'
 import { pastLandOf } from '../src/app/worldPastLand'
 import { WorldViews } from '../src/app/worldViews'
@@ -197,9 +197,6 @@ describe('the chronicle of a changed land', () => {
     expect(items[1].text).toBe('Bel fell: its land could no longer be lived on')
     set(1, 'cause', LOG.conquest)
     expect(chronicleOf(new Float64Array(0), NAMES, countries)).toEqual([])
-    set(1, 'cause', LOG.countryFell)
-    const land = chronicleOf(new Float64Array([10, LOG.landChanged, 1, 0, -1]), NAMES)
-    expect(moreText([...land, items[1], items[1]])).toBe(' (and 1 land change, 2 countries fell nearby)')
   })
 })
 

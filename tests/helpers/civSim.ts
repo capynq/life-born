@@ -12,9 +12,9 @@ import { MINDS_RUNG } from '../../src/systems/life'
 import { SimHost, type SimHostOptions } from '../../src/worker/simHost'
 
 export const FIXTURE_600 = new URL('../fixtures/save-seed2.600.v8.gz', import.meta.url).pathname
-export const FIXTURE_MINDS = new URL('../fixtures/save-seed2.2200.minds.v8.gz', import.meta.url).pathname
-/* The committed saves are made by `bun scripts/make-save-fixture.ts --out <file> --seed <n> --seconds <s>`, seed and seconds as in their names. Seed 3 at 5,888 game-s is just before the civ light tier first coarsens (near step 176,970). */
-export const FIXTURE_COARSE = new URL('../fixtures/save-seed3.5888.coarse.v8.gz', import.meta.url).pathname
+export const FIXTURE_MINDS = new URL('../fixtures/save-seed2.2400.minds.v8.gz', import.meta.url).pathname
+/* The committed saves are made by `bun scripts/make-save-fixture.ts --out <file> --seed <n> --seconds <s>`, seed and seconds as in their names. Seed 4 at 6,012 game-s is just before the civ light tier first coarsens (near step 180,718). */
+export const FIXTURE_COARSE = new URL('../fixtures/save-seed4.6012.coarse.v8.gz', import.meta.url).pathname
 
 export function loadRecord(path: string): SaveRecord {
   return deserialize(gunzipSync(readFileSync(path))) as SaveRecord

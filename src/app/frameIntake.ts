@@ -57,6 +57,8 @@ function viewOf(frame: FrameData, xs: Float64Array, ys: Float64Array): OwnView {
     sysCut: frame.sysCut,
     sysForming: frame.sysForming,
     sysTraits: frame.sysTraits,
+    sysCeiling: frame.sysCeiling,
+    originMass: frame.originMass,
     hand: frame.hand,
     sysHit: frame.sysHit,
     sysBornAt: frame.sysBornAt,

@@ -5,6 +5,7 @@ import { GLOW, GLOW_INK, GLOW_REACH, STAR_REACH } from './disc.constants'
 import { backlit, layBand, plainWithin, type StarBehind } from './discCrossing'
 import { NOTHING, type DiscPicture, type DiscShape } from './discPicture'
 import { shadePicture } from './discShadow'
+import { turnedAt } from './turning'
 
 export type DiscHalf = 'far' | 'near'
 
@@ -14,6 +15,8 @@ export interface DiscScene {
   power: number
   /* The share of its pixels let through. */
   alpha: number
+  /* How far its star's light has given way to its own glow, laid under it: 0 for one beside its star. */
+  turned: number
   /* Lit by the one it goes round alone: no star's shadow on it. */
   own: boolean
   star: StarBehind | null
@@ -41,7 +44,7 @@ const span = { first: 0, last: 0 }
 
 /* Lays one half of a painted disc round the pixel (cx, cy). The shadow of the one it goes round falls across it away from the star; where the star itself is behind it, a thick place takes its light away and a thin one glows. */
 export function layDisc(fb: Framebuffer, cx: number, cy: number, pic: DiscPicture, shape: DiscShape, scene: DiscScene, half: DiscHalf): void {
-  const { alpha, star, own } = scene
+  const { alpha, star, own, turned } = scene
   if (alpha <= 0 || pic.w === 0) {
     return
   }
@@ -58,7 +61,7 @@ export function layDisc(fb: Framebuffer, cx: number, cy: number, pic: DiscPictur
   const behind = star !== null && Math.hypot(star.x - cx, star.y - cy) < shape.outer + star.r * STAR_REACH ? star : null
   const plain = behind === null ? 0 : plainWithin(behind)
   const { pixels } = fb
-  const bare = alpha >= 1 && behind === null
+  const bare = alpha >= 1 && behind === null && turned <= 0
   for (let j = Math.max(0, -oy); j < last; j++) {
     spanOf(span, pic, j, near, c, s)
     const from = Math.max(span.first, -ox)
@@ -76,7 +79,7 @@ export function layDisc(fb: Framebuffer, cx: number, cy: number, pic: DiscPictur
     }
     for (let i = from; i < to; i++) {
       const ink = inks[at + i]
-      if (ink !== NOTHING && (alpha >= 1 || alpha > bayer(ox + i, oy + j))) {
+      if (ink !== NOTHING && (alpha >= 1 || alpha > bayer(ox + i, oy + j)) && (turned <= 0 || turnedAt(ink, ox + i, oy + j) >= turned)) {
         fb.pixels[row + i] = behind === null ? ink : backlit(fb, behind, plain, ox + i, oy + j, pic, at + i, ink, scene.power)
       }
     }

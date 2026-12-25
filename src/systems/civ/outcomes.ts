@@ -6,7 +6,7 @@ import { applyRace, homeFall, startInward, startStarfaring } from './home'
 import { PATTERN } from './patterns'
 import { refreshTrade, startPattern } from './patternRun'
 import { scatter } from './split'
-import { closeAsk } from './turns'
+import { closeAsk } from './askers'
 import type { Civ, CivWorld } from './types'
 import { emit, isLive, pushKey } from './world'
 
@@ -53,8 +53,11 @@ function contactOutcome(w: CivWorld, civ: Civ, option: number, year: number): vo
     return
   }
   if (option === OPTION.union && isLive(other)) {
+    /* The end reads whom they joined, to hand the lights on; a refused end leaves them their own. */
     civ.joined = other.id
-    endCiv(w, civ, year, END.other)
+    if (!endCiv(w, civ, year, END.other)) {
+      civ.joined = -1
+    }
     return
   }
   setRelation(w, civ.id, other.id, option === OPTION.trade ? RELATION.trade : RELATION.border)

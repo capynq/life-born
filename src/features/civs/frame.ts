@@ -5,21 +5,25 @@ import { ringOf } from '../../systems/civ/ring'
 import { ROW } from '../../systems/civ/heap'
 import type { Civ, CivWorld } from '../../systems/civ/types'
 import { coverAt } from '../../systems/civ/vars'
-import { isWatched } from '../../systems/civ/turns'
+import { mayAsk, watchKey } from '../../systems/civ/askers'
+import { duskWithin, endDates } from '../../systems/civ/ends'
+import { meanStocks, trendOf } from '../../systems/civ/trend'
 import { colonySlotOf, NO_SLOT } from './colony'
 import { civStampOf } from './events'
 import { civStateOf } from './state'
-import { CIVS_ID, type CivState } from './types'
+import { foeOf } from './foes'
+import { sunsetNear } from './sunset'
+import { CIVS_ID, TWILIGHT_YEARS, type CivState } from './types'
 
-/* The frame's civ tables (design 3.6), Float64 rows. A civRows row ends with the seat world's host and slot (the birth world while unmoved, -1 while seatless) and the lost world's host, slot and the year it was lost (-1 for none; the year is -1 once the civ returned), then the home world's ring at the build's year (0 to 1, systems/civ/ring.ts, 0 for a civ with no home world; habitats are floor(ring x 12)), then its home sysId, which never changes (a breakaway's is the light it began on), so a people whose home star is gone still says where it came from, then how many stars it ever lost to another people's force, so that one taken is told from one let go and claimed, and last the galaxy key it was born in, which its map colour is dealt from. A civEpitaphs row is one ended civ: id, home sysId, the years it was born and ended, why, its peak lights, then what stays true of where it came from, read from the civ the model keeps for good: the civ it broke away from (-1 for none), its birth world's slot (-1 for a breakaway), whether it lived under the ice and whether it reached the stars (born starfaring as a breakaway, or ever set out: the replicators of startReplicating), the civ it joined (-1 for none), so that one that went over in peace is told from one that was brought down, then whether it ascended at its brink, so that one that went on is told from one that died out, and last the galaxy key it was born in. A civLights row is sysId, host, civ, share, stock, since, flags, four links, then the planet slot the colony shows on (colony.ts, -1 for none and for a probe mark), then four trade flows, one per link in the same order: the stock moved along that link per year, the average of its last visits (trade.ts), positive away from this light and 0 for no link, a quiet link and a probe mark. A lane listed from both ends carries one entry at each; both move stock the same way, so its total from A to B is A's entry minus B's. Years are world-years since the bang; lights and homes go out as sysIds and host body ids, never graph indices. */
-export const CIV_ROW_COLUMNS = 28
+/* The frame's civ tables (design 3.6), Float64 rows. A civRows row ends with the seat world's host and slot (the birth world while unmoved, -1 while seatless) and the lost world's host, slot and the year it was lost (-1 for none; the year is -1 once the civ returned), then the home world's ring at the build's year (0 to 1, systems/civ/ring.ts, 0 for a civ with no home world; habitats are floor(ring x 12)), then its home sysId, which never changes (a breakaway's is the light it began on), so a people whose home star is gone still says where it came from, then how many stars it ever lost to another people's force, so that one taken is told from one let go and claimed, then the galaxy key it was born in, which its map colour is dealt from, where unity and wealth are heading, change per Myr (trend.ts), then the years left to an end already fixed (ends.ts endDates), -1 while none is, and last the civ they are at war with among the stars (foes.ts), -1 for none. A civEpitaphs row is one ended civ: id, home sysId, the years it was born and ended, why, its peak lights, then what stays true of where it came from, read from the civ the model keeps for good: the civ it broke away from (-1 for none), its birth world's slot (-1 for a breakaway), whether it lived under the ice and whether it reached the stars (born starfaring as a breakaway, or ever set out: the replicators of startReplicating), the civ it joined (-1 for none), so that one that went over in peace is told from one that was brought down, then whether it ascended at its brink, so that one that went on is told from one that died out, and last the galaxy key it was born in. A civLights row is sysId, host, civ, share, stock, since, flags, four links, then the planet slot the colony shows on (colony.ts, -1 for none and for a probe mark), then four trade flows, one per link in the same order: the stock moved along that link per year, the average of its last visits (trade.ts), positive away from this light and 0 for no link, a quiet link and a probe mark. A lane listed from both ends carries one entry at each; both move stock the same way, so its total from A to B is A's entry minus B's. Years are world-years since the bang; lights and homes go out as sysIds and host body ids, never graph indices. */
+export const CIV_ROW_COLUMNS = 32
 export const CIV_EPITAPH_COLUMNS = 13
 export const CIV_ASK_COLUMNS = 5
 export const CIV_LIGHT_COLUMNS = 16
 export const CIV_SHIP_COLUMNS = 6
 export const CIV_SHIP_MAX = 256
 /* civRows flags; civLights flags add MARK to the model's (short 1, faction 2, capital 4) for a probe mark; civShips kinds. */
-export const CIV_FLAG = { watched: 1, ice: 2, asking: 4 } as const
+export const CIV_FLAG = { mayAsk: 1, ice: 2, asking: 4, endured: 8, sunEnds: 16, twilight: 32, savedHome: 64, after: 128 } as const
 export const CIV_MARK = 8
 export const SHIP_KIND = { colony: 0, replicator: 1, voyager: 2 } as const
 
@@ -50,14 +54,27 @@ function tpMask(civ: Civ): number {
   return mask
 }
 
-export function rowsOf(state: Pick<CivState, 'host'>, w: CivWorld): Float64Array {
+/* A24: its dusk is near (`dusking`, ends.ts duskWithin). Only among the stars, where the dusk is a brink. */
+function twilight(civ: Civ, dusking: ReadonlySet<number>): boolean {
+  return (civ.stage === STAGE.starfaring || civ.stage === STAGE.inward) && dusking.has(civ.id)
+}
+
+function flagsOf(w: CivWorld, civ: Civ, asking: boolean, sunEnds: boolean, dusking: ReadonlySet<number>): number {
+  const savedHome = w.watch.size > 0 && civ.slot >= 0 && w.watch.has(watchKey(w, civ))
+  return (savedHome ? CIV_FLAG.savedHome : 0) | (mayAsk(w, civ.id) ? CIV_FLAG.mayAsk : 0) | (civ.ice ? CIV_FLAG.ice : 0) | (asking ? CIV_FLAG.asking : 0) | (civ.endured === 1 ? CIV_FLAG.endured : 0) | (sunEnds ? CIV_FLAG.sunEnds : 0) | (twilight(civ, dusking) ? CIV_FLAG.twilight : 0) | (civ.pattern >= 0 && civ.phase === 1 ? CIV_FLAG.after : 0)
+}
+
+/* `sunsets`: the live civs whose home world is ending (sunset.ts). */
+export function rowsOf(state: Pick<CivState, 'host'>, w: CivWorld, sunsets: ReadonlySet<number> = new Set()): Float64Array {
   const out = new Float64Array(w.live.length * CIV_ROW_COLUMNS)
   const g = w.graph
   const asking = new Set<number>()
   for (const ask of w.asks) {
     asking.add(ask.civ)
   }
-  const watching = w.watch.size > 0
+  const stocks = meanStocks(w)
+  const fixed = endDates(w)
+  const dusking = duskWithin(w, TWILIGHT_YEARS)
   let o = 0
   for (const id of w.live) {
     const civ = w.civs[id]
@@ -73,7 +90,7 @@ export function rowsOf(state: Pick<CivState, 'host'>, w: CivWorld): Float64Array
     out[o + 9] = civ.lights
     out[o + 10] = civ.peak
     out[o + 11] = tpMask(civ)
-    out[o + 12] = (watching && isWatched(w, civ) ? CIV_FLAG.watched : 0) | (civ.ice ? CIV_FLAG.ice : 0) | (asking.has(id) ? CIV_FLAG.asking : 0)
+    out[o + 12] = flagsOf(w, civ, asking.has(id), sunsets.has(id), dusking)
     out[o + 13] = civ.pattern
     out[o + 14] = civ.patternStart
     out[o + 15] = civ.K
@@ -90,6 +107,12 @@ export function rowsOf(state: Pick<CivState, 'host'>, w: CivWorld): Float64Array
     out[o + 25] = g.sys[civ.home]
     out[o + 26] = civ.lostConflict
     out[o + 27] = civ.birthGalaxy
+    const trend = trendOf(civ, stocks[id])
+    out[o + 28] = trend.dK
+    out[o + 29] = trend.dP
+    const end = fixed.get(id)
+    out[o + 30] = end === undefined ? -1 : Math.max(0, end - w.civYear)
+    out[o + 31] = foeOf(w, id)
     o += CIV_ROW_COLUMNS
   }
   return out
@@ -229,9 +252,19 @@ interface Cache {
   ended: number
   shipsSteps: number
   shipsYear: number
+  sunsets: ReadonlySet<number>
+  sunsetSteps: number
 }
 
 const caches = new WeakMap<Region, Cache>()
+
+/* The home worlds that are ending are read once a game-second, not at each rebuild: a warning 100 Myr ahead does not move faster, and each one reads a host's light curve. */
+function sunsetsOf(region: Region, state: CivState, w: CivWorld, last: Cache | undefined): Pick<Cache, 'sunsets' | 'sunsetSteps'> {
+  if (last !== undefined && region.steps >= last.sunsetSteps && region.steps - last.sunsetSteps < MAX_STALE_STEPS) {
+    return last
+  }
+  return { sunsets: new Set(w.live.filter((id) => sunsetNear(region, state, w.civs[id]))), sunsetSteps: region.steps }
+}
 
 /* The civ tables for a frame, copied (the page takes the buffers). Rebuilt when the stamp moved (a shown model event or a refresh), the loop's year moved at a slow pace, or a game-second of steps passed (shares and stocks drift every step); the epitaphs only when a civ ended, since an ended civ's row never changes; the ships every step, since a flight ends between rebuilds. */
 export function civFrame(region: Region): CivTables {
@@ -248,7 +281,8 @@ export function civFrame(region: Region): CivTables {
   if (cache === undefined || cache.stamp !== stamp || (cache.year !== w.civYear && cache.steps === region.steps) || region.steps < cache.steps || region.steps - cache.steps >= MAX_STALE_STEPS) {
     const ended = endedCount(w)
     const epitaphs = cache !== undefined && cache.ended === ended && region.steps >= cache.steps ? cache.tables.civEpitaphs : epitaphsOf(w)
-    cache = { tables: { civRows: rowsOf(state, w), civEpitaphs: epitaphs, civAsks: asksOf(w), civLights: lightsOf(region, state, w), civShips: shipsOf(w) }, stamp, steps: region.steps, year: w.civYear, ended, shipsSteps: region.steps, shipsYear: w.civYear }
+    const { sunsets, sunsetSteps } = sunsetsOf(region, state, w, cache)
+    cache = { sunsets, sunsetSteps, tables: { civRows: rowsOf(state, w, sunsets), civEpitaphs: epitaphs, civAsks: asksOf(w), civLights: lightsOf(region, state, w), civShips: shipsOf(w) }, stamp, steps: region.steps, year: w.civYear, ended, shipsSteps: region.steps, shipsYear: w.civYear }
     caches.set(region, cache)
   } else if (cache.shipsSteps !== region.steps || cache.shipsYear !== w.civYear) {
     cache.tables.civShips = shipsOf(w)

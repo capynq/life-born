@@ -156,6 +156,7 @@ export class DrawPhase {
       civ: civSceneOf(this.d.civs, c, camera, { view: this.d.civPage.view, still, lookup: this.d.lookup, rigAt: closeUp.worlds.peek }),
       impacts: this.d.impacts.look.set,
       worldRig: closeUp.worlds.rig,
+      loneRig: closeUp.worlds.lone,
       ghz: c.index < 0 && c.trackedGalaxy !== undefined && galaxyWatch.sel !== null && c.galaxyNow !== null ? galaxyWatch.ghzRing(c.trackedGalaxy.uid, c.galaxyNow, frame?.period ?? 0) : undefined,
     }
     if (this.d.civs.seen) {

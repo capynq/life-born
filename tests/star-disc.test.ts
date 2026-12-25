@@ -4,7 +4,7 @@ import { Markers, type MarkersDeps } from '../src/app/markers'
 import { civSceneOf } from '../src/app/civScene'
 import { selfTarget } from '../src/render/closeSelfSize'
 import { Camera, systemViewAlpha } from '../src/render/camera'
-import { lodGrow, Z0 } from '../src/render/closeup'
+import { Z0 } from '../src/render/closeup'
 import { Framebuffer } from '../src/render/framebuffer'
 import { drawMapStar } from '../src/render/mapStar'
 import { newPairNow, placeDiscs } from '../src/render/pairNow'
@@ -316,7 +316,7 @@ describe('a lost world', () => {
     const view = { ...viewOf({ mass: 1, flags: Flag.Rogue }), kind: [Kind.Planet], radius: [0.2] }
     for (const zoom of [3, 60, Z0, 4 * Z0]) {
       const px = bodyDiscPx(view as never, 0, zoom, SEED)
-      expect(px).toBeCloseTo(lostWorldPx(view as never, 0, 7, SEED) * lodGrow(zoom), 9)
+      expect(px).toBeCloseTo(lostWorldPx(view as never, 0, 7, SEED, zoom), 9)
       const camera = new Camera()
       camera.setView(W, H)
       camera.zoom = zoom
@@ -334,11 +334,11 @@ describe('a lost world', () => {
     try {
       const fb = new Framebuffer(W, H)
       const light = { x: 1, y: 0 }
-      drawRogue(fb, -900, 40, 'gas', 160, light)
-      drawRogue(fb, 40, H + 700, 'rock', 3.3, light)
+      drawRogue(fb, -900, 40, 'gas', 560, light)
+      drawRogue(fb, 40, H + 700, 'rock', 8, light)
       expect([kept.length, fb.pixels.some((p) => p !== 0)]).toEqual([0, false])
       for (const grow of [1, 4, 40, 160]) {
-        drawRogue(fb, W / 2, H / 2, 'ice', grow, light)
+        drawRogue(fb, W / 2, H / 2, 'ice', 2.5 * grow, light)
       }
       expect(fb.pixels.some((p) => p !== 0)).toBe(true)
       expect(kept.every((reach) => reach <= Math.ceil(SPRITE_MAX_PX))).toBe(true)
@@ -351,7 +351,7 @@ describe('a lost world', () => {
     for (const grow of [2, 12]) {
       for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const fb = new Framebuffer(W, H)
-        drawRogue(fb, W / 2, H / 2, 'ice', grow, { x, y })
+        drawRogue(fb, W / 2, H / 2, 'ice', 2.5 * grow, { x, y })
         const at = Math.floor(2.5 * grow) - 1
         const ink = (s: number): number => fb.pixels[(H / 2 + s * y * at) * W + W / 2 + s * x * at]
         expect(ink(1)).not.toBe(ink(-1))

@@ -2,6 +2,5 @@
 export const RETURNED_COPY = {
   end: 'They lost this world',
   lived: 'lost this world and came back',
-  next: (name: string): string => `Then the ${name} came back`,
   whoTip: (name: string): string => `The ${name} lost this world and came back to it`,
 } as const

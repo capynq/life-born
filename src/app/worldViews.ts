@@ -18,10 +18,10 @@ import { WorldLands } from './worldLands'
 import { LookBackQueue } from './worldLookBackQueue'
 import { ruinsOfRow, ruinsShownIn } from './worldRuins'
 import type { WorldLookup } from './worldLookup'
-import type { HomePlanet, WorldStripPort } from './worldStrip'
+import type { HomePlanet, WorldStoryPort } from './people/story/worldStory'
 import { WorldWatch, type WorldPlace, type WorldRow, type WorldWatchSource } from './worldWatch'
 import { WorldWarBook } from './worldWarBook'
-import { FACE_ASK_TICKS } from './worldStrip.constants'
+import { FACE_ASK_TICKS } from './people/story/worldStory.constants'
 import { wayClock } from '../render/way/wayClock'
 import { NO_WAR, pairFront, warSides, type WarLook, type WarMark } from '../render/worldWar'
 import { WorldTraffic } from '../render/worldTraffic'
@@ -62,7 +62,7 @@ const VIEWS: readonly WorldView[] = ['countries', 'cities', 'natural']
 const LAND_BITS = 7
 const sameWorld = (a: WorldPlace | null, b: WorldPlace | null): boolean => a !== null && b !== null && a.sysId === b.sysId && a.slot === b.slot
 
-export class WorldViews implements WorldStripPort {
+export class WorldViews implements WorldStoryPort {
   readonly watch: WorldWatch
   private readonly lands: WorldLands
   private view: WorldView = 'natural'

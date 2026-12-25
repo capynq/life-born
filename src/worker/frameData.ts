@@ -41,6 +41,8 @@ type FrameArrays = Pick<
   | 'z'
   | 'sysBarren'
   | 'sysTraits'
+  | 'sysCeiling'
+  | 'originMass'
   | 'sysHit'
   | 'sysBornAt'
   | 'rogueIdx'
@@ -84,6 +86,8 @@ export function allocateArrays(capacity: number): FrameArrays {
     z: new Float32Array(capacity),
     sysBarren: new Uint8Array(capacity),
     sysTraits: new Uint16Array(capacity),
+    sysCeiling: new Float32Array(capacity),
+    originMass: new Float32Array(capacity),
     sysHit: new Uint32Array(capacity),
     sysBornAt: new Float32Array(capacity),
     rogueIdx: new Uint8Array(capacity),
@@ -192,8 +196,10 @@ export function fillFrame(region: Region, frame: FrameData): void {
     frame.z[i] = record?.bornZ ?? relZ(region, i, ledger)
     frame.sysBarren[i] = record === undefined ? 0 : (record.barren ?? 0) & 0xff
     frame.sysTraits[i] = record?.traits ?? 0
+    frame.sysCeiling[i] = record?.ceiling ?? 0
+    frame.originMass[i] = record?.originMass ?? 0
     frame.sysHit[i] = record?.hit ?? 0
-    frame.sysBornAt[i] = record?.bornAt ?? -1
+    frame.sysBornAt[i] = record?.bornAt ?? record?.originBornAt ?? -1
     frame.rogueIdx[i] = record === undefined ? NO_ROGUE : record.rogueIdx
   }
   frame.dustCount = dust

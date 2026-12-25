@@ -127,7 +127,7 @@ export class HandWiring {
     if (event.type === 'lifeRose') {
       this.earn.noteRise(event.sysId, event.index, event.to, isPlanetLifeSlot(event.index) && this.d.saved.planetSaved(event.sysId, event.index))
     } else if (event.type === 'civTurn') {
-      this.earn.noteTurn(event.civ, event.tp, ((this.d.civs.civs.get(event.civ)?.flags ?? 0) & CIV_FLAG.watched) !== 0)
+      this.earn.noteTurn(event.civ, event.tp, ((this.d.civs.civs.get(event.civ)?.flags ?? 0) & CIV_FLAG.savedHome) !== 0)
     }
   }
 

@@ -40,6 +40,13 @@ export interface CivInfo {
   homeSys: number
   /* How many stars it ever lost to another people's force. */
   lostConflict: number
+  /* Where unity and wealth are heading, change per Myr (the frame's civRows columns 28 and 29). */
+  dK: number
+  dP: number
+  /* Years left to an end already fixed, -1 while none is (the frame's civRows column 30). */
+  endIn: number
+  /* The people they are at war with among the stars, -1 for none (column 31). */
+  foe?: number
 }
 
 /* An ended civ (civEpitaphs): its birth galaxy, its home system, the years it was born and ended, why (END in systems/civ/config), its peak lights, the civ it broke away from (-1 for none), its birth slot (-1 for a breakaway), whether it lived under the ice and reached the stars, the civ it joined (-1 for none) and whether it ascended at its brink. */
@@ -224,7 +231,7 @@ export class CivBook {
       this.topCiv = Math.max(this.topCiv, id)
       let info = this.civs.get(id)
       if (info === undefined) {
-        info = { id, parent: -1, homeHost: -1, slot: -1, capitalSys: -1, galaxy: -1, birthGalaxy: -1, stage: 0, stageYear: 0, born: 0, lights: 0, peak: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, K: 0, P: 0, cover: 0, seatHost: -1, seatSlot: -1, lostHost: -1, lostSlot: -1, lostAt: -1, ring: 0, homeSys: -1, lostConflict: 0 }
+        info = { id, parent: -1, homeHost: -1, slot: -1, capitalSys: -1, galaxy: -1, birthGalaxy: -1, stage: 0, stageYear: 0, born: 0, lights: 0, peak: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, K: 0, P: 0, cover: 0, seatHost: -1, seatSlot: -1, lostHost: -1, lostSlot: -1, lostAt: -1, ring: 0, homeSys: -1, lostConflict: 0, dK: 0, dP: 0, endIn: -1, foe: -1 }
         this.civs.set(id, info)
       }
       info.parent = rows[o + 1]
@@ -253,6 +260,10 @@ export class CivBook {
       info.homeSys = rows[o + 25]
       info.lostConflict = rows[o + 26]
       info.birthGalaxy = rows[o + 27]
+      info.dK = rows[o + 28]
+      info.dP = rows[o + 29]
+      info.endIn = rows[o + 30]
+      info.foe = rows[o + 31]
     }
     for (const id of [...this.civs.keys()]) {
       if (!seen.has(id)) {

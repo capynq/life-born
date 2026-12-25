@@ -48,7 +48,6 @@ function rig(bodies: Mover[], cameraAt: { x: number; y: number; zoom: number }, 
   const selector = new SelectionControl({ model, galaxyWatch: galaxyWatch as never, milestones: { markDone: () => undefined }, lookup: lookup as never, names: { endingOf: () => undefined }, client: { latest: null }, now: () => clock.ms })
   const drawn = { pick: view, systemTime: 0 }
   const cam = new CameraControl({
-    seed: 1,
     fate: {} as Fate,
     worldScale: 1,
     resumeSelected: null,

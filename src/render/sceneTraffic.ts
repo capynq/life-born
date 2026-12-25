@@ -113,7 +113,9 @@ function drawLeg(fb: Framebuffer, state: SceneState, sys: ActiveSystem, leg: Cra
   }
   let outer = 0
   for (const q of sys.spec.planets) {
-    outer = Math.max(outer, drawnOrbitRadius(q.x) * zoom)
+    if (q.wide !== true || q === p) {
+      outer = Math.max(outer, drawnOrbitRadius(q.x) * zoom)
+    }
   }
   const reach = Math.max(LEG_MIN_PX, LEG_REACH * outer)
   const dx = sys.sx + leg.dx * reach - legFrom.x

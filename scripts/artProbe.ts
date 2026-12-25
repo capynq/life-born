@@ -2,7 +2,7 @@ import { mkdirSync, rmdirSync, writeFileSync } from 'node:fs'
 import { chromium, type Browser, type Page } from 'playwright-core'
 import { askNow, stageAsks, type StagedAsk } from './artProbeAsk'
 
-/* The HUD's pictures on whole device pixels (LB-127 follow-up). Boots a saved universe, brings each HUD window and each card kind and tab on screen, and lists every `.art` element and every canvas in #ui whose left, top, width or height times the device pixel ratio is not a whole number (tolerance 0.01 device px, 0.06 at a fractional ratio, where layout units of 1/64 px cannot hold a device pixel exactly). Toasts, hints and the speed pill are hidden for the probe. Questions are staged (artProbeAsk.ts), and the watch states also fail when two marks of a row touch.
+/* The HUD's pictures on whole device pixels (LB-127 follow-up). Boots a saved universe, brings each HUD window and each card kind and tab on screen, and lists every `.art` element and every canvas in #ui whose left, top, width or height times the device pixel ratio is not a whole number (tolerance 0.01 device px, 0.06 at a fractional ratio, where layout units of 1/64 px cannot hold a device pixel exactly). Toasts, hints and the speed pill are hidden for the probe. Questions are staged (artProbeAsk.ts), and the look-back also fails when two of its moments touch.
    bun scripts/artProbe.ts --url http://127.0.0.1:5289
    Env: SAVE=<file.lifeborn> (required); DPRS (1,1.5,2), VIEWS (1280x800,1440x900), SCALES (1,1.25,1.5): the combinations; ONLY=state,state limits the states; OUT=<file.json> keeps the offenders and the notes (a state that failed to open is a note, not a pass) and `unseen`, the pictures no state of the run brought on screen, which were not measured; WHY=1 adds the fractional ancestors of each offender; TURN_MS closes the browser after that long; ART_LOCK=<dir> is taken (mkdir, retried every 30 s) before the browser starts and removed after; CHROME_PATH as in shoot.ts. Exits 1 when anything is left. */
 
@@ -11,7 +11,7 @@ const base = process.argv[process.argv.indexOf('--url') + 1]
 const csv = (name: string, fallback: string): string[] => (env[name] ?? fallback).split(',')
 const only = env.ONLY === undefined ? null : new Set(env.ONLY.split(','))
 /* The growth line is out only once a people's star count has moved, which a paused save never shows: it is kept out here. */
-const HIDE = '.card.is-civ .card-civ-spark[hidden] { display: block !important; } .toasts, .hint, .dark-skip, .title-card, .speed-pill, .tooltip { visibility: hidden !important; } #ui * { transition: none !important; animation: none !important; caret-color: transparent; }'
+const HIDE = '.card-more .card-civ-spark[hidden] { display: block !important; } .toasts, .hint, .dark-skip, .title-card, .speed-pill, .tooltip { visibility: hidden !important; } #ui * { transition: none !important; animation: none !important; caret-color: transparent; }'
 
 type Win = Window & { __lifeborn: Record<string, (...args: never[]) => unknown> }
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
@@ -41,8 +41,9 @@ async function idle(page: Page): Promise<void> {
   await settle(page, 700)
 }
 
-/* States that measure nothing when the card did not open. */
-const CARD_STATES = new Set(['world', 'world-hand', 'civ', 'civ-more', 'star', 'moon', 'planet', 'planet-more', 'hole', 'neutron', 'dwarf', 'rogue', 'binary', 'binary-sun', 'galaxy', 'watch', 'watch-card', 'look-back', 'ask', 'ask-two', 'ask-gone'])
+/* States that show a people's card, and all that measure nothing when no card is open. */
+const PEOPLE_STATES = new Set(['civ', 'civ-more', 'people-story', 'look-back', 'ask', 'ask-two'])
+const CARD_STATES = new Set(['world', 'world-hand', 'civ', 'civ-more', 'star', 'moon', 'planet', 'planet-more', 'hole', 'neutron', 'dwarf', 'rogue', 'binary', 'binary-sun', 'galaxy', 'people-story', 'look-back', 'ask', 'ask-two', 'ask-gone'])
 
 /* The picture of the place the card shows, in its row of pictures: a click opens its own side. */
 const HERE = ".card-system [aria-current='true']"
@@ -159,22 +160,20 @@ const selectBody = (what: string, find: (page: Page) => Promise<number | undefin
   await settle(page, 1200)
 }
 
-/* The panel behind the card's more key, opened or closed. */
+/* The panel behind the more key of the card that shows, opened or closed. */
 const more = async (p: Page): Promise<void> => {
-  await p.locator('.card-more-toggle').click()
+  await p.locator((await shown(p, '.people-card')) ? '.people-tools .btn[aria-controls="people-more"]' : '.card-more-toggle').click()
   await idle(p)
 }
 
-/* No two pictures of a row of the life line touch. */
+/* No two moments of the look-back touch in a row. */
 async function apart(p: Page): Promise<void> {
-  const touching = await p.evaluate(() =>
-    ['.watch-mark', '.watch-world-icon, .watch-world-war'].flatMap((row) => {
-      const boxes = [...document.querySelectorAll(row)].map((n) => n.getBoundingClientRect()).filter((r) => r.width > 0).sort((a, b) => a.left - b.left)
-      return boxes.slice(1).flatMap((r, k) => (r.left <= boxes[k].right ? [`${row} at ${Math.round(r.left)}`] : []))
-    }),
-  )
+  const touching = await p.evaluate(() => {
+    const boxes = [...document.querySelectorAll('.story-moment')].map((n) => n.getBoundingClientRect()).filter((r) => r.width > 0)
+    return boxes.slice(1).flatMap((r, k) => (r.top < boxes[k].bottom && r.left <= boxes[k].right && r.right >= boxes[k].left ? [Math.round(r.left)] : []))
+  })
   if (touching.length > 0) {
-    throw new Error(`marks touch: ${touching.join(', ')}`)
+    throw new Error(`moments touch at ${touching.join(', ')}`)
   }
 }
 
@@ -187,7 +186,7 @@ async function ask(p: Page, tps: readonly number[]): Promise<void> {
   await settle(p, 1200)
   await keys(p, 'Space', 400)
   await idle(p)
-  if ((await shown(p, '.ask-card')) !== tps.length > 0) {
+  if ((await shown(p, '.people-card.is-asked')) !== tps.length > 0) {
     throw new Error(tps.length > 0 ? 'no question' : 'the question stayed')
   }
 }
@@ -222,27 +221,23 @@ const STATES: State[] = [
   },
   { name: 'civ-more', run: more },
   {
-    name: 'watch',
+    name: 'people-story',
     run: async (p) => {
-      if (await shown(p, '.card-more')) {
+      if (await shown(p, '.people-more')) {
         await more(p)
       }
-      if (!(await shown(p, '.card'))) {
-        await civPlace(p)
-      }
-      await keys(p, 'w', 5000)
+      await p.locator('.people-back').click()
       await idle(p)
-      if (!(await shown(p, '.life-card'))) {
-        throw new Error('no life line')
+      if (!(await shown(p, '.people-story'))) {
+        throw new Error('no look-back')
       }
       await apart(p)
     },
   },
-  { name: 'watch-card', run: async (p) => { await p.locator('.life-other').click(); await idle(p) } },
   {
     name: 'look-back',
     run: async (p) => {
-      const looks = p.locator('.watch-seg.is-look')
+      const looks = p.locator('.story-age.is-key')
       const homes = (await hook<{ worlds: { host: number; slot: number; ended: number }[] }>(p, 'worlds')).worlds.filter((w) => w.ended < 0)
       for (const home of homes) {
         await escapeAll(p)
@@ -250,15 +245,19 @@ const STATES: State[] = [
           continue
         }
         await settle(p, 800)
-        await keys(p, 'w', 1500)
+        if (!(await shown(p, '.people-card'))) {
+          await p.locator('#card-tab-civ').click()
+        }
+        await p.locator('.people-back').click()
+        await settle(p, 1500)
         if ((await looks.count()) > 0) {
           break
         }
       }
       if ((await looks.count()) === 0) {
-        throw new Error('no stage to look back at')
+        throw new Error('no age to look back at')
       }
-      await looks.last().dispatchEvent('click')
+      await looks.last().click()
       await settle(p, 3000)
       if (!(await shown(p, '.look-back'))) {
         throw new Error('the look back window did not open')
@@ -370,7 +369,7 @@ async function probe(found: Record<string, Row>, notes: string[], met: Map<strin
           for (const state of STATES.filter((s) => only === null || only.has(s.name))) {
             try {
               await state.run(page)
-              if (CARD_STATES.has(state.name) && !(await shown(page, '.card'))) {
+              if (CARD_STATES.has(state.name) && !(await shown(page, PEOPLE_STATES.has(state.name) ? '.people-card' : '.card'))) {
                 throw new Error('no card')
               }
             } catch (error) {

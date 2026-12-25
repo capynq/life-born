@@ -33,6 +33,10 @@ export class StubElement {
     },
     remove: (name: string): void => void this.classes.delete(name),
     toggle: (name: string, on?: boolean): void => void (on === false ? this.classes.delete(name) : this.classes.add(name)),
+    replace: (name: string, other: string): void => {
+      this.classes.delete(name)
+      this.classes.add(other)
+    },
     contains: (name: string): boolean => this.classes.has(name),
   }
 
@@ -115,6 +119,9 @@ export class StubElement {
   getBoundingClientRect(): { left: number; top: number; right: number; bottom: number; width: number; height: number } {
     return { left: 0, top: 0, right: 10, bottom: 10, width: 10, height: 10 }
   }
+  closest(): null {
+    return null
+  }
   matches(): boolean {
     return false
   }
@@ -161,11 +168,20 @@ export class StubElement {
   }
 }
 
+/* What the page takes for a button. */
+class StubButton {
+  static [Symbol.hasInstance](node: unknown): boolean {
+    return node instanceof StubElement && node.tag === 'button'
+  }
+}
+
 export function withStubDom<T>(run: (root: StubElement) => T): T {
-  const g = globalThis as { document?: unknown; HTMLElement?: unknown }
+  const g = globalThis as { document?: unknown; HTMLElement?: unknown; HTMLButtonElement?: unknown }
   const held = g.document
   const heldClass = g.HTMLElement
+  const heldButton = g.HTMLButtonElement
   g.HTMLElement = StubElement
+  g.HTMLButtonElement = StubButton
   g.document = { createElement: (tag: string) => new StubElement(tag), createElementNS: (_: string, tag: string) => new StubElement(tag), querySelector: () => null, querySelectorAll: () => [], activeElement: null, body: null }
   try {
     const root = new StubElement()
@@ -174,5 +190,6 @@ export function withStubDom<T>(run: (root: StubElement) => T): T {
   } finally {
     g.document = held
     g.HTMLElement = heldClass
+    g.HTMLButtonElement = heldButton
   }
 }

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
-import { discGiantName, discLoneName } from '../src/app/rare/birthDiscs'
+import { discLoneName, listedGiantDisc, listedLoneDisc } from '../src/app/rare/birthDiscs'
 import { BAND_INK } from '../src/render/birthDisc/disc.constants'
 import { beginDiscs, drawBirthDisc, KeptDisc } from '../src/render/birthDisc/discDraw'
 import { discRatioAt } from '../src/render/birthDisc/discEdges'
@@ -10,7 +10,8 @@ import { discPlaceOf, discReachPx, discRoom, ringShareOf } from '../src/render/b
 import { stageOf } from '../src/render/birthDisc/discStage'
 import { finenessOf, newTable, tableInto } from '../src/render/birthDisc/discTable'
 import { DISC_ROOM, DISC_ROOM_SHARED, GAPS_MOST, MOONS_OPEN_UNTIL } from '../src/render/birthDisc/disc.constants'
-import { fillLoneDiscs, framedWithDisc, loneDiscOf, loneReachPx, loneRingShare } from '../src/render/birthDisc/loneBook'
+import { fillLoneDiscs, framedWithDisc, loneDiscOf, loneRingShare } from '../src/render/birthDisc/loneBook'
+import { loneSeenPx } from '../src/render/birthDisc/loneDraw'
 import { warmthAt } from '../src/render/birthDisc/ownWarmth'
 import { moonPathsPx } from '../src/render/moonLayout'
 import { moonInFront, pickMoonPlane, planeOf } from '../src/render/moonPlane'
@@ -48,6 +49,8 @@ const NOW = 5000
 interface Row {
   id: number
   kind: number
+  x?: number
+  y?: number
   mass?: number
   age?: number
   flags?: number
@@ -65,6 +68,8 @@ function viewOf(rows: readonly Row[]): BodyView {
   const col = (of: (row: Row) => number): Float64Array => Float64Array.from(rows, of)
   return {
     count: rows.length,
+    x: col((r) => r.x ?? 0),
+    y: col((r) => r.y ?? 0),
     id: col((r) => r.id),
     kind: col((r) => r.kind),
     mass: col((r) => r.mass ?? SUN),
@@ -88,7 +93,7 @@ function viewOf(rows: readonly Row[]): BodyView {
 function systemWith(fits: (system: SystemSpec, giant: PlanetSpec, id: number) => boolean): { id: number; system: SystemSpec; giant: PlanetSpec } {
   for (let id = 1; id < 6000; id++) {
     const system = systemOfStar(SEED, id)
-    const giant = system.planets.find((planet) => bornWithDisc(planet) && fits(system, planet, id))
+    const giant = system.planets.find((planet) => planet.wide !== true && bornWithDisc(planet) && fits(system, planet, id))
     if (giant !== undefined) {
       return { id, system, giant }
     }
@@ -156,11 +161,11 @@ describe('the disc a giant is born with', () => {
   test('one that never formed, still forms or was lost wears none, nor one a pair cannot keep', () => {
     const bit = 1 << moony.giant.index
     fillDiscs(young(moony, 0.5), NOW, SEED)
-    expect(discGiantName(moony.giant)).toBe(RARE_DISC.giant)
+    expect(listedGiantDisc(moony.giant)).toBe('plain')
     for (const gone of [{ forming: bit << NEVER_SHIFT }, { forming: bit }, { mask: bit }, { cut: moony.giant.x * 1.01 }]) {
       fillDiscs(young(moony, 0.5, gone), NOW, SEED)
       expect(discOf(moony.giant)).toBeNull()
-      expect(discGiantName(moony.giant)).toBeNull()
+      expect(listedGiantDisc(moony.giant)).toBeNull()
     }
     fillDiscs(young(moony, 0.5, { cut: moony.giant.x * 0.99, mask: ~bit & 0xff }), NOW, SEED)
     expect(discOf(moony.giant)).not.toBeNull()
@@ -229,9 +234,12 @@ describe('the disc on the page', () => {
     expect(discStands(discOf(giant))).toBe(false)
     fillDiscs(young(moony, 0.5), NOW, SEED)
     expect(discOf(giant)?.part).toBeCloseTo(0.5, 6)
-    expect(discGiantName(giant)).toBe(RARE_DISC.giant)
+    expect(listedGiantDisc(giant)).toBe('plain')
+    fillDiscs(young(moony, 0.95), NOW, SEED)
+    expect(discStands(discOf(giant))).toBe(true)
+    expect(listedGiantDisc(giant)).toBeNull()
     fillDiscs(young(moony, 1.01), NOW, SEED)
-    expect(discGiantName(giant)).toBeNull()
+    expect(listedGiantDisc(giant)).toBeNull()
     fillDiscs(young(moony, MOONS_OPEN_UNTIL + 0.01), NOW, SEED)
     expect(discOf(giant)).toBeNull()
     expect(planeOf(giant.moons[0])).toBeUndefined()
@@ -480,7 +488,8 @@ describe('a disc with no star', () => {
     fillLoneDiscs(viewOf([host(bornFor(0.25)), lost()]), NOW, SEED)
     expect(loneDiscOf(77)?.part).toBeCloseTo(0.25, 6)
     expect(discLoneName(77, true)).toBe(RARE_DISC.lost)
-    expect(loneReachPx(77, 10)).toBeGreaterThan(10)
+    expect(listedLoneDisc(77)).toBe(true)
+    expect(loneSeenPx(77, 10, 1)).toBeGreaterThan(10)
     expect(loneRingShare(77)).toBe(0)
     expect(framedWithDisc({ ringOuter: 0 } as never, 77).ringOuter).toBeGreaterThan(1)
     fillLoneDiscs(viewOf([]), NOW, SEED)
@@ -612,7 +621,7 @@ describe('a birth disc under the pointer', () => {
     const id = [5, 6, 7].find((k) => loneDiscOf(k) !== null)!
     const { flat, lean } = loneDiscOf(id)!.way
     expect(flat).toBeLessThan(1)
-    const reach = loneReachPx(id, 20) * 0.9
+    const reach = loneSeenPx(id, 20, 1) * 0.9
     const pick = (far: number): unknown => pickWithClose(pickView(id, Kind.Star), camera, 300 + far * Math.cos(lean), 300 + far * Math.sin(lean), 0, SEED, false, { starId: id, planetIndex: null, actors: [], self: { cx: 300, cy: 300, r: 20 } })
     expect(pick(reach)).toEqual({ kind: 'body', index: 0, disc: true })
     expect(pick(reach * 1.3)).toBeNull()
@@ -631,8 +640,8 @@ describe('a disc in a picture of its own', () => {
         fb.clear(C.void)
         const still = new DiscStill()
         still.ofGiant(disc, moony.giant, side, side * 0.4)
-        still.lay(fb, side / 2, side / 2, disc, disc.stage, false, { x: -1, y: 0 }, 'far')
-        still.lay(fb, side / 2, side / 2, disc, disc.stage, false, { x: -1, y: 0 }, 'near')
+        still.lay(fb, side / 2, side / 2, disc, disc.stage, { x: -1, y: 0 }, 'far')
+        still.lay(fb, side / 2, side / 2, disc, disc.stage, { x: -1, y: 0 }, 'near')
         const inked = (x: number): boolean => Array.from({ length: side }, (_, y) => fb.pixels[y * side + x]).some((ink) => ink !== C.void)
         expect(inked(0) || inked(side - 1)).toBe(false)
         const wide = Array.from({ length: side }, (_, x) => x).filter(inked)

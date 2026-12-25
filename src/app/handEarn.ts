@@ -82,9 +82,9 @@ export class HandEarn {
     }
   }
 
-  /* A turning point of a civ the player watches through a saved world. */
-  noteTurn(civ: number, tp: number, watched: boolean): void {
-    if (watched) {
+  /* A turning point of a people of a saved home world. */
+  noteTurn(civ: number, tp: number, savedHome: boolean): void {
+    if (savedHome) {
       this.add(`tp:${civ}.${tp}`)
     }
   }

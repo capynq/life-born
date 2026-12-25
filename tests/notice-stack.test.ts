@@ -50,7 +50,7 @@ describe('tips and toasts stand in one column', () => {
   })
 
   test('the tip stands aside for a question, the settings and the finder, and for the Codex where it has no room beside it', () => {
-    expect(STYLE_CSS).toMatch(/\n#ui\.is-asking \.hint,\n#ui:has\(> :is\(\.settings, \.galaxy-list:not\(\.is-folded\)\):not\(\[hidden\]\)\) \.hint \{\n {2}visibility: hidden;/)
+    expect(STYLE_CSS).toMatch(/\n#ui\.is-people:has\(> \.is-asked\) \.hint,\n#ui:has\(> :is\(\.settings, \.galaxy-list:not\(\.is-folded\)\):not\(\[hidden\]\)\) \.hint \{\n {2}visibility: hidden;/)
     expect(STYLE_CSS).toMatch(/@media \(max-width: 620px\) \{\n {2}#ui:has\(\.codex:not\(\[hidden\]\)\) \.hint \{\n {4}visibility: hidden;/)
   })
 
@@ -212,11 +212,10 @@ describe('one click turns the tips off', () => {
 
   test('the page asks the one switch for every tip, and brings every source back', () => {
     const again = MAIN.split('onShowTips: () => {')[1]?.split('},')[0] ?? ''
-    for (const call of ['hints.turnOn()', 'onboarding.reset()', 'milestones.again()', 'closeHints.again()', 'naming.hintAgain()', 'civPage.watch.hintAgain()']) {
+    for (const call of ['hints.turnOn()', 'onboarding.reset()', 'milestones.again()', 'closeHints.again()', 'naming.hintAgain()']) {
       expect(again).toContain(call)
     }
     expect(MAIN).toMatch(/new CloseHints\(.*, \(\) => hints\.on\)/)
-    expect(MAIN).toMatch(/new CivPage\(.*tipsOn: \(\) => hints\.on,/)
     expect(MAIN.split('new Naming(')[1]?.split('\n  })')[0]).toContain('tipsOn: () => hints.on,')
   })
 })

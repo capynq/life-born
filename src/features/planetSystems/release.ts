@@ -7,7 +7,12 @@ import type { PlanetSpec } from '../../systems/types'
 import { bodyRoom } from '../dustCap'
 import { isForming } from './forming'
 import { draw, isLost, ledgerOf, planetsOf, rogueCount, setRecord } from './record'
-import type { HostState, ReleaseOptions, Source, StripCause } from './types'
+import type { HostState, ReleaseOptions, Source, RogueOrigin, StripCause, SystemRecord } from './types'
+
+/* What a released planet takes with it from the record of its system. */
+export function inherited(record: SystemRecord, originMass: number): RogueOrigin {
+  return { originMass, ...(record.ceiling === undefined ? {} : { ceiling: record.ceiling }), ...(record.bornAt === undefined ? {} : { originBornAt: record.bornAt }) }
+}
 
 function spawnRogue(region: Region, sysId: number, planet: PlanetSpec, source: Source, passer: Source | null, options: ReleaseOptions): number | null {
   const ledger = ledgerOf(region)
@@ -57,7 +62,7 @@ function spawnRogue(region: Region, sysId: number, planet: PlanetSpec, source: S
     flags: Flag.Rogue,
   })
   bodies.seed[bodies.indexOf(id)] = hash32(region.seed, id)
-  setRecord(region, id, { sysId, mask: 0, cut: 0, rogueIdx: planet.index, ...(options.guard === undefined ? {} : { guard: options.guard }) })
+  setRecord(region, id, { sysId, mask: 0, cut: 0, rogueIdx: planet.index, ...options.origin, ...(options.guard === undefined ? {} : { guard: options.guard }) })
   ledger.rogueSpawned++
   return id
 }
@@ -89,7 +94,7 @@ export function releaseAll(region: Region, host: HostState, cause: StripCause, c
   }
   for (const planet of planetsOf(region, record)) {
     if (!isLost(record, planet) && !isForming(region, record, planet)) {
-      release(region, record.sysId, planet, host, cause, passer, chance, options)
+      release(region, record.sysId, planet, host, cause, passer, chance, { ...options, origin: inherited(record, host.originMass) })
     }
   }
 }

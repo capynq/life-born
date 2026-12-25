@@ -390,7 +390,7 @@ describe('a selection cannot hold a slot that is not there', () => {
 })
 
 describe('the selected planet is dropped when its slot goes', () => {
-  function phaseFor(frame: FrameData, state: { cleared: string[]; toasts: string[][]; logged: string[][] }): { phase: SelectionPhase; selector: SelectionControl; selection: Selection } {
+  function phaseFor(frame: FrameData, state: { cleared: string[]; toasts: string[][]; logged: string[][]; passed?: unknown[][] }): { phase: SelectionPhase; selector: SelectionControl; selection: Selection } {
     const selection = new Selection()
     const lookup = lookupFor(frame)
     const selector = new SelectionControl({
@@ -415,6 +415,8 @@ describe('the selected planet is dropped when its slot goes', () => {
       selector,
       lookup,
       impacts: { step() {} },
+      cam: { passFocus: (...of: unknown[]) => state.passed?.push(['focus', ...of]) },
+      closeUp: { passGoal: (...of: unknown[]) => state.passed?.push(['goal', ...of]), easeToCap: (over: boolean) => state.passed?.push(['ease', over]) },
     } as unknown as SelectionPhaseDeps
     return { phase: new SelectionPhase(deps), selector, selection }
   }
@@ -438,6 +440,53 @@ describe('the selected planet is dropped when its slot goes', () => {
     expect(state.toasts).toHaveLength(0)
     expect(state.logged).toHaveLength(1)
     expect(JSON.stringify(state.logged[0])).toContain('swallowed')
+  })
+
+  test.each([[null, 0, false], [0, null, true]] as const)('a planet torn away stays chosen and followed as the lone world it is, from its moon %p too', (moon, sun, over) => {
+    const world = spec.planets.find((p) => p.moons.length > 0) ?? p0
+    if (moon !== null && world.moons.length === 0) {
+      return
+    }
+    const frame = frameWithStar(id)
+    const state = { cleared: [] as string[], toasts: [] as string[][], logged: [] as string[][], passed: [] as unknown[][] }
+    const { phase, selector, selection } = phaseFor(frame, state)
+    if (moon === null) {
+      selector.selectPlanet(id, world.index, world.name)
+    } else {
+      selector.selectMoon(id, world.index, moon)
+    }
+    selection.toggleFollow(true)
+    frame.sysMask[0] = 1 << world.index
+    addRogue(frame, id + 500, id, world.index)
+    expect(tick(phase, frame, 0)).toBe(1)
+    expect(selection.id).toBe(id + 500)
+    expect(selector.planet).toBeNull()
+    expect(selection.following).toBe(true)
+    expect(state.passed).toEqual([['focus', id, sun, id + 500, world.index], ['goal', id, id + 500, world.index], ['ease', over]])
+    expect(state.toasts).toHaveLength(0)
+  })
+
+  test('a planet thrown out as its star ends stays chosen and followed as the lone world it is, under the id its system had', () => {
+    const [body, rogue] = [id + 300, id + 500]
+    const frame = frameWithStar(id)
+    frame.id[0] = body
+    const state = { cleared: [] as string[], toasts: [] as string[][], logged: [] as string[][], passed: [] as unknown[][] }
+    const { phase, selector, selection } = phaseFor(frame, state)
+    selector.selectPlanet(body, p1.index, p1.name)
+    selection.toggleFollow(true)
+    expect(tick(phase, frame, 0)).toBe(0)
+    frame.id[0] = id + 301
+    frame.kind[0] = Kind.NeutronStar
+    frame.sysId[0] = -1
+    addRogue(frame, rogue - 1, id, p0.index)
+    addRogue(frame, rogue, id, p1.index)
+    expect(tick(phase, frame, 16)).toBe(2)
+    expect(selection.id).toBe(rogue)
+    expect(selector.planet).toBeNull()
+    expect(selection.following).toBe(true)
+    expect(state.passed).toEqual([['focus', body, 0, rogue, p1.index], ['goal', body, rogue, p1.index], ['ease', false]])
+    expect(state.cleared).toEqual([])
+    expect(state.logged).toHaveLength(1)
   })
 
   test('a planet whose host star has gone is cleared after the grace', () => {

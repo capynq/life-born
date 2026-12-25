@@ -218,22 +218,22 @@ describe('a war on the watched home world', () => {
     expect(markOf(rowed({ attacker: -1 }).map).sides).toEqual([a, b])
   })
 
-  test('the strip\'s live mark names and colours the side that opened the war first, and its click turns the globe to the region fought over', () => {
+  test('the look-back\'s live mark names and colours the side that opened the war first, and its click turns the globe to the region fought over', () => {
     const { a, b } = seen.live!.warList[0]
     const front = pairFront(seen.live!, a, b)
     const live = (over: Partial<War>) => {
       const { map } = rowed(over)
-      return { map, mark: liveWarOf(map, [markOf(map)], 90)! }
+      return { map, mark: liveWarOf(map, [markOf(map)])! }
     }
     const { map, mark } = live({ attacker: b, fought: front[1], push: front[0] })
     expect(mark.region).toBe(front[1])
-    expect(mark.icon.tip.startsWith(`${countryNameOf(map, b)} against ${countryNameOf(map, a)}`)).toBe(true)
-    expect(mark.icon.pair).toEqual([countryHex(map.colour[b]), countryHex(map.colour[a])])
+    expect(mark.tip.startsWith(`${countryNameOf(map, b)} against ${countryNameOf(map, a)}`)).toBe(true)
+    expect(mark.pair).toEqual([countryHex(map.colour[b]), countryHex(map.colour[a])])
     const older = live({ attacker: -1, fought: -1, push: front[0] })
     expect(older.mark.region).toBe(front[0])
-    expect(older.mark.icon.tip.startsWith(`${countryNameOf(map, a)} against ${countryNameOf(map, b)}`)).toBe(true)
-    expect(liveWarOf(map, [], 90)).toBeNull()
-    expect(liveWarOf(map, [{ ...markOf(map), alpha: 0.5 }], 90)).toBeNull()
+    expect(older.mark.tip.startsWith(`${countryNameOf(map, a)} against ${countryNameOf(map, b)}`)).toBe(true)
+    expect(liveWarOf(map, [])).toBeNull()
+    expect(liveWarOf(map, [{ ...markOf(map), alpha: 0.5 }])).toBeNull()
   })
 
   test('a city is at the front only on the region fought over; with none named, on any region facing the enemy', () => {

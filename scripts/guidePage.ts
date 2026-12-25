@@ -37,7 +37,9 @@ export async function settle(page: Page, ms = 900): Promise<void> {
 
 /* Nothing picked and no panel open, the card's own second panel too: it stays open from card to card. */
 export async function escapeAll(page: Page): Promise<void> {
-  if (await shown(page, '.card-more')) {
+  if (await shown(page, '.people-more')) {
+    await page.locator('.people-tools .btn[aria-controls="people-more"]').click()
+  } else if (await shown(page, '.card-more')) {
     await page.locator('.card-more-toggle').click()
   }
   for (let k = 0; k < 4; k++) {

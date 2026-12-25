@@ -12,7 +12,9 @@ import { ageHost, habitabilityLight, hostTimeOf, type AgedHost } from '../system
 import type { GalaxyTracker } from '../galaxies/tracker'
 import type { NameBook, NameRecord } from '../names/book'
 import { displayName } from '../names/book'
-import { conceivedPlanets, drawnOffsetInto, effectiveSpec, findRogue, hostBornAt, hostForming, hostHit, hostSystemId, hostTraits, planetStateFor, readSlot, slotStatus, starSystemSeed, systemOfStar, type SlotReading, type Offset, type PlanetSpec, type PlanetState, type StarLight } from '../systems'
+import { conceivedPlanets, drawnOffsetInto, effectiveSpec, findRogue, hostBornAt, hostCut, hostForming, hostHit, hostMask, hostSystemId, hostTraits, planetStateFor, readSlot, slotStatus, starSystemSeed, systemOfStar, type SlotReading, type Offset, type PlanetSpec, type PlanetState, type StarLight } from '../systems'
+import { withoutLostWide } from '../systems/framedSpec'
+import { hostCeiling } from '../systems/lost'
 import type { ImpactItem } from '../render/impactTypes'
 import { lightMassAt, pairAt, type PairDisplay } from '../systems/pairDisplay'
 import type { SunIndex } from '../systems/pairStars'
@@ -100,12 +102,18 @@ export class WorldLookup {
   readonly hostSpecOf = (sysId: number, bodyId?: number): SystemSpec => {
     const frame = this.d.client.latest
     const at = frame && bodyId !== undefined ? indexOfId(frame.id, frame.count, bodyId) : -1
-    return effectiveSpec(this.d.naming.hostSpecOf(sysId, bodyId), frame && at >= 0 ? hostTraits(frame, at) : 0, frame && at >= 0 ? hostClimate(frame, at) : 0)
+    return effectiveSpec(this.d.naming.hostSpecOf(sysId, bodyId), frame && at >= 0 ? hostTraits(frame, at) : 0, frame && at >= 0 ? hostClimate(frame, at) : 0, frame && at >= 0 ? hostCeiling(frame, at) : 0)
   }
 
-  readonly systemAround = (starId: number): SystemSpec => this.hostSpecOf(this.systemIdOfBody(starId), starId)
+  /* The worlds a view round this star is framed by. */
+  readonly systemAround = (starId: number): SystemSpec => {
+    const spec = this.hostSpecOf(this.systemIdOfBody(starId), starId)
+    const frame = this.d.client.latest
+    const at = frame ? indexOfId(frame.id, frame.count, starId) : -1
+    return frame && at >= 0 ? withoutLostWide(spec, hostMask(frame, at), hostCut(frame, at), hostForming(frame, at)) : spec
+  }
 
-  readonly hostAt = (frame: FrameData, index: number): SystemSpec => effectiveSpec(this.d.naming.hostSpecOf(hostSystemId(frame, index), frame.id[index]), hostTraits(frame, index), hostClimate(frame, index))
+  readonly hostAt = (frame: FrameData, index: number): SystemSpec => effectiveSpec(this.d.naming.hostSpecOf(hostSystemId(frame, index), frame.id[index]), hostTraits(frame, index), hostClimate(frame, index), hostCeiling(frame, index))
 
   readonly slotAt = (frame: FrameData, hostIndex: number, planetIndex: number): SlotReading => readSlot(frame, hostIndex, this.hostAt(frame, hostIndex), planetIndex)
 

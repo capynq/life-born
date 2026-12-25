@@ -9,11 +9,11 @@ const SHORT_STEPS = 9000
 const LONG_STEPS = 36000
 const DEFAULT_SEED1_GOLDEN = '426d430c2685b908'
 
-const DEFAULT_LIFE_DIGEST = 'cf8b75a33ed65e0f'
-const LONG_LIFE_DIGEST = '9a90e31839510fd4'
+const DEFAULT_LIFE_DIGEST = 'b6dd864cceba0e28'
+const LONG_LIFE_DIGEST = 'a5a74b2dc391b8e1'
 /* The planets' part of the life digest, which moon and rogue life (LB-8 P2c) must not move: the life digests from before moons. */
-const DEFAULT_PLANET_LIFE_DIGEST = '818b817a208a4236'
-const LONG_PLANET_LIFE_DIGEST = '86e1b2a4eb533d98'
+const DEFAULT_PLANET_LIFE_DIGEST = 'ef4c466bb9e2423f'
+const LONG_PLANET_LIFE_DIGEST = '1061d96220e584be'
 
 function stateAfter(seed: number, steps: number): { hash: string; planetLife: string; life: string } {
   const host = new SimHost({ seed, threads: 0 })
@@ -43,12 +43,12 @@ describe('default universe golden: the expanding cosmos', () => {
   }, 60_000)
 
   test.skipIf(!LONG)('default options, seed 1, bang at step 0, 1200 sim-s pins the exact body state', () => {
-    expect(bodyHashAfter(1, LONG_STEPS)).toBe('cc4b03a51a75a4a9')
+    expect(bodyHashAfter(1, LONG_STEPS)).toBe('335fd90e25496c9a')
   }, 300_000)
 
   test.skipIf(!LONG)('default options, seed 2, bang at step 0, 1200 sim-s pins the exact body state and the life digest', () => {
     const state = stateAfter(2, LONG_STEPS)
-    expect({ hash: state.hash, planetLife: state.planetLife }).toEqual({ hash: '8bceec0e178c1752', planetLife: LONG_PLANET_LIFE_DIGEST })
+    expect({ hash: state.hash, planetLife: state.planetLife }).toEqual({ hash: 'fc8a0039ed04f925', planetLife: LONG_PLANET_LIFE_DIGEST })
     expect(state.life).toBe(LONG_LIFE_DIGEST)
   }, 300_000)
 })

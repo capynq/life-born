@@ -1,5 +1,6 @@
 import { AU_PER_X } from './constants'
 import { DISC_AGES, DISC_HEAVY_EARTHS, DISC_HILL_SHARE, DISC_LASTS_S, DISC_LASTS_WIDE_S, DISC_WIDE_AU, EARTHS_PER_SUN } from './birthDisc.constants'
+import { PLANET_HOST_SHARE } from './rareBirth.constants'
 import { isBrownDwarf } from './rareStars'
 import { GAME_MASS_PER_SUN } from './star'
 import type { PlanetSpec } from './types'
@@ -31,11 +32,16 @@ export function discPart(planet: Giant, hostMass: number, age: number): number |
   return part < 1 ? part : null
 }
 
+/* The mass of a host by the ceiling it held its giants to, that of a sun where it held them to none. */
+export function hostOfCeiling(ceiling: number): number {
+  return ceiling > 0 ? (ceiling * GAME_MASS_PER_SUN) / (PLANET_HOST_SHARE * EARTHS_PER_SUN) : GAME_MASS_PER_SUN
+}
+
 export function discAgeOf(part: number): DiscAge {
   return part >= 1 ? 3 : part >= DISC_AGES[2] ? 2 : part >= DISC_AGES[1] ? 1 : 0
 }
 
-/* The radius within which the giant and not its star holds things, at its nearest to the star, in AU. */
+/* The radius within which the giant and not its star holds things, at its nearest to the star, in AU. It weighs what its host let it take (cappedSpec). */
 export function hillRadiusAU(planet: Giant, hostMass: number): number {
   const suns = Math.max(hostMass, 1e-3) / GAME_MASS_PER_SUN
   return planet.x * AU_PER_X * (1 - planet.e) * Math.cbrt(planet.massEarth / EARTHS_PER_SUN / (3 * suns))

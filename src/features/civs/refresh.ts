@@ -2,9 +2,9 @@ import type { Region } from '../../engine/region'
 import { Kind } from '../../sim/bodies'
 import { CIV, STAGE, TP } from '../../systems/civ/config'
 import { homeWarning, hostLost } from '../../systems/civ/hooks'
+import { cappedSpec } from '../../systems/ceiling'
 import { richness } from '../../systems/civ/graph'
 import type { CivWorld } from '../../systems/civ/types'
-import { seatOf } from '../../systems/civ/seat'
 import { clearSwarm } from '../../systems/civ/swarm'
 import { isLive } from '../../systems/civ/world'
 import { specFor } from '../../systems/specMemo'
@@ -12,19 +12,20 @@ import { GAME_MASS_PER_SUN } from '../../systems/star'
 import type { PlanetSpec } from '../../systems/types'
 import { ringSpecFor } from '../../surface/rings'
 import { galaxyRecords } from '../galaxyRecords'
-import { hostFacts, modeAtAge, modeNow, stateNow } from '../life/facts'
 import { isLost } from '../planetSystems/record'
 import { SYSTEM_COMPONENT, type SystemRecord } from '../planetSystems/types'
 import { linkNeighbours } from './graph'
 import { seatPass } from './seat'
 import { addLight, indexOfSys, listedOf } from './state'
-import { WARN_SECONDS, type CivState } from './types'
+import { sunsetNear } from './sunset'
+import type { CivState } from './types'
 
 interface Present {
   mask: number
   cut: number
   hidden: number
   never: number
+  ceiling: number
   planets: PlanetSpec[]
 }
 
@@ -34,12 +35,13 @@ const present = new WeakMap<SystemRecord, Present>()
 export function presentPlanets(region: Region, record: SystemRecord): PlanetSpec[] {
   const hidden = record.hidden ?? 0
   const never = record.never ?? 0
+  const ceiling = record.ceiling ?? 0
   const known = present.get(record)
-  if (known !== undefined && known.mask === record.mask && known.cut === record.cut && known.hidden === hidden && known.never === never) {
+  if (known !== undefined && known.mask === record.mask && known.cut === record.cut && known.hidden === hidden && known.never === never && known.ceiling === ceiling) {
     return known.planets
   }
-  const planets = specFor(region.seed, record.sysId).planets.filter((p) => ((hidden >>> p.index) & 1) === 0 && !isLost(record, p) && ((never >>> p.index) & 1) === 0)
-  present.set(record, { mask: record.mask, cut: record.cut, hidden, never, planets })
+  const planets = cappedSpec(specFor(region.seed, record.sysId), ceiling).planets.filter((p) => ((hidden >>> p.index) & 1) === 0 && !isLost(record, p) && ((never >>> p.index) & 1) === 0)
+  present.set(record, { mask: record.mask, cut: record.cut, hidden, never, ceiling, planets })
   return planets
 }
 
@@ -87,24 +89,14 @@ export function hostGone(state: CivState, w: CivWorld, j: number, year: number):
   clearSwarm(w.lights, j)
 }
 
-/* A22: a seat world (the birth world while unmoved) whose habitable spell ends within 100 Myr on its host's pure light curve warns its civ once it is past the leap. A seatless civ has no world to warn about. */
+/* A22: a seat world whose habitable spell ends within 100 Myr (sunset.ts) warns its civ once it is past the leap. */
 function warnHomes(region: Region, state: CivState, w: CivWorld, year: number): void {
-  const records = region.component<SystemRecord>(SYSTEM_COMPONENT)
   for (const id of w.live) {
     const civ = w.civs[id]
-    const seat = seatOf(civ)
-    if (seat.light < 0 || seat.slot < 0 || civ.tpCount < 2 || civ.tpState[TP.crisis] !== 0 || (civ.stage !== STAGE.starfaring && civ.stage !== STAGE.inward)) {
+    if (civ.tpCount < 2 || civ.tpState[TP.crisis] !== 0 || (civ.stage !== STAGE.starfaring && civ.stage !== STAGE.inward)) {
       continue
     }
-    const hostId = state.host[seat.light]
-    const index = hostId < 0 ? -1 : region.bodies.indexOf(hostId)
-    const record = index < 0 ? undefined : records.get(hostId)
-    const facts = record === undefined ? undefined : hostFacts(region, index, record)
-    const planet = facts?.spec.planets.find((p) => p.index === seat.slot)
-    if (facts === undefined || planet === undefined || modeNow(stateNow(facts, planet)) === 0) {
-      continue
-    }
-    if (modeAtAge(facts, planet, facts.age + WARN_SECONDS) === 0 && isLive(civ)) {
+    if (sunsetNear(region, state, civ) && isLive(civ)) {
       homeWarning(w, civ.id, year)
     }
   }

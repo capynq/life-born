@@ -170,7 +170,7 @@ describe('per-system dive framing', () => {
     for (let id = 1; id <= 1200; id++) {
       const spec = systemOfStar(SEED, id)
       const gap = minOrbitGapWorld(spec)
-      if (!Number.isFinite(gap)) continue
+      if (!Number.isFinite(gap) || spec.planets.some((p) => p.wide === true)) continue
       const zoom = cam.systemFrameZoom(spec)
       expect(zoom === cam.maxZoom || zoom * gap >= 2 - 1e-9).toBe(true)
     }

@@ -1,6 +1,6 @@
 import { bayer } from '../dither'
 import { C } from '../palette'
-import { CLIP_STEP_PX, COLD, DUSTY, FAR, FAR_FROM, FEET, HOT, READS_PER_PX, STEPS, WARM } from './disc.constants'
+import { CLIP_STEP_PX, COLD, DUSTY, FAR, FAR_FROM, FEET, HOT, OWN_FAR_GLOW, READS_PER_PX, STEPS, WARM } from './disc.constants'
 import { over } from './discStage'
 import { meanOf, type DiscTable } from './discTable'
 
@@ -20,6 +20,7 @@ export interface DiscDress {
   dusty: number
   /* Lit by the one it goes round alone, with no star. */
   own: boolean
+  great: number
 }
 
 /* A disc painted once, in px round its own middle, with its star's full light on it. The shadow of its giant (discShadow.ts) and a star behind it are worked out again where they fall, from the dust and the inks kept here, so it is painted anew only when it looks different. */
@@ -89,11 +90,12 @@ export function newPicture(): DiscPicture {
 export const clipDown = (v: number): number => Math.floor(v / CLIP_STEP_PX) * CLIP_STEP_PX
 export const clipUp = (v: number): number => Math.ceil(v / CLIP_STEP_PX) * CLIP_STEP_PX
 
-const ownStep = (d: number, f: number, power: number, near: boolean): number => (Math.pow(1 - f, 1.25) * 1.15 + 0.2) * d * power * 6.6 * (near ? 0.86 : 1)
+const ownStep = (d: number, f: number, power: number, near: boolean, least: number): number => (Math.pow(1 - f, 1.25) * 1.15 + least) * d * power * 6.6 * (near ? 0.86 : 1)
 
 export function paintPicture(out: DiscPicture, shape: DiscShape, dress: DiscDress, clip: DiscClip): DiscPicture {
   const { inner, outer, flat, lean } = shape
   const { power, dusty, own } = dress
+  const farGlow = OWN_FAR_GLOW[0] + (OWN_FAR_GLOW[1] - OWN_FAR_GLOW[0]) * dress.great
   const { wide, high } = discBox(shape)
   out.x0 = Math.max(-wide, clip.left)
   out.y0 = Math.max(-high, clip.top)
@@ -156,7 +158,7 @@ export function paintPicture(out: DiscPicture, shape: DiscShape, dress: DiscDres
       const k = bayer(x, y)
       if (own) {
         const f = (far - inner) / (outer - inner)
-        const step = Math.floor(ownStep(d, f, power, b < 0) + 1 - k) - 1
+        const step = Math.floor(ownStep(d, f, power, b < 0, farGlow) + 1 - k) - 1
         out.ink[at] = step >= 0 ? (over(FAR_FROM, f) <= bayer(x + 1, y + 2) ? HOT : FAR)[Math.min(5, step)] : d > k ? C.void : NOTHING
         continue
       }

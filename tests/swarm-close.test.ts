@@ -144,7 +144,7 @@ describe('the bound the screen test uses', () => {
 describe('a companion further out', () => {
   test('stands clear of the plates, whichever of the two the view is on', () => {
     for (const regime of ['mid', 'wide'] as const) {
-      const pair = pairOf(regime, 0)
+      const pair = pairOf(regime, BINARY.separation[regime].min)
       for (const sun of [0, 1] as const) {
         const focus = starOfPair(pair, false, sun)
         const target = selfTarget(focus)

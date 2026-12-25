@@ -1,5 +1,5 @@
 import { artBox } from './artUnit'
-import type { AskItemView } from './askCard'
+import type { AskItemView } from './ask.types'
 import { signTip } from './askText'
 import { cardSprite } from './cardSprite'
 import { EMBLEM_SMALL, iconUrl } from './civIcons'

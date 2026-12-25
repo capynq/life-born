@@ -7,7 +7,6 @@ import { nearImage } from '../render/period'
 import type { Point } from '../render/planets'
 import type { BodyMarker } from '../render/sceneState'
 import type { BodyView } from '../render/view'
-import { systemOfStar } from '../systems'
 import type { SelectionView } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { GalaxyWatch } from './galaxies'
@@ -33,7 +32,6 @@ export interface CloseLink {
 }
 
 export interface CameraControlDeps {
-  seed: number
   fate: Fate
   worldScale: number
   resumeSelected: boolean | null
@@ -80,7 +78,7 @@ export class CameraControl implements FlightLink {
     this.d = deps
     this.back = new ReturnPoint(deps.camera, deps.client, deps.fate)
     this.size = new ViewFit({ camera: deps.camera, client: deps.client, worldScale: deps.worldScale })
-    this.focus = new FocusResolver({ seed: deps.seed, camera: deps.camera, client: deps.client, selection: deps.selection, selector: deps.selector, galaxyWatch: deps.galaxyWatch, galaxies: deps.galaxies, lookup: deps.lookup, size: this.size, anchorOf: deps.anchorOf })
+    this.focus = new FocusResolver({ camera: deps.camera, client: deps.client, selection: deps.selection, selector: deps.selector, galaxyWatch: deps.galaxyWatch, galaxies: deps.galaxies, lookup: deps.lookup, size: this.size, anchorOf: deps.anchorOf })
     this.framing = new ViewFraming(deps.camera, () => deps.galaxies.list, (covered) => this.size.fitZoom(covered), deps.resumeSelected)
     this.ride = new CameraRide({ camera: deps.camera, client: deps.client, selection: deps.selection, selector: deps.selector, galaxyWatch: deps.galaxyWatch, galaxies: deps.galaxies, lookup: deps.lookup, focus: this.focus, size: this.size })
   }
@@ -159,13 +157,13 @@ export class CameraControl implements FlightLink {
     this.framing.step(at, epoch, busy || this.ride.target !== null)
   }
 
-  /* The star at the focus is another body now, or the one left of its pair. With `sun` it is where that star was, so the view stays on it; without, the follow goes over to it. */
-  passFocus(id: number, sun: SunIndex | null, to: number): void {
+  /* The star at the focus is another body now, or the one left of its pair. With `sun` it is where that star was, so the view stays on it; without, the follow goes over to it. With `planet` it is only that world of the star, gone on alone. */
+  passFocus(id: number, sun: SunIndex | null, to: number, planet?: number): void {
     const was = this.attachedKey()
-    const next = this.anchored === null ? null : heirOf(this.anchored, id, to)
+    const next = this.anchored === null ? null : heirOf(this.anchored, id, to, planet)
     this.anchored = sun === null && next !== this.anchored ? null : next
     if (this.current !== null) {
-      this.current = { ...this.current, from: this.current.from === null ? null : heirOf(this.current.from, id, to), to: heirOf(this.current.to, id, to) }
+      this.current = { ...this.current, from: this.current.from === null ? null : heirOf(this.current.from, id, to, planet), to: heirOf(this.current.to, id, to, planet) }
     }
     if (sun !== null && was !== '') {
       const key = this.attachedKey()
@@ -412,8 +410,8 @@ export class CameraControl implements FlightLink {
   }
 
   glideToPlanet(revealZoom = 0): void {
-    const { camera, selection, lookup, seed } = this.d
-    const zoom = camera.stripZoom(selection.id === null ? undefined : systemOfStar(seed, lookup.systemIdOfBody(selection.id)))
+    const { camera, selection, lookup } = this.d
+    const zoom = camera.stripZoom(selection.id === null ? undefined : lookup.systemAround(selection.id))
     this.flyToSelection(Math.min(camera.maxZoom, Math.max(zoom, revealZoom)))
   }
 

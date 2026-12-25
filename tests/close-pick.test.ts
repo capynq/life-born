@@ -17,7 +17,7 @@ const TIME = 3.7
 function moonySystem(): { sysId: number; planetIndex: number } {
   for (let sysId = 1; sysId < 20000; sysId++) {
     const spec = systemOfStar(SEED, sysId)
-    const k = spec.planets.findIndex((p) => p.moons.length >= 2)
+    const k = spec.planets.findIndex((p) => p.wide !== true && p.moons.length >= 2)
     if (k >= 0) {
       return { sysId, planetIndex: k }
     }

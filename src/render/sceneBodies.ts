@@ -25,7 +25,8 @@ import type { MemberYield } from './memberYield'
 import { SWARM_KEEP } from './swarmSize.constants'
 import { drawGhosts, strayAt } from './strays'
 import type { SwarmStars } from './swarmStars'
-import { drawLoneDisc, loneDiscOf } from './birthDisc/loneBook'
+import { loneDiscOf } from './birthDisc/loneBook'
+import { drawLoneDisc, drawStarlitBall, type LoneAt } from './birthDisc/loneDraw'
 import { lostWorldPx } from './smallBodies'
 import { starDiscs } from './starDisc'
 
@@ -36,6 +37,24 @@ const STAND_BACK = 0.8
 /* The bodies whose stars a close-up keeps on screen where they truly are (LB-136): the scene draws them ahead of a world's close scene, so its worlds pass over them, and leaves them out of the pass after it. A pair is one body here, both its stars drawn or left out together (LB-137). */
 export function hostStarsOf(close: SceneState['close']): readonly number[] {
   return close === undefined ? [] : [close.starId]
+}
+
+/* Where the body with no star being drawn is; one object, as every star in view passes here each frame. */
+const lone: LoneAt = { x: 0, y: 0, r: 0, zoom: 0 }
+
+function placeLone(x: number, y: number, r: number, zoom: number): void {
+  lone.x = x
+  lone.y = y
+  lone.r = r
+  lone.zoom = zoom
+}
+
+/* A world with no star, placed by `placeLone`, between the halves of its disc. */
+function drawLost(fb: Framebuffer, view: BodyView, i: number, id: number, camera: Camera, state: SceneState, worldSeed: number): void {
+  drawLoneDisc(fb, id, lone, 'far')
+  drawLostWorld(fb, view, i, id, lone.x, lone.y, camera.zoom, worldSeed, ambientAt(view.x[i], view.y[i], state.galaxies ?? [], camera.period))
+  drawStarlitBall(fb, id, lone, state.systemTime ?? 0, state.loneRig)
+  drawLoneDisc(fb, id, lone, 'near')
 }
 
 export function drawBodies(
@@ -78,7 +97,8 @@ export function drawBodies(
     if (only !== undefined && !only.includes(view.id?.[i] ?? -1)) {
       continue
     }
-    const lod = starAlpha < 1 && kind !== Kind.Star ? starAlpha : 1
+    /* The chosen one stays: a mark never goes round nothing. */
+    const lod = starAlpha < 1 && kind !== Kind.Star && view.id?.[i] !== focusStarId ? starAlpha : 1
     if (lod <= 0) {
       continue
     }
@@ -122,10 +142,10 @@ export function drawBodies(
         star.dim = dim
         star.haloDim = haloDim
         star.lift = farMix
-        const starPx = loneDiscOf(starId) === null ? 0 : starDiscs(view, i, camera.zoom, worldSeed, pair).a * grow
-        drawLoneDisc(fb, starId, sx, sy, starPx, 'far', dim)
+        placeLone(sx, sy, loneDiscOf(starId) === null ? 0 : starDiscs(view, i, camera.zoom, worldSeed, pair).a * grow, camera.zoom)
+        drawLoneDisc(fb, starId, lone, 'far', dim)
         drawMapStar(fb, view, i, star)
-        drawLoneDisc(fb, starId, sx, sy, starPx, 'near', dim)
+        drawLoneDisc(fb, starId, lone, 'near', dim)
         break
       }
       case Kind.WhiteDwarf: {
@@ -157,10 +177,8 @@ export function drawBodies(
             hidden.add(id)
             break
           }
-          const lostPx = lostWorldPx(view, i, id, worldSeed) * grow
-          drawLoneDisc(fb, id, sx, sy, lostPx, 'far')
-          drawLostWorld(fb, view, i, id, sx, sy, camera.zoom, worldSeed, ambientAt(view.x[i], view.y[i], state.galaxies ?? [], camera.period))
-          drawLoneDisc(fb, id, sx, sy, lostPx, 'near')
+          placeLone(sx, sy, lostWorldPx(view, i, id, worldSeed, camera.zoom), camera.zoom)
+          drawLost(fb, view, i, id, camera, state, worldSeed)
         } else {
           fillCircle(fb, sx, sy, size, C.ocean)
         }

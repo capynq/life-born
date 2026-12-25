@@ -1,7 +1,7 @@
 import type { StarLook, StarPortrait } from './starPortrait'
 import type { CardIcon } from './cardIcons'
 import type { LadderStepView } from './cardLadder'
-import { LifeHostOf } from './lifeHost'
+import { PeopleSideOf } from './people/peopleSide'
 import { besideSwarm, type CardFacts, galaxyFacts, moonFacts, planetFacts, starFacts } from './cardFacts'
 import type { CardPlace } from './cardFrame'
 import { CardSpot } from './cardSpot'
@@ -49,7 +49,6 @@ export interface InfoCardHandlers {
   onRelease(): void
   onPickCiv(civ: number): void
   /* The people's Watch key (LB-124 watch). */
-  onWatchCiv?(civ: number): void
   /* The hand (LB-8): a power pressed, Do it or Cancel. */
   onHand?(action: HandAction): void
 }
@@ -85,8 +84,8 @@ export class InfoCard {
   readonly target = new PlanetPortrait(SMALL_ART)
   readonly strip: PlanetStrip
   readonly spot: CardSpot
-  /* What the life line of a watched people needs of this card. */
-  readonly life: LifeHostOf
+  /* What the people's card needs of this one. */
+  readonly peopleSide: PeopleSideOf
 
   constructor(parent: HTMLElement, handlers: InfoCardHandlers, tips: TipLayer) {
     this.parent = parent
@@ -98,7 +97,7 @@ export class InfoCard {
     this.strip = this.dom.strip
     this.homeTip = new WorldPortraitTip(this.portrait, tips)
     this.spot = new CardSpot(parent, this.dom.root, this.dom.more.root)
-    this.life = new LifeHostOf(this.dom, () => this.title.naming?.name ?? '')
+    this.peopleSide = new PeopleSideOf(this.dom, () => this.title.naming?.name ?? '')
   }
 
   setCloseUp(view: CloseCardView): void {
@@ -197,10 +196,9 @@ export class InfoCard {
     }
     const tab = frame.tabs.current
     const civ = frame.people
-    root.classList.toggle('is-civ', tab === 'civ')
     root.classList.toggle('has-face', civ !== null)
     row.settle(civ, tab)
-    more.show(tab === 'civ' || more.filled || !releaseButton.hidden, tab === 'civ')
+    more.show(more.filled || !releaseButton.hidden)
     const bare = [row.root, metalStrip.strip, metalStrip.band, ...(lowPlace === foot ? [low] : [])].every((node) => node.hidden)
     foot.hidden = bare
     root.classList.toggle('no-foot', bare)

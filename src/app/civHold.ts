@@ -130,6 +130,12 @@ export class CivHold {
     this.held = null
   }
 
+  /* Back to the hold after it was let go. */
+  again(): void {
+    this.suppressed = false
+    this.memo = null
+  }
+
   private refresh(): void {
     const { client, speed, book } = this.d
     const frame = client.latest

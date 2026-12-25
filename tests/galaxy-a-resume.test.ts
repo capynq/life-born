@@ -12,10 +12,10 @@ const SEED = 1
 const SAVE_STEP = 23_400
 const RESUME_STEP = 25_200
 const TIMEOUT = 300_000
-const LIFE_DIGEST = 'c36c873d89a32ce1'
-const PLANET_LIFE_DIGEST = '3a6704f240f5b7ce'
-const CIV_DIGEST = 'bcbc401d28a6e031'
-const HAND_DIGEST = 'fe3c874de21a19c1'
+const LIFE_DIGEST = 'f0467bc4655b79b0'
+const PLANET_LIFE_DIGEST = 'b75462d049c17754'
+const CIV_DIGEST = '98b3a3417d9548bd'
+const HAND_DIGEST = '5072030a732a9e2e'
 
 interface Sticky {
   home: Record<number, number>
@@ -84,7 +84,7 @@ describe('galaxy A resume is exact with sticky holes and escaped mass', () => {
 
     runTo(live, RESUME_STEP)
     const expectedHash = bodyStateHash(live.region.bodies)
-    expect(expectedHash).toBe('c80c858cdc4c4a30')
+    expect(expectedHash).toBe('2d654aa23a069e0e')
     const expectedFeatures = featureDigest(live.region.featureState)
     const expectedLife = lifeDigestOf(live.region)
     expect(planetLifeDigestOf(live.region)).toBe(PLANET_LIFE_DIGEST)

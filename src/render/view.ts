@@ -16,6 +16,9 @@ export interface BodyView {
   sysCut?: ArrayLike<number>
   sysForming?: ArrayLike<number>
   sysTraits?: ArrayLike<number>
+  sysCeiling?: ArrayLike<number>
+  /* Of a lost world: the mass of its star as it let go, before any end of that star, 0 where no one knows. */
+  originMass?: ArrayLike<number>
   hand?: Float64Array
   sysHit?: ArrayLike<number>
   sysBornAt?: ArrayLike<number>

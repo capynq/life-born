@@ -4,12 +4,13 @@ import { LIGHT_FLAG, OPTION, STAGE, TP, TP_COUNT } from '../systems/civ/config'
 import { ladderWord } from '../ui/cardLadder'
 import { iconUrl, type CivIcon } from '../ui/civIcons'
 import type { CivRelation, CivStep, CivTabView, CivTurnRow } from '../ui/civTab'
-import { endLine, TP_TITLE } from '../ui/civText'
+import { TP_TITLE } from '../ui/civText'
 import { formatYears, formatYearsShort } from '../ui/timeScale'
 import type { GalaxyShare } from './civShare'
 import type { CivBook, CivInfo, Epitaph } from './civBook'
+import { endOf } from './people/view/peopleEnd'
 import type { CivChronicle } from './civChronicle'
-import { STAGE_LOOK, STATUS_LOOK, type CivStatus } from './civRoster'
+import { PATTERN_STATUS, STAGE_LOOK, STATUS_LOOK } from './civRoster'
 import { capitalise } from '../ui/sentence'
 
 /* The Civilisation tab's facts (LB-124 card): which civ a selected world or star belongs to and in what role, and everything the tab draws, from the page's civ book (the frame's civ rows and lights), the roster's state and star history and the turning points heard this session. Cohesion and prosperity are the frame's K and P; tension is not shipped, so it has no gauge. */
@@ -27,12 +28,10 @@ export interface CivCardDeps {
   book: CivBook
   chronicle: CivChronicle
   worldYear: number
-  statusOf(civ: number, info: CivInfo | undefined): CivStatus
   historyOf(civ: number): { values: readonly number[]; peak: number; rev: number } | null
   hueOf(civ: number, ended: boolean): string
   /* A civ's shield; `large` the one its tab's head shows. */
   emblemOf(civ: number, ended: boolean, large?: boolean): string
-  stageIconOf(civ: number, stage: number): CivIcon
 }
 
 const LADDER: readonly { stage: number; icon: CivIcon; tip: string }[] = [
@@ -60,23 +59,6 @@ const ANSWER: Readonly<Record<number, Readonly<Record<number, string>>>> = {
   [TP.crisis]: { [OPTION.shelter]: 'held on', [OPTION.flee]: 'moved on' },
   [TP.shortage]: { [OPTION.tradeHarder]: 'traded harder', [OPTION.seekRich]: 'sought rich stars', [OPTION.take]: 'took by force' },
   [TP.brink]: { [OPTION.endure]: 'endured', [OPTION.ascend]: 'ascended', [OPTION.scatter]: 'scattered', [OPTION.fall]: 'fell', [OPTION.brinkFlee]: 'fled their world' },
-}
-
-const STATUS_TIP: Partial<Record<CivStatus, string>> = {
-  golden: 'A golden age: rich and united',
-  boom: 'A boom: they grow fast',
-  trade: 'A trade boom along their routes',
-  war: 'At war: their worlds burn',
-  brink: 'At the brink: they may fall',
-  dark: 'A dark age: poor and shrinking',
-  famine: 'A famine: food runs short',
-  plague: 'A plague spreads',
-  uprising: 'An uprising against their rulers',
-  overreach: 'Overreach: more stars than they can hold together',
-  breakaway: 'A breakaway: a new people split off',
-  stagnation: 'Stagnation: nothing moves',
-  new: 'New: they have only just begun',
-  ended: 'They are gone',
 }
 
 const MAX_TURNS = 4
@@ -211,9 +193,8 @@ function turnsOf(d: CivCardDeps, info: CivInfo): CivTurnRow[] {
     const withOther = t.tp === TP.contact && t.other >= 0 ? `${answer} with ${civWord(d.seed, t.other)}` : answer
     known.push({ year: t.year, row: { icon: iconUrl(TP_ICON[t.tp] ?? 'brink'), when: when(t.year), text: `${tpTitle(t.tp)}: ${withOther}` } })
   }
-  const status = d.statusOf(info.id, info)
-  const look = STATUS_LOOK[status]
-  if (info.pattern >= 0 && look.icon !== null && status !== 'home' && status !== 'none') {
+  const look = STATUS_LOOK[PATTERN_STATUS[info.pattern] ?? 'none']
+  if (look.icon !== null) {
     known.push({ year: info.patternStart, row: { icon: iconUrl(look.icon), when: when(info.patternStart), text: `${look.text} began` } })
   }
   if (info.stage !== STAGE.rising) {
@@ -273,9 +254,9 @@ function endedView(d: CivCardDeps, place: CivPlace): CivTabView {
   const hue = d.hueOf(place.civ, true)
   const lines = [roleLine(d, place, undefined)]
   if (e !== undefined) {
-    lines.push(capitalise(endLine(e.cause).toLowerCase()), `They lasted ${formatYears(Math.max(0, e.ended - e.born))} and held ${e.peak} ${e.peak === 1 ? 'star' : 'stars'} at most`)
+    lines.push(endOf(d.book, e.id, (civ) => civWord(d.seed, civ).replace(/^the /i, ''))?.title ?? '', `They lasted ${formatYears(Math.max(0, e.ended - e.born))} and held ${e.peak} ${e.peak === 1 ? 'star' : 'stars'} at most`)
   }
-  return { civ: place.civ, name: capitalise(civWord(d.seed, place.civ)), hue, emblem: d.emblemOf(place.civ, true), crest: d.emblemOf(place.civ, true, true), ended: true, stage: { icon: iconUrl('ended', true), text: 'Ended', tip: 'This civilisation has ended' }, badge: null, ladder: [], holds: [], history: d.historyOf(place.civ), meters: [], lines, turns: e === undefined ? [] : [{ icon: iconUrl('ended', true), when: when(e.ended), text: 'Ended' }, { icon: iconUrl('rising', true), when: when(e.born), text: 'Minds rose' }], relations: [] }
+  return { civ: place.civ, name: capitalise(civWord(d.seed, place.civ)), hue, crest: d.emblemOf(place.civ, true, true), ended: true, ladder: [], holds: [], history: d.historyOf(place.civ), meters: [], lines, turns: e === undefined ? [] : [{ icon: iconUrl('ended', true), when: when(e.ended), text: 'Ended' }, { icon: iconUrl('rising', true), when: when(e.born), text: 'Minds rose' }], relations: [] }
 }
 
 export function civTabView(d: CivCardDeps, place: CivPlace): CivTabView {
@@ -284,10 +265,7 @@ export function civTabView(d: CivCardDeps, place: CivPlace): CivTabView {
     return endedView(d, place)
   }
   const hue = d.hueOf(info.id, false)
-  const status = d.statusOf(info.id, info)
-  const look = STATUS_LOOK[status]
   const ice = (info.flags & CIV_FLAG.ice) !== 0 && info.stage <= STAGE.spacefaring
-  const stage = STAGE_LOOK[info.stage]
   const lines = [roleLine(d, place, info), `A civilisation for ${formatYears(Math.max(0, d.worldYear - info.born))}`]
   if (ice) {
     lines.push('They live beneath the ice')
@@ -296,11 +274,8 @@ export function civTabView(d: CivCardDeps, place: CivPlace): CivTabView {
     civ: info.id,
     name: capitalise(civWord(d.seed, info.id)),
     hue,
-    emblem: d.emblemOf(info.id, false),
     crest: d.emblemOf(info.id, false, true),
     ended: false,
-    stage: { icon: iconUrl(d.stageIconOf(info.id, info.stage)), text: stage?.text ?? '', tip: ice ? 'Their stage, beneath the ice' : 'Their stage now' },
-    badge: status === 'none' || status === 'home' || look.icon === null ? null : { icon: iconUrl(look.icon), text: look.text, tone: look.tone, tip: STATUS_TIP[status] ?? look.text },
     ladder: ladderOf(info),
     holds: holdsOf(d.book, info),
     history: d.historyOf(info.id),

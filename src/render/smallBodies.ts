@@ -1,7 +1,12 @@
 import { systemOfStar } from '../systems'
-import type { PlanetSpec } from '../systems/types'
+import type { PlanetSpec, SystemSpec } from '../systems/types'
 import { bayer } from './dither'
+import { ART_SCALE } from '../config'
+import { systemViewAlpha } from './camera'
+import { lodGrow } from './closeup'
 import type { Framebuffer } from './framebuffer'
+import { planetRadiusPx } from './planetGeometry'
+import { drawnPlanetPx } from './planetSize'
 import { DWARF_LOOKS, LIGHT_TURNS, ROGUE_LIGHT, ROGUE_LOOKS, SPRITE_MAX_PX } from './star.constants'
 import { blit, emptySprite, put, SpriteBook, type Sprite } from './starSprite'
 import type { BodyView } from './view'
@@ -47,30 +52,54 @@ export function rogueKindAt(worldSeed: number, sysId: number, index: number): Ro
 
 type LostView = Pick<BodyView, 'sysId' | 'rogueIdx'>
 
+/* A lost world and the system it left. */
+interface LostWorld {
+  kind: RogueKind
+  system: Pick<SystemSpec, 'planets'>
+  planet: PlanetSpec | undefined
+}
+
+const NOWHERE: LostWorld = { kind: 'rock', system: { planets: [] }, planet: undefined }
 const LOST_KEPT = 512
-const lost = new Map<number, RogueKind>()
+const lost = new Map<number, LostWorld>()
 let lostSeed = Number.NaN
 
-/* What a lost world of the map is made of. */
-export function lostKindOf(view: LostView, i: number, id: number, worldSeed: number): RogueKind {
+function lostWorldOf(view: LostView, i: number, id: number, worldSeed: number): LostWorld {
+  if (view.sysId === undefined || view.rogueIdx === undefined) {
+    return NOWHERE
+  }
   if (worldSeed !== lostSeed) {
     lost.clear()
     lostSeed = worldSeed
   }
-  let kind = lost.get(id)
-  if (kind === undefined) {
-    kind = view.sysId === undefined || view.rogueIdx === undefined ? 'rock' : rogueKindAt(worldSeed, view.sysId[i], view.rogueIdx[i])
+  let held = lost.get(id)
+  if (held === undefined) {
+    const system = systemOfStar(worldSeed, view.sysId[i])
+    const planet = system.planets[view.rogueIdx[i]]
+    held = { kind: rogueKindOf(planet), system, planet }
     if (lost.size >= LOST_KEPT) {
       lost.clear()
     }
-    lost.set(id, kind)
+    lost.set(id, held)
   }
-  return kind
+  return held
 }
 
-/* Its radius up to Z0. */
-export function lostWorldPx(view: LostView, i: number, id: number, worldSeed: number): number {
-  return ROGUE_LOOKS[lostKindOf(view, i, id, worldSeed)].px
+/* What a lost world of the map is made of. */
+export function lostKindOf(view: LostView, i: number, id: number, worldSeed: number): RogueKind {
+  return lostWorldOf(view, i, id, worldSeed).kind
+}
+
+/* The radius at `zoom` of the lost world `planet` of `system`: no smaller than it can be seen in the dark, and where systems are drawn a gas giant is as large as it was beside its star. */
+export function lostPxOf(system: Pick<SystemSpec, 'planets'>, planet: PlanetSpec | undefined, zoom: number): number {
+  const least = ROGUE_LOOKS[rogueKindOf(planet)].px * lodGrow(zoom)
+  return planet?.composition === 'gasGiant' ? least + Math.max(0, drawnPlanetPx(system, planet, zoom) - least) * systemViewAlpha(zoom * ART_SCALE) : least
+}
+
+/* The radius a lost world of the map is drawn at. */
+export function lostWorldPx(view: LostView, i: number, id: number, worldSeed: number, zoom: number): number {
+  const { system, planet } = lostWorldOf(view, i, id, worldSeed)
+  return lostPxOf(system, planet, zoom)
 }
 
 export function rogueKindOf(planet: Pick<PlanetSpec, 'composition'> | undefined): RogueKind {
@@ -87,9 +116,10 @@ export function rogueKindOf(planet: Pick<PlanetSpec, 'composition'> | undefined)
   }
 }
 
-/* A lost world's size up to Z0, where its close-up starts: no smaller than it can be seen in the dark. */
-export function rogueBasePx(planet: Pick<PlanetSpec, 'composition'> | undefined): number {
-  return ROGUE_LOOKS[rogueKindOf(planet)].px
+/* The size at Z0 a lost world's close-up grows from (lostPxOf). */
+export function rogueBasePx(planet: Pick<PlanetSpec, 'composition' | 'radiusEarth'> | undefined): number {
+  const least = ROGUE_LOOKS[rogueKindOf(planet)].px
+  return planet?.composition === 'gasGiant' ? Math.max(least, planetRadiusPx(planet.radiusEarth)) : least
 }
 
 /* The pixels of a lost world of radius r between the bounds given, its lit edge toward `turn` of LIGHT_TURNS. */
@@ -119,8 +149,7 @@ function bakeRogue(kind: RogueKind, r: number, turn: number): Sprite {
 }
 
 /* A dark ball with a thin lit edge toward `light` (a unit direction), tinted by what it is made of: a sprite on the map, painted straight to the screen past Z0. */
-export function drawRogue(fb: Framebuffer, sx: number, sy: number, kind: RogueKind, grow: number, light: { x: number; y: number }): void {
-  const r = ROGUE_LOOKS[kind].px * grow
+export function drawRogue(fb: Framebuffer, sx: number, sy: number, kind: RogueKind, r: number, light: { x: number; y: number }): void {
   if (sx + r < -1 || sy + r < -1 || sx - r > fb.width + 1 || sy - r > fb.height + 1) {
     return
   }

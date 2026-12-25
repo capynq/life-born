@@ -13,6 +13,7 @@ const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v)
 export const STOCK_CAP = CAP
 export const STOCK_SHORT = CIV.use * CIV.shortMyr
 export const STOCK_START = CIV.use * CIV.stockStartMyr
+export const VARS_HOME_P = HOME_P
 
 /* Cover at the start and end of each home stage: the globe's lit share climbs with progress through the stage. */
 function coverBase(stage: number, frac: number): number {

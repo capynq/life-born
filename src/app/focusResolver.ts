@@ -2,7 +2,6 @@ import type { GalaxyTracker } from '../galaxies/tracker'
 import { storedNow, type Camera, type Point2 } from '../render/camera'
 import { nearImage } from '../render/period'
 import { zoomToRevealMoons } from '../render/moonReveal'
-import { systemOfStar } from '../systems'
 import type { SelectionView } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { GalaxyWatch } from './galaxies'
@@ -13,7 +12,6 @@ import type { ViewFit } from './viewFit'
 import type { Positions, WorldLookup } from './worldLookup'
 
 export interface FocusResolverDeps {
-  seed: number
   camera: Camera
   client: Pick<SimClient, 'latest'>
   selection: SelectionView
@@ -69,7 +67,7 @@ export class FocusResolver {
   }
 
   diveZoomOf(f: Focus): number {
-    const { camera, galaxies, lookup, seed, size } = this.d
+    const { camera, galaxies, lookup, size } = this.d
     if (f.kind === 'galaxy') {
       const galaxy = galaxies.find(f.uid)
       return galaxy === undefined ? camera.zoom : size.galaxyFitZoom(galaxy.radius)
@@ -79,9 +77,9 @@ export class FocusResolver {
     }
     const starId = f.kind === 'star' ? f.id : f.body.starId
     if (f.kind === 'star' || f.body.planetIndex === null) {
-      return systemZoomAt(camera, lookup, starId, f.kind === 'star' ? f.sun : f.body.sun, systemOfStar(seed, lookup.systemIdOfBody(starId)))
+      return systemZoomAt(camera, lookup, starId, f.kind === 'star' ? f.sun : f.body.sun)
     }
-    const frameZoom = camera.systemFrameZoom(systemOfStar(seed, lookup.systemIdOfBody(starId)))
+    const frameZoom = camera.systemFrameZoom(lookup.systemAround(starId))
     if (f.body.moonIndex !== null) {
       return Math.min(camera.maxZoom, Math.max(frameZoom, zoomToRevealMoons(lookup.systemAround(starId), f.body.planetIndex)))
     }

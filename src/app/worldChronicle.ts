@@ -3,7 +3,7 @@ import { STAGE } from '../systems/civ/config'
 import { LOG } from '../systems/world/config'
 import type { WorldEventIcon } from '../ui/worldIcons'
 
-/* A home world's chronicle on the life line (LB-124 W4b, design 6.2 and 7): the world's own log read as a few pictures. Each log kind is decoded by how the world writes it (systems/world: who is `a`, who is `b`, what `region` holds). A war and the peace that ends it are one picture; the leap (the stage row into the stars or home) and the end of the world's story get their own pictures; ordinary city foundings, towns taken and the other stage rows are left out (the stage blocks show those). The log holds no spaceport, wonder or impact rows, so those have no picture. A change of the land (LB-132) is a picture of its own, and so is a country that fell with its land. */
+/* A home world's chronicle in the look-back (LB-124 W4b, design 6.2 and 7): the world's own log read as a few pictures. Each log kind is decoded by how the world writes it (systems/world: who is `a`, who is `b`, what `region` holds). A war and the peace that ends it are one picture; the leap (the stage row into the stars or home) and the end of the world's story get their own pictures; ordinary city foundings, towns taken and the other stage rows are left out (the stage blocks show those). The log holds no spaceport, wonder or impact rows, so those have no picture. A change of the land (LB-132) is a picture of its own, and so is a country that fell with its land. */
 export type ChronicleKind = 'war' | 'greatWar' | 'civilWar' | 'peace' | 'union' | 'breakaway' | 'collapse' | 'fall' | 'conquest' | 'firstCity' | 'capital' | 'plague' | 'famine' | 'worldGov' | 'leap' | 'ended' | 'land' | 'countryFell'
 
 export interface ChronicleItem {
@@ -193,66 +193,4 @@ export function chronicleOf(log: Float64Array, names: ChronicleNames, countries?
   }
   const fallen = fallenOf(countries, names)
   return fallen.length === 0 ? out : [...out, ...fallen].sort((p, q) => p.year - q.year)
-}
-
-export interface PlacedItem {
-  item: ChronicleItem
-  /* Along the track, 0 to 1. */
-  left: number
-  /* What was thinned away to keep this picture readable, nearest first. */
-  more: ChronicleItem[]
-}
-
-/* Pictures that would sit closer than `room` pixels on a track `width` pixels wide are thinned: the most important kind keeps its place (then the newest), and each thinned item is folded into the nearest kept picture's tip. Items with no place on the track (`leftOf` null) are left out; `taken` is where another mark stands, which no picture takes. Returned in track order. */
-export function thinChronicle(items: readonly ChronicleItem[], leftOf: (year: number) => number | null, width: number, room: number, taken: number | null = null): PlacedItem[] {
-  const placed = items.flatMap((item) => {
-    const left = leftOf(item.year)
-    return left === null ? [] : [{ item, left }]
-  })
-  const order = [...placed].sort((p, q) => q.item.rank - p.item.rank || q.item.year - p.item.year || (p.item.key < q.item.key ? -1 : 1))
-  const kept: PlacedItem[] = []
-  const thinned: { item: ChronicleItem; left: number }[] = []
-  for (const p of order) {
-    if ((taken === null || Math.abs(taken - p.left) * width >= room) && kept.every((k) => Math.abs(k.left - p.left) * width >= room)) {
-      kept.push({ item: p.item, left: p.left, more: [] })
-    } else {
-      thinned.push(p)
-    }
-  }
-  for (const t of kept.length === 0 ? [] : thinned) {
-    let best = kept[0]
-    for (const k of kept) {
-      if (Math.abs(k.left - t.left) < Math.abs(best.left - t.left)) {
-        best = k
-      }
-    }
-    best.more.push(t.item)
-  }
-  for (const k of kept) {
-    k.more.sort((p, q) => Math.abs(p.year - k.item.year) - Math.abs(q.year - k.item.year))
-  }
-  return kept.sort((p, q) => p.left - q.left || p.item.year - q.item.year)
-}
-
-/* A thinned picture's extra words: how many more, by kind. */
-export function moreText(more: readonly ChronicleItem[]): string {
-  if (more.length === 0) {
-    return ''
-  }
-  const counts = new Map<string, number>()
-  for (const m of more) {
-    const word = m.kind === 'greatWar' || m.kind === 'civilWar' ? 'war' : m.kind === 'firstCity' ? 'first city' : m.kind === 'worldGov' ? 'world government' : m.kind === 'capital' ? 'capital moved' : m.kind === 'ended' ? 'end' : m.kind === 'land' ? 'land change' : m.kind === 'countryFell' ? 'country fell' : m.kind
-    counts.set(word, (counts.get(word) ?? 0) + 1)
-  }
-  return ` (and ${[...counts].map(([word, n]) => (n === 1 ? `1 ${word}` : `${n} ${pluralWord(word)}`)).join(', ')} nearby)`
-}
-
-function pluralWord(word: string): string {
-  if (word === 'capital moved') {
-    return 'capital moves'
-  }
-  if (word === 'country fell') {
-    return 'countries fell'
-  }
-  return word === 'first city' ? 'first cities' : `${word}s`
 }

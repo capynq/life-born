@@ -52,14 +52,13 @@ describe('two records of one people in a chain', () => {
     expect(headRowOf(rows, 5, 2)?.rec).toBe(FRESH)
   })
 
-  test('the strip says they lost the world and came back, and names the people between when there was one', () => {
-    const [first] = earlierOf(chainBefore([lost, back], FRESH, names), () => null, 'P4')
+  test('the look-back says they lost the world and came back, and names the people between when there was one', () => {
+    const [first] = earlierOf(chainBefore([lost, back], FRESH, names), () => null)
     expect([first.rec, first.civ]).toEqual([4, 4])
     expect(first.tip).toBe(`The P4 ${RETURNED_COPY.lived}`)
-    expect(first.nextTip).toBe(RETURNED_COPY.next('P4'))
     const between = row({ civ: 9, sysId: 5, slot: 2, ended: 700, prev: 4 })
-    const three = earlierOf(chainBefore([lost, between, { ...back, prev: 9 }], FRESH, names), () => null, 'P4')
-    expect(three.map((p) => p.nextTip)).toEqual(['After the P4, the P9', 'After the P9, the P4'])
+    const among = earlierOf(chainBefore([lost, between, { ...back, prev: 9 }], FRESH, names), () => null)
+    expect(among.map((p) => p.name)).toEqual(['P4', 'P9'])
   })
 
   test('the ruins under the fresh record come from every record before it, another people between them too, while the shared rule keeps them; a cut-down or bare record is not asked for', () => {

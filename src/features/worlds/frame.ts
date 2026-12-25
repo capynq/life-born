@@ -1,4 +1,5 @@
 import type { Region } from '../../engine/region'
+import { STAGE } from '../../systems/civ/config'
 import { SNAP } from '../../systems/world/config'
 import { looksOf } from '../../systems/world/looks'
 import { snapshotsOf } from '../../systems/world/snapshot'
@@ -10,7 +11,7 @@ import { WORLDS_ID, type WorldRecord } from './types'
 import { takeLookBack, watchedRecord, worldWatchOf } from './watch'
 
 /* The frame's world tables (design 6.1). A table goes out only when what it shows changed; otherwise it is empty and its sequence number repeats, so the page keeps the last one it took: a frame with nothing new costs seven empty arrays. Years are world-years since the bang, -1 for none.
-worldRows, one per world record: civ, sysId, host body id, slot, the world's stage, era, the year it has ticked to (a war tick included), living countries, living cities, ruins, wars, the capital city id of its strongest country (-1), the largest city's size, total population, the land key's class (WORLD_CLASS_CODES), wet + 2 bare + 4 under + 8 land built + 16 cut down (an ended world past its ruins keeps only its log and pictures: it ships no countries, cities or ruins), the key's temperature, the ended row's year, the next year it owes a tick (-1 none), the id of the record before it on the same world (-1 none: the page walks the chain by it), the year of the world's last Fall (-1 none), the era it left (-1 for none, or when the Fall's picture has left the era book: fallEraOf) and the record's own id (`rec`: the civ id, except for the fresh record of a birth world its people lost and resettled, whose `civ` is unchanged and whose id is 1,000,000 and up; `prev` and a look-back name ids). An ended world's ruins column counts every ruin it still holds; the page shows those that ruinShown (systems/world/ruins.ts) keeps for the civ year.
+worldRows, one per world record: civ, sysId, host body id, slot, the world's stage, era, the year it has ticked to (a war tick included), living countries, living cities, ruins, wars being fought (none outside the home stages), the capital city id of its strongest country (-1), the largest city's size, total population, the land key's class (WORLD_CLASS_CODES), wet + 2 bare + 4 under + 8 land built + 16 cut down (an ended world past its ruins keeps only its log and pictures: it ships no countries, cities or ruins), the key's temperature, the ended row's year, the next year it owes a tick (-1 none), the id of the record before it on the same world (-1 none: the page walks the chain by it), the year of the world's last Fall (-1 none), the era it left (-1 for none, or when the Fall's picture has left the era book: fallEraOf) and the record's own id (`rec`: the civ id, except for the fresh record of a birth world its people lost and resettled, whose `civ` is unchanged and whose id is 1,000,000 and up; `prev` and a look-back name ids). An ended world's ruins column counts every ruin it still holds; the page shows those that ruinShown (systems/world/ruins.ts) keeps for the civ year.
 The watched world's detail: worldRegions (192 rows: owner, culture, pop, devastation, city id, takenAt, sickAt, hungerAt), worldCountries (Country fields in order), worldCities (City fields in order), worldWars (War fields in order: `push` and `pushAt` the region last taken and its year, `fought` the front region the war is fought over now, tried first by its next pass (-1 none yet), `attacker` the country id of the side that opened it, a or b, the other side defending) and worldLog (year, kind, a, b, region). worldSnapshots is UTF-8 JSON { civ, snaps, looks } for a worldLookBack request (which names a record id, `civ` here), once: `looks` is the record's country table (systems/world/looks.ts: id, colour, name roots, form and open per country, kept on a cut-down record), so a past map has the true colours and names of any record, the head or an earlier people's. */
 export const WORLD_ROW_NAMES = ['civ', 'sysId', 'host', 'slot', 'stage', 'era', 'year', 'countries', 'cities', 'ruins', 'wars', 'capital', 'largest', 'pop', 'cls', 'bits', 'tempK', 'ended', 'nextTick', 'prev', 'fallAt', 'fallEra', 'rec'] as const
 export const WORLD_REGION_NAMES = ['owner', 'culture', 'pop', 'devast', 'city', 'takenAt', 'sickAt', 'hungerAt', 'fedAt'] as const
@@ -110,6 +111,11 @@ export function fallEraOf(world: WorldState): number {
   return -1
 }
 
+/* The model moves wars only in the home stages: one still on at the leap stays in the record, fought by nobody. */
+function warsNow(w: WorldState): War[] {
+  return w.stage >= STAGE.settled && w.stage <= STAGE.spacefaring ? w.wars : []
+}
+
 function rowsOf(region: Region, records: readonly WorldRecord[]): Float64Array {
   const state = worldsStateOf(region)
   const out = new Float64Array(records.length * WORLD_ROW_COLUMNS)
@@ -121,7 +127,7 @@ function rowsOf(region: Region, records: readonly WorldRecord[]): Float64Array {
     const civ = civWorld?.civs[r.civ]
     const host = civ === undefined ? -1 : (civs.host[civ.home] ?? -1)
     const o = k * WORLD_ROW_COLUMNS
-    out.set([r.civ, r.key.sysId, host, r.key.slot, w.stage, w.era, Math.max(w.year, w.warAt), s.countries, s.cities, s.ruins, w.wars.length, s.capital, s.largest, s.pop], o)
+    out.set([r.civ, r.key.sysId, host, r.key.slot, w.stage, w.era, Math.max(w.year, w.warAt), s.countries, s.cities, s.ruins, warsNow(w).length, s.capital, s.largest, s.pop], o)
     out[o + 14] = WORLD_CLASS_CODES.indexOf(r.key.cls as (typeof WORLD_CLASS_CODES)[number])
     out[o + 15] = r.key.wet + 2 * r.key.bare + WORLD_ROW_UNDER * r.key.under + (landOf(state, r) !== null ? 8 : 0) + (r.compact === true ? 16 : 0)
     out[o + 16] = r.key.tempK
@@ -200,7 +206,7 @@ export function worldFrame(region: Region): WorldTables {
       out.worldRegions = regionsOf(w)
       out.worldCountries = table(w.countries, WORLD_COUNTRY_NAMES)
       out.worldCities = table(w.cities, WORLD_CITY_NAMES)
-      out.worldWars = table(w.wars, WORLD_WAR_NAMES)
+      out.worldWars = table(warsNow(w), WORLD_WAR_NAMES)
       out.worldLog = logOf(w.log)
     }
   }

@@ -12,7 +12,7 @@ import { MIN_SCALE } from '../src/worker/pace'
 import { RESUME_SPEED_MAX, SpeedControl, resumeSpeed, speedFromSearch } from '../src/ui/speed'
 import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 
-const FIXTURES = ['save-seed2.600.v8.gz', 'save-seed2.2200.minds.v8.gz'].map((name) => new URL(`./fixtures/${name}`, import.meta.url).pathname)
+const FIXTURES = ['save-seed2.600.v8.gz', 'save-seed2.2400.minds.v8.gz'].map((name) => new URL(`./fixtures/${name}`, import.meta.url).pathname)
 
 function resumedWith(saved: number): SpeedControl {
   const speed = new SpeedControl(DEFAULT_SPEED)

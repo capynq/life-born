@@ -14,6 +14,7 @@ import { renderGasPortrait } from './gasPortrait'
 import type { CometLook } from '../render/cometBody'
 import type { PlateLook } from '../render/plateShell'
 import { paintPairPaths, pairSpotsOf, pairWayOf, type PairTurn } from './pairPortrait'
+import { paintTouchPicture, touchKey, touchReady, touchRoom, type TouchPicture } from './touchingPortrait'
 import { paintPlates, swarmKey } from './swarmPortrait'
 import { CORE_SHARE } from '../render/swarmSize.constants'
 import { SWARM_COMPANION_MIN, SWARM_FRAME_SHARE, SWARM_PAIR_GAP, SWARM_PAIR_TILT, SWARM_TWIN_FILL } from './swarmPortrait.constants'
@@ -43,8 +44,8 @@ export interface StarLook {
   /* A black hole's or a neutron star's own picture, as the map and the close-up draw it. */
   hole?: HolePicture
   neutron?: NeutronPicture
-  /* A binary's companion (LB-127), drawn beside this star in the same frame at its own size and colour; `close` for a pair in one shared envelope, drawn touching; `inside` for a pair close enough to share one swarm; with `turn` both stand where they are on their paths. */
-  pair?: { look: StarLook; close: boolean; inside?: boolean; turn?: PairTurn }
+  /* A binary's companion (LB-127), drawn beside this star in the same frame at its own size and colour; `close` for a pair in one shared envelope, drawn touching; `inside` for a pair close enough to share one swarm; with `turn` both stand where they are on their paths; with `touch` they are one body that shares a skin. */
+  pair?: { look: StarLook; close: boolean; inside?: boolean; turn?: PairTurn; touch?: TouchPicture | undefined }
   /* The plates of its swarm, which the star is drawn inside (swarmPortrait.ts). */
   swarm?: PlateLook
   /* A comet's card picture (LB-129): drawn by drawCometBody, not by this file. */
@@ -145,6 +146,10 @@ export function renderStar(look: StarLook, px: Uint8ClampedArray, art: number = 
   }
   const rA = look.radius
   const rB = pair.look.radius
+  if (pair.touch !== undefined) {
+    paintTouchPicture(pair.touch, rA, rB, wayOf(pair), px, art, touchRoom(art, k))
+    return
+  }
   if (pair.turn !== undefined) {
     const at = pairSpotsOf(pair.turn, rA, rB, art, k)
     paintPairPaths(pair.turn, rA, rB, px, art, k)
@@ -173,6 +178,11 @@ function renderSwarmed(look: StarLook, swarm: PlateLook, px: Uint8ClampedArray, 
   const centre = art / 2
   const { pair } = look
   const full = SWARM_FRAME_SHARE * art
+  if (pair?.inside === true && pair.touch !== undefined) {
+    const { touch, look: b } = pair
+    paintPlates(swarm, px, art, centre, centre, full, (SWARM_TWIN_FILL * full) / 2, () => paintTouchPicture(touch, look.radius, b.radius, wayOf(pair), px, art, SWARM_TWIN_FILL * full))
+    return
+  }
   if (pair?.inside === true) {
     const s = (SWARM_TWIN_FILL * full) / (look.radius + pair.look.radius)
     const [offA, offB] = [pair.look.radius * s, look.radius * s]
@@ -207,9 +217,14 @@ function paintBody(look: StarLook, px: Uint8ClampedArray, art: number, cx: numbe
   }
 }
 
+const wayOf = ({ turn }: NonNullable<StarLook['pair']>): number | undefined => (turn === undefined ? undefined : pairWayOf(turn))
+
 /* A pair is drawn anew when one of its stars has moved by a pixel. */
 function turnKey(look: StarLook, art: number): string {
   const { pair } = look
+  if (pair?.touch !== undefined) {
+    return `|${touchKey(pair.touch, wayOf(pair) ?? 0)}`
+  }
   if (pair?.turn === undefined) {
     return ''
   }
@@ -221,7 +236,7 @@ function turnKey(look: StarLook, art: number): string {
 }
 
 function faceKey({ face, rogue, radius }: StarLook): string {
-  return face === undefined ? `${rogue ?? ''}` : `${face.surface.kind}|${face.surface.seed}|${face.surface.spots}|${Math.round(face.surface.oblate * 64)}|${face.disc ?? ''}|${Math.round(radius * 4)}|${marksKey(face.marks)}|${face.lone?.step ?? ''}`
+  return face === undefined ? `${rogue ?? ''}` : `${face.surface.kind}|${face.surface.seed}|${face.surface.spots}|${Math.round(face.surface.oblate * 64)}|${face.disc ?? ''}|${Math.round(radius * 4)}|${marksKey(face.marks)}|${face.lone?.step ?? ''}${face.shared === true ? 's' : ''}`
 }
 
 export class StarPortrait {
@@ -230,6 +245,8 @@ export class StarPortrait {
   private readonly image: ImageData
   private readonly art: number
   private key = ''
+  /* The pair drawn last as one body, by its id. */
+  private joined = -1
 
   /* `art` is the frame's size in art pixels, shown at the HUD's unit: the card's portrait, or a smaller picture (the Saved list's). */
   constructor(art: number = CARD_STAR_ART) {
@@ -251,10 +268,26 @@ export class StarPortrait {
   /* The next show draws, whatever was drawn before. */
   forget(): void {
     this.key = ''
+    this.joined = -1
+  }
+
+  /* False while it is still being made, a slice each time it is asked: two that share a skin stand side by side until that skin is there, and one body keeps the skin it had. */
+  show(look: StarLook, realTime?: number): boolean {
+    const { pair } = look
+    const touch = pair?.touch
+    if (pair === undefined || touch === undefined || touchReady(touch)) {
+      this.joined = touch?.id ?? -1
+      this.paint(look, realTime)
+      return true
+    }
+    if (touch.id !== this.joined) {
+      this.paint({ ...look, pair: { ...pair, touch: undefined } }, realTime)
+    }
+    return false
   }
 
   /* A black hole or a neutron star moves here as it does on the map, a dozen pictures a second, and stands still when the map does. */
-  show(look: StarLook, realTime?: number): void {
+  private paint(look: StarLook, realTime: number | undefined): void {
     const at = realTime === undefined ? REMNANT_START_S : motionTime(realTime)
     const time = motionStill() ? motionTime(at) : Math.floor(at * REMNANT_FPS) / REMNANT_FPS
     const remnant = look.hole !== undefined ? `${holePictureKey(look.hole)}|${time}` : look.neutron !== undefined ? `${neutronPictureKey(look.neutron)}|${time}` : ''

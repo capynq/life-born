@@ -24,6 +24,9 @@ export interface Sun {
   base: number
 }
 
+/* The share of its surface over the picture the map has of it, `grow` times its size there. */
+export const surfaceShare = (grow: number): number => eased(SURFACE_FROM, grow)
+
 function eased([from, to]: readonly [number, number], v: number): number {
   const t = Math.min(1, Math.max(0, (v - from) / (to - from)))
   return t * t * (3 - 2 * t)
@@ -40,7 +43,7 @@ export function drawSun(fb: Framebuffer, star: CloseStar, sun: Sun, phase: numbe
   const look = sun.dwarf ? dwarfSurfaceLook(id, whiteDwarfTempK(age)) : starSurfaceLook({ ...sun, carbon: marks !== undefined && marks.soot > 0.5 })
   /* The map draws its own size rounded, and so does this until the surface has come in. */
   const core = sun.giant ? drawnGiantRadius(base) : drawnRadius(base)
-  const share = star.step(look) * (sun.dwarf ? eased(DWARF_SURFACE_PX, r) : eased(SURFACE_FROM, grow))
+  const share = star.step(look) * (sun.dwarf ? eased(DWARF_SURFACE_PX, r) : surfaceShare(grow))
   drawMarksUnder(fb, placeAt(x, y, r, id), marks, mass, sun.giant, realTime)
   if (share < 1) {
     if (sun.dwarf) {

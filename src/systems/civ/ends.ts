@@ -1,4 +1,6 @@
+import { forgetAsker } from './askers'
 import { BRINK_CAUSE, END, KEY, STAGE, TP } from './config'
+import { ROW } from './heap'
 import { PATTERN } from './patterns'
 import { startPattern, stopPattern } from './patternRun'
 import { fadeMarks } from './probes'
@@ -28,7 +30,7 @@ export function endCiv(w: CivWorld, civ: Civ, year: number, cause: number, physi
   if (at >= 0) {
     w.live.splice(at, 1)
   }
-  w.asks = w.asks.filter((a) => a.civ !== civ.id)
+  forgetAsker(w, civ.id)
   const promised = new Set<number>()
   for (const birth of w.births) {
     if (birth !== null && birth.parent === civ.id) {
@@ -57,6 +59,32 @@ export function fallCause(civ: Civ): number {
     return END.cosmic
   }
   return END.self
+}
+
+/* The years at which a people's end is already fixed, by civ id: the fade after an Endure at dusk, or the dusk of one that has endured (that brink asks nothing). The latest it can be: a union or another brink may come first. */
+export function endDates(w: CivWorld): Map<number, number> {
+  const out = new Map<number, number>()
+  const { rows, size } = w.heap
+  for (let o = 0; o < size * ROW; o += ROW) {
+    const kind = rows[o + 3]
+    const civ = rows[o + 4]
+    if (kind === KEY.fade || (kind === KEY.dusk && w.civs[civ].endured === 1)) {
+      out.set(civ, Math.min(out.get(civ) ?? Infinity, rows[o]))
+    }
+  }
+  return out
+}
+
+/* The peoples whose dusk key still to come is under `years` away: it stands at `civ.dusk`, or at the retry of one that fell before they reached the stars. */
+export function duskWithin(w: CivWorld, years: number): Set<number> {
+  const out = new Set<number>()
+  const { rows, size } = w.heap
+  for (let o = 0; o < size * ROW; o += ROW) {
+    if (rows[o + 3] === KEY.dusk && rows[o] - w.civYear < years) {
+      out.add(rows[o + 4])
+    }
+  }
+  return out
 }
 
 /* A brink condition. After an Endure or a Flee the next one ends the civ with no TP; while a brink TP is pending nothing more happens; a civ with fewer than two TPs behind it (never past the leap) only gets a dark age. */

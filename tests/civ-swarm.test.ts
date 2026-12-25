@@ -375,7 +375,7 @@ describe('the swarm table in the sim', () => {
     const homes: number[] = []
     for (const id of w.live) {
       const civ = w.civs[id]
-      if (civ.stage === STAGE.starfaring && w.lights.owner[civ.home] === civ.id && homes.length < 3) {
+      if (civ.stage === STAGE.starfaring && civ.parent < 0 && civ.slot >= 0 && w.lights.owner[civ.home] === civ.id && homes.length < 3) {
         w.lights.swarm[civ.home] = 0.3 + 0.1 * homes.length
         w.lights.swarmAt[civ.home] = w.civYear
         civ.ring = 0.25

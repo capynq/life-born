@@ -15,7 +15,7 @@ import { drawnOrbitRadius } from '../systems'
 import { livingIsB, pairAt, stageOfCode } from '../systems/pairDisplay'
 import { leadSunOf, pairStarOf, type PairBody, type SunIndex } from '../systems/pairStars'
 import { KEPT_SPARE, MAP_REST_TICKS, PAIR_REACH_MOST } from './pairBook.constants'
-import { PairEnds } from './pairEnds'
+import { PairEnds, type Beside } from './pairEnds'
 
 /* A view whose places the page owns, so a pair may be moved in it. */
 export interface OwnView extends BodyView {
@@ -161,6 +161,12 @@ export class PairBook implements PairsNow {
     }
     const { places: at, bodyX, bodyY, share } = now
     return sun === 0 ? { x: bodyX + at.ax * share, y: bodyY + at.ay * share } : { x: bodyX + at.bx * share, y: bodyY + at.by * share }
+  }
+
+  /* A world torn from its star, which sets out from where in the world it was drawn: beside `host`, so far from it, where that star lives on. */
+  setOut(id: number, at: Point, host: Beside | null): void {
+    const now = host === null ? undefined : this.shown(host.id)
+    this.ends.leave(id, { star: at, middle: at, beside: host === null ? undefined : { id: host.id, x: host.x + (now?.dx ?? 0), y: host.y + (now?.dy ?? 0) } })
   }
 
   private shown(id: number): Held | undefined {

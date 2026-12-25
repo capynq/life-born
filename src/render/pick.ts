@@ -9,6 +9,7 @@ import { systemCollectRadiusPx } from './sceneMath'
 import { bodyDiscPx, starReachPx } from './starDisc'
 import { lodGrow } from './closeup'
 import { hostsSystem, slotStatus, systemOfStar } from '../systems'
+import { cappedSpec } from '../systems/ceiling'
 import type { WorldWear } from '../systems/rareWorlds'
 import type { ImpactDrawSet } from './impactTypes'
 import type { PairsNow } from './pairNow'
@@ -18,7 +19,7 @@ import type { SunIndex } from '../systems/pairStars'
 import { bodyPlaceInto } from './strays'
 import { onPlace } from './birthDisc/discHit'
 import { discPlaceOf, type DiscPlace } from './birthDisc/discPlace'
-import { onLoneDisc } from './birthDisc/loneBook'
+import { onLoneDisc } from './birthDisc/loneDraw'
 
 export interface PickView {
   count: number
@@ -39,6 +40,7 @@ export interface PickView {
   sysMask?: ArrayLike<number>
   sysCut?: ArrayLike<number>
   sysForming?: ArrayLike<number>
+  sysCeiling?: ArrayLike<number>
   selectGas?: boolean
   rogueIdx?: ArrayLike<number>
   /* The pairs of the drawn frame: either star is hit where it is seen. */
@@ -260,7 +262,7 @@ export function pickWithClose(
     return null
   }
   const { self } = close
-  if (self !== undefined && starIndex >= 0 && onLoneDisc(close.starId, self.r, sx - self.cx, sy - self.cy)) {
+  if (self !== undefined && starIndex >= 0 && onLoneDisc(close.starId, self.r, camera.zoom, sx - self.cx, sy - self.cy)) {
     return { kind: 'body', index: starIndex, disc: true }
   }
   const hit = pickDisc(view, camera, sx, sy, systemTime, worldSeed) ?? pickPlates(view, camera, sx, sy)
@@ -306,7 +308,7 @@ function pickDisc(view: PickView, camera: Camera, sx: number, sy: number, system
       continue
     }
     const { x, y } = bodyPlaceInto(sunAt, view, i)
-    if (onLoneDisc(view.id[i], bodyDiscPx(view, i, camera.zoom, worldSeed), sx - camera.worldToScreenX(x), sy - camera.worldToScreenY(y))) {
+    if (onLoneDisc(view.id[i], bodyDiscPx(view, i, camera.zoom, worldSeed), camera.zoom, sx - camera.worldToScreenX(x), sy - camera.worldToScreenY(y))) {
       return { kind: 'body', index: i, disc: true }
     }
     const starX = camera.worldToScreenX(view.x[i])
@@ -314,7 +316,7 @@ function pickDisc(view: PickView, camera: Camera, sx: number, sy: number, system
     if (!shown || !hostsSystem(view.kind[i], view.sysId?.[i] ?? -1) || Math.hypot(starX - sx, starY - sy) > collect) {
       continue
     }
-    const spec = systemOfStar(worldSeed, view.sysId !== undefined && view.sysId[i] >= 0 ? view.sysId[i] : view.id[i])
+    const spec = cappedSpec(systemOfStar(worldSeed, view.sysId !== undefined && view.sysId[i] >= 0 ? view.sysId[i] : view.id[i]), view.sysCeiling?.[i] ?? 0)
     for (const [k, p] of spec.planets.entries()) {
       const place = discPlaceOf(spec, p, camera.zoom)
       if (place === null || slotStatus(p, view.sysMask?.[i] ?? 0, view.sysCut?.[i] ?? 0, view.sysForming?.[i] ?? 0) !== null) {
@@ -370,7 +372,7 @@ function pickPlanet(
     const mask = view.sysMask ? view.sysMask[i] : 0
     const cut = view.sysCut ? view.sysCut[i] : 0
     const forming = view.sysForming ? view.sysForming[i] : 0
-    const spec = systemOfStar(worldSeed, sysId)
+    const spec = cappedSpec(systemOfStar(worldSeed, sysId), view.sysCeiling?.[i] ?? 0)
     for (let k = 0; k < spec.planets.length; k++) {
       const p = spec.planets[k]
       if (slotStatus(p, mask, cut, forming) !== null) {

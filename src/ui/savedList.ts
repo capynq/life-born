@@ -42,6 +42,8 @@ export class SavedList {
   private readonly empty: HTMLParagraphElement
   private readonly arts = new Map<string, Art>()
   private signature = ''
+  /* The pictures still being made. */
+  private unmade: (() => boolean)[] = []
 
   constructor(private readonly tips: TipLayer) {
     this.node = element('div', 'saved-list')
@@ -63,7 +65,15 @@ export class SavedList {
         this.arts.delete(key)
       }
     }
+    this.unmade = []
     this.list.replaceChildren(...rows.map((row) => this.row(row)))
+  }
+
+  /* Once a tick while it is open: goes on with the first picture that is not whole. */
+  make(): void {
+    if (this.unmade[0]?.() === true) {
+      this.unmade.shift()
+    }
   }
 
   private art(key: string): Art {
@@ -92,7 +102,10 @@ export class SavedList {
       art.planet.still(LIGHT)
       art.star.canvas.hidden = true
     } else {
-      art.star.show(data.art.look)
+      const { look } = data.art
+      if (!art.star.show(look)) {
+        this.unmade.push(() => art.star.show(look))
+      }
       art.planet.canvas.hidden = true
     }
     shown.hidden = false

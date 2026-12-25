@@ -17,7 +17,18 @@ DOM HUD, help, settings, feed, toasts and cards. New settings go in `settings.ts
 
 ## The low card
 
-What is selected shows on one card on the bottom bar: a people, a world, a star, a pair, a galaxy, watch mode, a question and the settings. A row of picture keys (star, worlds, shield, moons) replaces tabs. A star's swarm takes the place of its story, which then heads the panel behind "more" (`besideSwarm`). A question is `askCard.ts` with `src/app/askDesk.ts`; watching is `lifeCard.ts` and `lifeTrack.ts`; the rail is `civRail.ts` with `rail*.ts`. Numbers in words go through `formatCount.ts`, `timeScale.ts` and `describeFormat.ts` (grouped from 1,000, trillions from 1,000 billion).
+What is selected shows on one card on the bottom bar: a people, a world, a star, a pair, a galaxy, watch mode, a question and the settings. A row of picture keys (star, worlds, shield, moons) replaces tabs. A star's swarm takes the place of its story, which then heads the panel behind "more" (`besideSwarm`). A people, watched, selected or asking, is `peopleCard.ts` (see below); the rail is `civRail.ts` with `rail*.ts`. Numbers in words go through `formatCount.ts`, `timeScale.ts` and `describeFormat.ts` (grouped from 1,000, trillions from 1,000 billion).
+
+## A people's card (LB-147)
+
+- One card for a people watched, selected, asking or just ended: `people/peopleCard.ts` (looks), in `src/app/people` the desk (`peopleDesk.ts`: which people) and the view (`view/peopleView.ts`: what it says and offers), wired in `peopleWiring.ts`. It stands over the place's own card, which "more" leads back to.
+- It says one state and one line (`view/peopleState.ts`, words in `people/peopleText.ts` and `keyText.ts`), held at least `STATE_DWELL_MS` at any clock. A state comes from the people's frame row (pattern and its second phase `CIV_FLAG.after`, `foe`, `endIn`), from the wars on its home world, or from what the page saw: stars lost, a brink passed. No two may contradict: `tests/people-table.test.ts` holds every state with its sign, words and keys.
+- Three keys in fixed places: a sight, "Let them ask me", the clock. A key with nothing to do shows something else, never a gap; one under the pointer is not swapped. A question, its end or another people changes all three at once (`renew` in `peopleKey.ts`): then no press counts until the pointer left the key or a short guard is over, and the focus goes to the card.
+- One sign for one thing: the rail (`STATUS_LOOK` in `civRoster.ts`) takes its pictures from `PEOPLE_STATE`; a setting sun is an end in sight, the blast an open brink. A row wears a sign only for those, or for a few seconds when something begins (`sign`); what lasts is on its plate.
+- Danger has two steps, rules in `peopleDanger.ts` alone: amber, a date within 100 Myr, and red, within 30, with one slowing of the clock (`dangerPace.ts`), which any pick of the player ends and which goes back by itself. Having come through a brink is no danger but a trait: amber for ten seconds (`cameThrough.ts`), then the line of a calm people.
+- A question takes the same three places (`askDesk.ts`, `answerKeys`). An ended people stays until closed, with its heir, the people it joined, or its ruins.
+- The hourglass opens the look-back (`peopleStory.ts`): ages, wars and moments, also of a star people; "more" (`peopleMore.ts`) holds numbers, turning points and neighbours. While one of them is open the people stays on the card, and a question of another waits as a shield in the head.
+- Esc leaves a living people as any selection, step by step; it closes only the card of an ended one (`escapeStep` in `actions.ts`).
 
 ## Tips and toasts
 

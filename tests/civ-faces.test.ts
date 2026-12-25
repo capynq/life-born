@@ -8,8 +8,12 @@ import { PALETTE_ABGR } from '../src/render/palette'
 import { Kind } from '../src/sim/bodies'
 import { Rng } from '../src/sim/rng'
 import { STAGE } from '../src/systems/civ/config'
+import { keyOf } from '../src/app/people/view/peopleKeys'
+import { PeopleCard } from '../src/ui/people/peopleCard'
+import type { PeopleCardView } from '../src/ui/people/peopleCard.types'
+import { KEY_TEXT } from '../src/ui/people/keyText'
 import { CivPortrait } from '../src/ui/civPortrait'
-import { CivTab, type CivTabView } from '../src/ui/civTab'
+import type { CivTabView } from '../src/ui/civTab'
 import { sculpt, viewOf } from '../src/ui/faces/bake'
 import { BODIES } from '../src/ui/faces/bodies'
 import { FACE_FRAMES, FACE_H, FACE_LOOP, FACE_W, FACES_KEPT, GONE_GREYS, type FaceFrame } from '../src/ui/faces/faces.constants'
@@ -383,16 +387,18 @@ describe('the portrait on the card', () => {
   })
 
   test('the card shows it with its name for a screen reader, and works without a face', () => {
-    withStubDom(() => {
+    withStubDom((ui) => {
       const tips = { owns: () => false } as unknown as TipLayer
-      const tab = new CivTab(tips, { pickCiv: () => {} })
-      const view: CivTabView = { civ: 4, name: 'The Cakali', hue: '#fff', emblem: '', crest: '', ended: false, stage: { icon: '', text: 'Among the stars', tip: '' }, badge: null, ladder: [], holds: [], history: null, meters: [], lines: [], turns: [], relations: [] }
+      const card = new PeopleCard(ui as unknown as HTMLElement, tips, { frame: () => {}, back: () => {}, more: () => {}, eye: () => {}, close: () => {}, ask: () => {}, turned: () => {} })
+      const people: CivTabView = { civ: 4, name: 'The Cakali', hue: '#fff', crest: '', ended: false, ladder: [], holds: [], history: null, meters: [], lines: [], turns: [], relations: [] }
+      const key = keyOf('home', { ui: 'play' }, KEY_TEXT.home, () => {})
+      const view: PeopleCardView = { people, stars: null, watching: false, mood: 'calm', title: '', why: '', icon: '', keys: [key, key, key], others: [], ask: null, let: null }
       const shown = spyOn(CivPortrait.prototype, 'show')
-      tab.show(view)
-      tab.show({ ...view, paused: true })
+      card.show(view)
+      card.show({ ...view, people: { ...people, paused: true } })
       expect(shown.mock.calls.map((call) => call[4] === true)).toEqual([false, true])
       shown.mockRestore()
-      const canvas = (tab.face as unknown as StubElement).find((node) => node.className === 'card-civ-face')
+      const canvas = (card.root as unknown as StubElement).find((node) => node.className === 'card-civ-face')
       expect(canvas.map((node) => [node.attributes['aria-label'], node.attributes.role])).toEqual([['Portrait of the Cakali', 'img']])
     })
   })

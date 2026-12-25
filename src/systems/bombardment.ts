@@ -1,5 +1,6 @@
 import { HAND } from '../config'
 import { hash32 } from '../sim/rng'
+import { cappedSpec } from './ceiling'
 import { AU_PER_X, BARREN_MASS } from './constants'
 import { formsAt } from './formation'
 import { starSystemSeed, systemOfStar } from './seed'
@@ -344,7 +345,8 @@ export function effectivePlanet(planet: PlanetSpec, traits: number, climate: num
 }
 
 /* The one place a world's class is decided by impacts and climate: the spec as it is now, with each slot's wet state and air read from the two trait bits and its light share from its climate nibble. Zero words and every untouched planet keep their own objects, so identity-keyed readers see no change. Memoised per spec by traits + 65536 x climate, exact in a double. */
-export function effectiveSpec(spec: SystemSpec, traits: number, climate: number): SystemSpec {
+export function effectiveSpec(made: SystemSpec, traits: number, climate: number, ceiling = 0): SystemSpec {
+  const spec = cappedSpec(made, ceiling)
   if (traits === 0 && climate === 0) {
     return spec
   }

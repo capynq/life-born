@@ -1,9 +1,8 @@
-import type { CardTab } from './cardTabs'
 import type { CardIcon } from './cardIcons'
 
 /* The [?] guides (LB-124 guides): one per window and per card or codex tab. Each step names a part of its window by a CSS selector, looked up inside the window. The page outlines that live part, and scripts/guideShots.ts measures it to place the highlight on the step's picture, so the selectors here are the one source for both. The words are in guideText.ts, the pictures and their highlight boxes in public/guide/manifest.json. */
 
-export type GuideId = 'hud' | 'dock' | 'rail' | 'map' | 'world' | 'home' | 'civ' | 'star' | 'galaxy' | 'hole' | 'watch' | 'past' | 'saved' | 'story' | 'timeline' | 'settings' | 'ask' | 'finder'
+export type GuideId = 'hud' | 'dock' | 'rail' | 'map' | 'world' | 'home' | 'civ' | 'star' | 'galaxy' | 'hole' | 'past' | 'saved' | 'story' | 'timeline' | 'settings' | 'ask' | 'finder'
 
 export interface GuideStep {
   /* Text key in GUIDE_TEXT and step key in the manifest: `${guide}.${name}`. */
@@ -110,15 +109,15 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
   },
   civ: {
     title: 'A civilisation',
-    host: '.card',
+    host: '.people-card',
     pulse: true,
     steps: steps('civ', [
-      ['head', '.card-civ-head'],
-      ['ladder', '.card-civ-ladder'],
-      ['holds', '.card-civ-holds'],
-      ['meters', '.card-civ-meters'],
-      ['turns', '.card-more-toggle'],
-      ['rel', '.card-civ-rel'],
+      ['now', '.people-now'],
+      ['ask', '.people-key:nth-child(2)'],
+      ['pace', '.people-key:nth-child(3)'],
+      ['back', '.people-back'],
+      ['more', '.people-tools .btn[aria-controls="people-more"]'],
+      ['eye', '.people-eye'],
     ]),
   },
   star: {
@@ -154,26 +153,12 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
       ['actions', '.card-actions'],
     ]),
   },
-  watch: {
-    title: 'Watching a civilisation',
-    host: '.life-card',
-    pulse: true,
-    next: 'past',
-    steps: steps('watch', [
-      ['head', '.life-who'],
-      ['segs', '.watch-segs'],
-      ['area', '.watch-seg.is-now'],
-      ['marks', '.watch-mark', 'all'],
-      ['heirs', '.life-heirs', 'maybe'],
-      ['stop', '.life-keys'],
-    ]),
-  },
   past: {
-    title: 'Their world’s story',
-    host: '.life-card',
+    title: 'Looking back',
+    host: '.people-story, .look-back',
     steps: steps('past', [
-      ['icons', '.watch-world-icon, .watch-world-war', 'all'],
-      ['look', '.watch-seg.is-look'],
+      ['ages', '.story-ages'],
+      ['moments', '.story-moments'],
       ['window', '.look-back', 'page'],
       ['chips', '.look-back-chips', 'page'],
     ]),
@@ -219,11 +204,10 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
   },
   ask: {
     title: 'A question from a civilisation',
-    host: '.ask-card',
+    host: '.people-card',
     steps: steps('ask', [
-      ['head', '.ask-head'],
-      ['question', '.ask-question'],
-      ['answers', '.ask-answers'],
+      ['question', '.people-now'],
+      ['answers', '.people-keys'],
       ['left', '.ask-left'],
     ]),
   },
@@ -263,10 +247,7 @@ const CARD_GUIDE: Readonly<Record<CardKind, GuideId>> = {
 }
 
 /* The card's [?] follows the open tab and the kind of body shown. */
-export function cardGuideOf(tab: CardTab, kind: CardIcon | null): GuideId {
-  if (tab === 'civ') {
-    return 'civ'
-  }
+export function cardGuideOf(kind: CardIcon | null): GuideId {
   return kind !== null && Object.hasOwn(CARD_GUIDE, kind) ? CARD_GUIDE[kind as CardKind] : 'star'
 }
 

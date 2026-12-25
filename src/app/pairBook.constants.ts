@@ -6,3 +6,6 @@ export const MAP_REST_TICKS = 8
 export const KEPT_SPARE = 64
 /* What is left of a pair that has ended goes from where it was drawn to where the sim has it over this long. */
 export const PART_S = 2.4
+
+/* A body that moved less than this between two pictures stands, in world units. */
+export const STANDS_WITHIN = 1e-6

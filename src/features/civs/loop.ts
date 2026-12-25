@@ -55,7 +55,8 @@ export function createCivLoop(region: Region): CivLoop {
         return
       }
       const to = Math.min(year, civCeiling(region, loop))
-      if (w.watch.size === 0) {
+      /* A command inside the span may turn a people on, so only a span without one runs through. */
+      if (w.watch.size === 0 && !w.askers?.size && region.nextCommandYear() >= to) {
         if (to > w.civYear) {
           runKeys(w, to, region, runner(w))
         }

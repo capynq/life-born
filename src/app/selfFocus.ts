@@ -51,8 +51,9 @@ export function pairFactsAt(seed: number, frame: FrameData, index: number, sun: 
 }
 
 export function rogueOf(source: SelfSource, frame: FrameData, index: number): SelfRogue | null {
-  const spec = source.specOf(frame, index).planets[frame.rogueIdx[index]]
-  return spec === undefined ? null : { spec, light: ambientToward(source, frame, index), starSeed: starSystemSeed(source.seed, hostSystemId(frame, index)), index: frame.rogueIdx[index] }
+  const system = source.specOf(frame, index)
+  const spec = system.planets[frame.rogueIdx[index]]
+  return spec === undefined ? null : { spec, system, light: ambientToward(source, frame, index), starSeed: starSystemSeed(source.seed, hostSystemId(frame, index)), index: frame.rogueIdx[index] }
 }
 
 /* The body at a frame index as a close-up subject: its own rotation from the stored reference and age, either star of a pair with its own facts, a young star's disc from its forming slots, and a hole's feeding, jet and axis. Reads only. */

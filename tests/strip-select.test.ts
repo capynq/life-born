@@ -51,7 +51,6 @@ describe('a strip click selects the planet it shows', () => {
       client: { latest: frame },
       lookup,
       selection: { id },
-      seed: SEED,
       camera: { zoom: 1, framesSystem: () => true },
       closeUp: { travelTo: () => false, moveTo: () => 'hold' },
       cam: { glideToPlanet: () => undefined },

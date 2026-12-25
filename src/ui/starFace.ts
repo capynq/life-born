@@ -6,7 +6,6 @@ import { drawStillStar } from '../render/closeStar'
 import type { StarSurfaceLook } from '../render/closeStarLook'
 import { Framebuffer } from '../render/framebuffer'
 import { drawRogue, type RogueKind } from '../render/smallBodies'
-import { ROGUE_LOOKS } from '../render/star.constants'
 import { drawGiant, drawStar } from '../render/stars'
 import { stillMoment } from '../render/starTime'
 import type { StarMarks } from '../render/rare/markBook'
@@ -27,6 +26,8 @@ export interface StarFace {
   marks?: StarMarks | undefined
   /* The disc a brown dwarf alone in the dark still wears (loneBook.ts). */
   lone?: LoneDisc | null
+  /* A half of two that share a skin, whose heat is not that of its own mass. */
+  shared?: boolean
 }
 
 const still = new DiscStill()
@@ -38,7 +39,8 @@ export function loneOf(id: number, surface: StarSurfaceLook): LoneDisc | null {
 
 let sheet: Framebuffer | null = null
 
-function paint(px: Uint8ClampedArray, art: number, draw: (fb: Framebuffer) => void): void {
+/* Draws with the map's own painters into a card's picture. */
+export function paintArt(px: Uint8ClampedArray, art: number, draw: (fb: Framebuffer) => void): void {
   sheet = sheet === null || sheet.width !== art ? new Framebuffer(art, art) : sheet
   sheet.pixels.fill(CLEAR)
   draw(sheet)
@@ -46,9 +48,9 @@ function paint(px: Uint8ClampedArray, art: number, draw: (fb: Framebuffer) => vo
 }
 
 export function paintStar(face: StarFace, px: Uint8ClampedArray, art: number, cx: number, cy: number, r: number, soot = true): void {
-  const { surface, mass, disc, gathered, marks } = face
+  const { surface, mass, disc, gathered, marks, shared = false } = face
   const ball = (fb: Framebuffer): void => {
-    if (r >= SURFACE_FROM_PX || surface.kind === 'brown' || surface.kind.startsWith('dwarf')) {
+    if (shared || r >= SURFACE_FROM_PX || surface.kind === 'brown' || surface.kind.startsWith('dwarf')) {
       drawStillStar(fb, cx, cy, r, surface)
     } else if (isSwollen(surface.kind)) {
       drawGiant(fb, cx, cy, r, stillMoment(), surface.seed, 1, 1, 1, marks)
@@ -56,7 +58,7 @@ export function paintStar(face: StarFace, px: Uint8ClampedArray, art: number, cx
       drawStar(fb, cx, cy, r, mass, stillMoment(), surface.seed, 1, mass, 1, 1, 0, 1, { gathered, rays: 1, spotted: 0, marks })
     }
   }
-  paint(px, art, (fb) => {
+  paintArt(px, art, (fb) => {
     if (soot) {
       paintSoot(fb, surface.seed, marks, cx, cy, r, null)
     }
@@ -73,16 +75,16 @@ export function paintStar(face: StarFace, px: Uint8ClampedArray, art: number, cx
 /* The soot of one star of a pair, laid before either, wound by the other. */
 export function paintPairSoot({ surface, marks }: StarFace, px: Uint8ClampedArray, art: number, cx: number, cy: number, r: number, partner: Partner): void {
   if (marks !== undefined && marks.soot > 0) {
-    paint(px, art, (fb) => paintSoot(fb, surface.seed, marks, cx, cy, r, partner))
+    paintArt(px, art, (fb) => paintSoot(fb, surface.seed, marks, cx, cy, r, partner))
   }
 }
 
 /* A brown dwarf in its birth disc, small enough that the whole disc shows; it grows back as the disc goes. */
 export function paintDisced({ surface }: StarFace, lone: LoneDisc, px: Uint8ClampedArray, art: number, full: number): void {
   const c = Math.floor(art / 2)
-  paint(px, art, (fb) => still.drawLone(fb, lone, full, (r) => drawStillStar(fb, c, c, r, surface)))
+  paintArt(px, art, (fb) => still.drawLone(fb, lone, full, (r) => drawStillStar(fb, c, c, r, surface)))
 }
 
 export function paintLostWorld(kind: RogueKind, px: Uint8ClampedArray, art: number, r: number): void {
-  paint(px, art, (fb) => drawRogue(fb, art / 2, art / 2, kind, r / ROGUE_LOOKS[kind].px, LOST_LIGHT))
+  paintArt(px, art, (fb) => drawRogue(fb, art / 2, art / 2, kind, r, LOST_LIGHT))
 }

@@ -29,11 +29,12 @@ export function drawnOffsetInto(
   return out
 }
 
+/* A wide giant is too far out to be anyone's neighbour: a world alone inside it keeps the room its own orbit gives. */
 export function orbitGapWorld(spec: SystemSpec, planetIndex: number): number {
   const own = drawnOrbitRadius(spec.planets[planetIndex].x)
   let gap = Number.POSITIVE_INFINITY
   spec.planets.forEach((q, j) => {
-    if (j !== planetIndex) {
+    if (j !== planetIndex && q.wide !== true) {
       gap = Math.min(gap, Math.abs(drawnOrbitRadius(q.x) - own))
     }
   })

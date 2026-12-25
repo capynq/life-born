@@ -21,11 +21,12 @@ const mix = ([from, to]: readonly [number, number], share: number): number => fr
 
 /* A disc in a small picture of its own (the card's portrait, the row of worlds): the one it goes round is drawn small enough that the whole disc shows, and grows back to its usual size as the disc goes. */
 export class DiscStill {
-  private readonly kept = new KeptDisc()
+  private readonly starlit = new KeptDisc()
+  private readonly glowing = new KeptDisc()
   private readonly shape: DiscShape = { r: 0, inner: 0, outer: 0, flat: 1, lean: 0 }
   private readonly close: DiscShape = { r: 0, inner: 0, outer: 0, flat: 1, lean: 0 }
   private readonly gaps: DiscGap[] = []
-  private readonly scene: DiscScene = { light: { x: 0, y: 0 }, power: 1, alpha: 1, own: false, star: null }
+  private readonly scene: DiscScene = { light: { x: 0, y: 0 }, power: 1, alpha: 1, turned: 0, own: false, star: null }
 
   /* The way, the size and the gaps of a giant's own disc, as the close-up has them, for a frame `art` px wide in which the giant alone has radius `full`; its radius beside the disc is returned. */
   ofGiant(disc: BirthDisc, planet: PlanetSpec, art: number, full: number): number {
@@ -38,8 +39,11 @@ export class DiscStill {
     return r
   }
 
-  /* The same for one with no moons to be seen. */
-  ofLone({ way, stage, great }: LoneDisc, art: number, full: number): number {
+  /* The same for one with no star: a giant takes its gaps along, a brown dwarf has none. */
+  ofLone({ way, stage, great, giant }: LoneDisc, art: number, full: number): number {
+    if (giant !== null) {
+      return this.ofGiant(giant.disc, giant.planet, art, full)
+    }
     this.shape.flat = way.flat
     this.shape.lean = way.lean
     this.gaps.length = 0
@@ -57,16 +61,36 @@ export class DiscStill {
     return shape.r
   }
 
-  lay(fb: Framebuffer, cx: number, cy: number, of: DiscMake, stage: DiscStage, own: boolean, light: { x: number; y: number }, half: DiscHalf): void {
-    const { shape, scene } = this
+  /* One half of a giant's disc by its star's light. */
+  lay(fb: Framebuffer, cx: number, cy: number, of: DiscMake, stage: DiscStage, light: { x: number; y: number }, half: DiscHalf): void {
+    this.layer(fb, { x: cx, y: cy }, of, stage, half, { own: false, light, turned: 0 })
     if (half === 'far') {
-      this.kept.paint(of, stage, shape, this.gaps, own, cx, cy, fb.width, fb.height, false)
-      glowDisc(fb, cx, cy, shape, stage.dusty)
+      glowDisc(fb, cx, cy, this.shape, stage.dusty)
+    }
+  }
+
+  private layer(fb: Framebuffer, { x: cx, y: cy }: { x: number; y: number }, of: DiscMake, stage: DiscStage, half: DiscHalf, { own, light, turned }: Pick<DiscScene, 'own' | 'light' | 'turned'>): void {
+    const { shape, scene } = this
+    const kept = own ? this.glowing : this.starlit
+    if (half === 'far') {
+      kept.paint(of, stage, shape, this.gaps, own, cx, cy, fb.width, fb.height, false)
     }
     scene.light = light
     scene.power = stage.power
     scene.own = own
-    layDisc(fb, cx, cy, this.kept.picture, shape, scene, half)
+    scene.turned = turned
+    layDisc(fb, cx, cy, kept.picture, shape, scene, half)
+  }
+
+  /* The disc of one with no star, by its own warmth and by what is left of the light of the star it was torn from (loneDraw.ts). */
+  private layLone(fb: Framebuffer, c: number, lone: LoneDisc, half: DiscHalf): void {
+    const of = { seed: lone.way.seed, great: lone.great }
+    if (lone.turned > 0) {
+      this.layer(fb, { x: c, y: c }, of, lone.glow, half, { own: true, light: lone.light, turned: 0 })
+    }
+    if (lone.turned < 1) {
+      this.layer(fb, { x: c, y: c }, of, lone.stage, half, { own: false, light: lone.light, turned: lone.turned })
+    }
   }
 
   /* One with no star, in the disc it was born in or alone at its full size. */
@@ -75,14 +99,14 @@ export class DiscStill {
       globe(full, true)
       return full
     }
-    const { stage, warmth } = lone
-    const of = { seed: lone.way.seed, great: lone.great }
+    const { stage } = lone
     const c = Math.floor(fb.width / 2)
     const r = this.ofLone(lone, fb.width, full)
-    this.lay(fb, c, c, of, stage, true, this.scene.light, 'far')
+    this.layLone(fb, c, lone, 'far')
+    glowDisc(fb, c, c, this.shape, stage.dusty)
     this.globeIn(fb, c, r, stage.ring, globe)
-    warmBall(fb, c, c, r, warmth)
-    this.lay(fb, c, c, of, stage, true, this.scene.light, 'near')
+    warmBall(fb, c, c, r, lone.warmth * lone.turned)
+    this.layLone(fb, c, lone, 'near')
     return r
   }
 
@@ -108,9 +132,9 @@ export class DiscStill {
     const { stage } = disc
     const c = Math.floor(fb.width / 2)
     const r = this.ofGiant(disc, planet, fb.width, full)
-    this.lay(fb, c, c, disc, stage, false, light, 'far')
+    this.lay(fb, c, c, disc, stage, light, 'far')
     this.globeIn(fb, c, r, stage.ring, globe)
-    this.lay(fb, c, c, disc, stage, false, light, 'near')
+    this.lay(fb, c, c, disc, stage, light, 'near')
     return r
   }
 }

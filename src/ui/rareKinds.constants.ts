@@ -8,6 +8,7 @@ export const RARE_KIND_WORDS = {
   spun: { tile: 'Spun flat', tip: 'A heavy star that spins itself flat and sheds a disc of gas', first: 'First star spun flat · it sheds a disc of gas' },
   carbon: { tile: 'Carbon giant', tip: 'A dying giant that puffs out shells of soot', first: 'First carbon giant · it puffs out shells of soot' },
   dusted: { tile: 'Dusted star', tip: 'A star seen through the dust of a world that was struck', first: 'First dusted star · the dust of a struck world hides part of it' },
+  touching: { tile: 'Touching', tip: 'Two stars so close that they share one skin', first: 'First touching stars · two that share one skin' },
   brown: { tile: 'Brown dwarf', tip: 'Too light to burn like a star, it glows with the heat of its birth', first: 'First brown dwarf · too light to burn like a star' },
   twoSuns: { tile: 'Two suns', tip: 'Worlds that circle both stars of a pair', first: 'First worlds with two suns' },
   deadSun: { tile: 'Dead sun', tip: 'Worlds that outlived their star', first: 'First worlds of a dead sun · they outlived their star' },

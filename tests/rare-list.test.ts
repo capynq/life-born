@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { createCrumbPort, type CrumbWorld } from '../src/app/crumbPort'
 import { RareBook } from '../src/app/rare/rareBook'
 import { RareCensus } from '../src/app/rare/rareCensus'
+import { discLoneName } from '../src/app/rare/birthDiscs'
 import { FIRST_EVERY_S, LIST_EVERY_S } from '../src/app/rare/rare.constants'
 import { RareFinder, type RareFinderDeps } from '../src/app/rare/rareFinder'
 import { RareFirsts } from '../src/app/rare/rareFirsts'
@@ -12,10 +13,12 @@ import { rareLookOf } from '../src/app/rare/rareLooks'
 import { WorldLookup, type WorldLookupDeps } from '../src/app/worldLookup'
 import { COMPANION_SALT } from '../src/render/pairs'
 import { discOf, fillDiscs } from '../src/render/birthDisc/discBook'
+import { DUST_GONE } from '../src/render/birthDisc/disc.constants'
+import { fillLoneDiscs } from '../src/render/birthDisc/loneBook'
 import { NO_MARKS, starMarks } from '../src/render/rare/markBook'
 import { Flag, Kind } from '../src/sim/bodies'
 import { systemOfStar } from '../src/systems'
-import { DISC_WIDE_AU } from '../src/systems/birthDisc.constants'
+import { DISC_LASTS_S, DISC_WIDE_AU } from '../src/systems/birthDisc.constants'
 import { hasTrojans, trojanSeed } from '../src/systems/trojans'
 import { GalaxyList, type RarePart } from '../src/ui/galaxyList'
 import { OnceKeys } from '../src/ui/onceKeys'
@@ -33,13 +36,13 @@ const STARS = Array.from({ length: 160 }, (_, k) => 100 + k)
 
 type Scene = Parameters<Parameters<typeof withFinder>[0]>[0]
 
-interface Row { id: number; kind?: number; mass?: number; x?: number; flags?: number; pair?: [number, number]; sep?: number; sys?: number; hole?: number }
+interface Row { id: number; kind?: number; mass?: number; x?: number; flags?: number; pair?: [number, number]; sep?: number; sys?: number; hole?: number; age?: number }
 
 function frameOf(rows: Row[], time = 200): FrameData {
   const col = (of: (r: Row) => number): Float64Array => Float64Array.from(rows, of)
   return {
     count: rows.length, time, period: 100000, kind: col((r) => r.kind ?? Kind.Star), id: col((r) => r.id), x: col((r) => r.x ?? r.id), y: col(() => 0), vx: col(() => 0), vy: col(() => 0),
-    mass: col((r) => r.mass ?? SUN), age: col(() => 400), life: col(() => 0.2), flags: col((r) => r.flags ?? 0), sysId: col((r) => r.sys ?? -1), sysHit: col(() => 0), rot: col(() => 0), rotAge: col(() => 0), z: col(() => 1), holeState: col((r) => r.hole ?? 0), rogueIdx: col(() => 0), progenitor: col(() => 0),
+    mass: col((r) => r.mass ?? SUN), age: col((r) => r.age ?? 400), life: col(() => 0.2), flags: col((r) => r.flags ?? 0), sysId: col((r) => r.sys ?? -1), sysHit: col(() => 0), rot: col(() => 0), rotAge: col(() => 0), z: col(() => 1), holeState: col((r) => r.hole ?? 0), rogueIdx: col(() => 0), progenitor: col(() => 0),
     pairStage: col((r) => (r.pair === undefined ? 0 : 1)), pairMassA: col((r) => r.pair?.[0] ?? 0), pairMassB: col((r) => r.pair?.[1] ?? 0), pairSep: col((r) => (r.pair === undefined ? 0 : r.sep ?? 0.05)),
   } as unknown as FrameData
 }
@@ -62,7 +65,10 @@ const whole = (frame: FrameData, members: number[][] = []): RareCensus => {
 }
 
 beforeEach(() => starMarks.clear())
-afterEach(() => starMarks.clear())
+afterEach(() => {
+  starMarks.clear()
+  fillLoneDiscs(frameOf([]) as never, 0, SEED)
+})
 
 describe('the look at a universe for its rare things', () => {
   test('finds a brown dwarf alone and one of a pair, by the star it is', () => {
@@ -88,8 +94,10 @@ describe('the look at a universe for its rare things', () => {
       return whole(frame)
     }
     const across = ({ id, planet }: RareBody): number => 2 * discOf(systemOfStar(SEED, id).planets.find(({ index }) => index === planet)!)!.reach
+    const wide = ({ id, planet }: RareBody): boolean => systemOfStar(SEED, id).planets.find(({ index }) => index === planet)!.wide === true
     const plain = born(SUN).lists
-    expect(plain.has('greatDisc')).toBe(false)
+    expect(plain.get('greatDisc')!.length).toBeGreaterThan(0)
+    expect(plain.get('greatDisc')!.every(wide)).toBe(true)
     expect(plain.get('bornDisc')!.length).toBeGreaterThan(5)
     const { lists } = born(0.05)
     expect(lists.get('greatDisc')!.length).toBeGreaterThan(0)
@@ -313,7 +321,7 @@ describe('the arrows on the tiles', () => {
 })
 
 /* The finder as main wires it, on the stub page. */
-function withFinder(run: (scene: { list: GalaxyList; finder: RareFinder; frame: FrameData; key: (key: string) => void; heard: () => boolean; become: (rows: Row[]) => void; log: string[]; toasts: { text: string; picture: unknown; click: () => void }[]; chosen: { star: number | null }; camera: { x: number; y: number }; tick: (s: number) => void }) => void): void {
+function withFinder(run: (scene: { list: GalaxyList; finder: RareFinder; frame: FrameData; key: (key: string) => void; heard: () => boolean; become: (rows: Row[]) => void; log: string[]; toasts: { text: string; picture: unknown; click: () => void }[]; chosen: { star: number | null; trail: number[] }; camera: { x: number; y: number }; tick: (s: number) => void }) => void): void {
   const g = globalThis as { window?: unknown; ImageData?: unknown }
   const held = g.window
   let onKey: ((event: unknown) => void) | null = null
@@ -324,8 +332,9 @@ function withFinder(run: (scene: { list: GalaxyList; finder: RareFinder; frame: 
       const client = { latest: frame }
       const log: string[] = []
       const toasts: { text: string; picture: unknown; click: () => void }[] = []
-      const chosen: { star: number | null } = { star: null }
+      const chosen: { star: number | null; trail: number[] } = { star: null, trail: [] }
       const select = (id: number): void => {
+        chosen.trail = []
         chosen.star = id
         log.push(`${id}`)
       }
@@ -334,7 +343,7 @@ function withFinder(run: (scene: { list: GalaxyList; finder: RareFinder; frame: 
       const finder = new RareFinder({
         seed: SEED, tips: { show: () => {}, hide: () => {} }, book: new RareBook(SEED, () => [{ members: new Set([700]) }] as never), firsts: new RareFirsts(new OnceKeys()), camera, client, lookup: lookupOf(frame),
         toasts: { push: (messages: { text: string; picture?: unknown }[], click: () => void) => void toasts.push({ text: messages[0].text, picture: messages[0].picture, click }) },
-        selector: { selectStar: select, selectPlanet: select, snapshot: () => ({ star: chosen.star }) }, cam: { dive: () => {}, flyToSelection: () => {}, back: { rememberOnce: () => {} } },
+        selector: { selectStar: select, selectPlanet: select, snapshot: () => ({ star: chosen.star }), cameFrom: (id: number) => chosen.trail.includes(id) }, cam: { dive: () => {}, flyToSelection: () => {}, back: { rememberOnce: () => {} } },
       } as unknown as RareFinderDeps)
       const list = new GalaxyList(root as never, () => {}, finder.part as RarePart)
       finder.join(list)
@@ -448,6 +457,58 @@ describe('the finder', () => {
       expect(log).toEqual(['700', '710'])
       tick(1)
       expect(inBar(list, 'rare-step-count').textContent).toBe('1/3')
+    })
+  })
+
+  test('a disc that has begun to fade is off the list, and no flight goes to it before the next look either; its card still tells of it', () => {
+    withFinder((scene) => {
+      const { list, become, tick, log } = scene
+      const discs = (...parts: number[]): void => {
+        const rows = parts.map((part, k): Row => ({ id: 700 + 10 * k, mass: 0.05 * SUN, age: part * DISC_LASTS_S }))
+        become(rows)
+        fillLoneDiscs(frameOf(rows) as never, 200, SEED)
+      }
+      const fading = DUST_GONE[0] + 0.02
+      discs(0.3, 0.8, 0.3, fading)
+      opened(scene, 'dwarfDisc')
+      expect(inBar(list, 'rare-step')).toBeDefined()
+      expect(log).toEqual(['700'])
+      discs(0.3, fading, 0.3, fading)
+      onBar(list, 'ArrowRight')
+      expect(log).toEqual(['700', '720'])
+      tick(3 * LIST_EVERY_S)
+      expect(inBar(list, 'rare-step-count').textContent).toBe('2/2')
+      expect(discLoneName(710, false)).not.toBeNull()
+      discs(fading, fading, fading, fading)
+      tick(3 * LIST_EVERY_S)
+      list.toggle()
+      tick(1)
+      expect(tileOf(list, 'dwarfDisc')).toBeUndefined()
+    })
+  })
+
+  test('the bar goes on with what its body became, twice over, and closes at a choice of the player', () => {
+    withFinder((scene) => {
+      const { list, become, tick, log, chosen, camera } = scene
+      become(DWARFS)
+      opened(scene, 'brown')
+      become([{ id: 705 }, ...DWARFS.slice(1)])
+      Object.assign(chosen, { star: 705, trail: [700] })
+      tick(0.1)
+      expect(list.folded).toBe(true)
+      become([{ id: 706 }, ...DWARFS.slice(1)])
+      Object.assign(chosen, { star: 706, trail: [700, 705] })
+      tick(3 * LIST_EVERY_S)
+      expect(list.folded).toBe(true)
+      expect(inBar(list, 'rare-step-count').textContent).toBe('3')
+      camera.x = 735
+      onBar(list, 'ArrowRight')
+      expect(log).toEqual(['700', '730'])
+      tick(0.1)
+      expect(list.folded).toBe(true)
+      Object.assign(chosen, { star: 720, trail: [] })
+      tick(0.1)
+      expect(list.isOpen).toBe(false)
     })
   })
 

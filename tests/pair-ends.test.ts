@@ -256,7 +256,7 @@ describe('who the choice goes to when a pair becomes one body', () => {
       client: { latest: { id: Int32Array.of(90), kind: Uint8Array.of(kind), sysId: Int32Array.of(kind === Kind.WhiteDwarf ? 7 : 0), count: 1 } as never },
       selector: { sun, planet, snapshot: () => ({ star: chosen, planet, following: true, galaxy: null }), passTo: (id: number) => calls.push(`to ${id}`), dropSun: () => calls.push('drop') } as never,
       cam: { passFocus: (id: number, s: number | null, to: number) => calls.push(`focus ${id}:${s}>${to}`) } as never,
-      closeUp: { passGoal: (id: number, to: number) => calls.push(`goal ${id}>${to}`), easeToCap: (over = false) => calls.push(over ? 'fly' : 'stay') } as never,
+      closeUp: { passGoal: (id: number, to: number) => calls.push(`goal ${id}>${to}`), easeToCap: (over = false) => calls.push(over ? 'fly' : 'stay'), worlds: { passAll: () => {} } } as never,
     }).note({ type: 'starDied', time: 0, id: 7, remnantId: 90, x: 0, y: 0 } as unknown as SimEvent)
     return calls
   }
@@ -282,7 +282,7 @@ describe('who the choice goes to when a pair becomes one body', () => {
       client: { latest: { id: Int32Array.of(92), kind: Uint8Array.of(Kind.Star), sysId: Int32Array.of(92), count: 1 } as never },
       selector: { sun: 1, planet: null, snapshot: () => ({ star: 7, planet: null, following: true, galaxy: null }), passTo: (id: number) => calls.push(`to ${id}`), dropSun: () => calls.push('drop') } as never,
       cam: { passFocus: (id: number, s: number | null, to: number) => calls.push(`focus ${id}:${s}>${to}`) } as never,
-      closeUp: { passGoal: (id: number, to: number) => calls.push(`goal ${id}>${to}`), easeToCap: (over = false) => calls.push(over ? 'fly' : 'stay') } as never,
+      closeUp: { passGoal: (id: number, to: number) => calls.push(`goal ${id}>${to}`), easeToCap: (over = false) => calls.push(over ? 'fly' : 'stay'), worlds: { passAll: () => {} } } as never,
     })
     pairs.passing = { id: 7, to: 90, at: 1 }
     h.note({ type: 'starCollision', time: 0, aId: 7, bId: 8, heavyId: 7, remnantId: 90, x: 0, y: 0 } as unknown as SimEvent)
@@ -309,5 +309,17 @@ describe('who the choice goes to when a pair becomes one body', () => {
     expect(heirBody(moon, 7, 7)).toBe(moon)
     expect(heirOf({ kind: 'body', body: moon }, 7, 90)).toEqual({ kind: 'body', body: { ...moon, starId: 90 } })
     expect(heirBody({ starId: 7, planetIndex: null, moonIndex: null, sun: 1 }, 7, 90)).toEqual({ starId: 90, planetIndex: null, moonIndex: null })
+  })
+
+  test('on a world torn away it goes over to that one, from its moons too, and from no other', () => {
+    const alone = { starId: 90, planetIndex: null, moonIndex: null }
+    expect(heirBody({ starId: 7, planetIndex: 2, moonIndex: null }, 7, 90, 2)).toEqual(alone)
+    expect(heirBody({ starId: 7, planetIndex: 2, moonIndex: 1 }, 7, 90, 2)).toEqual(alone)
+    for (const other of [{ starId: 7, planetIndex: 3, moonIndex: null }, { starId: 7, planetIndex: null, moonIndex: null }, { starId: 8, planetIndex: 2, moonIndex: null }]) {
+      expect(heirBody(other, 7, 90, 2)).toBe(other)
+    }
+    expect(heirOf({ kind: 'body', body: { starId: 7, planetIndex: 2, moonIndex: 1 } }, 7, 90, 2)).toEqual({ kind: 'body', body: alone })
+    const star = { kind: 'star', id: 7, sun: 1 } as const
+    expect(heirOf(star, 7, 90, 2)).toBe(star)
   })
 })

@@ -20,6 +20,8 @@ export interface RailRowView {
   badgeIcon: string
   tone: string
   trouble: boolean
+  /* The row wears the badge; the plate says it either way. */
+  sign: boolean
   ended: boolean
   /* The question they wait on, or none. */
   ask?: string

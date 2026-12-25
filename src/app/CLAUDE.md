@@ -5,7 +5,7 @@
 - `SelectionControl` (what is selected), with `WorldLookup` and `Markers`.
 - `CameraControl` (flights, follow, framing), with `ViewFit`, `ReturnPoint`, `FocusResolver`, `NextWorld` (the N key), `FeedFocus` (jumps from log and toasts).
 - `CloseUp`: deep zoom on the selected body (one seamless zoom, no close-up mode).
-- `WorldWatch`, `WorldViews`, `WorldStrip`: which home world is watched; its Countries, Cities and Natural views from the sim's world tables, painted by `src/render/world*.ts`; history icons on the card's life track (`src/ui/lifeTrack.ts`) and the look-back window.
+- `WorldWatch`, `WorldViews`, `WorldStory` (`people/story`): which home world is watched; its Countries, Cities and Natural views from the sim's world tables, painted by `src/render/world*.ts`; the ages and moments of the look-back (`src/ui/people/peopleStory.ts`) and its picture window (`src/ui/lookBackPanel.ts`).
 - `GalaxyWatch` (`galaxies.ts`): the galaxies the page tracks.
 - `Input` with `actionTable.ts`: keys and pointer. `buildActions` returns a `Record<Action, …>`, so the type check catches a missing action.
 - Wiring modules: saves (`persistWiring`, `resume`), HUD, settings, naming, opening, feed.
@@ -22,6 +22,7 @@
 
 - The selection is the only focus: wheel and pointer never change it, a click selects and follows, an empty click lets go at map and system zoom only. A star is drawn once, where it really is; no copy of the sun in a planet's sky.
 - Double stars: `pairBook.ts` (with `pairEnds.ts`) owns both stars' places and the middle of the planets' paths, on orbits from `src/systems/pairOrbit.ts`; map, system view, close-up, picking and camera read it. `SelectionControl.sun` is the chosen star (none for the pair), `starHeirs.ts` hands the choice on when a star dies, `pairDeaths.ts` notes deaths the page saw. Facts come from `src/systems/pairStars.ts` and `src/render/sunFacts.ts`, the cards from `pairStarCard.ts` and `pairCard.ts`; drawing is `src/render/pair*.ts`. Page only: the sim holds one body a pair.
+- Touching stars (LB-144 step B): `areTouching` (`src/render/touchingShape.ts`) is the one test of two that share a skin, and `src/render/touchingPair.ts` the one painter, for map, system view, swarm and close-up; portrait, keys and tile use the same body (`src/ui/touchingPortrait.ts`). `pairMotion.ts` carries `joined` (0 two stars, 1 one body); from half way the two are one mark and one click target, the pair, and the card's keys lead to either star. A half shows nothing of its own (heat, spots, marks).
 - Big Bang: `src/render/bang` draws it, from a fresh draw each start (`?bangroll=<n>` fixes it, `__lifeborn.bangInfo()` tells it). `bangStage.ts` owns its clock, `bangHold.ts` holds the world at 1x to age 9 on the clock's hold hook, `bangBake.ts` bakes tiles in slices before the press can fire; the show is dropped after age 40. See notes N14 to N17 of `docs/frame-order.md` for the low card, pairs and bang.
 
 ## Clock hold

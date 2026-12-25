@@ -75,7 +75,6 @@ function rig(): Rig {
   })
   const view = { count: 1, id: new Uint32Array([STAR_ID]), x: new Float64Array([STAR.x]), y: new Float64Array([STAR.y]), kind: new Uint8Array([0]) }
   const cam = new CameraControl({
-    seed: SEED,
     fate: {} as Fate,
     worldScale: 1,
     resumeSelected: null,

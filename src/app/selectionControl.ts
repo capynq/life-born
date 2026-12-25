@@ -45,7 +45,8 @@ export class SelectionControl {
   /* The star of a pair the player chose, null for the pair as a whole, and the one its close-up is of, which for a whole pair is the star that shines (LB-137). */
   private sunPick: SunIndex | null = null
   private selfSun: SunIndex | null = null
-  private passed: { from: number; to: number } | null = null
+  /* The bodies the choice went on from, by itself, since the player last chose. */
+  private trail: readonly number[] = []
   /* Something was just selected, so its card is about to open. */
   onSelect: () => void = () => {}
   private readonly d: SelectionControlDeps
@@ -83,15 +84,12 @@ export class SelectionControl {
     return pair === null ? null : leadSunOf(pair)
   }
 
-  private dropBody(): void {
+  dropPlanet(): void {
     this.chosen = null
     this.selfChosen = false
     this.sunPick = null
     this.selfSun = null
-  }
-
-  dropPlanet(): void {
-    this.dropBody()
+    this.trail = []
   }
 
   /* From one star of a pair up to the pair; its close-up stays on that star for as long as it is on screen. */
@@ -136,7 +134,7 @@ export class SelectionControl {
 
   clear(reason: string, before?: SelectionSnapshot): void {
     this.noteClear(reason, before)
-    this.dropBody()
+    this.dropPlanet()
     this.d.galaxyWatch.drop()
     this.model.clear()
   }
@@ -203,7 +201,7 @@ export class SelectionControl {
     const keepFollow = this.followKept()
     const same = this.selfChosen && this.model.id === id
     const shown = this.selfSun
-    this.dropBody()
+    this.dropPlanet()
     this.selfChosen = same
     this.sunPick = sun === undefined || this.leadOf(id) === null ? null : sun
     this.selfSun = same ? (this.sunPick ?? shown) : null
@@ -214,11 +212,9 @@ export class SelectionControl {
 
   /* The star the close-up or the choice was on, or was a world of, has died and left another body: the choice goes on with that, as near as it was. */
   passTo(id: number): void {
-    const from = this.model.id
-    this.passed = from === null ? null : { from, to: id }
     const { selfChosen, chosen } = this
     const onBody = this.model.followsBody
-    this.selectStar(id)
+    this.goOn(id)
     this.chosen = chosen
     if (selfChosen) {
       this.setSelf(true)
@@ -228,9 +224,17 @@ export class SelectionControl {
     }
   }
 
-  /* The body the choice passed on from to `id`, null when it did not come by a pass. */
-  passedFrom(id: number): number | null {
-    return this.passed?.to === id ? this.passed.from : null
+  /* The body chosen became the body `id`, not by the player. */
+  goOn(id: number): void {
+    const from = this.model.id
+    const trail = from === null ? [] : [...this.trail, from]
+    this.selectStar(id)
+    this.trail = trail
+  }
+
+  /* Whether the choice came from the body `id` to the one it is on by itself, as that body ended or lost the chosen world. */
+  cameFrom(id: number): boolean {
+    return this.trail.includes(id)
   }
 
   /* A slot that is not there (still forming, never formed, lost, rogue or no such planet) has nothing to select: every way of choosing a planet comes through here. */
@@ -247,7 +251,7 @@ export class SelectionControl {
     const keepFollow = this.followKept()
     this.d.galaxyWatch.drop()
     retarget(this.model, starId, keepFollow, true)
-    this.dropBody()
+    this.dropPlanet()
     this.chosen = { index: planetIndex, name, moon: null }
     this.onSelect()
   }
@@ -260,7 +264,7 @@ export class SelectionControl {
     this.d.galaxyWatch.drop()
     const planet = this.d.lookup.systemAround(starId).planets[planetIndex]
     retarget(this.model, starId, keepFollow, true)
-    this.dropBody()
+    this.dropPlanet()
     this.chosen = { index: planetIndex, name: planet.name, moon: moonIndex }
     this.onSelect()
   }
@@ -274,7 +278,7 @@ export class SelectionControl {
     this.d.galaxyWatch.drop()
     const planet = this.d.lookup.systemAround(starId).planets.find((p) => p.index === planetIndex)
     retarget(this.model, starId, keepFollow, true)
-    this.dropBody()
+    this.dropPlanet()
     this.chosen = { index: planetIndex, name: planet?.name ?? '', moon: null, comet: key }
     this.onSelect()
   }
@@ -291,7 +295,7 @@ export class SelectionControl {
     if (this.model.id !== null) {
       this.noteClear('select-galaxy')
     }
-    this.dropBody()
+    this.dropPlanet()
     this.model.clear()
     this.d.galaxyWatch.select(uid)
     this.d.milestones.markDone('galaxy')

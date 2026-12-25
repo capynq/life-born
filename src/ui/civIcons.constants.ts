@@ -16,6 +16,7 @@ export const CIV_ICONS = {
   boom: ['......ppyo', '......yooO', '......ppyo', '...ppoyooO', '...yoOppyo', '...ppoyooO', 'ppoyoOppyo', 'yoOppoyooO', 'ppoyoOppyo', 'yoOyoOyooO'],
   stagnation: ICONS.hourglass,
   dark: ['....hS....', '.....hS...', '....hS....', '....rS....', '...wwaD...', '...waaD...', '...awaD...', '...waaD...', '.SwaaaDSS.', '..hSSSSd..'],
+  dusk: ['..........', '....RR....', '..RRrrRR..', '.RrroorrR.', '.RrooyorR.', 'RrooyyoorR', 'RrooyyoorR', 'uuuuuuuuuu', '.nuRrrRun.', '...nRRn...'],
   famine: ['....aDD...', '...aD.aD..', '..aD..DaD.', '..D..aDaDO', '..D..DaDaO', '..O...DaO.', 'D.O..D.O.D', '.DO.......', 'aaODaCaaDD', 'aDDCDDCDDO'],
   plague: ['.q.....v..', '...wwmm.q.', '..wwwwmh..', '.wwwwwmmh.', '.wVVwwVVh.', '.wVqwwVqh.', '.mwwVwmhh.', 'q.mwmwmh..', '..wVmVmh.v', '...h.h.h..'],
   war: ['w........m', 'ww..y...mm', '.ww..r.mm.', '..wwr.mm..', '...wwmh...', '..y.wm.o..', '...yhhmo..', '..hyo.yoh.', '.Oh.....hO', 'OO.......O'],
@@ -28,4 +29,12 @@ export const CIV_ICONS = {
   border: ['wm.mh.hS.S', 'wmmmhhhSSS', 'zzxzzzxzzx', 'mhSmhhSmhS', 'zxzzzxzzxz', 'hhSmhSmhhS', 'xzzxzzzxzz', 'mhhSmhhSmh', 'gfgfgfgfgf', '..........'],
   union: ['.ppyy.....', 'py..yo....', 'y....o....', 'y..iiyc...', 'y.iy.o.c..', 'yoi.oo.cs.', '.oioo...s.', '..i.....s.', '..cc...ss.', '...ccsss..'],
   crisis: ['...wm.....', '..isgk.rR.', '.isggkrogR', '.sggfkoyrf', 'isggkoygfb', 'ssgfkyoffu', 'ssbbbkyrbu', '.sbbkorbu.', '..bbkrbu..', '...bk.u...'],
+  /* A star that falls; a sprout from bare ground; an empty crate; coins that slide; arrows that close in. */
+  falling: ['.h........', '..h.......', 'h..h......', '.h..h.....', '..h.y...y.', '...hyoyoy.', '....yppoy.', '...yypwpyy', '.....ypy..', '......y...'],
+  recover: ['..........', '.gl....lg.', 'glgf..lggf', '.ggf.lgff.', '..gfjgf...', '....gj....', '....gf....', '...agja...', '.aDDOgDDO.', 'aDOCCCCDOO'],
+  shortage: ['....rR....', '....rR....', '..rrrRRR..', '...rrRR...', '....rR....', 'D........C', 'DaD....DaC', 'D.DDaaDC.C', 'DCkkkkkkCC', '.OOOOOOOC.'],
+  bust: ['ppyo......', 'yooO......', 'ppyo.r....', 'yooO.rr...', 'ppyo..rr.r', 'yooOpp.rrr', 'ppyoyoO.rr', 'yooOpp.rrr', 'ppyoyoO...', 'yooOyoOppy'],
+  pullback: ['r........r', '.rr....rr.', '..rR..Rr..', '.rRR..RRr.', '....yy....', '....oo....', '.rRR..RRr.', '..rR..Rr..', '.rr....rr.', 'r........r'],
+  apart: ['w........y', '.h......r.', '..h.......', '...hyy.r..', '...ypyy...', '...yyyo...', '....oo.r..', '..h.......', '.h......r.', 'w........y'],
+  ask: ['.hhhhhhhh.', 'hnnyyyynnh', 'hnnynnynnh', 'hnnnnyynnh', 'hnnnyynnnh', 'hnnnnnnnnh', 'hnnnyynnnh', '.hhhhhhhh.', '..hh......', '..h.......'],
 } as const

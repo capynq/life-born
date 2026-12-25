@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { CivBook } from '../src/app/civBook'
-import { CivTimeline } from '../src/app/civTimeline'
+import { CivTimeline, starCountOf } from '../src/app/civTimeline'
 import { rateOfStop, riseEndOf, STOP, stopAtMost, TheirPace } from '../src/app/theirPace'
-import { heirIdsOf, stripViewOf } from '../src/app/watchStripView'
+import { endOf, heirIdsOf } from '../src/app/people/view/peopleEnd'
 import { yearOfStep } from '../src/engine/civClock'
 import type { SimEvent } from '../src/engine/events'
 import { CIV_LIGHT_COLUMNS, CIV_ROW_COLUMNS } from '../src/features/civs/frame'
@@ -17,7 +17,6 @@ import type { FrameData } from '../src/worker/protocol'
 import { foundingPlan, galaxyGraph, queuePlan, STEPS_PER_MIN } from './helpers/civGraph'
 import { lightTable } from './helpers/civLights'
 
-const shieldName = (civ: number, ended: boolean, large = false): string => `${civ}${ended ? ' gone' : ''}${large ? ' large' : ''}`
 
 const SEED = 2
 
@@ -120,27 +119,27 @@ describe('their pace', () => {
     expect(stopAtMost(10)).toBe(STOP.yr10)
   })
 
-  test('among the stars the stop moves only past the dwell, down when busy and up when quiet, within 1x to 8x', () => {
+  test('among the stars the stop moves only past the dwell, down when busy and up when quiet, within 1x to 2x, 5.6 Myr a second', () => {
     const pace = new TheirPace(SEED)
     const civ = { id: 5, parent: -1, stage: STAGE.starfaring, stageYear: 0, born: 0, ice: false }
-    expect(pace.choose(civ, 0, 0)).toBe(STOP.x4)
+    expect(pace.choose(civ, 0, 0)).toBe(STOP.x2)
     for (let t = 0; t < 7000; t += 100) {
       pace.noteShown(t)
     }
-    expect(pace.choose(civ, 0, 7000)).toBe(STOP.x4)
+    expect(pace.choose(civ, 0, 7000)).toBe(STOP.x2)
     for (let t = 7000; t < 9000; t += 100) {
       pace.noteShown(t)
     }
-    expect(pace.choose(civ, 0, 9000)).toBe(STOP.x4 - 1)
+    expect(pace.choose(civ, 0, 9000)).toBe(STOP.x2 - 1)
     let stop = 0
     for (let t = 9000; t < 120_000; t += 1000) {
       stop = pace.choose(civ, 0, t)
     }
-    expect(stop).toBe(STOP.x8)
+    expect(stop).toBe(STOP.x2)
   })
 })
 
-describe('the civ timeline and the strip', () => {
+describe('the civ timeline and the end of a civ', () => {
   test('events become entries in their stage; stars won and lost are a count series, not entries', () => {
     const book = new CivBook()
     const timeline = new CivTimeline(SEED)
@@ -169,16 +168,7 @@ describe('the civ timeline and the strip', () => {
     for (const e of entries) {
       expect(e.tip.split(' ').length).toBeLessThanOrEqual(4)
     }
-    const view = stripViewOf({ seed: SEED, book, timeline, hueOf: () => '#9fe0e6', emblemOf: shieldName }, 1, 7_040_000)
-    expect(view?.count).toEqual({ stars: 3, delta: 1, at: timeline.starsOf(1)[2].seq })
-    expect(view?.marks.some((m) => ['settle', 'lose', 'probe'].includes(m.kind))).toBe(false)
-    expect(view?.segments.map((s) => s.state)).toEqual(['on', 'on', 'on', 'on', 'now'])
-    for (const m of view?.marks ?? []) {
-      expect(m.left).toBeGreaterThanOrEqual(0)
-      expect(m.left).toBeLessThanOrEqual(1)
-    }
-    const lefts = (view?.marks ?? []).map((m) => m.left)
-    expect([...lefts].sort((a, b) => a - b)).toEqual(lefts)
+    expect(starCountOf(timeline.starsOf(1))).toEqual({ stars: 3, delta: 1, at: timeline.starsOf(1)[2].seq })
   })
 
   test('a civ first seen in a row (after a reload) gets its birth, its stage, its turning points without a year and its pattern', () => {
@@ -214,16 +204,6 @@ describe('the civ timeline and the strip', () => {
     const stars = timeline.starsOf(3)
     expect(stars.length).toBeLessThanOrEqual(240)
     expect(stars[stars.length - 1].stars).toBe(100 + (600 % 7) + 60)
-    const view = stripViewOf({ seed: SEED, book, timeline, hueOf: () => '#9fe0e6', emblemOf: shieldName }, 3, 1.9e7)
-    const area = view?.area
-    expect(area).not.toBeNull()
-    expect(area?.xs.length).toBe((area?.ys.length ?? 0))
-    for (let k = 1; k < (area?.xs.length ?? 0); k++) {
-      expect(area!.xs[k]).toBeGreaterThanOrEqual(area!.xs[k - 1])
-    }
-    expect(area!.xs[area!.xs.length - 1]).toBeCloseTo(view!.now, 6)
-    expect(Math.max(...area!.ys)).toBe(1)
-    expect(view?.marks.every((m) => m.rare || m.kind.startsWith('pattern'))).toBe(true)
   })
 
   test('a civ that shatters names its heirs, biggest first: the breakaways founded as it ended, not the ones it lost before', () => {
@@ -234,16 +214,8 @@ describe('the civ timeline and the strip', () => {
     book.read(frame)
     expect(heirIdsOf(book, 6)).toEqual([12, 11])
     expect(heirIdsOf(book, 14)).toEqual([])
-    const timeline = new CivTimeline(SEED)
-    timeline.observe(book)
-    const view = stripViewOf({ seed: SEED, book, timeline, hueOf: () => '#9fe0e6', emblemOf: shieldName, from: -1 }, 6, 5e8 + 10)
-    expect(view?.ended).toBe(true)
-    expect(view?.heirs.map((h) => h.civ)).toEqual([12, 11])
-    expect(view?.heirs[0].tip).toContain('70 stars')
-    expect(view?.count).toBeNull()
-    const next = stripViewOf({ seed: SEED, book, timeline, hueOf: () => '#9fe0e6', emblemOf: shieldName, from: 6 }, 12, 5e8 + 10)
-    expect(next?.from?.civ).toBe(6)
-    expect(next?.heirs).toEqual([])
+    expect(endOf(book, 6, String)).toMatchObject({ title: 'They broke apart', why: 'After 400 million years · two peoples live on', mood: 'ended' })
+    expect(endOf(book, 14, String)).toBeNull()
   })
 })
 
@@ -254,5 +226,12 @@ describe('Esc while watching', () => {
     expect(escapeStep({ helpOpen: false, logOpen: false, galaxiesOpen: true, following: true, asking: true })).toBe('closeGalaxies')
     expect(escapeStep({ helpOpen: true, logOpen: false, following: true, watching: true })).toBe('closeHelp')
     expect(escapeStep({ helpOpen: false, logOpen: false, following: true, watching: false, closeUp: true })).toBe('leaveCloseUp')
+  })
+
+  test('the look-back over the card closes first, and nothing under it', () => {
+    for (const under of [{ closeUp: true }, { watching: true }, { asking: true }, {}]) {
+      expect(escapeStep({ helpOpen: false, logOpen: false, following: true, storyOpen: true, ...under })).toBe('closeStory')
+    }
+    expect(escapeStep({ helpOpen: true, logOpen: false, following: true, storyOpen: true })).toBe('closeHelp')
   })
 })

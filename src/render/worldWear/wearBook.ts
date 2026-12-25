@@ -1,7 +1,9 @@
 import { Kind } from '../../sim/bodies'
-import { effectiveSpec, formsAt, hostsSystem, systemOfStar, type PlanetSpec } from '../../systems'
+import { effectiveSpec, formsAt, hostsSystem, systemOfStar, type HostColumns, type PlanetSpec } from '../../systems'
+import { cappedSpec } from '../../systems/ceiling'
 import { ageHost, habitabilityLight, hostTimeOf } from '../../systems/habitability'
 import { hostClimate } from '../../systems/handRows'
+import { hostCeiling } from '../../systems/lost'
 import { pairAt } from '../../systems/pairDisplay'
 import { canWear, worldWear, type WorldWear } from '../../systems/rareWorlds'
 import type { SystemRoster } from '../sceneState'
@@ -26,7 +28,8 @@ interface Held {
 const KEYS = ['air', 'dust', 'puff', 'core'] as const
 const NONE: Candidate[] = []
 const held = new Map<number, Held>()
-const candidates = new Map<number, Candidate[]>()
+/* By the id of their system, with the ceiling its worlds were read under. */
+const candidates = new Map<number, { ceiling: number; list: Candidate[] }>()
 let seedNow = Number.NaN
 let lastTime = 0
 let lastWall = Number.NaN
@@ -34,23 +37,25 @@ let next = 0
 let frames = 0
 let fresh = 0
 
-function candidatesOf(worldSeed: number, sysId: number): Candidate[] {
-  let list = candidates.get(sysId)
-  if (list === undefined) {
+function candidatesOf(worldSeed: number, sysId: number, ceiling: number): Candidate[] {
+  let known = candidates.get(sysId)
+  if (known === undefined || known.ceiling !== ceiling) {
     if (candidates.size >= BOOK.systems) {
       candidates.clear()
     }
     fresh++
-    list = systemOfStar(worldSeed, sysId).planets.flatMap((planet, slot) => (canWear(planet) ? [{ slot, planet, from: formsAt(worldSeed, sysId, planet), met: false }] : []))
-    candidates.set(sysId, list.length === 0 ? NONE : list)
+    const list = cappedSpec(systemOfStar(worldSeed, sysId), ceiling).planets.flatMap((planet, slot) => (canWear(planet) ? [{ slot, planet, from: formsAt(worldSeed, sysId, planet), met: false }] : []))
+    known = { ceiling, list: list.length === 0 ? NONE : list }
+    candidates.set(sysId, known)
   }
-  return list
+  return known.list
 }
 
 function readHost(view: BodyView, i: number, time: number, worldSeed: number): void {
   const id = view.id?.[i] ?? i
   const sysId = view.sysId !== undefined && view.sysId[i] >= 0 ? view.sysId[i] : id
-  const list = candidatesOf(worldSeed, sysId)
+  const ceiling = hostCeiling(view as HostColumns, i)
+  const list = candidatesOf(worldSeed, sysId, ceiling)
   if (list.length === 0) {
     return
   }
@@ -59,7 +64,7 @@ function readHost(view: BodyView, i: number, time: number, worldSeed: number): v
   const host = ageHost(view.mass?.[i] ?? 0, pairAt(worldSeed, view, i, id), hostTimeOf(view, i))
   const { lum } = habitabilityLight(host.mass, host.pair)
   const climate = hostClimate(view, i)
-  const planets = climate === 0 ? null : effectiveSpec(systemOfStar(worldSeed, sysId), view.sysTraits?.[i] ?? 0, climate).planets
+  const planets = climate === 0 ? null : effectiveSpec(systemOfStar(worldSeed, sysId), view.sysTraits?.[i] ?? 0, climate, ceiling).planets
   for (const it of list) {
     if (starAge < it.from) {
       continue

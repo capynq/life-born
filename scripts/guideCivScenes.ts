@@ -6,9 +6,10 @@ import type { Box, Scene } from './guideScene.types'
 
 /* The guide pictures of peoples (LB-124 guides, LB-135): the top line, the bar, the rail of flags, a home world, a people's side of the card, watching them, looking back and their questions. */
 
-/* The picture of the place the card shows, in its row of pictures: a click opens its own side. */
-const HERE = ".card-system [aria-current='true']"
-/* How long the clock runs so that star counts and galaxies have a line. */
+const PEOPLE = '.people-card'
+const AGE = '.story-age.is-key'
+const MORE = '.people-tools .btn[aria-controls="people-more"]'
+/* How long the clock runs so that star counts have a line. */
 const GROW_MS = 22000
 
 interface HomeRow {
@@ -26,12 +27,14 @@ async function homes(page: Page): Promise<HomeRow[]> {
   return rows.filter((r) => r.ended < 0 && r.countries >= 2).sort((a, b) => b.wars - a.wars || b.countries - a.countries)
 }
 
-/* The card on the side of the place itself, or of its people. */
+/* The card of the place itself, or of its people. */
 async function sideOf(page: Page, side: 'place' | 'people'): Promise<void> {
-  if (side === 'people') {
+  const people = await shown(page, PEOPLE)
+  if (side === 'people' && !people) {
     await page.locator('#card-tab-civ').click()
-  } else if (await shown(page, HERE)) {
-    await page.locator(HERE).first().click()
+  } else if (side === 'place' && people) {
+    await page.locator(MORE).click()
+    await page.locator('.people-body').click()
   }
   await rest(page)
 }
@@ -61,41 +64,17 @@ async function pickFlag(page: Page, k: number): Promise<void> {
 
 const FLAGS = 6
 
-/* Of the biggest peoples the one whose card has most to show: neighbours, a growth line, something going on. */
-async function fullPeople(page: Page): Promise<void> {
-  await runFast(page, GROW_MS)
-  let best = { k: 0, score: -1 }
-  for (let k = 0; k < FLAGS; k++) {
-    await pickFlag(page, k)
-    const score = await page.evaluate(() => {
-      const seen = (s: string): boolean => [...document.querySelectorAll(s)].some((n) => n.getClientRects().length > 0)
-      const met = document.querySelectorAll('.card-civ-rel .is-other').length
-      return Math.min(met, 4) + (seen('.card-civ-spark') ? 4 : 0) + (seen('.card-civ-head .civ-badge:not(.is-calm)') ? 1 : 0)
-    })
-    if (score > best.score) {
-      best = { k, score }
-    }
-  }
-  if (best.score < 6) {
-    sceneNotes.push('civ: no big people has both neighbours and a growth line')
-  }
-  await pickFlag(page, best.k)
-}
-
-/* Watching a people whose star count moved in the stage it is in, so that the line is there to see. */
-async function watchGrowing(page: Page): Promise<void> {
+/* Of the biggest peoples the first that lives well: its three keys all have something of theirs to do. */
+async function goodPeople(page: Page): Promise<void> {
   await runFast(page, GROW_MS)
   for (let k = 0; k < FLAGS; k++) {
     await pickFlag(page, k)
-    await press(page, 'w', 2500)
-    if (await page.evaluate(() => / to /.test(document.querySelector('.watch-area')?.getAttribute('data-tip') ?? ''))) {
-      await stopClock(page)
-      await rest(page)
+    if (await page.evaluate((card) => document.querySelector(card)?.matches('.is-thrive, .is-calm') === true, PEOPLE)) {
       return
     }
-    await page.locator('.watch-stop').click()
   }
-  throw new Error('no big people gained or lost stars')
+  sceneNotes.push('civ: every big people is in trouble')
+  await pickFlag(page, 0)
 }
 
 /* Watching the people of a home world, whose pace is slow. */
@@ -123,21 +102,27 @@ async function busiestLook(page: Page): Promise<void> {
   }
 }
 
-async function lookBack(page: Page): Promise<void> {
+/* The look-back of a home world's people with several ages to look at. */
+async function storyOpen(page: Page): Promise<void> {
   const pool = await homes(page)
   for (let k = 0; k < Math.min(5, pool.length); k++) {
-    await watchHome(page, k)
-    const looks = page.locator('.watch-seg.is-look')
-    const count = await looks.count()
-    if (count >= 2 && (await page.locator('.watch-world-icon').count()) >= 3) {
-      await looks.nth(count - 2).click()
-      await settle(page, 1200)
-      await busiestLook(page)
-      await rest(page, 1500)
+    await homeWorld(page, 'people', k)
+    await page.locator('.people-back').click()
+    await rest(page, 1200)
+    if ((await page.locator(AGE).count()) >= 2) {
       return
     }
   }
-  throw new Error('no watched people with a story on its home world')
+  throw new Error('no home world with ages to look back at')
+}
+
+async function lookBack(page: Page): Promise<void> {
+  await storyOpen(page)
+  const ages = page.locator(AGE)
+  await ages.nth((await ages.count()) - 2).click()
+  await settle(page, 1200)
+  await busiestLook(page)
+  await rest(page, 1500)
 }
 
 /* The first flag whose plate shows countries, pointed at; the codex under the rail keeps the list short. */
@@ -149,10 +134,20 @@ async function railPlate(page: Page): Promise<void> {
     await rows.nth(k).hover()
     await settle(page, 700)
     if (await shown(page, '.rail-plate-count:nth-of-type(5)')) {
+      await railSign(page)
+      await rows.nth(k).hover()
+      await settle(page, 700)
       return
     }
   }
   throw new Error('no flag in view has countries on its plate')
+}
+
+/* Signs are rare and stay a few seconds: the clock runs until a flag in view wears one. */
+async function railSign(page: Page): Promise<void> {
+  await runClock(page)
+  await page.waitForFunction((flags) => [...document.querySelectorAll('.civ-row')].slice(0, flags).some((row) => (row.querySelector('.civ-badge')?.getClientRects().length ?? 0) > 0), FLAGS - 1, { timeout: 60000 }).catch(() => sceneNotes.push('rail: no sign came to a flag in view'))
+  await stopClock(page)
 }
 
 async function railNews(page: Page): Promise<void> {
@@ -182,6 +177,7 @@ const topCrop = async (page: Page): Promise<Box> => {
 
 /* A question comes up: the leap of the people of the home world shown, staged in the worker's frames. */
 async function question(page: Page): Promise<void> {
+  await escapeAll(page)
   const row = (await homes(page))[0]
   if (row === undefined) {
     throw new Error('no home world to ask')
@@ -192,7 +188,7 @@ async function question(page: Page): Promise<void> {
   await settle(page, 1500)
   await stopClock(page)
   await rest(page)
-  if (!(await shown(page, '.ask-card'))) {
+  if (!(await shown(page, `${PEOPLE}.is-asked`))) {
     throw new Error('no question came')
   }
 }
@@ -277,27 +273,33 @@ export const CIV_SCENES: readonly Scene[] = [
     },
     marks: async (page, crop) => ({ cities: await markOn(page, crop, ['.card-portrait']) }),
   },
-  { img: 'civ', guide: 'civ', setup: fullPeople },
+  { img: 'civ', guide: 'civ', setup: goodPeople },
   {
     img: 'civ-more',
     guide: 'civ',
-    steps: ['turns'],
-    windows: ['.card', '.card-more'],
+    steps: ['more'],
+    windows: [PEOPLE, '.people-more'],
     setup: async (page) => {
-      await fullPeople(page)
-      await page.locator('.card-more-toggle').click()
+      await goodPeople(page)
+      await page.locator(MORE).click()
       await rest(page)
     },
-    crop: (page) => unionCrop(page, ['.card', '.card-more']),
-    marks: async (page, crop) => ({ turns: await markOn(page, crop, ['.card-more .card-civ-turns']) }),
+    crop: (page) => unionCrop(page, [PEOPLE, '.people-more']),
   },
-  { img: 'watch', guide: 'watch', setup: watchGrowing },
   {
     img: 'past',
     guide: 'past',
-    windows: ['.life-card', '.look-back'],
+    windows: [PEOPLE, '.people-story'],
+    setup: storyOpen,
+    crop: (page) => unionCrop(page, [PEOPLE, '.people-story']),
+  },
+  {
+    img: 'past-look',
+    guide: 'past',
+    steps: ['window', 'chips'],
+    windows: [PEOPLE, '.look-back'],
     setup: lookBack,
-    crop: (page) => unionCrop(page, ['.life-card', '.look-back']),
+    crop: (page) => unionCrop(page, [PEOPLE, '.look-back']),
   },
   { img: 'ask', guide: 'ask', setup: question },
 ]

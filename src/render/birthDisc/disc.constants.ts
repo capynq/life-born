@@ -106,6 +106,8 @@ export const BAND_INK = C.crust
 
 /* A disc with this little dust left does not answer the pointer. */
 export const HIT_DENSITY = 0.12
+/* Over so much dust a name keeps off the disc and a mark goes round it. */
+export const DUST_SEEN: readonly [number, number] = [0.02, 0.2]
 
 /* A picture of a disc past the edge of the view is cut off this many px at a time. */
 export const CLIP_STEP_PX = 32
@@ -117,12 +119,19 @@ export const STILL_OUTER: readonly [number, number] = [3.9, 6.2]
 /* The shares of its life at which the card pictures each age of a disc but the last, when it is gone. */
 export const DISC_AGE_SHOWN: readonly [number, number, number] = [0.04, 0.4, 0.78]
 
-/* The disc of one with no star (loneBook.ts): how far it reaches at the least in the radii of the one it goes round, how softly it ends, and no ice anywhere in it, as nothing lights it from outside. */
+/* The disc of one with no star (loneBook.ts): how far it reaches at the least in the radii of the one it goes round, how softly a brown dwarf's ends, and no ice anywhere in it, as nothing lights it from outside. */
 export const LONE_RATIO_LEAST = 5
 export const LONE_SOFT = 0.35
 export const LONE_FROST = 2
+/* The game seconds after a giant is torn away over which its star's light gives way to its own warmth, in so many steps. */
+export const LONE_TURN_S: readonly [number, number] = [0.5, 14]
+export const TURN_STEPS = 64
+/* How bright the far reaches of a disc glow by themselves, for an ordinary one and the greatest. */
+export const OWN_FAR_GLOW: readonly [number, number] = [0.2, 0.8]
 /* The warmth of a lost giant's own ball: where a dark place of it stands on the ramp, how much light adds at most and how soon, and over which part of its disc's life it goes cold. */
 export const WARM_FROM = 0.22
 export const WARM_MORE = 0.66
 export const WARM_LIGHT = 80
+/* How softly the warmth passes from a dark place to a lighter one, as a share of the whole change. */
+export const WARM_DITHER = 0.3
 export const WARMTH_FADES: readonly [number, number] = [0.6, 1]

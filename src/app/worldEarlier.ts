@@ -8,7 +8,7 @@ import type { ChainLink } from './worldChain'
 import { RETURNED_COPY } from './worldChain.constants'
 import { sinceText } from './worldTimeText'
 
-/* The earlier peoples of a world, as the life line shows them before the current one (LB-132 slice B): per people, its name and one picture per era it had (its era snapshots and its end; keyframes, falls and land changes are not eras), each pointing at its snapshot so a click opens the look-back there. Built from the chain and the snapshot answers; a people whose answer has not come has no pictures yet. */
+/* The earlier peoples of a world, as the look-back shows them before the current one (LB-132 slice B): per people, its name and one picture per era it had (its era snapshots and its end; keyframes, falls and land changes are not eras), each pointing at its snapshot so a click opens the look-back there. Built from the chain and the snapshot answers; a people whose answer has not come has no pictures yet. */
 export interface EarlierEra {
   key: string
   /* The record whose snapshot it is (the look-back asks by it) and its people. */
@@ -28,21 +28,17 @@ export interface EarlierPeople {
   eras: EarlierEra[]
   /* The picture a click opens: their last era (their height), else their end; null before the answer comes. */
   peak: EarlierEra | null
-  /* Where the next people begins, after this one. */
-  nextTip: string
-  /* Their height's era picture in grey, empty before the answer comes. */
-  peakIcon: string
-  /* Their shield (set by the strip). */
+  /* Their shield (set by the world's story). */
   emblem?: string
 }
 
-/* The most recent earlier peoples the strip shows (the page keeps an answer for each). */
+/* The most recent earlier peoples shown (the page keeps an answer for each). */
 export const EARLIER_MAX = 8
 
 const whenText = (year: number, founded: number): string => (Number.isFinite(founded) ? ` · ${sinceText(year - founded)} after their minds` : '')
 
-export function earlierOf(links: readonly ChainLink[], snapsOf: (rec: number) => readonly Snapshot[] | null, now = ''): EarlierPeople[] {
-  return links.slice(-EARLIER_MAX).map((link, k, shown) => {
+export function earlierOf(links: readonly ChainLink[], snapsOf: (rec: number) => readonly Snapshot[] | null): EarlierPeople[] {
+  return links.slice(-EARLIER_MAX).map((link) => {
     const eras: EarlierEra[] = []
     const snaps = snapsOf(link.rec) ?? []
     snaps.forEach((snap, index) => {
@@ -54,18 +50,15 @@ export function earlierOf(links: readonly ChainLink[], snapsOf: (rec: number) =>
     const lived = link.returned ? RETURNED_COPY.lived : link.away ? 'rose here and live on elsewhere' : Number.isFinite(link.founded) && link.ended >= link.founded ? `lived here ${sinceText(link.ended - link.founded)}` : 'lived here before'
     let peak: EarlierEra | null = eras.at(-1) ?? null
     let height = ''
-    let peakIcon = ''
     for (let e = eras.length - 1; e >= 0; e--) {
       const snap = snaps[eras[e].index]
       if (snap.kind === SNAP.era) {
         peak = eras[e]
         height = `, up to ${eraName(snap.era)}`
-        peakIcon = eraIconUrl(snap.era, true)
         break
       }
     }
-    const next = shown[k + 1]?.name ?? now
-    return { rec: link.rec, civ: link.civ, name: link.name, tip: `The ${link.name} ${lived}${height}`, eras, peak, peakIcon, nextTip: link.returned && next === link.name ? RETURNED_COPY.next(link.name) : next === '' ? `After the ${link.name}, others` : `After the ${link.name}, the ${next}` }
+    return { rec: link.rec, civ: link.civ, name: link.name, tip: `The ${link.name} ${lived}${height}`, eras, peak }
   })
 }
 

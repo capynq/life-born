@@ -17,9 +17,9 @@ import type { AwayTally } from './away'
 
 export const SAVE_FORMAT = 2
 
-export const DEFAULT_GOLDEN = '056cb8eeaef466da'
+export const DEFAULT_GOLDEN = '98891b391cf1ec95'
 export const SIM_FINGERPRINT = DEFAULT_GOLDEN
-export const RULES_VERSION = 22
+export const RULES_VERSION = 23
 
 export interface UniverseOptions {
   scale: number

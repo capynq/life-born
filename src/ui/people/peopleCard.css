@@ -1,0 +1,452 @@
+/* The people's card (LB-147): it stands over the card of what is selected, which comes back as it was. Its panels: "more" and the look-back. */
+
+#ui.is-people > :is(.card:not(.people-card), .card-more:not(.people-more)) {
+  display: none;
+}
+
+.people-card .card-body {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--s6);
+}
+
+.people-card:focus,
+.people-story:focus {
+  outline: none;
+}
+
+.people-card.is-danger {
+  --frame-top: #c4473a;
+}
+
+.people-card.is-ended {
+  --frame-top: #6b7180;
+}
+
+.people-card.is-ended .life-emblem {
+  filter: grayscale(1) brightness(0.8);
+}
+
+/* Read out when a question, a danger or an end comes; never seen. */
+.ask-voice {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* Seen only while the UI is hidden: a question that holds the clock. */
+.ask-sign {
+  position: fixed;
+  z-index: var(--z-hint);
+  right: var(--gutter);
+  bottom: var(--gutter);
+  display: none;
+  align-items: center;
+  gap: var(--s6);
+  width: auto;
+  height: auto;
+  padding: var(--s4) var(--s8);
+  border-color: var(--attn);
+  pointer-events: auto;
+}
+
+#ui.ui-hidden > .ask-sign:not([hidden]) {
+  display: flex;
+}
+
+/* Who. */
+.life-who {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s10);
+}
+
+.life-emblem {
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  cursor: pointer;
+}
+
+.life-tally {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  color: var(--ink-strong);
+}
+
+.life-pic {
+  display: flex;
+}
+
+.life-tick {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--fs-sm);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.life-tick.is-up {
+  color: #8fe39a;
+  opacity: 1;
+}
+
+.life-tick.is-down {
+  color: #ff9f8f;
+  opacity: 1;
+}
+
+.card-head[data-fit='1'] .life-tick,
+.card-head[data-fit='2'] .life-tally {
+  display: none;
+}
+
+#ui.reduce-motion .life-tick {
+  transition: none;
+}
+
+/* The people on the card need no plate beside their row. */
+#ui.is-people .rail-plate.is-held {
+  display: none;
+}
+
+/* The small keys of the head. */
+.people-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  margin-left: auto;
+}
+
+.ask-others {
+  flex: none;
+  display: flex;
+  gap: var(--s3);
+}
+
+.ask-other {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: calc(var(--s28) + var(--odd-u));
+  height: var(--s28);
+  border-color: var(--attn);
+}
+
+.ask-left {
+  flex: none;
+  margin-right: var(--s4);
+  color: var(--attn);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.people-let {
+  display: flex;
+  align-items: center;
+  gap: var(--s6);
+  width: auto;
+  height: var(--s28);
+  padding: 0 var(--s8);
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+}
+
+.people-let .people-does,
+.is-narrow .people-let .people-words {
+  display: none;
+}
+
+/* How they are. */
+.people-now {
+  display: flex;
+  align-items: center;
+  gap: var(--s12);
+  min-width: 0;
+}
+
+.people-plate {
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: calc(var(--unit) * 24);
+  height: calc(var(--unit) * 24);
+  background: var(--well);
+  border: var(--line-frame) solid var(--border);
+}
+
+.people-plate > .civ-icon {
+  --unit: var(--unit-2);
+}
+
+.people-now-words {
+  min-width: 0;
+  display: grid;
+  gap: var(--s2);
+}
+
+.people-title {
+  color: var(--ink-strong);
+  font-size: var(--fs-lg);
+  --lh: 1.15;
+  white-space: nowrap;
+}
+
+.people-why {
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.people-card:is(.is-thrive, .is-asked) .people-plate {
+  background: #17120a;
+  border-color: var(--attn-line);
+}
+
+.people-card:is(.is-thrive, .is-asked) .people-title {
+  color: var(--attn);
+}
+
+.people-card.is-warn .people-plate {
+  background: #1a100a;
+  border-color: #a85a2a;
+}
+
+.people-card.is-warn .people-title {
+  color: #f0a066;
+}
+
+.people-card.is-danger .people-plate {
+  background: #1a0b0e;
+  border-color: #c4473a;
+}
+
+.people-card.is-danger .people-title {
+  color: #ff9b8f;
+}
+
+/* The three keys. */
+.people-keys {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s8);
+  padding-bottom: var(--s2);
+}
+
+.people-key {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s10);
+  width: auto;
+  height: calc(var(--unit) * 23);
+  padding: 0 var(--s10);
+  text-align: left;
+  font-family: var(--font-body);
+}
+
+.people-words {
+  min-width: 0;
+}
+
+.people-label,
+.people-does {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.people-key .people-label {
+  color: var(--ink-strong);
+  font-size: var(--fs);
+  --lh: 1.15;
+}
+
+.people-does {
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+  --lh: 1.2;
+}
+
+/* What an answer does is read in full: the keys of a question have room for its two lines, also where the text grows more than the pixels do (UI scale 1.25). */
+.is-asked .people-key {
+  height: max(calc(var(--unit) * 27), calc(round(up, calc(var(--fs) * 1.15 + var(--fs-xs) * 2.4), var(--q)) + var(--s4)));
+}
+
+.is-asked .people-key .people-does {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.people-key.is-wanted {
+  border-color: var(--attn);
+  box-shadow: inset 0 var(--unit) 0 var(--attn-line);
+}
+
+.people-key:is([aria-disabled='true'], .is-new),
+.people-let.is-new {
+  cursor: default;
+}
+
+/* `is-new`: it stands for something new and takes no press yet. */
+.people-key[aria-disabled='true']:not([aria-pressed='true']),
+:is(.people-key, .people-let).is-new {
+  opacity: 0.55;
+}
+
+/* What an answer does always stays in view. */
+.is-narrow:not(.is-asked) .people-key .people-does {
+  display: none;
+}
+
+.is-narrow .people-key {
+  gap: var(--s6);
+  padding: 0 var(--s6);
+}
+
+/* More. */
+.people-body {
+  display: flex;
+  align-items: center;
+  gap: var(--s6);
+  width: auto;
+}
+
+/* The look-back. */
+.people-story {
+  position: absolute;
+  z-index: var(--z-panel);
+  box-sizing: border-box;
+  left: round(up, max(var(--bar-l, var(--gutter)), calc(var(--rail-r, 0px) + var(--gap))), var(--dp));
+  right: round(up, calc(100vw - var(--bar-r, calc(100vw - var(--gutter)))), var(--dp));
+  bottom: calc(var(--dock) + var(--card-lift));
+  display: grid;
+  gap: var(--s8);
+  padding: var(--s8) var(--s12);
+  --frame-top: var(--accent);
+}
+
+.people-story.is-aside {
+  visibility: hidden;
+}
+
+.story-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s10);
+}
+
+.story-title {
+  color: var(--ink-strong);
+  font-weight: normal;
+}
+
+.story-name {
+  flex: 1 1 0;
+  color: var(--ink-soft);
+}
+
+.story-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s16);
+}
+
+.story-earlier,
+.story-ages {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+}
+
+.story-earlier {
+  opacity: 0.75;
+}
+
+.story-earlier[hidden],
+.story-ages[hidden],
+.story-moments[hidden],
+.story-none[hidden] {
+  display: none;
+}
+
+:is(.story-age, .story-before, .story-moment) {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: var(--s4);
+  color: var(--ink-soft);
+  background: var(--well);
+  border: var(--line-rule) solid transparent;
+  font: inherit;
+}
+
+:is(.story-age, .story-before, .story-moment).is-key {
+  border-color: var(--border);
+  cursor: pointer;
+}
+
+:is(.story-age, .story-before, .story-moment).is-key:is(:hover, :focus-visible) {
+  border-color: var(--ink-strong);
+  outline: none;
+}
+
+.story-age.is-off {
+  opacity: 0.4;
+}
+
+.story-age.is-now {
+  box-shadow: inset 0 calc(var(--unit) * -1) 0 var(--accent);
+}
+
+.story-moments {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--unit) * 32), 1fr));
+  gap: var(--s4);
+  max-height: calc(var(--unit) * 84);
+  overflow-y: auto;
+}
+
+.story-moment {
+  position: relative;
+  gap: var(--s4);
+}
+
+.story-count {
+  position: absolute;
+  top: var(--s2);
+  right: var(--s4);
+  font-size: var(--fs-xs);
+  --lh: 1.1;
+  color: var(--ink-strong);
+}
+
+.story-when {
+  font-size: var(--fs-xs);
+  --lh: 1.1;
+  white-space: nowrap;
+}
+
+.story-war {
+  width: calc(var(--unit) * 10);
+  height: calc(var(--unit) * 10);
+  background: linear-gradient(135deg, var(--side-a) 0 50%, var(--side-b) 50% 100%);
+}
+
+.story-none {
+  margin: 0;
+  color: var(--ink-soft);
+}

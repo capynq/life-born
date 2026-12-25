@@ -76,12 +76,14 @@ export class RarePicture {
         this.body = this.put(new StarPortrait(this.art))
         return false
       }
-      this.body.show(star, realTime)
+      if (!this.body.show(star, realTime)) {
+        return false
+      }
     } else if (star !== undefined) {
       const fresh = this.sun === null
       this.sun ??= this.put(new StarPortrait(this.part(swarms === undefined ? RARE_SUN_SHARE : TROJAN_PICTURE.sun)), 'rare-sun')
-      this.sun.show(star, realTime)
-      if (fresh) {
+      const whole = this.sun.show(star, realTime)
+      if (fresh || !whole) {
         return false
       }
     }

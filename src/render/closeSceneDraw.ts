@@ -17,7 +17,7 @@ import type { Offset, PlanetSpec } from '../systems/types'
 import { drawBirthDisc } from './birthDisc/discDraw'
 import type { StarBehind } from './birthDisc/discCrossing'
 import type { DiscHalf } from './birthDisc/discPaint'
-import { drawLoneDisc } from './birthDisc/loneBook'
+import { drawLoneDisc } from './birthDisc/loneDraw'
 import { ringShareOf } from './birthDisc/discPlace'
 import { drawWearTail, drawWorn } from './worldWear/wearDraw'
 import { ballShare } from './worldWear/wornSize'
@@ -64,12 +64,17 @@ export function moonPrep(input: CloseInput, planetIndex: number, moonIndex: numb
   }
 }
 
+/* What the keys of all the worlds and moons of a star begin with. */
+export function systemKey(starId: number): string {
+  return `s${starId}:`
+}
+
 export function planetKey(starId: number, planetIndex: number): string {
-  return `s${starId}:p${planetIndex}`
+  return `${systemKey(starId)}p${planetIndex}`
 }
 
 export function moonKey(starId: number, planetIndex: number, moonIndex: number): string {
-  return `s${starId}:p${planetIndex}:m${moonIndex}`
+  return `${planetKey(starId, planetIndex)}:m${moonIndex}`
 }
 
 /* `at`: the planet's offset from the middle of its paths. */
@@ -133,19 +138,19 @@ function drawBody(fb: Framebuffer, a: CloseActor, r: number, alpha: number): voi
 }
 
 /* The birth disc of a body with no star; one whose worlds are still forming shows the disc they form in. */
-function drawOwnDisc(fb: Framebuffer, { focus, cx, cy, r }: SelfScene, half: DiscHalf): void {
+function drawOwnDisc(fb: Framebuffer, { focus, cx, cy, r }: SelfScene, zoom: number, half: DiscHalf): void {
   if (focus.disc === null) {
-    drawLoneDisc(fb, focus.id, cx, cy, r, half)
+    drawLoneDisc(fb, focus.id, { x: cx, y: cy, r, zoom }, half)
   }
 }
 
 export function drawCloseScene(fb: Framebuffer, scene: CloseScene, ringAlpha: number, haze: CloudLayer | null = null, swarm: PlateLook | null = null, star: StarBehind | null = null): void {
   const lost = scene.self?.focus.rogue != null
   if (scene.self !== undefined) {
-    drawOwnDisc(fb, scene.self, 'far')
+    drawOwnDisc(fb, scene.self, scene.frame.zoom, 'far')
     drawSelf(fb, scene.self, haze, swarm)
     if (!lost) {
-      drawOwnDisc(fb, scene.self, 'near')
+      drawOwnDisc(fb, scene.self, scene.frame.zoom, 'near')
     }
   }
   for (const ring of scene.rings) {
@@ -169,7 +174,7 @@ export function drawCloseScene(fb: Framebuffer, scene: CloseScene, ringAlpha: nu
     }
   }
   if (scene.self !== undefined && lost) {
-    drawOwnDisc(fb, scene.self, 'near')
+    drawOwnDisc(fb, scene.self, scene.frame.zoom, 'near')
   }
   if (scene.comet !== undefined) {
     drawCometBody(fb, scene.comet.cx, scene.comet.cy, scene.comet.r, scene.comet.look, scene.comet.light)

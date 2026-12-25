@@ -15,8 +15,6 @@ export interface CivPeopleDeps {
   chronicle: CivChronicle
   presence: CivPresence
   faces: CivFaces
-  /* The civ watched now, -1 for none. */
-  watched(): number
 }
 
 /* What a card shows of a people (LB-124 card, LB-135): of the place selected, of a people that asks, of the one watched. */
@@ -28,7 +26,7 @@ export class CivPeople {
   /* Everything a view hangs on besides its place. `at` is the tick's wall time in ms. */
   keyOf(frame: FrameData, at: number): string {
     const { book, presence, chronicle, layer } = this.d
-    return `${book.rev}|${presence.roster.version}|${chronicle.rev}|${Math.floor(at / 1000)}|${this.d.watched()}|${layer.hues.size}|${frame.speed === 0}`
+    return `${book.rev}|${presence.roster.version}|${chronicle.rev}|${Math.floor(at / 1000)}|${layer.hues.size}|${frame.speed === 0}`
   }
 
   /* A people wherever it lives, living or gone; rebuilt only when its key changes. */
@@ -43,12 +41,12 @@ export class CivPeople {
         this.held.delete(other)
       }
     }
-    const view = this.at({ civ, role: 'seat', share: 1 }, frame, at)
+    const view = this.at({ civ, role: 'seat', share: 1 }, frame)
     this.held.set(civ, { key, view })
     return view
   }
 
-  at(place: CivPlace, frame: FrameData, at: number): CivTabView {
+  at(place: CivPlace, frame: FrameData): CivTabView {
     const { seed, book, chronicle, presence, layer, faces } = this.d
     const { roster } = presence
     const view = civTabView(
@@ -57,11 +55,9 @@ export class CivPeople {
         book,
         chronicle,
         worldYear: frame.worldYear,
-        statusOf: (civ, info) => roster.statusOf(civ, info, at / 1000),
         historyOf: (civ) => roster.historyOf(civ),
         hueOf: (civ, ended) => presence.hueOf(civ, ended),
         emblemOf: (civ, ended, large) => presence.emblemOf(civ, ended, large),
-        stageIconOf: (civ, stage) => presence.stageIcon(civ, stage),
       },
       place,
     )
@@ -69,7 +65,6 @@ export class CivPeople {
     view.face = faces.lookOf(view.civ, view.ended)
     view.paused = frame.speed === 0
     view.motto = nod === null ? '' : NOD_TEXT[nod].line
-    view.watching = view.civ === this.d.watched()
     return view
   }
 }

@@ -1,17 +1,10 @@
+import { addAsk, mayAsk } from './askers'
 import { CIV, KEY, SALT, TP } from './config'
 import { pickIndex, unit } from './draws'
 import type { Civ, CivWorld } from './types'
 import { emit, isLive, pushKey } from './world'
 
-/* Turning points (design 1.4 and 2.4): six independent slots per civ, one of each kind. A TP opens one year after its trigger and resolves at openedYear + deadline with the civ's own keyed draw, unless an answer came first. Watching only adds an ask row: no key, no seq and no draw depends on it. */
-
-export function watchKey(w: CivWorld, civ: Civ): string {
-  return `${w.graph.sys[civ.home]}:${civ.slot}`
-}
-
-export function isWatched(w: CivWorld, civ: Civ): boolean {
-  return civ.slot >= 0 && w.watch.has(watchKey(w, civ))
-}
+/* Turning points (design 1.4 and 2.4): six independent slots per civ, one of each kind. A TP opens one year after its trigger and resolves at openedYear + deadline with the civ's own keyed draw, unless an answer came first. A people that may ask (askers.ts) only gets an ask row: no key, no seq and no draw depends on it. */
 
 /* Counts the TP when it triggers, so the end rule sees it at once. Returns false when that kind was already used. */
 export function triggerTp(w: CivWorld, civ: Civ, kind: number, year: number, cause = -1): boolean {
@@ -25,33 +18,20 @@ export function triggerTp(w: CivWorld, civ: Civ, kind: number, year: number, cau
   return true
 }
 
-export function addAsk(w: CivWorld, civ: Civ, kind: number): void {
-  if (!w.asks.some((a) => a.civ === civ.id && a.tp === kind)) {
-    w.asks.push({ civ: civ.id, tp: kind, opened: civ.tpOpen[kind], deadline: civ.tpOpen[kind] + CIV.deadline })
-  }
-}
-
-export function closeAsk(w: CivWorld, civId: number, kind: number): void {
-  const i = w.asks.findIndex((a) => a.civ === civId && a.tp === kind)
-  if (i >= 0) {
-    w.asks.splice(i, 1)
-  }
-}
-
 export function onTpOpen(w: CivWorld, civ: Civ, kind: number, year: number): void {
   if (!isLive(civ) || civ.tpState[kind] !== 1) {
     return
   }
   civ.tpState[kind] = 2
   civ.tpOpen[kind] = year
-  if (isWatched(w, civ)) {
+  if (mayAsk(w, civ.id)) {
     addAsk(w, civ, kind)
   }
   pushKey(w, year + CIV.deadline, KEY.tpDecide, civ.id, kind)
   emit(w, 'tpOpen', civ.id, year, kind)
 }
 
-/* The unwatched weights of each option (design 2.4, A19 to A25). */
+/* The weights of each option when the people decides alone (design 2.4, A19 to A25). */
 export function optionWeights(w: CivWorld, civ: Civ, kind: number): number[] {
   switch (kind) {
     case TP.filter: {
@@ -79,7 +59,7 @@ export function optionWeights(w: CivWorld, civ: Civ, kind: number): number[] {
   }
 }
 
-/* The option a civ picks for itself at its deadline: the same draw whether watched or not. -1 when the TP is no longer open. */
+/* The option a civ picks for itself at its deadline: the same draw whether it was asked or not. -1 when the TP is no longer open. */
 export function decideTp(w: CivWorld, civ: Civ, kind: number, year: number): number {
   if (!isLive(civ) || civ.tpState[kind] !== 2) {
     return -1

@@ -17,7 +17,7 @@ export interface CivShieldsDeps {
   nodOf?(civ: number): NodKey | null
 }
 
-/* The one place that knows what a people's shield looks like (LB-134): the list, cards, map tags, news, the life line and the look-back all ask here, so one people wears one shield everywhere. Where a people comes from (its home world's kind, or that it broke away) never changes, so it is kept once known: from its row in the civ table while it lives, and from its epitaph once it has ended, which carry the same facts. A gone people's cloth is plain, since its texture is handed out with its hue and neither is kept. */
+/* The one place that knows what a people's shield looks like (LB-134): the list, cards, map tags, news and the look-back all ask here, so one people wears one shield everywhere. Where a people comes from (its home world's kind, or that it broke away) never changes, so it is kept once known: from its row in the civ table while it lives, and from its epitaph once it has ended, which carry the same facts. A gone people's cloth is plain, since its texture is handed out with its hue and neither is kept. */
 export class CivShields {
   private readonly charges: ChargeBook
   private readonly origins = new Map<number, HomeKind | null>()

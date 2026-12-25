@@ -113,6 +113,76 @@ describe('look latch', () => {
   })
 })
 
+describe('the cause is the light that holds now', () => {
+  const GREENHOUSE: WorldLook = { ...TEMPERATE, cls: 'greenhouse' }
+  const LAVA: WorldLook = { ...TEMPERATE, cls: 'lava' }
+  const FROZEN: WorldLook = { ...TEMPERATE, cls: 'frozen' }
+  const lit = (look: WorldLook, lum: number, ms = 5000): ReturnType<typeof settledLatch> => {
+    const latch = settledLatch(look, 0, lum)
+    for (let t = FRAME; t <= ms; t += FRAME) {
+      chase(latch, look, t, lum)
+    }
+    return latch
+  }
+
+  test('a star that dies in one tick names its death, whenever in the sampled second it falls', () => {
+    for (let k = 0; k < 70; k++) {
+      const latch = lit(TEMPERATE, 1, 4000 + k * FRAME)
+      chase(latch, FROZEN, latch.seen + FRAME, 0.01)
+      expect(latch.cause).toBe('death')
+      chase(latch, FROZEN, latch.seen + 2000, 0.01)
+      expect(latch.cause).toBe('death')
+      expect(isSettled(latch)).toBe(false)
+    }
+  })
+
+  test('a giant that lights up in one tick is a giant, and a creep is the star', () => {
+    const giant = lit(TEMPERATE, 1)
+    chase(giant, GREENHOUSE, giant.seen + FRAME, 5)
+    expect(giant.cause).toBe('giant')
+    const creep = lit(TEMPERATE, 1)
+    chase(creep, GREENHOUSE, creep.seen + FRAME, 1.001)
+    expect(creep.cause).toBe('star')
+  })
+
+  test('a death that cuts into a running change takes it over, on to the same look or back to the old one', () => {
+    const on = lit(TEMPERATE, 1)
+    chase(on, FROZEN, on.seen + FRAME, 0.99)
+    expect(on.cause).toBe('star')
+    chase(on, FROZEN, on.seen + 2000, 0.01)
+    expect(on.cause).toBe('death')
+    const back = lit(FROZEN, 1)
+    chase(back, TEMPERATE, back.seen + FRAME, 5)
+    expect(back.cause).toBe('giant')
+    chase(back, TEMPERATE, back.seen + 1000, 6)
+    const was = stepOf(back)
+    chase(back, FROZEN, back.seen + FRAME, 0.01)
+    expect([back.cause, back.aim]).toEqual(['death', 0])
+    expect(Math.abs(stepOf(back) - was)).toBeLessThanOrEqual(1)
+  })
+
+  test('an impact and a life change keep their own cause when the star dies', () => {
+    const hit = lit(TEMPERATE, 1)
+    chase(hit, DESERT, hit.seen + FRAME, 1)
+    chase(hit, DESERT, hit.seen + FRAME, 0.01)
+    expect(hit.cause).toBe('impact')
+    const grown: WorldLook = { ...TEMPERATE, life: 2 }
+    const living = lit(grown, 1)
+    chase(living, { ...grown, life: 3 }, living.seen + FRAME, 0.01)
+    expect(living.cause).toBe('life')
+  })
+
+  test('no line calls a cooling world a brightening star', async () => {
+    const { morphLine } = await import('../src/ui/morphNote')
+    const BARE_ROCK: WorldLook = { ...TEMPERATE, cls: 'barren' }
+    expect(morphLine('death', LAVA, FROZEN)).toBe('The star has died: the world is freezing')
+    expect(morphLine('death', LAVA, BARE_ROCK)).toBe('The star has died: the rock is cooling')
+    expect(morphLine('death', TEMPERATE, { ...TEMPERATE, cls: 'desert' })).toBe('The star has died: the world is changing')
+    expect(morphLine('star', LAVA, BARE_ROCK)).toBe('The star is dimming: the rock is cooling')
+    expect(morphLine('star', BARE_ROCK, LAVA)).toBe('The star is brightening: the rock is melting')
+  })
+})
+
 describe('morph book', () => {
   test('without a clock every look is settled at once', () => {
     const book = new MorphBook()

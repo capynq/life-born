@@ -11,6 +11,7 @@ import type { ToastSink } from '../ui/toastPolicy'
 import type { FrameData } from '../worker/protocol'
 import type { CivBook } from './civBook'
 import type { SwarmIndex } from './civSwarms'
+import { endWords, joinedIn } from './people/view/peopleEnd'
 
 export const UNITED_CHECK_MS = 2000
 /* A galaxy counts as big at 80 stars, as the sim's galaxy records judge it (design 2.9, LB-62). */
@@ -77,8 +78,8 @@ export class CivFirsts {
       this.tell('firstContact', say('firstContact', civWord(seed, event.civ), civWord(seed, event.other)), this.d.whereOf(event.civ, frame), frame, event.year, [event.civ, event.other])
     } else if (event.type === 'civSwarmHalf') {
       this.tell('firstMegastructure', say('firstMegastructure', civWord(seed, event.civ)), this.starOf(event.sysId, event.host, frame), frame, event.year, [event.civ], true, () => this.d.pulse?.(event.sysId, event.civ))
-    } else if (event.type === 'civEnded') {
-      this.tell('firstCivLost', say('firstCivLost', civWord(seed, event.civ), endLine(event.cause).toLowerCase()), this.d.whereOf(event.civ, frame), frame, event.year, [event.civ])
+    } else if (event.type === 'civEnded' && joinedIn(frame, event.civ) < 0) {
+      this.tell('firstCivLost', say('firstCivLost', civWord(seed, event.civ), endWords(seed, event, frame)), this.d.whereOf(event.civ, frame), frame, event.year, [event.civ])
     }
   }
 
@@ -129,7 +130,7 @@ export class CivFirsts {
     }
     let lost: { id: number; ended: number; cause: number } | null = null
     for (const e of book.epitaphs.values()) {
-      if (lost === null || e.ended < lost.ended) {
+      if (e.joined < 0 && (lost === null || e.ended < lost.ended)) {
         lost = e
       }
     }

@@ -8,6 +8,10 @@ export const CIV_PASS_ORDER = 100
 export const REFRESH_STEPS = 300
 /* A22: a home's habitable end 100 Myr ahead, in game-s (2.78 Myr per game-s). */
 export const WARN_SECONDS = 36
+/* How long before a starfaring people's dusk the frame says so (CIV_FLAG.twilight): with `endured`, it foretold two ends in three over seeds 1 to 3. */
+export const TWILIGHT_YEARS = 100e6
+/* How long after a star changed hands by force the frame still says the two peoples are at war. */
+export const WAR_YEARS = 30e6
 
 /* `featureState.civs`. The world is the pure model's (src/systems/civ); its class rows (KeyHeap, LightTable) lose their prototypes in a snapshot and get them back on the first read after a restore (state.ts). Per graph light, beside the model's graph columns: the host body id (-1 once the host is gone), whether the light closed for good, and whether the last refresh linked it (the neighbour lists are rebuilt over that set after a restore, so a host lost or a light added between refreshes changes nothing until the next one). `runs` counts minds arrivals per world (`sysId:slot`), the model's continuous-run number. */
 export interface CivState {
@@ -41,6 +45,7 @@ declare module '../../engine/events' {
 declare module '../../engine/commands' {
   interface CommandMap {
     civWatch: { sysId: number; slot: number; on: boolean }
+    civMayAsk: { civ: number; on: boolean }
     civChoice: { civ: number; tp: number; option: number }
   }
 }

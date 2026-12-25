@@ -8,7 +8,7 @@ import { element } from './dom'
 import { MoonKeys, type MoonKeysView } from './moonKeys'
 import type { PlanetStrip } from './planetStrip'
 import { StripWorks } from './stripWorks'
-import { SunKeys, type SunKeysView } from './sunKeys'
+import { keyPicture, SunKeys, type SunKeysView } from './sunKeys'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 
 export type SystemPlace = 'star' | 'planet' | 'moon'
@@ -54,6 +54,7 @@ export class SystemRow {
   readonly root: HTMLDivElement
   private readonly star: HTMLButtonElement
   private readonly starPic: HTMLSpanElement
+  private readonly wholePic = keyPicture()
   private readonly suns: SunKeys
   private readonly shield: HTMLButtonElement
   private readonly crest: HTMLSpanElement
@@ -80,7 +81,7 @@ export class SystemRow {
       }
     })
     this.starPic = cardSprite()
-    this.star.append(this.starPic)
+    this.star.append(this.starPic, this.wholePic.canvas)
     this.suns = new SunKeys(tips, (sun) => h.sun(sun))
     this.shield = this.key('sys-shield', () => h.open('civ'))
     this.shield.id = 'card-tab-civ'
@@ -150,6 +151,12 @@ export class SystemRow {
       this.star.setAttribute('aria-current', 'true')
     } else {
       this.star.removeAttribute('aria-current')
+    }
+    const whole = v.suns?.whole
+    this.wholePic.canvas.hidden = whole === undefined
+    this.starPic.hidden = whole !== undefined
+    if (whole !== undefined) {
+      this.wholePic.show(whole)
     }
     const url = `url(${cardIconUrl(v.star.icon)})`
     if (this.starPic.style.backgroundImage !== url) {

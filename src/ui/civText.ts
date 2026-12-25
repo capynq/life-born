@@ -45,7 +45,7 @@ const BRINK_QUESTION: Record<number, string> = {
 export function tpQuestion(tp: number, cause: number, other: string): string {
   switch (tp) {
     case TP.filter:
-      return 'Their power could now end them. Hold back, or race ahead?'
+      return 'Their power could throw them back to farms. Hold back, or race ahead?'
     case TP.leap:
       return 'They can leave their world. Go to the stars, or stay home?'
     case TP.contact:

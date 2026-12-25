@@ -1,32 +1,44 @@
 import type { SimEvent } from '../engine/events'
+import { CIV_FLAG } from '../features/civs/frame'
 import { civName } from '../names/civNames'
 import { STAGE, TP } from '../systems/civ/config'
 import { PATTERN } from '../systems/civ/patterns'
-import { endLine } from '../ui/civText'
 import type { CivIcon } from '../ui/civIcons'
-import { capitalise } from '../ui/sentence'
+import { PEOPLE_STATE } from '../ui/people/peopleText'
+import { capitalise, lowerFirst } from '../ui/sentence'
 import type { CivBook, CivInfo } from './civBook'
 import { railStars } from './civShare'
+import { dangerOf } from './people/view/peopleDanger'
+import { endOf } from './people/view/peopleEnd'
+import { foeOf } from './people/view/peopleState'
 
 /* The roster of civilisations (LB-124 roster B), page side: one row per civ, biggest first, ended ones after; a short history of each civ's star count; a status per row; and the news line. Everything comes from diffing the civ rows between reads (a new id, a stage, the contact and brink bits of the turning-point mask, the pattern, an id gone to the epitaphs) and from the civ events the page already gets (who a contact met, a pattern or brink that started and ended inside one frame). A status or a piece of news holds for a few wall seconds, since at the cosmic clock a war or a brink lasts less than a frame. The first read after load only primes. */
 
-export type CivStatus = 'new' | 'golden' | 'boom' | 'trade' | 'war' | 'brink' | 'dark' | 'famine' | 'plague' | 'uprising' | 'overreach' | 'breakaway' | 'stagnation' | 'home' | 'ended' | 'none'
+export type CivStatus = 'new' | 'heir' | 'golden' | 'boom' | 'trade' | 'war' | 'brink' | 'near' | 'dusk' | 'dark' | 'famine' | 'plague' | 'uprising' | 'overreach' | 'pullback' | 'bust' | 'shortage' | 'recover' | 'breakaway' | 'stagnation' | 'home' | 'ended' | 'none'
 
-export const STATUS_LOOK: Record<CivStatus, { text: string; icon: CivIcon | null; trouble: boolean; tone: 'gold' | 'bad' | 'calm' | 'new' }> = {
+/* The picture and tone of a state are those of the people's card (peopleText.ts): amber for trouble, red for an end that is near or being decided. */
+export const STATUS_LOOK: Record<CivStatus, { text: string; icon: CivIcon | null; trouble: boolean; tone: 'gold' | 'warn' | 'bad' | 'calm' | 'new' }> = {
   new: { text: 'New', icon: 'rising', trouble: false, tone: 'new' },
-  golden: { text: 'Golden age', icon: 'golden', trouble: false, tone: 'gold' },
-  boom: { text: 'Boom', icon: 'boom', trouble: false, tone: 'gold' },
-  trade: { text: 'Trade boom', icon: 'boom', trouble: false, tone: 'gold' },
-  war: { text: 'At war', icon: 'war', trouble: true, tone: 'bad' },
+  heir: { text: 'Broke away', icon: PEOPLE_STATE.stars.icon, trouble: false, tone: 'new' },
+  golden: { text: 'Golden age', icon: PEOPLE_STATE.golden.icon, trouble: false, tone: 'gold' },
+  boom: { text: 'Boom', icon: PEOPLE_STATE.boom.icon, trouble: false, tone: 'gold' },
+  trade: { text: 'Trade boom', icon: PEOPLE_STATE.trade.icon, trouble: false, tone: 'gold' },
+  war: { text: 'At war', icon: PEOPLE_STATE.war.icon, trouble: true, tone: 'warn' },
   brink: { text: 'At the brink', icon: 'brink', trouble: true, tone: 'bad' },
-  dark: { text: 'Dark age', icon: 'dark', trouble: true, tone: 'bad' },
-  famine: { text: 'Famine', icon: 'famine', trouble: true, tone: 'bad' },
-  plague: { text: 'Plague', icon: 'plague', trouble: true, tone: 'bad' },
-  uprising: { text: 'Uprising', icon: 'uprising', trouble: true, tone: 'bad' },
-  overreach: { text: 'Overreach', icon: 'dark', trouble: true, tone: 'bad' },
-  breakaway: { text: 'Broke away', icon: 'uprising', trouble: false, tone: 'new' },
-  stagnation: { text: 'Stagnation', icon: 'stagnation', trouble: false, tone: 'calm' },
-  home: { text: 'Stayed home', icon: 'home', trouble: false, tone: 'calm' },
+  near: { text: PEOPLE_STATE.near.title, icon: PEOPLE_STATE.near.icon, trouble: true, tone: 'bad' },
+  dusk: { text: 'Twilight', icon: PEOPLE_STATE.dusk.icon, trouble: true, tone: 'warn' },
+  dark: { text: 'Dark age', icon: PEOPLE_STATE.dark.icon, trouble: true, tone: 'warn' },
+  famine: { text: 'Famine', icon: PEOPLE_STATE.famine.icon, trouble: true, tone: 'warn' },
+  plague: { text: 'Plague', icon: PEOPLE_STATE.plague.icon, trouble: true, tone: 'warn' },
+  uprising: { text: 'Uprising', icon: PEOPLE_STATE.uprising.icon, trouble: true, tone: 'warn' },
+  overreach: { text: 'Overreach', icon: PEOPLE_STATE.overreach.icon, trouble: true, tone: 'warn' },
+  pullback: { text: 'Pulling back', icon: PEOPLE_STATE.pullback.icon, trouble: true, tone: 'warn' },
+  bust: { text: 'Boom broken', icon: PEOPLE_STATE.bust.icon, trouble: true, tone: 'warn' },
+  shortage: { text: 'Shortages', icon: PEOPLE_STATE.shortage.icon, trouble: true, tone: 'warn' },
+  recover: { text: 'Recovering', icon: PEOPLE_STATE.recover.icon, trouble: false, tone: 'calm' },
+  breakaway: { text: 'Losing their own', icon: PEOPLE_STATE.breakaway.icon, trouble: false, tone: 'warn' },
+  stagnation: { text: 'Stagnation', icon: PEOPLE_STATE.still.icon, trouble: false, tone: 'calm' },
+  home: { text: 'Stayed home', icon: PEOPLE_STATE.home.icon, trouble: false, tone: 'calm' },
   ended: { text: 'Ended', icon: 'ended', trouble: false, tone: 'calm' },
   none: { text: '', icon: null, trouble: false, tone: 'calm' },
 }
@@ -61,6 +73,20 @@ export const PATTERN_STATUS: Partial<Record<number, CivStatus>> = {
   [PATTERN.breakaway]: 'breakaway',
 }
 
+/* The second phase of a pattern: what comes after it. */
+const AFTER_STATUS: Partial<Record<number, CivStatus>> = {
+  [PATTERN.homeBoom]: 'bust',
+  [PATTERN.overreach]: 'pullback',
+  [PATTERN.tradeBoom]: 'shortage',
+  [PATTERN.darkAge]: 'recover',
+}
+
+/* What the row of a people says of now: its pattern in the phase it is in, or a war with another people where nothing worse goes on. */
+function rowStatus(info: CivInfo): CivStatus | undefined {
+  const status = ((info.flags & CIV_FLAG.after) !== 0 ? AFTER_STATUS[info.pattern] : undefined) ?? PATTERN_STATUS[info.pattern]
+  return foeOf(info) >= 0 && (status === undefined || STATUS_LOOK[status].tone !== 'warn') ? 'war' : status
+}
+
 export interface RosterRow {
   civ: number
   name: string
@@ -68,6 +94,8 @@ export interface RosterRow {
   stars: number
   peak: number
   status: CivStatus
+  /* The status is new, or an end the player may still see to: only then the row wears its sign. */
+  sign: boolean
   ended: boolean
   history: readonly number[]
   /* Bumps when the history or the status changes, so the view redraws only then. */
@@ -101,6 +129,7 @@ interface Track {
   rev: number
   stage: number
   pattern: number
+  foe: number
   tp: number
   ended: boolean
   endedAt: number
@@ -128,7 +157,7 @@ export class CivRoster {
   private track(civ: number, info: CivInfo | undefined): Track {
     let t = this.tracks.get(civ)
     if (t === undefined) {
-      t = { history: [], status: 'none', until: 0, rev: 0, stage: info?.stage ?? 0, pattern: info?.pattern ?? -1, tp: info?.tpMask ?? 0, ended: false, endedAt: 0, peak: info?.peak ?? 0 }
+      t = { history: [], status: 'none', until: 0, rev: 0, stage: info?.stage ?? 0, pattern: info?.pattern ?? -1, foe: info === undefined ? -1 : foeOf(info), tp: info?.tpMask ?? 0, ended: false, endedAt: 0, peak: info?.peak ?? 0 }
       this.tracks.set(civ, t)
     }
     return t
@@ -186,7 +215,7 @@ export class CivRoster {
           continue
         }
         if (info.parent >= 0) {
-          this.hold(info.id, 'breakaway', at, NEW_S)
+          this.hold(info.id, 'heir', at, NEW_S)
           this.tell(info.id, 'A breakaway', `${capitalise(this.name(info.id))} split from ${this.name(info.parent)}`, 'uprising', at, 3)
         } else {
           this.hold(info.id, 'new', at, NEW_S)
@@ -215,6 +244,7 @@ export class CivRoster {
         this.notePattern(info.id, info.pattern, at)
         t.pattern = info.pattern
       }
+      this.noteFoe(book, info, t, at)
     }
     for (const [civ, t] of this.tracks) {
       if (!t.ended && !book.civs.has(civ)) {
@@ -224,13 +254,33 @@ export class CivRoster {
         t.rev++
         this.version++
         const epitaph = book.epitaphs.get(civ)
-        this.tell(civ, 'Ended', `${capitalise(this.name(civ))} · ${endLine(epitaph?.cause ?? -1).toLowerCase()}`, 'ended', at, 3)
+        const end = endOf(book, civ, (id) => civName(this.seed, id))
+        const joined = (epitaph?.joined ?? -1) >= 0
+        this.tell(civ, joined ? 'A union' : 'Ended', `${capitalise(this.name(civ))} · ${end === null ? 'they are gone' : lowerFirst(end.title)}`, joined ? 'union' : 'ended', at, 3)
         if (epitaph !== undefined) {
           t.peak = Math.max(t.peak, epitaph.peak)
         }
       }
     }
     this.trimEnded()
+  }
+
+  /* A war between two peoples, told once for both. */
+  private noteFoe(book: CivBook, info: CivInfo, t: Track, at: number): void {
+    const foe = foeOf(info)
+    if (foe === t.foe) {
+      return
+    }
+    t.foe = foe
+    if (foe < 0) {
+      return
+    }
+    if (rowStatus(info) === 'war') {
+      this.hold(info.id, 'war', at)
+    }
+    if (book.civs.get(foe)?.foe !== info.id || info.id < foe) {
+      this.tell(info.id, 'At war', `${capitalise(this.name(info.id))} and ${this.name(foe)} fight for their stars`, 'war', at, 2)
+    }
   }
 
   private notePattern(civ: number, pattern: number, at: number): void {
@@ -308,7 +358,20 @@ export class CivRoster {
     }
   }
 
+  /* What the rail says of a people: an end in sight goes before all else, as on its card. */
   statusOf(civ: number, info: CivInfo | undefined, at: number): CivStatus {
+    const now = this.happening(civ, info, at)
+    const danger = info === undefined || now === 'ended' || now === 'brink' ? null : dangerOf(info)
+    return danger ?? now
+  }
+
+  /* Whether a row wears the sign of its status: an end in sight or an open brink, or what began a few seconds ago. What goes on for long, and stars held too thin, which comes and goes with every big people, is told when the row is pointed at; a warning that is always there is not read. */
+  private signed(civ: number, status: CivStatus, at: number): boolean {
+    return status === 'near' || status === 'dusk' || status === 'brink' || (status !== 'none' && status !== 'overreach' && at < (this.tracks.get(civ)?.until ?? 0))
+  }
+
+  /* What goes on among them right now, whatever their end. */
+  happening(civ: number, info: CivInfo | undefined, at: number): CivStatus {
     const t = this.tracks.get(civ)
     if (t?.ended === true || info === undefined) {
       return 'ended'
@@ -319,9 +382,9 @@ export class CivRoster {
     if (t !== undefined && at < t.until) {
       return t.status
     }
-    const pattern = PATTERN_STATUS[info.pattern]
-    if (pattern !== undefined) {
-      return pattern
+    const now = rowStatus(info)
+    if (now !== undefined) {
+      return now
     }
     return info.stage === STAGE.inward ? 'home' : 'none'
   }
@@ -337,12 +400,13 @@ export class CivRoster {
     const out: RosterRow[] = []
     for (const info of book.civs.values()) {
       const t = this.track(info.id, info)
-      out.push({ civ: info.id, name: civName(this.seed, info.id), stage: info.stage, stars: railStars(info.lights), peak: Math.max(t.peak, info.lights), status: this.statusOf(info.id, info, at), ended: false, history: t.history, rev: t.rev })
+      const status = this.statusOf(info.id, info, at)
+      out.push({ civ: info.id, name: civName(this.seed, info.id), stage: info.stage, stars: railStars(info.lights), peak: Math.max(t.peak, info.lights), status, sign: this.signed(info.id, status, at), ended: false, history: t.history, rev: t.rev })
     }
     out.sort((a, b) => b.stars - a.stars || a.civ - b.civ)
     const ended = [...this.tracks.entries()].filter(([, t]) => t.ended).sort((a, b) => b[1].endedAt - a[1].endedAt)
     for (const [civ, t] of ended) {
-      out.push({ civ, name: civName(this.seed, civ), stage: STAGE.ended, stars: 0, peak: t.peak, status: 'ended', ended: true, history: t.history, rev: t.rev })
+      out.push({ civ, name: civName(this.seed, civ), stage: STAGE.ended, stars: 0, peak: t.peak, status: 'ended', sign: false, ended: true, history: t.history, rev: t.rev })
     }
     return out
   }

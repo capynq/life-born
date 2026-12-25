@@ -7,7 +7,7 @@ export interface MoreRow {
   tip: string
 }
 
-/* The panel behind the card's "more" key (LB-135): what the low card does not show, in columns above it. It stands beside the card in #ui, so the card never grows; it stays open from one place to the next until the key is pressed again. The open side (the body's or its people's) decides which of its two parts shows. */
+/* The panel behind the card's "more" key (LB-135): what the low card does not show, in columns above it. It stands beside the card in #ui, so the card never grows; it stays open from one place to the next until the key is pressed again. */
 export class MorePanel {
   readonly root: HTMLDivElement
   readonly main: HTMLDivElement
@@ -19,7 +19,6 @@ export class MorePanel {
   constructor(
     private readonly tips: TipLayer,
     readonly toggle: HTMLButtonElement,
-    readonly civ: HTMLElement,
     extra: readonly HTMLElement[],
   ) {
     this.root = element('div', 'panel card-more')
@@ -28,7 +27,7 @@ export class MorePanel {
     this.list = element('div', 'card-more-list')
     this.main = element('div', 'card-more-main')
     this.main.append(this.list, ...extra)
-    this.root.append(this.main, civ)
+    this.root.append(this.main)
     toggle.setAttribute('aria-controls', this.root.id)
     toggle.addEventListener('click', () => {
       this.open = !this.open
@@ -64,9 +63,7 @@ export class MorePanel {
     return !this.list.hidden
   }
 
-  show(has: boolean, civSide: boolean): void {
-    this.main.hidden = civSide
-    this.civ.hidden = !civSide
+  show(has: boolean): void {
     if (has !== this.has) {
       this.has = has
       this.paint()

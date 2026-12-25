@@ -61,6 +61,24 @@ export class CloseRigs {
     return rig?.ready === true ? rig : null
   }
 
+  /* The world `key` goes on as `to`, with its globe. */
+  passOn(key: string, to: string): void {
+    const held = this.rigs.get(key)
+    if (held !== undefined) {
+      this.rigs.delete(key)
+      this.rigs.set(to, held)
+    }
+  }
+
+  /* Every body whose key begins with `from` goes on under `to` in its place, its globe with it. */
+  passAll(from: string, to: string): void {
+    for (const key of [...this.rigs.keys()]) {
+      if (key.startsWith(from)) {
+        this.passOn(key, `${to}${key.slice(from.length)}`)
+      }
+    }
+  }
+
   acquire(key: string, urgent: boolean, prep: () => RigPrep, light: Light, time: number): CloseBodyRig | null {
     let held = this.rigs.get(key)
     if (held === undefined) {

@@ -5,11 +5,16 @@ import { CellGrid } from '../../sim/neighbors'
 import { imageNear, wrapDelta } from '../../sim/period'
 import { isForming } from './forming'
 import { active, captureHost, isLost, outermostOrbit, planetsOf, recordOf, setRecord } from './record'
-import { release } from './release'
+import { inherited, release } from './release'
 import { BIN_S } from '../../systems/bombardment'
 import { HOST_KINDS, MASSIVE_KINDS, SHOWER_COOLDOWN_BINS, SHOWER_RANGE, type Source, type SystemRecord } from './types'
 
 const PLANET_X_MAX = 0.25 * Math.pow(2.2, 7)
+
+/* Past an ordinary system's edge the tearing distance grows far slower than the orbit: orbits are drawn thousands of times too large against the room between stars, so a far planet would be torn by any star going by. */
+export function tearingX(x: number): number {
+  return x <= STRIP.edgeX ? x : STRIP.edgeX * Math.pow(x / STRIP.edgeX, STRIP.outerPower)
+}
 
 export function stripReach(): number {
   return Math.min(STRIP.maxRange, (STRIP.scale * PLANET_X_MAX) / (STRIP.k * STRIP.ratioMin))
@@ -105,7 +110,7 @@ export const stripSystem: System = {
       if (nearest <= SHOWER_RANGE) {
         markShower(region, record)
       }
-      if (passer < 0 || STRIP.scale * outermostOrbit(region, record.sysId) <= cutoff) {
+      if (passer < 0 || STRIP.scale * tearingX(outermostOrbit(region, record.sysId)) <= cutoff) {
         continue
       }
       const host = captureHost(region, h)
@@ -117,12 +122,12 @@ export const stripSystem: System = {
         mass: bodies.mass[passer],
       }
       for (const planet of planetsOf(region, record)) {
-        if (isLost(record, planet) || isForming(region, record, planet) || STRIP.scale * planet.x <= cutoff) {
+        if (isLost(record, planet) || isForming(region, record, planet) || STRIP.scale * tearingX(planet.x) <= cutoff) {
           continue
         }
         record.mask = (record.mask | (1 << planet.index)) >>> 0
         setRecord(region, hostId, record)
-        release(region, record.sysId, planet, host, 'pass', passerState, 1)
+        release(region, record.sysId, planet, host, 'pass', passerState, 1, { origin: inherited(record, host.originMass) })
       }
     }
   },

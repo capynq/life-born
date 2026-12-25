@@ -78,18 +78,19 @@ export function overMark(a: number, b: number): number {
   return a <= MARK_INKS || b <= MARK_INKS ? Math.min(a, b) : Math.max(a, b)
 }
 
-export function paintSpot(marks: Uint8Array, spot: Spot): void {
+/* `w` and `h`: the size of the sheet, the close-up's own unless told. */
+export function paintSpot(marks: Uint8Array, spot: Spot, w: number = MAP_W, h: number = MAP_H): void {
   const reach = BRIGHT_TO * SPOT_EDGE.slack * spot.r
-  const y0 = Math.max(0, Math.floor(((spot.lat - reach) / Math.PI + 0.5) * MAP_H))
-  const y1 = Math.min(MAP_H - 1, Math.ceil(((spot.lat + reach) / Math.PI + 0.5) * MAP_H))
-  const middle = Math.round((spot.lon / TAU) * MAP_W)
+  const y0 = Math.max(0, Math.floor(((spot.lat - reach) / Math.PI + 0.5) * h))
+  const y1 = Math.min(h - 1, Math.ceil(((spot.lat + reach) / Math.PI + 0.5) * h))
+  const middle = Math.round((spot.lon / TAU) * w)
   for (let y = y0; y <= y1; y++) {
-    const lat = ((y + 0.5) / MAP_H - 0.5) * Math.PI
-    const span = Math.min(MAP_W / 2 - 1, Math.ceil((reach / Math.max(SPOT_EDGE.poleLeast, Math.cos(lat)) / TAU) * MAP_W))
+    const lat = ((y + 0.5) / h - 0.5) * Math.PI
+    const span = Math.min(w / 2 - 1, Math.ceil((reach / Math.max(SPOT_EDGE.poleLeast, Math.cos(lat)) / TAU) * w))
     for (let q = -span; q <= span; q++) {
-      const x = (middle + q) & (MAP_W - 1)
-      const o = y * MAP_W + x
-      marks[o] = overMark(marks[o], markOf(spot, lat, ((x + 0.5) / MAP_W) * TAU))
+      const x = (middle + q) & (w - 1)
+      const o = y * w + x
+      marks[o] = overMark(marks[o], markOf(spot, lat, ((x + 0.5) / w) * TAU))
     }
   }
 }

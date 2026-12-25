@@ -33,7 +33,7 @@ function inputAt(sys: number, planetIndex: number, zoom: number): CloseInput {
 function mapAt(sys: number, planetIndex: number, zoom: number): Framebuffer {
   const spec = generateSystem(sys)
   const rigs = new CloseRigs()
-  const worlds = new SystemWorlds(rigs, () => inputAt(sys, planetIndex, zoom))
+  const worlds = new SystemWorlds(rigs, () => inputAt(sys, planetIndex, zoom), () => 1)
   const at = { x: 0, y: 0 }
   planetAnchorInto(at, 0, 0, zoom, spec.planets[planetIndex], 0)
   const fb = blank()

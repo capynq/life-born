@@ -2,7 +2,8 @@ import { artBox, SPRITE_ART } from './artUnit'
 import { cardIconUrl, type CardIcon } from './cardIcons'
 import { CARD_TEXT } from './cardText'
 import { CardTabs, type CardTab } from './cardTabs'
-import { CivTab, type CivTabHandlers, type CivTabView } from './civTab'
+import { CivPortrait } from './civPortrait'
+import type { CivTabView } from './civTab'
 import { element } from './dom'
 import { guideButton, setGuide } from './guideButton'
 import { cardGuideOf } from './guides'
@@ -10,7 +11,7 @@ import { HandBar, type HandAction, type HandBarView } from './handBar'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import { WorldPictures } from './worldTab'
 
-/* What the card's two sides share (LB-124 card, LB-135): which side is open, the [?] on its corner that follows it and the kind of body, the world's pictures, the hand and the people's parts. The card phase names the place each tick; the frame decides the side and draws the people. */
+/* What the card's two sides share (LB-124 card, LB-135): which side is open, the [?] on its corner that follows it and the kind of body, the world's pictures, the hand and the portrait of its people. The card phase names the place each tick; the frame decides the side. The people's side is a card of its own that stands over this one (peopleCard.ts). */
 
 export interface CardPlace {
   key: string
@@ -21,26 +22,24 @@ export interface CardPlace {
 export class CardFrame {
   readonly tabs: CardTabs
   readonly world: WorldPictures
-  readonly civ: CivTab
   readonly hand: HandBar
   /* A small hand by the title of a world your hand changed; its tip says how. */
   readonly handMark: HTMLSpanElement
   readonly guide: HTMLButtonElement
+  private readonly portrait = new CivPortrait()
   private icon: CardIcon | null = null
   private shown: CivTabView | null = null
   private cleared = false
   private side: CardTab = 'main'
+  /* The people's side opened or closed. */
+  onTurn: () => void = () => {}
 
   constructor(
     private readonly tips: TipLayer,
-    handlers: CivTabHandlers,
     onTab: (tab: CardTab) => void,
     private readonly act: (action: HandAction) => void = () => {},
   ) {
     this.tabs = new CardTabs((tab) => {
-      if (tab === 'civ' && this.shown !== null) {
-        this.civ.show(this.shown)
-      }
       this.turnTo(tab)
       this.syncGuide()
       onTab(tab)
@@ -54,8 +53,7 @@ export class CardFrame {
     this.handMark.setAttribute('role', 'img')
     this.handMark.hidden = true
     attachElementTip(tips, this.handMark)
-    this.civ = new CivTab(tips, handlers)
-    const { face } = this.civ
+    const { face } = this
     face.addEventListener('click', () => this.tabs.open('civ'))
     face.addEventListener('keydown', (event) => {
       if (event.target === face && (event.key === 'Enter' || event.key === ' ')) {
@@ -64,9 +62,17 @@ export class CardFrame {
         this.tabs.open('civ')
       }
     })
+    face.dataset.tip = CARD_TEXT.portraitOfPeople
+    face.setAttribute('role', 'button')
+    face.setAttribute('aria-label', CARD_TEXT.portraitOfPeople)
+    face.tabIndex = 0
     attachElementTip(tips, face)
-    this.tabs.civPane.append(this.civ.root)
     this.guide = guideButton('star', true)
+  }
+
+  /* The portrait of its people: a home world's close-up shows it, and it opens their side. */
+  get face(): HTMLElement {
+    return this.portrait.root
   }
 
   /* The kind of body shown, as its picture. */
@@ -112,10 +118,10 @@ export class CardFrame {
     this.cleared = false
     this.shown = civ
     const tab = this.tabs.sync(place.key, place.sys, place.planet, civ !== null)
-    if (civ !== null && tab === 'civ') {
-      this.civ.show(civ)
-    } else if (civ !== null && faced) {
-      this.civ.showFace(civ)
+    if (civ !== null && faced) {
+      this.portrait.root.style.setProperty('--civ-hue', civ.hue)
+      this.portrait.root.classList.toggle('is-ended', civ.ended)
+      this.portrait.show(civ.civ, civ.name, civ.face ?? null, undefined, civ.paused)
     }
     this.turnTo(tab)
     this.syncGuide()
@@ -129,32 +135,11 @@ export class CardFrame {
       if (tab === 'civ' && this.hand.previewing) {
         this.act('cancel')
       }
+      this.onTurn()
     }
-  }
-
-  /* The portrait is a key while it opens the people's side, a picture once that is open. */
-  private syncFace(): void {
-    const { face } = this.civ
-    const opens = this.shown !== null && this.tabs.current !== 'civ'
-    if (opens === (face.dataset.tip !== undefined)) {
-      return
-    }
-    if (opens) {
-      face.dataset.tip = CARD_TEXT.portraitOfPeople
-      face.setAttribute('role', 'button')
-      face.setAttribute('aria-label', CARD_TEXT.portraitOfPeople)
-      face.tabIndex = 0
-    } else {
-      delete face.dataset.tip
-      face.removeAttribute('role')
-      face.removeAttribute('aria-label')
-      face.removeAttribute('tabindex')
-    }
-    refreshElementTip(this.tips, face)
   }
 
   private syncGuide(): void {
-    this.syncFace()
-    setGuide(this.guide, cardGuideOf(this.tabs.current, this.icon))
+    setGuide(this.guide, cardGuideOf(this.icon))
   }
 }

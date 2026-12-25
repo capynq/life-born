@@ -226,7 +226,7 @@ export class PlanetPortrait {
     const sky = look.sky !== null && this.world === undefined ? skyStep(cloudClock.turns, this.radius) : 0
     const drift = look.windy ? driftAt(this.drift, driftClock.phase, this.radius).step : 0
     this.colonies.update(surface, this.slot.climateMap ?? undefined, this.colony, this.slot.locked)
-    const disc = this.lone !== undefined ? (this.lone?.step ?? -1) : this.planet === null ? -1 : discStep(this.planet)
+    const disc = this.lone !== undefined ? (this.lone?.look ?? -1) : this.planet === null ? -1 : discStep(this.planet)
     const moved = disc !== this.lastDisc || this.colonies.stamp !== this.lastColony || this.living.stepNow() !== this.lastLiving || drift !== this.lastDrift || sky !== this.lastSky || rotation !== this.lastRotation || light.x !== this.lastLightX || light.y !== this.lastLightY
     if (!this.dirty && !moved) {
       return

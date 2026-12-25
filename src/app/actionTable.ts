@@ -1,7 +1,6 @@
 import { ZOOM_STEP, type Camera } from '../render/camera'
 import type { OverlayPrefs } from '../render/planetOverlay'
 import type { Action } from '../ui/actions'
-import { escapeStep } from '../ui/actions'
 import type { Codex, CodexTab } from '../ui/codex'
 import { refFor, refKey, type SavedBook } from './savedBodies'
 import type { EventFeed } from '../ui/eventFeed'
@@ -21,7 +20,7 @@ import type { CloseUp } from './closeUp'
 import type { EndedStar } from './endedStar'
 import type { NextWorld } from './nextWorld'
 import type { PageFlags } from './pageFlags'
-import { stepOutOfSystem } from './stepOut'
+import { leaveOne } from './leaveOne'
 import type { SelectionControl } from './selectionControl'
 import type { SettingsUi } from './settingsWiring'
 import type { CivPage } from './civWiring'
@@ -54,7 +53,7 @@ export interface ActionDeps {
   codex: Pick<Codex, 'isOpen' | 'toggle' | 'press' | 'close' | 'show' | 'savedNameOf'>
   savedBook: Pick<SavedBook, 'toggle'>
   galaxyList: Pick<GalaxyList, 'isOpen'>
-  civs: Pick<CivPage, 'toggleView' | 'nextCiv' | 'toggleWatch' | 'watchActive' | 'stopWatch' | 'questionUp'>
+  civs: Pick<CivPage, 'toggleView' | 'nextCiv' | 'toggleWatch' | 'stopWatch' | 'watchActive' | 'deselected' | 'closePeople' | 'closeStory' | 'storyOpen' | 'endedStands' | 'questionUp'>
   hand: Pick<HandWiring, 'previewOpen' | 'closePreview'>
   zoomBy: (ax: number, ay: number, factor: number) => void
   now: () => number
@@ -63,7 +62,7 @@ export interface ActionDeps {
 
 /* One entry per action. The record type makes a missing action a compile error. */
 export function buildActions(d: ActionDeps): Record<Action, () => void> {
-  const { speed, syncSpeed, onboarding, milestones, flags, hud, camera, cam, closeUp, selector, ended, settingsUi, settingsPanel, overlayPrefs, overlayToasts, toasts, toastDisplay, nextWorld, floating, feed, help, codex, savedBook, galaxyList, now, devLog } = d
+  const { speed, syncSpeed, onboarding, milestones, flags, hud, camera, cam, closeUp, selector, ended, settingsUi, settingsPanel, overlayPrefs, overlayToasts, toasts, toastDisplay, nextWorld, floating, codex, savedBook, now, devLog } = d
   const pressCodex = (tab: CodexTab): void => {
     if (codex.isOpen) {
       codex.press(tab)
@@ -209,61 +208,6 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       }
       selector.toggleFollow()
     },
-    deselect: () => {
-      switch (escapeStep({ guideOpen: d.guides.isOpen, previewOpen: d.hand.previewOpen, helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, ended: ended.active, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, asking: d.civs.questionUp, watching: d.civs.watchActive, closeUp: closeUp.stop() !== 'system' && !closeUp.atSystemStop(), systemStop: camera.inSystemRange() && !cam.returning() })) {
-        case 'closeGuide':
-          d.guides.close()
-          break
-        case 'closePreview':
-          d.hand.closePreview()
-          break
-        case 'closeSettings':
-          floating.close('settings')
-          break
-        case 'showUi':
-          settingsPanel.setHidden(false)
-          break
-        case 'closeHelp':
-          floating.close('help')
-          break
-        case 'closeCalendar':
-          floating.close('codex')
-          break
-        case 'closeLog':
-          floating.close('log')
-          break
-        case 'closeGalaxies':
-          floating.close('galaxies')
-          break
-        case 'stay':
-          break
-        case 'dismissEnded':
-          ended.dismiss()
-          break
-        case 'stopWatching':
-          d.civs.stopWatch()
-          break
-        case 'leaveCloseUp':
-          closeUp.leave()
-          break
-        case 'stepOut':
-          if (closeUp.pairs.out()) {
-            break
-          }
-          closeUp.selectParentOfMoon()
-          stepOutOfSystem(cam, selector)
-          break
-        case 'stopFollowing':
-          cam.cancelMotion()
-          selector.stopFollowing('key-escape')
-          break
-        case 'deselect':
-          if (!cam.returning()) {
-            cam.cancelMotion()
-          }
-          selector.clear('key-deselect')
-          break
-      }
-    },
+    deselect: () => leaveOne(d),
   }
 }

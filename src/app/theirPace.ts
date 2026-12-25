@@ -8,7 +8,7 @@ import { WAR_LINGER_MS } from './theirPace.constants'
    - Home stages play at the world lab's stops: the rise at about ten seconds for its predicted length, farming at 100 yr/s, the city age at 10 yr/s, the space age at 100 yr/s (1,000 under the ice, whose leap wait is five times longer).
    - The rise is the one stage whose end the page can know exactly: the sim draws its length from (seed, civ, born) with no pattern to bend it (systems/civ/home.ts foundMinds), so the stop gears down a decade at a time as the years left fall under half a second at the next stop, and farming starts at its own pace instead of passing inside the ease. The later home stages differ by a decade or less, so following the stage is enough.
    - While the civ's home world is at war (and WAR_LINGER_MS after), farming to the space age play no faster than 10 yr/s, so the war can be watched. A rising world fights none.
-   - Among the stars the stop follows what the player sees: pictograms per wall second over a window, with a dead band and a dwell, between 1x and a cap of 8x. */
+   - Among the stars the stop follows what the player sees: new moments of theirs per wall second over a window, with a dead band and a dwell, between 1x and a cap of 2x (LB-147: 5.6 Myr/s, so that the card can be read before it is over). */
 
 export interface PaceCiv {
   id: number
@@ -26,16 +26,15 @@ export const STOP = {
   kyr1: stopOfYears(1_000),
   quarter: SPEED_LADDER.indexOf(0.25),
   x1: SPEED_LADDER.indexOf(1),
-  x4: SPEED_LADDER.indexOf(4),
-  x8: SPEED_LADDER.indexOf(8),
+  x2: SPEED_LADDER.indexOf(2),
 } as const
 
 const RISE_CRUISE_S = 10
 const RAMP_S = 0.5
 const RISE_SLACK_YEARS = 2000
-const STAR_START = STOP.x4
+const STAR_START = STOP.x2
 const STAR_LOW = STOP.x1
-const STAR_CAP = STOP.x8
+const STAR_CAP = STOP.x2
 const WINDOW_MS = 16000
 const DWELL_MS = 8000
 const BUSY_PER_S = 0.5
@@ -104,7 +103,7 @@ export class TheirPace {
     return this.war
   }
 
-  /* A pictogram the strip showed for the watched civ, at wall time `at` (ms). */
+  /* A moment told for the watched civ, at wall time `at` (ms). */
   noteShown(at: number): void {
     this.seen.push(at)
   }

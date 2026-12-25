@@ -21,3 +21,5 @@ export const PAIR_GAP_FLOW_PX = 6
 export const ENVELOPE_SHARE = 0.9
 /* A shape this near the one it eases to, all its parts summed, is there. */
 export const SHAPE_NIL = 1e-3
+/* Radians from its place of rest at which one body is there. */
+export const REST_NIL = 1e-3

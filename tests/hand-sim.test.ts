@@ -19,7 +19,7 @@ import type { PlanetSpec } from '../src/systems/types'
 import { SimHost } from '../src/worker/simHost'
 import { FIXTURE_MINDS, foundOnLivingSurface, loadRecord, openSave, settle, worldOf } from './helpers/civSim'
 
-/* LB-8's hand in the sim (P2b, powers design 2 and 3), on the minds fixture (seed 2 at 2,200 game-s): each power on a planet applies as its preview said, a stale key is a miss that charges nothing, a comet on a rising civ's world ends it at the command's year, a pending power survives a resume, a preview writes nothing, and a universe where no power is used equals one without the feature. */
+/* LB-8's hand in the sim (P2b, powers design 2 and 3), on the minds fixture (seed 2 at 2,400 game-s): each power on a planet applies as its preview said, a stale key is a miss that charges nothing, a comet on a rising civ's world ends it at the command's year, a pending power survives a resume, a preview writes nothing, and a universe where no power is used equals one without the feature. */
 
 const TIMEOUT = 300_000
 

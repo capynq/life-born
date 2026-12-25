@@ -30,8 +30,7 @@ describe('the hand on the card', () => {
     withStubDom(() => {
       for (const way of ['key', 'jump'] as const) {
         const acts: unknown[] = []
-        const frame = new CardFrame(tips, { pickCiv: () => {} }, () => {}, (action) => acts.push(action))
-        frame.civ.show = () => {}
+        const frame = new CardFrame(tips, () => {}, (action) => acts.push(action))
         const place = { key: '4:1', sys: 4, planet: 1 }
         const people = { civ: 2 } as CivTabView
         expect(frame.place(place, people)).toBe('main')

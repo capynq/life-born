@@ -75,7 +75,7 @@ export function pairScene(sun: 0 | 1 | null, start: Star = {}) {
     names: { endingOf: () => undefined }, client: client as never, now: () => 0,
   })
   selector.selectStar(id, sun ?? undefined)
-  const closeUp = { closeShown: () => world.closeShown, passGoal: () => {}, easeToCap: () => {}, stop: () => (world.closeShown ? 'close' : 'system'), leave: () => calls.push('leave'), travelTo: () => false, city: null }
+  const closeUp = { closeShown: () => world.closeShown, passGoal: () => {}, worlds: { passAll: () => {} }, easeToCap: () => {}, stop: () => (world.closeShown ? 'close' : 'system'), leave: () => calls.push('leave'), travelTo: () => false, city: null }
   const cam = { passFocus: () => {}, followStar: () => {}, followGalaxy: () => {}, job: null, cancelMotion: () => {}, flyToSelection: () => {}, remember: () => {} }
   const none = (): void => {}
   const intake: { pairs: { passing: Passing | null; note: (event: SimEvent) => SimEvent }; massOf: () => undefined } = { pairs: { passing: null, note: (event) => event }, massOf: () => undefined }

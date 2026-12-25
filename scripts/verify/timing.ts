@@ -48,6 +48,7 @@ export const UNTIMED: Readonly<Record<string, string>> = {
   'tests/kind-softening.test.ts': 'gives up waiting after 10 s',
   'tests/one-shot-globes.test.ts': 'the time of a frame',
   'tests/profile.test.ts': 'the clock of a profiler',
+  'tests/touching-parts.test.ts': 'a made-up clock starts after the real one',
   'tests/resume-exact.test.ts': 'gives up waiting after 10 s',
   'tests/world-sim-tables.test.ts': 'gives up waiting after 20 s and more',
 }

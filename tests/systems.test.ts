@@ -139,7 +139,7 @@ describe('generateSystem', () => {
 
   test('the first planet lies in the inner range [0.03, 0.25], or closer for a hot Jupiter or an ultra-short-period rock', () => {
     for (let seed = 1; seed <= 500; seed++) {
-      const { planets } = generateSystem(seed)
+      const planets = generateSystem(seed).planets.filter((p) => p.wide !== true)
       if (planets.length > 0) {
         expect(planets[0].x).toBeGreaterThanOrEqual(0.003)
         expect(planets[0].x).toBeLessThanOrEqual(0.25)

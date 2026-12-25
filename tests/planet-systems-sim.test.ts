@@ -15,6 +15,7 @@ import {
   SYSTEM_COMPONENT,
   type SystemRecord,
 } from '../src/features/planetSystems'
+import { tearingX } from '../src/features/planetSystems/strip'
 import { stellarEvolutionFeature } from '../src/features/stellarEvolution'
 import { METALS } from '../src/features/metals'
 import { setFuel } from '../src/features/stellarFuel'
@@ -206,7 +207,7 @@ describe('planet systems: stripping', () => {
     const d = distance(region, host, host + 1)
     const cutoff = d * STRIP.k * Math.min(1.6, Math.max(0.6, Math.cbrt(12 / 0.125)))
     const { planets } = systemOfStar(seed, host)
-    expect(recordOf(region, host)?.mask).toBe(maskOf(planets, (planet) => STRIP.scale * planet.x > cutoff))
+    expect(recordOf(region, host)?.mask).toBe(maskOf(planets, (planet) => STRIP.scale * tearingX(planet.x) > cutoff))
   })
 
   test('the cutoff clamps the mass ratio to [0.6, 1.6]', () => {
@@ -218,7 +219,7 @@ describe('planet systems: stripping', () => {
     const d = distance(region, host, host + 1)
     const cutoff = d * STRIP.k * 0.6
     const { planets } = systemOfStar(seed, host)
-    expect(recordOf(region, host)?.mask).toBe(maskOf(planets, (planet) => STRIP.scale * planet.x > cutoff))
+    expect(recordOf(region, host)?.mask).toBe(maskOf(planets, (planet) => STRIP.scale * tearingX(planet.x) > cutoff))
   })
 
   test('passers beyond the maximum range do not strip', () => {

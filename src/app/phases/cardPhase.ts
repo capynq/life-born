@@ -28,6 +28,7 @@ import { describeHole, describeNeutron, remnantWords } from '../../ui/remnantWor
 import { selfKindOf } from '../../render/selfKind'
 import { isBrownDwarf } from '../../systems/rareStars'
 import { rotationNow } from '../../systems/spin'
+import { metalsBlock } from '../../systems/formation'
 import { barrenLine, galaxyMetalLines, metalsLine, metalsTip } from '../../ui/describeMetals'
 import { refFor } from '../savedBodies'
 import { type Vec2, portraitLightInto } from '../../ui/portrait'
@@ -49,6 +50,7 @@ import type { CloseUp } from '../closeUp'
 import type { EndedStar } from '../endedStar'
 import type { Markers } from '../markers'
 import type { SelectionControl } from '../selectionControl'
+import { originSpecOf } from '../originSpec'
 import type { WorldLookup } from '../worldLookup'
 import type { TickContext } from '../tickContext'
 import type { CivCardFacts, CivPage } from '../civWiring'
@@ -196,7 +198,7 @@ export class CardPhase {
       const sysId = hostSystemId(frame, index)
       const rogueHere = frame.kind[index] === Kind.Planet && (frame.flags[index] & Flag.Rogue) !== 0
       const shown = cardSystem(params.seed, frame.kind[index], frame.sysId[index], frame.id[index], rogueHere)
-      const host = shown === null ? NO_HOST : lookup.hostSpecOf(sysId, rogueHere ? undefined : frame.id[index])
+      const host = shown === null ? NO_HOST : rogueHere ? originSpecOf(lookup, frame, index) : lookup.hostSpecOf(sysId, frame.id[index])
       const mask = hostMask(frame, index)
       const cut = hostCut(frame, index)
       const forming = hostForming(frame, index)
@@ -322,7 +324,7 @@ export class CardPhase {
           lines.metalsTip = metalsTip(frame.z[index])
         }
         if (shown !== null) {
-          lines.barren = barrenLine(frame.z[index], host.planets, frame.sysBarren[index])
+          lines.barren = barrenLine(frame.z[index], host.planets, frame.sysBarren[index], (p) => metalsBlock(params.seed, sysId, p, frame.z[index]))
         }
         if (frame.kind[index] === Kind.WhiteDwarf && visible.planets.length > 0) {
           lines.kind = 'White dwarf · frozen worlds'

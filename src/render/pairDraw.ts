@@ -8,6 +8,7 @@ import { drawPairFlow } from './pairGas'
 import { pairMeanAt, pairShapeAt, type PairMotion, type PairReach } from './pairMotion'
 import { pairReachInto } from './pairNow'
 import { drawPairPaths } from './pairPath'
+import { drawTouchingPair, touchingShare } from './touchingPair'
 import { COMPANION_SALT, type PairDiscs, type PairPoints } from './pairs'
 import { starMarks, type StarMarks } from './rare/markBook'
 import { openAt } from './rare/markPlace'
@@ -39,13 +40,13 @@ export interface PairPicture {
 
 const points: PairPoints = { ax: 0, ay: 0, bx: 0, by: 0 }
 const reach: PairReach = { a: 0, b: 0 }
-const plain: StarDress = { spotted: 0, gathered: 1, rays: 1 }
+const worn: StarDress = { spotted: 0, gathered: 1, rays: 1 }
 
 /* The paths, on the dim ground under the worlds, `cx`, `cy` the common centre on screen. */
 export function drawPairGround(fb: Framebuffer, p: Pick<PairPicture, 'pair' | 'motion' | 'cx' | 'cy' | 'ppw' | 'discs'>, alpha: number): void {
   pairReachInto(reach, p.discs, p.pair, p.ppw)
   const shape = pairShapeAt(p.motion, p.ppw, reach)
-  drawPairPaths(fb, { cx: p.cx, cy: p.cy, shape, ppw: p.ppw, mean: pairMeanAt(p.motion, shape), discs: reach, run: p.motion.run, alpha })
+  drawPairPaths(fb, { cx: p.cx, cy: p.cy, shape, ppw: p.ppw, mean: pairMeanAt(p.motion, shape), discs: reach, run: p.motion.run, alpha: alpha * (1 - p.motion.joined) })
 }
 
 export function drawPairStars(fb: Framebuffer, p: PairPicture): void {
@@ -57,21 +58,33 @@ export function drawPairStars(fb: Framebuffer, p: PairPicture): void {
   pairReachInto(reach, p.discs, pair, ppw)
   const time = starTime(p.realTime)
   const fed = pair.stage === 'accreting'
-  /* The one lower on the screen passes in front, where they meet at all; gas falls from B to A between the two. */
-  const first = fed || points.by < points.ay ? 1 : 0
+  const { joined, depth, shape } = p.motion
+  const first = firstOf(points, fed, joined)
+  const whole = { id: p.id, pair, giant: p.discs.giant }
+  const one = touchingShare(whole, joined, p.stars)
+  /* The share of the two stars themselves that shows, under the one body they join into. */
+  const lone = 1 - one
   if (starMarks.size > 0 && (p.glow ?? 1) >= 1) {
     const grow = lodGrow(ppw)
-    drawPairSoot(fb, points, [p.id, p.id ^ COMPANION_SALT], [p.discs.a * grow, p.discs.b * grow], p.realTime, p.dim, openAt(ppw))
+    drawPairSoot(fb, points, [p.id, p.id ^ COMPANION_SALT], [p.discs.a * grow, p.discs.b * grow], p.realTime, p.dim * lone, openAt(ppw))
   }
-  drawOne(fb, p, first)
+  drawOne(fb, p, first, lone)
   if (fed) {
     drawPairFlow(fb, points, reach, time, p.dim)
   }
-  drawOne(fb, p, first === 0 ? 1 : 0)
+  drawOne(fb, p, first === 0 ? 1 : 0, lone)
+  if (one > 0) {
+    drawTouchingPair(fb, { ...whole, share: one, form: { joined, depth, shareA: shape.shareA }, at: points, reach, realTime: p.realTime, dim: p.dim, glow: p.glow ?? 1, halo: 1 })
+  }
   drawPairEnvelope(fb, points, reach, time, p.motion.sunk * p.dim)
 }
 
-function drawOne(fb: Framebuffer, p: PairPicture, k: 0 | 1): void {
+/* The star to draw first. The one lower on the screen passes in front, where they meet at all, until the two join and lean over, which takes it behind; gas falls from B to A between the two. */
+export function firstOf({ ay, by }: PairPoints, fed: boolean, joined: number): 0 | 1 {
+  return fed || by < ay !== joined > 0 ? 1 : 0
+}
+
+function drawOne(fb: Framebuffer, p: PairPicture, k: 0 | 1, lone: number): void {
   const star = p.stars[k]
   const [x, y, core] = k === 0 ? [points.ax, points.ay, p.discs.a] : [points.bx, points.by, p.discs.b]
   const id = k === 0 ? p.id : p.id ^ COMPANION_SALT
@@ -85,21 +98,25 @@ function drawOne(fb: Framebuffer, p: PairPicture, k: 0 | 1): void {
     return
   }
   const giant = p.discs.giant && leadSunOf(p.pair) === k
-  drawMarksUnder(fb, placeAt(x, y, core * grow, id, p.dim, open), marks, star.mass, giant, p.realTime)
-  if (giant) {
-    drawGiant(fb, x, y, core, p.realTime, id, p.dim, grow, glow * litThrough(id, marks, p.realTime), marks)
+  drawMarksUnder(fb, placeAt(x, y, core * grow, id, p.dim * lone, open), marks, star.mass, giant, p.realTime)
+  if (lone <= 0) {
+    /* The one body has taken its place. */
+  } else if (giant) {
+    drawGiant(fb, x, y, core, p.realTime, id, p.dim, grow, glow * lone * litThrough(id, marks, p.realTime), marks)
   } else {
-    drawStar(fb, x, y, core, star.mass, p.realTime, id, p.dim, star.mass, grow, p.dim * litThrough(id, marks, p.realTime), 0, glow, k === 0 ? p.dress : raysOf(p.dress, marks))
+    drawStar(fb, x, y, core, star.mass, p.realTime, id, p.dim, star.mass, grow, p.dim * lone * litThrough(id, marks, p.realTime), 0, glow, dressOf(p.dress, k, marks, lone))
   }
-  drawMarksOver(fb, placeAt(x, y, core * grow, id, p.dim, open), marks, p.realTime)
+  drawMarksOver(fb, placeAt(x, y, core * grow, id, p.dim * lone, open), marks, p.realTime)
 }
 
-function raysOf(dress: StarDress | undefined, marks: Readonly<StarMarks> | undefined): StarDress | undefined {
-  if (dress === undefined) {
-    return undefined
+/* The rays draw in as the one body comes over the two. */
+function dressOf(dress: StarDress | undefined, k: 0 | 1, marks: Readonly<StarMarks> | undefined, lone: number): StarDress | undefined {
+  if (lone >= 1 && (k === 0 || dress === undefined)) {
+    return dress
   }
-  plain.gathered = dress.gathered
-  plain.rays = dress.rays
-  plain.marks = marks
-  return plain
+  worn.spotted = k === 0 ? (dress?.spotted ?? 0) : 0
+  worn.gathered = dress?.gathered ?? 1
+  worn.rays = (dress?.rays ?? 1) * lone
+  worn.marks = k === 0 ? dress?.marks : marks
+  return worn
 }

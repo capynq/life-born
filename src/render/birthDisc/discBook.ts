@@ -1,8 +1,9 @@
 import { hash32 } from '../../sim/rng'
 import { drawnOrbitRadius, formsAt, FORMATION_MAX, hostsSystem, slotStatus, systemOfStar, type MoonSpec, type PlanetSpec, type SystemSpec } from '../../systems'
+import { cappedSpec } from '../../systems/ceiling'
 import { bornWithDisc, discLastsS, discReachAU } from '../../systems/birthDisc'
 import { DISC_LASTS_WIDE_S } from '../../systems/birthDisc.constants'
-import { hostCut, hostForming, hostMask, type HostColumns } from '../../systems/lost'
+import { hostCeiling, hostCut, hostForming, hostMask, type HostColumns } from '../../systems/lost'
 import { pairAt, pairKeepsPlanet } from '../../systems/pairDisplay'
 import { dropPlane, setPlane, type MoonPlane } from '../moonPlane'
 import type { BodyView } from '../view'
@@ -49,8 +50,8 @@ interface Giant {
 
 const UNIT = 1 / 4294967296
 const discs = new Map<number, BirthDisc & { seen: number }>()
-/* By the id of their system. */
-const giants = new Map<number, readonly Giant[]>()
+/* By the id of their system, with the ceiling its giants were read under. */
+const giants = new Map<number, { ceiling: number; list: readonly Giant[] }>()
 const GIANTS_MOST = 512
 const LAST_AGE_S = MOONS_OPEN_UNTIL * DISC_LASTS_WIDE_S + FORMATION_MAX
 let pass = 0
@@ -88,22 +89,27 @@ function roomOf({ planets }: Pick<SystemSpec, 'planets'>, giant: PlanetSpec): nu
   return room
 }
 
-function giantsOf(worldSeed: number, sysId: number): readonly Giant[] {
+function giantsOf(worldSeed: number, sysId: number, ceiling: number): readonly Giant[] {
   let held = giants.get(sysId)
-  if (held === undefined) {
+  if (held === undefined || held.ceiling !== ceiling) {
     if (giants.size >= GIANTS_MOST) {
       giants.clear()
     }
-    held = systemOfStar(worldSeed, sysId).planets.filter(bornWithDisc).map((planet) => ({ planet, from: formsAt(worldSeed, sysId, planet), mass: Number.NaN, reach: 0, lasts: 0, pairId: -1, kept: true }))
+    held = { ceiling, list: cappedSpec(systemOfStar(worldSeed, sysId), ceiling).planets.filter(bornWithDisc).map((planet) => ({ planet, from: formsAt(worldSeed, sysId, planet), mass: Number.NaN, reach: 0, lasts: 0, pairId: -1, kept: true })) }
     giants.set(sysId, held)
   }
-  return held
+  return held.list
+}
+
+/* The disc of a giant that lays no moon's path yet. */
+export function bareDisc(system: SystemSpec, planet: PlanetSpec): BirthDisc {
+  return { ...discWay(discSeed(planet)), part: 0, step: -1, stage: stageOf(0), ratio: 0, great: 0, reach: 0, room: roomOf(system, planet), system, moons: planet.moons, planes: [] }
 }
 
 function newDisc(system: SystemSpec, planet: PlanetSpec): BirthDisc & { seen: number } {
   const planes = planet.moons.map((): MoonPlane => ({ cos: 1, sin: 0, flat: 1, shown: false, path: 0 }))
   planet.moons.forEach((moon, k) => setPlane(moon, planes[k]))
-  return { ...discWay(discSeed(planet)), part: 0, step: -1, stage: stageOf(0), ratio: 0, great: 0, reach: 0, room: roomOf(system, planet), system, moons: planet.moons, planes, seen: 0 }
+  return { ...bareDisc(system, planet), planes, seen: 0 }
 }
 
 /* Lays every moon's path on the disc's plane, or on its way back to the map's circles once the disc is gone; its line shows as far as the disc does not. */
@@ -164,7 +170,8 @@ function noteHost(view: BodyView, i: number, worldSeed: number, age: number): vo
   const own = view.sysId?.[i] ?? -1
   const sysId = own >= 0 ? own : (view.id?.[i] ?? i)
   const mass = view.mass?.[i] ?? 0
-  for (const giant of giantsOf(worldSeed, sysId)) {
+  const ceiling = hostCeiling(view as HostColumns, i)
+  for (const giant of giantsOf(worldSeed, sysId, ceiling)) {
     const { planet, from } = giant
     if (age < from || age - from > MOONS_OPEN_UNTIL * DISC_LASTS_WIDE_S || !isThere(view, i, worldSeed, giant)) {
       continue
@@ -180,23 +187,31 @@ function noteHost(view: BodyView, i: number, worldSeed: number, age: number): vo
     }
     let disc = discs.get(planet.m0)
     if (disc === undefined) {
-      disc = newDisc(systemOfStar(worldSeed, sysId), planet)
+      disc = newDisc(cappedSpec(systemOfStar(worldSeed, sysId), ceiling), planet)
       discs.set(planet.m0, disc)
     }
     disc.seen = pass
-    disc.part = part
     if (giant.reach !== disc.reach) {
       Object.assign(disc, discSize(giant.reach), { reach: giant.reach })
     }
-    ageDisc(disc)
+    ageDisc(disc, part)
   }
 }
 
-function ageDisc(disc: BirthDisc): void {
-  const step = Math.floor(disc.part * STAGE_STEPS)
-  if (step !== disc.step) {
-    disc.step = step
-    disc.stage = stageOf(step / STAGE_STEPS)
+/* Takes a disc on to this share of its life; whether it looks different there. */
+export function ageTo(disc: BirthDisc, part: number): boolean {
+  const step = Math.floor(part * STAGE_STEPS)
+  disc.part = part
+  if (step === disc.step) {
+    return false
+  }
+  disc.step = step
+  disc.stage = stageOf(step / STAGE_STEPS)
+  return true
+}
+
+function ageDisc(disc: BirthDisc, part: number): void {
+  if (ageTo(disc, part)) {
     layPlanes(disc, disc.flat, disc.lean)
     for (const plane of disc.planes) {
       plane.shown = disc.stage.gaps > MOON_FROM_GAP

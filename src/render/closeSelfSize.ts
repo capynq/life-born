@@ -3,7 +3,9 @@ import { WD_BASE_PX, WD_RADIUS_PX } from './closeRemnant'
 import { holeShadowBasePx } from './holeSize'
 import type { PairDisplay } from '../systems/pairDisplay'
 import type { SelfFocus } from './closeSelfTypes'
-import type { PairFacts } from './sunFacts'
+import { pairReachPx, pairStanding } from './pairMotion'
+import { pairDiscsAt, type PairFacts } from './sunFacts'
+import { areTouching } from './touchingShape'
 import { giantGrownOf, giantSizeAt, starBasePx } from './starSize'
 import { shellOuter } from './swarmSize'
 
@@ -28,6 +30,14 @@ function swarmedTarget(dwarf: boolean, giant: boolean, pair: PairDisplay | null,
   return dwarf ? { ...target, fixedPx: WD_RADIUS_PX } : target
 }
 
+/* Two that share a skin are looked at as one, from the middle of both, whichever the view is of. */
+function touchingTarget(facts: PairFacts): CloseTarget {
+  const { pair, sun, suns } = facts
+  const standing = pairStanding(pair)
+  const ringOuter = pairReachPx(standing, Z0, pairDiscsAt(facts)) / suns[sun].base
+  return { basePx: suns[sun].base, ringOuter, deepPx: DEEP_MAX_PX / ringOuter }
+}
+
 /* The close-up target of a body itself: how big it is on the map at Z0 and how big it ends up filling the view. A hole grows from its map size by its mass (holeSize) and ends at the shadow its close-up was tuned at, HOLE_SHADOW_PX; a protostar is framed so its disc fits, a swarmed star or white dwarf so its plates do, and the wheel goes on until the plates themselves are DEEP_MAX_PX. */
 export function selfTarget(focus: Pick<SelfFocus, 'kind' | 'giant' | 'protostar' | 'disc' | 'mass' | 'swarm'> & Partial<Pick<SelfFocus, 'age' | 'life' | 'pair'>>, rogueBasePx = ROGUE_BASE_PX): CloseTarget {
   if (focus.swarm !== undefined) {
@@ -44,6 +54,9 @@ export function selfTarget(focus: Pick<SelfFocus, 'kind' | 'giant' | 'protostar'
       return { basePx: NEUTRON_BASE_PX, ringOuter: 0, fixedPx: NS_RADIUS_PX, deepPx: REMNANT_DEEP * NS_RADIUS_PX }
     default:
       if (focus.pair !== undefined) {
+        if (areTouching(focus.pair.pair)) {
+          return touchingTarget(focus.pair)
+        }
         return { basePx: focus.pair.suns[focus.pair.sun].base, ringOuter: focus.disc === null ? 0 : PROTOSTAR_RING }
       }
       if (focus.giant) {

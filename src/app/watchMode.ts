@@ -3,33 +3,24 @@ import type { Camera } from '../render/camera'
 import type { FocusTarget } from '../ui/feedTypes'
 import { indexOfId } from '../ui/selection'
 import type { SpeedControl } from '../ui/speed'
-import type { TipLayer } from '../ui/tooltip'
-import type { CivTabView } from '../ui/civTab'
-import { LifeCard, type LifeHost } from '../ui/lifeCard'
-import type { StripMark } from '../ui/lifeLine.types'
 import type { FrameData } from '../worker/protocol'
 import type { CameraControl } from './cameraControl'
-import type { CivBook } from './civBook'
+import type { CivBook, CivInfo } from './civBook'
 import { civPlaceOf } from './civCard'
-import type { CivTimeline } from './civTimeline'
+import { OwnSelection } from './people/ownSelection'
 import type { SelectionControl } from './selectionControl'
-import { rateOfStop, TheirPace } from './theirPace'
+import { rateOfStop, STOP, TheirPace } from './theirPace'
 import { frameKindOf, starsFrameOf, type FrameKind } from './watchFraming'
-import { heirIdsOf, stripViewOf } from './watchStripView'
-import { WorldStrip, type WorldStripPort } from './worldStrip'
 
-/* Watch mode (LB-124, the owner's pick 7): one civilisation followed with its life line on the card and the "their pace" clock stop. It owns the watch state: which civ, whether the clock is at their pace or the player's own pick, the pick to give back, and how the camera frames them. Selection and flights go through SelectionControl and CameraControl (one writer each, LB-16); the clock through SpeedControl and the page's one pace sender.
-   - Entering flies to the civ's seat world (or, once it holds several stars, follows its capital star at a zoom that shows them; re-framed only when that kind or the capital changes), opens the card on Civilisation, sets their pace and shows the life line in the card's place.
-   - Leaving (W, Esc, the Watching key, or the player selecting something else) gives the clock back as it was and the card its place; the camera stays where it is.
-   - A manual clock change keeps watching at the player's pace; the dock offers their pace back. A zoom or a pan stops the re-framing and keeps the life line; the emblem frames them again.
-   - A watched civ that ends shows its end on the life line, then watching ends by itself after a few unpaused seconds. One that shatters into breakaways shows its heirs' emblems beside its grey end (a click watches that heir); after a short unpaused beat watching passes to the largest heir by itself, with the parent's grey emblem beside the heir's for a few seconds. The clock mode carries over, and the camera follows only if it was still framing (a player who took the camera keeps it). */
+/* Watch mode (LB-124, LB-147): one civilisation followed by the view and, at "their pace", by the clock. It owns which civ, whether the clock is at their pace or the player's own pick, the pick to give back, and how the camera frames them; what the card says of them is the people's desk (peopleDesk.ts). Selection and flights go through SelectionControl and CameraControl (one writer each, LB-16); the clock through SpeedControl and the page's one pace sender.
+   - Entering flies to the civ's seat world (or, once it holds several stars, follows its capital star at a zoom that shows them; re-framed only when that kind or the capital changes) and sets their pace.
+   - Leaving (W, Esc, the eye, or the player selecting something else) gives the clock back as it was; the camera stays where it is.
+   - A manual clock change keeps watching at the player's pace; the dock offers their pace back. A zoom or a pan stops the re-framing; the shield frames them again.
+   - A watched civ that ends is no longer watched: the camera stays as it is, its card says how it ended, and the clock goes back to the player's pick a little later (dangerPace.ts). */
 
 export interface WatchDeps {
   seed: number
-  ui: HTMLElement
-  tips: TipLayer
   book: CivBook
-  timeline: CivTimeline
   client: { readonly latest: FrameData | null }
   presence: { pick(civ: number, frame: FrameData | null): void; targetOf(civ: number, frame: FrameData | null): FocusTarget | null; hueOf(civ: number, ended: boolean): string; emblemOf(civ: number, ended: boolean, large?: boolean): string; readonly picked: number; biggest(): number }
   focus(target: FocusTarget): void
@@ -40,28 +31,22 @@ export interface WatchDeps {
   selector: SelectionControl
   cam: Pick<CameraControl, 'busy' | 'flyToSelection'>
   camera: Camera
-  reduced(): boolean
   now(): number
-  /* The home world views (LB-124 W4b): the life line's world row and look back. */
-  world?: WorldStripPort
-  /* The card (LB-135): the life line stands in its place. */
-  card: { readonly life: LifeHost; readonly spot: { measure(): void } }
-  peopleOf(civ: number, frame: FrameData): CivTabView
+  /* The home world views (LB-124 W4b), for its wars. */
+  world?: { readonly watch: { atWar(civ: number): boolean } }
+  /* A danger of theirs slows the clock (peopleDanger.ts). */
+  slowed(civ: number): boolean
   /* Called when a war beginning lowers their pace (PaceControl.dropAtOnce). */
   dropAtOnce?(): void
+  /* They ended at their pace: `before` is the pick to give back. */
+  ended(before: number): void
 }
 
 type PaceMode = 'theirs' | 'player'
 
 const REFRAME_GAP_MS = 4000
 const ZOOM_TOUCHED = 0.06
-const END_HOLD_MS = 6000
-const HANDOVER_MS = 3000
-const FROM_MS = 6000
-const FADE_MS = 900
 const PENDING_MS = 90_000
-const RENDER_MS = 250
-const RECENT_INPUT_MS = 400
 
 interface Framed {
   kind: FrameKind | null
@@ -72,53 +57,19 @@ interface Framed {
 }
 
 export class WatchMode {
-  readonly life: LifeCard
   private civ = -1
   private mode: PaceMode = 'theirs'
   private before = 0
   private applied = 0
-  private selKey = ''
-  private ownAt = 0
-  private inputAt = Number.NEGATIVE_INFINITY
+  private readonly own: OwnSelection
   private framing = true
   private framed: Framed = { kind: null, key: '', zoom: 0, at: Number.NEGATIVE_INFINITY, settled: null }
-  private endedFor = 0
-  private lastStep = 0
-  private leavingAt: number | null = null
-  private renderAt = 0
-  private renderRev = -1
   private pending: { host: number; slot: number; until: number } | null = null
-  private from = -1
-  private fromUntil = 0
   private readonly pace: TheirPace
-  private readonly world: WorldStrip | null
 
   constructor(private readonly d: WatchDeps) {
     this.pace = new TheirPace(d.seed)
-    this.life = new LifeCard(d.ui, d.tips, d.card.life, {
-      stop: () => this.stop(),
-      frame: () => this.reframe(),
-      jump: (mark) => this.jump(mark),
-      shown: (at, mark) => {
-        if (mark.rare || mark.kind === 'patternStart' || mark.kind === 'patternEnd') {
-          this.pace.noteShown(at)
-        }
-      },
-      heir: (civ) => this.handOver(civ),
-      turned: () => {
-        this.world?.shut()
-        d.card.spot.measure()
-      },
-      look: (stage, at) => this.world?.openStage(stage, at),
-      lookYear: (key, at) => this.world?.openYear(key, at),
-      lookEarlier: (civ, index, at) => this.world?.openEarlier(civ, index, at),
-    })
-    this.world = d.world === undefined ? null : new WorldStrip({ seed: d.seed, port: d.world, parent: d.ui, strip: this.life.root, tips: d.tips, born: (civ) => d.book.civs.get(civ)?.born ?? d.book.epitaphs.get(civ)?.born ?? 0, lives: (civ) => d.book.civs.has(civ), now: d.now, emblem: (civ) => d.presence.emblemOf(civ, !d.book.civs.has(civ)) })
-    if (typeof window !== 'undefined') {
-      for (const type of ['pointerdown', 'keydown', 'wheel'] as const) {
-        window.addEventListener(type, () => { this.inputAt = d.now() }, { capture: true, passive: true })
-      }
-    }
+    this.own = new OwnSelection(d.selector, () => d.now())
   }
 
   get active(): boolean {
@@ -174,7 +125,7 @@ export class WatchMode {
   }
 
   start(civ: number): void {
-    if (civ < 0 || (!this.d.book.civs.has(civ) && !this.d.book.epitaphs.has(civ))) {
+    if (!this.d.book.civs.has(civ)) {
       return
     }
     const { speed } = this.d
@@ -186,33 +137,9 @@ export class WatchMode {
     this.applied = Number.NaN
     this.framing = true
     this.framed = { kind: null, key: '', zoom: 0, at: Number.NEGATIVE_INFINITY, settled: null }
-    this.endedFor = 0
-    this.leavingAt = null
-    this.renderRev = -1
     this.pending = null
-    this.from = -1
     this.pace.reset()
-    this.life.open(civ)
     this.frameNow(this.d.now())
-  }
-
-  /* Watching passes from a civ that broke apart to one of its heirs: the clock mode and the pick to give back stay, and the camera moves only if it was still framing. */
-  private handOver(child: number): void {
-    if (this.civ < 0 || !this.d.book.civs.has(child)) {
-      return
-    }
-    const at = this.d.now()
-    this.from = this.civ
-    this.fromUntil = at + FROM_MS
-    this.civ = child
-    this.applied = Number.NaN
-    this.endedFor = 0
-    this.leavingAt = null
-    this.renderRev = -1
-    this.pace.reset()
-    if (this.framing) {
-      this.frameNow(at)
-    }
   }
 
   stop(): void {
@@ -225,10 +152,7 @@ export class WatchMode {
       this.d.syncSpeed()
     }
     this.civ = -1
-    this.leavingAt = null
     this.pace.reset()
-    this.world?.close()
-    this.life.hide()
   }
 
   /* The dock's "Their pace" button: back to their pace from the player's own pick. Leaving later gives back the pick from before watching, not the nudge made from their pace. */
@@ -244,8 +168,6 @@ export class WatchMode {
   /* Early every tick (EventsPhase, after the pending selection): the selection check, the clock and the framing. */
   step(): void {
     const at = this.d.now()
-    const dt = Math.max(0, at - this.lastStep)
-    this.lastStep = at
     if (this.pending !== null) {
       const civ = at > this.pending.until ? -1 : this.civOfWorld(this.pending.host, this.pending.slot)
       if (civ >= 0) {
@@ -257,63 +179,20 @@ export class WatchMode {
     if (this.civ < 0) {
       return
     }
-    if (!this.checkSelection(at)) {
+    if (this.own.changedByPlayer()) {
+      this.stop()
       return
     }
-    const info = this.d.book.civs.get(this.civ)
-    if (this.leavingAt !== null) {
-      if (at >= this.leavingAt) {
-        this.stop()
-      }
-      return
-    }
-    if (info === undefined) {
-      if (!this.d.speed.paused) {
-        this.endedFor += dt
-      }
-      const heirs = heirIdsOf(this.d.book, this.civ)
-      if (heirs.length > 0 && this.endedFor >= HANDOVER_MS) {
-        this.handOver(heirs[0])
-      } else if (heirs.length === 0 && this.endedFor >= END_HOLD_MS) {
-        this.leaveGently(at)
+    if (!this.d.book.civs.has(this.civ)) {
+      this.civ = -1
+      this.pace.reset()
+      if (this.mode === 'theirs' && !this.d.speed.isLocked && this.before > 0) {
+        this.d.ended(this.before)
       }
       return
     }
     this.stepClock(at)
     this.stepFraming(at)
-  }
-
-  /* A question takes the card's place: the look-back window over it shuts. */
-  shutLook(): void {
-    this.world?.shut()
-  }
-
-  private leaveGently(at: number): void {
-    if (this.d.reduced()) {
-      this.stop()
-      return
-    }
-    this.life.fadeOut()
-    this.leavingAt = at + FADE_MS
-  }
-
-  /* False when the player selected something else (watching ends). A change nobody asked for (a star died, a world went rogue) is taken as the new view. */
-  private checkSelection(at: number): boolean {
-    const key = this.selectionKey()
-    if (key === this.selKey) {
-      return true
-    }
-    if (this.inputAt > this.ownAt && at - this.inputAt < RECENT_INPUT_MS) {
-      this.stop()
-      return false
-    }
-    this.selKey = key
-    return true
-  }
-
-  private selectionKey(): string {
-    const s = this.d.selector.snapshot()
-    return `${s.star}|${s.planet}|${s.galaxy}`
   }
 
   private stepClock(at: number): void {
@@ -330,8 +209,7 @@ export class WatchMode {
       return
     }
     const wasWar = this.pace.slowedForWar
-    const stop = this.pace.choose({ id: info.id, parent: info.parent, stage: info.stage, stageYear: info.stageYear, born: info.born, ice: (info.flags & CIV_FLAG.ice) !== 0 }, book.worldYear, at, this.d.world?.watch.atWar(this.civ) === true)
-    const rate = rateOfStop(stop)
+    const rate = this.rateBy(this.pace, info, at)
     if (rate !== this.applied) {
       if (!wasWar && this.pace.slowedForWar && rate < this.applied) {
         this.d.dropAtOnce?.()
@@ -342,6 +220,17 @@ export class WatchMode {
     }
   }
 
+  private rateBy(pace: TheirPace, info: CivInfo, at: number): number {
+    const stop = pace.choose({ id: info.id, parent: info.parent, stage: info.stage, stageYear: info.stageYear, born: info.born, ice: (info.flags & CIV_FLAG.ice) !== 0 }, this.d.book.worldYear, at, this.d.world?.watch.atWar(info.id) === true)
+    return rateOfStop(this.d.slowed(info.id) ? Math.min(stop, STOP.quarter) : stop)
+  }
+
+  /* The rate "their pace" would give now, afresh as backToTheirPace takes it; 0 when nobody is watched. */
+  get theirRate(): number {
+    const info = this.d.book.civs.get(this.civ)
+    return info === undefined ? 0 : this.rateBy(new TheirPace(this.d.seed), info, this.d.now())
+  }
+
   private stepFraming(at: number): void {
     const { cam, camera } = this.d
     if (!this.framing || cam.busy()) {
@@ -350,7 +239,7 @@ export class WatchMode {
     const s = this.d.selector.snapshot()
     if (this.framed.settled === null) {
       this.framed.settled = camera.zoom
-    } else if (Math.abs(Math.log(camera.zoom / this.framed.settled)) > ZOOM_TOUCHED || (s.star !== null && !s.following && this.inputAt > this.ownAt)) {
+    } else if (Math.abs(Math.log(camera.zoom / this.framed.settled)) > ZOOM_TOUCHED || (s.star !== null && !s.following && this.own.touched)) {
       this.framing = false
       return
     }
@@ -393,65 +282,27 @@ export class WatchMode {
       this.d.civTab(stars.sys, null)
       this.framed = { kind, key, zoom, at, settled: null }
     }
-    this.selKey = this.selectionKey()
-    this.ownAt = this.d.now()
+    this.own.mark()
   }
 
-  /* The emblem: frame them again and keep framing. */
-  private reframe(): void {
-    if (this.civ < 0) {
-      return
+  /* The shield: frame them again and keep framing. */
+  reframe(): void {
+    if (this.civ >= 0) {
+      this.framing = true
+      this.frameNow(this.d.now())
     }
-    this.framing = true
-    this.frameNow(this.d.now())
   }
 
-  /* A pictogram's click: go where it happened. The framing stops (the player chose the view); watching goes on. */
-  private jump(mark: StripMark): void {
-    const frame = this.d.client.latest
-    const place = mark.place as { sys?: number; civ?: number } | null
-    let target: FocusTarget | null = null
-    if (place !== null && place.sys !== undefined && frame !== null) {
-      const i = this.d.book.indexOfSys.get(place.sys)
-      target = i === undefined ? null : { subject: { kind: 'system', id: place.sys, sysId: place.sys }, x: frame.x[i], y: frame.y[i], time: frame.time }
-    } else if (place !== null && place.civ !== undefined) {
-      target = this.d.presence.targetOf(place.civ, frame)
-    }
-    if (target === null) {
-      return
-    }
+  /* One of the card's keys goes to a place of theirs: the framing stops (the player chose the view); watching goes on. */
+  goTo(target: FocusTarget): void {
     this.d.focus(target)
     this.framing = false
-    this.selKey = this.selectionKey()
-    this.ownAt = this.d.now()
+    this.own.mark()
   }
 
-  /* In the HUD phase: the life line, rebuilt when the civ's timeline changed or every RENDER_MS (the fill and the now line move). */
-  render(): void {
-    if (this.civ < 0) {
-      return
-    }
-    this.world?.tick()
-    this.life.sync(this.civ)
-    const at = this.d.now()
-    const rev = this.d.timeline.revOf(this.civ)
-    if (rev === this.renderRev && at < this.renderAt) {
-      return
-    }
-    this.renderRev = rev
-    this.renderAt = at + RENDER_MS
-    const track = this.life.trackSize
-    const view = stripViewOf({ track, seed: this.d.seed, book: this.d.book, timeline: this.d.timeline, hueOf: (civ, ended) => this.d.presence.hueOf(civ, ended), emblemOf: (civ, ended, large) => this.d.presence.emblemOf(civ, ended, large), from: at < this.fromUntil ? this.from : -1 }, this.civ, this.d.book.worldYear)
-    if (view === null) {
-      this.stop()
-      return
-    }
-    this.life.root.dataset.civ = String(this.civ)
-    this.life.root.dataset.mode = this.mode
-    this.life.root.dataset.stage = view.ended ? 'ended' : String(this.d.book.civs.get(this.civ)?.stage ?? -1)
-    this.world?.decorate(view, this.civ, track.width, track.scale)
-    const frame = this.d.client.latest
-    this.life.render(view, frame === null ? null : this.d.peopleOf(this.civ, frame), at, this.d.reduced())
+  /* Something new happened to them: many of these a second slow their pace. */
+  noteShown(at: number): void {
+    this.pace.noteShown(at)
   }
 
   private civOfWorld(host: number, slot: number): number {

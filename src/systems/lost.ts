@@ -13,6 +13,7 @@ export interface HostColumns {
   sysCut?: ArrayLike<number>
   sysForming?: ArrayLike<number>
   sysTraits?: ArrayLike<number>
+  sysCeiling?: ArrayLike<number>
   sysHit?: ArrayLike<number>
   sysBornAt?: ArrayLike<number>
 }
@@ -43,6 +44,11 @@ export function hostForming(columns: HostColumns, index: number): number {
 /* The impact traits of a host's slots (see bombardment.ts), 0 for a column that is absent. */
 export function hostTraits(columns: HostColumns, index: number): number {
   return columns.sysTraits === undefined ? 0 : columns.sysTraits[index]
+}
+
+/* The most an envelope planet of this host weighs, in Earths, 0 for no ceiling. */
+export function hostCeiling(columns: Pick<HostColumns, 'sysCeiling'>, index: number): number {
+  return columns.sysCeiling === undefined ? 0 : columns.sysCeiling[index]
 }
 
 export function hostHit(columns: HostColumns, index: number): number {

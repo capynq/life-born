@@ -24,7 +24,7 @@ function outcome(host: SimHost): string {
   return `${host.region.steps}|${bodyStateHash(host.region.bodies)}|${civDigestOf(host.region)}`
 }
 
-/* The fixture sits 333 steps before the light tier's first coarser cadence. */
+/* The fixture sits 358 steps before the light tier's first coarser cadence. */
 const COARSE_STEPS = 900
 
 function curveNow(host: SimHost): string {
@@ -205,7 +205,7 @@ describe('civs in the sim, founded by the test', () => {
     expect(cluster.every((light) => w.lights.owner[light] === child.id)).toBe(true)
   }, TIMEOUT)
 
-  test('a resume across the coarsening crossing (seed 3, near step 176,970 at about 1,500 settled lights and 5,400 links: cadence 4 to 5) equals the uninterrupted run', () => {
+  test('a resume across the coarsening crossing (seed 4, near step 180,718 at about 1,500 settled lights and 5,400 links: cadence 4 to 5) equals the uninterrupted run', () => {
     const straight = openSave(FIXTURE_COARSE)
     const start = straight.region.steps
     const floor = `1/${CIV.load.cMin}`

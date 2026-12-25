@@ -19,7 +19,7 @@ import { TILES_EVERY_MS } from './rare.constants'
 import type { RareBook } from './rareBook'
 import type { RareFirsts } from './rareFirsts'
 import { goToRare, type RareGoDeps } from './rareGo'
-import { RARE_KINDS, type RareBody } from './rareKinds'
+import { entryOf, RARE_KINDS, type RareBody } from './rareKinds'
 import { rareLookOf } from './rareLooks'
 import { RareRoute, sameBody } from './rareRoute'
 
@@ -31,7 +31,7 @@ export interface RareFinderDeps extends RareGoDeps {
   toasts: Pick<ToastSink, 'push'>
   camera: Pick<Camera, 'x' | 'y'>
   client: { readonly latest: FrameData | null }
-  selector: RareGoDeps['selector'] & Pick<SelectionControl, 'snapshot'>
+  selector: RareGoDeps['selector'] & Pick<SelectionControl, 'snapshot' | 'cameFrom'>
   lookup: RareGoDeps['lookup'] & Pick<WorldLookup, 'slotAt' | 'hostSpecOf' | 'worldStateOf' | 'hostLookOf'>
 }
 
@@ -71,6 +71,7 @@ export class RareFinder {
     if (frame === null) {
       return
     }
+    this.keepUp()
     const realTime = at / 1000
     this.d.book.step(frame, realTime)
     if (this.d.book.looks !== this.looks) {
@@ -90,6 +91,15 @@ export class RareFinder {
       this.showBar(frame, at)
     } else {
       this.showTiles(frame, at)
+    }
+  }
+
+  /* What the bar flew to can go on as another body: its star ends, or it is torn away from it. */
+  private keepUp(): void {
+    const { selector } = this.d
+    const { star } = selector.snapshot()
+    if (this.went !== null && star !== null && selector.cameFrom(this.went.id)) {
+      this.went = { ...this.went, id: star, sun: null }
     }
   }
 
@@ -181,8 +191,8 @@ export class RareFinder {
     this.toasted.push({ kind, body, picture })
     this.toasted.splice(0, this.toasted.length - TOASTS_KEPT)
     this.d.toasts.push([{ ...message, picture: picture.node, where: { subject: { kind: 'star', id: body.id }, x: body.x, y: body.y, time: frame.time } }], () => {
-      const now = this.d.book.of(kind).filter((one) => this.there(one))
-      const to = now.find((one) => sameBody(one, body)) ?? this.nearest(now, this.d.client.latest ?? frame) ?? (this.there(body) ? body : null)
+      const now = this.d.book.of(kind).filter((one) => this.there(kind, one))
+      const to = now.find((one) => sameBody(one, body)) ?? this.nearest(now, this.d.client.latest ?? frame) ?? (this.there(kind, body) ? body : null)
       if (to !== null) {
         goToRare(this.d, kind, to)
       }
@@ -208,10 +218,17 @@ export class RareFinder {
   }
 
   /* One of a pair is there while the pair is: after that it is a body by itself, listed at the next look. */
-  private there({ id, planet, sun }: RareBody): boolean {
+  private there(kind: RareKind, { id, planet, sun }: RareBody): boolean {
     const frame = this.d.client.latest
     const at = frame === null ? -1 : indexOfId(frame.id, frame.count, id)
-    return frame !== null && at >= 0 && (sun === null || pairFactsAt(this.d.seed, frame, at, sun, false) !== null) && (planet === null || this.d.lookup.slotOfStar(id, planet).state === 'present')
+    if (frame === null || at < 0 || (sun !== null && pairFactsAt(this.d.seed, frame, at, sun, false) === null)) {
+      return false
+    }
+    const slot = planet === null ? null : this.d.lookup.slotOfStar(id, planet)
+    if (slot !== null && slot.state !== 'present') {
+      return false
+    }
+    return entryOf(kind).still?.(id, slot?.planet ?? null) ?? true
   }
 
   private pick(kind: RareKind): void {
@@ -244,7 +261,7 @@ export class RareFinder {
 
   private step(way: 1 | -1): void {
     const { kind } = this.route
-    const body = kind === null ? null : this.route.step(way, (one) => this.there(one))
+    const body = kind === null ? null : this.route.step(way, (one) => this.there(kind, one))
     if (kind !== null && body !== null) {
       goToRare(this.d, kind, body)
       this.went = body

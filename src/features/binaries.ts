@@ -7,8 +7,9 @@ import { hash32 } from '../sim/rng'
 import { giantEngulfX } from '../systems/engulf'
 import { keepsPlanet, novaThreshold, PAIR_STAGE_CODE, pairOf, rocheLobe, stableRange, type PairStageLabel, type Regime } from '../systems/binary'
 import { systemOfStar } from '../systems/seed'
+import { spiralIn } from './contactPairs'
 import { emitEjecta } from './dustCap'
-import { hideOrbits, markScorched } from './planetSystems'
+import { hideOrbits, markScorched, recordOf } from './planetSystems'
 import { pairDeathMetals, takeMetal, traceEjecta, traceOf } from './metals'
 import { windOff } from './remnantLimits'
 import { noteBinaryBorn, noteBinaryCount, noteNova, noteOwed } from './starLedger'
@@ -332,9 +333,13 @@ function evolvePair(region: Region, id: number, record: PairRecord, dt: number):
   const fuel = fuelOf(region, id)
   const primaryMass = massAt(record, p)
 
+  if (record.stage === 'pair' && record.regime === 'close' && record.a === record.a0) {
+    spiralIn(region, id, record, recordOf(region, id)?.bornAt)
+  }
+
   if (record.stage === 'pair' && giantEngulfX(primaryMass, fuel, STELLAR.giantFrom) >= record.a * (1 - record.e)) {
     record.stage = 'commonEnvelope'
-    record.a = Math.max(PAIR.ceShrink * record.a, PAIR.ceContact)
+    record.a = Math.min(record.a, Math.max(PAIR.ceShrink * record.a, PAIR.ceContact))
     noteBinaryCount(region, 'commonEnvelopes')
   }
   if (record.stage === 'wdStar' && giantEngulfX(primaryMass, fuel, STELLAR.giantFrom) >= rocheLobe(record.a, primaryMass, massAt(record, w))) {

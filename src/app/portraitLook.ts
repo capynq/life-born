@@ -2,10 +2,11 @@ import { PLATE_TABLES } from '../render/plateTables'
 import { plateLookOf } from '../render/swarmStars'
 import { holdsSwarm, swarmTone } from '../render/swarmSize'
 import { pairRoles } from '../render/selfKind'
-import { Kind } from '../sim/bodies'
+import { Flag, Kind } from '../sim/bodies'
 import { livingIsB, pairAt } from '../systems/pairDisplay'
 import { cardMarks } from '../ui/markedStar'
 import { holeLook, neutronLook, starLook, type StarLook } from '../ui/starPortrait'
+import { touchPictureOf } from '../ui/touchingPortrait'
 import { neutronAxis, neutronPhase } from '../render/neutronStar'
 import { remnantBook } from '../render/remnantBook'
 import { holeFactsOf, neutronFactsOf } from '../render/remnantFacts'
@@ -65,7 +66,7 @@ function bodyLookOf(seed: number, frame: FrameData, index: number, realTime: num
   if (pair === null) {
     return starLook(kind, flags, mass, age, 0, { ...facts, marks })
   }
-  const companion = { look: starLook(Kind.Star, livingIsB(pair) ? flags : 0, pair.mB, age, 0, { id: id ^ COMPANION_SALT, omega, disc: null, marks: cardMarks(id ^ COMPANION_SALT) }), close: pair.stage === 'commonEnvelope', inside: pair.regime === 'close' }
+  const companion = { look: starLook(Kind.Star, livingIsB(pair) ? flags : 0, pair.mB, age, 0, { id: id ^ COMPANION_SALT, omega, disc: null, marks: cardMarks(id ^ COMPANION_SALT) }), close: pair.stage === 'commonEnvelope', inside: pair.regime === 'close', touch: touchPictureOf(pair, id, (flags & Flag.Giant) !== 0) }
   if (pairRoles(pair.stage).a === 'whiteDwarf') {
     return { ...starLook(Kind.WhiteDwarf, 0, mass, PAIR_DWARF_COOLING_AGE, 0, { ...facts, omega: 0 }), pair: companion }
   }

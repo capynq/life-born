@@ -54,6 +54,10 @@ export interface FrameData {
   sysBarren: Uint8Array
   /* The impact traits of each host's slots (LB-65): bit s, slot s has its wet state flipped; bit 8 + s, its air is worn away. */
   sysTraits: Uint16Array
+  /* The most an envelope planet of each host weighs, in Earths, 0 for no ceiling. */
+  sysCeiling: Float32Array
+  /* What the host of a released world weighed as it let it go, game mass, 0 where no record says. */
+  originMass: Float32Array
   /* The last impact on a present world, packed (bin + 1) * 16 + tier4 * 8 + slot, 0 for none. */
   sysHit: Uint32Array
   /* The game time a host's system was born, -1 when its record has none: frame.age restarts on remnants. */
@@ -191,6 +195,8 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.z,
     frame.sysBarren,
     frame.sysTraits,
+    frame.sysCeiling,
+    frame.originMass,
     frame.sysHit,
     frame.sysBornAt,
     frame.rogueIdx,

@@ -21,8 +21,8 @@ import { SimHost } from '../src/worker/simHost'
 import { noWindHooks } from './mass-ledger'
 
 const STEPS = 9000
-const SEED2_DIGEST_AT_9000 = 'cf8b75a33ed65e0f'
-const SEED2_PLANET_DIGEST_AT_9000 = '818b817a208a4236'
+const SEED2_DIGEST_AT_9000 = 'b6dd864cceba0e28'
+const SEED2_PLANET_DIGEST_AT_9000 = 'ef4c466bb9e2423f'
 
 function regionWith(seed: number): Region {
   return new Region(seed, GAME_SIM)

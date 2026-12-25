@@ -105,7 +105,7 @@ describe('a star\'s look', () => {
   test('a lost world is told apart by what it is made of, and has one size on the map and at the start of its close-up', () => {
     expect(rogueKindOf({ composition: 'iceGiant' })).toBe('gas')
     expect([rogueKindOf({ composition: 'icy' }), rogueKindOf({ composition: 'rocky' })]).toEqual(['ice', 'rock'])
-    expect(selfTarget({ kind: 'rogue', giant: false, protostar: false, disc: null, mass: 0 }, rogueBasePx({ composition: 'iceGiant' })).basePx).toBe(3.5)
+    expect(selfTarget({ kind: 'rogue', giant: false, protostar: false, disc: null, mass: 0 }, rogueBasePx({ composition: 'iceGiant', radiusEarth: 4 })).basePx).toBe(3.5)
   })
 })
 

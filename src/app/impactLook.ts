@@ -165,7 +165,7 @@ export class ImpactLook {
     next.length = 0
     let outer = 0
     for (const p of spec.planets) {
-      outer = Math.max(outer, drawnOrbitRadius(p.x * (1 + p.e)))
+      outer = p.wide === true ? outer : Math.max(outer, drawnOrbitRadius(p.x * (1 + p.e)))
     }
     for (let k = 0; k < store.count; k++) {
       const key = store.field(k, 'key')

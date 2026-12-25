@@ -1,3 +1,4 @@
+import { askerBorn } from './askers'
 import { CIV, SALT, STAGE, TP } from './config'
 import { contact } from './contact'
 import { between, expDraw } from './draws'
@@ -14,6 +15,7 @@ import { claimLight, emit, moveLight, newCiv, scheduleDusk } from './world'
 
 export function foundMinds(w: CivWorld, birth: Birth, year: number): Civ {
   const civ = newCiv(w, { home: birth.home, slot: birth.slot, run: birth.run, ice: birth.ice, galaxy: w.graph.galaxy[birth.home], born: year, stage: STAGE.rising, parent: -1 })
+  askerBorn(w, civ)
   enterStage(w, civ, STAGE.rising, year, CIV.riseBase + expDraw(w.seed, civ.id, year, SALT.rise, CIV.riseMean))
   scheduleDusk(w, civ, year)
   emit(w, 'found', civ.id, year, 0, birth.home)

@@ -9,7 +9,7 @@ import type { FeedRecord } from '../src/worker/feed'
 import type { ResumeState } from '../src/worker/protocol'
 import { openSimHost, SimHost } from '../src/worker/simHost'
 
-const FIXTURE = new URL('./fixtures/save-seed2.2200.minds.v8.gz', import.meta.url).pathname
+const FIXTURE = new URL('./fixtures/save-seed2.2400.minds.v8.gz', import.meta.url).pathname
 const FIXTURE_STEPS = 1000
 const ROUND_TRIP_STEPS = 300
 const TIMEOUT = 300_000

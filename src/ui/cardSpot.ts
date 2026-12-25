@@ -13,7 +13,7 @@ export class CardSpot {
   constructor(
     private readonly parent: HTMLElement,
     private readonly card: HTMLElement,
-    private readonly more: HTMLElement,
+    more: HTMLElement,
   ) {
     this.observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => requestAnimationFrame(() => this.measure()))
     this.observer?.observe(card)
@@ -41,23 +41,28 @@ export class CardSpot {
     const top = open ? card.getBoundingClientRect().top : 0
     const cover = open && bar !== null ? Math.max(0, bar.top - top) : 0
     this.set('--card-lift', cover)
-    this.set('--more-lift', open && this.more.getClientRects().length > 0 ? top - this.more.getBoundingClientRect().top : 0)
+    const more = this.shownOf('.card-more')
+    this.set('--more-lift', open && more !== undefined ? top - more.getBoundingClientRect().top : 0)
     if (cover !== this.covered) {
       this.covered = cover
       this.onCover(cover)
     }
   }
 
-  /* The card that shows: a question or the life line of a watched people can stand in the place of the selected body's. */
+  /* The card that shows: a people's can stand in the place of the selected body's. */
   private front(): HTMLElement {
-    const cards = [...this.parent.querySelectorAll<HTMLElement>(':scope > .card')]
-    for (const node of cards) {
+    return this.shownOf('.card') ?? this.card
+  }
+
+  private shownOf(name: string): HTMLElement | undefined {
+    const nodes = [...this.parent.querySelectorAll<HTMLElement>(`:scope > ${name}`)]
+    for (const node of nodes) {
       if (!this.seen.has(node)) {
         this.seen.add(node)
         this.observer?.observe(node)
       }
     }
-    return cards.find((node) => node.getClientRects().length > 0) ?? this.card
+    return nodes.find((node) => node.getClientRects().length > 0)
   }
 
   private boxOf(selector: string): DOMRect | null {

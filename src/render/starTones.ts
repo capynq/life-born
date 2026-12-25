@@ -48,3 +48,15 @@ export class StarTones {
     }
   }
 }
+
+const tones = new Map<StarKind, StarTones>()
+
+/* The one set of tables of a kind; the last radius and time it was prepared for hold. */
+export function tonesOf(kind: StarKind): StarTones {
+  let kept = tones.get(kind)
+  if (kept === undefined) {
+    kept = new StarTones(kind)
+    tones.set(kind, kept)
+  }
+  return kept
+}

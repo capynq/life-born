@@ -8,7 +8,6 @@ const INTENT_MS = 4000
 
 export class CardTabs {
   readonly mainPane: HTMLDivElement
-  readonly civPane: HTMLDivElement
   private tab: CardTab = 'main'
   private key = ''
   private hasCiv = false
@@ -16,8 +15,11 @@ export class CardTabs {
 
   constructor(private readonly onChange: (tab: CardTab) => void) {
     this.mainPane = element('div', 'card-pane')
-    this.civPane = element('div', 'card-pane card-civ-pane')
-    this.civPane.hidden = true
+  }
+
+  /* Which place the card is for, '' for none. */
+  get place(): string {
+    return this.key
   }
 
   get current(): CardTab {
@@ -44,7 +46,6 @@ export class CardTabs {
       this.tab = 'civ'
     }
     this.hasCiv = hasCiv
-    this.apply()
     return this.current
   }
 
@@ -58,13 +59,6 @@ export class CardTabs {
       return
     }
     this.tab = tab
-    this.apply()
     this.onChange(tab)
-  }
-
-  private apply(): void {
-    const civ = this.current === 'civ'
-    this.mainPane.hidden = civ
-    this.civPane.hidden = !civ
   }
 }

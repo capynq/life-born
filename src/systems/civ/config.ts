@@ -134,6 +134,9 @@ export const CIV = {
   pairTrade: 0.7,
 } as const
 
+/* Why a people may ask the player (CivWorld.askers, one bit each): the key on its card, or a saved home world. */
+export const ASKER = { key: 1, world: 2 } as const
+
 export const STAGE = { rising: 0, settled: 1, worldwide: 2, spacefaring: 3, starfaring: 4, inward: 5, ended: 6 } as const
 
 export const TP = { filter: 0, leap: 1, contact: 2, crisis: 3, shortage: 4, brink: 5 } as const

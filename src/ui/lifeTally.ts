@@ -1,24 +1,22 @@
 import { element, setText } from './dom'
 import { iconSvg } from './icons'
-import { TICK_MS } from './lifeLine.constants'
-import type { StripView } from './lifeLine.types'
-import { LIFE_TEXT } from './lifeText'
+import type { PeopleStars } from './people/peopleCard.types'
+import { PEOPLE_TEXT, starsLabel } from './people/peopleText'
 import { attachElementTip, type TipLayer } from './tooltip'
 
-/* The stars the people watched holds, with the last ones won or lost beside them for a moment. */
+/* The stars the people shown holds, with the last ones won or lost beside them while they are news (starTide.ts). */
 export class LifeTally {
   readonly root: HTMLSpanElement
   private readonly stars: HTMLSpanElement
   private readonly tick: HTMLSpanElement
   private readonly arrow: HTMLSpanElement
   private readonly delta: HTMLSpanElement
-  private countAt = -1
-  private timer: ReturnType<typeof setTimeout> | null = null
+  private sig = ''
 
   constructor(tips: TipLayer) {
     this.root = element('span', 'life-tally')
     this.root.tabIndex = 0
-    this.root.dataset.tip = LIFE_TEXT.stars
+    this.root.dataset.tip = PEOPLE_TEXT.stars
     this.root.setAttribute('role', 'img')
     attachElementTip(tips, this.root)
     this.stars = element('span', 'life-num')
@@ -31,36 +29,20 @@ export class LifeTally {
     this.root.append(this.stars, star, this.tick)
   }
 
-  forget(): void {
-    this.countAt = -1
-    this.tick.className = 'life-tick'
-  }
-
-  show(count: StripView['count']): void {
+  show(count: PeopleStars | null): void {
     this.root.hidden = count === null
-    if (count === null) {
+    const sig = count === null ? '' : `${count.stars}|${count.delta}`
+    if (count === null || sig === this.sig) {
       return
     }
-    setText(this.stars, String(count.stars))
-    this.root.setAttribute('aria-label', `${LIFE_TEXT.stars}: ${count.stars}`)
-    if (count.at === this.countAt) {
-      return
+    this.sig = sig
+    const { stars, delta } = count
+    setText(this.stars, String(stars))
+    this.root.setAttribute('aria-label', starsLabel(stars, delta))
+    this.tick.className = `life-tick${delta > 0 ? ' is-up' : delta < 0 ? ' is-down' : ''}`
+    if (delta !== 0) {
+      this.arrow.innerHTML = iconSvg(delta > 0 ? 'rise' : 'fall')
+      setText(this.delta, String(Math.abs(delta)))
     }
-    const first = this.countAt < 0
-    this.countAt = count.at
-    if (first || count.delta === 0) {
-      return
-    }
-    const up = count.delta > 0
-    this.arrow.innerHTML = iconSvg(up ? 'rise' : 'fall')
-    setText(this.delta, String(Math.abs(count.delta)))
-    this.tick.className = `life-tick ${up ? 'is-up' : 'is-down'}`
-    if (this.timer !== null) {
-      clearTimeout(this.timer)
-    }
-    this.timer = setTimeout(() => {
-      this.tick.className = 'life-tick'
-      this.timer = null
-    }, TICK_MS)
   }
 }

@@ -40,7 +40,7 @@ describe('news of a people', () => {
 })
 
 describe('an open list, tag or card repaints when a shield changes', () => {
-  const row: RailRowView = { civ: 7, name: 'name', hue: '#fff', emblem: 'one', stageIcon: '', stageText: 'stage', stars: 0, badge: '', badgeIcon: '', tone: 'calm', trouble: false, ended: false }
+  const row: RailRowView = { civ: 7, name: 'name', hue: '#fff', emblem: 'one', stageIcon: '', stageText: 'stage', stars: 0, badge: '', badgeIcon: '', tone: 'calm', trouble: false, sign: false, ended: false }
   const news: RailNewsView = { key: 'k', civ: 7, hue: '#fff', emblem: 'one', title: 'title', text: 'text' }
   const view = (emblem: string): RailView => ({ rows: [{ ...row, emblem }], count: 1, countTip: '', news: { ...news, emblem }, view: false, selected: -1, watching: -1 })
 
@@ -83,7 +83,7 @@ describe('an open list, tag or card repaints when a shield changes', () => {
 })
 
 describe('a row that leaves the rail under a still pointer', () => {
-  const rowOf = (civ: number): RailRowView => ({ civ, name: `n${civ}`, hue: '#fff', emblem: '', stageIcon: '', stageText: 'stage', stars: 0, badge: '', badgeIcon: '', tone: 'calm', trouble: false, ended: false })
+  const rowOf = (civ: number): RailRowView => ({ civ, name: `n${civ}`, hue: '#fff', emblem: '', stageIcon: '', stageText: 'stage', stars: 0, badge: '', badgeIcon: '', tone: 'calm', trouble: false, sign: false, ended: false })
   const viewOf = (civs: number[]): RailView => ({ rows: civs.map(rowOf), count: civs.length, countTip: '', news: null, view: false, selected: 8, watching: -1 })
 
   const withPage = (run: (root: StubElement) => void | Promise<void>): Promise<void> => {

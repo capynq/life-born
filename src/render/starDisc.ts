@@ -72,7 +72,7 @@ export function starReachPx(view: StarView, i: number, zoom: number, seed: numbe
 export function bodyDiscPx(view: StarView & Pick<BodyView, 'kind'>, i: number, zoom: number, seed: number): number {
   const kind = view.kind[i]
   if (kind === Kind.Planet && ((view.flags?.[i] ?? 0) & Flag.Rogue) !== 0) {
-    return lostWorldPx(view, i, idAt(view, i), seed) * lodGrow(zoom)
+    return lostWorldPx(view, i, idAt(view, i), seed, zoom)
   }
   return kind === Kind.Star ? starReachPx(view, i, zoom, seed) : clampedRadiusPx(kind, Math.max(1, view.radius[i] * zoom), zoom)
 }
