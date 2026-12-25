@@ -18,17 +18,29 @@ export class Halo {
 
   constructor(layers: readonly HaloLayer[]) {
     this.reach = Math.max(...layers.map((l) => l.reach))
+    const left = new Float64Array(this.keep.length).fill(1)
+    for (const layer of layers) {
+      this.dim(left, layer)
+    }
+    for (let k = 0; k < left.length; k++) {
+      this.keep[k] = Math.round(255 * clamp(left[k]))
+    }
+  }
+
+  /* What one light leaves of the dark. It has only so many steps: what each leaves is worked out once. */
+  private dim(left: Float64Array, { reach, colour, strength, steps }: HaloLayer): void {
+    const [red, green, blue] = colour.map((c) => Float64Array.from({ length: steps + 1 }, (_, step) => 1 - (c / 255) * strength * (step / steps)))
     for (let bin = 0; bin < BINS; bin++) {
-      const at = Math.sqrt(bin / BINS) * this.reach
+      const fall = clamp(1 - (Math.sqrt(bin / BINS) * this.reach) / reach) ** 2 * steps
+      if (fall === 0) {
+        return
+      }
       for (let b = 0; b < 16; b++) {
-        for (let channel = 0; channel < 3; channel++) {
-          let left = 1
-          for (const { reach, colour, strength, steps } of layers) {
-            const fall = clamp(1 - at / reach) ** 2
-            left *= 1 - (colour[channel] / 255) * strength * (Math.floor(fall * steps + BAYER[b]) / steps)
-          }
-          this.keep[(bin * 16 + b) * 3 + channel] = Math.round(255 * clamp(left))
-        }
+        const step = Math.floor(fall + BAYER[b])
+        const k = (bin * 16 + b) * 3
+        left[k] *= red[step]
+        left[k + 1] *= green[step]
+        left[k + 2] *= blue[step]
       }
     }
   }

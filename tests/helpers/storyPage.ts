@@ -13,6 +13,7 @@ import type { Ground, GroundAsk } from '../../src/story/land/ground/ground'
 import { bakeGround } from '../../src/story/land/ground/bakeGround'
 import { Lore } from '../../src/story/lore/lore'
 import type { Scene } from '../../src/story/play/scene'
+import { Wheel } from '../../src/story/map/wheel'
 import { Universe } from '../../src/story/sky/universe'
 import { Arrival } from '../../src/story/start/arrival'
 import type { Found } from '../../src/story/start/cradle'
@@ -143,7 +144,7 @@ export function wakeStory(frame: FrameData, seed: number, story: StoryState, sto
   const globes = new GlobeClient()
   const options = { count: 10000, gasFraction: 0.75, darkEnergy: 0 }
   const journey = new Journey({
-    loop: loop as never, stage: { screen, cell: () => 1 } as never, input, link, sky: new Universe(link.matter), globes, needs, lore, did: () => undefined,
+    loop: loop as never, stage: { screen, cell: () => 1 } as never, input, wheel: new Wheel(canvas as never as HTMLElement), link, sky: new Universe(link.matter), globes, needs, lore, did: () => undefined,
     burst: {} as never, calm: false, universe: { seed, options: options as never, resumed: null }, env,
   })
   const step = (seconds: number): void => {

@@ -1,6 +1,7 @@
 import type { Screen } from '../../base/screen'
 import type { Flight } from '../../flight/flight'
 import type { Input } from '../../flight/input'
+import { oldWorldOf } from '../../glint/oldWorld'
 import type { Finds } from '../../hands/finds'
 import type { Pose } from '../../paint/shipPaint'
 import type { Look } from '../pick'
@@ -19,18 +20,27 @@ export class Scout {
 
   /* `able`: she is there, and nothing else is to be done now. */
   step(dt: number, able: boolean, high: number): void {
-    const { input } = this
+    const { input, flight, finds } = this
     const on = able && (input.aim || input.down(KEY) === 1)
-    if (this.ray.step(dt, on ? this.look(high) : null, (l) => spaceSights(this.flight, l))) {
+    if (this.ray.step(dt, on ? this.look(high) : null, (l) => spaceSights(flight, l, finds.known ? null : oldWorldOf(flight.system, finds)))) {
       this.tell()
     }
+  }
+
+  private get grown(): boolean {
+    return this.flight.needs.grown.has('eye')
+  }
+
+  /* How far her light goes, as a share of the picture's height. */
+  get share(): number {
+    return this.grown ? REACH.share : REACH.weak
   }
 
   private look(high: number): Look {
     const { input, flight } = this
     const { px: x, py: y } = flight.lens
     const aim = input.aim || (input.byMouse && input.seen) ? { x: input.mx, y: input.my } : null
-    return { x, y, dir: aim === null ? flight.ship.heading : Math.atan2(aim.y - y, aim.x - x), aim, reach: high * REACH.share }
+    return { x, y, dir: aim === null ? flight.ship.heading : Math.atan2(aim.y - y, aim.x - x), aim, reach: high * this.share }
   }
 
   /* What was looked at long enough is known from now on, and its gauge answers. */
@@ -46,7 +56,9 @@ export class Scout {
     }
     if (age > TELLS.part) {
       const w = worldOf(flight.system, sight)
-      finds.lore.note('sky', sight.word)
+      if (sight.word !== '') {
+        finds.lore.note('sky', sight.word)
+      }
       if (w !== undefined) {
         finds.scan(w === null ? null : flight.system.facts.planets[w.planet].slot, w?.moon ?? -1)
       }

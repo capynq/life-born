@@ -1,6 +1,7 @@
 import { clamp } from '../base/math'
 import type { Part } from '../flight/needs'
 import { PARTS } from '../flight/ship.constants'
+import { isLimb, isPiece, limbOf, type Limb } from '../grow/grown'
 import { FORE } from '../land/ground/ground.constants'
 import type { Cell } from '../land/here'
 import { SHIP } from '../land/land.constants'
@@ -12,13 +13,14 @@ import type { Load } from './things/load'
 import type { Seam, Spot } from './weld/seam'
 
 /* Where a thing can be put into her or on her. */
-export type Goal = 'hatch' | Part
+export type Place = Part | Limb
+export type Goal = 'hatch' | Place
 
 const HALF = SHIP.len / 2
 /* A part drawn so far up in the picture lies behind her middle: one stands at her side then. */
 const BEHIND = 4
 const STAND = { hatch: 15, front: 16, back: 4, side: 32, wide: 34 } as const
-/* What is not iron goes to the hatch rather, and iron to what is broken. */
+/* What fits nowhere on her goes to the hatch from further off, and all else to its place rather. */
 const LIKES = { hatch: 8, part: 3 } as const
 
 /* The places on her hull that the hands can reach, in the picture of the ground. */
@@ -56,12 +58,22 @@ export class HullSpots {
     return { col: ship.col + (back ? (x < 0 ? -STAND.side : STAND.side) : clamp(x, -STAND.wide, STAND.wide)), row: ship.row + (back ? STAND.back : STAND.front) }
   }
 
-  wants(part: Part): boolean {
-    return this.bench.needs.hurt(part) && !this.seams.some((k) => k.part === part)
+  /* A broken part wants iron, and one that is ripe to grow its piece. */
+  wants(place: Place): boolean {
+    const { needs, finds } = this.bench
+    return !this.seams.some((k) => k.part === place) && (isLimb(place) ? needs.grown.ripe(place, finds.lore.finds) : needs.hurt(place))
   }
 
   get wanting(): Part[] {
     return PARTS.filter((k) => this.wants(k))
+  }
+
+  /* The places on her that would take such a thing now. */
+  open(kind: Load): Place[] {
+    if (kind === 'iron') {
+      return this.wanting
+    }
+    return isPiece(kind) ? [limbOf(kind)].filter((k) => this.wants(k)) : []
   }
 
   /* What would take a thing held or falling at a place of the picture. */
@@ -70,9 +82,10 @@ export class HullSpots {
       const h = this.at(g)
       return Math.hypot(h.x - x, h.y - y)
     }
-    let best = far('hatch') - (kind === 'iron' ? 0 : LIKES.hatch)
+    const open = this.open(kind)
+    let best = far('hatch') - (open.length > 0 || kind === 'iron' ? 0 : LIKES.hatch)
     let out: Goal = 'hatch'
-    for (const k of kind === 'iron' ? this.wanting : []) {
+    for (const k of open) {
       const d = far(k) - LIKES.part
       if (d < best) {
         best = d

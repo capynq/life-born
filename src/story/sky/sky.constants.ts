@@ -44,5 +44,8 @@ export const CROWD = { count: 15, wide: 0.0062, sets: 32, bright: 0.42 }
 /* A new star swells up over so many seconds. */
 export const BORN_S = 1.4
 
-/* The faintest, farthest lights behind everything. */
-export const DEEP = { count: 420, tile: 1100, slide: 0.06 }
+/* The faintest, farthest lights behind everything, and what is left of them where no star is to be mistaken for one. */
+export const DEEP = { count: 420, tile: 1100, slide: 0.06, least: 0.3 }
+
+/* A lane through the gas: from so near its middle it is empty, and what was in it lies heaped along both sides. */
+export const PARTED = { bare: 0.3, heap: 1.25, soft: 0.45, much: 0.9 }

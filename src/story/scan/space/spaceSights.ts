@@ -3,7 +3,7 @@ import type { Flight } from '../../flight/flight'
 import { rigPrepsOf } from '../../globes/rigPreps'
 import type { Rock, World } from '../../system/storySystem'
 import type { Look, Sight } from '../pick'
-import { REACH, ROCKS, STONE, TELL, type Tell } from './space.constants'
+import { OLD_SHIP, REACH, ROCKS, STONE, TELL, type Tell } from './space.constants'
 import { tellOf } from './tells'
 
 const SUN_ID = 'sun'
@@ -31,12 +31,12 @@ function touch(l: Look, x: number, y: number, r: number): { x: number; y: number
 }
 
 /* A body as it stands on the picture; only what is disc of it is run over by the light. */
-function bodySight(l: Look, id: string, at: { x: number; y: number; r: number }, { model, c, word, use }: Tell): Sight {
+function bodySight(l: Look, id: string, at: { x: number; y: number; r: number }, { model, size, c, word, use }: Tell): Sight {
   const e = clamp(at.r, REACH.least, REACH.most)
   const on = touch(l, at.x, at.y, at.r)
   const dx = on.x - at.x
   const dy = on.y - at.y
-  return { ...on, id, rx: e, ry: e, model, seed: 0, c, word, use, top: at.y - at.r, cover: (i, j) => Math.hypot(dx + i, dy + j) <= at.r }
+  return { ...on, id, rx: e, ry: e, model, size, seed: 0, c, word, use, top: at.y - at.r, cover: (i, j) => Math.hypot(dx + i, dy + j) <= at.r }
 }
 
 function rockSight(k: Rock, x: number, y: number, r: number): Sight {
@@ -45,8 +45,8 @@ function rockSight(k: Rock, x: number, y: number, r: number): Sight {
   return { id: `rock${k.shape}`, x, y, rx: e, ry: e, model: 'stone', seed: k.shape, c: ROCKS[word], word }
 }
 
-/* All her light can find, in cells of the picture: the sun, the worlds and their moons, and the stones of a belt. */
-export function spaceSights(f: Flight, l: Look): Sight[] {
+/* All her light can find, in cells of the picture: the sun, the worlds and their moons, and the stones of a belt. `old`: the world that tells of the old ship. */
+export function spaceSights(f: Flight, l: Look, old: World | null = null): Sight[] {
   const { lens, system, rocks } = f
   const preps = rigPrepsOf(system)
   const out: Sight[] = []
@@ -58,7 +58,7 @@ export function spaceSights(f: Flight, l: Look): Sight[] {
   for (const w of system.worlds) {
     const at = { x: lens.x(w.x), y: lens.y(w.y), r: w.r * lens.z }
     if (near(at.x, at.y, at.r)) {
-      out.push(bodySight(l, `${WORLD_ID}${w.id}`, at, tellOf(w, preps[w.id].prep)))
+      out.push(bodySight(l, `${WORLD_ID}${w.id}`, at, w === old ? OLD_SHIP : tellOf(w, preps[w.id].prep)))
     }
   }
   if (lens.z > STONE.zoom) {

@@ -1,6 +1,7 @@
 import type { Flight } from '../flight/flight'
 import type { GlobeClient } from '../globes/globeClient'
 import { rigPrepsOf } from '../globes/rigPreps'
+import { oldWorldOf } from '../glint/oldWorld'
 import { canLand } from '../land/ground/groundWorld'
 import type { Input } from '../flight/input'
 import type { Act, Cue, Place } from '../hints/cue'
@@ -44,6 +45,8 @@ export interface LandingPorts {
   finds: LandPorts['finds']
   /* An act the hints show was done. */
   did(act: Act): void
+  /* She can leap to other stars. */
+  leaps(): boolean
 }
 
 /* The flight and the landings of one system, one at a time: a click on the world she is over takes her down. */
@@ -55,6 +58,7 @@ export class Landings implements Scene {
   private time = 0
   private light = 0
   private renewed = 0
+  private nowS = 0
 
   constructor(private readonly ports: LandingPorts) {
     const { input, flight, calm, sow, runTo, finds } = ports
@@ -67,8 +71,9 @@ export class Landings implements Scene {
         return ports.news(w === null ? -1 : flight.system.facts.planets[w.planet].slot, w?.moon ?? -1)
       },
       done: (over) => this.rise(over),
+      oldWorld: () => ports.scene.glint?.face(this.nowS) ?? null,
     })
-    this.sky = new SkyCues(ports.scene, finds, ports.did)
+    this.sky = new SkyCues(ports.scene, finds, ports)
     this.ground = new GroundCues(this.land, input, ports.did)
   }
 
@@ -86,6 +91,12 @@ export class Landings implements Scene {
 
   get down(): boolean {
     return this.world !== null
+  }
+
+  /* The planet she stands on, by its slot; -1 in space and on a moon. */
+  get on(): number {
+    const { world, ports } = this
+    return world === null || world.moon >= 0 ? -1 : ports.flight.system.facts.planets[world.planet].slot
   }
 
   get asleep(): boolean {
@@ -144,6 +155,7 @@ export class Landings implements Scene {
     const { lens, ship, system } = flight
     const planet = system.facts.planets[w.planet]
     this.world = w
+    this.seek(w)
     this.light = Math.atan2(-w.y, -w.x)
     this.time = globeTime(since, flight.t)
     const fall: Fall = {
@@ -155,6 +167,14 @@ export class Landings implements Scene {
       fast: smooth(DASH.from, DASH.most, ship.speed),
     }
     this.land.begin(fall)
+  }
+
+  /* The old ship has her place before one comes down on her world. */
+  private seek(w: World): void {
+    const { flight, finds, scene } = this.ports
+    if (oldWorldOf(flight.system, finds) === w) {
+      scene.glint?.find(w)
+    }
   }
 
   private behind(s: Screen, x: number, y: number, r: number, nowS: number): void {
@@ -207,6 +227,7 @@ export class Landings implements Scene {
   }
 
   paint(s: Screen, nowS: number): void {
+    this.nowS = nowS
     ;(this.world === null ? this.ports.scene : this.land).paint(s, nowS)
   }
 }

@@ -7,7 +7,8 @@ import { Finds, noFinds, type FindsState, type GroundKey } from '../src/story/ha
 import type { Reach } from '../src/story/hands/weld/seam'
 import { Seam } from '../src/story/hands/weld/seam'
 import { Works } from '../src/story/hands/works'
-import { furnish, lumpsOf, noYard } from '../src/story/hands/yard/yard'
+import { lumpsOf } from '../src/story/hands/yard/lumps'
+import { furnish, noYard } from '../src/story/hands/yard/yard'
 import { Afoot } from '../src/story/land/afoot'
 import { Puffs } from '../src/story/land/craft/puffs'
 import { Shuttle } from '../src/story/land/craft/shuttle'
@@ -36,7 +37,7 @@ function scene(kept: FindsState = noFinds({ slot: 2, moon: -1, spot: -1 }), key 
   pilot.put({ col: ship.col, row: ship.row + 16 }, null)
   const needs = new Needs()
   const finds = new Finds(kept)
-  const works = new Works({ here, ship, pilot, needs, finds, puffs: new Puffs(), tracks: new Tracks(), yard: noYard(), water: () => null, sow: () => undefined })
+  const works = new Works({ here, ship, pilot, needs, finds, puffs: new Puffs(), tracks: new Tracks(), yard: noYard(), water: () => null, sow: () => undefined, oldWorld: () => null })
   works.arrive(GROUND, PREP, key)
   const still: Reach = { x: -999, y: -999, held: false, key: false, pressed: false, wx: 0, wy: 0 }
   const run = (s: number, r: Partial<Reach> = {}): void => {
@@ -76,7 +77,7 @@ describe('what lies on a ground', () => {
     expect(at(0.00001, false)).toBe(0)
     expect(at(0.00001, true)).toBe(1)
     expect(at(METAL_RICH_Z, false)).toBeGreaterThan(at(METAL_POOR_Z, false))
-    const { things, wreck } = furnish(GROUND, PREP, { ...KEY, slot: 3 }, new Finds(noFinds(null)))
+    const { things, wreck } = furnish(GROUND, PREP, { ...KEY, slot: 3 }, new Finds(noFinds(null)), new Needs().grown)
     expect(wreck).toBeNull()
     expect(things.length).toBeLessThanOrEqual(lumpsOf(PREP, GROUND.airless))
   })
@@ -117,7 +118,7 @@ describe('taking and putting', () => {
     expect(s.hands.plates.length).toBe(1)
     s.hands.stow()
     expect(s.needs.hold.length).toBe(1)
-    s.hands.unload()
+    s.hands.hold.unload()
     expect(s.needs.hold.length).toBe(0)
     expect(s.hands.plates.length).toBe(1)
     s.run(1)

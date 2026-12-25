@@ -1,3 +1,4 @@
+import type { Sheet } from '../globes/globeClient'
 import type { Needs } from '../flight/needs'
 import type { Puffs } from '../land/craft/puffs'
 import type { Shuttle } from '../land/craft/shuttle'
@@ -18,6 +19,8 @@ export interface Bench {
   tracks: Tracks
   finds: Finds
   yard: Yard
+  /* The old ship's world as small as a lens, null until it was seen. */
+  oldWorld(): Sheet | null
   /* Whether the water at a place has life in it; null where there is none to scoop. */
   water(at: Cell): 'water' | 'green' | null
   /* Living water runs out here. */

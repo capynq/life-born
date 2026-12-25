@@ -49,8 +49,22 @@ function cap(p: Screen, key: Key, size: Size, { x, y, a, down }: Drawn): void {
   rowsAt(p, mark, x + Math.floor((w - mark[0].length) / 2), y + sink + Math.floor((h - mark.length) / 2), down ? INK.lit : INK.letter, a)
 }
 
+type Button = 'left' | 'right' | 'wheel'
+const BUTTONS: ReadonlySet<Key> = new Set<Button>(['left', 'right', 'wheel'])
+const isButton = (key: Key): key is Button => BUTTONS.has(key)
+
+/* The wheel between the buttons; it rolls a row on when it is turned. */
+function wheel(p: Screen, { x, y, a, down }: Drawn): void {
+  const mid = (MOUSE.w - 1) / 2
+  for (let j = 2; j < 9; j++) {
+    for (let i = mid - 1; i <= mid + 1; i++) {
+      p.ink(x + i, y + j, (j + (down ? 1 : 0)) % 3 === 0 ? INK.side : INK.lit, a)
+    }
+  }
+}
+
 /* The mouse from above, one of its buttons lit. */
-function mouse(p: Screen, right: boolean, { x, y, a, down }: Drawn): void {
+function mouse(p: Screen, button: Button, { x, y, a, down }: Drawn): void {
   const { w, h } = MOUSE
   const mid = (w - 1) / 2
   for (let j = 0; j < h; j++) {
@@ -58,7 +72,7 @@ function mouse(p: Screen, right: boolean, { x, y, a, down }: Drawn): void {
     for (let i = cut; i < w - cut; i++) {
       const rim = i === cut || i === w - 1 - cut || j === 0 || j === h - 1 || (cut === 1 && (i < 3 || i > w - 4))
       const split = j === 6 || (i === mid && j < 6)
-      const mine = j < 6 && (right ? i > mid : i < mid)
+      const mine = j < 6 && (button === 'right' ? i > mid : button === 'left' && i < mid)
       p.ink(x + i, y + j, rim || split ? INK.edge : mine ? (down ? INK.lit : [150, 124, 66]) : INK.face, a)
     }
   }
@@ -67,7 +81,7 @@ function mouse(p: Screen, right: boolean, { x, y, a, down }: Drawn): void {
 /* How much room a key takes. */
 export function roomOf(key: Key, size: Size): { w: number; h: number } {
   const { w, h } = KEY[size]
-  if (key === 'left' || key === 'right') {
+  if (isButton(key)) {
     return MOUSE
   }
   if (key === 'wasd') {
@@ -78,8 +92,11 @@ export function roomOf(key: Key, size: Size): { w: number; h: number } {
 
 export function paintKey(p: Screen, key: Key, size: Size, at: Drawn): void {
   const { w, h } = KEY[size]
-  if (key === 'left' || key === 'right') {
-    mouse(p, key === 'right', at)
+  if (isButton(key)) {
+    mouse(p, key, at)
+    if (key === 'wheel') {
+      wheel(p, at)
+    }
   } else if (key === 'ad') {
     cap(p, 'a', size, at)
     cap(p, 'd', size, { ...at, x: at.x + w + GAP })

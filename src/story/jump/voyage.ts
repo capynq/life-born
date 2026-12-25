@@ -1,0 +1,191 @@
+import type { Cradle } from '../../features/acts/cradle'
+import { Kind } from '../../sim/bodies'
+import { Dissolve } from '../base/dissolve'
+import type { Needs } from '../flight/needs'
+import type { Input } from '../flight/input'
+import type { Finds } from '../hands/finds'
+import type { Act } from '../hints/cue'
+import type { Pose } from '../paint/shipPaint'
+import type { Backdrop } from '../play/backdrop'
+import type { FlightScene } from '../play/flightScene'
+import type { Landings } from '../play/landings'
+import type { Loop } from '../play/loop'
+import type { StarWatch } from '../play/starWatch'
+import type { WorldNews } from '../play/worldNews'
+import type { Universe } from '../sky/universe'
+import type { SkyView } from '../sky/view'
+import type { Link } from '../start/link'
+import { starFactsAt, type StarFacts } from '../system/starFacts'
+import { Chart, type StarNote } from '../map/stars/chart'
+import { Draw } from '../map/draw'
+import { MapScene } from '../map/mapScene'
+import { MapSky } from '../map/mapSky'
+import { noteOf, worldsOf } from '../map/stars/noted'
+import { yearsOf, type Way } from '../map/stars/reach'
+import type { Wheel } from '../map/wheel'
+import { Leap } from './leap'
+import { Passage } from './passage'
+import { fuelAfter } from './price'
+import { indexIn, thereAt, type There } from './there'
+
+/* What the ship can do besides flying. Nothing here sets it: her growth does. */
+export interface Grown {
+  jump: boolean
+}
+
+export interface VoyageState {
+  grown: Grown
+  chart: StarNote[]
+}
+
+/* The star she is at, as far as the map wants to know it. */
+export interface Here {
+  cradle: Cradle
+  since: number
+  /* Of her first world here, null until its surface is there. */
+  turn(): number | null
+  scene: FlightScene
+  landings: Landings
+  finds: Finds
+  watch: StarWatch
+  news: WorldNews
+  backdrop: Backdrop
+}
+
+export interface VoyagePorts {
+  loop: Loop
+  link: Link
+  sky: Universe
+  input: Input
+  needs: Needs
+  calm: boolean
+  wheel: Wheel
+  /* Hears of an act the hints show. */
+  did(act: Act): void
+  here(): Here | null
+  /* Writes down where and how she is. */
+  keep(): void
+  /* She leaves her star; until she is at one again nothing is written down. */
+  part(): void
+  arrive(there: There, view: SkyView, ship: Pose, way: number): void
+  lost(): void
+}
+
+/* The map and the way from star to star: what she knows of them, when the view is drawn back, and what a leap costs. */
+export class Voyage {
+  readonly chart = new Chart()
+  readonly grown: Grown = { jump: false }
+  private readonly draw: Draw
+  private readonly mapSky: MapSky
+  readonly fade = new Dissolve()
+  /* The planet she stood on when it was last written down. */
+  private stood = -1
+
+  constructor(private readonly ports: VoyagePorts) {
+    this.draw = new Draw(ports.wheel, ports.input, ports.calm)
+    this.mapSky = new MapSky(ports.sky)
+  }
+
+  get state(): VoyageState {
+    return { grown: { ...this.grown }, chart: this.chart.state }
+  }
+
+  restore({ grown, chart }: Partial<VoyageState>): void {
+    this.grown.jump ||= grown?.jump === true
+    if (chart !== undefined) {
+      this.chart.restore(chart)
+    }
+  }
+
+  /* Once a frame of the page. */
+  step(): void {
+    const { loop, wheel } = this.ports
+    const here = this.ports.here()
+    if (here === null || loop.now !== here.landings || here.landings.asleep) {
+      if (!(loop.now instanceof MapScene)) {
+        wheel.take()
+      }
+      return
+    }
+    if (here.landings.on !== this.stood) {
+      this.stood = here.landings.on
+      this.note(here)
+    }
+    if (this.draw.asked()) {
+      this.open(here)
+    }
+  }
+
+  private get year(): number {
+    return this.ports.link.frame?.worldYear ?? 0
+  }
+
+  private note({ cradle, since, turn, watch, finds, news, landings, scene }: Here): void {
+    const { link } = this.ports
+    const was = this.chart.of(cradle.hostId)
+    const seen = { cradle, since, turn: turn(), facts: scene.flight.system.facts, finds, dead: watch.star !== 'burns', year: link.frame?.worldYear ?? 0, on: landings.on, peopled: (slot: number) => news.of(slot, -1).peopled }
+    this.chart.keep(noteOf(seen, was))
+  }
+
+  private open(here: Here): void {
+    const { link, loop, input, calm, keep, did } = this.ports
+    const { landings, scene, cradle, backdrop } = here
+    link.look()
+    this.note(here)
+    did('map')
+    loop.go(new MapScene({
+      landings, scene, input, calm, sky: this.mapSky, behind: backdrop.seen, matter: link.matter, starId: cradle.hostId,
+      chart: this.chart, draw: this.draw, jumps: this.grown.jump,
+      worlds: (id) => (this.factsOf(id)?.planets.length ?? 0) > 0,
+      year: () => this.year,
+      gathers: keep,
+      read: (id) => this.read(id),
+      leap: (way, view, ship) => this.leap(here, way, view, ship),
+      done: () => loop.go(landings),
+    }))
+  }
+
+  private factsOf(id: number): StarFacts | null {
+    const { frame, seed } = this.ports.link
+    const index = frame === null ? -1 : indexIn(frame, id)
+    return frame === null || index < 0 || frame.kind[index] !== Kind.Star ? null : starFactsAt(frame, seed, index)
+  }
+
+  /* From afar her light tells how many worlds a star has, and no more. */
+  private read(id: number): void {
+    const facts = this.factsOf(id)
+    this.chart.read(id, facts === null ? [] : worldsOf(facts), this.year)
+    this.ports.did('read')
+  }
+
+  private leap(here: Here, { home, to, lights }: Way, view: SkyView, ship: Pose): void {
+    const { link, loop, sky, needs, input, calm, part, did } = this.ports
+    const years = yearsOf(to.units)
+    this.stood = -1
+    did('leap')
+    part()
+    const passage = new Passage(link.tempo, this.year, years)
+    const way = Math.atan2(to.dv, to.du)
+    loop.go(new Leap({
+      scene: here.scene, universe: sky, needs, input, calm, fade: this.fade, home, to, lights, years,
+      over: () => passage.over(link.frame),
+      done: (at, pose) => this.land([to.id, here.cradle.hostId], to.units, at, pose, way),
+    }, view, ship))
+  }
+
+  /* She comes out at the star she meant; when it burnt out on the way, at the one she left. */
+  private land(ids: readonly number[], units: number, view: SkyView, ship: Pose, way: number): void {
+    const { link, needs, arrive, lost } = this.ports
+    const { frame, seed } = link
+    needs.fuel = fuelAfter(needs.fuel, units)
+    link.look()
+    for (const id of ids) {
+      const there = frame === null ? null : thereAt(frame, seed, id, this.chart.of(id))
+      if (there !== null) {
+        arrive(there, view, ship, way)
+        return
+      }
+    }
+    lost()
+  }
+}

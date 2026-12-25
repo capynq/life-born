@@ -48,7 +48,7 @@ test('stones are made of what the star and the weather gave', () => {
 
 test('every drawing of light has lines, and keeps within its size', () => {
   const models = new Models()
-  for (const m of ['stone', 'plate', 'drop', 'sprout', 'nose', 'nozzle', 'dome', 'pod', 'leg', 'ship', 'globe', 'bands', 'star'] satisfies Model[]) {
+  for (const m of ['stone', 'plate', 'drop', 'sprout', 'nose', 'nozzle', 'dome', 'pod', 'leg', 'ship', 'globe', 'bands', 'star', 'rocket'] satisfies Model[]) {
     const all = models.of(m, 3)
     expect(all.length).toBeGreaterThan(3)
     expect(Math.max(...all.flatMap((l) => l.p.flat()).map(Math.abs))).toBeLessThan(1.35)

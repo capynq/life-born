@@ -1,6 +1,7 @@
 import type { Input } from '../flight/input'
 import { apart, groundAt, seenAt } from '../hands/bench'
 import type { Goal } from '../hands/hullSpots'
+import { isBall } from '../hands/things/load'
 import { MARK } from '../land/aboard/aboard.constants'
 import type { LandScene, Phase } from '../land/landScene'
 import { nearestOf } from '../land/footing'
@@ -60,7 +61,7 @@ export class GroundCues {
     const { held, loose, torch } = this.land.works.hands
     const bears = held.item?.kind ?? null
     if (this.phase === 'foot' && bears !== null && this.bore === null) {
-      this.did(bears === 'iron' ? 'take' : 'scoop')
+      this.did(isBall(bears) ? 'scoop' : 'take')
     }
     if (loose.sent.length > this.sent && this.bore !== null && bears === null) {
       this.did(loose.sent.at(-1)?.to === 'hatch' ? 'stow' : 'set')
@@ -117,7 +118,7 @@ export class GroundCues {
       return []
     }
     if (held.item !== null) {
-      const to = held.item.kind === 'iron' ? (spots.wanting.at(0) ?? 'hatch') : 'hatch'
+      const to = spots.open(held.item.kind).at(0) ?? 'hatch'
       return [this.onHull(to === 'hatch' ? 'stow' : 'set', to)]
     }
     const seam = spots.seams.find((k) => k.left > 0)

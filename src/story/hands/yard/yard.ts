@@ -1,13 +1,15 @@
 import { hash, TAU } from '../../base/math'
-import { metalTierOf, NEUTRAL_LOOK } from '../../../surface/look'
+import { LENS_ID, RICH } from '../../grow/grow.constants'
 import type { RigPrep } from '../../../render/closeBodyRig'
 import type { Ground } from '../../land/ground/ground'
 import { FORE, MIDDLE } from '../../land/ground/ground.constants'
 import type { Cell } from '../../land/here'
+import { isPiece, type Grown } from '../../grow/grown'
 import type { Finds, GroundKey } from '../finds'
 import { PLATES, SHAPES } from '../things/inks.constants'
 import type { Thing } from '../things/load'
-import { HULK } from './wreck.constants'
+import { lumpsOf } from './lumps'
+import { HULK, LENS_AT } from './wreck.constants'
 
 /* The old ship on the ground, and which way her nose lies. */
 export interface Wreck extends Cell {
@@ -21,8 +23,6 @@ export interface Yard {
   wreck: Wreck | null
 }
 
-/* Lumps of iron by how much metal the star was born with; where no air burns them up there is one more. */
-const LUMPS = [0, 1, 2, 4] as const
 const NEAR = { lumps: 60, lumpsOver: 100, plates: 46, platesOver: 46, free: 46, apart: 24, draws: 400 } as const
 const EVEN = 2
 
@@ -95,13 +95,26 @@ function scatter(g: Ground, about: Cell, n: number, seed: number, wreck: Wreck |
   return out
 }
 
-export function lumpsOf({ look = NEUTRAL_LOOK }: Pick<RigPrep, 'look'>, airless: boolean): number {
-  return LUMPS[metalTierOf(look.metals)] + (airless ? 1 : 0)
+/* What is left of her eye lies in the sand before her nose, or on the nearest open ground about her. */
+function lensOf(g: Ground, wreck: Wreck, plates: readonly Cell[]): Thing {
+  const from = Math.atan2(LENS_AT.row / FORE, LENS_AT.col)
+  const far = Math.hypot(LENS_AT.col, LENS_AT.row / FORE)
+  const at = (k: number): Cell => {
+    const a = from + (k % 2 === 0 ? 1 : -1) * Math.ceil((k % LENS_AT.round) / 2) * (TAU / LENS_AT.round)
+    const d = far + Math.floor(k / LENS_AT.round) * LENS_AT.step
+    return { col: Math.round(wreck.col + Math.cos(a) * d), row: Math.round(wreck.row + Math.sin(a) * d * FORE) }
+  }
+  const all = Array.from({ length: LENS_AT.round * LENS_AT.rings }, (_, k) => at(k))
+  const free = all.filter((q) => isOpen(g, q.col, q.row) && plates.every((k) => Math.hypot(k.col - q.col, k.row - q.row) > LENS_AT.apart))
+  /* Not behind her hull. */
+  const on = free.find((q) => q.row > wreck.row - LENS_AT.behind) ?? free[0] ?? all.find((q) => wetAt(g, q.col, q.row) === 0) ?? all[0]
+  return { kind: 'lens', ...on, id: LENS_ID, shape: 0, air: null }
 }
 
-/* All that lies on a ground, less what was taken from it. */
-export function furnish(g: Ground, prep: Pick<RigPrep, 'look'>, key: GroundKey, finds: Finds): Yard {
+/* All that lies on a ground, less what was taken from it. A piece of her that was taken and is hers no more lies where it was found. */
+export function furnish(g: Ground, prep: Pick<RigPrep, 'look'>, key: GroundKey, finds: Finds, grown: Grown): Yard {
   const wreck = finds.hasWreck(key) ? layWreck(g) : null
-  const things = wreck === null ? scatter(g, MIDDLE, lumpsOf(prep, g.airless), key.spot, null) : scatter(g, wreck, HULK.plates, key.spot, wreck)
-  return { key, wreck, things: things.filter((k) => !finds.gone(key, k.id)) }
+  const iron = wreck === null ? scatter(g, MIDDLE, lumpsOf(prep, g.airless) + (g.holds === 'iron' ? RICH : 0), key.spot, null) : scatter(g, wreck, HULK.plates, key.spot, wreck)
+  const things = wreck === null ? iron : [...iron, lensOf(g, wreck, iron)]
+  return { key, wreck, things: things.filter((k) => (isPiece(k.kind) ? !grown.owns(k.kind) : !finds.gone(key, k.id))) }
 }

@@ -1,6 +1,8 @@
 import { clamp, mix, smooth, turnTo, type RGB } from '../base/math'
 import type { Screen } from '../base/screen'
 import { Soft } from '../base/soft'
+import { ROUND_HOLO } from '../grow/grow.constants'
+import { paintBow, paintPlaceOf } from '../grow/sockets'
 import { Models } from './holo/models'
 import { paintHolo } from './holo/paintHolo'
 import { Letters } from './letters'
@@ -10,7 +12,7 @@ import { GLASS, SIZE } from './scan.constants'
 
 /* The light goes no wider than this, and so far where it finds nothing. */
 const FAN = { most: 26, none: 20, far: 84, part: 0.62 } as const
-const EDGE = { side: 48, top: 46 } as const
+const EDGE = { side: 50, top: 46, foot: 42 } as const
 const SIGN = 13
 
 export interface Spot {
@@ -118,10 +120,11 @@ export class Ray {
     const { onto } = this
     const x = onto.x(this.x.x)
     const y = onto.y(this.y.x)
+    const { size = SIZE.thing } = s
     const inside = (v: number): number => clamp(v, EDGE.side, p.w - EDGE.side)
-    const at = { x: inside(x), y: Math.min(y - s.ry, s.top === undefined ? Infinity : onto.y(s.top)) - SIZE.thing - 15 }
+    const at = { x: inside(x), y: Math.min(y - s.ry, s.top === undefined ? Infinity : onto.y(s.top)) - size - 15 }
     if (at.y < EDGE.top && s.top !== undefined) {
-      at.y = y - s.ry - SIZE.thing - 15
+      at.y = y - s.ry - size - 15
     }
     if (at.y < EDGE.top) {
       at.x = inside(x + (x > p.w / 2 ? -1 : 1) * (s.rx + 40))
@@ -130,6 +133,7 @@ export class Ray {
     if (Math.abs(at.x - hand.x) < 34 && Math.abs(at.y - hand.y) < 40 && y > hand.y) {
       at.x = inside(hand.x + (x >= hand.x ? 1 : -1) * 46)
     }
+    at.y = Math.min(at.y, p.h - EDGE.foot)
     return at
   }
 
@@ -139,21 +143,27 @@ export class Ray {
     if (s === null || look === null) {
       return
     }
+    const { size = SIZE.thing } = s
     const show = smooth(0.12, 0.62, age) * this.up.x
     const { x, y } = this.place(p, s, hand)
-    paintBeam(p, { x0: onto.x(this.x.x), y0: onto.y(this.y.x) - s.ry * 0.4, x1: x, y1: y + SIZE.thing * 0.8, wide: 9 }, s.c, show)
-    paintHolo(p, this.models.of(s.model, s.seed), s.c, { x, y, size: SIZE.thing, turn: t * 0.85, tilt: s.model === 'plate' ? 0.62 : 0.34, show, t })
+    paintBeam(p, { x0: onto.x(this.x.x), y0: onto.y(this.y.x) - s.ry * 0.4, x1: x, y1: y + size * 0.8, wide: 9 }, s.c, show)
+    paintHolo(p, this.models.of(s.model, s.seed), s.c, { x, y, size, turn: t * 0.85, tilt: s.model === 'plate' ? 0.62 : 0.34, show, t })
     const say = clamp((age - 0.5) / 0.28)
-    if (say > 0) {
-      const sign = s.use === undefined ? 0 : SIGN
+    if (s.sockets !== undefined && say > 0) {
+      paintBow(p, s.sockets, { x, y, r: ROUND_HOLO.r }, say)
+      paintPlaceOf(p, s.sockets, x + (x > p.w / 2 ? -1 : 1) * ROUND_HOLO.piece, y, t, say)
+    }
+    if (say > 0 && s.word !== '') {
+      const { use } = s
+      const sign = use === undefined ? 0 : SIGN
       const x0 = x - (letters.wide(s.word) + sign) / 2
-      const y0 = y - SIZE.thing - 15
+      const y0 = y - size - 15
       if (s.top !== undefined) {
         paintShade(p, x, y0 + 5, letters.wide(s.word) / 2 + sign + 6, say)
       }
       letters.paint(p, s.word, x0 + sign, y0, [mix(s.c[0], 255, 0.45), mix(s.c[1], 255, 0.45), mix(s.c[2], 255, 0.45)], say)
-      if (s.use !== undefined) {
-        paintSign(p, s.use, x0, y0)
+      if (use !== undefined) {
+        paintSign(p, use, x0, y0)
       }
     }
   }

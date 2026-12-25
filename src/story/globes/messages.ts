@@ -1,4 +1,5 @@
 import type { RigPrep } from '../../render/closeBodyRig'
+import type { Place } from '../grow/places'
 import type { StarSurfaceLook } from '../../render/closeStarLook'
 
 /* A world of the system as the worker needs it to make its globe. */
@@ -42,6 +43,10 @@ export interface Picture {
   /* How far the world is turned beside its own spin, in radians. */
   turn: number
   buffer: ArrayBuffer
+  /* What is worth coming down for on it, told once and again when the world has changed. */
+  places?: Place[]
+  /* Where the old ship may lie on it, told with them. */
+  beds?: number[]
 }
 
 export interface FromGlobes {

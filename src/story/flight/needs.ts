@@ -1,5 +1,6 @@
 import { clamp, smooth } from '../base/math'
 import { Soft } from '../base/soft'
+import { Grown, type GrownState } from '../grow/grown'
 import { LAST, PARTS, SOUND, START } from './ship.constants'
 
 export type Part = (typeof PARTS)[number]
@@ -14,6 +15,8 @@ export interface NeedsState {
   clock: number
   /* The plates of iron she carries, each by its shape. */
   hold?: number[]
+  /* The parts she has grown and what she carries for the next. */
+  grown?: GrownState
 }
 
 export type Need = 'fuel' | 'hull' | 'air'
@@ -39,11 +42,12 @@ export class Needs {
   clock = 0.31
   pace = 1
   readonly hold: number[] = []
+  readonly grown = new Grown()
   private t = 0
 
   get state(): NeedsState {
     const { fuel, air, side, clock } = this
-    return { fuel, air, side, clock, parts: { ...this.parts }, worst: { ...this.worst }, hold: [...this.hold] }
+    return { fuel, air, side, clock, parts: { ...this.parts }, worst: { ...this.worst }, hold: [...this.hold], grown: this.grown.state }
   }
 
   /* She is as she was: no gauge swings to it. */
@@ -53,6 +57,7 @@ export class Needs {
     this.side = kept.side
     this.clock = kept.clock
     this.hold.splice(0, Infinity, ...(kept.hold ?? []))
+    this.grown.restore(kept.grown ?? { limbs: [], pieces: [] })
     this.shown.fuel.put(kept.fuel)
     this.shown.air.put(kept.air)
     for (const k of PARTS) {

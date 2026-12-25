@@ -3,8 +3,8 @@ import type { Need } from '../../flight/needs'
 import type { Model } from '../holo/models'
 import { GLASS, IRON, LIFE, STUFF, WATER, WORDS } from '../scan.constants'
 
-/* How far her light goes, as a share of the picture's height; how much of a large body's near side it lies on, in cells, and how deep it goes into one she is over. */
-export const REACH = { share: 0.58, least: 4, most: 30, over: 46 } as const
+/* How far her light goes, as a share of the picture's height, before and after she has grown her eye; how much of a large body's near side it lies on, in cells, and how deep it goes into one she is over. */
+export const REACH = { weak: 0.35, share: 0.58, least: 4, most: 30, over: 46 } as const
 
 /* A stone is told apart from this size on, in cells, and by the light only this near. */
 export const STONE = { least: 2.4, zoom: 0.3, more: 2 } as const
@@ -14,6 +14,7 @@ export const NOSE = 0.52
 
 export interface Tell {
   model: Model
+  size?: number
   c: RGB
   word: string
   /* The gauge it can fill, only where that truly works. */
@@ -37,6 +38,9 @@ export const TELL = {
   ice: { model: 'globe', c: STUFF.ice, word: 'ice' },
   rock: { model: 'globe', c: GLASS, word: 'rock' },
 } as const satisfies Record<string, Tell>
+
+/* Her world answers with the old ship as she once was, and with no word, until she was read. */
+export const OLD_SHIP: Tell = { model: 'rocket', size: 26, c: GLASS, word: '' }
 
 /* What the stones of a belt are made of, the first now and then. */
 export const ROCKS = { iron: IRON, nickel: STUFF.nickel, silicon: STUFF.silicon, ice: STUFF.ice } as const

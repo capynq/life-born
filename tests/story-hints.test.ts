@@ -50,6 +50,26 @@ describe('a hint', () => {
     lore.restore({ kinds: [], acts: { land: RESTS.land ?? TIMES.rests } })
     expect(run(3, 'land')).toBeNull()
   })
+  test('of two for one thing both stand there at once, until each is learned; two for two things never', () => {
+    const { hints, lore } = kept()
+    const pair = (['read', 'leap'] as const).map((act) => ({ ...cue(act), pair: true }))
+    const show = (cues: readonly Cue[]): (Act | undefined)[] => {
+      for (let t = 0; t < 3; t += 1 / 60) {
+        hints.step(1 / 60, { place: 'map', cues: () => cues })
+      }
+      return [hints.cue?.act, hints.other?.act]
+    }
+    expect(show(pair)).toEqual(['read', 'leap'])
+    expect(show([])).toEqual([undefined, undefined])
+    lore.restore({ kinds: [], acts: { read: RESTS.read ?? 0 } })
+    expect(show(pair)).toEqual(['leap', undefined])
+    lore.restore({ kinds: [], acts: { leap: RESTS.leap ?? 0 } })
+    show([])
+    expect(show(pair)).toEqual(['read', undefined])
+    const single = kept()
+    expect(single.run(3, 'read', 'leap')).toBe('read')
+    expect(single.hints.other).toBeNull()
+  })
   test('every act has a key, a button and a picture, and every word of the line can be drawn', () => {
     for (const { sign } of Object.values(MANNERS)) {
       expect(sign === undefined || sign in SIGNS).toBe(true)

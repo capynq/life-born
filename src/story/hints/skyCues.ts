@@ -2,18 +2,23 @@ import type { FlightScene } from '../play/flightScene'
 import { rigPrepsOf } from '../globes/rigPreps'
 import type { Finds } from '../hands/finds'
 import { canLand } from '../land/ground/groundWorld'
-import { REACH } from '../scan/space/space.constants'
 import type { World } from '../system/storySystem'
 import type { Act, Cue, Place } from './cue'
 import { SKY_CUE } from './hints.constants'
 import { Looked } from './looked'
+
+interface SkyPorts {
+  did(act: Act): void
+  /* She can leap to other stars, so that it is worth looking out for them. */
+  leaps(): boolean
+}
 
 /* What can be done now while she flies, and what of it was done. */
 export class SkyCues {
   private readonly looked = new Looked()
   private going = false
 
-  constructor(private readonly scene: FlightScene, private readonly finds: Finds, private readonly did: (act: Act) => void) {}
+  constructor(private readonly scene: FlightScene, private readonly finds: Finds, private readonly ports: SkyPorts) {}
 
   /* The world she could be brought down on by a click. */
   private get under(): World | null {
@@ -29,11 +34,11 @@ export class SkyCues {
   step(): void {
     const { scout, flight } = this.scene
     if (scout !== null && this.looked.told(scout.ray)) {
-      this.did('scan')
+      this.ports.did('scan')
     }
     const going = flight.pilot.goal !== null
     if (going && !this.going) {
-      this.did('go')
+      this.ports.did('go')
     }
     this.going = going
   }
@@ -43,13 +48,19 @@ export class SkyCues {
     if (share < 1 || scout === null || scout.ray.up.x > 0.1) {
       return []
     }
-    return [this.scan(), this.land(), this.go()].filter((k) => k !== null)
+    return [this.scan(), this.land(), this.go(), this.map()].filter((k) => k !== null)
+  }
+
+  /* Over herself: it is about all that is round her. */
+  private map(): Cue | null {
+    const { lens, ship } = this.scene.flight
+    return this.ports.leaps() && ship.main.x < SKY_CUE.idle ? { act: 'map', x: lens.px, y: lens.py - SKY_CUE.self } : null
   }
 
   /* The nearest world in reach that nothing is known of. */
   private scan(): Cue | null {
     const { lens, ship, system } = this.scene.flight
-    const reach = lens.h * REACH.share
+    const reach = lens.h * (this.scene.scout?.share ?? 0)
     let best = reach
     let out: World | null = null
     for (const w of system.worlds) {

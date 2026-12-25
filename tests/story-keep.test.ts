@@ -7,7 +7,7 @@ import { Flight } from '../src/story/flight/flight'
 import { noFinds } from '../src/story/hands/finds'
 import { Needs } from '../src/story/flight/needs'
 import { piecesOf } from '../src/story/keep/logbook'
-import { lastPlace, notePlace } from '../src/story/keep/place'
+import { lastPlace, notePlace, noteStars } from '../src/story/keep/place'
 import type { StoryState } from '../src/story/keep/storyState'
 import { starFactsAt } from '../src/story/system/starFacts'
 import { systemOf } from '../src/story/play/starWatch'
@@ -90,5 +90,19 @@ describe('a kept Story', () => {
     expect(lastPlace(storage, 'k', 100, undefined)).toBeUndefined()
     const elsewhere = { ...story, cradle: { ...story.cradle, hostId: story.cradle.hostId + 1 } }
     expect(lastPlace(storage, 'k', 100, elsewhere)).toBe(elsewhere)
+  })
+
+  test('with that place come the stars she knew then, and with the save its own', () => {
+    const storage = memoryStorage()
+    const { story } = flown(0.1)
+    const star = (id: number) => ({ id, year: 1, worlds: [true], marks: { water: false, leaf: false, wreck: false, people: false, dead: false } })
+    const saved = { ...story, chart: [star(1)] }
+    notePlace(storage, { key: 'k', at: 200, story })
+    expect(lastPlace(storage, 'k', 100, saved)?.chart).toEqual([star(1)])
+    noteStars(storage, { key: 'other', chart: [star(3)] })
+    expect(lastPlace(storage, 'k', 100, saved)?.chart).toEqual([star(1)])
+    noteStars(storage, { key: 'k', chart: [star(1), star(2)] })
+    expect(lastPlace(storage, 'k', 100, saved)?.chart).toEqual([star(1), star(2)])
+    expect(lastPlace(storage, 'k', 300, saved)).toBe(saved)
   })
 })

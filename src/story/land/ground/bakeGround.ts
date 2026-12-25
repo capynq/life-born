@@ -9,8 +9,9 @@ import { FAMILY, type CloserSite } from '../../../render/closer/types'
 import { LAND_RUNG } from '../../../surface/lifeGate'
 import type { Ground, GroundAsk, Stone } from './ground'
 import { FORE, FRAME, SUN_UP } from './ground.constants'
-import { groundWorldOf, isMolten, isOpenWater, type GroundWorld } from './groundWorld'
+import { groundWorldOf, isAirless, isMolten, isOpenWater, type GroundWorld } from './groundWorld'
 import { mixInks } from './ink/inks'
+import { markBy, placeBy, placesOf, type PlaceKind } from '../../grow/places'
 import { hangOf, sunOver } from '../spot'
 import { layRow } from '../view/layGround'
 import { landingCell } from './shore'
@@ -76,14 +77,17 @@ export interface Bed {
   stones: Stone[]
   dry: boolean
   molten: boolean
+  holds: PlaceKind | null
   side: number
   up: number
 }
 
-export function layBed({ prep, cell: asked, find, light: way, time, turn }: Pick<GroundAsk, 'prep' | 'cell' | 'find' | 'light' | 'time' | 'turn'>): Bed {
+export function layBed({ prep, cell: asked, find, marks = false, home = null, light: way, time, turn }: Pick<GroundAsk, 'prep' | 'cell' | 'find' | 'marks' | 'home' | 'light' | 'time' | 'turn'>): Bed {
   const hang = hangOf(prep, way, time, turn)
   const world = groundWorldOf(prep, hang.season)
-  const cell = find ? landingCell(world, asked) : asked
+  const { cols } = world.surface
+  const places = placesOf(world, prep)
+  const cell = !find ? asked : ((marks ? markBy(places, asked, cols, home) : null) ?? home ?? landingCell(world, asked))
   const molten = world.surface.terrain.some((_, c) => isMolten(world.surface, c))
   const site = siteAt(world, cell)
   const land = new WideLand(site, FAMILY.riverstone)
@@ -92,12 +96,12 @@ export function layBed({ prep, cell: asked, find, light: way, time, turn }: Pick
   const far = shoreDistances(f.matTop, f.w)
   const wet = layShelves(f, land, far, molten)
   const soon = soonOf(f, land, far, wet)
-  return { world, cell, site, land, f, far, wet, soon, stones: layStones(f, land, site.key), dry: isDry(world), molten, ...sunOver(hang, cell) }
+  return { world, cell, site, land, f, far, wet, soon, stones: layStones(f, land, site.key), dry: isDry(world), molten, holds: placeBy(places, cell, cols, 0)?.kind ?? null, ...sunOver(hang, cell) }
 }
 
 /* The ground about a cell of a world: the game's own near ground, larger, with stones, woods and the way into the water. */
 export function bakeGround(ask: Omit<GroundAsk, 'key'>): Ground {
-  const { world, cell, site, land, f, far, wet, soon, stones, dry, molten, side, up } = layBed(ask)
+  const { world, cell, site, land, f, far, wet, soon, stones, dry, molten, holds, side, up } = layBed(ask)
   if (world.rung >= LAND_RUNG) {
     layWoods(f, land, ask.ship)
   }
@@ -109,7 +113,7 @@ export function bakeGround(ask: Omit<GroundAsk, 'key'>): Ground {
   const ground: Ground = {
     w: FRAME.w, h: FRAME.h, rows: f.h, tones, cell: shown, ink: new Uint32Array(tones.length), bare: inks.bare, green: inks.green, top: f.top, wet,
     shore: Uint8Array.from(far, (d) => Math.min(255, Math.round(d * 2))), soon, spot: cell, sun: inks.way, dust: inks.dust,
-    dry, airless: !world.surface.atmosphere && world.surface.cls !== 'desert', molten, stones,
+    dry, airless: isAirless(world.surface), molten, stones, holds,
   }
   for (let row = 0; row < FRAME.h; row++) {
     layRow(ground, row, 0, FRAME.w, 0, [])

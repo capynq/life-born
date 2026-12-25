@@ -1,5 +1,6 @@
 import { clamp, turnTo, type RGB } from '../base/math'
 import type { Need } from '../flight/needs'
+import type { Sockets } from '../grow/sockets'
 import type { Model } from './holo/models'
 
 /* One thing the glass can tell of: where it is in the picture of the ground, how far it reaches, and what it is made of. */
@@ -10,6 +11,8 @@ export interface Sight {
   rx: number
   ry: number
   model: Model
+  /* How large it is drawn, in cells, if not as all things. */
+  size?: number
   seed: number
   c: RGB
   word: string
@@ -21,6 +24,8 @@ export interface Sight {
   cover?(dx: number, dy: number): boolean
   /* The upper edge of the disc it lies on, which its drawing stands clear of. */
   top?: number
+  /* What this part of her still needs to grow. */
+  sockets?: Sockets
   /* The middle of the old ship it is a part of. */
   of?: { x: number; y: number }
 }

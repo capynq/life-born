@@ -34,6 +34,16 @@ export class Link {
     return frame === null || frame.epoch !== 'cosmos' ? -1 : frame.epochTime
   }
 
+  /* The bodies as the newest frame has them, though nobody watches: for one look round. */
+  look(): void {
+    const { frame } = this
+    if (frame !== null && this.age >= 0 && frame.time !== this.taken) {
+      this.taken = frame.time
+      this.matter.take(frame, this.nowS)
+      this.matter.step(this.watching ? this.nowS : Infinity)
+    }
+  }
+
   /* Once a frame of the page. Nothing here reads the feed, so it is only kept from growing. A universe that holds still sends the same moment again, which would stop the glide. */
   step(dt: number): void {
     this.nowS += dt

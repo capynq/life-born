@@ -1,10 +1,15 @@
 import { bayer, hash, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { Cell } from '../../land/here'
+import type { Piece } from '../../grow/grown'
+import { paintPiece } from '../../grow/paintPiece'
 import { BALL_GLOW, BALLS, CORK, LINE, SHAPE_INKS, SHAPES } from './inks.constants'
 
 /* What a pilot can carry in two hands, one at a time. */
-export type Load = 'iron' | 'water' | 'green'
+export type Ball = 'water' | 'green'
+export type Load = 'iron' | Ball | Piece
+
+export const isBall = (kind: Load): kind is Ball => kind === 'water' || kind === 'green'
 
 /* What she brought along lay on no ground here. */
 export const NO_ID = -1
@@ -66,7 +71,7 @@ function glint(p: Screen, X: number, Y: number, t: number, shape: number, shine:
 }
 
 /* A glass ball of water; with life in it, it shines. */
-function paintBall(p: Screen, kind: 'water' | 'green', X: number, Y: number, t: number): void {
+function paintBall(p: Screen, kind: Ball, X: number, Y: number, t: number): void {
   const inks = BALLS[kind]
   const { r, c, a } = BALL_GLOW[kind]
   p.glow(X, Y, r, c, a, 5)
@@ -102,7 +107,10 @@ export function paintLoad(p: Screen, { kind, shape }: Pick<Item, 'kind' | 'shape
   if (kind === 'iron') {
     paintIron(p, X, Y, shape)
     glint(p, X, Y, t, shape, shine)
-  } else {
+  } else if (isBall(kind)) {
     paintBall(p, kind, X, Y, t)
+  } else {
+    paintPiece(p, kind, X, Y - 1, t)
+    glint(p, X, Y, t, shape, shine)
   }
 }

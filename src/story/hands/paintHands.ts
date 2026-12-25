@@ -43,7 +43,8 @@ function paintWarm(p: Screen, h: Hands, { here }: Bench): void {
   }
   const breath = 0.5 + 0.5 * Math.sin(h.t * 3)
   const r = 7 + breath * 1.5
-  for (const k of kind === 'iron' ? h.spots.wanting : (['hatch'] as const)) {
+  const open = h.spots.open(kind)
+  for (const k of open.length > 0 || kind === 'iron' ? open : (['hatch'] as const)) {
     const at = h.spots.at(k)
     const x = right(here, at.x)
     const y = down(here, at.y)
@@ -112,9 +113,9 @@ export function paintOver(p: Screen, h: Hands, bench: Bench, afoot: boolean): vo
     const at = h.spots.at(k.part)
     k.paint(p, right(here, at.x), down(here, at.y), h.t)
   }
-  if (h.glad > 0) {
+  if (h.hold.glad > 0) {
     const at = h.spots.at('hatch')
-    p.glow(right(here, at.x), down(here, at.y), 26, GLAD, 0.8 * h.glad, 6)
+    p.glow(right(here, at.x), down(here, at.y), 26, GLAD, 0.8 * h.hold.glad, 6)
   }
   if (afoot) {
     paintWarm(p, h, bench)

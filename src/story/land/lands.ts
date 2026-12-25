@@ -1,6 +1,6 @@
 import type { RigPrep } from '../../render/closeBodyRig'
 import type { Ages } from './aboard/ages/ages'
-import type { Ground } from './ground/ground'
+import type { Ground, GroundAsk } from './ground/ground'
 import { MIDDLE } from './ground/ground.constants'
 import { GroundDesk } from './groundDesk'
 import type { Cell, Here } from './here'
@@ -41,22 +41,22 @@ export class Lands {
     return this.here.ground
   }
 
-  /* The ground about a cell of a world; `find` takes the shore that is nearest to it. */
-  open(fall: Fall, cell: number, find: boolean): void {
+  /* The ground about a cell of a world: with `marks` the marked place it lies at, else `home`, else the shore that is nearest to it. */
+  open(fall: Fall, cell: number, home: number | null, marks: boolean): void {
     this.fall = fall
     this.here.ground = null
     this.was = null
     this.show = 1
     this.clear = MIDDLE
     this.shut()
-    this.ask(fall, fall.prep, cell, find)
+    this.ask(fall, fall.prep, cell, { find: true, home, marks })
   }
 
-  private ask({ light, time, turn }: Fall, prep: RigPrep, cell: number, find: boolean): void {
+  private ask({ light, time, turn }: Fall, prep: RigPrep, cell: number, how: Pick<GroundAsk, 'find' | 'home' | 'marks'>): void {
     this.prep = prep
     this.looks = looksOf(prep)
     this.asked = true
-    this.desk.ask({ prep, cell, find, light, time, turn, ship: this.clear })
+    this.desk.ask({ prep, cell, ...how, light, time, turn, ship: this.clear })
   }
 
   /* He is aboard: the ages of this ground are made, for life that began at `from`, and again with every new ground. */
@@ -99,7 +99,7 @@ export class Lands {
     }
     if (prep !== null && now !== null && fall !== null && !this.asked && this.was === null && looksOf(prep) !== this.looks) {
       this.clear = cellOf(ship)
-      this.ask(fall, prep, now.spot, false)
+      this.ask(fall, prep, now.spot, { find: false })
       this.askAges()
     }
   }

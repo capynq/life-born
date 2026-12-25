@@ -1,7 +1,7 @@
 import type { RigPrep } from '../../../render/closeBodyRig'
 import type { PlanetClass } from '../../../systems/types'
 import { canLand, rungOf } from '../../land/ground/groundWorld'
-import { lumpsOf } from '../../hands/yard/yard'
+import { lumpsOf } from '../../hands/yard/lumps'
 import type { World } from '../../system/storySystem'
 import { TELL, type Tell } from './space.constants'
 

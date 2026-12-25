@@ -1,7 +1,7 @@
 import { bayer, clamp, hash, mix, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
-import type { Part } from '../../flight/needs'
 import { SEAM, SEAM_WAY } from '../hands.constants'
+import type { Place } from '../hullSpots'
 import { COLD_BEAD, GAP, PLATES } from '../things/inks.constants'
 import type { Item } from '../things/load'
 import { paintLoad } from '../things/load'
@@ -58,7 +58,7 @@ export class Seam {
   private gone = 0
 
   /* A lump is beaten flat as it is set on. */
-  constructor(readonly part: Part, item: Item) {
+  constructor(readonly part: Place, item: Item) {
     this.item = { ...item, shape: item.shape % PLATES }
     this.way = layWay(item.shape)
     this.bead = new Float32Array(this.way.length)

@@ -2,6 +2,7 @@ import type { Cradle } from '../../features/acts/cradle'
 import type { FlightState } from '../flight/flight'
 import type { NeedsState } from '../flight/needs'
 import type { FindsState } from '../hands/finds'
+import type { VoyageState } from '../jump/voyage'
 import type { LoreState } from '../lore/lore'
 
 /* What a save keeps of a Story besides the universe: her star, how she is and where she flies. */
@@ -17,4 +18,7 @@ export interface StoryState {
   finds?: FindsState
   /* What the pilot has learned; it outlasts her star. */
   lore?: LoreState
+  /* What the ship has learned to do, and the stars she knows. */
+  grown?: VoyageState['grown']
+  chart?: VoyageState['chart']
 }

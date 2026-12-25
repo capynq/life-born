@@ -33,7 +33,7 @@ export class Works {
   }
 
   arrive(g: Ground, prep: RigPrep, key: GroundKey): void {
-    this.bench.yard = furnish(g, prep, key, this.bench.finds)
+    this.bench.yard = furnish(g, prep, key, this.bench.finds, this.bench.needs.grown)
     const { wreck } = this.bench.yard
     if (wreck !== null) {
       this.hulk.prepare(wreck, g)

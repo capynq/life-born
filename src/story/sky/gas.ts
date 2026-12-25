@@ -1,9 +1,9 @@
-import { BAYER, clamp, mix, packed, type RGB } from '../base/math'
+import { BAYER, clamp, mix, packed, smooth, type RGB } from '../base/math'
 import type { Screen } from '../base/screen'
 import { Kind } from '../../sim/bodies'
 import { grainTile } from './grain'
 import type { Matter } from './matter'
-import { CLOUD, COLD, GAS, GRAIN, LEVELS, LIT, NODE, RIM, WARMTHS } from './sky.constants'
+import { CLOUD, COLD, GAS, GRAIN, LEVELS, LIT, NODE, PARTED, RIM, WARMTHS } from './sky.constants'
 import { acrossOf, downOf, type SkyView } from './view'
 
 const BELL = 256
@@ -36,6 +36,15 @@ const LUMPS = new Map<number, { much: number; wide: number; warmth: number }>([
   [Kind.Star, { ...CLOUD.star, warmth: 2 }],
   [Kind.Halo, { ...CLOUD.halo, warmth: 1 }],
 ])
+
+/* A way opened through the gas: through which cell, by which heading, how many cells to each side, and how far open, 0 to 1. */
+export interface Lane {
+  x: number
+  y: number
+  way: number
+  wide: number
+  open: number
+}
 
 /* The light of all the gas there is, from where the bodies really are: a soft grid of it, given threads by a grain that lies still in the universe. */
 export class Gas {
@@ -71,6 +80,23 @@ export class Gas {
       const m = this.much[o]
       this.warm[o] = m < 0.0001 ? 0 : (this.warm[o] / m / 2) * (WARMTHS - 1)
       this.much[o] = m / (m + CLOUD.full)
+    }
+  }
+
+  /* The gas of this view gives way on both sides of a lane. */
+  part({ x, y, way, wide, open }: Lane): void {
+    if (open <= 0 || wide < 1) {
+      return
+    }
+    const c = Math.cos(way)
+    const n = Math.sin(way)
+    const { w, h, much } = this
+    for (let j = 0; j < h; j++) {
+      for (let i = 0; i < w; i++) {
+        const off = Math.abs(((j - RIM) * NODE - y) * c - ((i - RIM) * NODE - x) * n) / wide
+        const heap = PARTED.much * Math.exp(-(((off - PARTED.heap) / PARTED.soft) ** 2))
+        much[j * w + i] *= mix(1, smooth(PARTED.bare, 1, off) + heap, open)
+      }
     }
   }
 

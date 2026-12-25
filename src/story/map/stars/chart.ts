@@ -1,0 +1,80 @@
+import type { Cradle } from '../../../features/acts/cradle'
+import type { FindsState } from '../../hands/finds'
+
+/* What she saw at a star, as it was when she was there. */
+export interface Marks {
+  water: boolean
+  /* Life: what she sowed, and what her scanner read. */
+  leaf: boolean
+  wreck: boolean
+  people: boolean
+  dead: boolean
+}
+
+export interface StarNote {
+  id: number
+  /* The year of what is known. */
+  year: number
+  /* Its worlds from the innermost out, true for a giant. */
+  worlds: boolean[]
+  /* The planets she has stood on, by their slots. */
+  stood?: number[]
+  marks: Marks
+  /* Only of a star she has been at: what makes it hers again when she comes back. */
+  cradle?: Cradle
+  /* The game's own time she first came there: her worlds are told from it. */
+  since?: number
+  /* The turn her first world there was given (globes/openSide.ts), so that it shows the same side again. */
+  turn?: number | null
+  finds?: FindsState
+}
+
+export const noMarks = (): Marks => ({ water: false, leaf: false, wreck: false, people: false, dead: false })
+
+const copyOf = (n: StarNote): StarNote => ({ ...n, worlds: [...n.worlds], marks: { ...n.marks } })
+
+/* The stars she has read from afar or been at. Nothing else of the universe is known to her. */
+export class Chart {
+  private readonly notes = new Map<number, StarNote>()
+  /* Rises with every change, so that it is written down only then. */
+  changes = 0
+
+  of(id: number): StarNote | undefined {
+    return this.notes.get(id)
+  }
+
+  /* The way to a star she has been at stays open, however far it is by now. */
+  been(id: number): boolean {
+    return this.notes.get(id)?.cradle !== undefined
+  }
+
+  /* She has been at another star than this one: she knows how to leap. */
+  beenFrom(home: number): boolean {
+    return [...this.notes.values()].some((n) => n.id !== home && n.cradle !== undefined)
+  }
+
+  /* Read from afar: how many worlds it has. What she saw there herself stays. */
+  read(id: number, worlds: boolean[], year: number): void {
+    if (!this.been(id)) {
+      this.notes.set(id, { id, year, worlds, marks: noMarks() })
+      this.changes++
+    }
+  }
+
+  keep(note: StarNote): void {
+    this.notes.set(note.id, note)
+    this.changes++
+  }
+
+  get state(): StarNote[] {
+    return [...this.notes.values()].map(copyOf)
+  }
+
+  restore(kept: readonly StarNote[]): void {
+    this.notes.clear()
+    this.changes++
+    for (const note of kept) {
+      this.notes.set(note.id, copyOf(note))
+    }
+  }
+}

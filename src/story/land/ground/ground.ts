@@ -1,5 +1,6 @@
 import type { RigPrep } from '../../../render/closeBodyRig'
 import type { AgesAsk } from '../aboard/ages/ages'
+import type { PlaceKind } from '../../grow/places'
 import type { Cell } from '../here'
 
 /* A stone that lies about, in cells of the ground. */
@@ -43,6 +44,8 @@ export interface Ground {
   airless: boolean
   molten: boolean
   stones: Stone[]
+  /* What the place itself is rich in, as the marks on the world's disc tell. */
+  holds: PlaceKind | null
 }
 
 export interface GroundAsk {
@@ -51,6 +54,10 @@ export interface GroundAsk {
   /* The cell of the world's map, row * cols + col; `find` lets her come down on the nearest shore instead. */
   cell: number
   find: boolean
+  /* She sees where iron and gleaming things lie, and comes down there when one points at it. */
+  marks?: boolean
+  /* Else, with `find`, she comes down here, where something waits. */
+  home?: number | null
   /* The way over the screen to the sun, the game's time, and how far the world is turned beside its own spin: how it hangs and is lit. */
   light: { x: number; y: number }
   time: number

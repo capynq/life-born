@@ -6,7 +6,7 @@ const NO_SHORE = 16
 const SHORE_BEHIND = 0.8
 
 /* Where she comes down when that cell of the map is pointed at: on it, or on the nearest dry ground that has a shore. */
-export function landingCell(world: GroundWorld, cell: number): number {
+export function landingCell(world: Pick<GroundWorld, 'surface' | 'climate'>, cell: number): number {
   const { cols, rows } = world.surface
   const col = cell % cols
   const row = Math.min(rows - 3, Math.max(2, (cell - col) / cols))

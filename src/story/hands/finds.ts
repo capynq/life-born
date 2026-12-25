@@ -8,7 +8,7 @@ export interface GroundKey {
   spot: number
 }
 
-/* Where the old ship lies. Its cell of the map is the one she first came down on, -1 until then. */
+/* Where the old ship lies. Its cell of the map is -1 until her world was seen from near. */
 export interface WreckPlace {
   slot: number
   moon: number
@@ -74,6 +74,18 @@ export class Finds {
     return this.seen.some((k) => k.slot === slot && k.moon === moon)
   }
 
+  /* Where the old ship lies at this star. */
+  get place(): Readonly<WreckPlace> | null {
+    return this.wreck
+  }
+
+  /* Her place on that world, for good. */
+  lies(spot: number): void {
+    if (this.wreck !== null && this.wreck.spot < 0) {
+      this.wreck.spot = spot
+    }
+  }
+
   get told(): ReadonlySet<string> {
     return this.parts
   }
@@ -82,21 +94,19 @@ export class Finds {
     this.parts.add(part)
   }
 
-  /* The cell of the map to come down on so as to find the old ship there; null where she does not lie, or nobody has found her yet. */
+  /* The cell of the map to come down on so as to find the old ship there; null where she does not lie, or her world was never near. */
   wreckSpot(slot: number, moon: number): number | null {
     const { wreck } = this
     return wreck !== null && wreck.slot === slot && wreck.moon === moon && wreck.spot >= 0 ? wreck.spot : null
   }
 
-  /* Whether the old ship lies on this ground. The first ground of her world is hers. */
+  /* Whether the old ship lies on this ground: without a place of her own yet, on the first ground of her world. */
   hasWreck(key: GroundKey): boolean {
     const { wreck } = this
     if (wreck === null || wreck.slot !== key.slot || wreck.moon !== key.moon) {
       return false
     }
-    if (wreck.spot < 0) {
-      wreck.spot = key.spot
-    }
+    this.lies(key.spot)
     return wreck.spot === key.spot
   }
 

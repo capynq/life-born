@@ -1,12 +1,12 @@
 import type { RGB } from '../base/math'
 import type { Screen } from '../base/screen'
-import { Dash } from '../dash/dash'
 import type { Voice } from '../dash/answer/voice'
-import { Glass } from '../dash/glass'
 import { goalX, goalY } from '../flight/course'
 import type { Flight } from '../flight/flight'
 import type { Input } from '../flight/input'
 import type { Hands } from '../flight/pilot'
+import type { Glint } from '../glint/glint'
+import type { WorldMarks } from '../grow/worldMarks'
 import type { GlobeClient } from '../globes/globeClient'
 import { paintMark, paintPointer } from '../paint/pointer'
 import { RockPaint } from '../paint/rockPaint'
@@ -21,6 +21,7 @@ import type { Scout } from '../scan/space/scout'
 import { starInk } from '../sky/starInk'
 import { GAME_MASS_PER_SUN } from '../../systems/star'
 import { ORDER } from './play.constants'
+import type { Cabin } from './cabin'
 import type { Scene } from './scene'
 
 /* Paints what lies behind everything of the system. */
@@ -35,10 +36,12 @@ export class FlightScene implements Scene {
   readonly pose = newPose()
   /* Her scanner, once she has a star to use it at. */
   scout: Scout | null = null
+  /* What her eye shows on the worlds she has read. */
+  marks: WorldMarks | null = null
+  /* The old ship's metal in the sun. */
+  glint: Glint | null = null
   /* What her gauges tell. */
   voice: Voice | null = null
-  readonly dash = new Dash()
-  private readonly glass = new Glass()
   private readonly wear = newWear()
   private readonly ship = new ShipPaint()
   private readonly trail = new TrailPaint()
@@ -53,11 +56,15 @@ export class FlightScene implements Scene {
   private h = 450
 
   /* `gameTime` is the game's own time when she came: the worlds turn on from there. */
-  constructor(readonly flight: Flight, private readonly globes: GlobeClient, private readonly input: Input, gameTime: number, public sky: SkyPainter) {
+  constructor(readonly flight: Flight, private readonly cabin: Cabin, private readonly globes: GlobeClient, private readonly input: Input, gameTime: number, public sky: SkyPainter) {
     this.hands = input
     this.sunInk = starInk(flight.system.facts.mass / GAME_MASS_PER_SUN)
     this.worlds = new WorldPaint(globes, flight.system, gameTime)
     this.light = new SunLight(this.sunInk)
+  }
+
+  get dash(): Cabin['dash'] {
+    return this.cabin.dash
   }
 
   fit(s: Screen): void {
@@ -73,6 +80,8 @@ export class FlightScene implements Scene {
     f.step(dt, this.hands, this.w, this.h)
     this.dash.step(dt, f.shove)
     this.scout?.step(dt, this.share >= 1, this.h)
+    this.marks?.step(dt)
+    this.glint?.step()
     this.due -= dt
     if (this.due <= 0) {
       this.due = ORDER.everyS
@@ -115,6 +124,8 @@ export class FlightScene implements Scene {
     this.light.over(s, lens, system.sunR)
     paintFar(s, f.far, this.sunInk, f.t)
     this.worlds.paint(s, lens, f.t, nowS)
+    this.marks?.paint(s)
+    this.glint?.paint(s)
     lamp.x = ship.x - Math.cos(ship.heading) * 14
     lamp.y = ship.y - Math.sin(ship.heading) * 14
     lamp.a = 0.25 + 0.75 * ship.main.x
@@ -135,7 +146,7 @@ export class FlightScene implements Scene {
   /* Her window, her sill, and the pointer over all of it. */
   inside(s: Screen): void {
     const { needs } = this.flight
-    this.glass.paint(s, needs.mist * this.share, 1 - (1 - needs.shown.window.x) * this.share)
+    this.cabin.glass.paint(s, needs.mist * this.share, 1 - (1 - needs.shown.window.x) * this.share)
     if (this.share > 0) {
       this.dash.paint(s, needs, this.share)
     }

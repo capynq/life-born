@@ -2,7 +2,7 @@ import { hash, mix, TAU } from '../../base/math'
 import { arc, ball, line, moved, ring, wheel, type Line, type P } from './lines'
 import { shipLines } from './shipLines'
 
-export type Model = 'stone' | 'plate' | 'drop' | 'sprout' | 'nose' | 'nozzle' | 'dome' | 'pod' | 'leg' | 'ship' | 'globe' | 'bands' | 'star'
+export type Model = 'stone' | 'plate' | 'drop' | 'sprout' | 'nose' | 'nozzle' | 'dome' | 'pod' | 'leg' | 'ship' | 'globe' | 'bands' | 'star' | 'lens' | 'eye' | 'rocket'
 
 /* Stones come in so many shapes. */
 const STONES = 6
@@ -11,6 +11,8 @@ const CORNERS = 6
 const BELL = [[0.34, 0.9], [0.4, 0.5], [0.24, 0.24], [0.42, -0.2], [0.66, -0.62], [0.8, -0.9]] as const
 const DROP = [[0, 1], [0.14, 0.66], [0.38, 0.24], [0.6, -0.18], [0.62, -0.5], [0.4, -0.82], [0, -0.95]] as const
 const NOSE = [[0, 1], [0.24, 0.84], [0.42, 0.5], [0.54, 0], [0.6, -0.6], [0.6, -0.9]] as const
+const HULL = [[0, 1.25], [0.16, 1.02], [0.34, 0.6], [0.42, 0.1], [0.36, -0.45], [0.26, -0.72]] as const
+const FLUE = [[0.16, -0.72], [0.28, -1.02]] as const
 const TORN = [[-1, -0.1], [-0.6, -0.55], [0.15, -0.5], [0.7, -0.62], [1, 0], [0.55, 0.5], [-0.2, 0.42], [-0.7, 0.6], [-1, -0.1]] as const
 
 /* Three rows of corners and a peak, with a vein through it. */
@@ -77,6 +79,24 @@ const leg = (): Line[] => [
   line(2, [-0.05, 0.2, 0], [0.18, 0.1, 0], [0.08, -0.06, 0], [0.34, -0.14, 0]),
 ]
 
+/* A brass ring with two lugs, and glass that swells on both sides. */
+const lens = (): Line[] => moved([
+  line(0, ...ring(0.95, 0.12, 24)), line(0, ...ring(0.95, -0.12, 24)), line(0, ...ring(0.78, 0, 24)),
+  ...[0, 1, 2].map((k): Line => line(1, ...arc(12, (t) => {
+    const a = (k / 3) * Math.PI
+    const d = mix(-0.76, 0.76, t)
+    return [Math.cos(a) * d, 0.3 * (1 - (d / 0.76) ** 2), Math.sin(a) * d]
+  }))),
+  ...[1, -1].map((s): Line => line(0, [s * 0.94, 0.1, 0.14], [s * 1.2, 0, 0.1], [s * 1.2, 0, -0.1], [s * 0.94, 0.1, -0.14])),
+], ([x, y, z]) => [x, z, y])
+
+/* Her nose as it will be: the lens in a collar at its tip, and what it sees before it. */
+const eye = (): Line[] => [
+  ...moved(wheel(NOSE, 9, [3, 4, 5]), ([x, y, z]) => [y * 0.9 - 0.35, x * 0.9, z * 0.9]),
+  ...moved([line(1, ...ring(0.42, 0.62, 20)), line(1, ...ring(0.42, 0.44, 20)), line(1, ...ring(0.3, 0.7, 16))], ([x, y, z]) => [y, x, z]),
+  ...[-0.5, 0, 0.5].map((a): Line => line(1, [0.74, a * 0.3, 0], [1.2, a, 0])),
+]
+
 /* A great world with its rings. */
 const bands = (): Line[] => [...ball(0.8, 5, 9), line(1, ...ring(1.12, 0, 30)), line(1, ...ring(1.2, 0, 30))]
 
@@ -91,7 +111,18 @@ const star = (): Line[] => [
   }),
 ]
 
-const MAKE: Record<Model, (seed: number) => Line[]> = { stone, plate, drop: () => wheel(DROP, 7, [2, 3, 4, 5]), sprout, nose, nozzle, dome, pod, leg, ship: shipLines, globe: () => ball(1, 9, 5), bands, star }
+/* A ship of her make from far off, upright as she once stood: only as many lines as so small a drawing can bear. */
+const rocket = (): Line[] => [
+  ...wheel(HULL, 6, [2, 4]), ...wheel(FLUE, 6, [1]),
+  ...moved([line(2, ...ring(0.17, 0, 14))], ([x, , z]) => [x, z + 0.36, 0.42]),
+  ...[0, 1, 2].flatMap((k): Line[] => {
+    const a = (k / 3) * TAU + 0.5
+    const out = (r: number, y: number): P => [Math.cos(a) * r, y, Math.sin(a) * r]
+    return [line(1, out(0.4, 0.05), out(0.86, -0.5), out(0.92, -1.1), out(0.62, -0.72), out(0.34, -0.55))]
+  }),
+]
+
+const MAKE: Record<Model, (seed: number) => Line[]> = { stone, plate, drop: () => wheel(DROP, 7, [2, 3, 4, 5]), sprout, nose, nozzle, dome, pod, leg, ship: shipLines, globe: () => ball(1, 9, 5), bands, star, lens, eye, rocket }
 
 /* The drawings, each made when it is first wanted. */
 export class Models {

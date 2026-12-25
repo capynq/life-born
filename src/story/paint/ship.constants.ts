@@ -1,4 +1,4 @@
-import { hex, ramp } from '../base/math'
+import { hex, ramp, type RGB } from '../base/math'
 
 /* Her inks, from the dark side to the lit one. */
 export const SHELL = ramp('#2a3050', '#566088', '#97a3c0', '#d3dae6', '#fdfcf4')
@@ -22,3 +22,6 @@ export const NOZZLES = [
   { u: -0.86, v: 0, k: 1.15, weak: false },
   { u: -0.74, v: 0.62, k: 0.55, weak: true },
 ] as const
+
+/* Her eye: its brass ring, its glass and the light in it. */
+export const EYE = { ring: [214, 158, 84], glass: [44, 120, 158], light: [150, 244, 236], at: 0.82 } as const satisfies { ring: RGB; glass: RGB; light: RGB; at: number }

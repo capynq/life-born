@@ -3,6 +3,9 @@ import type { PagePieces } from '../../save/persist'
 /* Where the page itself notes her place, as leaving a page gives a save no time. */
 export const PLACE_KEY = 'lifeborn.story.place'
 
+/* The stars she knows, apart from it: they may be many, and change seldom. */
+export const CHART_KEY = 'lifeborn.story.chart'
+
 /* How often, in seconds. */
 export const PLACE_S = 5
 

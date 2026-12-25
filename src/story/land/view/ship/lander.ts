@@ -1,6 +1,7 @@
 import { mix, type RGB } from '../../../base/math'
 import type { Screen } from '../../../base/screen'
-import { DARK, EDGE } from '../../../paint/ship.constants'
+import { paintEye } from '../../../paint/eyePaint'
+import { DARK, EDGE, EYE } from '../../../paint/ship.constants'
 import type { Wear } from '../../../paint/shipWear'
 import { FORE } from '../../ground/ground.constants'
 import { SHIP } from '../../land.constants'
@@ -105,6 +106,10 @@ function lamps(p: Screen, f: Frame, wear: Wear, t: number): void {
   const beat = 0.5 + 0.5 * Math.sin(t * 2.1)
   p.glow(...at(0.36, 0, f.thick * 1.2), f.s.len * 0.4, PANE, 0.34 * (1 - 0.8 * wear.mist) * (1 - f.s.home), 4)
   p.glow(...at(-0.05, -0.68, f.thick * 0.7), 3 + f.s.len * 0.08, BEACON, 0.75 * beat * beat, 3)
+  if (wear.eye) {
+    const [x, y] = at(EYE.at, 0, f.thick * 0.9)
+    paintEye(p, x, y, f.s.len * 0.055, 1, t)
+  }
   if (f.s.heat > 0) {
     p.glow(f.x, f.y, f.s.len * 0.95, GLOW_IN, f.s.heat * 0.55, 5)
   }

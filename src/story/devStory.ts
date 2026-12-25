@@ -1,3 +1,4 @@
+import type { Input } from './flight/input'
 import type { Link } from './start/link'
 import type { Hints } from './hints/hints'
 import type { Journey } from './journey'
@@ -12,11 +13,18 @@ interface Ports {
   stage: Stage
   journey: Journey
   hints: Hints
+  input: Input
 }
+
+/* `&jump` in the address: she can leap from the start, until her growth gives it to her. */
+const JUMP_PARAM = 'jump'
 
 /* `window.__story`, for tests and tools in dev builds. */
 export function wireDevStory(ports: Ports): void {
-  const { loop, link } = ports
+  const { loop, link, journey } = ports
+  if (new URLSearchParams(location.search).has(JUMP_PARAM)) {
+    journey.voyage.grown.jump = true
+  }
   Object.assign(window, {
     __story: {
       ...ports,

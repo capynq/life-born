@@ -1,4 +1,5 @@
 import { reducedMotion } from '../../ui/motion'
+import type { Place } from '../grow/places'
 import type { StorySystem } from '../system/storySystem'
 import { FRESH_S } from './globes.constants'
 import { SUN_ID, type Facing, type FromGlobes, type Picture, type ToGlobes } from './messages'
@@ -24,6 +25,8 @@ export class GlobeClient {
   private readonly worker = new Worker(new URL('./globe.worker.ts', import.meta.url), { type: 'module' })
   private readonly slots = new Map<number, Slot>()
   private readonly turns = new Map<number, number>()
+  private readonly places = new Map<number, readonly Place[]>()
+  private readonly beds = new Map<number, readonly number[]>()
   /* Buffers the worker is done with, to be filled again. */
   private readonly spares: ArrayBuffer[] = []
   /* The system these pictures are of; what was asked for an earlier one may still come. */
@@ -43,6 +46,8 @@ export class GlobeClient {
     this.gen++
     this.slots.clear()
     this.turns.clear()
+    this.places.clear()
+    this.beds.clear()
     this.tell(system, true, facing)
   }
 
@@ -54,6 +59,16 @@ export class GlobeClient {
   /* How far a world is turned beside its own spin, null while its surface is still to come: where the ground one lands on lies depends on it. */
   turnOf(id: number): number | null {
     return this.turns.get(id) ?? null
+  }
+
+  /* What is worth coming down for on a world, none while its surface is still to come. */
+  placesOn(id: number): readonly Place[] {
+    return this.places.get(id) ?? []
+  }
+
+  /* The cells the old ship may lie on, were it her world. */
+  bedsOn(id: number): readonly number[] {
+    return this.beds.get(id) ?? []
   }
 
   private tell(system: StorySystem, anew: boolean, facing: Facing | null): void {
@@ -104,7 +119,7 @@ export class GlobeClient {
     return true
   }
 
-  private take({ id, r, size, made, turn, buffer }: Picture): void {
+  private take({ id, r, size, made, turn, places, beds, buffer }: Picture): void {
     const slot = this.slot(id)
     slot.asked = false
     if (slot.sheet !== null) {
@@ -112,6 +127,12 @@ export class GlobeClient {
     }
     if (made) {
       this.turns.set(id, turn)
+    }
+    if (places !== undefined) {
+      this.places.set(id, places)
+    }
+    if (beds !== undefined) {
+      this.beds.set(id, beds)
     }
     slot.sheet = { r, size, made, cells: new Uint32Array(buffer) }
   }

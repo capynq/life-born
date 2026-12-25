@@ -1,5 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
 import { packSave } from '../src/save/packed'
+import { rigPrepsOf } from '../src/story/globes/rigPreps'
+import { oldWorldOf } from '../src/story/glint/oldWorld'
+import { bedsOf } from '../src/story/grow/places'
+import { groundWorldOf } from '../src/story/land/ground/groundWorld'
 import { SAVE_INTERVAL_MS } from '../src/save/persist'
 import { Kind } from '../src/sim/bodies'
 import { PLACE_KEY } from '../src/story/keep/keep.constants'
@@ -340,12 +344,67 @@ describe('coming down', () => {
   })
 })
 
+describe('the lens of the old ship', () => {
+  test.each(['arms', 'seam'] as const)('in his %s outlives a closed tab', (put) => {
+    const lens = { kind: 'lens', shape: 0, id: 900 } as const
+    const { hands } = landed().land.works
+    if (put === 'arms') {
+      hands.held.raise(lens, 0, 0)
+    } else {
+      hands.spots.seams.push(new Seam('eye', lens))
+    }
+    page.page.dispatchEvent(new Event('pagehide'))
+    expect(awake(placed()).needs.grown.pieces).toEqual(['lens'])
+  })
+})
+
+describe('the old ship has her place', () => {
+  const down = (old: boolean) => {
+    const s = awake()
+    const { finds, scene: { flight: { system } } } = s.stay
+    const own = oldWorldOf(system, finds)!
+    const beds = bedsOf(groundWorldOf(rigPrepsOf(system)[own.id].prep, 0))
+    const worker = StillWorker.of('globe.worker')
+    const { gen } = worker.sent.filter((k) => k.type === 'globe').at(-1)!
+    const world = old ? own : system.worlds.find((w) => w !== own)!
+    worker.answer({ gen, picture: { id: world.id, r: 3, size: 2, made: true, turn: 0, buffer: new ArrayBuffer(16), beds } })
+    expect(finds.place?.spot).toBe(-1)
+    s.stay.landings.begin(world, 0, 0)
+    const ask = StillWorker.of('ground.worker').sent.filter((k) => k.kind === 'ground').at(-1)
+    return { beds, home: ask?.home, spot: finds.place?.spot }
+  }
+
+  test('before he comes down on her world, and it is there that he comes down', () => {
+    const { beds, home, spot } = down(true)
+    expect(beds).toContain(spot!)
+    expect(home).toBe(spot)
+  })
+
+  test('not when he comes down on another', () => {
+    expect(down(false)).toMatchObject({ home: null, spot: -1 })
+  })
+})
+
+test('a click comes down by a mark only once she can see the marks', () => {
+  const s = landed()
+  const w = s.stay.scene.flight.system.worlds[0]
+  const marked = (): unknown => {
+    s.landings.begin(w, 0, 0)
+    return StillWorker.of('ground.worker').sent.filter((k) => k.kind === 'ground').at(-1)?.marks
+  }
+  expect(marked()).toBe(false)
+  s.needs.grown.grow('eye')
+  expect(marked()).toBe(true)
+})
+
 describe('the light of her nose', () => {
   test('makes a world known once it has lain on it long enough, and is known again after a reload', () => {
     const s = awake()
     const { lens, system } = s.stay.scene.flight
-    const [w] = system.worlds
+    const w = system.worlds.find((k) => k !== oldWorldOf(system, s.stay.finds))!
     const { slot } = system.facts.planets[w.planet]
+    s.stay.scene.flight.berth(w, 720, 450)
+    s.stay.scene.flight.needs.grown.grow('eye')
     const look = (seconds: number): void => {
       for (let t = 0; t < seconds; t += 1 / 60) {
         Object.assign(s.input, { aim: true, mx: lens.x(w.x), my: lens.y(w.y) })

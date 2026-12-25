@@ -1,5 +1,6 @@
 import { PACE } from '../adrift/adrift.constants'
 import { clamp, mix, smooth, turnTo } from '../base/math'
+import type { Dissolve } from '../base/dissolve'
 import type { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
 import type { Hands } from '../flight/pilot'
@@ -9,13 +10,12 @@ import { SKY } from '../play/play.constants'
 import type { Place } from '../hints/cue'
 import type { Scene } from '../play/scene'
 import type { Universe } from '../sky/universe'
-import type { SkyView } from '../sky/view'
+import { half, type SkyView } from '../sky/view'
 import type { Pose } from '../paint/shipPaint'
 import type { Castaway } from './castaway'
 import { ARRIVE, CALM_S, THROWN } from './start.constants'
 
 const STILL: Hands = { down: () => 0, click: () => false, held: false, mx: 0, my: 0 }
-const near = (d: number): number => d - Math.round(d)
 
 export interface ArrivalPorts {
   flight: FlightScene
@@ -30,6 +30,10 @@ export interface ArrivalPorts {
   lastsS: number
   /* She comes with her engine out, and the stream brings her: nothing she does moves her yet. */
   castaway?: Castaway
+  /* She comes from another star, at her dashboard all the while. */
+  aboard?: boolean
+  /* For calm eyes: the picture this one comes out of. */
+  fade?: Dissolve
   done: () => void
 }
 
@@ -51,7 +55,7 @@ export class Arrival implements Scene {
     this.wasShip = { ...ship }
     this.lasts = ports.lastsS === 0 ? 0.001 : ports.calm ? CALM_S : ports.lastsS
     ports.flight.hands = STILL
-    ports.flight.share = 0
+    ports.flight.share = ports.aboard === true ? 1 : 0
     ports.flight.sky = (s) => {
       const { pose } = ports.flight
       ports.universe.paint(s, this.view, this.at, this.bright)
@@ -59,8 +63,12 @@ export class Arrival implements Scene {
     }
   }
 
+  /* The first picture may come before the first step: it is far off from the beginning. */
   fit(s: Screen): void {
     this.ports.flight.fit(s)
+    if (this.t === 0) {
+      this.step(ARRIVE.firstS)
+    }
   }
 
   get place(): Place {
@@ -82,7 +90,7 @@ export class Arrival implements Scene {
     const e = this.share
     const fall = calm ? 1 : smooth(0, 1, e)
     scene.flight.camera.far = Math.pow(ARRIVE.small, Math.pow(1 - fall, 1.25))
-    scene.share = smooth(ARRIVE.sill, 1, e)
+    scene.share = this.ports.aboard === true ? 1 : smooth(ARRIVE.sill, 1, e)
     this.drift(dt, e)
     if (e >= ARRIVE.handsFrom && scene.hands === STILL && this.ports.castaway === undefined) {
       input.forget()
@@ -105,7 +113,7 @@ export class Arrival implements Scene {
   }
 
   paint(s: Screen, nowS: number): void {
-    const { flight: scene, calm, castaway } = this.ports
+    const { flight: scene, calm, castaway, fade } = this.ports
     const e = this.share
     this.at = nowS
     scene.stand()
@@ -113,6 +121,7 @@ export class Arrival implements Scene {
     this.carry(scene.pose, calm ? 1 : smooth(0, ARRIVE.aside, e))
     scene.outside(s, nowS)
     castaway?.spark.paint(s, scene.pose)
+    fade?.over(s, 1 - smooth(0, 1, e))
     scene.inside(s)
     if (e >= 1) {
       this.end(s)
@@ -125,8 +134,8 @@ export class Arrival implements Scene {
     const { lens, far, system } = scene.flight
     const { from, view } = this
     const back = 1 - f
-    const wasX = s.w / 2 + near(star.u - from.u) * from.box
-    const wasY = s.h / 2 + near(star.v - from.v) * from.box
+    const wasX = s.w / 2 + half(star.u - from.u) * from.box
+    const wasY = s.h / 2 + half(star.v - from.v) * from.box
     lens.slide(Math.round((wasX - lens.x(0)) * back), Math.round((wasY - lens.y(0)) * back))
     far.place(lens, system.sunR)
     view.box = from.box * Math.pow(SKY.box / from.box, f)
@@ -153,8 +162,8 @@ export class Arrival implements Scene {
     camera.far = 1
     scene.share = 1
     const compose = (at: Screen): void => backdrop.compose(universe, this.view, at, starId, this.at)
-    let w = 0
-    let h = 0
+    let { w, h } = s
+    compose(s)
     scene.sky = (at) => {
       if (at.w !== w || at.h !== h) {
         w = at.w
@@ -163,7 +172,6 @@ export class Arrival implements Scene {
       }
       backdrop.paint(at, ship.x - x, ship.y - y)
     }
-    scene.sky(s)
     done()
   }
 }

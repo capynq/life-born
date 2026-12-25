@@ -36,13 +36,16 @@ export function groundWorldOf({ planet, cls, starSeed, seedIndex, tempK, look = 
   return { surface: current, climate: climateMap, rung: rungOf({ look, moon }) }
 }
 
+/* Where nothing burns up on its way down. */
+export const isAirless = (s: Surface): boolean => !s.atmosphere && s.cls !== 'desert'
+
 export const isMolten = (s: Surface, cell: number): boolean => s.terrain[cell] === TERRAIN.lava
 
 /* Water one can step into: a sea under ice is ground. */
-export function isOpenWater({ surface, climate }: GroundWorld, cell: number): boolean {
+export function isOpenWater({ surface, climate }: Pick<GroundWorld, 'surface' | 'climate'>, cell: number): boolean {
   const t = surface.terrain[cell]
   return (t === TERRAIN.deepWater || t === TERRAIN.shallowWater) && climate.biome[cell] !== BIOME.seaIce && climate.biome[cell] !== BIOME.iceSheet
 }
 
 /* What stops a foot: water, or molten rock. */
-export const isPool = (world: GroundWorld, cell: number): boolean => isOpenWater(world, cell) || isMolten(world.surface, cell)
+export const isPool = (world: Pick<GroundWorld, 'surface' | 'climate'>, cell: number): boolean => isOpenWater(world, cell) || isMolten(world.surface, cell)

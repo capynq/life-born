@@ -20,7 +20,7 @@ export const FALL = { x: 0.2, y: 0.31, heading: -0.16, length: 81, lastsS: 3.4, 
 export const THROWN = { atS: 0.3, outS: 1.5, reach: 0.3, way: -0.62, backFrom: 3.5, backTo: 15, least: 2, large: 34, rest: 17, spin: 8.5, calms: 4.2, keeps: 0.34, keys: 0.6 }
 
 /* The way down to her star, in seconds; how small the system begins; from when the keys are hers in a kept Story. In a new one they wait for the engine. */
-export const ARRIVE = { lastsS: 10, small: 0.0035, aside: 0.55, handsFrom: 0.82, sill: 0.7 }
+export const ARRIVE = { lastsS: 10, firstS: 0.001, small: 0.0035, aside: 0.55, handsFrom: 0.82, sill: 0.7 }
 
 /* A kept Story goes on: the way down to her star is shorter, and she is this long as it begins. */
 export const WAKE = { lastsS: 4.5, length: 17 }

@@ -1,0 +1,398 @@
+import { clamp, mix, smooth, turnTo } from '../base/math'
+import type { Screen } from '../base/screen'
+import { Soft } from '../base/soft'
+import type { Input } from '../flight/input'
+import type { Hands } from '../flight/pilot'
+import type { Cue, Place } from '../hints/cue'
+import { paintPointer } from '../paint/pointer'
+import type { Pose } from '../paint/shipPaint'
+import type { FlightScene } from '../play/flightScene'
+import type { Landings } from '../play/landings'
+import type { Scene } from '../play/scene'
+import type { Matter } from '../sky/matter'
+import { acrossOf, downOf, type SkyView } from '../sky/view'
+import { Charge } from '../jump/charge'
+import { paintGather } from '../jump/gather'
+import { showPrice } from '../jump/price'
+import { Bend, farOf } from './bend'
+import type { Chart } from './stars/chart'
+import type { Draw } from './draw'
+import { BERTH, OUT, PLACE, POINT_FROM, READ_INK, READING, RING, RING_INK, SUN, WHOLE } from './map.constants'
+import type { MapSky } from './mapSky'
+import { Known } from './known'
+import { paintRing } from './paintLights'
+import { beforeNose, readable, underPointer, type Onto } from './stars/pointed'
+import { Pulled } from './pulled'
+import { mapCues } from './mapCues'
+import { drawnTo, firstOf } from './stars/first'
+import { lightsRound, yearsOf, type Light, type Way } from './stars/reach'
+import { berthOf, nextOf, type Spot } from './stars/room'
+import { Standing } from './stars/standing'
+import { breathOf, paintBare, paintClear, paintHome, paintShut, sizeOf } from './suns'
+
+const STILL: Hands = { down: () => 0, click: () => false, held: false, mx: 0, my: 0 }
+
+export interface MapPorts {
+  landings: Landings
+  scene: FlightScene
+  sky: MapSky
+  /* What the flight's sky shows in the middle of the picture now. */
+  behind: SkyView
+  matter: Matter
+  starId: number
+  chart: Chart
+  draw: Draw
+  input: Input
+  calm: boolean
+  jumps: boolean
+  /* Whether a star has worlds. */
+  worlds(id: number): boolean
+  year(): number
+  /* The first moment she gathers light: what she is now ought to be kept. */
+  gathers(): void
+  read(id: number): void
+  leap(way: Way, view: SkyView, ship: Pose): void
+  done(): void
+}
+
+/* The view drawn back from her: her system is a point of light among the real stars. What she knows of them stands beside them; an open one answers when it is pointed at, and held on to it takes her there. On foot one only looks. */
+export class MapScene implements Scene {
+  readonly lights: Light[]
+  readonly charge = new Charge()
+  /* The star pointed at. */
+  on: Light | null = null
+  private readonly bend: Bend
+  private readonly pulled: Pulled | null
+  private readonly foot: boolean
+  private readonly sky: FlightScene['sky']
+  private readonly aboard: Pick<FlightScene, 'voice' | 'scout'>
+  private readonly ring = new Soft(0, RING.eager)
+  /* The star the ring lies on; it stays there while it goes out. */
+  private rung: Light | null = null
+  private nose: number
+  /* What the middle of the picture shows, seen from her star. */
+  private readonly view: SkyView = { u: 0, v: 0, box: 1 }
+  /* Her star first, then the lights. */
+  private readonly standing: Standing
+  private readonly known: Known
+  /* On which side of her sun she lies. */
+  private side: number | null = null
+  private readonly home: Light
+  private mouse = true
+  private mx: number
+  private my: number
+  private readS = 0
+  private t = 0
+  private taken = false
+  private kept = false
+  /* She has leapt away. */
+  private left = false
+  w = 720
+  h = 450
+
+  constructor(private readonly ports: MapPorts) {
+    const { landings, scene, matter, starId, behind, jumps, chart, input, worlds } = ports
+    const star = Math.max(0, matter.of(starId))
+    this.foot = landings.down
+    this.pulled = this.foot ? new Pulled() : null
+    this.home = { id: starId, du: 0, dv: 0, units: 0, suns: matter.now.suns[star], kind: matter.now.kind[star], open: false }
+    this.lights = lightsRound(matter, starId, { jumps: jumps && !this.foot, sights: chart.beenFrom(starId), been: (id) => chart.been(id), worlds })
+    this.bend = new Bend(behind, { u: matter.u(star), v: matter.v(star) })
+    this.standing = new Standing([this.home, ...this.lights])
+    this.known = new Known(chart, this.standing)
+    this.look()
+    this.nose = scene.flight.ship.heading
+    this.sky = scene.sky
+    this.aboard = { voice: scene.voice, scout: scene.scout }
+    this.mx = input.mx
+    this.my = input.my
+    input.forget()
+    if (!this.foot) {
+      scene.hands = STILL
+      scene.sky = (s) => this.behindAll(s)
+    }
+  }
+
+  fit(s: Screen): void {
+    this.w = s.w
+    this.h = s.h
+    const first = firstOf(this.lights, s.w, s.h)
+    Object.assign(this.bend.mid, { x: first.x, y: first.y })
+    this.bend.near = first.near
+    this.ports.draw.aim(drawnTo(first, s.w))
+    this.ports.landings.fit(s)
+  }
+
+  private readonly onto: Onto = {
+    x: ({ du }) => this.w / 2 + acrossOf(this.view, du),
+    y: ({ dv }) => this.h / 2 + downOf(this.view, dv),
+  }
+
+  /* Reads where her star stands now, once for all that is placed by it. */
+  private look(): void {
+    const { matter, starId } = this.ports
+    const { view } = this.bend
+    const star = Math.max(0, matter.of(starId))
+    this.view.u = view.u - matter.u(star)
+    this.view.v = view.v - matter.v(star)
+    this.view.box = view.box
+    this.standing.lay(this.view, this.w, this.h)
+  }
+
+  /* Where a star of the map stands on the picture, for the tests and the tools. */
+  at(light: Light): { x: number; y: number } {
+    return { x: this.onto.x(light), y: this.onto.y(light) }
+  }
+
+  /* It is the map now, and answers. */
+  get open(): boolean {
+    return this.ports.draw.closed > POINT_FROM
+  }
+
+  get place(): Place {
+    return !this.open ? 'none' : this.foot ? 'gaze' : this.ports.jumps ? 'map' : 'stars'
+  }
+
+  cues(): readonly Cue[] {
+    const { on, charge } = this
+    if (this.place !== 'map' || charge.share > 0) {
+      return []
+    }
+    return mapCues(on === null ? null : { light: on, at: this.at(on), unread: this.ports.chart.of(on.id) === undefined }, this.standing, this)
+  }
+
+  step(dt: number): void {
+    const { draw, scene, input } = this.ports
+    this.t += dt
+    this.look()
+    draw.step(dt, this.charge.share === 0)
+    if (!this.foot) {
+      this.drift(dt)
+      this.lie(dt)
+      this.steer(dt)
+      this.reach(dt)
+    }
+    input.click()
+    if (this.left) {
+      return
+    }
+    if (draw.done) {
+      this.close()
+    } else if (!this.foot) {
+      scene.dash.step(dt, 0)
+    }
+  }
+
+  /* Time slows down about her as one draws away, and stands. What her gauges mark and her scanner lights is about the worlds near her, and rests as well. */
+  private drift(dt: number): void {
+    const { scene, draw } = this.ports
+    const { flight } = scene
+    const slow = 1 - smooth(0, OUT.slows, draw.x)
+    flight.camera.far = 1
+    Object.assign(scene, slow > 0 ? this.aboard : { voice: null, scout: null })
+    if (slow > 0) {
+      scene.step(dt * slow)
+    }
+  }
+
+  /* The cells she takes up beside her sun. */
+  private get her(): Spot[] {
+    const { x, y } = this.berth
+    return this.foot ? [] : [{ x, y }, { x: x * BERTH.middle, y: y * BERTH.middle }]
+  }
+
+  private get berth(): Spot {
+    const a = this.side ?? BERTH.first
+    return { x: Math.cos(a) * BERTH.gap, y: Math.sin(a) * BERTH.gap }
+  }
+
+  /* She drifts over to the quietest side of her sun. */
+  private lie(dt: number): void {
+    const { side } = this
+    const best = berthOf(this.round(BERTH.gap + BERTH.enough), side)
+    this.side = side === null ? best : side + turnTo(side, best) * Math.min(1, dt * BERTH.eager)
+  }
+
+  /* The stars at most so many cells from hers; the lights stand by their distance. */
+  private round(cells: number): Spot[] {
+    const { box } = this.bend.view
+    const spots: Spot[] = []
+    for (const { du, dv } of this.lights) {
+      if (Math.hypot(du, dv) * box > cells) {
+        break
+      }
+      spots.push({ x: du * box, y: dv * box })
+    }
+    return spots
+  }
+
+  /* Her nose follows the star one points at, or the keys. */
+  private steer(dt: number): void {
+    const { input } = this.ports
+    const side = input.down('KeyD', 'ArrowRight') - input.down('KeyA', 'ArrowLeft')
+    if (Math.abs(input.mx - this.mx) + Math.abs(input.my - this.my) > 1) {
+      this.mouse = true
+    }
+    this.mx = input.mx
+    this.my = input.my
+    if (side !== 0) {
+      this.mouse = false
+      this.nose += side * PLACE.keys * dt
+    }
+    const { charge, open } = this
+    if (!open) {
+      this.on = null
+    } else if (charge.share === 0 || !this.pressed) {
+      this.on = this.mouse ? (input.seen ? underPointer(this.lights, this.onto, input.mx, input.my) : null) : beforeNose(this.lights, this.nose)
+    }
+    if (this.on !== null && (this.mouse || charge.share > 0)) {
+      this.nose += turnTo(this.nose, Math.atan2(this.on.dv, this.on.du)) * Math.min(1, dt * PLACE.turns)
+    }
+    if (open) {
+      this.ports.scene.flight.ship.heading = this.nose
+    } else {
+      this.nose = this.ports.scene.flight.ship.heading
+    }
+  }
+
+  private get pressed(): boolean {
+    const { input } = this.ports
+    return (this.mouse && input.held) || input.down('KeyW', 'ArrowUp') + input.down('Space') > 0
+  }
+
+  private reach(dt: number): void {
+    const { scene, input, chart, read, gathers, leap, year } = this.ports
+    const { needs } = scene.flight
+    const { on, charge } = this
+    const open = on !== null && on.open ? on : null
+    const held = open !== null && this.pressed ? open : null
+    if (held !== null && !this.kept) {
+      this.kept = true
+      gathers()
+    }
+    const full = charge.step(dt, held, needs.fuel)
+    showPrice(needs, open === null ? 0 : yearsOf(open.units), dt)
+    const reads = readable(on) && (input.aim || input.down('KeyQ') === 1)
+    this.readS = reads ? this.readS + dt : 0
+    if (on !== null && this.readS > READING.holdS && chart.of(on.id) === undefined && year() > 0) {
+      read(on.id)
+    }
+    const lit = open ?? (reads ? on : null)
+    this.rung = lit ?? this.rung
+    this.ring.step(lit === null ? 0 : 1, dt)
+    if (full && held !== null) {
+      this.left = true
+      scene.sky = this.sky
+      scene.stand()
+      leap({ home: this.home, to: held, lights: this.lights }, { ...this.bend.view }, { ...this.stood() })
+    }
+  }
+
+  /* Her place and size on the map: beside her sun. */
+  private stood(): Pose {
+    const { pose } = this.ports.scene
+    const f = smooth(OUT.berths, 1, this.ports.draw.closed)
+    pose.x = mix(pose.x, this.bend.mid.x + this.berth.x, f)
+    pose.y = mix(pose.y, this.bend.mid.y + this.berth.y, f)
+    pose.len = mix(pose.len, PLACE.length, f)
+    pose.main *= 1 - f
+    pose.boost *= 1 - f
+    return pose
+  }
+
+  private close(): void {
+    const { scene, input, done } = this.ports
+    if (!this.foot) {
+      scene.flight.camera.far = 1
+      scene.sky = this.sky
+      scene.hands = input
+    }
+    input.forget()
+    done()
+  }
+
+  paint(s: Screen, nowS: number): void {
+    const { scene, draw, landings, input } = this.ports
+    const { closed, wide } = draw
+    if (this.pulled !== null) {
+      if (!this.taken) {
+        this.taken = true
+        landings.paint(s, nowS)
+        this.pulled.take(s)
+      }
+      const { mid } = this.bend
+      this.bend.look(s, 1, wide, mid)
+      this.behindAll(s)
+      this.pulled.paint(s, closed, mid.x, mid.y)
+      if (input.seen) {
+        paintPointer(s, input.mx, input.my, false)
+      }
+      return
+    }
+    const { flight } = scene
+    flight.camera.far = farOf(closed)
+    flight.view(0, s.w, s.h)
+    scene.stand()
+    this.bend.look(s, closed, wide, this.bend.flight(flight, closed))
+    this.stood()
+    scene.outside(s, nowS)
+    scene.inside(s)
+  }
+
+  /* The sky with all she knows in it; it lies under her system and the ship. */
+  private behindAll(s: Screen): void {
+    const { sky, draw, starId, year } = this.ports
+    const { bend, foot } = this
+    const out = foot ? 1 : draw.closed
+    sky.paint(s, bend.view, smooth(0, 1, out), out < OUT.sun ? starId : -1, this.t)
+    const known = smooth(OUT.known, 1, out)
+    if (known > 0) {
+      this.look()
+      this.own(s, known * smooth(OUT.sun, 1, out))
+      this.stars(s, known)
+      this.known.paint(s, year(), this.her, known)
+      this.answer(s)
+    }
+  }
+
+  private own(s: Screen, a: number): void {
+    if (a > 0) {
+      const next = nextOf([...this.round(SUN.home / SUN.spills), ...this.her])
+      paintHome(s, this.bend.mid.x, this.bend.mid.y, { light: this.home, next }, a)
+    }
+  }
+
+  /* Every star there truly is: the ones in reach burn clear and breathe, the others stay small and dull. */
+  private stars(s: Screen, a: number): void {
+    const { chart, calm } = this.ports
+    const { all, shown, x, y } = this.standing
+    const zoom = mix(SUN.far, 1, smooth(s.w * WHOLE, this.bend.near, this.bend.view.box))
+    for (const k of shown) {
+      const light = all[k]
+      if (k === 0) {
+        continue
+      }
+      if (chart.of(light.id)?.worlds.length === 0) {
+        paintBare(s, x[k], y[k], light, a)
+      } else if (light.open || chart.been(light.id)) {
+        paintClear(s, x[k], y[k], light, breathOf(light.id, this.t, calm || !light.open), a)
+      } else {
+        paintShut(s, x[k], y[k], light, zoom, a)
+      }
+    }
+  }
+
+  /* The ring on the star, drawn closer the longer one holds; the light that gathers in her. */
+  private answer(s: Screen): void {
+    const { rung, ring, charge, readS } = this
+    const { calm, scene } = this.ports
+    if (rung !== null && ring.x > RING.least) {
+      const { share } = charge
+      const read = clamp(readS / READING.holdS)
+      const least = sizeOf(rung) + RING.wide
+      const r = mix(RING.r, least, Math.max(share, read)) + (1 - ring.x) * RING.opens
+      paintRing(s, this.onto.x(rung), this.onto.y(rung), r, read > 0 ? READ_INK : RING_INK, ring.x * (RING.bright + RING.full * share))
+    }
+    paintGather(s, scene.pose.x, scene.pose.y, charge.share, this.t, calm)
+  }
+}

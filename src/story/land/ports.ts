@@ -61,6 +61,8 @@ export interface LandPorts {
   face(r: number, nowS: number): Sheet | null
   /* All that lies behind the world, while its middle is at a cell of the picture and it is `r` cells large. */
   behind(s: Screen, x: number, y: number, r: number, nowS: number): void
+  /* The old ship's world, tiny, once it was seen from near. */
+  oldWorld(): Sheet | null
   sow(sysId: number, slot: number, cell: number): void
   /* The sim's clock to a year, or called off; a people that rises on `world` ends the run at its first villages. */
   runTo(year: number | null, world?: { sysId: number; slot: number }): void

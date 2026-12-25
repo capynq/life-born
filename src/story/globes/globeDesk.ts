@@ -13,6 +13,8 @@ import { driftClock } from '../../render/relief/deckDrift'
 import { drawFlatWorld, drawLavaGlow, drawWorld, worldReachPx } from '../../render/smallWorld'
 import { ringSpecFor } from '../../surface/rings'
 import { clamp } from '../base/math'
+import { bedsOf, placesOf } from '../grow/places'
+import { canLand } from '../land/ground/groundWorld'
 import { BUFFER_STEP, FINE, HELD_MOST, LIGHT, NIGHT, PAD, SOLID, SUN_SOLID } from './globes.constants'
 import { openSide } from './openSide'
 import { SUN_ID, type Facing, type GlobeAsk, type GlobeOrder, type Picture } from './messages'
@@ -22,6 +24,8 @@ interface Held {
   rig: CloseBodyRig | null
   /* How far it is turned beside its own spin. */
   turn: number
+  /* The surface, the weather and the facts its places were last told for: water freezes with the season. */
+  told?: { surface: unknown; climate: unknown; prep: RigPrep }
 }
 
 const DOWN = { x: 0, y: -1 }
@@ -134,7 +138,18 @@ export class GlobeDesk {
     this.night.clear(0)
     drawWorld(this.night, mid, mid, ask.r, rig, { x: -ask.lx, y: -ask.ly }, ask.time, shown, draw)
     drawWorld(fb, mid, mid, ask.r, rig, light, ask.time, shown, draw)
-    return { id: ask.id, r: ask.r, size: mid * 2, made: shown >= 1, turn: held.turn, buffer: this.dusk(mid, ask.r + 0.5, this.sheet(mid, ask.r + 0.5, ask.buffer, 0)) }
+    return { id: ask.id, r: ask.r, size: mid * 2, made: shown >= 1, turn: held.turn, ...(shown >= 1 ? this.places(held, rig) : {}), buffer: this.dusk(mid, ask.r + 0.5, this.sheet(mid, ask.r + 0.5, ask.buffer, 0)) }
+  }
+
+  private places(held: Held, { slot }: CloseBodyRig): Pick<Picture, 'places' | 'beds'> {
+    const { prep, told } = held
+    const { current: surface, climateMap: climate } = slot
+    if (surface === null || climate === null || (told?.surface === surface && told.climate === climate && told.prep === prep)) {
+      return {}
+    }
+    held.told = { surface, climate, prep }
+    const world = { surface, climate }
+    return canLand(prep) ? { places: placesOf(world, prep), beds: bedsOf(world) } : { places: [], beds: [] }
   }
 
   /* Once, before its surface is first seen. */

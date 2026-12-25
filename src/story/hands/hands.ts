@@ -1,12 +1,14 @@
 import { clamp } from '../base/math'
+import { isPiece, type Piece } from '../grow/grown'
 import type { Cell } from '../land/here'
-import { LADDER, LEAD_S } from '../land/land.constants'
+import { LEAD_S } from '../land/land.constants'
 import { apart, groundAt, seenAt, type Bench } from './bench'
-import { ARM, GIVES, PLATE, TORCH } from './hands.constants'
-import { GLAD, SPARKS, WATERY } from './things/inks.constants'
+import { ARM, TORCH } from './hands.constants'
+import { GLAD, WATERY } from './things/inks.constants'
 import { Held } from './held'
+import { Hold } from './hold'
 import { HullSpots, type Goal } from './hullSpots'
-import { NO_ID, type Item, type Thing } from './things/load'
+import { isBall, NO_ID, type Item, type Thing } from './things/load'
 import { Loose } from './things/loose'
 import { Nearby } from './things/nearby'
 import { Seam, type Reach } from './weld/seam'
@@ -16,8 +18,6 @@ type Errand = { what: 'take'; thing: Thing } | { what: 'put'; to: Goal } | { wha
 
 /* Taking, putting down, throwing and welding, each by an own act: a press, a pull or a key, never by standing and waiting. */
 export class Hands {
-  /* How bright the hatch answers when something went in. */
-  glad = 0
   /* A short press on her is the way home, even where a seam is open: welding is a press that is held. */
   homeward = false
   t = 0
@@ -26,6 +26,7 @@ export class Hands {
   readonly torch: Torch
   readonly held: Held
   readonly nearby: Nearby
+  readonly hold: Hold
   private errand: Errand | null = null
   private pressed = 0
   private moved = 0
@@ -35,21 +36,30 @@ export class Hands {
   constructor(private readonly bench: Bench) {
     this.spots = new HullSpots(bench)
     this.loose = new Loose(bench, this.spots, (item, to) => this.arrive(item, to))
+    this.hold = new Hold(bench, this.spots, this.loose)
     this.held = new Held(bench, this.spots)
     this.nearby = new Nearby(bench)
-    this.torch = new Torch(bench, this.spots, (seam) => this.mended(seam))
+    this.torch = new Torch(bench, this.spots, (seam) => this.hold.closed(seam))
   }
 
   get busy(): boolean {
     return this.torch.flame !== null
   }
 
+  /* What is hers and not in her hold: in his hands, in the air, lying about, or in an open seam. */
+  private get out(): Item[] {
+    const { spots, loose, held } = this
+    return [...loose.astray, ...spots.seams.filter((k) => k.left > 0).map((k) => k.item), ...loose.sent.map((k) => k.item), ...(held.item === null ? [] : [held.item])]
+  }
+
   /* Every plate that is hers, wherever it is now. */
   get plates(): number[] {
-    const { needs } = this.bench
-    const { spots, loose, held } = this
-    const items = [...loose.astray, ...spots.seams.filter((k) => k.left > 0).map((k) => k.item), ...loose.sent.map((k) => k.item), ...(held.item === null ? [] : [held.item])]
-    return [...needs.hold, ...items.filter((k) => k.kind === 'iron').map((k) => k.shape)]
+    return [...this.bench.needs.hold, ...this.out.filter((k) => k.kind === 'iron').map((k) => k.shape)]
+  }
+
+  /* And every piece she can grow with. */
+  get pieces(): Piece[] {
+    return [...this.bench.needs.grown.pieces, ...this.out.map((k) => k.kind).filter(isPiece)]
   }
 
   /* Another ground: what was not welded yet goes back into her hold. */
@@ -58,15 +68,11 @@ export class Hands {
     this.stow()
     for (const k of loose.astray) {
       loose.drop(k)
-      this.keep(k)
+      this.hold.keep(k)
     }
-    for (const { left, item } of spots.seams.splice(0)) {
-      if (left > 0) {
-        this.bench.needs.hold.push(item.shape)
-      }
-    }
+    spots.seams.splice(0).forEach((k) => this.hold.undo(k))
     for (const { item } of loose.sent.splice(0)) {
-      this.keep(item)
+      this.hold.keep(item)
     }
     this.errand = null
     this.torch.flame = null
@@ -149,7 +155,7 @@ export class Hands {
       this.fromArms = true
       return true
     }
-    if (kind !== 'iron' && this.nearby.at(x, y) !== null) {
+    if (isBall(kind) && this.nearby.at(x, y) !== null) {
       this.lay()
       return this.pressEmpty(x, y, ship)
     }
@@ -218,23 +224,13 @@ export class Hands {
   /* It has come to where it belongs. */
   private arrive(item: Item, to: Goal): void {
     const row = this.bench.ship.row + 14
-    this.loose.cheer(this.spots.at(to), row, 9, 26, item.kind === 'iron' ? GLAD : WATERY[0])
+    this.loose.cheer(this.spots.at(to), row, 9, 26, isBall(item.kind) ? WATERY[0] : GLAD)
     if (to === 'hatch') {
-      this.keep(item)
+      this.hold.keep(item)
     } else if (this.spots.wants(to)) {
       this.spots.seams.push(new Seam(to, item))
     } else {
-      this.keep(item)
-    }
-  }
-
-  private keep({ kind, shape }: Item): void {
-    const { needs } = this.bench
-    this.glad = 1
-    if (kind === 'iron') {
-      needs.hold.push(shape)
-    } else {
-      needs.give(GIVES[kind])
+      this.hold.keep(item)
     }
   }
 
@@ -243,31 +239,8 @@ export class Hands {
     const { item } = this.held
     if (item !== null) {
       this.held.empty()
-      this.keep(item)
+      this.hold.keep(item)
     }
-  }
-
-  /* What she carried comes out with him, as much of it as she needs. */
-  unload(): void {
-    const { needs, ship } = this.bench
-    const lying = this.bench.yard.things.filter((k) => k.out === true).length
-    needs.hold.splice(0, Math.max(0, this.spots.wanting.length - lying)).forEach((shape, k) => {
-      const side = k % 2 === 1 ? 1 : -1
-      this.loose.toss({ kind: 'iron', shape, id: NO_ID }, { col: ship.col + side * 4, row: ship.row + LADDER.row + 5 }, { z: 9, vc: side * (26 + 9 * k), vr: 12 + 5 * k, vz: 30 }, true)
-    })
-  }
-
-  /* What came out and was not used goes back in. */
-  gather(): void {
-    for (const k of this.bench.yard.things.filter((q) => q.id === NO_ID)) {
-      this.loose.drop(k)
-      this.loose.send(k, k.col, seenAt(this.bench.here, k), 'hatch')
-    }
-  }
-
-  private mended(seam: Seam): void {
-    this.bench.needs.mend(seam.part, PLATE.mends, PLATE.whole)
-    this.loose.cheer(this.spots.at(seam.part), this.bench.ship.row + 14, TORCH.ring, 46, SPARKS[0])
   }
 
   /* The one key for everything: weld, put, throw, take. */
@@ -316,7 +289,7 @@ export class Hands {
   /* What goes on whether he is there or not. */
   rest(dt: number): void {
     this.t += dt
-    this.glad = Math.max(0, this.glad - dt * 0.9)
+    this.hold.step(dt)
     this.loose.step(dt)
     this.spots.step(dt)
   }

@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { GlobeClient } from '../src/story/globes/globeClient'
 import { GlobeDesk } from '../src/story/globes/globeDesk'
+import { placesOf } from '../src/story/grow/places'
+import { canLand, groundWorldOf } from '../src/story/land/ground/groundWorld'
+import { hangOf } from '../src/story/land/spot'
 import type { Facing, Picture } from '../src/story/globes/messages'
 import { rigPrepsOf } from '../src/story/globes/rigPreps'
 import { ARRIVE } from '../src/story/start/start.constants'
@@ -116,5 +119,66 @@ describe('the pictures the page asks for', () => {
     expect(client.world(0, 20, 0, 0, 9)?.made).toBe(true)
     expect(client.turnOf(0)).toBe(1.25)
     expect(asked().length).toBe(2)
+  })
+})
+
+describe('what lies on a world', () => {
+  function toldOf(id: number, times: readonly number[]): Picture[] {
+    const desk = new GlobeDesk()
+    desk.system(found.facts.look, rigPrepsOf(system), true, true, null)
+    desk.sort([id])
+    const out: Picture[] = []
+    times.forEach((at, n) => {
+      for (let k = 0; k < 200; k++) {
+        while (desk.work()) {
+          continue
+        }
+        const picture = desk.globe({ id, r: 20, lx: 1, ly: 0, time: at, buffer: null }, n * 100 + k / 10)
+        if (picture.places !== undefined) {
+          out.push(picture)
+        }
+      }
+    })
+    return out
+  }
+
+  test('is told once, and again with the weather of a new season; never of a world without ground', () => {
+    const { prep } = rigPrepsOf(system)[wet!.id]
+    const seasonAt = (t: number): number => hangOf(prep, { x: 1, y: 0 }, t, 0).season
+    let later = time
+    while (Math.abs(seasonAt(later) - seasonAt(time)) < 0.3 && later < time + 4000) {
+      later += 1
+    }
+    const told = toldOf(wet!.id, [time, time, later])
+    expect(told.length).toBeGreaterThan(1)
+    expect(told[0].places).toEqual(placesOf(groundWorldOf(prep, seasonAt(time)), prep))
+    expect(told.at(-1)!.places).toEqual(placesOf(groundWorldOf(prep, seasonAt(later)), prep))
+    const bare = system.worlds.filter((w) => !canLand(rigPrepsOf(system)[w.id].prep))
+    expect(bare.length).toBeGreaterThan(0)
+    for (const w of bare) {
+      expect(toldOf(w.id, [time]).map((k) => [k.places, k.beds])).toEqual([[[], []]])
+    }
+  })
+
+  test('is kept by the page until it is told anew or she comes to another star', () => {
+    const page = openPage()
+    const client = new GlobeClient()
+    client.open(system, null)
+    const worker = StillWorker.of('globe.worker')
+    const tell = (more: object): void => worker.answer({ gen: 1, picture: { id: 2, r: 3, size: 2, made: true, turn: 0, buffer: new ArrayBuffer(16), ...more } })
+    const places = [{ kind: 'iron', cell: 7 }]
+    tell({ places, beds: [9] })
+    tell({})
+    expect([client.placesOn(2), client.bedsOn(2)]).toEqual([places as never, [9]])
+    tell({ places: [] })
+    client.renew(system)
+    tell({ made: false })
+    worker.answer({ gen: 0, picture: { id: 2, r: 3, size: 2, made: true, turn: 0, buffer: new ArrayBuffer(16), beds: [4] } })
+    expect([client.placesOn(2), client.bedsOn(2)]).toEqual([[], [9]])
+    tell({ beds: [5, 6] })
+    expect([client.bedsOn(2), client.bedsOn(1)]).toEqual([[5, 6], []])
+    client.open(system, null)
+    expect([client.placesOn(2), client.bedsOn(2)]).toEqual([[], []])
+    page.leave()
   })
 })

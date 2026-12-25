@@ -26,7 +26,7 @@ export class Starfield {
   private readonly crowd = crowds()
 
   /* The faintest lights, far behind: they hardly move. */
-  deep(s: Screen, x: number, y: number): void {
+  deep(s: Screen, x: number, y: number, much = 1): void {
     const cx = s.w / 2
     const cy = s.h / 2
     for (let k = 0; k < DEEP.count; k++) {
@@ -35,13 +35,16 @@ export class Starfield {
       const py = wrap(cy + hash(k, 42) * DEEP.tile - y * DEEP.slide * depth, DEEP.tile)
       if (px < s.w && py < s.h) {
         const warm = hash(k, 45)
-        s.add(px, py, 170 + 85 * warm, 190, 255 - 90 * warm, 0.12 + 0.42 * hash(k, 44) ** 4)
+        s.add(px, py, 170 + 85 * warm, 190, 255 - 90 * warm, (0.12 + 0.42 * hash(k, 44) ** 4) * much)
       }
     }
   }
 
-  /* `without` names the star one is at: it is drawn as the sun it is, not here. */
-  paint(s: Screen, m: Matter, view: SkyView, nowS: number, without = -1): void {
+  /* `without` names the star one is at: it is drawn as the sun it is, not here. `much` 0 to 1 lets them all come up. */
+  paint(s: Screen, m: Matter, view: SkyView, nowS: number, without = -1, much = 1): void {
+    if (much <= 0) {
+      return
+    }
     const { count, kind, id, suns, born } = m.now
     const close = smooth(1500, 9000, view.box)
     const wide = CROWD.wide * view.box
@@ -54,7 +57,7 @@ export class Starfield {
       if (x < -wide * 2 || y < -wide * 2 || x > s.w + wide * 2 || y > s.h + wide * 2) {
         continue
       }
-      const up = smooth(0, BORN_S, nowS - born[i])
+      const up = smooth(0, BORN_S, nowS - born[i]) * much
       const hole = kind[i] === Kind.BlackHole
       const ink = hole ? HOLE_INK : starInk(suns[i])
       this.many(s, x, y, wide, id[i], ink, up)

@@ -1,5 +1,7 @@
 import { TAU } from '../base/math'
 import type { Part } from '../flight/needs'
+import { GROWTHS } from '../grow/grow.constants'
+import type { Limb } from '../grow/grown'
 
 /* How far his arms reach from his breast, in cells, and how he takes and lets go. `brief` seconds and `still` cells tell a click from a pull. */
 export const ARM = { reach: 32, breast: 12, over: 24, brief: 0.28, still: 7, own: 12, thing: 11, pool: 19, near: 14, swift: 150 } as const
@@ -16,8 +18,11 @@ export const SEND_S = 0.3
 /* The torch: how far one stands from the seam, how fast the flame goes by hand and by key, how near it finds the seam and how wide it melts. */
 export const TORCH = { near: 38, key: 46, seam: 13, hand: 46, push: 26, snap: 6, melt: 2.6, off: 4, hot: 95, cold: 34, ring: 26 } as const
 
-/* Where each part of her is mended: along her, across her, and how high, in half lengths and cells. */
-export const ANCHOR: Record<Part, readonly [number, number, number]> = { engine: [-0.6, 0.02, 7], fins: [-0.38, 0.62, 5], window: [0.4, 0, 9], legs: [-0.6, -0.66, -1] }
+/* Where each part of her is mended, or grows: along her, across her, and how high, in half lengths and cells. */
+export const ANCHOR: Record<Part | Limb, readonly [number, number, number]> = { eye: GROWTHS.eye.at, engine: [-0.6, 0.02, 7], fins: [-0.38, 0.62, 5], window: [0.4, 0, 9], legs: [-0.6, -0.66, -1] }
+
+/* The wider ring of lights when she has grown. */
+export const GREW = { ring: 40, wide: 78 } as const
 
 /* What a plate mends, and what the hatch takes of what is brought. */
 export const PLATE = { mends: 0.5, whole: 0.9 } as const

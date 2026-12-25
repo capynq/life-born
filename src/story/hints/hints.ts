@@ -3,12 +3,14 @@ import type { Screen } from '../base/screen'
 import { Soft } from '../base/soft'
 import type { Lore } from '../lore/lore'
 import type { Act, Cue, Place, Tells } from './cue'
-import { AFTER, MANNERS, RESTS, THERE, TIMES } from './hints.constants'
+import { AFTER, MANNERS, PAIR, RESTS, THERE, TIMES } from './hints.constants'
 import { paintHint, paintLine } from './paintHints'
 
 /* One drawn hint at a time beside the thing it is about, until one has done that act a few times; it comes back beside someone who hesitates. The line of keys stands above all the while. */
 export class Hints {
   cue: Cue | null = null
+  /* What else can be done at the same thing, shown beside it. */
+  other: Cue | null = null
   private place: Place = 'none'
   /* Seconds each act could have been done and was not. */
   private readonly idle = new Map<Act, number>()
@@ -28,9 +30,14 @@ export class Hints {
     this.shown.delete(act)
   }
 
+  private learned({ act }: Cue): boolean {
+    return this.lore.times(act) >= (RESTS[act] ?? TIMES.rests)
+  }
+
   /* Whether it is time to show it. */
-  private due({ act }: Cue): boolean {
-    const waits = this.lore.times(act) < (RESTS[act] ?? TIMES.rests) ? (AFTER[act] ?? TIMES.after) : TIMES.back
+  private due(cue: Cue): boolean {
+    const { act } = cue
+    const waits = !this.learned(cue) ? (AFTER[act] ?? TIMES.after) : TIMES.back
     return (this.idle.get(act) ?? 0) >= waits && (this.shown.get(act) ?? 0) < TIMES.stays
   }
 
@@ -44,7 +51,7 @@ export class Hints {
     for (const { act } of cues) {
       this.idle.set(act, (this.idle.get(act) ?? 0) + dt)
       const was = this.shown.get(act) ?? 0
-      const more = was >= TIMES.stays ? was + dt : this.cue?.act === act ? was + dt : was
+      const more = was >= TIMES.stays ? was + dt : this.cue?.act === act || this.other?.act === act ? was + dt : was
       this.shown.set(act, more > TIMES.stays + TIMES.away ? 0 : more)
     }
   }
@@ -62,6 +69,7 @@ export class Hints {
     } else if (share < 0.06) {
       this.cue = null
     }
+    this.other = this.cue?.pair !== true ? null : same ? (now.find((k) => k.pair === true && k.act !== want.act && !this.learned(k)) ?? null) : this.other
     const line = this.line.step(place === this.place && place !== 'none' ? 1 : 0, dt)
     if (line < 0.06) {
       this.place = place
@@ -73,8 +81,19 @@ export class Hints {
       paintLine(s, this.place, clamp(this.line.x))
     }
     if (this.cue !== null && this.share.x > 0.03) {
-      const { mouse, keys, sign } = MANNERS[this.cue.act]
-      paintHint(s, this.cue, this.hand.byMouse ? mouse : this.cue.far === true ? THERE : keys, sign, clamp(this.share.x), this.t)
+      const { cue, other } = this
+      if (other === null) {
+        this.one(s, cue)
+      } else {
+        const x = clamp(cue.x, PAIR.edge, s.w - PAIR.edge)
+        this.one(s, { ...cue, x: x - PAIR.apart })
+        this.one(s, { ...other, x: x + PAIR.apart })
+      }
     }
+  }
+
+  private one(s: Screen, cue: Cue): void {
+    const { mouse, keys, sign } = MANNERS[cue.act]
+    paintHint(s, cue, this.hand.byMouse ? mouse : cue.far === true ? THERE : keys, sign, clamp(this.share.x), this.t)
   }
 }

@@ -6,7 +6,7 @@ import { seenAt, type Bench } from '../bench'
 import { FALL, SEND_S } from '../hands.constants'
 import { LIVELY, WATERY } from './inks.constants'
 import type { Goal, HullSpots } from '../hullSpots'
-import { NO_ID, type Item, type Load, type Thing, type Tossed } from './load'
+import { isBall, NO_ID, type Item, type Load, type Thing, type Tossed } from './load'
 import { inWreck } from '../yard/yard'
 
 /* On its way to her by itself. */
@@ -109,7 +109,7 @@ export class Loose {
     air.z = Math.max(0, air.z - rise)
   }
 
-  /* It strikes the ground: water bursts, and life with it; iron bounces and lies, and the deep sea gives it back. */
+  /* It strikes the ground: water bursts, and life with it; all else bounces and lies, and the deep sea gives it back. */
   private land(k: Thing, air: Tossed): void {
     const { here, tracks } = this.bench
     const wet = here.wet(k.col, k.row)
@@ -117,7 +117,7 @@ export class Loose {
     if (wet > 0) {
       tracks.ring(k.col, k.row)
     }
-    if (k.kind !== 'iron') {
+    if (isBall(k.kind)) {
       this.spray(k, k.kind, 22)
       this.drop(k)
       for (const [a, b] of k.kind === 'green' ? DROPS : []) {

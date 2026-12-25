@@ -74,7 +74,7 @@ export class LandScene implements Scene {
     this.afoot = new Afoot(this.here, this.ship, this.puffs, this.tracks, (at) => this.spread.wade(at, this.news))
     const { needs, finds } = ports
     const { here, ship, puffs, tracks, spread } = this
-    this.works = new Works({ here, ship, puffs, tracks, needs, finds, pilot: this.afoot.pilot, yard: noYard(), water: (at) => waterAt(here, spread.patches, this.news, at), sow: (at) => spread.wade(at, this.news) })
+    this.works = new Works({ here, ship, puffs, tracks, needs, finds, pilot: this.afoot.pilot, yard: noYard(), water: (at) => waterAt(here, spread.patches, this.news, at), sow: (at) => spread.wade(at, this.news), oldWorld: () => ports.oldWorld() })
     this.glass = new Glass(this.works, ports.input)
   }
 
@@ -99,8 +99,7 @@ export class LandScene implements Scene {
     this.spread.begin(fall.sysId, fall.moon < 0 ? fall.slot : -1)
     this.works.leave()
     this.board.begin()
-    const wreck = this.ports.finds.wreckSpot(fall.slot, fall.moon)
-    this.lands.open(fall, wreck ?? cell, wreck === null)
+    this.lands.open(fall, cell, this.ports.finds.wreckSpot(fall.slot, fall.moon), this.ports.needs.grown.has('eye'))
     this.starless.put(this.news.star === 'burns' ? 0 : 1)
     this.ports.input.forget()
   }
@@ -238,7 +237,7 @@ export class LandScene implements Scene {
     this.phase = 'foot'
     this.afoot.out(this.toward)
     this.toward = null
-    this.works.hands.unload()
+    this.works.hands.hold.unload()
   }
 
   private foot(dt: number, will: Will): Trim {
@@ -246,7 +245,7 @@ export class LandScene implements Scene {
       this.phase = 'in'
       this.wait = 0
       this.lands.board(this.spread.patches[0] ?? this.ship)
-      this.works.hands.gather()
+      this.works.hands.hold.gather()
     }
     return { ...STILL, door: 1 }
   }

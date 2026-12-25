@@ -1,6 +1,7 @@
 import { bayer, clamp, type RGB } from '../base/math'
 import type { Screen } from '../base/screen'
-import { DARK, EDGE, NOZZLES, SMOKE } from './ship.constants'
+import { DARK, EDGE, EYE, NOZZLES, SMOKE } from './ship.constants'
+import { paintEye } from './eyePaint'
 import { deck, hit } from './shipDeck'
 import { worn, type Wear } from './shipWear'
 
@@ -127,6 +128,9 @@ export class ShipPaint {
     /* The light behind the glass, and a small lamp on the good wing that breathes. */
     s.glow(atX(0.36, 0), atY(0.36, 0), p.len * 0.42, WINDOW, 0.4 * p.alpha * (1 - 0.8 * w.mist) * (1 - 0.5 * w.gone.window * (1 + 0.5 * Math.sin(t * 2.7))), 4)
     s.glow(atX(-0.05, -0.68), atY(-0.05, -0.68), 3 + p.len * 0.08, LAMP, 0.75 * (0.5 + 0.5 * Math.sin(t * 2.1)) ** 2 * p.alpha, 3)
+    if (w.eye) {
+      paintEye(s, atX(EYE.at, 0), atY(EYE.at, 0), p.len * 0.055, p.alpha, t)
+    }
     if (p.heat > 0) {
       s.glow(x, y, p.len * 0.9, HEAT, p.heat * 0.6, 5)
     }

@@ -2,6 +2,8 @@ import type { RigPrep } from '../../render/closeBodyRig'
 import { clamp, mix, smooth, type RGB } from '../base/math'
 import type { Screen } from '../base/screen'
 import { Soft } from '../base/soft'
+import { Growing } from '../grow/growing'
+import { seenAt } from '../hands/bench'
 import type { Works } from '../hands/works'
 import type { Ground } from '../land/ground/ground'
 import { paintDusk } from './dusk'
@@ -16,13 +18,15 @@ import { stuffsOf, type Stuff } from './stuffs'
 /* What the light tells on a ground. The old ship tells part by part, then all at once. */
 export class Scan {
   readonly ray: Ray
+  readonly growing: Growing
   /* Seconds the old ship has stood there whole. */
   whole = 0
   private stuffs: Stuff[] = ['silicon']
   private readonly dusk = new Soft(0, DUSK.pace)
 
   constructor(private readonly works: Works) {
-    const { bench } = works
+    const { bench, hands } = works
+    this.growing = new Growing(bench, hands)
     this.ray = new Ray({ x: (v) => bench.here.x(v), y: (v) => bench.here.flat(v) })
   }
 
@@ -43,12 +47,13 @@ export class Scan {
     this.ray.sight = null
     this.whole = 0
     this.dusk.put(0)
+    this.growing.sparks.clear()
   }
 
   /* `look`: where he looks, null while the glass is down. */
   step(dt: number, look: Look | null): void {
     this.dusk.step(this.whole > 0 ? 1 : 0, dt)
-    if (this.ray.step(dt, look, (l) => sightsOf(this.works, this.stuffs, l))) {
+    if (this.ray.step(dt, look, (l) => sightsOf(this.works, this.growing, this.stuffs, l))) {
       this.tell(dt)
     } else {
       this.linger(dt)
@@ -60,7 +65,16 @@ export class Scan {
     const { finds } = this.works.bench
     this.whole = this.whole > 0 && !finds.known ? this.whole + dt : 0
     if (this.whole > TELLS.first) {
-      finds.known = true
+      this.know()
+    }
+  }
+
+  /* Read whole, she counts as one find. */
+  private know(): void {
+    const { finds, yard, here } = this.works.bench
+    finds.known = true
+    if (yard.wreck !== null) {
+      this.growing.found({ x: yard.wreck.col, y: seenAt(here, yard.wreck) }, WORDS.ship)
     }
   }
 
@@ -72,7 +86,7 @@ export class Scan {
     }
     if (sight?.of === undefined) {
       if (sight !== null && age > TELLS.part && !sight.id.startsWith(OWN_ID)) {
-        finds.lore.note('ground', sight.word)
+        this.growing.found(sight, sight.word)
       }
       this.linger(dt)
       return
@@ -83,10 +97,17 @@ export class Scan {
     const all = finds.told.size >= TELLS.parts && age > TELLS.whole
     if (all || (this.whole > 0 && !finds.known)) {
       this.whole += dt
-      finds.known ||= this.whole > TELLS.first
+      if (this.whole > TELLS.first) {
+        this.know()
+      }
     } else {
       this.whole = 0
     }
+  }
+
+  /* Whether the glass itself shows what she needs. */
+  private get shows(): boolean {
+    return this.whole > 0 || (this.ray.up.x > 0.5 && this.sight?.sockets !== undefined)
   }
 
   /* `hand`: where on the screen the light begins. */
@@ -96,10 +117,9 @@ export class Scan {
     if (this.dusk.x > 0.01 && yard.wreck !== null) {
       paintDusk(p, here.x(yard.wreck.col), here.y(yard.wreck.row, yard.wreck.col) - 14, this.dusk.x)
     }
+    this.growing.paint(p, this.shows)
     ray.shine(p, hand)
-    if (ray.sight?.of !== undefined) {
-      this.gleam(p, ray.sight)
-    }
+    this.gleam(p, ray.sight)
     if (this.whole > 0) {
       this.showWhole(p)
     } else {
@@ -107,10 +127,14 @@ export class Scan {
     }
   }
 
-  private gleam(p: Screen, sight: Sight): void {
+  /* What the glass could still tell him answers its light: the other parts of the old ship, and one of each kind he has not read. */
+  private gleam(p: Screen, sight: Sight | null): void {
     const { finds, here } = this.works.bench
+    const kinds = new Set(sight === null ? [] : [sight.word])
     for (const k of this.ray.near) {
-      if (k.of !== undefined && k.id !== sight.id && !finds.told.has(k.id)) {
+      const fresh = k.of === undefined ? !k.id.startsWith(OWN_ID) && !finds.lore.read(k.word) && !kinds.has(k.word) : sight?.of !== undefined && !finds.told.has(k.id)
+      if (fresh && k.id !== sight?.id) {
+        kinds.add(k.word)
         paintGleam(p, here.x(k.x), here.flat(k.y), k.c, this.ray.t)
       }
     }

@@ -12,9 +12,11 @@ export interface Wear {
   side: 1 | -1
   mist: number
   cough: number
+  /* The old ship's lens at her nose. */
+  eye: boolean
 }
 
-export const newWear = (): Wear => ({ gone: { engine: 0, fins: 0, window: 0, legs: 0 }, worst: { engine: 0, fins: 0, window: 0, legs: 0 }, side: 1, mist: 0, cough: 1 })
+export const newWear = (): Wear => ({ gone: { engine: 0, fins: 0, window: 0, legs: 0 }, worst: { engine: 0, fins: 0, window: 0, legs: 0 }, side: 1, mist: 0, cough: 1, eye: false })
 
 export function readWear(out: Wear, n: Needs): Wear {
   out.gone.engine = 1 - n.parts.engine
@@ -25,6 +27,7 @@ export function readWear(out: Wear, n: Needs): Wear {
   out.side = n.side
   out.mist = n.mist
   out.cough = n.cough
+  out.eye = n.grown.has('eye')
   return out
 }
 

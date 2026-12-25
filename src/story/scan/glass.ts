@@ -32,6 +32,7 @@ export class Glass {
     const on = by !== null && (input.aim || input.down(KEY) === 1)
     this.by = by ?? this.by
     this.scan.step(dt, on ? this.look(this.by) : null)
+    this.scan.growing.step(dt, by === 'foot')
     if (on && by === 'foot') {
       this.face()
     }
