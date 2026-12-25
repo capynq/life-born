@@ -1,6 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-import { drawCloser, prepareCloser, reframeCloser } from '../src/render/closer/draw'
-import { CORE_FRAME } from '../src/render/closer/frame'
 import { closerCityOf } from '../src/render/closer/fromWorld'
 import { STATUS } from '../src/render/closer/layers'
 import type { CloserCity } from '../src/render/closer/types'
@@ -11,8 +9,9 @@ import { advance } from '../src/systems/civ/loop'
 import { buildWorld, classById } from '../src/systems/world/classes'
 import { createRun } from '../src/systems/world/run'
 import { advanceWorld } from '../src/systems/world/tick'
+import { CityLots } from './helpers/city/cityLots'
 
-/* LB-142: the lots of real towns of the model, record by record, as the city view is handed them. */
+/* LB-142: the lots of real towns of the model, record by record, as the city view is handed them, and then a new age. */
 const RECORDS = 60
 const YEARS = 20
 const FPS = 30
@@ -40,7 +39,8 @@ function townHistory(worldSeed: number, runSeed: number, which: number): CloserC
       out.push(closerCityOf(look, run.world, city, run.world.year))
     }
   }
-  return out
+  const last = out[out.length - 1]
+  return [...out, { ...last, eraNow: last.eraNow + 1, size: last.size * 2, peak: last.peak * 2 }]
 }
 
 let year = 0
@@ -58,20 +58,19 @@ describe('the lots of a real town', () => {
     let redone = 0
     let rebuilt = 0
     for (const records of towns) {
-      const scene = prepareCloser(records[0])
+      const lots = new CityLots(records[0])
+      const known = new CityLots(records[0])
+      const { layers } = lots
       const way = new LotWay()
       frame()
-      drawCloser(scene, records[0], 0, way)
+      lots.show(records[0], way)
       for (const record of records.slice(1)) {
-        reframeCloser(scene, record, CORE_FRAME)
-        const was = { status: scene.layers.status.slice(), era: scene.layers.era.slice(), district: scene.layers.district.slice() }
-        const known = prepareCloser(record)
-        drawCloser(known, record, 0)
-        const { layers } = scene
+        const was = { status: layers.status.slice(), era: layers.era.slice(), district: layers.district.slice() }
+        const settled = known.show(record)
         const low = new Set<number>()
         for (let f = 0; f < 1.2 * FPS; f++) {
           frame()
-          drawCloser(scene, record, 0, way)
+          lots.show(record, way)
           layers.status.forEach((status, k) => {
             if (was.status[k] === STATUS.built && status === STATUS.built && layers.rise[k] < 1) {
               low.add(k)
@@ -85,8 +84,7 @@ describe('the lots of a real town', () => {
         known.layers.status.forEach((status, k) => {
           redone += status === STATUS.built && was.status[k] === STATUS.built && known.layers.era[k] === was.era[k] && known.layers.district[k] !== was.district[k] ? 1 : 0
         })
-        const settled = drawCloser(known, record, 0)
-        expect(drawCloser(scene, record, 0, way).every((v, i) => v === settled[i])).toBe(true)
+        expect(lots.show(record, way)).toBe(settled)
       }
     }
     expect(redone).toBeGreaterThan(20)
@@ -97,18 +95,15 @@ describe('the lots of a real town', () => {
     const [records] = towns
     const from = records[0]
     const to = records[records.length - 1]
-    const scene = prepareCloser(from)
+    const lots = new CityLots(from)
     const way = new LotWay()
     for (let k = 0; k < FPS; k++) {
       frame(k < 5)
-      drawCloser(scene, from, 0, way)
+      lots.show(from, way)
     }
-    const before = drawCloser(scene, from, 0, way).slice()
-    const fresh = prepareCloser(to)
-    reframeCloser(scene, to, CORE_FRAME)
-    const settled = drawCloser(fresh, to, 0)
-    const after = drawCloser(scene, to, 0, way)
-    expect(after.every((v, i) => v === settled[i])).toBe(true)
-    expect(after.some((v, i) => v !== before[i])).toBe(true)
+    const before = lots.show(from, way)
+    const after = lots.show(to, way)
+    expect(after).toBe(new CityLots(to).show(to))
+    expect(after).not.toBe(before)
   })
 })

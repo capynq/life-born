@@ -51,7 +51,7 @@ A people keeps its map hue and texture for life: `HueBook` (`src/render/civHues.
 
 ## City view
 
-Past the globe's closest stop the wheel goes into a city of the watched home world (`citySurface.ts`, rules in `citySurfaceRules.ts`; records rebuilt from the world tables in `cityRecord.ts`, `cityWorld.ts`, `cityLook.ts`; drawn by `src/render/closer`). `CloseUp` still decides the deep zoom and the camera does not move.
+Past the globe's closest stop the wheel goes into a city of the watched home world (`citySurface.ts`, rules in `citySurfaceRules.ts`; records rebuilt from the world tables in `cityRecord.ts`, `cityWorld.ts`, `cityLook.ts`; light and weather from the globe in `citySky.ts`; `cityScenes.ts` keeps the towns; one notch further is `cityNear.ts`). `CloseUp` still decides the deep zoom and the camera does not move. The city itself is `src/render/closer` (LB-149): `land` the ground of the place, `plan` streets and lots, `town` and `build` what stands, `ways`, `ruin`, `light` tones to colours, all run by `bake` in a worker of its own; the page only colours the tones (`scene`) and draws what moves (`life`). A changed lot repaints its surroundings and must give the picture of a whole bake (`tests/city-bake.test.ts`).
 
 ## Dev hooks
 

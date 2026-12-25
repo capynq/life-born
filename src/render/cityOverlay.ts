@@ -10,12 +10,18 @@ export interface CityOverlayPose {
   backdrop: number
 }
 
+/* The picture's own memory, by whole pixels. */
+export interface CityImage {
+  image: ImageData
+  pixels: Uint32Array
+}
+
 export class CityOverlay {
   private readonly root: HTMLDivElement
   private readonly veil: HTMLDivElement
   private readonly canvas: HTMLCanvasElement
   private readonly ctx: CanvasRenderingContext2D
-  private picture: ImageData
+  private picture: CityImage
   private shown = false
 
   constructor(after: Element, f: CloserFrame) {
@@ -29,25 +35,30 @@ export class CityOverlay {
     this.canvas.width = f.w
     this.canvas.height = f.h
     this.ctx = this.canvas.getContext('2d') as CanvasRenderingContext2D
-    this.picture = this.ctx.createImageData(f.w, f.h)
+    this.picture = this.make(f)
     this.root.append(this.veil, this.canvas)
     this.root.hidden = true
     after.after(this.root)
   }
 
-  /* The image to resolve a picture of this size into. */
-  imageFor(f: CloserFrame): ImageData {
-    if (this.picture.width !== f.w || this.picture.height !== f.h) {
+  private make(f: CloserFrame): CityImage {
+    const image = this.ctx.createImageData(f.w, f.h)
+    return { image, pixels: new Uint32Array(image.data.buffer) }
+  }
+
+  /* The image to paint a picture of this size into. */
+  imageFor(f: CloserFrame): CityImage {
+    if (this.picture.image.width !== f.w || this.picture.image.height !== f.h) {
       this.canvas.width = f.w
       this.canvas.height = f.h
-      this.picture = this.ctx.createImageData(f.w, f.h)
+      this.picture = this.make(f)
     }
     return this.picture
   }
 
   /* Puts the image (already resolved) on screen at the pose. */
   show(pose: CityOverlayPose): void {
-    this.ctx.putImageData(this.picture, 0, 0)
+    this.ctx.putImageData(this.picture.image, 0, 0)
     this.canvas.style.transform = `translate(${pose.left}px, ${pose.top}px) scale(${pose.scale})`
     this.canvas.style.opacity = String(pose.image)
     this.veil.style.opacity = String(pose.backdrop)

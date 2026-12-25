@@ -28,3 +28,5 @@ Owner: "Let's improve and fix life concept at all, so it feels more alive, less 
 ## Notes
 
 Reloads and old saves do not matter here (owner, same message). Planets stay true to the date at slow clocks (LB-142). What is drawn may be richer than what the sim holds, as long as it never says something untrue of that people.
+
+2026-12-25, the cities land after two reviews. Left open by the second one: src/app/citySurface.ts's wiring has no test (war, pause, reduced motion, wheel, early bake, sky each pass when taken out); nothing guards the flicker limit of 3 a second (2.6 now); three rules of the deleted tests have no successor (a pier leaves from land, none crosses the picture's edge, a river runs to it); after a failed light-only bake a changed town may keep its old picture up to 320 s.

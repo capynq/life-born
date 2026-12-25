@@ -1,5 +1,5 @@
-import { drawCloser, prepareCloser, resolveCloser } from '../render/closer/draw'
 import { sampleCity } from '../render/closer/sample'
+import { fairLight, shotOf } from '../render/closer/scene/townHere'
 import { CAUSE, CAUSE_NAMES, FAMILY_NAMES, VIEW_H, VIEW_W, type CloserCity, type CloserSite } from '../render/closer/types'
 import { ERA } from '../systems/world/config'
 import { growthFilm, struckFilm } from './worldLabFilm'
@@ -143,9 +143,7 @@ function cellCanvas(cell: Cell, zoom: number): HTMLElement {
   if (cell.city !== null) {
     const ctx = canvas.getContext('2d') as CanvasRenderingContext2D
     const image = ctx.createImageData(VIEW_W, VIEW_H)
-    const scene = prepareCloser(cell.city)
-    drawCloser(scene, cell.city, 3.3)
-    resolveCloser(scene, cell.city, cell.night ?? 0, image.data)
+    new Uint32Array(image.data.buffer).set(shotOf(cell.city, fairLight(cell.night ?? 0)))
     ctx.putImageData(image, 0, 0)
   }
   if (cell.dim === true) {

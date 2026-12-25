@@ -1,14 +1,16 @@
 import { describe, expect, test } from 'bun:test'
 import { WORLD_CITY_NAMES, WORLD_COUNTRY_NAMES, WORLD_LOG_COLUMNS, WORLD_REGION_COLUMNS, WORLD_WAR_NAMES } from '../src/features/worlds/frame'
 import { CityRecords, cityOn } from '../src/app/cityRecord'
+import { CityNear } from '../src/app/cityNear'
 import { CitySurface, type CityClose } from '../src/app/citySurface'
 import { SURFACE_SPAN, TOWN_PICK_ART } from '../src/app/citySurface.constants'
-import { cityPose, depthAfter, entersSurface, glideDepth, isSurface, nightOfLight, shownWindow, townUnder, turnDrift, type TownSpot } from '../src/app/citySurfaceRules'
+import { cityPose, depthAfter, entersSurface, glideDepth, isSurface, townUnder, turnDrift, type TownSpot } from '../src/app/citySurfaceRules'
 import { cityWorldOf, famineRunning, fallYearOf } from '../src/app/cityWorld'
 import { levelOf, RULES } from '../src/app/zoomLadder'
 import { closerCityOf, siteOf, type WorldLook } from '../src/render/closer/fromWorld'
-import { drawCloser, prepareCloser, resolveCloser } from '../src/render/closer/draw'
-import { CORE_FRAME, frameFor, restScale } from '../src/render/closer/frame'
+import { makeClouds } from '../src/render/closer/scene/clouds'
+import { townHere } from '../src/render/closer/scene/townHere'
+import { CORE_FRAME, frameFor, restScale, TOWN_ROWS } from '../src/render/closer/frame'
 import { PATCH_COLS, PATCH_ROWS, VIEW_H, VIEW_W } from '../src/render/closer/types'
 import { siteOf as regionCell } from '../src/render/worldSite'
 import { buildWorldMap, type WorldMap } from '../src/render/worldMap'
@@ -121,7 +123,7 @@ describe('the surface level rules', () => {
   test('the handover: at depth 0 the centre of town sits on the town’s mark, at depth 1 the picture lies on whole device pixels', () => {
     const view = { w: 1290, h: 806, dpr: 2 }
     const anchor = { x: 411, y: 233 }
-    for (const [cx, cy] of [[120, 64], [97, 51], [150, 80]]) {
+    for (const [cx, cy] of [[195, 102], [158, 82], [244, 128]]) {
       const placed = frameFor(view, cx, cy)
       const { frame } = placed
       const at = (depth: number): ReturnType<typeof cityPose> => cityPose(depth, anchor, placed, 3, cx, cy)
@@ -141,22 +143,28 @@ describe('the surface level rules', () => {
       expect(near.left).toBeCloseTo(p1.left, 2)
       expect(near.top).toBeCloseTo(p1.top, 2)
     }
-    expect(restScale({ w: 1280, h: 800, dpr: 1 })).toBe(5)
-    expect(restScale({ w: 1440, h: 900, dpr: 1.5 })).toBe(8 / 1.5)
+    expect(restScale({ w: 1280, h: 800, dpr: 1 })).toBe(3)
+    expect(restScale({ w: 1440, h: 900, dpr: 1.5 })).toBe(5 / 1.5)
   })
 
-  test('at rest the core is whole on screen, the picture reaches every edge with under one city pixel over it, and the town is centred when there is room', () => {
-    const exact = frameFor({ w: 1280, h: 800, dpr: 1 }, 97, 51)
-    expect(exact).toEqual({ frame: CORE_FRAME, scale: 5, left: 0, top: 0 })
+  test('at rest the core is whole on screen or, in a low window, cut to no less than a town fills, the picture reaches every edge with under one city pixel over it, and the town is centred when there is room', () => {
+    const exact = frameFor({ w: 1248, h: 768, dpr: 1 }, 158, 82)
+    expect(exact).toEqual({ frame: CORE_FRAME, scale: 3, left: 0, top: 0 })
     for (const [w, h, dpr] of [[1280, 800, 1], [1440, 900, 1], [1440, 900, 2], [1920, 969, 1], [1536, 730, 1.25], [1366, 650, 1], [1290, 700, 1], [3440, 1300, 1], [2560, 1080, 1.5], [1000, 1300, 1]]) {
-      for (const [cx, cy] of [[128, 80], [90, 50], [200, 120]]) {
+      for (const [cx, cy] of [[208, 128], [146, 80], [325, 192]]) {
         const view = { w, h, dpr }
         const { frame, scale, left, top } = frameFor(view, cx, cy)
         const eps = 1 / dpr + 1e-9
         for (const [size, before, start, side, core, centre] of [[frame.w, frame.ox, left, w, VIEW_W, cx], [frame.h, frame.oy, top, h, VIEW_H, cy]]) {
           expect(start).toBeLessThanOrEqual(0)
-          expect(start).toBeGreaterThan(-scale)
           expect(start + size * scale).toBeGreaterThanOrEqual(side - 1e-9)
+          if (core * scale > side) {
+            expect(side / scale).toBeGreaterThanOrEqual(TOWN_ROWS)
+            expect(before).toBe(0)
+            expect(size - core).toBeLessThanOrEqual(1)
+            continue
+          }
+          expect(start).toBeGreaterThan(-scale)
           expect(start + size * scale).toBeLessThan(side + scale + eps)
           const first = start + before * scale
           expect(first).toBeGreaterThanOrEqual(-1e-9)
@@ -173,31 +181,47 @@ describe('the surface level rules', () => {
     }
   })
 
-  test('the window of what shows agrees with the pose, at rest and while the picture grows', () => {
-    const view = { w: 1366, h: 650, dpr: 1 }
-    const [cx, cy] = [97, 51]
-    const placed = frameFor(view, cx, cy)
-    const { frame } = placed
-    expect(frame).toEqual({ w: 342, h: 163, ox: 74, oy: 3 })
-    expect(shownWindow(cityPose(1, { x: 0, y: 0 }, placed, 3, cx, cy), view, frame)).toEqual({ x0: -frame.ox, y0: -frame.oy, x1: frame.w - frame.ox, y1: frame.h - frame.oy })
-    for (const depth of [0.2, 0.5, 0.8, 0.95, 1]) {
-      const pose = cityPose(depth, { x: 1340, y: 20 }, placed, 3, cx, cy)
-      expect(shownWindow(pose, view, frame)).toEqual({ x0: -frame.ox, y0: -frame.oy, x1: frame.w - frame.ox, y1: frame.h - frame.oy })
+  test('past the whole city one notch goes near the streets under the pointer, rests on whole device pixels over the whole view, and one notch out comes back', () => {
+    for (const view of [{ w: 1440, h: 900, dpr: 1 }, { w: 1366, h: 650, dpr: 1.5 }, { w: 1920, h: 969, dpr: 2 }]) {
+      const placed = frameFor(view, 200, 120)
+      const near = new CityNear()
+      const pose = (depth = 1): ReturnType<typeof cityPose> => {
+        const p = cityPose(depth, { x: 400, y: 200 }, placed, 3, 200, 120)
+        near.apply(p, view)
+        return p
+      }
+      const whole = pose()
+      expect(near.wheel(333, 111, 1.2, false)).toBe(false)
+      expect(near.wheel(333, 111, 1 / 1.2, true)).toBe(false)
+      expect(near.wheel(333, 111, 1.2, true)).toBe(true)
+      expect(near.wheel(333, 111, 1, true)).toBe(true)
+      near.step(200)
+      expect(near.wheel(900, 500, 1.2, true)).toBe(true)
+      near.step(1000)
+      const p = pose()
+      expect(p.scale).toBe(whole.scale * 2)
+      expect((333 - p.left) / p.scale).toBeCloseTo((333 - whole.left) / whole.scale, 0)
+      expect(Math.abs((p.left * view.dpr) % 1)).toBeLessThan(1e-9)
+      expect(Math.abs((p.top * view.dpr) % 1)).toBeLessThan(1e-9)
+      expect(Math.max(p.left, p.top)).toBeLessThanOrEqual(0)
+      expect(p.left + placed.frame.w * p.scale).toBeGreaterThanOrEqual(view.w - 1)
+      expect(p.top + placed.frame.h * p.scale).toBeGreaterThanOrEqual(view.h - 1)
+      expect(near.wheel(10, 10, 1 / 1.2, true)).toBe(true)
+      near.step(1000)
+      expect(near.near).toBe(0)
+      expect(pose()).toEqual(whole)
+      expect(near.wheel(10, 10, 1 / 1.2, true)).toBe(false)
     }
-    const off = shownWindow({ scale: 2, left: -21, top: 500 }, view, frame)
-    expect(off).toEqual({ x0: 10 - frame.ox, y0: -frame.oy, x1: frame.w - frame.ox, y1: 75 - frame.oy })
   })
 
-  test('night follows the light on the site; the held turn undoes the globe’s drift the short way round', () => {
-    expect(nightOfLight(1)).toBe(0)
-    expect(nightOfLight(-1)).toBe(1)
-    expect(nightOfLight(0)).toBeGreaterThan(0)
-    expect(nightOfLight(0)).toBeLessThan(1)
+  test('the held turn undoes the globe’s drift the short way round', () => {
     expect(turnDrift(0.3, 0.25)).toBeCloseTo(0.05, 12)
     expect(turnDrift(0.02, 0.98)).toBeCloseTo(0.04, 12)
     expect(turnDrift(0.98, 0.02)).toBeCloseTo(-0.04, 12)
   })
 })
+
+const LIGHT = { side: 2.7, up: 0.3, tint: [1, 1, 1] as const, season: 1, turns: 0, rock: null, ink: {} }
 
 describe('the city from the page’s tables', () => {
   test('the model ran to towns and ruins', () => {
@@ -269,7 +293,8 @@ describe('the city from the page’s tables', () => {
 
   test('the game path (record and paint) stays inside the Closer budget', () => {
     const records = new CityRecords()
-    const out = new Uint8Array(VIEW_W * VIEW_H * 4)
+    const out = new Uint32Array(VIEW_W * VIEW_H)
+    const clouds = makeClouds()
     const lines: string[] = []
     const medians: number[] = []
     for (const t of map.towns.slice(0, 6)) {
@@ -279,17 +304,18 @@ describe('the city from the page’s tables', () => {
       if (now === null) {
         continue
       }
-      const scene = prepareCloser(now.record)
+      const scene = townHere(now.record)
       for (let i = 0; i < 10; i++) {
-        drawCloser(scene, now.record, i * 0.1)
-        resolveCloser(scene, now.record, 0.5, out)
+        scene.follow(now.record, null, CORE_FRAME, LIGHT, i)
+        scene.paint(i * 0.1, 0.3, clouds, 0.5, out)
       }
       const times: number[] = []
       for (let i = 0; i < 40; i++) {
         const a = performance.now()
         records.read(map, detail, 1, null, grown.look, t.region, grown.world.year, 0)
-        drawCloser(scene, now.record, 1 + i * 0.05)
-        resolveCloser(scene, now.record, (i % 5) / 4, out)
+        scene.follow(now.record, null, CORE_FRAME, LIGHT, 20)
+        scene.paint(1 + i * 0.05, 0.3, clouds, (i % 5) / 4, out)
+        scene.live(0.05, 1 + i * 0.05, now.record, LIGHT, null, false, out)
         times.push(performance.now() - a)
       }
       times.sort((x, y) => x - y)
@@ -325,7 +351,7 @@ describe('the surface level in the close-up', () => {
       subject: () => ({ starId: 7, planetIndex: 2, moonIndex: null }),
       inLock: () => true,
       get shown() {
-        return { starId: 7, planetIndex: 2, moonIndex: -1, actors: [{ planetIndex: 2, moonIndex: null, rig: { globe } }] } as never
+        return { starId: 7, planetIndex: 2, moonIndex: -1, actors: [{ planetIndex: 2, moonIndex: null, rig: { globe, slot: { day: 100, locked: false, tilt: 0.3, orbitSeasonAt: (t: number) => t / 1000, climateMap: null } } }] } as never
       },
       holdTurn: (rad: number) => turns.push(rad),
     }

@@ -9,13 +9,13 @@ export interface TimingFile {
 
 export const TIMING: Readonly<Record<string, TimingFile>> = {
   'tests/binaries-sim.test.ts': { slow: ['binaries sim > the feature draws nothing from region.rng before its first divergence from a run without the feature'] },
+  'tests/city-life.test.ts': { wallClock: ['a frame of a city at war costs the page under 2 ms at the common windows'] },
   'tests/city-surface.test.ts': { wallClock: ['the city from the page’s tables > the game path (record and paint) stays inside the Closer budget'] },
   'tests/civ-cost.test.ts': { wallClock: 'all' },
   'tests/civ-traffic-budget.test.ts': { wallClock: ['galaxy traffic budget > their marks build and draw under 1 ms median'] },
   'tests/civ-watch-mode.test.ts': {},
   'tests/climate.test.ts': { wallClock: ['climate timing > generateClimate median is under 40 ms over 10 seeds', 'climate timing > 96 px globe with climate draws in under 2 ms median'] },
   'tests/close-hole.test.ts': { wallClock: ['hole close-up cost > a 24 px hole, feeding with jets on a turned axis, draws in under 2 ms median', 'hole close-up cost > bending 900 background points takes under 1 ms median, and a size builds in under 150 ms'] },
-  'tests/closer-budget.test.ts': { wallClock: 'all' },
   'tests/clouds.test.ts': { wallClock: ['a clouded globe > its veil is cut in under 4 ms median at the widest map'] },
   'tests/colonies.test.ts': { wallClock: ['how it is drawn > budget: a full colony on a globe 120 px across stays under 0.2 ms'] },
   'tests/galaxy-borders.test.ts': { wallClock: ['timing > twelve galaxies of about 25 members update and show well inside the guard'] },

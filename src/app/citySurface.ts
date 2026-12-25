@@ -2,22 +2,29 @@ import { ART_SCALE } from '../config'
 import type { CloseBody } from '../render/closeup'
 import type { CloseGlobe } from '../render/closeGlobe'
 import type { CloseScene } from '../render/closeScene'
-import { drawCloser, prepareCloser, reframeCloser, resolveCloser, type CloserScene } from '../render/closer/draw'
-import { frameFor, type CloserView } from '../render/closer/frame'
-import type { CloserCity } from '../render/closer/types'
+import type { BakeLine } from '../render/closer/bake/line'
+import type { TownGuide } from '../render/closer/bake/guide'
+import { frameFor, sameFrame, type CloserFrame, type CloserView, type PlacedFrame } from '../render/closer/frame'
+import { inkOf, NO_INK } from '../render/closer/light/ink'
+import type { TownScene } from '../render/closer/scene/townScene'
+import { FAMILY, VIEW_H, VIEW_W, type CloserCity } from '../render/closer/types'
 import type { Projected } from '../render/worldMarks'
 import { siteOf } from '../render/worldSite'
 import type { WorldMap } from '../render/worldMap'
 import type { CityCardView } from '../ui/cityRow'
 import { CityOverlay } from '../render/cityOverlay'
-import { drawCityWar } from '../render/cityWar'
 import { LotWay } from '../render/way/lotWay'
 import { cityWarOf } from './citySurfaceWar'
 import { GlobeFace } from './citySurfaceFace'
 import { CityLook } from './cityLook'
+import { CityNear } from './cityNear'
+import { CitySky, type SkyOver } from './citySky'
 import { CityRecords, type CityNow } from './cityRecord'
-import { FALLBACK_CYCLE_S, NIGHT_EASE_MS, SCENES_KEPT, SURFACE_GLIDE_MS } from './citySurface.constants'
-import { cityPose, depthAfter, entersSurface, glideDepth, isSurface, nightOfCycle, nightOfLight, shownWindow, townUnder, turnDrift, type TownSpot } from './citySurfaceRules'
+import { CityScenes } from './cityScenes'
+import { cloudsAt } from '../render/closer/life/townLife'
+import { reducedMotion } from '../ui/motion'
+import { AHEAD_EVERY_MS, AHEAD_FROM, DEEP_ROOMS, IMAGE_IN_MS, SURFACE_GLIDE_MS } from './citySurface.constants'
+import { cityPose, depthAfter, entersSurface, glideDepth, isSurface, middleTown, townUnder, turnDrift, yearOn, type TownSpot } from './citySurfaceRules'
 import { landKeyOfRow } from './worldLands'
 import type { WorldViews } from './worldViews'
 import type { WorldPlace } from './worldWatch'
@@ -33,9 +40,11 @@ export interface CityClose {
 export interface CitySurfaceDeps {
   seed: number
   camera: { readonly zoom: number; readonly maxZoom: number }
-  views: Pick<WorldViews, 'mapOf' | 'detailOf' | 'snapshotsOf' | 'lookBack' | 'watch' | 'currentView' | 'faceGoal' | 'war'>
+  views: Pick<WorldViews, 'mapOf' | 'detailOf' | 'snapshotsOf' | 'lookBack' | 'watch' | 'currentView' | 'faceGoal' | 'war' | 'civYear'>
   placeOf(starId: number, slot: number): WorldPlace
   running(): boolean
+  /* The way to the baker of towns; a thread of its own when left out. */
+  line?(): BakeLine
   /* The element the picture is laid after (the game canvas), and the view in CSS pixels. */
   mount(): Element
   viewport(): CloserView
@@ -46,6 +55,7 @@ interface Here {
   key: string
   map: WorldMap
   globe: CloseGlobe | null
+  over: SkyOver | null
 }
 
 const TAU = Math.PI * 2
@@ -57,6 +67,18 @@ function withoutSite(rec: CloserCity): Partial<CloserCity> {
 }
 const COST_SAMPLES = 240
 
+/* A spot of the core, in its pixels. */
+type Spot = Readonly<Pick<TownGuide, 'cx' | 'cy'>>
+
+/* Where a town's middle is taken to be while no plan of it is known. */
+const NO_PLAN: Spot = { cx: VIEW_W / 2, cy: VIEW_H / 2 }
+
+/* The place of a picture baked for another size of the window: the town where the picture wanted now would have it, so nothing jumps while a window is dragged. */
+export function placedOn(wanted: PlacedFrame, frame: CloserFrame): PlacedFrame {
+  const { scale } = wanted
+  return sameFrame(wanted.frame, frame) ? wanted : { frame, scale, left: wanted.left + (wanted.frame.ox - frame.ox) * scale, top: wanted.top + (wanted.frame.oy - frame.oy) * scale }
+}
+
 /* The surface level (LB-133 step 5, design section 4): past the globe's closest stop, the wheel goes on into the town under the pointer of the watched home world, and the Closer renderer draws it from the world's own state as it stands, growing as the clock runs. The depth (0 the globe, 1 the city) is a second scalar past the camera's zoom: the camera rests at the globe's closest stop and is never moved here. It is reached only through CloseUp (the wheel, Esc, Backspace, a click) and is its one writer. While a city is shown the view is held still on the globe, so leaving puts the town back where it was entered. */
 export class CitySurface {
   private close: CityClose | null = null
@@ -65,7 +87,12 @@ export class CitySurface {
   private readonly way = new LotWay()
   private readonly records = new CityRecords()
   private readonly face = new GlobeFace()
-  private readonly scenes = new Map<number, CloserScene>()
+  private readonly scenes: CityScenes
+  private readonly sky = new CitySky()
+  private readonly near = new CityNear()
+  private aheadAt = -Infinity
+  /* How far the picture has come in since it was first there, 0 to 1. */
+  private shownIn = 0
   private readonly costs: number[] = []
   private readonly at: Projected = { x: 0, y: 0, front: false, lit: 0 }
   private spots: TownSpot[] = []
@@ -75,13 +102,17 @@ export class CitySurface {
   private placeKey = ''
   private entryTurns = Number.NaN
   private anchor = { x: 0, y: 0 }
-  private night = 0
   private anim = 0
   private lastWall = Number.NaN
   private now: CityNow | null = null
+  /* The scene on screen, which stays until the next one of this city has a picture. */
+  private held: TownScene | null = null
+  /* The middle of the town in the picture held: land made anew keeps it until its own picture is there. */
+  private middle: Spot = NO_PLAN
 
   constructor(private readonly d: CitySurfaceDeps) {
     this.look = new CityLook(d.seed)
+    this.scenes = new CityScenes(d.line)
   }
 
   bind(close: CityClose): void {
@@ -96,7 +127,7 @@ export class CitySurface {
     return this.region >= 0
   }
 
-  /* The wheel: past the globe's closest stop a wheel-in over a town goes into it; inside, the wheel moves the depth, and out to 0 gives the wheel back to the globe. */
+  /* The wheel: past the globe's closest stop a wheel-in over a town goes into it; inside, the wheel moves the depth, and out to 0 gives the wheel back to the globe. Past the whole city one more notch goes near its streets. */
   wheel(ax: number, ay: number, factor: number): boolean {
     if (!this.active) {
       const town = factor > 1 ? townUnder(this.spots, ax, ay) : null
@@ -104,6 +135,9 @@ export class CitySurface {
         return false
       }
       this.begin(town)
+    }
+    if (this.near.wheel(ax * ART_SCALE, ay * ART_SCALE, factor, this.depthNow >= 1)) {
+      return true
     }
     this.goal = null
     this.depthNow = depthAfter(this.depthNow, factor)
@@ -133,14 +167,19 @@ export class CitySurface {
       return false
     }
     this.goal = 0
+    this.near.goOut()
     return true
   }
 
   private begin(town: TownSpot): void {
     this.face.cancel()
     this.region = town.region
+    this.held = null
+    this.middle = NO_PLAN
     this.anchor = { x: town.x * ART_SCALE, y: town.y * ART_SCALE }
     this.entryTurns = Number.NaN
+    this.shownIn = 0
+    this.sky.reset()
     this.records.clear()
     const here = this.here()
     this.placeKey = here?.key ?? ''
@@ -152,8 +191,11 @@ export class CitySurface {
   private end(): void {
     this.depthNow = 0
     this.goal = null
+    this.near.reset()
     this.region = -1
     this.now = null
+    this.held = null
+    this.middle = NO_PLAN
     this.records.clear()
     this.view?.hide()
   }
@@ -172,7 +214,8 @@ export class CitySurface {
     }
     const scene = close.shown
     const actor = scene === null || scene.starId !== body.starId ? undefined : scene.actors.find((a) => a.planetIndex === body.planetIndex && a.moonIndex === null && a.rig !== null)
-    return { place, key: `${place.sysId}:${place.slot}`, map, globe: actor?.rig?.globe ?? null }
+    const rig = actor?.rig ?? null
+    return { place, key: `${place.sysId}:${place.slot}`, map, globe: rig?.globe ?? null, over: actor === undefined || rig === null ? null : { globe: rig.globe, slot: rig.slot, time: actor.time } }
   }
 
   private spotsOf(here: Here): TownSpot[] {
@@ -217,11 +260,12 @@ export class CitySurface {
         this.goal = null
       }
     }
+    this.near.step(dt)
     this.paint(here, wall, dt)
   }
 
   private paint(here: Here, wall: number, dt: number): void {
-    const { map, globe, place } = here
+    const { map, globe } = here
     const cell = siteOf(map.land, this.region)
     const p = globe === null || cell < 0 ? null : globe.cellOnScreen(cell, map.land.cols, map.land.rows, this.at)
     if (p !== null) {
@@ -234,59 +278,51 @@ export class CitySurface {
         this.close?.holdTurn(-turnDrift(globe.shownTurns, this.entryTurns) * TAU)
       }
     }
-    if (this.d.running()) {
-      this.anim += dt / 1000
+    const gone = this.d.running() ? dt / 1000 : 0
+    this.anim += gone
+    if (here.over !== null && cell >= 0) {
+      this.sky.follow(here.over, cell, map.land.cols, map.land.rows, dt / 1000)
     }
-    const goal = p !== null ? nightOfLight(p.lit) : nightOfCycle(this.anim, FALLBACK_CYCLE_S)
-    this.night += (goal - this.night) * Math.min(1, dt / NIGHT_EASE_MS)
-    const row = this.d.views.watch.rowOf(place.sysId, place.slot)
-    const detail = this.d.views.detailOf(place)
-    const look = row === null ? null : this.look.lookOf(landKeyOfRow(this.d.seed, row), map.land)
-    if (row === null || detail === null || look === null) {
-      return
-    }
-    const snaps = this.d.views.snapshotsOf(map.rec)?.snaps ?? null
-    this.now = this.records.read(map, detail, this.d.views.watch.detailStamp, snaps, look, this.region, row.year, wall)
+    this.now = this.recordOf(here, this.region, wall)
     if (this.now === null) {
       this.view?.hide()
       return
     }
     const rec = this.now.record
     const vp = this.d.viewport()
-    const scene = this.sceneFor(rec, vp)
-    const { cx, cy } = scene.plan
-    const placed = frameFor(vp, cx, cy)
-    const pose = cityPose(this.depthNow, this.anchor, placed, ART_SCALE, cx, cy)
-    this.view ??= new CityOverlay(this.d.mount(), placed.frame)
-    const out = this.view.imageFor(placed.frame).data
+    const scene = this.scenes.of(rec)
+    const middle = scene.plan(wall / 1000) ?? this.middle
+    const wanted = frameFor(vp, middle.cx, middle.cy)
     const t0 = performance.now()
-    drawCloser(scene, rec, this.anim, this.way)
-    resolveCloser(scene, rec, this.night, out)
-    const war = rec.cause === 0 ? cityWarOf(map, this.region, this.d.views.war?.marks ?? []) : null
-    if (war !== null) {
-      drawCityWar(out, war, cx, cy, this.anim, placed.frame, shownWindow(pose, vp, placed.frame))
+    this.sky.light.ink = this.now.card.hex === undefined ? NO_INK : inkOf(this.now.card.hex)
+    const shown = scene.follow(rec, this.way, wanted.frame, this.sky.light, wall / 1000)
+    if (scene.frame !== null) {
+      this.held = scene
+      this.middle = middle
     }
+    const frame = this.held?.frame ?? null
+    if (this.held === null || frame === null) {
+      this.view?.hide()
+      return
+    }
+    const { cx, cy } = this.middle
+    const placed = placedOn(this.held === scene ? wanted : frameFor(vp, cx, cy), frame)
+    const pose = cityPose(this.depthNow, this.anchor, placed, ART_SCALE, cx, cy)
+    this.near.apply(pose, vp)
+    this.view ??= new CityOverlay(this.d.mount(), placed.frame)
+    const image = this.view.imageFor(placed.frame)
+    const still = reducedMotion()
+    const blown = still ? 0 : this.anim
+    if (!this.held.paint(blown, cloudsAt(blown, rec.seed), this.scenes.clouds, rec.family === FAMILY.deepglow ? Math.max(DEEP_ROOMS, this.sky.rooms) : this.sky.rooms, image.pixels)) {
+      return
+    }
+    this.shownIn = Math.min(1, this.shownIn + dt / IMAGE_IN_MS)
+    pose.image *= this.shownIn
+    pose.backdrop *= this.shownIn
+    const war = rec.cause === 0 ? cityWarOf(map, this.region, this.d.views.war?.marks ?? []) : null
+    this.held.live(gone, this.anim, shown, this.sky.light, war, still, image.pixels)
     this.noteCost(performance.now() - t0)
     this.view.show(pose)
-  }
-
-  private sceneFor(city: CloserCity, vp: CloserView): CloserScene {
-    const key = city.seed ^ (city.family << 28)
-    let scene = this.scenes.get(key)
-    if (scene === undefined) {
-      scene = prepareCloser(city, (cx, cy) => frameFor(vp, cx, cy).frame)
-      if (this.scenes.size >= SCENES_KEPT) {
-        const first = this.scenes.keys().next().value
-        if (first !== undefined) {
-          this.scenes.delete(first)
-        }
-      }
-    } else {
-      reframeCloser(scene, city, frameFor(vp, scene.plan.cx, scene.plan.cy).frame)
-      this.scenes.delete(key)
-    }
-    this.scenes.set(key, scene)
-    return scene
   }
 
   private noteCost(ms: number): void {
@@ -296,16 +332,57 @@ export class CitySurface {
     }
   }
 
-  /* The ground of the watched world is made ahead (three steps, one a tick) while its globe is in the close-up, so the first notch into a town finds it ready. */
+  /* The baker is started while the watched world's globe is in the close-up; near its last stop the town nearest the middle of the view is ordered, so the first notch into it finds its picture. */
   warm(): void {
     if (this.active) {
       return
     }
     const here = this.here()
     const row = here === null ? null : this.d.views.watch.rowOf(here.place.sysId, here.place.slot)
-    if (here !== null && row !== null) {
-      this.look.lookOf(landKeyOfRow(this.d.seed, row), here.map.land)
+    if (here === null || row === null) {
+      return
     }
+    const look = this.look.lookOf(landKeyOfRow(this.d.seed, row), here.map.land)
+    this.scenes.start()
+    const wall = performance.now()
+    if (look !== null && here.over !== null && this.d.camera.zoom >= this.d.camera.maxZoom * AHEAD_FROM && wall - this.aheadAt > AHEAD_EVERY_MS) {
+      this.aheadAt = wall
+      this.ahead(here, here.over, wall)
+    }
+  }
+
+  private ahead(here: Here, over: SkyOver, wall: number): void {
+    const vp = this.d.viewport()
+    const town = middleTown(this.spots, vp.w / ART_SCALE / 2, vp.h / ART_SCALE / 2)
+    const cell = town === null ? -1 : siteOf(here.map.land, town.region)
+    const now = town === null || cell < 0 ? null : this.recordOf(here, town.region, wall)
+    if (now === null) {
+      return
+    }
+    this.sky.reset()
+    this.sky.follow(over, cell, here.map.land.cols, here.map.land.rows, 0)
+    this.sky.light.ink = now.card.hex === undefined ? NO_INK : inkOf(now.card.hex)
+    const scene = this.scenes.of(now.record)
+    const guide = scene.plan(wall / 1000)
+    if (guide !== null) {
+      scene.follow(now.record, null, frameFor(vp, guide.cx, guide.cy).frame, this.sky.light, wall / 1000)
+    }
+  }
+
+  /* The city that stands on a region now, or its ruin, as the closest view reads it. */
+  private recordOf(here: Here, region: number, wall: number): CityNow | null {
+    const { map, place } = here
+    const row = this.d.views.watch.rowOf(place.sysId, place.slot)
+    const detail = this.d.views.detailOf(place)
+    if (row === null || detail === null) {
+      return null
+    }
+    const look = this.look.lookOf(landKeyOfRow(this.d.seed, row), map.land)
+    /* Land that is being made anew takes a few frames, and the city stays as it was until then. */
+    if (look === null) {
+      return this.now
+    }
+    return this.records.read(map, detail, this.d.views.watch.detailStamp, this.d.views.snapshotsOf(map.rec)?.snaps ?? null, look, region, yearOn(row, this.d.views.civYear), wall)
   }
 
   /* The card's city, once the view is at the surface level. */
@@ -318,11 +395,12 @@ export class CitySurface {
     return this.card()?.name ?? null
   }
 
-  /* Dev: the depth, the town marks, the followed site, the night, and the draw cost (draw plus resolve, ms). */
-  readout(): { depth: number; region: number; night: number; spots: TownSpot[]; city: string | null; record: Partial<CloserCity> | null; cost: { n: number; median: number; p90: number; max: number } } {
+  /* Dev: the depth, the town marks, the followed site, the light, the last bake and the draw cost on the page (ms). */
+  readout(): { depth: number; near: number; region: number; light: { side: number; up: number; season: number; turns: number; rooms: number }; bakeMs: number; spots: TownSpot[]; city: string | null; record: Partial<CloserCity> | null; cost: { n: number; median: number; p90: number; max: number } } {
     const v = [...this.costs].sort((a, b) => a - b)
     const q = (k: number): number => (v.length === 0 ? 0 : v[Math.min(v.length - 1, Math.floor(k * v.length))])
     const rec = this.now?.record ?? null
-    return { depth: this.depthNow, region: this.region, night: this.night, spots: this.spots, city: this.now?.name ?? null, record: rec === null ? null : withoutSite(rec), cost: { n: v.length, median: q(0.5), p90: q(0.9), max: v.at(-1) ?? 0 } }
+    const { side, up, season, turns } = this.sky.light
+    return { depth: this.depthNow, near: this.near.near, region: this.region, light: { side, up, season, turns, rooms: this.sky.rooms }, bakeMs: this.scenes.bakeMs, spots: this.spots, city: this.now?.name ?? null, record: rec === null ? null : withoutSite(rec), cost: { n: v.length, median: q(0.5), p90: q(0.9), max: v.at(-1) ?? 0 } }
   }
 }

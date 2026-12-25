@@ -1,7 +1,6 @@
-import type { CityWindow } from '../render/cityWar'
-import type { CloserFrame, PlacedFrame } from '../render/closer/frame'
+import type { PlacedFrame } from '../render/closer/frame'
 import { VIEW_W } from '../render/closer/types'
-import { BACKDROP_FROM, BACKDROP_MAX, IMAGE_FADE_UNTIL, NIGHT_FROM, NIGHT_FULL, START_ART_PX, SURFACE_ENTER_AT, SURFACE_FROM, SURFACE_SPAN, TOWN_PICK_ART } from './citySurface.constants'
+import { BACKDROP_FROM, BACKDROP_MAX, IMAGE_FADE_UNTIL, START_ART_PX, SURFACE_ENTER_AT, SURFACE_FROM, SURFACE_SPAN, TOWN_PICK_ART } from './citySurface.constants'
 
 /* The surface level's rules (LB-133 step 5), pure: when the wheel goes on into a city, how a notch moves the depth, which town is under the pointer, where the city picture sits for a depth, and night from the light on the site. The depth runs from 0 (the globe) to 1 (the city fills the view). */
 
@@ -40,6 +39,20 @@ export interface TownSpot {
   lit?: number
 }
 
+/* The town a view most likely goes into: the one on the near side closest to the middle, a ruin only when there is no other. */
+export function middleTown(spots: readonly TownSpot[], x: number, y: number): TownSpot | null {
+  let best: TownSpot | null = null
+  let least = Infinity
+  for (const s of spots) {
+    const far = Math.hypot(s.x - x, s.y - y) + (s.ruin ? 1e4 : 0)
+    if (s.front && far < least) {
+      best = s
+      least = far
+    }
+  }
+  return best
+}
+
 /* The town under a point (art pixels): the nearest mark on the globe's near side within the pick reach, a living town before a ruin at the same spot. */
 export function townUnder(spots: readonly TownSpot[], ax: number, ay: number, reach = TOWN_PICK_ART): TownSpot | null {
   let best: TownSpot | null = null
@@ -71,7 +84,7 @@ const ease = (t: number): number => t * t * (3 - 2 * t)
 export function cityPose(depth: number, anchor: { x: number; y: number }, placed: PlacedFrame, art: number, cx: number, cy: number): CityPose {
   const rest = placed.scale
   const start = Math.min(rest, (START_ART_PX * art) / VIEW_W)
-  const scale = start * Math.pow(rest / start, depth)
+  const scale = depth >= 1 ? rest : start * Math.pow(rest / start, depth)
   const e = ease(depth)
   const mx = cx + placed.frame.ox
   const my = cy + placed.frame.oy
@@ -86,30 +99,13 @@ export function cityPose(depth: number, anchor: { x: number; y: number }, placed
   }
 }
 
-/* The part of the picture on screen at a pose, growing or at rest, in city pixels from the core's corner (x1 and y1 past the last). */
-export function shownWindow(pose: Pick<CityPose, 'scale' | 'left' | 'top'>, view: { w: number; h: number }, f: CloserFrame): CityWindow {
-  const cut = (at: number, size: number): number => Math.min(size, Math.max(0, at))
-  return {
-    x0: cut(Math.floor(-pose.left / pose.scale + 1e-6), f.w) - f.ox,
-    y0: cut(Math.floor(-pose.top / pose.scale + 1e-6), f.h) - f.oy,
-    x1: cut(Math.ceil((view.w - pose.left) / pose.scale - 1e-6), f.w) - f.ox,
-    y1: cut(Math.ceil((view.h - pose.top) / pose.scale - 1e-6), f.h) - f.oy,
-  }
-}
-
-/* Night at the site from the light on it (the globe's own shading: 1 the star overhead, below 0 the night side). */
-export function nightOfLight(lit: number): number {
-  return Math.min(1, Math.max(0, (NIGHT_FROM - lit) / (NIGHT_FROM - NIGHT_FULL)))
-}
-
-/* A slow day and night over `cycle` running seconds, for a view with no lit globe to read. */
-export function nightOfCycle(seconds: number, cycle: number): number {
-  const k = 0.5 - 0.5 * Math.cos((seconds / cycle) * Math.PI * 2)
-  return Math.min(1, Math.max(0, (k - 0.3) / 0.4))
-}
-
 /* How far the globe's rotation (turns) has moved from where it was when the city was entered, wrapped to half a turn either way: the view turns back by it, so the city stays where it was entered. */
 export function turnDrift(now: number, at: number): number {
   const d = now - at
   return d - Math.round(d)
+}
+
+/* The year a world's towns are read at: a world without people stands still at its last tick, but its ruins go on ageing. */
+export function yearOn(row: { ended: number; year: number }, civYear: number): number {
+  return row.ended >= 0 ? Math.max(row.year, civYear) : row.year
 }

@@ -93,7 +93,7 @@ export class WorldViews implements WorldStoryPort {
     this.traffic = new WorldTraffic(() => d.flow?.() ?? 0)
   }
 
-  private get civYear(): number {
+  get civYear(): number {
     return this.d.civYear?.() ?? Number.NEGATIVE_INFINITY
   }
 

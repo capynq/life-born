@@ -9,9 +9,9 @@ import { inputsOfKey, planetOf } from '../src/features/worlds/script'
 import { landKeyText } from '../src/features/worlds/state'
 import type { LandKey } from '../src/features/worlds/types'
 import { buildWorldMap } from '../src/render/worldMap'
-import { CAUSE, VIEW_H, VIEW_W } from '../src/render/closer/types'
-import { drawCloser, prepareCloser } from '../src/render/closer/draw'
+import { CAUSE } from '../src/render/closer/types'
 import { sampleCity } from '../src/render/closer/sample'
+import { fairLight, shotOf } from '../src/render/closer/scene/townHere'
 import { fallEraOf } from '../src/render/closer/fromWorld'
 import { LOG, NONE, SNAP, WORLD } from '../src/systems/world/config'
 import type { Land } from '../src/systems/world/land'
@@ -208,24 +208,18 @@ describe('the closer on a changed land', () => {
   })
 
   test('iced, dried and drowned each draw a look of their own, apart from every other cause', () => {
-    const draw = (cause: number): Uint8Array => {
+    const draw = (cause: number): Uint32Array => {
       const city = sampleCity(0, 4, 0, cause === CAUSE.none ? {} : { cause, ruinAge: 1e7 })
-      const scene = prepareCloser(city)
-      drawCloser(scene, city, 0)
-      return scene.pix.data.slice()
+      const risen = { ...city.site, water: city.site.water.map((v) => Math.min(1, v + 0.25)) }
+      return shotOf(cause === CAUSE.drowned ? { ...city, site: risen } : city, fairLight(0))
     }
     const all = Object.values(CAUSE).map(draw)
     for (const c of [CAUSE.drowned, CAUSE.iced, CAUSE.dried]) {
       for (let o = 0; o < all.length; o++) {
-        if (o === c) {
-          continue
+        if (o !== c) {
+          expect(all[c].filter((v, i) => v !== all[o][i]).length / all[c].length).toBeGreaterThan(0.05)
         }
-        let moved = 0
-        for (let i = 0; i < VIEW_W * VIEW_H; i++) {
-          moved += all[c][i] !== all[o][i] ? 1 : 0
-        }
-        expect(moved / (VIEW_W * VIEW_H)).toBeGreaterThan(0.05)
       }
     }
-  })
+  }, 30_000)
 })

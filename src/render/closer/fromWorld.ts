@@ -67,7 +67,7 @@ export function siteOf(look: WorldLook, region: number): CloserSite {
   const cols = input.cols
   const rows = input.rows
   const n = PATCH_COLS * PATCH_ROWS
-  const site: CloserSite = { key: hash32(land.seed, region + 1), water: new Float32Array(n), rough: new Float32Array(n), river: new Uint8Array(n), cold: new Float32Array(n), sand: new Float32Array(n), shallow: new Float32Array(n), down: new Int16Array(n).fill(-1) }
+  const site: CloserSite = { key: hash32(land.seed, region + 1), water: new Float32Array(n), rough: new Float32Array(n), river: new Uint8Array(n), cold: new Float32Array(n), sand: new Float32Array(n), shallow: new Float32Array(n), biome: new Uint8Array(n), down: new Int16Array(n).fill(-1) }
   const centre = Math.max(0, regionCell(land, region))
   const c0 = centre % cols
   const r0 = Math.floor(centre / cols)
@@ -85,6 +85,7 @@ export function siteOf(look: WorldLook, region: number): CloserSite {
       const t = surface.terrain[cell]
       site.water[p] = input.water[cell] === 1 && input.hab[cell] === 0 ? 1 : 0
       site.shallow[p] = input.shallow[cell]
+      site.biome[p] = climate.biome[cell]
       site.rough[p] = input.rough[cell] === 1 ? (t === TERRAIN.mountain ? 1 : 0.7) : 0
       site.river[p] = row === at && input.river[cell] >= 2 ? 1 : 0
       site.cold[p] = t === TERRAIN.snow || t === TERRAIN.ice || climate.biome[cell] === BIOME.iceSheet ? 1 : climate.biome[cell] === BIOME.tundra ? 0.6 : 0

@@ -10,22 +10,32 @@ export const TOWN_PICK_ART = 7
 export const SURFACE_FROM = 0.5
 /* A click on a town, Esc and Backspace glide the depth over this many ms. */
 export const SURFACE_GLIDE_MS = 650
+/* One notch past the whole city goes on to the streets under the pointer, this many times larger, over this many ms. */
+export const NEAR_TIMES = 2
+export const NEAR_GLIDE_MS = 420
 /* The city picture comes in over the first part of the depth, and the globe behind it is veiled from BACKDROP_FROM up to BACKDROP_MAX. */
 export const IMAGE_FADE_UNTIL = 0.3
 export const BACKDROP_FROM = 0.2
 export const BACKDROP_MAX = 0.92
 /* At the city's first notch its picture is this many art pixels wide, about the town's mark on the globe. */
 export const START_ART_PX = 6
-/* The sun is down at the city when the light on its site falls below NIGHT_FROM, and full night from NIGHT_FULL; the view eases toward it over NIGHT_EASE_MS. */
-export const NIGHT_FROM = 0.12
-export const NIGHT_FULL = -0.12
-export const NIGHT_EASE_MS = 600
-/* With no lit globe to read (its picture not built yet), a slow day and night of this many running seconds. */
-export const FALLBACK_CYCLE_S = 40
+/* A city's picture, once it is baked, comes in over this many ms. */
+export const IMAGE_IN_MS = 260
 /* The record is read again at most this often while the clock runs (ms), and at once when the world's detail changes. */
 export const RECORD_EVERY_MS = 250
-/* Prepared cities kept (ground and lot plan, about 1 to 3 ms each to make). */
+/* Cities kept ready, with their last pictures. */
 export const SCENES_KEPT = 4
+/* Told when the baker could not make a town, each once: it is tried again, it is given up, or no baker is left. */
+export const BAKE_FAILED = {
+  again: 'A picture of a city could not be made. Its last picture or a plain map is shown, and it is tried again from time to time.',
+  lost: 'A picture of a city could not be made. That city stays a plain map until the page is loaded again.',
+  none: 'Pictures of cities can no longer be made. Cities are shown as plain maps until the page is loaded again.',
+} as const
+/* From this share of the globe's closest stop on, the town in the middle of the view is baked ahead, looked for at most this often (ms). */
+export const AHEAD_FROM = 0.8
+export const AHEAD_EVERY_MS = 700
+/* Under the ice the windows are lit by day too: at least this share. */
+export const DEEP_ROOMS = 0.75
 
 export const CITY_COPY = {
   ruinsOf: (name: string): string => `Ruins of ${name}`,

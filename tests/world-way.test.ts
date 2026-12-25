@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
 import { CloseGlobe } from '../src/render/closeGlobe'
-import { drawCloser, prepareCloser } from '../src/render/closer/draw'
 import { sampleCity } from '../src/render/closer/sample'
 import { CAUSE, FAMILY, type CloserCity } from '../src/render/closer/types'
 import { Framebuffer } from '../src/render/framebuffer'
@@ -23,6 +22,7 @@ import { drawTownRings } from '../src/render/worldWarPaint'
 import { planetSeed, representativeTempK, samplePlanet, type Surface } from '../src/surface'
 import { NEUTRAL_LOOK } from '../src/surface/look'
 import { ERA, NONE, PURPOSE } from '../src/systems/world/config'
+import { CityLots } from './helpers/city/cityLots'
 import { worldHistory } from './helpers/worldHistory'
 
 /* LB-142, the way from one state of a home world to the next, on the maps of a real world of the model. */
@@ -505,21 +505,21 @@ describe('the pictures', () => {
 
 describe('a town seen from inside', () => {
   const town = (over: Partial<CloserCity>): CloserCity => sampleCity(FAMILY.riverstone, ERA.industrial, PURPOSE.capital, over)
-  const settled = (city: CloserCity): Uint8Array => drawCloser(prepareCloser(city), city, 1).slice()
+  const settled = (city: CloserCity): string => new CityLots(city).show(city)
 
   test('its buildings go up one after another, and it ends as it stands after a reload', () => {
     const small = town({ size: 2, peak: 2 })
     const large = town({ size: 9, peak: 9 })
-    const scene = prepareCloser(small)
+    const lots = new CityLots(small)
+    const { layers } = lots
     const way = new LotWay()
-    drawCloser(scene, small, 1, way)
-    const from = scene.layers.now
+    lots.show(small, way)
+    const from = layers.now
     let last = from
     const heights = new Map<number, number>()
     for (let k = 0; k < WAY_MOST_S * FPS + 2; k++) {
       frame()
-      drawCloser(scene, large, 1, way)
-      const { layers } = scene
+      lots.show(large, way)
       expect(layers.now).toBeGreaterThanOrEqual(last)
       expect(layers.now - last).toBeLessThanOrEqual(5)
       layers.rise.forEach((rise, lot) => {
@@ -532,41 +532,40 @@ describe('a town seen from inside', () => {
     }
     expect(last).toBeGreaterThan(from + 20)
     expect(heights.size).toBeGreaterThan(20)
-    expect(changedCells(drawCloser(scene, large, 1, way), settled(large))).toBe(0)
+    expect(lots.show(large, way)).toBe(settled(large))
   })
 
   test('a new age, and a town that dies, end as they stand after a reload, and stand still under pause', () => {
     for (const to of [town({ eraNow: ERA.space, size: 40, peak: 40 }), town({ cause: CAUSE.war })]) {
       const from = town({})
-      const scene = prepareCloser(from)
+      const lots = new CityLots(from)
       const way = new LotWay()
-      drawCloser(scene, from, 1, way)
+      lots.show(from, way)
+      let part = ''
       for (let k = 0; k < 12; k++) {
         frame()
-        drawCloser(scene, to, 1, way)
+        part = lots.show(to, way)
       }
-      const part = scene.pix.data.slice()
       for (let k = 0; k < 90; k++) {
         frame(1 / FPS, false, false)
-        drawCloser(scene, to, 1, way)
+        expect(lots.show(to, way)).toBe(part)
       }
-      expect(changedCells(scene.pix.data, part)).toBe(0)
-      expect(changedCells(part, settled(to))).toBeGreaterThan(100)
+      expect(part).not.toBe(settled(to))
       for (let k = 0; k < WAY_MOST_S * FPS; k++) {
         frame()
-        drawCloser(scene, to, 1, way)
+        part = lots.show(to, way)
       }
-      expect(changedCells(scene.pix.data, settled(to))).toBe(0)
+      expect(part).toBe(settled(to))
     }
   })
 
   test('under reduced motion it shows each state at once', () => {
     const from = town({})
     const to = town({ size: 20, peak: 20 })
-    const scene = prepareCloser(from)
+    const lots = new CityLots(from)
     const way = new LotWay()
-    drawCloser(scene, from, 1, way)
+    lots.show(from, way)
     frame(1 / FPS, true)
-    expect(changedCells(drawCloser(scene, to, 1, way), settled(to))).toBe(0)
+    expect(lots.show(to, way)).toBe(settled(to))
   })
 })

@@ -2,8 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { cityWarOf } from '../src/app/citySurfaceWar'
 import { liveWarOf } from '../src/app/worldLiveWar'
 import { WorldWarBook } from '../src/app/worldWarBook'
-import { drawCityWar, smokeColumns } from '../src/render/cityWar'
-import { VIEW_H, VIEW_W } from '../src/render/closer/types'
+import { housesBurning } from '../src/render/closer/life/siege'
 import { countryHex } from '../src/render/worldInk'
 import { countryNameOf, type WorldMap } from '../src/render/worldMap'
 import { NO_WAR, pairFront, warPlace, type WarMark } from '../src/render/worldWar'
@@ -284,7 +283,7 @@ describe('a war on the watched home world', () => {
     expect(look.marks.filter((m) => m.rank === 0)).toHaveLength(1)
   })
 
-  test('a city on the front shows smoke by its devastation and the enemy on the side it holds', () => {
+  test('a city on the front knows the way to the enemy and burns by its devastation', () => {
     const map = seen.live!
     const w = map.warList[0]
     const front = pairFront(map, w.a, w.b)
@@ -293,23 +292,13 @@ describe('a war on the watched home world', () => {
     const marks = book.lookAt(1).marks
     const war = front.map((r) => cityWarOf(map, r, marks)).find((x) => x !== null)
     expect(war).toBeDefined()
-    expect(war!.side).not.toBeNull()
+    expect(Math.hypot(...war!.toward!)).toBeCloseTo(1, 6)
     const quiet = map.land.habList.find((r) => map.owner[r] !== NONE && !map.warList.some((x) => x.a === map.owner[r] || x.b === map.owner[r]))
     if (quiet !== undefined) {
       expect(cityWarOf(map, quiet, marks)).toBeNull()
     }
     expect(cityWarOf(map, front[0], [])).toBeNull()
-    expect(smokeColumns(0)).toBeLessThan(smokeColumns(1))
-    const rgba = new Uint8ClampedArray(VIEW_W * VIEW_H * 4).fill(100)
-    drawCityWar(rgba, { ...war!, side: 'right', devast: 0.8 }, VIEW_W / 2, VIEW_H / 2, 1.3)
-    const at = (x: number, y: number) => rgba[(y * VIEW_W + x) * 4]
-    let leftSum = 0
-    let rightSum = 0
-    for (let y = 0; y < VIEW_H; y++) {
-      leftSum += Math.abs(at(2, y) - 100)
-      rightSum += Math.abs(at(VIEW_W - 3, y) - 100)
-    }
-    expect(rightSum).toBeGreaterThan(leftSum)
+    expect(housesBurning(0)).toBeLessThan(housesBurning(1))
   })
 
   test('budget: the war layer on a 120 px globe grid stays well under a millisecond', () => {

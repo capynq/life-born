@@ -1,7 +1,5 @@
 import { hash32 } from '../../sim/rng'
 import { ERA, PURPOSE } from '../../systems/world/config'
-import type { Ground } from './ground'
-import { angleGap, type Plan } from './plan'
 import { CAUSE, type CloserCity } from './types'
 
 /* Which lots stand, in which era, and what they are for (design 5.5). Lot k is built while lots(size) > k. Its era is the era whose nominal ring holds k, never older than the town's founding: so a ring belongs to an era by its place in the plan alone, and growing never re-dates a lot. A new era rebuilds the downtown and every lot more than LAG eras old, except an old quarter of the founding ring. The design's build-year formula (founded + k / lots(peak) x the town's age) was not used: E4 and E5 last about 270 and 1,100 years of a town life of 11,000 [m probe], so it would date most lots of a space-age town to the farming ages, and it creeps every tick. */
@@ -14,12 +12,26 @@ const LAG = 1
 /* The share of lots one era behind that a new era rebuilds (keyed by lot, so the same lots each time). */
 const REBUILD = 0.45
 /* The share of the stone-age core kept as an old town through every later era (design 5.5: an old town in the middle). */
-const HERITAGE = 0.5
+const HERITAGE = 0.86
 
 export function lotsFor(size: number): number {
   const L = Math.log2(1 + Math.max(0, size) * 1000)
-  return Math.round(0.95 * L * L)
+  return Math.round(4.4 * L ** 1.6)
 }
+
+/* What the layers need of a town's plan and its ground: a draw, an angle and a distance per lot in the order they are built on, and the ways to the water and the hills. */
+export interface LotPlan {
+  count: number
+  u: Float32Array
+  a: Float32Array
+  d: Float32Array
+}
+export interface LotGround {
+  toWater: readonly [number, number] | readonly number[]
+  toHill: readonly [number, number] | readonly number[]
+}
+
+const angleGap = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 
 export const RING = NOMINAL_SIZE.map((s) => lotsFor(s))
 
@@ -54,7 +66,7 @@ export function makeLayers(n: number): Layers {
   return { status: new Uint8Array(n), era: new Uint8Array(n), district: new Uint8Array(n), rise: new Float32Array(n), now: 0, peak: 0, downtown: 0, landmark: 0, radius: 0, peakRadius: 0, dir: 0 }
 }
 
-function purposeDir(city: CloserCity, g: Ground): number {
+function purposeDir(city: CloserCity, g: LotGround): number {
   const keyed = (hash32(city.seed, 0x64697221) / 4294967296) * Math.PI * 2
   const [wx, wy] = g.toWater
   const [hx, hy] = g.toHill
@@ -93,7 +105,7 @@ function eraOfLot(k: number, u: number, city: CloserCity, eraNow: number, downto
   if (k < downtown) {
     return eraNow
   }
-  if (k < RING[ERA.kingdoms] && eraNow >= ERA.kingdoms && b <= ERA.earlyModern && (u * 31) % 1 < HERITAGE) {
+  if (k < RING[ERA.earlyModern] && eraNow >= ERA.kingdoms && b <= ERA.earlyModern && (u * 31) % 1 < HERITAGE) {
     return Math.min(eraNow, Math.max(b, ERA.kingdoms), ERA.earlyModern)
   }
   const kept = Math.max(b, eraNow - LAG)
@@ -103,7 +115,7 @@ function eraOfLot(k: number, u: number, city: CloserCity, eraNow: number, downto
 }
 
 /* The lot layers of a city as it stands. A dead town keeps every lot it ever built, as a ruin of its own era. A survivor of a Fall builds its new village in the centre and keeps the rest as ruins of the era it fell from. */
-export function layLots(city: CloserCity, plan: Plan, g: Ground, out: Layers): Layers {
+export function layLots(city: CloserCity, plan: LotPlan, g: LotGround, out: Layers): Layers {
   const n = plan.count
   const dead = city.cause !== CAUSE.none
   const peak = Math.min(n, Math.max(lotsFor(city.peak), dead ? 1 : 0))

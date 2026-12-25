@@ -7,7 +7,7 @@ import { VIEW_ROOM } from '../src/app/viewRoom.constants'
 import { ART_SCALE, COSMIC } from '../src/config'
 import { Camera, FRAME_FRACTION, FollowCentre } from '../src/render/camera'
 import { Z0, closeFillPx, closeFrameFor, closeFrameZoom, deepEndPx, shiftFrame, type CloseBody } from '../src/render/closeup'
-import { frameFor } from '../src/render/closer/frame'
+import { frameFor, TOWN_ROWS } from '../src/render/closer/frame'
 import { VIEW_H, VIEW_W } from '../src/render/closer/types'
 import { ViewFraming } from '../src/render/framing'
 import { Selection } from '../src/ui/selection'
@@ -138,13 +138,13 @@ describe('the view centre above a card (LB-135)', () => {
     }
   })
 
-  test('the city picture keeps its core in the free part and still reaches the bottom', () => {
+  test('the city picture keeps the rows a town fills in the free part and still reaches the bottom', () => {
     const plain = frameFor({ w: 1440, h: 900, dpr: 1 }, VIEW_W / 2, VIEW_H / 2)
     expect(frameFor({ w: 1440, h: 900, dpr: 1, free: 900 }, VIEW_W / 2, VIEW_H / 2)).toEqual(plain)
     const p = frameFor({ w: 1440, h: 900, dpr: 1, free: 720 }, VIEW_W / 2, VIEW_H / 2)
-    const coreTop = p.top + p.frame.oy * p.scale
-    expect(coreTop).toBeGreaterThanOrEqual(0)
-    expect(coreTop + VIEW_H * p.scale).toBeLessThanOrEqual(720)
+    const middle = p.top + (p.frame.oy + VIEW_H / 2) * p.scale
+    expect(Math.abs(middle - 360)).toBeLessThanOrEqual(p.scale)
+    expect(TOWN_ROWS * p.scale).toBeLessThanOrEqual(720)
     expect(p.top + p.frame.h * p.scale).toBeGreaterThanOrEqual(900)
   })
 })

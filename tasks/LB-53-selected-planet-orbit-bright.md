@@ -23,3 +23,4 @@ The system view has no per-planet selection, so the selected planet's orbit does
 ## Notes
 
 - Source: morning questions file, "What the agents flagged" (E16, partly done).
+- 2026-12-24 Both halves checked. Star size by mass in the live view is there (`starSize.ts`, `starDisc.ts`). The chosen planet's orbit is a whole, lighter line all round, still darker than a world: in the LB-131 patch, not landed yet. This task can close when that patch lands.

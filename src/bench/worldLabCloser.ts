@@ -1,6 +1,9 @@
 import { closerCityOf, familyOf, type WorldLook } from '../render/closer/fromWorld'
-import { drawCloser, prepareCloser, reframeCloser, resolveCloser, type CloserScene } from '../render/closer/draw'
 import { frameFor, type CloserFrame, type CloserView } from '../render/closer/frame'
+import { cloudsAt } from '../render/closer/life/townLife'
+import { makeClouds } from '../render/closer/scene/clouds'
+import { fairLight, roomsUnder, townHere } from '../render/closer/scene/townHere'
+import type { TownScene } from '../render/closer/scene/townScene'
 import { CAUSE_NAMES, FAMILY_NAMES, type CloserCity } from '../render/closer/types'
 import { NO_CITY } from '../systems/world/config'
 import { cityName } from '../systems/world/names'
@@ -63,8 +66,10 @@ export class CloserPane {
   private readonly cycleB = button('Cycle', 'A slow day and night')
   private readonly ctx: CanvasRenderingContext2D
   private image: ImageData
-  private readonly scenes = new Map<number, CloserScene>()
+  private readonly scenes = new Map<string, TownScene>()
   private readonly costs: number[] = []
+  private clouds: Uint8Array | null = null
+  private lastTime = 0
   last: CloserCity | null = null
   lastCity: City | null = null
 
@@ -130,11 +135,11 @@ export class CloserPane {
     return frame
   }
 
-  private sceneFor(city: CloserCity): CloserScene {
-    const key = city.seed ^ (city.family << 28)
+  private sceneFor(city: CloserCity): TownScene {
+    const key = `${city.seed}:${city.family}:${city.site.key}`
     let scene = this.scenes.get(key)
     if (scene === undefined) {
-      scene = prepareCloser(city)
+      scene = townHere(city)
       if (this.scenes.size >= SCENES_KEPT) {
         const first = this.scenes.keys().next().value
         if (first !== undefined) {
@@ -162,10 +167,20 @@ export class CloserPane {
     const rec = closerCityOf(look, s, city, year, familyOf(look))
     this.last = rec
     const scene = this.sceneFor(rec)
-    reframeCloser(scene, rec, this.place({ w: this.root.clientWidth, h: this.root.clientHeight, dpr: window.devicePixelRatio }, scene.plan.cx, scene.plan.cy))
+    const { guide } = scene
+    if (guide === null) {
+      return false
+    }
+    const night = this.nightAt(time)
+    const light = fairLight(night)
+    const frame = this.place({ w: this.root.clientWidth, h: this.root.clientHeight, dpr: window.devicePixelRatio }, guide.cx, guide.cy)
+    scene.follow(rec, null, frame, light, time)
+    const out = new Uint32Array(this.image.data.buffer)
+    this.clouds ??= makeClouds()
     const t0 = performance.now()
-    drawCloser(scene, rec, time)
-    resolveCloser(scene, rec, this.nightAt(time), this.image.data)
+    scene.paint(time, cloudsAt(time, rec.seed), this.clouds, roomsUnder(light, rec.family), out)
+    scene.live(Math.max(0, time - this.lastTime), time, rec, light, null, false, out)
+    this.lastTime = time
     this.costs.push(performance.now() - t0)
     if (this.costs.length > COST_SAMPLES) {
       this.costs.shift()
@@ -180,7 +195,6 @@ export class CloserPane {
       bits.push(CAUSE_NAMES[rec.cause])
     }
     this.facts.textContent = bits.join(' · ')
-    const night = this.nightAt(time)
     this.dayB.setAttribute('aria-pressed', String(this.mode === 'day'))
     this.nightB.setAttribute('aria-pressed', String(this.mode === 'night'))
     this.cycleB.setAttribute('aria-pressed', String(this.mode === 'cycle'))
@@ -188,7 +202,7 @@ export class CloserPane {
     return true
   }
 
-  /* Draw cost (drawCloser plus resolve) over the last frames, in ms. */
+  /* Draw cost (colours and life, without the baking) over the last frames, in ms. */
   cost(): { n: number; median: number; p90: number; max: number } {
     const v = [...this.costs].sort((a, b) => a - b)
     const at = (q: number): number => (v.length === 0 ? 0 : v[Math.min(v.length - 1, Math.floor(q * v.length))])

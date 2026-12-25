@@ -9,6 +9,8 @@ type Bounds = Pick<Layers, 'peak' | 'downtown' | 'landmark' | 'dir' | 'peakRadiu
 const PARTS = ['status', 'era', 'district'] as const
 
 const lotsOf = (l: Layers): Lots => ({ status: l.status.slice(), era: l.era.slice(), district: l.district.slice() })
+/* Whether lot `k` differs between two readings; called for every lot of every frame, so it makes nothing. */
+const differs = (a: Lots, b: Lots, k: number): boolean => a.status[k] !== b.status[k] || a.era[k] !== b.era[k] || a.district[k] !== b.district[k]
 const boundsOf = ({ peak, downtown, landmark, dir, peakRadius }: Layers): Bounds => ({ peak, downtown, landmark, dir, peakRadius })
 /* What turns the whole of the picture over, not one lot of it. */
 const ageOf = (c: CloserCity): string => `${c.eraNow}|${c.cause}|${c.purpose}|${c.capital}|${c.blight}|${c.fallEra}`
@@ -67,18 +69,28 @@ export class LotWay {
   }
 
   private news(layers: Layers): boolean {
-    return PARTS.some((part) => layers[part].some((v, k) => v !== this.known[part][k]))
+    return this.firstNew(layers) < this.start.length
+  }
+
+  /* The first lot that is not as it was known; past the last when all are. */
+  private firstNew(layers: Layers): number {
+    let k = 0
+    while (k < this.start.length && !differs(this.known, layers, k)) {
+      k++
+    }
+    return k
   }
 
   private feed(held: CloserCity, city: CloserCity, layers: Layers, now: number): void {
     const { known, start, end } = this
-    const changed: number[] = []
-    for (let k = 0; k < start.length; k++) {
-      if (PARTS.some((part) => known[part][k] !== layers[part][k])) {
-        changed.push(k)
+    const first = this.firstNew(layers)
+    if (first < start.length) {
+      const changed: number[] = []
+      for (let k = first; k < start.length; k++) {
+        if (differs(known, layers, k)) {
+          changed.push(k)
+        }
       }
-    }
-    if (changed.length > 0) {
       const span = this.pace.span()
       changed.forEach((k, i) => {
         if (start[k] <= now && end[k] > now) {
