@@ -1,6 +1,6 @@
 import type { RGB } from '../../base/math'
 
-/* How long the years take on the machine: the older the universe the quicker they go by, as if by a logarithm. Measured over 48 seeds, whose first star is found between 1.0 and 2.7 billion years, half of them by 1.5. */
+/* How long the years take on the machine: the older the universe the quicker they go by, as if by a logarithm. Measured over 48 seeds, whose first star is found between 1.0 and 2.7 billion years, half of them by 1.5; `first` is the year of the first look, where one looks from earlier it is that year. */
 export const YEARS = { bends: 2.6e9, first: 1e9 } as const
 /* The bar, by that time with the first look for a star as one: it goes evenly at `pace` up to `even`, then ever slower, and never stands. */
 export const BAR = { pace: 0.72, even: 1.1, eager: 3.2 } as const

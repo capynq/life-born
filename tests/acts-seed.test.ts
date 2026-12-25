@@ -395,7 +395,7 @@ describe('the run-up and the long sleep', () => {
       const { frame } = host.snapshot(0)
       const first = CRADLE.searchFrom
       const last = first + CRADLE.stageAfter[CRADLE_STAGE.anySea]
-      expect(CRADLE.stageAfter).toHaveLength(Object.keys(CRADLE_STAGE).length)
+      expect(CRADLE.stageAfter).toHaveLength(CRADLE_STAGE.anySea + 1)
       expect(cradleSearch({ ...frame, worldYear: 0 }, host.region.seed)).toEqual({ cradle: null, next: first })
       const late = cradleSearch({ ...frame, worldYear: last }, host.region.seed)
       expect(late.cradle).toEqual(findCradle(frame, host.region.seed, CRADLE_STAGE.anySea))

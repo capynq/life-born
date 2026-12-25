@@ -290,6 +290,46 @@ export function findCradle(frame: FrameData, seed: number, allowed: number = CRA
   return best?.cradle ?? null
 }
 
+/* Any rocky world at all, the mildest surface world first: it may be a dead one that nothing will grow on. */
+function rockyOf(frame: FrameData, host: Host): Ranked | null {
+  const rocks = host.spec.planets.flatMap((planet) => {
+    const state = planet.composition === 'rocky' ? stateOf(frame, host, planet, frame.sysTraits[host.index]) : null
+    return state === null ? [] : [{ slot: planet.index, rank: [modeOfState(state) === 1 ? 0 : 1, planet.massEarth >= BARREN_MASS ? 0 : 1, Math.abs(state.tempK - CRADLE.mildK)] }]
+  })
+  const best = rocks.sort((a, b) => (before(a.rank, b.rank) ? -1 : 1))[0]
+  if (best === undefined) {
+    return null
+  }
+  const { dead, giant } = othersOf(frame, host, best.slot)
+  const belt = host.spec.belts.some((candidate) => candidate.kind === 'asteroid')
+  const outer = host.spec.planets.reduce((far, planet) => Math.max(far, planet.x), 0)
+  const torn = neighbours(frame, host.index, outer).tears
+  const rank = [torn ? 1 : 0, ...best.rank.slice(0, 2), giant >= 0 ? 0 : 1, belt ? 0 : 1, host.sunlike ? 0 : 1, Math.abs(frame.mass[host.index] - GAME_MASS_PER_SUN), host.sysId]
+  return { cradle: { hostId: host.id, sysId: host.sysId, wet: best.slot, dead, giant, belt, stage: CRADLE_STAGE.anyWorld }, rank }
+}
+
+function findRocky(frame: FrameData, seed: number): Cradle | null {
+  let best: Ranked | null = null
+  for (let i = 0; i < frame.count; i++) {
+    const host = hostAt(frame, seed, i)
+    const made = host === null ? null : rockyOf(frame, host)
+    if (made !== null && (best === null || before(made.rank, best.rank))) {
+      best = made
+    }
+  }
+  return best?.cradle ?? null
+}
+
+/* One look for one who cannot wait: from `CRADLE.earlyFrom` on, the best star with any rocky world, a proper cradle where there is one already. */
+export function earlySearch(frame: FrameData, seed: number): { cradle: Cradle | null; next: number } {
+  const past = frame.worldYear - CRADLE.earlyFrom
+  if (past < 0) {
+    return { cradle: null, next: CRADLE.earlyFrom }
+  }
+  const cradle = findCradle(frame, seed) ?? findRocky(frame, seed)
+  return { cradle, next: CRADLE.earlyFrom + (Math.floor(past / CRADLE.searchEvery) + 1) * CRADLE.searchEvery }
+}
+
 /* One look of the run-up: the cradle the universe's age allows by now, or null with the year to run to before looking again. CRADLE.stageAfter says from when one more thing may be missing. A page that runs to `next` exactly finds the same star every time. */
 export function cradleSearch(frame: FrameData, seed: number): { cradle: Cradle | null; next: number } {
   const past = frame.worldYear - CRADLE.searchFrom

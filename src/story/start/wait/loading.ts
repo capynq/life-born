@@ -11,13 +11,13 @@ const BAND = { up: 6, side: 18, high: 46 } as const
 const RIM = packed(...INKS.rim)
 const BED = packed(...INKS.bed)
 
-/* How long the universe takes to so many years, with a billion as one. */
-export const timeTo = (year: number): number => Math.log(1 + Math.max(0, year) / YEARS.bends) / Math.log(1 + YEARS.first / YEARS.bends)
+/* How long the universe takes to so many years, with the time to the first look for a star as one. */
+export const timeTo = (year: number, first: number = YEARS.first): number => Math.log(1 + Math.max(0, year) / YEARS.bends) / Math.log(1 + first / YEARS.bends)
 
 /* How full the bar is at a year: evenly in time as long as no star can be there yet or most are not, then slower and slower toward the end it does not reach by itself. */
-export function shareAt(year: number): number {
+export function shareAt(year: number, first?: number): number {
   const { pace, even } = BAR
-  const t = timeTo(year)
+  const t = timeTo(year, first)
   if (t <= even) {
     return t * pace
   }
@@ -42,6 +42,9 @@ export class Loading {
   /* The bar when it is full, row by row. */
   private full = new Uint32Array(0)
 
+  /* `first`: the year of the first look for a star, when it is not the usual one. */
+  constructor(private readonly first?: number) {}
+
   /* The words are cut before they are needed. */
   bake(): void {
     LINES.find((line) => this.letters.wide(line) === 0)
@@ -51,11 +54,11 @@ export class Loading {
   step(dt: number, year: number, found: boolean): void {
     this.at += dt
     if (this.began < 0) {
-      this.began = shareAt(year)
+      this.began = shareAt(year, this.first)
       this.year = year
     }
     this.year += Math.max(0, year - this.year) * (1 - Math.exp(-dt * COUNTS))
-    const to = found ? 1 : (shareAt(this.year) - this.began) / (1 - this.began)
+    const to = found ? 1 : (shareAt(this.year, this.first) - this.began) / (1 - this.began)
     this.share = Math.max(this.share, mix(this.share, to, 1 - Math.exp(-dt * BAR.eager * (found ? 2 : 1))))
   }
 

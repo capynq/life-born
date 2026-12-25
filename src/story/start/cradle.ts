@@ -16,10 +16,17 @@ export type Ask = (frame: FrameData) => Promise<Found | null>
 export interface ToCradle {
   frame: FrameData
   seed: number
+  early: boolean
+}
+
+/* Finds her star: `stop` is the year the universe is to run to for it, or -1 when it needs none. `since`: seconds after the burst. */
+export interface Seeker {
+  readonly stop: number
+  look(frame: FrameData, since: number): Found | null
 }
 
 /* The search takes tens of milliseconds, so it has a worker of its own, which lives until a star is found. */
-export function cradleWorker(seed: number): { ask: Ask; close: () => void } {
+export function cradleWorker(seed: number, early = false): { ask: Ask; close: () => void } {
   const worker = new Worker(new URL('./cradle.worker.ts', import.meta.url), { type: 'module' })
   const waiting: ((found: Found | null) => void)[] = []
   worker.addEventListener('message', ({ data }: MessageEvent<Found | null>) => waiting.shift()?.(data))
@@ -29,29 +36,29 @@ export function cradleWorker(seed: number): { ask: Ask; close: () => void } {
   const ask: Ask = (frame) =>
     new Promise((resolve) => {
       waiting.push(resolve)
-      worker.postMessage({ frame, seed } satisfies ToCradle)
+      worker.postMessage({ frame, seed, early } satisfies ToCradle)
     })
   return { ask, close: () => worker.terminate() }
 }
 
 /* The year of the first look for a universe that is so old: looks come at even years only, so that a seed always finds the same star. */
-export function firstLook(worldYear: number): number {
-  const looks = Math.ceil((worldYear - CRADLE.searchFrom) / CRADLE.searchEvery)
-  return CRADLE.searchFrom + Math.max(0, looks) * CRADLE.searchEvery
+export function firstLook(worldYear: number, from: number = CRADLE.searchFrom): number {
+  const looks = Math.ceil((worldYear - from) / CRADLE.searchEvery)
+  return from + Math.max(0, looks) * CRADLE.searchEvery
 }
 
 /* Runs the universe from look to look until one of them finds a star. It does not stand still for the answer. */
-export class CradleSeeker {
+export class CradleSeeker implements Seeker {
   /* The year the universe runs to: the next look is there. */
   stop = -1
   private found: Found | null = null
 
-  constructor(private readonly seed: number, private readonly ask: Ask) {}
+  constructor(private readonly seed: number, private readonly ask: Ask, private readonly from: number = CRADLE.searchFrom) {}
 
   /* The star, once: with each frame of the universe. */
   look(frame: FrameData): Found | null {
     if (this.stop < 0) {
-      this.stop = firstLook(frame.worldYear)
+      this.stop = firstLook(frame.worldYear, this.from)
     }
     if (frame.runTo === this.stop && frame.worldYear >= this.stop) {
       this.stop += CRADLE.searchEvery

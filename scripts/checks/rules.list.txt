@@ -80,7 +80,7 @@ complexity src/ui/planetStrip.ts PlanetStrip.refresh 30 2scidonzpq29i
 complexity src/ui/portrait.ts PlanetPortrait.frame 27 31cvhf1xpnrjh
 complexity src/ui/shieldPixels.ts shieldPixels 26 t7l8n1exxzli
 complexity src/worker/feed.ts toFeedRecords 27 2d1c61uey3f1d
-console src/app/clientBoot.ts - 1 9mjrv0uxd1j7
+console src/app/clientBoot.ts - 1 343yjinop3w53
 console src/app/faults.ts - 1 35180p3tzbep7
 console src/names/bookRegistry.ts - 1 25fp0vytwjmrg
 double-cast scripts/artProbe.ts - 1 3plhjb378ppmb

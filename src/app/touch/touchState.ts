@@ -31,6 +31,11 @@ export class TouchState implements TouchPose {
     this.fx = new BangFx(gatherS * 1000, darkS * 1000, ready)
   }
 
+  /* She has pressed: he is on his way to the point, or there. */
+  get reaching(): boolean {
+    return this.pressed >= 0
+  }
+
   press(): boolean {
     if (this.pressed >= 0 || this.age < PRESS_FROM_S) {
       return false

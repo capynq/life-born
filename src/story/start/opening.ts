@@ -12,7 +12,7 @@ import { acrossOf, downOf } from '../sky/view'
 import { MATTER } from '../../render/bang/bang.constants'
 import type { Burst } from './burst'
 import { Castaway, flungTo } from './castaway'
-import { CradleSeeker, type Ask, type Found } from './cradle'
+import { CradleSeeker, type Ask, type Found, type Seeker } from './cradle'
 import { DriftView } from './drift'
 import { Flung, type FlungFrom } from './flung/flung'
 import { Haze } from './wait/haze'
@@ -40,6 +40,10 @@ export interface OpeningPorts {
   needs: Needs
   calm: boolean
   ask: Ask
+  /* The universe is made already and her star is known: nothing is run for it. */
+  made?: Seeker
+  /* A young universe will do for her first star. */
+  from?: number
   /* The universe is there already and her star is gone: she drifts, and another one is looked for. */
   begun?: boolean
   /* The burst is there: where it has the pilot, in cells of the picture. Asked once, as the first of its fire is painted. */
@@ -52,14 +56,14 @@ export class Opening implements Scene {
   readonly haze = new Haze()
   readonly view = new DriftView(this.haze)
   readonly zoom = new Zoom()
-  readonly loading = new Loading()
+  readonly loading: Loading
   readonly ship: Castaway
   /* Seconds since the burst, or -1 before it. */
   since = -1
   /* Her star, and seconds since it was found, or -1. */
   private found: Found | null = null
   private woke = -1
-  private readonly seeker: CradleSeeker
+  private readonly seeker: Seeker
   private readonly was = new Dissolve()
   private wide = 0
   private high = 0
@@ -75,7 +79,8 @@ export class Opening implements Scene {
 
   constructor(private readonly ports: OpeningPorts) {
     this.ship = new Castaway(ports.calm)
-    this.seeker = new CradleSeeker(ports.link.seed, ports.ask)
+    this.loading = new Loading(ports.from)
+    this.seeker = ports.made ?? new CradleSeeker(ports.link.seed, ports.ask, ports.from)
     ports.link.everyS = LOOKS_S
     /* What the wheel was turned before is not meant for her. */
     ports.wheel.take()
@@ -168,13 +173,17 @@ export class Opening implements Scene {
     }
   }
 
-  /* The first moment of the new universe. */
+  /* The first moment of the new universe. One made already holds still at its year. */
   private bursts(): void {
-    const { burst, link, thrown, calm } = this.ports
+    const { burst, link, thrown, calm, made } = this.ports
     const { frame, age } = link
     if (frame !== null && age >= 0) {
       burst.meet(frame, Math.max(0, MATTER.aheadS - age))
-      link.tempo.plain()
+      if (made === undefined) {
+        link.tempo.plain()
+      } else {
+        link.tempo.rest()
+      }
       this.ship.thrown()
       this.flung = new Flung(thrown(), calm)
       this.since = 0
@@ -206,7 +215,8 @@ export class Opening implements Scene {
     }
     const { frame, age } = link
     if (frame !== null && age >= 0) {
-      this.loading.step(dt, frame.worldYear, this.woke >= 0)
+      const unsaid = this.ports.made !== undefined && since < SHOWN.from
+      this.loading.step(dt, unsaid ? 0 : frame.worldYear, this.woke >= 0)
     }
     this.loading.paint(s, smooth(SHOWN.from, SHOWN.to, since) * (1 - smooth(WAKES.barGoes, WAKES.barGoes + 0.6, this.woke)))
     this.onward()
@@ -247,7 +257,8 @@ export class Opening implements Scene {
     const { link, onward } = this.ports
     const { found } = this
     if (found !== null) {
-      if (this.woke >= WAKES.lastsS && !this.gone) {
+      /* The arrival paints no fire, so it has to have burnt out. */
+      if (this.woke >= WAKES.lastsS && this.since >= EMBERS.to && !this.gone) {
         this.gone = true
         onward({ found, view: this.view, ship: this.ship })
       }
@@ -256,7 +267,7 @@ export class Opening implements Scene {
     if (link.frame === null || link.age < 0 || this.since < RUNS_AT) {
       return
     }
-    this.found = this.seeker.look(link.frame)
+    this.found = this.seeker.look(link.frame, this.since)
     if (this.found !== null) {
       this.woke = 0
       link.tempo.rest()

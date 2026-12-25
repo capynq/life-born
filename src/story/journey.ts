@@ -1,4 +1,5 @@
 import type { Cradle } from '../features/acts/cradle'
+import { CRADLE } from '../features/acts/cradle.constants'
 import { Kindle } from './adrift/kindle'
 import { BeltPost } from './belt/beltPost'
 import { BeltBook } from './belt/kept'
@@ -50,6 +51,7 @@ import { Arrival } from './start/arrival'
 import type { Burst } from './start/burst'
 import type { FlungFrom } from './start/flung/flung'
 import type { Castaway } from './start/castaway'
+import { MadeSeeker } from './ready/madeSeeker'
 import { cradleWorker, type Found } from './start/cradle'
 import type { Link } from './start/link'
 import { Opening, type Left } from './start/opening'
@@ -79,6 +81,8 @@ export interface JourneyPorts {
   calm: boolean
   universe: Universe
   env: StartEnv
+  /* How a new Story finds its first star, when not by the run-up: it is made already, or any young one will do. */
+  begins?: { made: { seed: number; cradle: Cradle } | null; early: boolean }
 }
 
 /* Her time at one star. */
@@ -154,13 +158,15 @@ export class Journey {
 
   /* The scene a new Story begins with. */
   opening(begun = false): Opening {
-    const { link, sky, burst, input, wheel, needs, calm, universe } = this.ports
-    const { ask, close } = cradleWorker(universe.seed)
+    const { link, sky, burst, input, wheel, needs, calm, universe, begins } = this.ports
+    const early = !begun && begins?.early === true
+    const { ask, close } = cradleWorker(universe.seed, early)
+    const made = begun || !begins?.made ? undefined : new MadeSeeker(begins.made, ask)
     const onward = ({ found, view, ship }: Left): void => {
       close()
       this.arrive(found, view, ship)
     }
-    return new Opening({ link, universe: sky, burst, input, wheel, needs, calm, ask, begun, thrown: this.ports.thrown, onward })
+    return new Opening({ link, universe: sky, burst, input, wheel, needs, calm, ask, made, from: early ? CRADLE.earlyFrom : undefined, begun, thrown: this.ports.thrown, onward })
   }
 
   /* The scene a kept Story begins with; `shown` is told once there is something to see. */

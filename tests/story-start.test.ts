@@ -20,7 +20,7 @@ describe('the first star', () => {
   })
 
   test('looks come at even years only, so a seed always finds the same star', () => {
-    expect([0, 9.99e8, 1e9, 1.01e9, 2.35e9].map(firstLook)).toEqual([1e9, 1e9, 1e9, 1.1e9, 2.4e9])
+    expect([0, 9.99e8, 1e9, 1.01e9, 2.35e9].map((year) => firstLook(year))).toEqual([1e9, 1e9, 1e9, 1.1e9, 2.4e9])
   })
 
   test('it asks once at each look and runs on while it waits; the star is handed on once', async () => {

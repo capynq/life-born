@@ -101,7 +101,7 @@ describe('the scene of the touch on its page', () => {
   test('a piece that fails is told, not swallowed, and the scene can still be taken away', async () => {
     const { touch, run, gone } = played()
     const fault = new Error('no canvas')
-    const made = touch.through((function* (): Generator<void> {
+    const made = touch.through((function* (): Generator<undefined> {
       yield
       throw fault
     })()).catch((error: unknown) => error)

@@ -6,6 +6,9 @@ import type { HeroStand, TouchScene } from '../../render/touch/touchScene'
 import { MOST_DT_S, PIECES_MS, PRESS_KEYS, PRESS_WITHIN, REFIT_S, WIDEN_MS } from './touch.constants'
 import { TouchState } from './touchState'
 
+/* What is to be made, step by step; 'idle' says that nothing more can be done this frame. */
+type Pieces = Iterator<'idle' | undefined, unknown>
+
 export interface TouchPorts {
   canvas: HTMLElement
   stage: MenuStage
@@ -22,7 +25,7 @@ export interface TouchPorts {
 export class Touch {
   readonly roll: number
   readonly state: TouchState
-  private work: { pieces: Iterator<void>; done: () => void; failed: (error: unknown) => void } | null = null
+  private work: { pieces: Pieces; done: () => void; failed: (error: unknown) => void } | null = null
   private made = false
   private banged: (() => void) | null = null
   private last = 0
@@ -53,7 +56,7 @@ export class Touch {
   }
 
   /* Makes what the game needs, a few pieces after each painted frame. */
-  through(pieces: Iterator<void>): Promise<void> {
+  through(pieces: Pieces): Promise<void> {
     return new Promise((done, failed) => {
       this.work = { pieces, done, failed }
     })
@@ -142,10 +145,13 @@ export class Touch {
     try {
       const until = performance.now() + PIECES_MS
       while (this.work !== null && performance.now() < until) {
-        if (work.pieces.next().done === true) {
+        const next = work.pieces.next()
+        if (next.done === true) {
           this.work = null
           this.made = true
           work.done()
+        } else if (next.value === 'idle') {
+          break
         }
       }
     } catch (error) {
