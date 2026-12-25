@@ -335,14 +335,14 @@ test('calm eyes are passed on to his breath', async () => {
   let made: Needs | null = null
   const opening = spyOn(Journey.prototype, 'opening').mockImplementation(function (this: Journey) {
     made = (this as unknown as { ports: { needs: Needs } }).ports.needs
-    return { step: () => undefined, paint: () => undefined } as unknown as ReturnType<Journey['opening']>
+    return { bake: () => true, step: () => undefined, paint: () => undefined } as unknown as ReturnType<Journey['opening']>
   })
   setMotionSetting('on')
   try {
     /* A module of its own: another file of the suite stands a stub in for this one. */
     const own = '../src/story/startStory?breath'
     const { startStory } = (await import(own)) as typeof import('../src/story/startStory')
-    startStory({ kind: 'fresh', seed: 1, options: { count: 10000, gasFraction: 0.75, darkEnergy: 0 } as never }, { store: null, mode: 'story', notice: null })
+    void startStory({ kind: 'fresh', seed: 1, options: { count: 10000, gasFraction: 0.75, darkEnergy: 0 } as never }, { store: null, mode: 'story', notice: null }, null)
     const breath = (made as Needs | null)?.breath
     const seen = new Set<number>()
     for (let k = 0; breath !== undefined && k < 300; k++) {

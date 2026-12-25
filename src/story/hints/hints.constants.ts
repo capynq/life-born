@@ -22,7 +22,6 @@ export interface Manner {
 
 /* `spring` is a leap and `over` a long one, on a ground and on a station alike. How each act is done, by the mouse and by the keys, and the little picture of what comes of it. */
 export const MANNERS: Record<Act, Manner> = {
-  begin: { mouse: { key: 'left', how: 'press' }, keys: { key: 'left', how: 'press' } },
   light: { mouse: { key: 'w', how: 'hold' }, keys: { key: 'w', how: 'hold' }, sign: 'flame' },
   go: { mouse: { key: 'left', how: 'press' }, keys: { key: 'left', how: 'press' }, sign: 'ship' },
   land: { mouse: { key: 'left', how: 'press' }, keys: { key: 'left', how: 'press' }, sign: 'down' },
@@ -57,8 +56,8 @@ export const THERE: Way = { key: 'wasd', how: 'press' }
 
 /* Seconds a hint waits, by itself and for some acts; how often one does a thing until it rests; when it comes back beside someone who hesitates; and how long it stays before another may have its turn. */
 export const TIMES = { after: 0.45, rests: 3, back: 14, stays: 7, away: 5, fades: 9 } as const
-export const AFTER: Partial<Record<Act, number>> = { begin: 2.5, go: 3, walk: 1.2, aboard: 8, rise: 2, out: 2.5, over: 0.2, lay: 0, cling: 0, map: 6, leap: 1.2 }
-export const RESTS: Partial<Record<Act, number>> = { begin: 1, light: 1, walk: 1, go: 2, land: 2, aboard: 2, sleep: 1, rise: 2, out: 1, map: 2, leap: 2, read: 2, cling: 4 }
+export const AFTER: Partial<Record<Act, number>> = { go: 3, walk: 1.2, aboard: 8, rise: 2, out: 2.5, over: 0.2, lay: 0, cling: 0, map: 6, leap: 1.2 }
+export const RESTS: Partial<Record<Act, number>> = { light: 1, walk: 1, go: 2, land: 2, aboard: 2, sleep: 1, rise: 2, out: 1, map: 2, leap: 2, read: 2, cling: 4 }
 
 /* The quiet line above: the keys of the place one is in, one word each. */
 export const LINES: Record<Place, readonly { key: Key; word: string }[]> = {

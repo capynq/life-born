@@ -1,6 +1,6 @@
 # Story
 
-One small hurt ship in the player's own hands, in the same simulated universe Explore shows. The Singularity waits; one click; the burst throws her out; one looks at her from near while the universe runs up; she comes to rest at a real star with its real worlds.
+One small hurt ship in the player's own hands, in the same simulated universe Explore shows. The pilot floats to the Singularity and touches it; the burst throws him back to her; one looks at her from near while the universe runs up; she comes to rest at a real star with its real worlds.
 
 ## What must stay true
 
@@ -13,8 +13,8 @@ One small hurt ship in the player's own hands, in the same simulated universe Ex
 
 ## How it hangs together
 
-- `door.ts` decides from the boot plan whether the page is Story (a new or a kept one; `?mode=story&seed=7` goes straight in, for tests). `startStory.ts` wires, `journey.ts` is one Story from star to star: what scene runs, what is saved, what became of the worlds.
-- `play/loop.ts` runs one `Scene` (`play/scene.ts`) on one `Screen` (`base/screen.ts`, RGBA; `play/stage.ts` owns the canvas and the size of a cell). Order: `start/opening.ts`, `start/arrival.ts`, `adrift/kindle.ts` (her engine is out until `W` lights it), `play/landings.ts` (flight and landings, one at a time); a kept Story begins with `keep/waking.ts` and a shorter arrival.
+- `door.ts` decides from the boot plan whether the page is Story (a new or a kept one; `?mode=story&seed=7` goes straight in, for tests). A new one begins in the menu's own picture (`src/app/touch`, `src/render/touch`): while he floats there `startStory.ts` makes the game in small pieces, one or a few a frame, so nothing dear may stand in one of its steps; its canvas is hidden until the fire is painted. `journey.ts` is one Story from star to star: what scene runs, what is saved, what became of the worlds.
+- `play/loop.ts` runs one `Scene` (`play/scene.ts`) on one `Screen` (`base/screen.ts`, RGBA; `play/stage.ts` owns the canvas and the size of a cell). Order: `start/opening.ts` (from the burst on; `start/flung/`: he is thrown back and reeled in), `start/arrival.ts`, `adrift/kindle.ts` (her engine is out until `W` lights it), `play/landings.ts` (flight and landings, one at a time); a kept Story begins with `keep/waking.ts` and a shorter arrival.
 - `flight/`: `ship.ts` (weight, thrust), `pilot.ts` (what the hands want), `needs.ts` (fuel, air, parts; one for the whole game), `breath.ts` (`needs.breath.want`: thin air is felt slowly, over a minute, and one breath ends it; all that shows it reads this: her push, `dash/narrow.ts`, `dash/haze.ts`, on foot `land/pilot/winded.ts`), `input.ts` (only the scene that runs reads it; `forget()` between scenes).
 - `system/`: the worlds of her star, built from the sim's records as Explore builds them, pressed together so that one can fly between them. World ids stay as long as no world is lost.
 - `globes/`: a worker that draws the worlds with Explore's own painters (`globeDesk.ts`); the page asks for sheets and shows the newest one, it never waits. Its night is a second drawing, lit from the other side (`NIGHT`).

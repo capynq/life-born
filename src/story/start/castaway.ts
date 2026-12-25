@@ -1,12 +1,13 @@
+import { SHIP_LIES } from '../../render/touch/touchScene.constants'
 import { DrySpark } from '../adrift/drySpark'
-import { BAYER, clamp, mix, smooth } from '../base/math'
+import { BAYER, clamp, smooth } from '../base/math'
 import type { Screen } from '../base/screen'
 import type { Needs } from '../flight/needs'
-import { newPose, paintFlames, ShipPaint } from '../paint/shipPaint'
+import { newPose, ShipPaint } from '../paint/shipPaint'
 import { newWear, readWear } from '../paint/shipWear'
 import { TUMBLE } from './near/near.constants'
 import { NearShip, type Stand } from './near/nearShip'
-import { DETAIL, FALL, THROWN } from './start.constants'
+import { DETAIL, THROWN } from './start.constants'
 
 /* What the hand does with her: where the pointer is on the picture, -1 to 1, which way the keys turn her, and whether her engine is asked. */
 export interface Asked {
@@ -19,14 +20,13 @@ export interface Asked {
 /* So far from her middle there may be something of her, in her lengths. */
 const ROOM = 0.95
 
-/* The ship before she flies: she falls into the waiting point, and the burst throws her out again, hurt and turning. From near she is a body in space; as the view draws back she becomes the small ship one flies. */
+/* The ship before she flies: the burst throws her, hurt and turning. From near she is a body in space; as the view draws back she becomes the small ship one flies. */
 export class Castaway {
   readonly pose = newPose()
   readonly near: NearShip
   readonly spark = new DrySpark()
   private readonly ship = new ShipPaint()
   private readonly wear = newWear()
-  private readonly whole = newWear()
   private baked = false
   private detail = 0
   private under = new Uint32Array(0)
@@ -37,33 +37,10 @@ export class Castaway {
     this.near = new NearShip(calm)
   }
 
-  /* A little of her a frame, until she can be seen from near. */
-  bake(needs: Needs): void {
+  /* A little of her a call; true once she can be seen from near. */
+  bake(needs: Needs): boolean {
     this.baked = this.baked || this.near.bake(needs)
-  }
-
-  /* `t` seconds after the menu gave way; false once the point has her. `cell`: the menu's picture had its own. */
-  fall(s: Screen, t: number, cell: number): boolean {
-    const f = clamp((t - FALL.waitS) / FALL.lastsS)
-    if (f >= 1) {
-      return false
-    }
-    const e = f * f * (0.4 + 0.6 * f)
-    const { pose: p } = this
-    const x = s.w * FALL.x
-    const y = s.h * FALL.y
-    const a = Math.atan2(y, x) + e * FALL.swirl
-    const out = Math.hypot(x, y) * (1 - e)
-    p.x = s.w / 2 + Math.cos(a) * out
-    p.y = s.h / 2 + Math.sin(a) * out
-    p.heading = FALL.heading - e * (Math.PI - 0.4)
-    p.len = Math.max(1, (FALL.length / cell) * Math.pow(1 - e, 0.8))
-    p.light = Math.atan2(s.h / 2 - p.y, s.w / 2 - p.x)
-    p.main = 1 - f
-    p.shade = 0
-    paintFlames(s, p, this.whole, t)
-    this.ship.paint(s, p, this.whole, t)
-    return true
+    return this.baked
   }
 
   /* The burst lets go of her. */
@@ -143,8 +120,9 @@ export class Castaway {
   }
 }
 
-/* Where the burst has thrown her to by now, in shares of the picture's height from its middle, and how large she has come, 0 to 1. */
-export function flungTo(since: number): { out: number; grown: number } {
+/* Where the burst has pushed her to by now from where she lay, in shares of the picture's height from its middle, and how near she has come, 0 to 1. */
+export function flungTo(since: number): { x: number; y: number; grown: number } {
   const up = clamp((since - THROWN.atS) / THROWN.outS)
-  return { out: THROWN.reach * mix(0, 1, 1 - (1 - up) ** 3) * (1 - smooth(THROWN.backFrom, THROWN.backTo, since)), grown: 1 - (1 - up) ** 2 }
+  const out = (1 + THROWN.pushed * (1 - (1 - up) ** 3)) * (1 - smooth(THROWN.backFrom, THROWN.backTo, since))
+  return { x: SHIP_LIES.x * out, y: SHIP_LIES.y * out, grown: up * up * (3 - 2 * up) }
 }

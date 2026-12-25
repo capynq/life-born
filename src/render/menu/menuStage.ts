@@ -73,6 +73,15 @@ export class MenuStage {
     this.presenter.present(fb, this.bloom)
   }
 
+  /* One picture over the whole view, with no card about it. */
+  whole(draw: (fb: Framebuffer) => void): void {
+    const { fb } = this
+    fb.clear(0)
+    draw(fb)
+    this.bloom.process(fb, 1)
+    this.presenter.present(fb, this.bloom)
+  }
+
   private paintOne({ rect, wake, shown, draw }: StagePicture, time: number): void {
     const { fb, side } = this
     const x0 = Math.max(0, rect.x)

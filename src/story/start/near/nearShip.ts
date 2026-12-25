@@ -42,6 +42,8 @@ export class NearShip {
   /* How fast she goes round, and how much of her tumbling is left, 1 to 0. */
   spin = 0
   loose = 1
+  /* Whether the pilot is under his glass. */
+  manned = true
   private about = 0.7
   private t = 0
   private lookX = 0
@@ -166,7 +168,9 @@ export class NearShip {
     for (const mesh of body.parts) {
       this.piece(mesh, at, size, lights)
     }
-    this.head(body.head, at, size, lights)
+    if (this.manned) {
+      this.head(body.head, at, size, lights)
+    }
     look.clear = inkOf(GLASS)
     this.piece(body.dome, at, size, lights, SHINE.glass)
   }

@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { OpenMenu } from '../src/app/menu/openMenu'
 import { StartMenu } from '../src/app/menu/startMenu'
-import { MenuStage } from '../src/render/menu/menuStage'
+import { Framebuffer } from '../src/render/framebuffer'
+import { MenuStage, type StagePicture } from '../src/render/menu/menuStage'
+import type { TouchScene } from '../src/render/touch/touchScene'
 import type { BootPlan, KeptState, MenuChoice, MenuOffer } from '../src/save/boot'
 import type { SaveIndexEntry, SaveRecord } from '../src/save/format'
 import type { StartEnv } from '../src/save/startup'
@@ -9,7 +11,7 @@ import { FILE_FAILED, KEPT_TOOLS, OPEN_FILE, QUESTIONS, ROOM, SHUT_LINES } from 
 import { StubElement, withStubDom } from './helpers/stubDom'
 
 const globals = globalThis as unknown as Record<string, unknown>
-const HELD = ['window', 'requestAnimationFrame', 'cancelAnimationFrame'] as const
+const HELD = ['window', 'location', 'requestAnimationFrame', 'cancelAnimationFrame'] as const
 const held = HELD.map((name) => globals[name])
 
 /* The window: what listens on it, and the frames asked of it. */
@@ -88,12 +90,13 @@ async function onPage(run: (root: StubElement) => Promise<void>): Promise<void> 
 }
 
 describe('the menu on the page', () => {
-  const stage = [spyOn(MenuStage.prototype, 'paint'), spyOn(MenuStage.prototype, 'resize')]
+  const stage = [spyOn(MenuStage.prototype, 'paint'), spyOn(MenuStage.prototype, 'resize'), spyOn(MenuStage.prototype, 'whole')]
 
   beforeEach(() => {
     page = new StubPage()
     stage.forEach((spy) => spy.mockImplementation(() => {}))
     globals.window = page
+    globals.location = { search: '' }
     globals.requestAnimationFrame = (act: (now: number) => void) => page.frames.push(act)
     globals.cancelAnimationFrame = () => void (page.frames = [])
   })
@@ -202,6 +205,52 @@ describe('the menu on the page', () => {
       expect(leaving).toHaveBeenCalledTimes(1)
       leaving.mockRestore()
       await settle()
+    }))
+
+  test('a new Story does not take the picture away: the scene of the touch goes on in it, and takes all along when it ends', () =>
+    onPage(async (root) => {
+      const { menu, chosen, says } = menuOver(root, {}, [])
+      await settle()
+      root.find((node) => node.className === 'menu-card menu-mode')[0].click()
+      page.run(3)
+      await settle()
+      expect([chosen, says(QUESTIONS.room.title)]).toEqual([[{ kind: 'new', mode: 'story' }], false])
+      let begun = 0
+      let touch = menu.touch
+      menu.handsOver(() => {
+        begun++
+        touch = menu.touch
+      })({ kind: 'fresh', seed: 3 } as BootPlan, { mode: 'story' } as StartEnv)
+      expect(touch).not.toBeNull()
+      const age = touch?.state.age ?? 0
+      page.run(1)
+      expect([begun, root.children.length]).toEqual([1, 1])
+      expect((touch?.state.age ?? 0) - age).toBeGreaterThan(0.9)
+      /* The start took it: the menu does not keep its pictures for the whole game. */
+      expect(menu.touch).toBeNull()
+      touch?.end()
+      expect([root.children.length, page.heard.length]).toEqual([0, 0])
+    }))
+
+  test('a Story begun from the question about room has its hole, though its card showed the universe that goes', () =>
+    onPage(async (root) => {
+      const side = new Framebuffer(300, 200)
+      stage[0].mockImplementation((...[pictures, time]: unknown[]) => (pictures as StagePicture[]).forEach(({ rect, wake, draw }) => draw(side, { cx: rect.x + rect.w / 2, cy: rect.y + rect.h / 2, w: rect.w, h: rect.h, time: time as number, wake })))
+      const { menu, chosen, button } = menuOver(root, { asks: 'story' })
+      await settle()
+      page.run(0.3)
+      button(ROOM.begin).click()
+      page.run(3)
+      await settle()
+      expect(chosen.map((one) => one.mode)).toEqual(['story'])
+      let shadow = -1
+      menu.handsOver(() => {
+        const { ports } = menu.touch as unknown as { ports: { scene: TouchScene } }
+        shadow = ports.scene.shadow
+        menu.touch?.end()
+      })({ kind: 'fresh', seed: 3 } as BootPlan, { mode: 'story' } as StartEnv)
+      /* The cards of the stub page are ten pixels large. */
+      expect(shadow).toBeGreaterThan(0)
     }))
 
   test('it leaves with the first frame of the game, takes its listeners along and is let go', () =>

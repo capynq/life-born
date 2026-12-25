@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, mock, test } from 'bun:test'
 import { loadGraph } from '../scripts/checks/graph'
+import type { Touch } from '../src/app/touch/touch'
 import type { BootPlan } from '../src/save/boot'
 import type { StartEnv } from '../src/save/startup'
 import { Matter } from '../src/story/sky/matter'
@@ -97,7 +98,9 @@ test('Story keeps nothing of a frame: the simulation may write over it at once',
 
 describe('the door', () => {
   const started: string[] = []
-  void mock.module('../src/story/startStory', () => ({ startStory: () => started.push('story') }))
+  const plays = (): unknown => started.push('story')
+  let begins = plays
+  void mock.module('../src/story/startStory', () => ({ startStory: () => begins() }))
   const real = globalThis.location
   const at = (search: string): void => {
     Object.assign(globalThis, { location: { search } })
@@ -105,13 +108,19 @@ describe('the door', () => {
   afterEach(() => {
     Object.assign(globalThis, { location: real })
     started.length = 0
+    begins = plays
   })
   const fresh = { kind: 'fresh', seed: 1, options: {} } as unknown as BootPlan
   const kept = { kind: 'resume' } as unknown as BootPlan
+  const touched: number[] = []
+  const touchOf = (seed: number): Touch => {
+    touched.push(seed)
+    return {} as Touch
+  }
   const opened = async (plan: BootPlan, mode: StartEnv['mode'], search = ''): Promise<string[]> => {
     at(search)
     const { byMode } = await import('../src/story/door')
-    byMode(() => started.push('explore'), () => undefined)(plan, { mode } as StartEnv)
+    byMode(() => started.push('explore'), touchOf, () => undefined)(plan, { mode } as StartEnv)
     await Bun.sleep(5)
     return [...started]
   }
@@ -126,6 +135,24 @@ describe('the door', () => {
     expect(await opened(fresh, 'explore', '?mode=story')).toEqual(['story'])
     started.length = 0
     expect(await opened(kept, 'story')).toEqual(['story'])
+    /* The scene of the touch is for a new one alone. */
+    expect(touched).toEqual([1, 1])
+  })
+
+  test('a Story that cannot start takes the scene away and says so, once; one that is slow leaves it standing', async () => {
+    at('')
+    const { byMode } = await import('../src/story/door')
+    const told: unknown[] = []
+    const run = async (start: () => unknown): Promise<void> => {
+      begins = start
+      byMode(() => undefined, () => ({ end: () => told.push('end') }) as unknown as Touch, (error) => told.push(error))(fresh, { mode: 'story' } as StartEnv)
+      await Bun.sleep(5)
+    }
+    await run(() => new Promise(() => undefined))
+    expect(told).toEqual([])
+    const fault = new Error('no worker')
+    await run(() => Promise.reject(fault))
+    expect(told).toEqual(['end', fault])
   })
 })
 

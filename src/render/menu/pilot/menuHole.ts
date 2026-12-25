@@ -2,7 +2,7 @@ import { hash32 } from '../../../sim/rng'
 import { B_CRIT, bracket, orbitTable, uAt, type OrbitTable } from '../../closeHoleOrbit'
 import { BAYER4 } from '../../dither'
 import type { Framebuffer } from '../../framebuffer'
-import { C } from '../../palette'
+import { C, PALETTE_RGB } from '../../palette'
 import { DISC, FIRE, FIRE_GLOW, FIRE_REST, FIRE_WAKE, GAS_CYCLE_S, GAS_NETS, GAS_RATE, RING_GLOW } from './menuHole.constants'
 
 const TAU = Math.PI * 2
@@ -12,6 +12,10 @@ const MASK = TURN - 1
 const LOG_IN = Math.log(DISC.inner)
 const LOG_ALL = Math.log(DISC.outer / DISC.inner)
 const TOP = FIRE.length - 1
+/* A cell with no gas before it. */
+const NONE = 255
+/* The gas flows slowly: each frame works out one cell in so many anew. */
+const TURNS = 3
 
 const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v)
 const smooth = (a: number, b: number, v: number): number => {
@@ -68,11 +72,17 @@ export class MenuHole {
   private readonly ringX: number[] = []
   private readonly ringY: number[] = []
   private readonly ringInk: number[] = []
+  /* What each cell shows by now, and how much it glows. */
+  private readonly inks: Uint8Array
+  private readonly glows: Float32Array
+  private turnOf = -1
   private readonly turnA = new Int32Array(ROWS)
   private readonly turnB = new Int32Array(ROWS)
 
   constructor(readonly shadow: number, private readonly gas: Float32Array) {
     this.cells = this.trace(orbitTable())
+    this.inks = new Uint8Array(this.cells.x.length).fill(NONE)
+    this.glows = new Float32Array(this.cells.x.length)
     this.traceRing()
   }
 
@@ -141,12 +151,12 @@ export class MenuHole {
     }
   }
 
-  /* `wake` 0 to 1: how far the card is awake. */
-  draw(fb: Framebuffer, cx: number, cy: number, time: number, wake: number): void {
+  /* `wake` 0 to 1: how far the card is awake. `size` 1 to 0: it is drawn in to its middle, with no new trace. */
+  draw(fb: Framebuffer, cx: number, cy: number, time: number, wake: number, size = 1): void {
     const { shadow, ringX, ringY, ringInk } = this
     const x0 = Math.round(cx)
     const y0 = Math.round(cy)
-    const inner = shadow - 0.4
+    const inner = shadow * size - 0.4
     for (let y = -Math.ceil(inner); y <= inner; y++) {
       const half = Math.sqrt(Math.max(0, inner * inner - (y + 0.5) * (y + 0.5)))
       for (let x = Math.ceil(-half - 0.5); x < half - 0.5; x++) {
@@ -154,16 +164,50 @@ export class MenuHole {
       }
     }
     for (let k = 0; k < ringX.length; k++) {
-      fb.set(x0 + ringX[k], y0 + ringY[k], ringInk[k])
-      fb.emit(x0 + ringX[k], y0 + ringY[k], ringInk[k], RING_GLOW)
+      const x = x0 + Math.round(ringX[k] * size)
+      const y = y0 + Math.round(ringY[k] * size)
+      fb.set(x, y, ringInk[k])
+      fb.emit(x, y, ringInk[k], RING_GLOW * size)
     }
-    this.drawGas(fb, x0, y0, time, wake)
+    if (this.turnOf < 0) {
+      this.flow(time, wake, 0, 1)
+    }
+    this.turnOf = (this.turnOf + 1) % TURNS
+    this.flow(time, wake, this.turnOf, TURNS)
+    this.lay(fb, x0, y0, size)
   }
 
-  private drawGas(fb: Framebuffer, x0: number, y0: number, time: number, wake: number): void {
+  private lay(fb: Framebuffer, x0: number, y0: number, size: number): void {
+    const { inks, glows } = this
+    const { x, y } = this.cells
+    const { width, height, pixels, emissive } = fb
+    const gain = (FIRE_GLOW.gain * size * size) / 255
+    for (let k = 0; k < x.length; k++) {
+      const ink = inks[k]
+      if (ink === NONE) {
+        continue
+      }
+      const px = size < 1 ? x0 + Math.round(x[k] * size) : x0 + x[k]
+      const py = size < 1 ? y0 + Math.round(y[k] * size) : y0 + y[k]
+      if (px < 0 || py < 0 || px >= width || py >= height) {
+        continue
+      }
+      const o = py * width + px
+      pixels[o] = ink
+      if (glows[k] > 0) {
+        const much = glows[k] * gain
+        emissive[o * 3] += PALETTE_RGB[ink * 3] * much
+        emissive[o * 3 + 1] += PALETTE_RGB[ink * 3 + 1] * much
+        emissive[o * 3 + 2] += PALETTE_RGB[ink * 3 + 2] * much
+      }
+    }
+  }
+
+  /* Every `step`th cell from the `from`th on, as the gas lies now. */
+  private flow(time: number, wake: number, from: number, step: number): void {
     const { x, y, row, turn, light, row2, turn2, light2 } = this.cells
     const { turnA, turnB } = this
-    const { gas } = this
+    const { gas, inks, glows } = this
     const t = time / GAS_CYCLE_S
     const qa = t - Math.floor(t)
     const qb = t + 0.5 - Math.floor(t + 0.5)
@@ -179,13 +223,8 @@ export class MenuHole {
     const mixA = share * norm
     const mixB = (1 - share) * norm
     const lift = FIRE_REST + (FIRE_WAKE - FIRE_REST) * wake
-    const { width, height, pixels } = fb
-    for (let k = 0; k < x.length; k++) {
-      const px = x0 + x[k]
-      const py = y0 + y[k]
-      if (px < 0 || py < 0 || px >= width || py >= height) {
-        continue
-      }
+    for (let k = from; k < x.length; k += step) {
+      inks[k] = NONE
       const q = BAYER4[(y[k] & 3) * 4 + (x[k] & 3)]
       let r = row[k]
       let v = 0
@@ -208,11 +247,8 @@ export class MenuHole {
       }
       v += lift
       v = clamp(v > 0.76 ? 0.76 + (v - 0.76) * 0.6 : v, 0, 0.9999)
-      const ink = FIRE[Math.floor(v * TOP + 0.5 - (q - 0.5) * 0.62)]
-      pixels[py * width + px] = ink
-      if (v > FIRE_GLOW.from) {
-        fb.emit(px, py, ink, (v - FIRE_GLOW.from) * FIRE_GLOW.gain)
-      }
+      inks[k] = FIRE[Math.floor(v * TOP + 0.5 - (q - 0.5) * 0.62)]
+      glows[k] = v - FIRE_GLOW.from
     }
   }
 }

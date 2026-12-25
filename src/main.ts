@@ -55,7 +55,9 @@ import { showBootError } from './ui/bootError'
 import { Opening } from './app/opening'
 import { bakedFirst } from './app/bangBake'
 import { StartMenu } from './app/menu/startMenu'
-import { byMode } from './story/door'
+import { aloneTouch } from './app/touch/aloneTouch'
+import type { Touch } from './app/touch/touch'
+import { byMode, warmStory } from './story/door'
 import { openingPortOf } from './app/openingPort'
 import { GalaxyWatch } from './app/galaxies'
 import { Input } from './app/input'
@@ -492,5 +494,6 @@ function start(plan: BootPlan, env: StartEnv): void {
   loop.start()
 }
 
-const menu = new StartMenu(() => requireElement('ui'))
-void bootSaves(bakedFirst(menu.handsOver(byMode(start, showBootError)), showBootError), menu.show).catch(showBootError)
+const menu = new StartMenu(() => requireElement('ui'), warmStory)
+const touchOf = (seed: number): Touch => menu.touch ?? aloneTouch(requireElement('ui'), seed)
+void bootSaves(bakedFirst(menu.handsOver(byMode(start, touchOf, showBootError)), showBootError), menu.show).catch(showBootError)

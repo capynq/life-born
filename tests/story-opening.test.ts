@@ -10,7 +10,7 @@ import { Raster } from '../src/story/start/near/raster'
 import { Opening, type Left, type OpeningPorts } from '../src/story/start/opening'
 import { Fire } from '../src/story/start/fire'
 import { Link } from '../src/story/start/link'
-import { FALL, LOOKS_S, NEARER, RUNS_AT, THROWN, WAKES } from '../src/story/start/start.constants'
+import { LOOKS_S, NEARER, RUNS_AT, THROWN, WAKES } from '../src/story/start/start.constants'
 import { foundIn } from '../src/story/start/wait/foundIn'
 import { Haze } from '../src/story/start/wait/haze'
 import { SERVES, TORN } from '../src/story/start/wait/haze.constants'
@@ -28,17 +28,6 @@ screen.size(320, 200, false)
 const LOOKS = { x: 0, y: 0, side: 0, engine: false }
 
 describe('the ship before she flies', () => {
-  test('she falls into the point, smaller all the way, and is gone', () => {
-    const ship = new Castaway(false)
-    let last = Infinity
-    for (let t = 0; t < FALL.waitS + FALL.lastsS; t += 0.1) {
-      expect(ship.fall(screen, t, 1)).toBe(true)
-      expect(ship.pose.len).toBeLessThanOrEqual(last)
-      last = ship.pose.len
-    }
-    expect(ship.fall(screen, FALL.waitS + FALL.lastsS + 0.01, 1)).toBe(false)
-  })
-
   test('thrown she tumbles, less and less; with reduced motion only a hand turns her', () => {
     const turned = (calm: boolean, side = 0): number[] => {
       const ship = new Castaway(calm)
@@ -261,33 +250,20 @@ function openingRig(more: Partial<OpeningPorts> = {}) {
   const pace: (string | number)[] = []
   const left: Left[] = []
   const keys = new Set<string>()
-  let pressed = false
-  let began = false
-  let wanted = false
   let notches = 0
-  const fx = {
-    press: () => {
-      wanted = true
-    },
-    poll: () => {
-      const now = wanted && !began
-      began = began || wanted
-      return now
-    },
-    bang: () => undefined,
-  }
+  let asked = 0
   const matter = new Matter()
   matter.take(frame, 0)
   const ports = {
     link: { matter, seed, get frame() { return { ...frame, worldYear: world.year, runTo } }, get age() { return world.age }, client: { command: (c: { type: string }) => sent.push(c.type) }, tempo: { plain: () => pace.push('plain'), sleep: (year: number) => { runTo = year; pace.push(year) }, rest: () => pace.push('rest') } },
     universe: { paint: () => undefined },
-    burst: { fx, bake: () => undefined, wait: () => undefined, meet: () => undefined, paint: () => undefined },
-    input: { mx: 0, my: 0, seen: false, held: false, down: (...codes: string[]) => (codes.some((c) => keys.has(c)) ? 1 : 0), took: () => false, letGo: () => keys.clear(), click: () => { const was = pressed; pressed = false; return was } },
+    burst: { meet: () => undefined, paint: () => undefined },
+    input: { mx: 0, my: 0, seen: false, held: false, down: (...codes: string[]) => (codes.some((c) => keys.has(c)) ? 1 : 0), took: () => false, letGo: () => keys.clear() },
     wheel: { take: () => { const n = notches; notches = 0; return n } },
     needs: new Needs(),
     calm: false,
     ask: (f: FrameData) => Promise.resolve(foundIn({ ...f, worldYear: frame.worldYear }, seed)),
-    cell: () => 1,
+    thrown: () => { asked++; return { x: 160, y: 90, size: 40, lean: 0.2 } },
     onward: (l: Left) => left.push(l),
     ...more,
   } as unknown as OpeningPorts
@@ -297,16 +273,15 @@ function openingRig(more: Partial<OpeningPorts> = {}) {
   const run = (s: number): void => {
     for (let t = 0; t < s - 1e-9; t += 0.05) {
       clock += 0.05
-      opening.step(0.05, clock)
+      opening.step(0.05)
       opening.paint(screen, clock)
     }
   }
   const burst = (): void => {
-    pressed = true
-    run(5)
     world.age = 0
+    run(0.05)
   }
-  return { opening, link: ports.link, sent, pace, left, world, keys, run, burst, press: () => { pressed = true }, turn: (n: number) => { notches = n } }
+  return { opening, link: ports.link, sent, pace, left, world, keys, run, burst, asked: () => asked, turn: (n: number) => { notches = n } }
 }
 
 test('a key held when the keys become hers counts from its next press', () => {
@@ -324,15 +299,16 @@ test('a key held when the keys become hers counts from its next press', () => {
   key('keyup')
 })
 
-describe('from the waiting point to the first star', () => {
-  test('nothing begins by itself; one early press is kept until she has fallen in, and bangs once', () => {
+describe('from the touch to the first star', () => {
+  test('dark until the burst is there; then it asks once where the touch left him, and he is home before one waits', () => {
     const rig = openingRig()
     rig.run(1)
-    rig.press()
-    rig.run(1)
+    expect([rig.asked(), rig.opening.place, new Set(screen.px32).size]).toEqual([0, 'none', 1])
+    rig.burst()
+    expect([rig.asked(), rig.opening.ship.near.manned]).toEqual([1, false])
+    rig.run(SHOWN.to + 1)
+    expect([rig.asked(), rig.opening.ship.near.manned, rig.opening.place]).toEqual([1, true, 'waits'])
     expect(rig.sent).toEqual([])
-    rig.run(4)
-    expect(rig.sent).toEqual(['bang'])
   })
 
   test('the burst keeps its own time, then the universe goes as fast as it can from look to look, and one star is handed on once', async () => {
@@ -425,6 +401,18 @@ describe('from the waiting point to the first star', () => {
     const rig = openingRig({ begun: true, wheel: { take: () => { const n = notches; notches = 0; return n } } })
     rig.run(1)
     expect(rig.opening.zoom.share).toBeCloseTo(NEARER.first, 5)
+  })
+
+  test('whose star is lost sees her within a few seconds, though no scene has made her before', () => {
+    const rig = openingRig({ begun: true })
+    rig.world.age = 0
+    let frames = 0
+    const near = rig.opening.ship.near as unknown as { body: object | null }
+    while (near.body === null && frames < 1000) {
+      rig.run(0.05)
+      frames++
+    }
+    expect(frames / 60).toBeLessThan(2.5)
   })
 
   test('whose star is lost drifts on at once: no point, no burst, the looks go on', () => {

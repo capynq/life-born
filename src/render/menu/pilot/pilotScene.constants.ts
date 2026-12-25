@@ -1,7 +1,7 @@
 import { C } from '../../palette'
 
-/* The hole's shadow and its place, in shares of the card's height and width from the middle; under the `least` art pixels it is gone. */
-export const HOLE_AT = { shadow: 0.3, x: 0.15, y: -0.17, least: 3 } as const
+/* The hole’s shadow and its place, in shares of the card’s height and width from the middle. */
+export const HOLE_AT = { shadow: 0.3, x: 0.15, y: -0.17 } as const
 export const SHIP_AT = { x: 0.2, y: 0.31, length: 0.125, shortest: 15, longest: 27 } as const
 export const SHIP_HEADING = -0.16
 /* A slow float about her place, in art pixels and seconds. */

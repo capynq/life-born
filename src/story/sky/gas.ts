@@ -37,6 +37,8 @@ const LUMPS = new Map<number, { much: number; wide: number; warmth: number }>([
   [Kind.Halo, { ...CLOUD.halo, warmth: 1 }],
 ])
 
+const INKS = inkTable()
+
 /* A way opened through the gas: through which cell, by which heading, how many cells to each side, and how far open, 0 to 1. */
 export interface Lane {
   x: number
@@ -48,7 +50,6 @@ export interface Lane {
 
 /* The light of all the gas there is, from where the bodies really are: a soft grid of it, given threads by a grain that lies still in the universe. */
 export class Gas {
-  private readonly inks = inkTable()
   private readonly grain = grainTile()
   private w = 0
   private h = 0
@@ -128,7 +129,7 @@ export class Gas {
 
   /* Two cells by two at a time: the dither gives each its own tone. `bright` 0 to 1 lets it come up out of the dark. */
   paint(s: Screen, view: SkyView, bright: number): void {
-    const { w, much, warm, grain, inks } = this
+    const { w, much, warm, grain } = this
     const n = GRAIN.tile
     /* Two sizes of the grain, one twice the other, crossfaded as the view closes in. */
     const zoom = Math.log2(Math.max(1, view.box / (n * GRAIN.first)))
@@ -161,14 +162,14 @@ export class Gas {
         const to = (Math.min(WARMTHS - 1, (heat + BAYER[dither]) | 0) * LEVELS + level) * 16 + dither
         const at = y * s.w + x
         const wider = x + 1 < s.w
-        px32[at] = inks[to]
+        px32[at] = INKS[to]
         if (wider) {
-          px32[at + 1] = inks[to + 1]
+          px32[at + 1] = INKS[to + 1]
         }
         if (y + 1 < s.h) {
-          px32[at + s.w] = inks[to + 4]
+          px32[at + s.w] = INKS[to + 4]
           if (wider) {
-            px32[at + s.w + 1] = inks[to + 5]
+            px32[at + s.w + 1] = INKS[to + 5]
           }
         }
       }

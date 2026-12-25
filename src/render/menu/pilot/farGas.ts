@@ -30,20 +30,38 @@ export interface FarGasLook {
 /* Old dim gas far behind everything: one still picture round a middle, painted once and laid under each frame. */
 export class FarGas {
   private readonly ink: Uint8Array
+  private readonly rows: number
+  private made = 0
 
-  constructor(private readonly halfW: number, private readonly halfH: number, look: FarGasLook) {
-    const w = halfW * 2
-    this.ink = new Uint8Array(w * halfH * 2)
-    const last = look.inks.length - 1
-    for (let y = 0; y < halfH * 2; y++) {
-      for (let x = 0; x < w; x++) {
-        let v = 0
-        OCTAVES.forEach((o, n) => {
-          v += noise(x - halfW, y - halfH, o.cell, look.seed + n) * o.share
-        })
-        const level = Math.max(0, Math.min(last, (v - look.from) * look.gain * last))
-        this.ink[y * w + x] = look.inks[Math.min(last, Math.floor(level + bayer(x, y)))]
+  constructor(readonly halfW: number, readonly halfH: number, private readonly look: FarGasLook) {
+    this.rows = halfH * 2
+    this.ink = new Uint8Array(halfW * 2 * this.rows)
+  }
+
+  /* Rows from the middle outward until `budgetMs` is spent, one at the least; true once all are painted. */
+  bake(budgetMs = Number.POSITIVE_INFINITY): boolean {
+    const until = performance.now() + budgetMs
+    while (this.made < this.rows) {
+      const k = this.made++
+      this.row(k % 2 === 0 ? this.halfH + k / 2 : this.halfH - (k + 1) / 2)
+      if (performance.now() >= until) {
+        break
       }
+    }
+    return this.made >= this.rows
+  }
+
+  private row(y: number): void {
+    const { halfW, halfH, look } = this
+    const w = halfW * 2
+    const last = look.inks.length - 1
+    for (let x = 0; x < w; x++) {
+      let v = 0
+      for (let n = 0; n < OCTAVES.length; n++) {
+        v += noise(x - halfW, y - halfH, OCTAVES[n].cell, look.seed + n) * OCTAVES[n].share
+      }
+      const level = Math.max(0, Math.min(last, (v - look.from) * look.gain * last))
+      this.ink[y * w + x] = look.inks[Math.min(last, Math.floor(level + bayer(x, y)))]
     }
   }
 
@@ -53,16 +71,14 @@ export class FarGas {
     const w = halfW * 2
     const ox = Math.round(cx) - halfW
     const oy = Math.round(cy) - halfH
-    for (let y = Math.max(0, oy); y < Math.min(fb.height, oy + halfH * 2); y++) {
-      const x0 = Math.max(0, ox)
-      const x1 = Math.min(fb.width, ox + w)
-      if (x1 > x0) {
-        const from = (y - oy) * w + x0 - ox
-        fb.pixels.set(ink.subarray(from, from + x1 - x0), y * fb.width + x0)
-        for (let x = x0; shown < 1 && x < x1; x++) {
-          if (bayer(x, y) >= shown) {
-            fb.pixels[y * fb.width + x] = C.void
-          }
+    const x0 = Math.max(0, ox)
+    const x1 = Math.min(fb.width, ox + w)
+    for (let y = Math.max(0, oy); x1 > x0 && y < Math.min(fb.height, oy + this.rows); y++) {
+      const from = (y - oy) * w + x0 - ox
+      fb.pixels.set(ink.subarray(from, from + x1 - x0), y * fb.width + x0)
+      for (let x = x0; shown < 1 && x < x1; x++) {
+        if (bayer(x, y) >= shown) {
+          fb.pixels[y * fb.width + x] = C.void
         }
       }
     }

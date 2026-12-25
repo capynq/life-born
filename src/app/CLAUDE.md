@@ -20,7 +20,7 @@
 
 ## Start menu
 
-`StartMenu` (`menu/startMenu.ts`) is handed to `bootSaves` as `showMenu` and wraps the game's start, so the chosen picture stays until the game has drawn. `bootSaves` (`src/save/startup.ts`) shows it except for a lab, `autobang`, `resume=0` or a seed no save has while there is room to keep it; after a universe the worker would not take it comes back, that card marked. A mode opens in `menu/modes.constants.ts`, reaches the game as `StartEnv.mode` and is saved with the universe (`SaveRecord.mode`), so a kept Story comes back as `plan.kind` 'resume' with `mode` 'story'. `main.ts` hands it to the saves and always runs Explore. `MenuFilm` moves the pictures; a kept universe ends on its saved view.
+`StartMenu` (`menu/startMenu.ts`) is handed to `bootSaves` as `showMenu` and wraps the game's start, so the chosen picture stays until the game has drawn. `bootSaves` (`src/save/startup.ts`) shows it except for a lab, `autobang`, `resume=0` or a seed no save has while there is room to keep it; after a universe the worker would not take it comes back, that card marked. A mode opens in `menu/modes.constants.ts`, reaches the game as `StartEnv.mode` and is saved with the universe (`SaveRecord.mode`), so a kept Story comes back as `plan.kind` 'resume' with `mode` 'story'. `main.ts` hands it to the saves; Story's `door.ts` picks the game. `MenuFilm` moves the pictures; a kept universe ends on its saved view. A new Story does not leave the picture: `OpenMenu` makes a `Touch` (`touch/touch.ts`) that draws on in it, the pilot before the Singularity, until Story's fire is there. No size of the black hole is traced anew while a card grows: it is moved and cut, never scaled.
 
 ## Focus and pairs
 

@@ -48,6 +48,7 @@ import type { Universe as Sky } from './sky/universe'
 import type { SkyView } from './sky/view'
 import { Arrival } from './start/arrival'
 import type { Burst } from './start/burst'
+import type { FlungFrom } from './start/flung/flung'
 import type { Castaway } from './start/castaway'
 import { cradleWorker, type Found } from './start/cradle'
 import type { Link } from './start/link'
@@ -73,6 +74,8 @@ export interface JourneyPorts {
   /* Hears of each act the hints show, once it is done. */
   did: (act: Act) => void
   burst: Burst
+  /* The burst is there: where it has the pilot. */
+  thrown: () => FlungFrom
   calm: boolean
   universe: Universe
   env: StartEnv
@@ -151,13 +154,13 @@ export class Journey {
 
   /* The scene a new Story begins with. */
   opening(begun = false): Opening {
-    const { link, sky, burst, input, wheel, needs, calm, stage, universe } = this.ports
+    const { link, sky, burst, input, wheel, needs, calm, universe } = this.ports
     const { ask, close } = cradleWorker(universe.seed)
     const onward = ({ found, view, ship }: Left): void => {
       close()
       this.arrive(found, view, ship)
     }
-    return new Opening({ link, universe: sky, burst, input, wheel, needs, calm, ask, begun, cell: stage.cell, onward })
+    return new Opening({ link, universe: sky, burst, input, wheel, needs, calm, ask, begun, thrown: this.ports.thrown, onward })
   }
 
   /* The scene a kept Story begins with; `shown` is told once there is something to see. */

@@ -50,6 +50,7 @@ export const UNTIMED: Readonly<Record<string, string>> = {
   'tests/profile.test.ts': 'the clock of a profiler',
   'tests/touching-parts.test.ts': 'a made-up clock starts after the real one',
   'tests/resume-exact.test.ts': 'gives up waiting after 10 s',
+  'tests/touch-page.test.ts': 'a made-up clock starts at the real one',
   'tests/world-sim-tables.test.ts': 'gives up waiting after 20 s and more',
 }
 

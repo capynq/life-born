@@ -3,7 +3,7 @@ import { sheet, type Mesh } from './mesh'
 import { blank, paintSkin } from './skin'
 
 /* So many lines of a skin are painted in one step. */
-const LINES = 24
+const LINES = 8
 
 /* One piece at work: its skin a few lines a step, then its mesh. */
 export class Work {

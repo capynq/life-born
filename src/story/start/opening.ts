@@ -3,7 +3,7 @@ import { Dissolve } from '../base/dissolve'
 import type { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
 import type { Needs } from '../flight/needs'
-import type { Cue, Place } from '../hints/cue'
+import type { Place } from '../hints/cue'
 import type { Wheel } from '../map/wheel'
 import { paintPointer } from '../paint/pointer'
 import type { Scene } from '../play/scene'
@@ -14,16 +14,15 @@ import type { Burst } from './burst'
 import { Castaway, flungTo } from './castaway'
 import { CradleSeeker, type Ask, type Found } from './cradle'
 import { DriftView } from './drift'
+import { Flung, type FlungFrom } from './flung/flung'
 import { Haze } from './wait/haze'
 import type { Link } from './link'
 import { Loading } from './wait/loading'
 import { SHOWN } from './wait/loading.constants'
-import { CALM_S, COMES_S, DAWN, EMBERS, GLEAM, LOOKS_S, NEARER, PRESS_KEYS, RUNS_AT, THROWN, WAKES } from './start.constants'
+import { BAKES, CALM_S, COMES_S, DAWN, EMBERS, GLEAM, LOOKS_S, NEARER, RUNS_AT, THROWN, WAKES } from './start.constants'
 import { Zoom } from './wait/zoom'
 
 const BLACK = 0xff000000
-/* How far down the picture the hint for the first press stands. */
-const WAITS = 0.72
 
 /* What the opening leaves to the arrival: the star, where the view stands and where she does. */
 export interface Left {
@@ -43,11 +42,12 @@ export interface OpeningPorts {
   ask: Ask
   /* The universe is there already and her star is gone: she drifts, and another one is looked for. */
   begun?: boolean
-  cell: () => number
+  /* The burst is there: where it has the pilot, in cells of the picture. Asked once, as the first of its fire is painted. */
+  thrown: () => FlungFrom
   onward: (left: Left) => void
 }
 
-/* The Singularity waits; one press; it bursts and throws her out. While the universe runs to its first worlds one looks at her from near, and nothing else is asked; once she has her star she wakes, and the view draws back to it. */
+/* The Singularity was touched: it bursts and throws the pilot back to his ship, and her at the viewer. While the universe runs to its first worlds one looks at her from near, and nothing else is asked; once she has her star she wakes, and the view draws back to it. */
 export class Opening implements Scene {
   readonly haze = new Haze()
   readonly view = new DriftView(this.haze)
@@ -63,11 +63,11 @@ export class Opening implements Scene {
   private readonly was = new Dissolve()
   private wide = 0
   private high = 0
+  private flung: Flung | null = null
   private at = 0
-  private fallen = false
-  private wanted = false
   private gone = false
   private dt = 0
+  private hers = false
   private toward = -1
   private light = THROWN.way + Math.PI
   /* How near the view has come to her, 0 to 1: at once out of the burst, slowly where she drifts again. */
@@ -76,7 +76,6 @@ export class Opening implements Scene {
   constructor(private readonly ports: OpeningPorts) {
     this.ship = new Castaway(ports.calm)
     this.seeker = new CradleSeeker(ports.link.seed, ports.ask)
-    this.fallen = ports.calm
     ports.link.everyS = LOOKS_S
     /* What the wheel was turned before is not meant for her. */
     ports.wheel.take()
@@ -100,9 +99,15 @@ export class Opening implements Scene {
     return this.woke < 0 && this.since >= SHOWN.to ? 'waits' : 'none'
   }
 
-  /* The Singularity waits for one press. */
-  cues(): readonly Cue[] {
-    return this.since < 0 && this.fallen && !this.wanted ? [{ act: 'begin', x: this.wide / 2, y: this.high * WAITS }] : []
+  /* A piece of what the wait will show, her or what is about her by turns; true once she is there. */
+  bake(): boolean {
+    this.hers = !this.hers
+    if (this.hers) {
+      return this.ship.bake(this.ports.needs)
+    }
+    this.loading.bake()
+    this.haze.bake()
+    return false
   }
 
   /* How far the view has drawn back from her, 0 to 1. */
@@ -113,13 +118,13 @@ export class Opening implements Scene {
     return this.woke < 0 ? 0 : smooth(WAKES.drawsFrom, WAKES.lastsS, this.woke)
   }
 
-  step(dt: number, nowS: number): void {
+  step(dt: number): void {
     this.at += dt
     this.dt += dt
     const { input, wheel, calm } = this.ports
     const notches = wheel.take()
     if (this.since < 0) {
-      this.press(nowS)
+      this.bursts()
       return
     }
     this.since += dt
@@ -149,44 +154,29 @@ export class Opening implements Scene {
   paint(s: Screen, nowS: number): void {
     const { dt } = this
     this.dt = 0
-    this.ship.bake(this.ports.needs)
-    this.loading.bake()
-    this.haze.bake()
-    if (this.since < 0) {
-      this.waiting(s, dt, nowS)
-    } else {
-      this.running(s, dt, nowS)
+    for (let k = 0; k < BAKES; k++) {
+      this.bake()
     }
+    if (this.since < 0) {
+      s.px32.fill(BLACK)
+      return
+    }
+    this.running(s, dt, nowS)
     const { input } = this.ports
     if (input.seen) {
       paintPointer(s, input.mx, input.my, input.held)
     }
   }
 
-  private press(nowS: number): void {
-    const { burst, input, link } = this.ports
-    const keyed = PRESS_KEYS.map((code) => input.took(code)).includes(true)
-    this.wanted = input.click() || keyed || this.wanted
-    if (this.wanted && this.fallen) {
-      burst.fx.press(nowS * 1000)
-    }
-    if (burst.fx.poll(nowS * 1000)) {
-      link.client.command({ type: 'bang' })
-    }
-  }
-
-  private waiting(s: Screen, dt: number, nowS: number): void {
-    const { burst, input, link, cell } = this.ports
-    burst.bake()
-    s.px32.fill(BLACK)
-    burst.wait(s, dt, nowS, input.mx, input.my, input.seen)
-    this.fallen = this.fallen || !this.ship.fall(s, this.at, cell())
+  /* The first moment of the new universe. */
+  private bursts(): void {
+    const { burst, link, thrown, calm } = this.ports
     const { frame, age } = link
     if (frame !== null && age >= 0) {
       burst.meet(frame, Math.max(0, MATTER.aheadS - age))
-      burst.fx.bang(nowS * 1000)
       link.tempo.plain()
       this.ship.thrown()
+      this.flung = new Flung(thrown(), calm)
       this.since = 0
     }
   }
@@ -203,7 +193,14 @@ export class Opening implements Scene {
     this.view.step(drawn ? 1 : dt, s.w, s.h, since, this.zoom.share / NEARER.first, leaves)
     this.ground(s, nowS, leaves)
     burst.paint(s, this.view, since)
-    this.ship.paint(s, dt, this.at, this.stand(s, dt, leaves), needs)
+    const stand = this.stand(s, dt, leaves)
+    const { flung, ship } = this
+    ship.near.manned = flung === null || flung.home(since)
+    ship.paint(s, dt, this.at, stand, needs)
+    if (flung !== null) {
+      const { x, y } = ship.near.windowAt(stand.len / 2)
+      flung.paint(s, since, stand.x + x, stand.y + y, stand.len)
+    }
     if (drawn) {
       this.was.over(s, 1 - smooth(0, CALM_S, this.woke - WAKES.drawsFrom))
     }
@@ -228,20 +225,21 @@ export class Opening implements Scene {
   /* Where she is, how large, and what lights her. */
   private stand(s: Screen, dt: number, leaves: number) {
     const { since, at, zoom, haze, view, woke } = this
-    const { out, grown } = flungTo(since)
+    const { x: outX, y: outY, grown } = flungTo(since)
     const k = s.h / 450
     const large = Math.min(s.h, s.w * NEARER.wide) * zoom.share
     const small = k * THROWN.rest
     const near = smooth(0, 1, this.came) * (1 - leaves)
-    const len = Math.max(THROWN.least, small * (large / small) ** near * grown)
+    const whole = small * (large / small) ** near
+    const len = Math.max(THROWN.least, mix(THROWN.lies * s.h, whole, grown))
     const aside = this.ship.asideFor(len, smooth(NEARER.window.from, NEARER.window.to, len / s.h))
-    const x = s.w / 2 + Math.cos(THROWN.way) * out * s.h + Math.sin(at * 0.31) * 5 * k * grown - aside.x
-    const y = s.h / 2 + Math.sin(THROWN.way) * out * s.h + Math.sin(at * 0.23 + 1) * 4 * k * grown - aside.y
+    const x = s.w / 2 + outX * s.h + Math.sin(at * 0.31) * 5 * k * grown - aside.x
+    const y = s.h / 2 + outY * s.h + Math.sin(at * 0.23 + 1) * 4 * k * grown - aside.y
     const fire = 1 - smooth(GLEAM.fire.from, GLEAM.fire.to, since)
     const way = fire > 0.5 ? THROWN.way + Math.PI : Math.atan2(downOf(view, haze.v), acrossOf(view, haze.u))
     this.light += turnTo(this.light, way) * Math.min(1, dt * GLEAM.eager)
     const much = mix(GLEAM.least + GLEAM.clouds * haze.at(haze.u, haze.v), GLEAM.bright, fire)
-    return { x, y, len, light: this.light, much, fire, awake: lamps(woke) }
+    return { x, y, len, light: this.light, much, fire, awake: Math.max(lamps(woke), this.flung?.lamp(since) ?? 0) }
   }
 
   /* The next look for a star, and once there is one, the way there. */

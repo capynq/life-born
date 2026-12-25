@@ -3,6 +3,8 @@ export const WAKE_S = 0.45
 export const COME_S = 0.7
 /* A new universe: the card opens over the whole view while its web falls back into the one point. `opened` and `point` are shares of that time. */
 export const BEGIN = { lastsS: 1.9, opened: 0.55, point: 0.68 } as const
+/* A new Story: its card's sky opens over the whole view and goes on as the scene with the pilot. */
+export const TALE_S = 1.1
 /* A kept one opens over the whole view and is simply there. */
 export const GO_ON_S = 1.5
 /* A kept universe stands this far right of its card's middle, in shares of the width, clear of the words. */

@@ -3,6 +3,7 @@ import { bangTiles } from '../../render/bang/bangTiles'
 import { Z0 } from '../../render/closeup'
 import { keptSkyOf } from '../../render/menu/keptSky'
 import { MenuStage, type StageRect } from '../../render/menu/menuStage'
+import { TouchScene } from '../../render/touch/touchScene'
 import { KEEP_UNIVERSES } from '../../save/db'
 import type { KeptState, MenuChoice, MenuOffer } from '../../save/boot'
 import { FILE_FAILED, FILE_GIVEN } from '../../ui/menu/menu.constants'
@@ -14,6 +15,9 @@ import { reducedMotion, setMotionSetting } from '../../ui/motion'
 import { resumeSpeed } from '../../ui/speed'
 import { applyUiScale, loadSettings } from '../../ui/settingsModel'
 import { browserStorage } from '../../ui/storage'
+import { rollKeyFrom } from '../bangStage'
+import { Touch } from '../touch/touch'
+import { WARM_AT, WIDEN_MS } from '../touch/touch.constants'
 import { MenuFilm } from './menuFilm'
 import { BAKE_SLICE_MS, LEAVE_MS, REST_FRAME_MS } from './menuFilm.constants'
 import { OPEN_MODES } from './modes.constants'
@@ -28,10 +32,13 @@ export class OpenMenu {
   private frameId = 0
   private told = false
   private left = false
+  /* The scene a new Story begins with, from the moment its card is chosen. */
+  touch: Touch | null = null
+  private frames = 0
   /* A file is being picked or asked about: the keys belong to that. */
   private asking = false
 
-  constructor(root: HTMLElement, private readonly offer: MenuOffer, private readonly chosen: (choice: MenuChoice) => void) {
+  constructor(root: HTMLElement, private readonly offer: MenuOffer, private readonly chosen: (choice: MenuChoice) => void, private readonly warm: () => void = () => undefined) {
     const settings = loadSettings(browserStorage())
     setMotionSetting(settings.motion)
     applyUiScale(root, settings.uiScale)
@@ -70,11 +77,16 @@ export class OpenMenu {
   }
 
   private close(): void {
+    this.letGo()
+    this.view.remove()
+  }
+
+  /* The menu no longer runs by itself nor listens. */
+  private letGo(): void {
     cancelAnimationFrame(this.frameId)
     window.removeEventListener('resize', this.fit)
     window.removeEventListener('keydown', this.onKey, true)
     window.removeEventListener('keyup', this.onKeyUp, true)
-    this.view.remove()
   }
 
   private act(change: () => void): void {
@@ -165,14 +177,48 @@ export class OpenMenu {
       return
     }
     this.last = now
-    const over = this.film.frame(Math.min(0.1, Math.max(0, passed / 1000)), this.desk, this.boxOf, reducedMotion())
-    if (!bangTiles.whole && this.desk.choice === null) {
-      bangTiles.step(BAKE_SLICE_MS)
+    const dt = Math.min(0.1, Math.max(0, passed / 1000))
+    if (this.desk.chosenAt === 'story' && this.touch === null) {
+      this.touch = this.tale()
+    }
+    this.touch?.step(dt)
+    const over = this.film.frame(dt, this.desk, this.boxOf, reducedMotion())
+    if (this.desk.choice === null) {
+      this.beforehand()
     }
     if (over && !this.told && this.desk.choice !== null) {
       this.told = true
+      if (this.touch !== null) {
+        this.letGo()
+        this.touch.run()
+      }
       this.chosen(this.desk.choice)
     }
+  }
+
+  /* What the choice will need, a slice a frame while the menu stands. */
+  private beforehand(): void {
+    if (this.frames++ === WARM_AT) {
+      this.warm()
+      return
+    }
+    const box = this.boxOf('story')
+    const { x, y, w, h } = box
+    /* Its card may show the universe that would go. */
+    this.film.pilot.fit(box)
+    if (this.film.pilot.deep.widen(x + w / 2, y + h / 2, this.stage.width, this.stage.height, WIDEN_MS.menu) && !bangTiles.whole) {
+      bangTiles.step(BAKE_SLICE_MS)
+    }
+  }
+
+  /* The Story card's picture is the first of the scene. */
+  private tale(): Touch {
+    const calm = reducedMotion()
+    const { card, time } = this.film.taleFrom(this.boxOf('story'), calm)
+    const { stage, view } = this
+    const touch = new Touch({ canvas: view.canvas, stage, scene: new TouchScene(this.film.pilot, card, stage), time, roll: rollKeyFrom(location.search), calm, gone: () => view.remove() })
+    this.film.tale = touch.draw
+    return touch
   }
 
   /* No key gets past the menu, so the press that chooses never sets off the Big Bang. */
