@@ -1,6 +1,9 @@
 import type { Screen } from '../base/screen'
 import { mix, smooth } from '../base/math'
 import { Soft } from '../base/soft'
+import { Deeds } from '../deeds/deeds'
+import { DEEDS } from '../deeds/deeds.constants'
+import type { By } from '../force/force'
 import type { Scene } from '../play/scene'
 import { Aboard } from './aboard/aboard'
 import { Afoot } from './afoot'
@@ -21,6 +24,8 @@ import { Spread } from './spread'
 import { HandTable } from '../hands/table'
 import { Works } from '../hands/works'
 import type { Guests } from '../village/folk/folk'
+import type { Person } from '../village/folk/person'
+import { FolkAnswers } from '../village/meet/answers'
 import { Villages } from '../village/villages'
 import { pullOf } from '../leap/gravity'
 import { Glass, type Holder } from '../scan/glass'
@@ -53,6 +58,7 @@ export class LandScene implements Scene {
   readonly board: Aboard
   readonly works: Works
   readonly glass: Glass
+  readonly deeds: Deeds
   fall: Fall | null = null
   readonly puffs = new Puffs()
   readonly tracks = new Tracks()
@@ -82,11 +88,21 @@ export class LandScene implements Scene {
     this.afoot = new Afoot(this.here, this.ship, this.puffs, this.tracks, (at) => this.spread.wade(at, this.news), ports.finds.lore.grown, ports.calm)
     this.villages = new Villages(this.here, this.tracks, this.lands, () => ports.runTo(null), ports.calm)
     this.voyage = new Voyage(this.villages.afar, this.ship, this.afoot, (whose) => beside(this, whose?.hamlet ?? undefined))
-    const { needs, finds } = ports
+    const { needs, finds, gear } = ports
+    this.deeds = ports.deeds ?? new Deeds()
     const { here, ship, puffs, tracks, spread } = this
-    this.works = new Works({ here, ship, puffs, tracks, needs, finds, pilot: this.afoot.pilot, yard: noYard(), water: (at) => waterAt(here, spread.patches, this.news, at), sow: (at) => spread.wade(at, this.news), worldOf: (limb) => ports.worldOf(limb), folk: this.villages.folk })
+    this.works = new Works({ here, ship, puffs, tracks, needs, finds, gear, pilot: this.afoot.pilot, yard: noYard(), water: (at) => waterAt(here, spread.patches, this.news, at), sow: (at) => spread.wade(at, this.news), worldOf: (limb) => ports.worldOf(limb), folk: this.villages.folk })
     this.table = new HandTable(this.works.bench, this.works.hands.loose)
     this.glass = new Glass(this.works, ports.input)
+    this.works.hands.answerers.add(new FolkAnswers(this.here, this.villages.folk, (who, by, careless) => this.wrong(who, by, careless)))
+  }
+
+  /* Harm to one who lives here is the village's to remember, by its fire. */
+  private wrong({ home }: Person, by: By, careless: boolean): void {
+    const ground = this.works.bench.yard.key
+    if (ground !== null) {
+      this.deeds.add({ ground, col: home.hamlet.hearth.col, row: home.hamlet.hearth.row, what: 'hurt', by, year: this.news.year, size: careless ? DEEDS.careless : DEEDS.hurt })
+    }
   }
 
   fit(s: Screen): void {

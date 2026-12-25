@@ -1,9 +1,12 @@
 import { clamp } from '../base/math'
+import { Answerers } from '../force/answerers'
+import { Either } from '../force/either'
+import { Use } from '../force/use'
+import { Gear, type Picked } from '../gear/gear'
 import { isPiece, type Piece } from '../grow/grown'
 import type { Cell } from '../land/here'
-import { apart } from '../village/lay/lie'
 import { groundAt, seenAt, type Bench } from './bench'
-import { run, type Errand } from './errands'
+import { goUse, run, type Errand } from './errands'
 import { ARM, TORCH } from './hands.constants'
 import { GLAD, WATERY } from './things/inks.constants'
 import { clasp } from '../yonder/clasp'
@@ -13,10 +16,12 @@ import { HullSpots, type Goal } from './hullSpots'
 import { GIVEN, isBall, NO_ID, type Item, type Thing } from './things/load'
 import { Loose } from './things/loose'
 import { Nearby } from './things/nearby'
+import { keyEmpty, pressEmpty } from './press/empty'
+import { Pushed } from './things/pushed'
 import { Seam, type Reach } from './weld/seam'
 import { Torch } from './weld/torch'
 
-/* Taking, putting down, throwing and welding, each by an own act: a press, a pull or a key, never by standing and waiting. */
+/* Taking, putting down, throwing and using gear, each by an own act: a press, a pull or a key, never by standing and waiting. */
 export class Hands {
   /* A short press on her is the way home, with what he bears and even where a seam is open: welding is a press that is held. */
   homeward = false
@@ -27,6 +32,12 @@ export class Hands {
   readonly held: Held
   readonly nearby: Nearby
   readonly hold: Hold
+  readonly gear: Gear
+  /* All here that answers a force, and the gear at work on one of them. */
+  readonly answerers = new Answerers()
+  readonly use: Use
+  /* A press on what has an answer without gear too: not yet known to be short or held. */
+  readonly either = new Either()
   errand: Errand | null = null
   pressed = 0
   private moved = 0
@@ -35,15 +46,22 @@ export class Hands {
 
   constructor(readonly bench: Bench) {
     this.spots = new HullSpots(bench)
-    this.loose = new Loose(bench, this.spots, (item, to) => this.arrive(item, to))
+    this.gear = bench.gear ?? new Gear()
+    this.loose = new Loose(bench, this.spots, (item, to) => this.arrive(item, to), this.answerers, this.gear.table)
     this.hold = new Hold(bench, this.spots, this.loose)
     this.held = new Held(bench, this.spots)
     this.nearby = new Nearby(bench)
-    this.torch = new Torch(bench, this.spots, (seam) => this.hold.closed(seam))
+    this.use = new Use(() => {
+      bench.pilot.stop()
+      bench.pilot.goal = null
+    })
+    this.torch = new Torch(bench, this.spots, (seam) => this.hold.closed(seam), this.use, this.gear.table)
+    this.answerers.add(this.torch)
+    this.answerers.add(new Pushed(bench, this.loose))
   }
 
   get busy(): boolean {
-    return this.torch.flame !== null
+    return this.use.target !== null
   }
 
   /* What is hers and not in her hold: in his hands, in the air, lying about, or in an open seam. */
@@ -75,7 +93,8 @@ export class Hands {
       this.hold.keep(item)
     }
     this.errand = null
-    this.torch.flame = null
+    this.answerers.clear()
+    this.gear.putAway()
     this.nearby.clear()
   }
 
@@ -83,6 +102,13 @@ export class Hands {
   drop(): void {
     this.errand = null
     this.homeward = false
+    this.halt()
+  }
+
+  /* What goes on only while he is at it stops: nothing is begun or worked on behind his back. */
+  halt(): void {
+    this.use.end()
+    this.either.clear()
   }
 
   lift(k: Thing): void {
@@ -108,6 +134,18 @@ export class Hands {
     }
   }
 
+  /* The gear that answers what is at a place of the picture, if any does. */
+  pickAt(x: number, y: number): Picked | null {
+    return this.gear.pick((force, spare, reach) => this.answerers.aim(force, x, y, spare, reach))
+  }
+
+  /* `at`: the pointer, where it is used by hand, and then he goes after what gets away; null by the key. */
+  wield(picked: Picked, at: { x: number; y: number } | null): void {
+    const { use: { piece, force }, target } = picked
+    const { reach, strength } = this.gear.table[piece]
+    this.use.begin(target, { force, reach, strength, by: 'pilot' }, this.bench.pilot, at, () => goUse(this, picked, false))
+  }
+
   /* The button goes down at a place of the picture, over the ship or not. True when the hands have it. */
   press(x: number, y: number, ship: boolean): boolean {
     this.pressed = 0
@@ -115,47 +153,8 @@ export class Hands {
     this.from = { x, y }
     this.errand = null
     this.homeward = false
-    return this.held.item === null ? this.pressEmpty(x, y, ship) : this.pressLaden(this.held.item, x, y, ship)
-  }
-
-  private pressEmpty(x: number, y: number, ship: boolean): boolean {
-    const { bench, spots } = this
-    const { pilot, here } = bench
-    const seam = spots.seamAt(x, y, TORCH.seam)
-    if (seam !== null) {
-      pilot.goal = spots.stand(seam.part)
-      this.errand = { what: 'weld', seam, ship }
-      return true
-    }
-    this.fromArms = false
-    const k = this.nearby.at(x, y)
-    if (k !== null) {
-      if (apart(k, pilot) < ARM.reach) {
-        this.lift(k)
-        this.held.grip = true
-      } else {
-        this.errand = { what: 'take', thing: k }
-        pilot.goal = { col: k.col + (pilot.col < k.col ? -9 : 9), row: k.row + 1 }
-      }
-      return true
-    }
-    const owed = ship ? null : bench.folk.owed(x, y)
-    if (owed !== null) {
-      this.errand = { what: 'ask', to: owed, sent: null }
-      return true
-    }
-    const at = groundAt(here, x, y)
-    if (ship || bench.water(at) === null) {
-      return false
-    }
-    if (apart(at, pilot) >= ARM.pool) {
-      /* He walks there as to any place, and lifts it when he stands in it. */
-      this.errand = { what: 'scoop', at }
-      return false
-    }
-    this.scoop(at)
-    this.held.grip = true
-    return true
+    this.either.clear()
+    return this.held.item === null ? pressEmpty(this, x, y, ship) : this.pressLaden(this.held.item, x, y, ship)
   }
 
   private pressLaden({ kind }: Item, x: number, y: number, ship: boolean): boolean {
@@ -166,7 +165,7 @@ export class Hands {
     }
     if (isBall(kind) && this.nearby.at(x, y) !== null) {
       this.lay()
-      return this.pressEmpty(x, y, ship)
+      return pressEmpty(this, x, y, ship)
     }
     const to = this.spots.takes(kind, x, y, ARM.part)
     if (to === null || to === 'hatch') {
@@ -183,7 +182,7 @@ export class Hands {
   /* The button comes up: a short press leaves the thing in his arms, or sets it down if it was there; a longer one lets it go as it moves. */
   private release(): void {
     const brief = this.pressed < ARM.brief && this.moved < ARM.still
-    if (brief && this.errand?.what === 'weld' && this.errand.ship) {
+    if (brief && this.errand?.what === 'use' && this.errand.ship) {
       this.errand = null
       this.homeward = true
     }
@@ -248,6 +247,7 @@ export class Hands {
 
   /* What he bears goes aboard with him. */
   stow(): void {
+    this.halt()
     const { item } = this.held
     if (item !== null) {
       this.held.empty()
@@ -257,9 +257,10 @@ export class Hands {
 
   /* The one key for everything: weld, put, throw, take. */
   private key(): void {
-    const { bench, spots, nearby } = this
+    const { bench, spots } = this
     const { item, feet } = this.held
     this.errand = null
+    this.either.clear()
     if (item !== null) {
       const { pilot } = bench
       const h = spots.at('hatch')
@@ -270,12 +271,8 @@ export class Hands {
       } else {
         this.send(to)
       }
-    } else if (this.torch.strike()) {
-      this.bench.pilot.stop()
-    } else if (nearby.thing !== null) {
-      this.lift(nearby.thing)
-    } else if (nearby.pool !== null) {
-      this.scoop(nearby.pool)
+    } else {
+      keyEmpty(this)
     }
   }
 
@@ -283,13 +280,21 @@ export class Hands {
     const keys = r.wx !== 0 || r.wy !== 0
     this.pressed += dt
     this.moved = Math.max(this.moved, Math.hypot(r.x - this.from.x, r.y - this.from.y))
+    this.either.step(dt, r, this.moved >= ARM.still)
     if (!r.held) {
       this.release()
+    }
+    /* A load in his arms puts gear away. */
+    if (this.held.item !== null) {
+      this.gear.putAway()
+      this.use.end()
+    } else if (r.pick !== undefined && r.pick >= 0) {
+      this.gear.choose(r.pick)
     }
     if (r.pressed && !this.busy) {
       this.key()
     }
-    this.torch.step(dt, r)
+    this.use.step(dt, r)
     if (keys) {
       this.errand = null
     }
@@ -308,6 +313,7 @@ export class Hands {
     this.t += dt
     this.hold.step(dt)
     this.loose.step(dt)
+    this.answerers.step(dt)
     this.spots.step(dt)
   }
 }

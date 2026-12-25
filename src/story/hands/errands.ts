@@ -1,3 +1,4 @@
+import type { Picked } from '../gear/gear'
 import { isPiece } from '../grow/grown'
 import type { Cell } from '../land/here'
 import { LEAD_S } from '../land/land.constants'
@@ -7,10 +8,13 @@ import { ARM } from './hands.constants'
 import type { Goal } from './hullSpots'
 import { goesTo, type Meeting } from './meeting'
 import type { Thing } from './things/load'
-import type { Reach, Seam } from './weld/seam'
+import type { Reach } from './weld/seam'
+
+/* Gear on a thing; `seen`: where the thing was when he was last sent to it. */
+type Using = { what: 'use'; ship: boolean; seen: Cell } & Picked
 
 /* What he was asked to do, once he is there. */
-export type Errand = { what: 'take'; thing: Thing } | { what: 'put'; to: Goal } | Meeting | { what: 'weld'; seam: Seam; ship: boolean } | { what: 'scoop'; at: Cell }
+export type Errand = { what: 'take'; thing: Thing } | { what: 'put'; to: Goal } | Meeting | Using | { what: 'scoop'; at: Cell }
 
 /* What was asked for is done when he is there. */
 export function run(h: Hands, r: Reach): void {
@@ -44,15 +48,25 @@ export function run(h: Hands, r: Reach): void {
     if (there === true) {
       meet(h, k)
     }
-  } else if (h.torch.near(k.seam)) {
+  } else if (k.target.near(pilot)) {
+    /* Gear on a thing: into reach, then as long as the button is down. */
     pilot.goal = null
     h.errand = null
     if (r.held) {
-      h.torch.light(k.seam, r)
+      h.wield(k, r)
     }
+  } else if (apart(k.target.at, k.seen) > ARM.strays) {
+    goUse(h, k, k.ship)
   } else if (pilot.goal === null) {
     h.errand = null
   }
+}
+
+/* He is sent to where one stands to use gear on a thing. */
+export function goUse(h: Hands, { use, target }: Picked, ship: boolean): void {
+  const { col, row } = target.at
+  h.bench.pilot.goal = target.stand
+  h.errand = { what: 'use', use, target, ship, seen: { col, row } }
 }
 
 /* He stands before one of those who live here. What she grows by nobody takes from him, not even as a gift. */

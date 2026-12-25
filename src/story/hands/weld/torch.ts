@@ -1,25 +1,39 @@
 import { hash, TAU } from '../../base/math'
+import type { Answerer, Force, Lead, Target } from '../../force/force'
+import type { Stroke, Use } from '../../force/use'
+import type { Gear } from '../../gear/gear'
 import { seenAt, type Bench } from '../bench'
 import { ARM, TORCH } from '../hands.constants'
 import { SPARKS } from '../things/inks.constants'
 import type { HullSpots } from '../hullSpots'
-import { toward, type Reach, type Seam, type Spot } from './seam'
+import { Melting, type Flame } from './melting'
+import { toward, type Seam, type Spot } from './seam'
 
-export interface Flame {
-  seam: Seam
-  x: number
-  y: number
-  hot: boolean
-  mouse: boolean
-}
 
 /* Welding: hold, and go along the seam. By hand the flame follows the pointer, by key the way one pushes. */
-export class Torch {
-  flame: Flame | null = null
+export class Torch implements Answerer {
   private due = 0
   private n = 0
 
-  constructor(private readonly bench: Bench, private readonly spots: HullSpots, private readonly closed: (seam: Seam) => void) {}
+  constructor(private readonly bench: Bench, private readonly spots: HullSpots, private readonly closed: (seam: Seam) => void, private readonly use: Use, private readonly table: Gear['table']) {}
+
+  get flame(): Flame | null {
+    const { target } = this.use
+    return target instanceof Melting ? target.flame : null
+  }
+
+  aim(force: Force, x: number, y: number): Target | null {
+    const seam = force === 'heat' ? this.spots.seamAt(x, y, TORCH.seam) : null
+    if (seam === null) {
+      return null
+    }
+    const h = this.spots.at(seam.part)
+    return this.melting(seam, Math.hypot(h.x - x, h.y - y))
+  }
+
+  private melting(seam: Seam, off: number): Melting {
+    return new Melting(this, seam, this.spots.stand(seam.part), off)
+  }
 
   private reach(seam: Seam): number {
     const { pilot, here } = this.bench
@@ -31,16 +45,28 @@ export class Torch {
     return this.reach(seam) < TORCH.near
   }
 
-  light(seam: Seam, at: Spot | null): void {
+  /* The flame at the gap nearest to him, or under the pointer. */
+  kindle(seam: Seam, { x, y, mouse }: Lead): Flame {
     const h = this.spots.at(seam.part)
     const { pilot, here } = this.bench
     const s = seam.start(pilot.col + Math.cos(pilot.look) * TORCH.eyes - h.x, seenAt(here, pilot) - ARM.breast + Math.sin(pilot.look) * TORCH.eyes - h.y)
-    this.flame = { seam, x: at?.x ?? h.x + s.x, y: at?.y ?? h.y + s.y, hot: false, mouse: at !== null }
+    return { seam, x: mouse ? x : h.x + s.x, y: mouse ? y : h.y + s.y, hot: false, mouse }
   }
 
-  /* By the key at the nearest open seam; true if there is one. */
+  light(seam: Seam, at: Spot | null): void {
+    const { reach, strength } = this.table.torch
+    const stroke: Stroke = { force: 'heat', reach, strength, by: 'pilot' }
+    this.use.begin(this.melting(seam, 0), stroke, this.bench.pilot, at)
+  }
+
+  /* The nearest open seam the key would weld. */
+  get within(): Seam | undefined {
+    return this.spots.seams.filter((k) => k.left > 0 && this.reach(k) < TORCH.key).sort((a, b) => this.reach(a) - this.reach(b))[0]
+  }
+
+  /* By the key at that seam; true if there is one. */
   strike(): boolean {
-    const seam = this.spots.seams.filter((k) => k.left > 0 && this.reach(k) < TORCH.key).sort((a, b) => this.reach(a) - this.reach(b))[0]
+    const seam = this.within
     if (seam === undefined) {
       return false
     }
@@ -48,33 +74,22 @@ export class Torch {
     return true
   }
 
-  step(dt: number, r: Reach): void {
-    const w = this.flame
-    if (w === null) {
-      return
-    }
-    if (!(w.mouse ? r.held : r.key) || w.seam.left === 0) {
-      this.flame = null
-      return
-    }
+  burn(w: Flame, by: Lead, dt: number): void {
     const h = this.spots.at(w.seam.part)
     const { pilot } = this.bench
-    pilot.stop()
-    pilot.goal = null
     pilot.turn(h.x < pilot.col ? -1 : 1, 0)
-    this.lead(dt, w, h, r)
+    this.lead(dt, w, h, by)
     w.hot = w.seam.melt(w.x - h.x, w.y - h.y, TORCH.melt)
     this.sparks(dt, w, h)
     if (w.seam.left === 0) {
-      this.flame = null
       this.closed(w.seam)
     }
   }
 
-  private lead(dt: number, w: Flame, h: Spot, r: Reach): void {
+  private lead(dt: number, w: Flame, h: Spot, by: Lead): void {
     const own = { x: w.x - h.x, y: w.y - h.y }
-    const hand = { x: r.x - h.x, y: r.y - h.y }
-    const to = w.mouse ? toward(own, w.seam.nearest(hand.x, hand.y, TORCH.snap) ?? hand, TORCH.hand * dt) : w.seam.along(own, r.wx, r.wy, TORCH.push * dt)
+    const hand = { x: by.x - h.x, y: by.y - h.y }
+    const to = w.mouse ? toward(own, w.seam.nearest(hand.x, hand.y, TORCH.snap) ?? hand, TORCH.hand * dt) : w.seam.along(own, by.wx, by.wy, TORCH.push * dt)
     w.x = h.x + to.x
     w.y = h.y + to.y
   }

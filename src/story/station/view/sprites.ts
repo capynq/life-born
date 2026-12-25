@@ -2,11 +2,13 @@ import { TAU } from '../../base/math'
 import { Screen } from '../../base/screen'
 import { clockFace } from '../../dash/clockFace'
 import { Plate } from '../look/plate'
+import { layLump, layOre, lumpOf } from '../../belt/look/ore'
 import { layCan, layChart, layPlate, THINGS } from '../look/things'
+import type { Lump } from '../loads/carry.constants'
 import { DARK } from './view.constants'
 import { SPRITE, STOPPED } from './loose.constants'
 
-export type Drawn = keyof typeof THINGS | 'clock' | 'chart' | 'fuel' | 'iron'
+export type Drawn = keyof typeof THINGS | 'clock' | 'chart' | 'fuel' | 'iron' | 'ore' | Lump
 
 const { size: SIZE, turns: TURNS } = SPRITE
 const HALF = SIZE / 2
@@ -27,16 +29,21 @@ function layClock(p: Plate): void {
 
 function laid(is: Drawn): Plate {
   const p = new Plate(BOX)
-  if (is === 'clock') {
+  const lump = lumpOf(is)
+  if (lump !== null) {
+    layLump(p, 0, 0, lump)
+  } else if (is === 'clock') {
     layClock(p)
   } else if (is === 'chart') {
     layChart(p, 0, 0)
   } else if (is === 'fuel') {
     layCan(p, 0, 0)
+  } else if (is === 'ore') {
+    layOre(p, 0, 0)
   } else if (is === 'iron') {
     layPlate(p, 0, 0)
-  } else {
-    THINGS[is](p, 0, 0)
+  } else if (is in THINGS) {
+    THINGS[is as keyof typeof THINGS](p, 0, 0)
   }
   return p
 }

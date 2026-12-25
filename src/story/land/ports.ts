@@ -3,7 +3,9 @@ import type { ActRow } from '../../systems/acts'
 import type { RGB } from '../base/math'
 import type { Screen } from '../base/screen'
 import type { Dash } from '../dash/dash'
+import type { Deeds } from '../deeds/deeds'
 import type { Input } from '../flight/input'
+import type { Gear } from '../gear/gear'
 import type { Needs } from '../flight/needs'
 import type { Sheet } from '../globes/globeClient'
 import type { Limb } from '../grow/grown'
@@ -62,6 +64,9 @@ export interface LandPorts {
   dash: Dash
   /* What was found and taken since the story began. */
   finds: Finds
+  /* What he wears and what was done; without them, as at the beginning. */
+  gear?: Gear
+  deeds?: Deeds
   calm: boolean
   /* The picture of the world she lands on, at radius `r`, as it stood when she began. */
   face(r: number, nowS: number): Sheet | null

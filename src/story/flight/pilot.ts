@@ -1,4 +1,5 @@
 import { clamp } from '../base/math'
+import { HELD_S } from '../base/press.constants'
 import type { StorySystem, World } from '../system/storySystem'
 import { flyTo, goalX, goalY, type Goal } from './course'
 import type { FarLights } from '../view/farLights'
@@ -8,8 +9,6 @@ import type { Needs } from './needs'
 import { restingWish, type Ship, type Wish } from './ship'
 import { COURSE } from './ship.constants'
 
-/* A button held this long is followed. */
-const HELD_S = 0.22
 /* A hand that has moved no further than this, in cells, still means what it clicked, wherever that has gone by now. */
 const STILL = 6
 const MARK_S = 0.9
@@ -52,7 +51,7 @@ export class Pilot {
       this.mark = this.goal
       this.markAge = 0
       this.hold = 0
-      Object.assign(this.press, { x: i.mx, y: i.my, keeps: this.goal.world !== null })
+      Object.assign(this.press, { x: i.mx, y: i.my, keeps: this.goal.world !== null || this.goal.by !== undefined })
     }
     this.hold = i.held ? this.hold + dt : 0
     this.press.keeps &&= Math.hypot(i.mx - this.press.x, i.my - this.press.y) <= STILL
@@ -127,10 +126,13 @@ export class Pilot {
     }
     const x = l.ux(sx)
     const y = l.uy(sy)
-    const { anchor } = this.system
     const world = this.worldAt(x, y, l.z)
-    if (anchor !== null && anchor.gap(x, y, l.z) <= this.bare(x, y, l.z, world)) {
-      return { x: anchor.x - anchor.world.x, y: anchor.y - anchor.world.y, world: anchor.world, close: true }
+    const bare = this.bare(x, y, l.z, world)
+    for (const a of this.system.anchors) {
+      const by = a.aimed(x, y, l.z, bare)
+      if (by !== null) {
+        return { x: 0, y: 0, world: a.world, by, close: true }
+      }
     }
     if (Math.hypot(x, y) < this.system.sunR * 1.6) {
       return this.beside(s)

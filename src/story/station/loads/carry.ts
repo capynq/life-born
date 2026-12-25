@@ -1,7 +1,6 @@
 import { mix, smooth, turnTo } from '../../base/math'
 import { ARM, SET_S, type Load } from './carry.constants'
-import { hard } from '../walk/solid'
-import { DOCK } from '../walk/walk.constants'
+import { HULL, type Solid } from '../walk/solid'
 
 export interface Towed {
   load: Load
@@ -19,6 +18,8 @@ export class Carry {
   private all = false
   /* On its way from his hand into her. */
   going: (Towed & { f: number; ax: number; ay: number }) | null = null
+
+  constructor(private readonly ground: Solid = HULL) {}
 
   take(load: Load, x: number, y: number, turn: number): void {
     this.behind.push({ load, x, y, vx: 0, vy: 0, turn })
@@ -59,8 +60,9 @@ export class Carry {
     }
     g.f += dt / SET_S
     const f = smooth(0, 1, g.f)
-    g.x = mix(g.ax, DOCK.x, f)
-    g.y = mix(g.ay, DOCK.y, f) - Math.sin(f * Math.PI) * 10
+    const { hatch } = this.ground.plan
+    g.x = mix(g.ax, hatch.x, f)
+    g.y = mix(g.ay, hatch.y, f) - Math.sin(f * Math.PI) * 10
     g.turn += dt * 1.5
     if (g.f < 1) {
       return null
@@ -72,11 +74,12 @@ export class Carry {
   /* The hull is hard for it too, as long as the cord gives way. */
   private slip(k: Towed, dt: number): void {
     const [x, y] = [k.x + k.vx * dt, k.y + k.vy * dt]
-    const caught = hard(k.x, k.y)
-    if (caught || !hard(x + Math.sign(k.vx) * ARM.wide, k.y)) {
+    const { ground } = this
+    const caught = ground.hard(k.x, k.y)
+    if (caught || !ground.hard(x + Math.sign(k.vx) * ARM.wide, k.y)) {
       k.x = x
     }
-    if (caught || !hard(k.x, y + Math.sign(k.vy) * ARM.wide)) {
+    if (caught || !ground.hard(k.x, y + Math.sign(k.vy) * ARM.wide)) {
       k.y = y
     }
   }

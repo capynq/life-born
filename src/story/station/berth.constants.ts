@@ -19,8 +19,5 @@ export const FAR_SIZE = { at: 0.05, power: 0.7, most: 0.16, least: 0.012 } as co
 /* What a click for it takes in, in its own cells about its middle, and so many cells of the picture more, as it is small and moves. */
 export const AIMED = { x: 300, y: 90, more: 24 } as const
 
-/* How soon her sill sinks when the pilot steps out of her, and comes up again. */
-export const SILL_EAGER = 4.5
-
 /* The map has drawn the view back this far when its lamp is no longer seen. */
 export const LAMP_OUT = 0.2

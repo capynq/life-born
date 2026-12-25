@@ -43,7 +43,7 @@ export interface StorySystem {
   edge: number
   deep: number
   /* What she can lie at here. */
-  anchor: Anchor | null
+  anchors: Anchor[]
 }
 
 /* One ring of the system from the sun outward: a planet with its moons, or a belt. */
@@ -57,7 +57,7 @@ function moonSize(planetR: number, share: number): number {
   return Math.min(MOON.most * planetR, Math.max(MOON.least, planetR * MOON.size * Math.pow(share, MOON.power)))
 }
 
-const pace = (orbit: number): number => ORBIT.rate * Math.pow(ORBIT.rateAt / orbit, 1.5)
+export const pace = (orbit: number): number => ORBIT.rate * Math.pow(ORBIT.rateAt / orbit, 1.5)
 
 /* A planet's moons in their true order, each clear of the last. */
 function moonsOf(facts: PlanetFacts, planet: World, ring: number): World[] {
@@ -108,7 +108,7 @@ export function storySystemOf(facts: StarFacts, ringReach: (planet: PlanetFacts)
   worlds.forEach((w, id) => {
     w.id = id
   })
-  return { facts, sunR, worlds, belts, edge: outer * EDGE.from, deep: outer * EDGE.full, anchor: null }
+  return { facts, sunR, worlds, belts, edge: outer * EDGE.from, deep: outer * EDGE.full, anchors: [] }
 }
 
 /* The game's own time for the turning of the worlds and their clouds, `t` seconds after she came. */
@@ -125,7 +125,9 @@ export function moveWorlds(system: StorySystem, t: number): void {
     w.vx = -s * w.rate + (w.parent?.vx ?? 0)
     w.vy = c * w.rate + (w.parent?.vy ?? 0)
   }
-  system.anchor?.move()
+  for (const a of system.anchors) {
+    a.move(t)
+  }
 }
 
 export interface Rock {

@@ -1,6 +1,7 @@
 import type { RigPrep } from '../../render/closeBodyRig'
 import type { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
+import { PICK_KEYS } from '../gear/pieces.constants'
 import { paintOldKnob } from '../knob/oldKnob'
 import type { Ground } from '../land/ground/ground'
 import { nearestOf } from '../land/footing'
@@ -70,7 +71,7 @@ export class Works {
 
   reach(input: Input, wx: number, wy: number): Reach {
     const { view } = this.bench.here
-    return { x: input.mx - view.sx + view.cx, y: input.my - view.sy + view.cy, held: input.held, key: input.down('KeyE') === 1, pressed: input.took('KeyE'), wx, wy }
+    return { x: input.mx - view.sx + view.cx, y: input.my - view.sy + view.cy, held: input.held, key: input.down('KeyE') === 1, pressed: input.took('KeyE'), wx, wy, pick: PICK_KEYS.findIndex((k) => input.took(k)) }
   }
 
   standing(p: Screen, g: Ground): Standing[] {

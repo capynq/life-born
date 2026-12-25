@@ -64,7 +64,7 @@ describe('the knob a seam ends in', () => {
     for (let k = 0; k < 2 * way.length && seam.left > 0; k++) {
       const q = way[(k + 5) % way.length]
       for (let i = 0; i < 6; i++) {
-        s.works.hands.torch.step(DT, { x: h.x + q.x, y: h.y + q.y, held: true, key: false, pressed: false, wx: 0, wy: 0 })
+        s.works.hands.use.step(DT, { x: h.x + q.x, y: h.y + q.y, held: true, key: false, wx: 0, wy: 0 })
       }
     }
     expect(seam.left).toBe(0)

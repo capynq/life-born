@@ -23,7 +23,7 @@ export class HullCues {
       out.push(this.cue(carry.behind.length > 0 ? 'stow' : 'aboard', DOCK.x, DOCK.y - DOCK.len / 2 - CUE.over))
     }
     if (!walker.inside) {
-      out.push(this.cue(atGap(walker.body) ? 'over' : 'spring', m.x, m.y - CUE.him))
+      out.push(this.cue(atGap(walker) ? 'over' : 'spring', m.x, m.y - CUE.him))
     }
     return out
   }

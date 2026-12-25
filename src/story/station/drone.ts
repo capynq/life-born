@@ -1,10 +1,10 @@
 import { clamp, mix, smooth } from '../base/math'
 import type { Body } from './walk/body'
-import { DOCK } from './walk/walk.constants'
+import { HULL, type Solid } from './walk/solid'
 
 /* Where the small one waits, how long he drifts before a lamp comes, how it flies in cells a second and how near is there. */
 export const SMALL_HOME = { x: -100, y: -58 } as const
-const HOOK_HOME = { x: DOCK.x + 6, y: DOCK.y - 34 } as const
+const HOOK_OFF = { x: 6, y: -34 } as const
 const AFTER_S = 1.4
 const FLY = { most: 210, least: 60, ease: 2.4, at: 13 } as const
 const DRAW = { most: 112, ease: 1.25, cord: 16, bow: 26 } as const
@@ -23,14 +23,15 @@ export class Fetcher {
   private f = 0
   private long = 1
 
-  constructor(public hook: boolean) {
+  constructor(public hook: boolean, private readonly ground: Solid = HULL) {
     const home = this.home
     this.x = home.x
     this.y = home.y
   }
 
   get home(): { x: number; y: number } {
-    return this.hook ? HOOK_HOME : SMALL_HOME
+    const { hatch } = this.ground.plan
+    return this.hook ? { x: hatch.x + HOOK_OFF.x, y: hatch.y + HOOK_OFF.y } : SMALL_HOME
   }
 
   /* It has him; his way is its way. */

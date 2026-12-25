@@ -1,4 +1,5 @@
 import { clamp, mix, turnTo } from '../base/math'
+import { nearestOf } from '../system/anchor'
 import { moveRocks } from '../system/rocks'
 import { moveWorlds, rocksOf, type Rock, type StorySystem, type World } from '../system/storySystem'
 import { Camera } from '../view/camera'
@@ -102,7 +103,9 @@ export class Flight {
     moveWorlds(this.system, this.t)
     const was = s.vx
     s.step(this.system, dt, wish)
-    this.system.anchor?.hold(s, dt)
+    for (const a of this.system.anchors) {
+      a.hold(s, dt)
+    }
     this.shove = (s.vx - was) / dt / 420
     this.live(dt)
     moveRocks(this.rocks, this.t, dt, s, REACH, this.hit)
@@ -118,7 +121,9 @@ export class Flight {
   }
 
   private bend(w: number, h: number): void {
-    this.system.anchor?.bend(this.camera, w, h)
+    for (const a of this.system.anchors) {
+      a.bend(this.camera, w, h)
+    }
   }
 
   /* Her length in cells: a little less from afar, a little more close by. */
@@ -126,7 +131,7 @@ export class Flight {
     const k = this.lens.h / HIGH
     const z = this.lens.z / k
     const own = k * Math.max(z < 0.5 ? 11.5 : 0, LENGTH * Math.pow(z, z > 1 ? 0.12 : 0.4))
-    const near = this.system.anchor?.near ?? 0
+    const near = nearestOf(this.system.anchors)
     return near > 0 ? Math.exp(mix(Math.log(own), Math.log(BESIDE), near)) : own
   }
 
@@ -147,6 +152,9 @@ export class Flight {
   }
 
   private readonly hit = (k: Rock, force: number): void => {
+    if (this.system.anchors.some((a) => a.holds)) {
+      return
+    }
     const s = this.ship
     const heavy = clamp((k.size - 2) / 14)
     const dx = k.x - s.x

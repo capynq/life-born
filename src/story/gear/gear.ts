@@ -1,0 +1,156 @@
+import type { Force, Target } from '../force/force'
+import { PIECES, PILOT_PLACES, ROW, SHIP_PLACES, STAGES, type GearRow, type Place } from './pieces.constants'
+
+/* As a save keeps it. */
+export interface GearState {
+  worn: Partial<Record<Place, string>>
+  /* 1 where nothing is said. */
+  stage: Record<string, number>
+  /* What hangs in her open hatch. */
+  hatch: string[]
+}
+
+export interface Picked {
+  use: { piece: string; force: Force }
+  target: Target
+}
+
+/* The nearest thing that answers a force; `spare`: of those that do not live; `reach`: of the piece that asks. */
+export type Aim = (force: Force, spare: boolean, reach: number) => Target | null
+
+/* What pilot and ship wear, at which stage, and what hangs in the hatch. */
+export class Gear {
+  private worn: Partial<Record<Place, string>> = {}
+  private stages: Record<string, number> = {}
+  private hatch: string[] = []
+  private taken: Place | null = null
+  private changed = false
+
+  constructor(readonly table: Readonly<Record<string, GearRow>> = PIECES) {
+    this.dress()
+  }
+
+  private dress(): void {
+    for (const [name, { always }] of Object.entries(this.table)) {
+      if (always !== undefined) {
+        this.worn[always] = name
+      }
+    }
+  }
+
+  at(place: Place): string | null {
+    return this.worn[place] ?? null
+  }
+
+  stageOf(piece: string): number {
+    return this.stages[piece] ?? 1
+  }
+
+  get hung(): readonly string[] {
+    return this.hatch
+  }
+
+  /* What he has taken in hand over the choice of the thing pressed. */
+  get chosen(): string | null {
+    return this.taken === null ? null : this.at(this.taken)
+  }
+
+  /* By its number in the row; the same again puts it away. */
+  choose(n: number): void {
+    const place = ROW[n]
+    if (place !== undefined && this.at(place) !== null) {
+      this.taken = this.taken === place ? null : place
+    }
+  }
+
+  putAway(): void {
+    this.taken = null
+  }
+
+  /* On to a place, from the hatch or from another place; what was there hangs in the hatch. False: it cannot be. */
+  wear(piece: string, place: Place): boolean {
+    const row = this.table[piece]
+    const there = this.at(place)
+    if (row === undefined || row.load === true || row.always !== undefined || (there !== null && this.table[there].always !== undefined)) {
+      return false
+    }
+    for (const k of Object.keys(this.worn) as Place[]) {
+      if (this.worn[k] === piece) {
+        delete this.worn[k]
+      }
+    }
+    this.hatch = this.hatch.filter((k) => k !== piece)
+    if (there !== null && there !== piece) {
+      this.hatch.push(there)
+    }
+    this.worn[place] = piece
+    this.changed = true
+    return true
+  }
+
+  /* One stage on: each is a new thing one can do. */
+  advance(piece: string): void {
+    this.stages[piece] = Math.min(STAGES, this.stageOf(piece) + 1)
+    this.changed = true
+  }
+
+  /* Which worn piece answers the thing pressed: the one in hand if it does, else the one with the nearest thing that answers. Only the one in hand is aimed at the living. */
+  pick(aim: Aim): Picked | null {
+    const chosen = this.chosen
+    const first = chosen === null ? null : this.answer(chosen, aim)
+    if (first !== null) {
+      return first
+    }
+    let best: Picked | null = null
+    for (const place of PILOT_PLACES) {
+      const piece = this.at(place)
+      const got = piece === null ? null : this.answer(piece, aim)
+      if (got !== null && (best === null || got.target.off < best.target.off)) {
+        best = got
+      }
+    }
+    return best
+  }
+
+  /* What her piece at a place answers. None of hers is ever in hand, so it passes the living by. */
+  pickAt(place: (typeof SHIP_PLACES)[number], aim: Aim): Picked | null {
+    const piece = this.at(place)
+    return piece === null ? null : this.answer(piece, aim)
+  }
+
+  private answer(piece: string, aim: Aim): Picked | null {
+    const { forces, spares, reach } = this.table[piece]
+    let best: Picked | null = null
+    for (const force of forces) {
+      const target = aim(force, spares === true || piece !== this.chosen, reach)
+      if (target !== null && (best === null || target.off < best.target.off)) {
+        best = { use: { piece, force }, target }
+      }
+    }
+    return best
+  }
+
+  /* Undefined while he wears only what he began with. What is built into her is in the table, not in the save. */
+  get state(): GearState | undefined {
+    if (!this.changed) {
+      return undefined
+    }
+    const worn = { ...this.worn }
+    for (const place of SHIP_PLACES) {
+      const piece = worn[place]
+      if (piece !== undefined && this.table[piece]?.always === place) {
+        delete worn[place]
+      }
+    }
+    return { worn, stage: { ...this.stages }, hatch: [...this.hatch] }
+  }
+
+  restore(kept: GearState | undefined): void {
+    this.changed = kept !== undefined
+    this.worn = { ...kept?.worn }
+    this.stages = { ...kept?.stage }
+    this.hatch = [...(kept?.hatch ?? [])]
+    this.taken = null
+    this.dress()
+  }
+}

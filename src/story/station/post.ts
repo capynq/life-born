@@ -1,5 +1,4 @@
 import { clamp, smooth } from '../base/math'
-import { Soft } from '../base/soft'
 import type { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
 import { RESTING } from '../flight/pilot'
@@ -8,7 +7,7 @@ import type { Act, Cue, Place } from '../hints/cue'
 import type { FlightScene } from '../play/flightScene'
 import { globeTime, type World } from '../system/storySystem'
 import { Berth } from './berth'
-import { LAMP_OUT, SILL_EAGER } from './berth.constants'
+import { LAMP_OUT } from './berth.constants'
 import type { Load } from './loads/carry.constants'
 import { HullCues } from './hullCues'
 import type { StationKept } from './kept'
@@ -44,7 +43,6 @@ export class Post {
   out = false
   readonly sheets = new Sheets()
   private readonly far = new Faraway(this.sheets)
-  private readonly sill = new Soft(1, SILL_EAGER)
   private readonly made: Generator<void>
   private readonly cue: HullCues
   /* Her own time when it was all painted. */
@@ -71,13 +69,18 @@ export class Post {
       done: () => this.home(),
     })
     this.cue = new HullCues(this.station)
-    flight.system.anchor = this.berth
-    scene.beside = this
+    flight.system.anchors.push(this.berth)
+    scene.beside.push(this)
   }
 
   private *make(sun: { x: number; y: number }): Generator<void> {
     yield* this.sheets.make(sun)
     yield* this.far.make()
+  }
+
+  /* She is at it, and her keys mean other things. */
+  get busy(): boolean {
+    return this.berth.state !== 'free'
   }
 
   get place(): Place | null {
@@ -98,15 +101,10 @@ export class Post {
   /* She lies at it, or is drawn to it: then her keys mean other things. */
   mind(dt: number): void {
     const { berth, ports: { scene, input } } = this
-    if (scene.share < 1 || this.sill.x < 1) {
-      this.rise(dt, 1)
-    }
     if (berth.state === 'free') {
-      if (scene.hands === RESTING) {
-        scene.hands = input
-      }
       return
     }
+    scene.lift(dt, 1)
     scene.flight.pilot.goal = null
     scene.hands = RESTING
     if (berth.state === 'drawn') {
@@ -118,14 +116,6 @@ export class Post {
     } else if (input.clicked || AWAY.some((k) => input.took(k))) {
       berth.loose()
       scene.hands = input
-    }
-  }
-
-  private rise(dt: number, to: 0 | 1): void {
-    const x = this.sill.step(to, dt)
-    this.ports.scene.share = Math.abs(x - to) < 0.004 ? to : x
-    if (this.ports.scene.share === to) {
-      this.sill.put(to)
     }
   }
 
@@ -154,7 +144,7 @@ export class Post {
   step(dt: number): void {
     const { needs, ship } = this.ports.scene.flight
     needs.step(dt, 0, ship.field.near)
-    this.rise(dt, 0)
+    this.ports.scene.lift(dt, 0)
     this.station.step(dt)
   }
 

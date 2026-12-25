@@ -27,12 +27,14 @@ export interface Pose {
   to: number
   /* How white with light she is, 0 to 1; it leaves her bow first. */
   lit: number
+  /* How much of her star is kept from her. */
+  night: number
 }
 
 /* All of her, and all that sticks out of her. */
 export const WHOLE = { from: -2, to: 2, lit: 0 } as const
 
-export const newPose = (): Pose => ({ x: 0, y: 0, heading: 0, bank: 0, len: 17, light: 0, main: 0, boost: 0, heat: 0, alpha: 1, shade: 0, ...WHOLE })
+export const newPose = (): Pose => ({ x: 0, y: 0, heading: 0, bank: 0, len: 17, light: 0, main: 0, boost: 0, heat: 0, alpha: 1, shade: 0, night: 0, ...WHOLE })
 
 const N = 160
 const MID = N / 2
@@ -99,6 +101,8 @@ export class ShipPaint {
     const lean = Math.sin(p.bank * 0.9)
     const lc = Math.cos(p.light - p.heading)
     const ln = Math.sin(p.light - p.heading)
+    const sun = 0.72 * (1 - 0.9 * p.night)
+    const own = 0.5 * (1 - 0.35 * p.night)
     cell.fill(0)
     for (let j = -reach; j <= reach; j++) {
       for (let i = -reach; i <= reach; i++) {
@@ -109,7 +113,7 @@ export class ShipPaint {
         }
         const nv = hit.nv * thin + lean * 0.75
         const nz = hit.nz * thin - hit.nv * lean * 0.5
-        const k = (hit.nu * lc + nv * ln) * 0.72 + nz * 0.5 + 0.02
+        const k = (hit.nu * lc + nv * ln) * sun + nz * own + 0.02
         cell[(j + MID) * N + i + MID] = 1
         s.ink(x + i, y + j, worn(w, u, v, hit.ramp)[clamp(Math.floor(k * 4.2 + 0.25 + bayer(x + i, y + j) * 0.55), 0, 4)], p.alpha)
         if (p.lit > 0) {

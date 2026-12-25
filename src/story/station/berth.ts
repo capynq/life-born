@@ -28,6 +28,10 @@ export class Berth implements Anchor {
     this.move()
   }
 
+  get holds(): boolean {
+    return this.state !== 'free'
+  }
+
   get near(): number {
     return (this.soft.x > 0.9985 ? 1 : clamp(this.soft.x)) * this.kept
   }
@@ -121,6 +125,12 @@ export class Berth implements Anchor {
     return { x: this.x - DOCK.x * g, y: this.y - DOCK.y * g }
   }
 
+  aimed(x: number, y: number, zoom: number, bare = Infinity): { x: number; y: number } | null {
+    const gap = this.gap(x, y, zoom)
+    return gap < Infinity && gap <= bare ? this : null
+  }
+
+  /* How far beside it a place in space is, in cells of that picture; endless if it is not meant when one points there. */
   gap(x: number, y: number, zoom: number): number {
     const g = this.size(zoom)
     const at = this.middle(zoom)

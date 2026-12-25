@@ -1,12 +1,9 @@
-import { SHEET } from '../look/look.constants'
 import { WALK } from './walk.constants'
 import { fly, free, gone, hold, walk, type Body } from './body'
-import { floorUnder, hard, within } from './solid'
+import type { Solid } from './solid'
 import { springOf, type Spring } from './leap'
 
 const SIDE = 4
-const W = Math.ceil(SHEET.w / SIDE)
-const H = Math.ceil(SHEET.h / SIDE)
 const FAR = 1e6
 const DT = 0.03
 const LONGEST = 300
@@ -29,17 +26,13 @@ interface Best {
   rest: number
 }
 
-const cellOf = (x: number, y: number): number => {
-  const i = Math.floor((x - SHEET.left) / SIDE)
-  const j = Math.floor((y - SHEET.top) / SIDE)
-  return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i
-}
-
 /* How far it is to a place from everywhere, round what is hard. */
 export class Roads {
-  private readonly far = new Float32Array(W * H).fill(FAR)
-  private readonly queue = new Int32Array(W * H)
-  private readonly open = new Uint8Array(W * H)
+  private readonly w: number
+  private readonly h: number
+  private readonly far: Float32Array
+  private readonly queue: Int32Array
+  private readonly open: Uint8Array
   /* The leap tried last struck something. */
   private struck = false
   private readonly try: Body = { mode: 'air', x: 0, y: 0, vx: 0, vy: 0, edge: NaN, side: 1 }
@@ -47,21 +40,35 @@ export class Roads {
   x = 0
   y = 0
 
-  constructor() {
-    for (let k = 0; k < W * H; k++) {
-      const x = (k % W) * SIDE + SHEET.left
-      const y = Math.floor(k / W) * SIDE + SHEET.top
-      this.open[k] = hard(x + 2, y + 2) || hard(x + 2, y) || hard(x, y + 2) ? 0 : 1
+  constructor(private readonly ground: Solid) {
+    const { box } = ground.plan
+    this.w = Math.ceil(box.w / SIDE)
+    this.h = Math.ceil(box.h / SIDE)
+    const n = this.w * this.h
+    this.far = new Float32Array(n).fill(FAR)
+    this.queue = new Int32Array(n)
+    this.open = new Uint8Array(n)
+    for (let k = 0; k < n; k++) {
+      const x = (k % this.w) * SIDE + box.left
+      const y = Math.floor(k / this.w) * SIDE + box.top
+      this.open[k] = ground.hard(x + 2, y + 2) || ground.hard(x + 2, y) || ground.hard(x, y + 2) ? 0 : 1
     }
+  }
+
+  private cellOf(x: number, y: number): number {
+    const { left, top } = this.ground.plan.box
+    const i = Math.floor((x - left) / SIDE)
+    const j = Math.floor((y - top) / SIDE)
+    return i < 0 || j < 0 || i >= this.w || j >= this.h ? -1 : j * this.w + i
   }
 
   /* Goes over from cell to cell, nearest first. */
   toward(x: number, y: number): void {
     this.x = x
     this.y = y
-    const { far, queue, open } = this
+    const { far, queue, open, w } = this
     far.fill(FAR)
-    const at = cellOf(x, y - 8)
+    const at = this.cellOf(x, y - 8)
     if (at < 0) {
       return
     }
@@ -70,9 +77,9 @@ export class Roads {
     let last = 1
     for (let first = 0; first < last; first++) {
       const k = queue[first]
-      const i = k % W
-      for (const q of [i > 0 ? k - 1 : -1, i < W - 1 ? k + 1 : -1, k - W, k + W]) {
-        if (q >= 0 && q < W * H && open[q] === 1 && far[q] === FAR) {
+      const i = k % w
+      for (const q of [i > 0 ? k - 1 : -1, i < w - 1 ? k + 1 : -1, k - w, k + w]) {
+        if (q >= 0 && q < open.length && open[q] === 1 && far[q] === FAR) {
           far[q] = far[k] + SIDE
           queue[last++] = q
         }
@@ -82,7 +89,7 @@ export class Roads {
 
   farFrom(x: number, y: number): number {
     const near = Math.abs(x - this.x) + Math.abs(y - this.y)
-    const k = cellOf(x, y - 8)
+    const k = this.cellOf(x, y - 8)
     const far = k < 0 ? FAR : this.far[k]
     return near < 24 && far < near + SIDE * 3 ? near : Math.max(far, near * 0.7)
   }
@@ -100,11 +107,11 @@ export class Roads {
       const was = t.x
       if (t.mode === 'stand') {
         t.vx = way * WALK.pace
-        walk(t, way, DT)
+        walk(this.ground, t, way, DT)
         if (t.x === was) {
           break
         }
-      } else if (fly(t, 0, DT) !== null || t.mode !== 'air') {
+      } else if (fly(this.ground, t, 0, DT) !== null || t.mode !== 'air') {
         out.push({ x: t.x, y: t.y, fell: true })
         break
       }
@@ -126,12 +133,12 @@ export class Roads {
     this.struck = false
     for (let k = 0; k < LONGEST; k++) {
       const { vx } = t
-      if (t.mode === 'mast' || gone(t)) {
+      if (t.mode === 'mast' || gone(this.ground, t)) {
         return null
       }
       if (t.mode === 'hold') {
-        hold(t, 1, DT)
-      } else if (t.mode === 'stand' || fly(t, push, DT) !== null) {
+        hold(this.ground, t, 1, DT)
+      } else if (t.mode === 'stand' || fly(this.ground, t, push, DT) !== null) {
         return t
       }
       this.struck ||= t.mode === 'air' && t.vx * vx < 0 && push === 0
@@ -188,22 +195,22 @@ export class Roads {
 }
 
 /* Where he would stand if one points at a place: the floor under it, in a room, or the hull's upper side when that is what one sees there. */
-export function standAt(x: number, y: number, isIn: boolean): { x: number; y: number } | null {
+export function standAt(g: Solid, x: number, y: number, isIn: boolean): { x: number; y: number } | null {
   let from = y
-  if (hard(x, y) || (within(x, y) && !isIn && x > -56)) {
-    while (from > SHEET.top && (hard(x, from) || within(x, from))) {
+  if (g.hard(x, y) || (g.within(x, y) && !isIn && x > -56)) {
+    while (from > g.plan.box.top && (g.hard(x, from) || g.within(x, from))) {
       from--
     }
   }
-  const floor = floorUnder(x, from, 400)
-  return floor === null || !free(x, floor) ? near(x, floor) : { x, y: floor }
+  const floor = g.floorUnder(x, from, 400)
+  return floor === null || !free(g, x, floor) ? near(g, x, floor) : { x, y: floor }
 }
 
-function near(x: number, floor: number | null): { x: number; y: number } | null {
+function near(g: Solid, x: number, floor: number | null): { x: number; y: number } | null {
   for (let k = 1; floor !== null && k < 12; k++) {
     for (const side of [-k, k]) {
-      const f = floorUnder(x + side, floor - 6, 12)
-      if (f !== null && free(x + side, f)) {
+      const f = g.floorUnder(x + side, floor - 6, 12)
+      if (f !== null && free(g, x + side, f)) {
         return { x: x + side, y: f }
       }
     }

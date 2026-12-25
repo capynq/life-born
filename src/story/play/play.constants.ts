@@ -10,6 +10,9 @@ export const COSTS_KEPT = 4096
 /* The still sky of a flight: how far past the picture it reaches, how it slides against her way, and how bright it is. */
 export const SKY = { rim: 48, slide: 0.011, bright: 0.6, box: 5200 }
 
+/* How soon her sill sinks when the pilot steps out of her, and comes up again. */
+export const SILL_EAGER = 4.5
+
 /* A world is painted anew when its warmth has moved so many degrees. After news of her star it is read again so many seconds later, when the frame that shows it is there. */
 export const WATCH = { warm: 8, readS: 0.4 }
 

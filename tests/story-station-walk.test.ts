@@ -4,7 +4,7 @@ import { inDoor } from '../src/story/station/look/rooms'
 import { newStation } from '../src/story/station/kept'
 import { laySky } from '../src/story/station/view/beyond'
 import { free, type Body } from '../src/story/station/walk/body'
-import { hard, roofAt, within } from '../src/story/station/walk/solid'
+import { HULL } from '../src/story/station/walk/solid'
 import { DOCK } from '../src/story/station/walk/walk.constants'
 import { onFoot, type OnFoot } from './helpers/stationRig'
 
@@ -152,7 +152,7 @@ describe('never inside a wall', () => {
   for (let y = -20; y <= 50; y += 3) {
     for (let x = -110; x < 236; x++) {
       for (const side of [1, -1]) {
-        if (free(x, y) && !free(x + side, y) && within(x, y - 8)) {
+        if (free(HULL, x, y) && !free(HULL, x + side, y) && HULL.within(x, y - 8)) {
           walls.push({ x, y, side })
         }
       }
@@ -173,9 +173,9 @@ describe('never inside a wall', () => {
           hung++
           r.pull(pull[0], pull[1])
           expect(r.scene.walker.leaps).toBe(1)
-          expect(Math.hypot(body(r).vx, body(r).vy)).toBeGreaterThan(pull[1] < 0 && free(wall.x, wall.y - 3) ? 10 : -1)
+          expect(Math.hypot(body(r).vx, body(r).vy)).toBeGreaterThan(pull[1] < 0 && free(HULL, wall.x, wall.y - 3) ? 10 : -1)
           expect(Math.abs(body(r).x - wall.x)).toBeLessThan(6)
-          r.go(4, [], () => { expect(free(body(r).x, body(r).y)).toBe(true); return stands(r)() })
+          r.go(4, [], () => { expect(free(HULL, body(r).x, body(r).y)).toBe(true); return stands(r)() })
         }
       }
     }
@@ -183,7 +183,7 @@ describe('never inside a wall', () => {
   }, 30000)
 
   test('at an edge, the key to leap with the key up draws him over it and not away', () => {
-    const over = walls.filter(({ x, side }) => !Number.isNaN(roofAt(x + side * 4))).find((wall) => {
+    const over = walls.filter(({ x, side }) => !Number.isNaN(HULL.roofAt(x + side * 4))).find((wall) => {
       const r = onFoot()
       return hanging(r, wall) && (r.go(4, ['KeyW'], () => !Number.isNaN(body(r).edge)), !Number.isNaN(body(r).edge))
     })
@@ -201,10 +201,10 @@ describe('never inside a wall', () => {
   test('and were he ever in one, he is free at once and can go on', () => {
     const r = onFoot()
     for (const [x, y] of [[0, -20], [119, 40], [60, -56], [-100, 5], [-250, 0]] as const) {
-      expect(free(x, y) || !hard(x, y - 1)).toBe(false)
+      expect(free(HULL, x, y) || !HULL.hard(x, y - 1)).toBe(false)
       Object.assign(body(r), { mode: 'stand', x, y, vx: 0, vy: 0, edge: NaN, side: 1 } satisfies Body)
       r.go(0.02)
-      expect(free(body(r).x, body(r).y)).toBe(true)
+      expect(free(HULL, body(r).x, body(r).y)).toBe(true)
       r.go(8, [], stands(r))
       expect(body(r).mode).toBe('stand')
     }
@@ -241,7 +241,7 @@ describe('his ship', () => {
     for (let run = 1; run <= 16; run++) {
       s = run * 7919 + 13
       const r = onFoot()
-      const outOfWalls = (): boolean => { expect(r.scene.fetcher.has || body(r).mode === 'lost' || free(body(r).x, body(r).y)).toBe(true); return false }
+      const outOfWalls = (): boolean => { expect(r.scene.fetcher.has || body(r).mode === 'lost' || free(HULL, body(r).x, body(r).y)).toBe(true); return false }
       for (let k = 0; k < 24; k++) {
         const what = some()
         if (what < 0.3) {

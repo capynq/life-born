@@ -1,6 +1,9 @@
 import type { Cradle } from '../../features/acts/cradle'
+import type { BeltState } from '../belt/kept'
+import type { Deed } from '../deeds/deeds'
 import type { FlightState } from '../flight/flight'
 import type { NeedsState } from '../flight/needs'
+import type { GearState } from '../gear/gear'
 import type { FindsState } from '../hands/finds'
 import type { VoyageState } from '../jump/voyage'
 import type { LoreState } from '../lore/lore'
@@ -21,4 +24,9 @@ export interface StoryState {
   /* What the ship has learned to do, and the stars she knows. */
   grown?: VoyageState['grown']
   chart?: VoyageState['chart']
+  /* What he wears, and what was done on which ground; absent while there is nothing to say. */
+  gear?: GearState
+  deeds?: Deed[]
+  /* Her ore, and what was done on the rocks of this star's belt. */
+  belts?: BeltState
 }

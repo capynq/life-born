@@ -61,8 +61,10 @@ export function spaceSights(f: Flight, l: Look, old: World | null = null): Sight
       out.push(bodySight(l, `${WORLD_ID}${w.id}`, at, w === old ? OLD_SHIP : tellOf(w, preps[w.id].prep)))
     }
   }
-  const { anchor } = system
-  if (anchor !== null && anchor.near < 0.5) {
+  for (const anchor of system.anchors) {
+    if (anchor.world === null || anchor.near >= 0.5) {
+      continue
+    }
     const at = anchor.middle(lens.z)
     const [x, y, r] = [lens.x(at.x), lens.y(at.y), Math.max(STATION.least, STATION.r * anchor.size(lens.z))]
     if (near(x, y, r)) {

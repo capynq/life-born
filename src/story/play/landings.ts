@@ -5,6 +5,7 @@ import { oldWorldOf } from '../glint/oldWorld'
 import { GROWTHS } from '../grow/grow.constants'
 import { canLand } from '../land/ground/groundWorld'
 import type { Input } from '../flight/input'
+import { RESTING } from '../flight/pilot'
 import type { Act, Cue, Place } from '../hints/cue'
 import { GroundCues } from '../hints/groundCues'
 import { SkyCues } from '../hints/skyCues'
@@ -13,6 +14,7 @@ import type { Fall, LandPorts, News } from '../land/ports'
 import { paintFace } from '../land/view/face'
 import { FAR_INK } from '../paint/space'
 import { globeTime, type World } from '../system/storySystem'
+import type { BeltPost } from '../belt/beltPost'
 import type { Post } from '../station/post'
 import { smooth } from '../base/math'
 import type { Screen } from '../base/screen'
@@ -45,12 +47,16 @@ export interface LandingPorts {
   /* The worlds of this star may look otherwise by now: their globes are to be made again. It is asked for while she stands on one, and as she rises. */
   renew(): void
   finds: LandPorts['finds']
+  gear: LandPorts['gear']
+  deeds: LandPorts['deeds']
   /* An act the hints show was done. */
   did(act: Act): void
   /* She can leap to other stars. */
   leaps(): boolean
   /* The dark station of this star. */
   post: Post | null
+  /* The great rocks of its belt. */
+  belt: BeltPost | null
 }
 
 /* The flight and the landings of one system, one at a time: a click on the world she is over takes her down. */
@@ -65,9 +71,9 @@ export class Landings implements Scene {
   private nowS = 0
 
   constructor(private readonly ports: LandingPorts) {
-    const { input, flight, calm, sow, runTo, finds } = ports
+    const { input, flight, calm, sow, runTo, finds, gear, deeds } = ports
     this.land = new LandScene({
-      dash: ports.scene.dash, input, needs: flight.needs, finds, calm, sow, runTo,
+      dash: ports.scene.dash, input, needs: flight.needs, finds, gear, deeds, calm, sow, runTo,
       face: (r, nowS) => (this.world === null ? null : ports.globes.world(this.world.id, r, this.light, this.time, nowS)),
       behind: (s, x, y, r, nowS) => this.behind(s, x, y, r, nowS),
       news: () => {
@@ -86,17 +92,23 @@ export class Landings implements Scene {
   }
 
   get place(): Place {
-    return this.ports.post?.place ?? (this.down ? this.ground : this.sky).place
+    return this.stop?.place ?? (this.down ? this.ground : this.sky).place
   }
 
   cues(): readonly Cue[] {
-    const { post } = this.ports
-    return post !== null && post.place !== null ? post.cues() : (this.down ? this.ground : this.sky).cues()
+    const { stop } = this
+    return stop !== null && stop.place !== null ? stop.cues() : (this.down ? this.ground : this.sky).cues()
   }
 
-  /* He is out on a dark station. */
+  /* What she lies at or is drawn to. */
+  private get stop(): Post | BeltPost | null {
+    const { post, belt } = this.ports
+    return post?.busy === true ? post : belt?.busy === true ? belt : null
+  }
+
+  /* He is out of her in open space. */
   get out(): boolean {
-    return this.ports.post?.out === true
+    return this.stop?.out === true
   }
 
   get down(): boolean {
@@ -113,15 +125,17 @@ export class Landings implements Scene {
     return this.down && this.land.board.sleep.asleep
   }
 
-  /* The years he sleeps away stop at once. */
+  /* Nobody is at the page: the years he sleeps away stop at once, and what his hands work at is let go. */
   wake(): void {
     this.land.board.sleep.wake()
+    this.land.works.hands.halt()
   }
 
   fit(s: Screen): void {
     this.ports.scene.fit(s)
     this.land.fit(s)
     this.ports.post?.fit(s)
+    this.ports.belt?.fit(s)
   }
 
   step(dt: number): void {
@@ -135,13 +149,20 @@ export class Landings implements Scene {
       }
       return
     }
-    const { post } = this.ports
-    if (post !== null && this.out) {
-      post.step(dt)
+    const { stop, ports: { scene, input, post, belt } } = this
+    if (stop?.out === true) {
+      stop.step(dt)
       return
     }
-    this.ports.scene.voice?.press()
+    scene.voice?.press()
+    if (stop === null) {
+      scene.lift(dt, 1)
+      if (scene.hands === RESTING) {
+        scene.hands = input
+      }
+    }
     post?.mind(dt)
+    belt?.mind(dt)
     if (!this.pointed()) {
       this.ports.scene.step(dt)
       this.sky.step()
@@ -245,8 +266,9 @@ export class Landings implements Scene {
   }
 
   paint(s: Screen, nowS: number): void {
-    const { post, scene } = this.ports
-    const on = post !== null && this.out ? post : this.world === null ? scene : this.land
+    const { post, belt, scene } = this.ports
+    const flown = belt?.shows === true ? belt : post?.out === true ? post : scene
+    const on = this.world === null ? flown : this.land
     this.nowS = nowS
     on.paint(s, nowS)
   }

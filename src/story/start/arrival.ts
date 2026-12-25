@@ -173,6 +173,11 @@ export class Arrival implements Scene {
       }
       backdrop.paint(at, ship.x - x, ship.y - y)
     }
+    const at = this.at
+    scene.wide = (sheet, under) => {
+      const { u, v, box } = backdrop.seen
+      universe.paint(sheet, { u, v: v + under / box, box }, at, SKY.bright, starId)
+    }
     done()
   }
 }

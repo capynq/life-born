@@ -191,6 +191,17 @@ describe('the years he sleeps', () => {
     })
   }
 
+  test('take what his hands work at with them, when nobody is at the page', () => {
+    for (const go of [() => page.doc.dispatchEvent(new Event('visibilitychange')), () => page.page.dispatchEvent(new Event('blur'))]) {
+      const s = asleep()
+      const { hands } = s.land.works
+      const at = { col: 0, row: 0 }
+      hands.wield({ use: { piece: 'torch', force: 'heat' }, target: { at, off: 0, stand: at, near: () => true, hit: () => undefined } }, null)
+      go()
+      expect(hands.busy).toBe(false)
+    }
+  })
+
   test('stop when she leaves this star, and its workers go with it', () => {
     const s = asleep()
     s.land.close()
@@ -501,4 +512,21 @@ test('on foot the nearest water is shown from afar once her air is low, and only
   expect(Math.hypot((cue?.x ?? 0) - here.x(pilot.col), (cue?.y ?? 0) - here.y(pilot.row, pilot.col))).toBeGreaterThan(10)
   s.land.works.bench.water = () => null
   expect(seen(0.3)).toBeUndefined()
+})
+
+describe('what he wears and what he has done', () => {
+  test('come back with a kept Story, reach the ground under him, and are written down again', () => {
+    const gear = { worn: { hand: 'torch', belly: 'hooks' }, stage: { torch: 2 }, hatch: ['saw'] }
+    const deeds = [{ ground: { sysId: 1, slot: 0, moon: -1, spot: 7 }, col: 3, row: 4, what: 'hurt' as const, by: 'pilot' as const, year: 12, size: 3 }]
+    const s = awake({ ...storyAt(found), gear, deeds })
+    const { land } = s.stay.landings
+    /* The hooks are built into her: worn all the same, and not written down. */
+    const written = { ...gear, worn: { hand: 'torch' } }
+    expect(land.works.hands.gear.at('belly')).toBe('hooks')
+    expect(land.works.hands.gear.state).toEqual(written)
+    expect(land.deeds.state).toEqual(deeds)
+    page.page.dispatchEvent(new Event('pagehide'))
+    expect(placed()).toMatchObject({ deeds })
+    expect((placed() as { gear: unknown }).gear).toEqual(written)
+  })
 })

@@ -79,9 +79,10 @@ export function fieldAt(system: StorySystem, x: number, y: number, vx: number, v
   if (under !== null) {
     world(out, under, x, y, vx, vy)
   }
-  const { anchor } = system
-  if (anchor !== null && anchor.world === under) {
-    anchor.calm(x, y, Math.hypot(vx - anchor.vx, vy - anchor.vy), out)
+  for (const a of system.anchors) {
+    if (a.world === null || a.world === under) {
+      a.calm(x, y, Math.hypot(vx - a.vx, vy - a.vy), out)
+    }
   }
   /* The sun draws a fast one in, and its light presses back whoever comes too near. */
   const { sunR } = system

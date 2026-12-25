@@ -1,5 +1,7 @@
 import type { Cradle } from '../features/acts/cradle'
 import { Kindle } from './adrift/kindle'
+import { BeltPost } from './belt/beltPost'
+import { BeltBook } from './belt/kept'
 import type { Coming } from './jump/coming'
 import { LAND } from './jump/jump.constants'
 import { landfall } from './jump/landfall'
@@ -11,6 +13,8 @@ import { localIndexStorage, type SavePersistence } from '../save/persist'
 import type { StartEnv } from '../save/startup'
 import { Kind } from '../sim/bodies'
 import { Voice } from './dash/answer/voice'
+import { Deeds } from './deeds/deeds'
+import { Gear } from './gear/gear'
 import type { Act } from './hints/cue'
 import type { Input } from './flight/input'
 import { Flight } from './flight/flight'
@@ -105,8 +109,14 @@ export class Journey {
   stay: Stay | null = null
   /* Her very first star has it already, for tests and tools. */
   stationFirst = false
+  /* What her stars are taken for, and where she is put at the first, for tests and tools. */
+  first: { facts(is: StarFacts): StarFacts; put(flight: Flight, w: number, h: number): void } | null = null
   readonly voyage: Voyage
   private readonly cabin = new Cabin()
+  /* What he wears and what he has done; both outlast a star. */
+  private readonly gear = new Gear()
+  private readonly deeds = new Deeds()
+  private readonly belts = new BeltBook()
   private readonly book: SavePersistence
   private readonly key: string
   private readonly storage = localIndexStorage()
@@ -194,7 +204,8 @@ export class Journey {
     const { w, h } = this.ports.stage.screen
     const { flight } = this.settle(facts, cradle, since, null, this.stationFirst ? this.voyage.placed(systemOf(facts), noFinds(wreckWorldOf(systemOf(facts), cradle))) : null).scene
     const wet = facts.planets.findIndex((p) => p.slot === cradle.wet)
-    flight.berth(flight.system.anchor?.world ?? flight.system.worlds[Math.max(0, wet)], w, h)
+    flight.berth(flight.system.anchors.find((a) => a.world !== null)?.world ?? flight.system.worlds[Math.max(0, wet)], w, h)
+    this.first?.put(flight, w, h)
     this.enter(view, ship.pose, ARRIVE.lastsS, ship)
   }
 
@@ -226,6 +237,9 @@ export class Journey {
     if (story.lore !== undefined) {
       lore.restore(story.lore)
     }
+    this.gear.restore(story.gear)
+    this.deeds.restore(story.deeds)
+    this.belts.restore(story.belts)
     this.voyage.restore(story)
     const index = frame === null ? -1 : indexIn(frame, cradle.hostId)
     if (frame === null || index < 0 || frame.kind[index] !== Kind.Star) {
@@ -251,7 +265,8 @@ export class Journey {
     return this.ports.stage.screen.w * VIEW.whole * VIEW.nearer
   }
 
-  private settle(facts: StarFacts, cradle: Cradle, since: number, turn: number | null, found: FindsState | null): Stay {
+  private settle(is: StarFacts, cradle: Cradle, since: number, turn: number | null, found: FindsState | null): Stay {
+    const facts = this.first?.facts(is) ?? is
     const { link, globes, input, needs, lore } = this.ports
     const system = systemOf(facts)
     globes.open(system, facingOf(system, cradle.wet, since, turn))
@@ -266,12 +281,13 @@ export class Journey {
     scene.rift = new Rift(signs)
     scene.voice = new Voice(scene.flight, input, finds)
     const landings = new Landings({
-      scene, flight: scene.flight, globes, input, since, calm: this.ports.calm, finds, did: this.ports.did, leaps: () => this.voyage.grown.jump,
+      scene, flight: scene.flight, globes, input, since, calm: this.ports.calm, finds, gear: this.gear, deeds: this.deeds, did: this.ports.did, leaps: () => this.voyage.grown.jump,
       news: (slot, moon) => news.of(slot, moon),
       sow: (sysId, slot, cell) => link.client.command({ type: 'act', kind: 'seed', sysId, slot, cell, strength: 1 }),
       runTo: (year, world) => (year === null ? link.tempo.rest() : link.tempo.sleep(year, world)),
       renew: () => this.refresh(),
       post: finds.station === undefined ? null : Post.at({ scene, globes, input, since, calm: this.ports.calm, did: this.ports.did, kept: finds.station, gives: this.setIn(cradle), renew: () => this.refresh() }),
+      belt: BeltPost.at({ scene, input, calm: this.ports.calm, gear: this.gear, book: this.belts, did: this.ports.did }),
     })
     const wet = wetWorldOf(system, cradle.wet)
     this.stay = { cradle, since, turn: () => (wet === undefined ? null : globes.turnOf(wet.id)), scene, landings, watch, finds, news, backdrop: new Backdrop() }
@@ -357,7 +373,7 @@ export class Journey {
     const { state, grown } = this.ports.needs
     const { plates, pieces } = landings.land.works.hands
     const needs = { ...state, hold: plates, grown: { ...grown.state, pieces } }
-    return { cradle, since, turn: turn(), flight: scene.flight.state, needs, finds: finds.state, lore: this.ports.lore.state, grown: { ...this.voyage.grown } }
+    return { cradle, since, turn: turn(), flight: scene.flight.state, needs, finds: finds.state, lore: this.ports.lore.state, grown: { ...this.voyage.grown }, gear: this.gear.state, deeds: this.deeds.state, belts: this.belts.state }
   }
 
   private kept(): Kept | null {

@@ -1,3 +1,4 @@
+import type { Gear } from '../gear/gear'
 import type { Sheet } from '../globes/globeClient'
 import type { Needs } from '../flight/needs'
 import type { Puffs } from '../land/craft/puffs'
@@ -42,6 +43,8 @@ export interface Bench {
   /* Whether the water at a place has life in it; null where there is none to scoop. */
   water(at: Cell): 'water' | 'green' | null
   folk: Neighbours
+  /* What he wears; without it what he began with. */
+  gear?: Gear
   /* Living water runs out here. */
   sow(at: Cell): void
 }

@@ -3,7 +3,6 @@ import type { Screen } from '../../base/screen'
 import { BODY, GLASS_LIGHT, LEGS } from '../../land/pilot/pilot.constants'
 import { paintFigure } from '../look/figure'
 import { FLOAT } from '../look/figures.constants'
-import { floorUnder } from '../walk/solid'
 import type { Walker } from '../walk/walker'
 
 const FEET = 24
@@ -20,7 +19,7 @@ function rowsOf(w: Walker): readonly string[] {
   if (mode === 'hold' || mode === 'mast') {
     return FLOAT.land
   }
-  const under = floorUnder(x, y, FEET)
+  const under = w.ground.floorUnder(x, y, FEET)
   return mode === 'air' && vy > 0 && under !== null ? FLOAT.land : FLOAT.leap
 }
 

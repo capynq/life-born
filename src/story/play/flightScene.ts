@@ -1,5 +1,6 @@
 import type { RGB } from '../base/math'
 import type { Screen } from '../base/screen'
+import { Soft } from '../base/soft'
 import { paintHaze } from '../dash/haze'
 import type { Voice } from '../dash/answer/voice'
 import { goalX, goalY } from '../flight/course'
@@ -22,8 +23,9 @@ import { TrailPaint } from '../paint/trailPaint'
 import { WorldPaint } from '../paint/worldPaint'
 import type { Scout } from '../scan/space/scout'
 import { starInk } from '../sky/starInk'
+import { nearestOf } from '../system/anchor'
 import { GAME_MASS_PER_SUN } from '../../systems/star'
-import { ORDER } from './play.constants'
+import { ORDER, SILL_EAGER } from './play.constants'
 import type { Cabin } from './cabin'
 import type { Scene } from './scene'
 
@@ -40,7 +42,7 @@ export class FlightScene implements Scene {
   /* Her scanner, once she has a star to use it at. */
   scout: Scout | null = null
   /* What else is there besides the worlds. */
-  beside: { beside(s: Screen): void } | null = null
+  readonly beside: { beside(s: Screen): void }[] = []
   /* What her eye shows on the worlds she has read. */
   marks: WorldMarks | null = null
   /* The old ship's metal in the sun. */
@@ -58,6 +60,9 @@ export class FlightScene implements Scene {
   private readonly worlds: WorldPaint
   private readonly light: SunLight
   private readonly sunInk: RGB
+  private readonly rise = new Soft(1, SILL_EAGER)
+  /* The same sky on a sheet of any size, its middle so many cells under the picture's; none before she has arrived. */
+  wide: ((s: Screen, under: number) => void) | null = null
   private due = 0
   private w = 720
   private h = 450
@@ -134,11 +139,13 @@ export class FlightScene implements Scene {
     this.worlds.sun(s, lens, f.t, nowS)
     this.light.over(s, lens, system.sunR)
     this.worlds.paint(s, lens, f.t, nowS)
-    const near = system.anchor?.near ?? 0
+    const near = nearestOf(system.anchors)
     if (near < 1) {
       paintFar(s, f.far, this.sunInk, f.t, 1 - near)
     }
-    this.beside?.beside(s)
+    for (const k of this.beside) {
+      k.beside(s)
+    }
     this.rift?.paint(s)
     this.marks?.paint(s)
     this.glint?.paint(s)
@@ -151,6 +158,7 @@ export class FlightScene implements Scene {
       paintMark(s, lens.x(goalX(mark)), lens.y(goalY(mark)), markShare)
     }
     round?.(s)
+    pose.night = 0
     pose.shade = this.shade.step(s, pose.x, pose.y, pose.len)
     this.trail.paint(s, lens, f.trail)
     readWear(this.wear, f.needs)
@@ -160,9 +168,21 @@ export class FlightScene implements Scene {
     this.scout?.paint(s, pose)
   }
 
-  /* She alone, lying still at a place of the picture. */
-  lying(s: Screen, x: number, y: number): void {
-    Object.assign(this.pose, { x, y, heading: -Math.PI / 2, bank: 0, len: BESIDE, main: 0, boost: 0, shade: 0 })
+  /* Her sill sinks as he steps out of her, and comes up again when he is back. */
+  lift(dt: number, to: 0 | 1): void {
+    if (this.share === to && this.rise.x === to) {
+      return
+    }
+    const x = this.rise.step(to, dt)
+    this.share = Math.abs(x - to) < 0.004 ? to : x
+    if (this.share === to) {
+      this.rise.put(to)
+    }
+  }
+
+  /* She alone, lying still at a place of the picture; `light` is where her star stands, `night` how much of it is kept from her, and `lean` how far she is tipped. */
+  lying(s: Screen, x: number, y: number, light = this.pose.light, night = 0, lean = 0): void {
+    Object.assign(this.pose, { x, y, heading: lean - Math.PI / 2, bank: 0, len: BESIDE, main: 0, boost: 0, light, shade: 0, night })
     readWear(this.wear, this.flight.needs)
     this.ship.paint(s, this.pose, this.wear, this.flight.t)
   }
@@ -182,7 +202,7 @@ export class FlightScene implements Scene {
   sill(s: Screen, felt = 1): void {
     const { needs, system } = this.flight
     const thin = needs.breath.want * felt
-    this.dash.narrow.paint(s, thin * Math.max(this.share, system.anchor?.near ?? 0))
+    this.dash.narrow.paint(s, thin * Math.max(this.share, nearestOf(system.anchors)))
     this.cabin.glass.paint(s, needs.mist * this.share, 1 - (1 - needs.shown.window.x) * this.share, felt)
     paintHaze(s, thin * this.share, needs.breath.out)
     if (this.share > 0) {

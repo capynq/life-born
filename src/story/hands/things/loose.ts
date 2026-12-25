@@ -1,4 +1,6 @@
 import { clamp, hash, TAU, type RGB } from '../../base/math'
+import type { Answerers } from '../../force/answerers'
+import type { Gear } from '../../gear/gear'
 import { FORE, WET } from '../../land/ground/ground.constants'
 import { nearestFirm } from '../../land/footing'
 import type { Cell } from '../../land/here'
@@ -26,7 +28,7 @@ export class Loose {
   readonly sent: Sent[] = []
   private n = 0
 
-  constructor(private readonly bench: Bench, private readonly spots: HullSpots, private readonly arrive: (item: Item, to: Goal) => void) {}
+  constructor(private readonly bench: Bench, private readonly spots: HullSpots, private readonly arrive: (item: Item, to: Goal) => void, private readonly blows: Answerers, private readonly table: Gear['table']) {}
 
   /* What is hers and lies about, and whatever is in the air. */
   get astray(): Thing[] {
@@ -110,6 +112,14 @@ export class Loose {
   }
 
   /* It strikes the ground: water bursts, and life with it; all else bounces and lies, and the deep sea gives it back, as does the cleft. */
+  /* The ball is a piece of gear: what it does where it bursts is its row. */
+  private burst({ col, row }: Thing): void {
+    const { forces, reach, strength } = this.table.ball
+    for (const force of forces) {
+      this.blows.send({ force, at: { col, row }, dir: { x: 0, y: 0 }, reach, strength, by: 'pilot' })
+    }
+  }
+
   private land(k: Thing, air: Tossed): void {
     const { here, tracks } = this.bench
     const wet = here.wet(k.col, k.row)
@@ -120,6 +130,7 @@ export class Loose {
     if (isBall(k.kind) && !this.softly(k, air)) {
       this.spray(k, k.kind, 22)
       this.drop(k)
+      this.burst(k)
       for (const [a, b] of k.kind === 'green' ? DROPS : []) {
         this.bench.sow({ col: k.col + a, row: k.row + b })
       }

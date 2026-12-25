@@ -1,4 +1,5 @@
 import type { Draws } from '../../../render/closer/draws'
+import type { Hurt } from '../../force/hurt'
 import { pastRound } from '../../land/footing'
 import { FORE, WET } from '../../land/ground/ground.constants'
 import type { Cell, Here } from '../../land/here'
@@ -44,6 +45,8 @@ export class Person implements Cell {
   called = false
   waves = false
   hidden = false
+  /* What a blow left on him. */
+  hurt?: Hurt
   /* Seconds he still says no to what is held out to him. */
   refuses = 0
   /* Seconds he has been at what he does. */

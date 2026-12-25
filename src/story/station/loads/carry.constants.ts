@@ -1,8 +1,9 @@
-/* What one can take from there: her chart, a canister of fuel, a plate of iron, and the small one once its lamp is out. */
-export type Load = 'chart' | 'fuel' | 'iron' | 'small'
+/* What one can take from there: her chart, a canister of fuel, a plate of iron, and the small one once its lamp is out. From a great rock it is ore, small, or a whole lump of one of four forms. */
+export type Lump = `lump${0 | 1 | 2 | 3}`
+export type Load = 'chart' | 'fuel' | 'iron' | 'small' | 'ore' | Lump
 
 /* Where they are until then. The small one lies where it brought him. */
-export const LOADS: Record<Exclude<Load, 'small'>, { x: number; y: number; r: number }> = {
+export const LOADS: Record<Exclude<Load, 'small' | 'ore' | Lump>, { x: number; y: number; r: number }> = {
   chart: { x: 201, y: 30, r: 12 },
   fuel: { x: -16, y: 2, r: 6 },
   iron: { x: 104, y: 16, r: 7 },

@@ -15,6 +15,7 @@ import { Lying } from './loads/lying'
 import { enlarge } from './view/enlarge'
 import { laySky, layWorld } from './view/beyond'
 import { Eyes } from './view/eyes'
+import { paintFore } from './view/fore'
 import { Loose } from './view/loose'
 import { paintLamp, StationPaint, type Shown } from './view/paintStation'
 import type { Sheets } from './view/sheets'
@@ -205,7 +206,7 @@ export class StationScene implements Scene {
     if (ship && thing === undefined) {
       this.walker.go(DOCK.out - 6, -17)
     } else {
-      const to = thing === undefined ? standAt(at.x, at.y, this.walker.inside) : at
+      const to = thing === undefined ? standAt(this.walker.ground, at.x, at.y, this.walker.inside) : at
       if (to !== null) {
         this.walker.go(to.x, to.y)
       }
@@ -278,7 +279,7 @@ export class StationScene implements Scene {
     paints.paint(s, X, Y, this.open, shown)
     ports.ship(s, X, Y)
     paintLamp(s, X, Y, this.t, ports.calm)
-    paints.front(s, X, Y, shown)
+    paintFore(s, X, Y, shown)
   }
 
   private get shown(): Shown {

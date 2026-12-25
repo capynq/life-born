@@ -9,12 +9,14 @@ export interface Goal {
   x: number
   y: number
   world: World | null
+  /* Something else that goes its own way, and the place with it. */
+  by?: { readonly x: number; readonly y: number }
   /* She is to go right up to it. */
   close?: boolean
 }
 
-export const goalX = (g: Goal): number => g.x + (g.world?.x ?? 0)
-export const goalY = (g: Goal): number => g.y + (g.world?.y ?? 0)
+export const goalX = (g: Goal): number => g.x + ((g.by ?? g.world)?.x ?? 0)
+export const goalY = (g: Goal): number => g.y + ((g.by ?? g.world)?.y ?? 0)
 
 /* She flies herself to the goal: turns the nose, runs up, and lets herself run out so that she stands where one pointed. True once she is there. */
 export function flyTo(system: StorySystem, s: Ship, g: Goal, w: Wish): boolean {

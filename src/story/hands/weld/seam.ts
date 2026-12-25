@@ -22,6 +22,8 @@ export interface Reach {
   /* The way one pushes. */
   wx: number
   wy: number
+  /* The number just pressed to take a thing in hand, from 0; none is under 0. */
+  pick?: number
 }
 
 /* So much farther off is what is closed already, to one who looks for a gap. */

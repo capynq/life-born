@@ -1,6 +1,6 @@
 import { clamp, hash } from '../../base/math'
 import { inDoor } from '../look/rooms'
-import { hard } from '../walk/solid'
+import { HULL } from '../walk/solid'
 import { ADRIFT, DRIFT } from './loose.constants'
 import type { Drawn } from './sprites'
 
@@ -63,7 +63,7 @@ export class Loose {
   private go(k: Adrift, dx: number, dy: number): void {
     const x = k.x + dx + Math.sign(dx) * k.r
     const y = k.y + dy + Math.sign(dy) * k.r
-    if (!hard(x, y) && !hard(k.x + dx, k.y + dy) && !inDoor(x, y)) {
+    if (!HULL.hard(x, y) && !HULL.hard(k.x + dx, k.y + dy) && !inDoor(x, y)) {
       k.x += dx
       k.y += dy
       return

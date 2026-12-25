@@ -1,5 +1,5 @@
 /* What a hint can show, each an act of the pilot's own hand. */
-export type Act = 'begin' | 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'give' | 'stow' | 'aboard' | 'sleep' | 'rise' | 'out' | 'scan' | 'spring' | 'over' | 'lay' | 'map' | 'leap' | 'read'
+export type Act = 'begin' | 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'give' | 'stow' | 'aboard' | 'sleep' | 'rise' | 'out' | 'scan' | 'spring' | 'over' | 'lay' | 'map' | 'leap' | 'read' | 'melt' | 'haul' | 'cling'
 
 /* An act that can be done right now, and in cells of the picture the top of the thing it is about. */
 export interface Cue {

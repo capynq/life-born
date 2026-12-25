@@ -44,6 +44,9 @@ export const MANNERS: Record<Act, Manner> = {
   map: { mouse: { key: 'wheel', how: 'press' }, keys: { key: 'm', how: 'press' }, sign: 'stars' },
   leap: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'w', how: 'hold' }, sign: 'leap' },
   read: { mouse: { key: 'right', how: 'hold' }, keys: { key: 'q', how: 'hold' }, sign: 'eye' },
+  haul: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'e', how: 'hold' }, sign: 'ship' },
+  cling: { mouse: { key: 's', how: 'hold' }, keys: { key: 's', how: 'hold' }, sign: 'down' },
+  melt: { mouse: { key: 'left', how: 'move' }, keys: { key: 'e', how: 'hold' }, sign: 'spark' },
 }
 
 /* Two hints at one thing stand so far to its left and right, and their middle so far within the picture, in cells. */
@@ -54,8 +57,8 @@ export const THERE: Way = { key: 'wasd', how: 'press' }
 
 /* Seconds a hint waits, by itself and for some acts; how often one does a thing until it rests; when it comes back beside someone who hesitates; and how long it stays before another may have its turn. */
 export const TIMES = { after: 0.45, rests: 3, back: 14, stays: 7, away: 5, fades: 9 } as const
-export const AFTER: Partial<Record<Act, number>> = { begin: 2.5, go: 3, walk: 1.2, aboard: 8, rise: 2, out: 2.5, over: 0.2, lay: 0, map: 6, leap: 1.2 }
-export const RESTS: Partial<Record<Act, number>> = { begin: 1, light: 1, walk: 1, go: 2, land: 2, aboard: 2, sleep: 1, rise: 2, out: 1, map: 2, leap: 2, read: 2 }
+export const AFTER: Partial<Record<Act, number>> = { begin: 2.5, go: 3, walk: 1.2, aboard: 8, rise: 2, out: 2.5, over: 0.2, lay: 0, cling: 0, map: 6, leap: 1.2 }
+export const RESTS: Partial<Record<Act, number>> = { begin: 1, light: 1, walk: 1, go: 2, land: 2, aboard: 2, sleep: 1, rise: 2, out: 1, map: 2, leap: 2, read: 2, cling: 4 }
 
 /* The quiet line above: the keys of the place one is in, one word each. */
 export const LINES: Record<Place, readonly { key: Key; word: string }[]> = {

@@ -22,6 +22,22 @@ const JUMP_PARAM = 'jump'
 /* `&station` in the address: the first star has the dark station. */
 const STATION_PARAM = 'station'
 
+/* `&belt` in the address: each star has a belt between its worlds, and she comes to the first by one of the great rocks there. */
+const BELT_PARAM = 'belt'
+const BELT = { kind: 'asteroid', x0: 0.55, x1: 0.9, count: 300, off: 150 } as const
+
+const besideBelt: Journey['first'] = {
+  facts: (is) => (is.spec.belts.some((k) => k.kind === 'asteroid') ? is : { ...is, spec: { ...is.spec, belts: [BELT, ...is.spec.belts] } }),
+  put: (flight, w, h) => {
+    const g = flight.system.anchors.find((a) => a.world === null)
+    if (g !== undefined) {
+      const { x, y } = g.middle(1)
+      const far = 1 + BELT.off / Math.hypot(x, y)
+      flight.restore({ t: 0, by: null, x: x * far, y: y * far, vx: g.vx, vy: g.vy, heading: Math.atan2(-y, -x) }, w, h)
+    }
+  },
+}
+
 /* `window.__story`, for tests and tools in dev builds. */
 export function wireDevStory(ports: Ports): void {
   const { loop, link, journey } = ports
@@ -29,6 +45,7 @@ export function wireDevStory(ports: Ports): void {
     journey.voyage.grown.jump = true
   }
   journey.stationFirst = new URLSearchParams(location.search).has(STATION_PARAM)
+  journey.first = new URLSearchParams(location.search).has(BELT_PARAM) ? besideBelt : null
   Object.assign(window, {
     __story: {
       ...ports,

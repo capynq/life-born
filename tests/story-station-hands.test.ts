@@ -5,6 +5,7 @@ import { newStation } from '../src/story/station/kept'
 import { DRIFT } from '../src/story/station/view/loose.constants'
 import { NEAR } from '../src/story/station/view/view.constants'
 import { free } from '../src/story/station/walk/body'
+import { HULL } from '../src/story/station/walk/solid'
 import { springOf } from '../src/story/station/walk/leap'
 import { DOCK, LEAP, PUFF } from '../src/story/station/walk/walk.constants'
 import { onFoot, type OnFoot } from './helpers/stationRig'
@@ -53,7 +54,7 @@ describe('a leap', () => {
   test('through a doorway strikes no frame, wherever in the opening he was sent', () => {
     for (const [sx, sy, x, y] of [[-100, -14, 0, 0], [-30, 30, 0, 8], [12, 54, 119, 8], [60, 54, 60, 0], [108, 54, 130, 0], [180, 54, 119, 0], [60, 54, 2, -8]] as const) {
       const r = onFoot()
-      r.scene.walker.put(sx, free(sx, sy) ? sy : sy - 1)
+      r.scene.walker.put(sx, free(HULL, sx, sy) ? sy : sy - 1)
       r.go(1.2)
       r.click(x, y)
       let [struck, was] = [0, 0]

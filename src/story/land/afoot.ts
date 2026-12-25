@@ -1,7 +1,7 @@
 import type { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
 import { groundAt } from '../hands/bench'
-import { ARM, TORCH } from '../hands/hands.constants'
+import { ARM } from '../hands/hands.constants'
 import type { Works } from '../hands/works'
 import type { Reach } from '../hands/weld/seam'
 import { newGrown } from '../leap/grown'
@@ -129,6 +129,7 @@ export class Afoot {
       pilot.put(door, null)
       pilot.face = 'back'
       this.winded.rest()
+      hands.halt()
       return true
     }
     return false
@@ -239,8 +240,9 @@ export class Afoot {
   }
 }
 
-/* There is nothing for the hands just there: no seam, no thing on the ground, and he bears none. */
-function isIdle({ bench, hands: { held, spots, nearby } }: Works, { x, y }: Reach): boolean {
+/* There is nothing for the hands just there: nothing that gear answers, no thing on the ground, and he bears none. */
+function isIdle({ bench, hands }: Works, { x, y }: Reach): boolean {
+  const { held, nearby } = hands
   const free = held.item === null || (held.item.kind === 'gleam' && Math.hypot(x - held.at.x, y - held.at.y) > ARM.own)
-  return free && spots.seamAt(x, y, TORCH.seam) === null && nearby.at(x, y) === null && bench.water(groundAt(bench.here, x, y)) === null
+  return free && hands.pickAt(x, y) === null && nearby.at(x, y) === null && bench.water(groundAt(bench.here, x, y)) === null
 }
