@@ -2,7 +2,7 @@ import { axialTiltRad, dayLength, generateClimate, generateSurface, moonSurface,
 import { moonClimate, rampInputsOf } from '../surface/climate'
 import { ageTierOf, metalTierOf, NEUTRAL_LOOK, toneBucketOf, type PlanetLook } from '../surface/look'
 import { civKeyOf, CIV_KEYS } from '../surface/civLook'
-import { LIFE_CODES, lifeCodeOf } from '../surface/lifeGate'
+import { LIFE_CODES, lifeCodeOf, sownCodeOf } from '../surface/lifeGate'
 import { lockOf } from '../systems/classify'
 import { AU_PER_X } from '../systems/constants'
 import type { WorldFacts } from './living/livingWorld'
@@ -12,10 +12,12 @@ export const CLIMATE_BUCKET_K = 5
 const TAU = 2 * Math.PI
 const TONE_CODES = 16
 const AGE_CODES = 3
+const TINT_CODES = 4 * AGE_CODES * TONE_CODES
 
 /* A look as the paint tells it apart. */
 export function lookCode(look: PlanetLook): number {
-  return (((metalTierOf(look.metals) * AGE_CODES + ageTierOf(look.age)) * TONE_CODES + toneBucketOf(look.tone)) * LIFE_CODES + lifeCodeOf(look.life)) * CIV_KEYS + civKeyOf(look.civ)
+  const tint = (metalTierOf(look.metals) * AGE_CODES + ageTierOf(look.age)) * TONE_CODES + toneBucketOf(look.tone)
+  return ((sownCodeOf(look.sown) * TINT_CODES + tint) * LIFE_CODES + lifeCodeOf(look.life)) * CIV_KEYS + civKeyOf(look.civ)
 }
 
 export function lockFor(planet: PlanetSpec, look: PlanetLook): PlanetLock {

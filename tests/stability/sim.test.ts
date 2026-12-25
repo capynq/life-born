@@ -5,6 +5,7 @@ import { SAVE_RETELL_MS } from '../../src/save/save.constants'
 import { SimClient } from '../../src/worker/client'
 import type { Fault, FaultInfo } from '../../src/worker/fault'
 import { SimHost } from '../../src/worker/simHost'
+import { Tempo } from '../../src/worker/tempo'
 import { startTickLoop } from '../../src/worker/tickLoop'
 import { showFaultNotice } from '../../src/ui/faultNotice'
 import { StubElement, withStubDom } from '../helpers/stubDom'
@@ -30,6 +31,7 @@ function fakeHost(broken: Broken, calls: Calls): SimHost {
   return {
     speed: 1,
     paceScaleNow: 1,
+    tempo: new Tempo(),
     anchor: () => undefined,
     msUntilNextStep: () => 5,
     advance: () => {

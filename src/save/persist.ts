@@ -1,12 +1,11 @@
 import { Kind } from '../sim/bodies'
-import { displayName, type NameBookState, type StoryEntry } from '../names/book'
 import type { FeedRecord } from '../worker/feed'
 import type { FrameData, WorkerSave } from '../worker/protocol'
-import { emptyTally, tallyRecords, type AwayTally } from './away'
+import { forgetBegun } from './begun'
 import { commitSave, forgetAll, type KeyValueStorage, type SaveStore } from './db'
-import { RULES_VERSION, SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type PageState, type SaveRecord, type SaveSummary, type StoredRecord, type UniverseOptions } from './format'
+import { GAME_MODES, RULES_VERSION, SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type GameMode, type PageState, type SaveRecord, type SaveSummary, type StoredRecord, type UniverseOptions } from './format'
 import { openRecord } from './packed'
-import { SAVE_RETELL_MS } from './save.constants'
+import { NOT_KEPT_HINT, NOT_KEPT_STATUS, SAVE_RETELL_MS } from './save.constants'
 
 export const RESUME_FAILED_KEY = 'lifeborn.resumeFailed'
 export const SAVE_INTERVAL_MS = 15000
@@ -14,33 +13,11 @@ export const SAVE_FAILED_HINT = 'Could not save this universe · storage is full
 export const SAVE_FORGOTTEN_HINT = 'Saved universes forgotten'
 export const FORGET_FAILED_HINT = 'Could not forget the saved universes · storage is blocked'
 export const ORPHAN_HINT = 'Could not remove an older saved universe · storage is blocked'
-export const LAST_SEEN_KEY = 'lifeborn.lastSeen'
 const NAMES_PREFIX = 'lifeborn.names.'
 const PENDING_FEED_CAP = 500
-const PAGE_OBJECTS: readonly (keyof PageState)[] = ['away', 'lastSeen', 'view', 'feed', 'galaxies', 'milestones', 'toasts', 'rogueCauses', 'chronicle', 'lateStory']
+const PAGE_OBJECTS: readonly (keyof PageState)[] = ['view', 'feed', 'galaxies', 'milestones', 'toasts', 'rogueCauses', 'chronicle', 'lateStory']
 const PAGE_LISTS: readonly (keyof PageState)[] = ['pendingFeed', 'heartTitles', 'haloPairs', 'outsideZone']
 const EXPORT_WAIT_MS = 4000
-
-export interface StoryAway {
-  name: string
-  entry: StoryEntry
-}
-
-export function storiesSince(state: NameBookState, sinceSimTime: number): StoryAway[] {
-  const found: (StoryAway & { time: number })[] = []
-  for (const rec of state.records) {
-    if (rec.adoptedAt === undefined) {
-      continue
-    }
-    const name = displayName(rec)
-    for (const entry of rec.story) {
-      if (entry.time > sinceSimTime) {
-        found.push({ name, entry, time: entry.time })
-      }
-    }
-  }
-  return found.sort((a, b) => b.time - a.time).map(({ name, entry }) => ({ name, entry }))
-}
 
 export function localIndexStorage(): KeyValueStorage {
   return {
@@ -51,12 +28,9 @@ export function localIndexStorage(): KeyValueStorage {
         return null
       }
     },
+    /* Throws when it cannot: a save that is not listed must not cost another one. */
     setItem: (key, value) => {
-      try {
-        window.localStorage.setItem(key, value)
-      } catch {
-        return
-      }
+      window.localStorage.setItem(key, value)
     },
     removeItem: (key) => {
       try {
@@ -87,26 +61,9 @@ export function clearSavedNames(): boolean {
   }
 }
 
-export function noteLeftAt(key: string, at: number): void {
-  try {
-    window.localStorage.setItem(LAST_SEEN_KEY, JSON.stringify({ key, at }))
-  } catch {
-    return
-  }
-}
-
-export function readLeftAt(key: string): number | undefined {
-  try {
-    const raw = window.localStorage.getItem(LAST_SEEN_KEY)
-    const parsed = raw === null ? null : (JSON.parse(raw) as { key?: unknown; at?: unknown })
-    return parsed !== null && parsed.key === key && typeof parsed.at === 'number' ? parsed.at : undefined
-  } catch {
-    return undefined
-  }
-}
-
+/* The universe that would not go on, by its key: the page that comes next says so on its card. */
 export interface ResumeFailure {
-  options: UniverseOptions
+  key: string
 }
 
 export function rememberResumeFailure(failure: ResumeFailure): void {
@@ -125,7 +82,7 @@ export function takeResumeFailure(): ResumeFailure | null {
       return null
     }
     const parsed = JSON.parse(raw) as ResumeFailure
-    return typeof parsed.options === 'object' ? parsed : null
+    return typeof parsed.key === 'string' ? parsed : null
   } catch {
     return null
   }
@@ -137,6 +94,9 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 /* What a resume reads without asking: a record that lacks a part is damaged, and is refused here rather than half restored. */
 export function isReadableRecord(record: SaveRecord): boolean {
+  if (!GAME_MODES.includes(record.mode)) {
+    return false
+  }
   const page: unknown = record.page
   if (!isObject(page) || !isObject(page.names) || !Array.isArray(page.names.records)) {
     return false
@@ -151,11 +111,12 @@ export function reloadWith(search: string): void {
   location.replace(`${location.pathname}${search}${location.hash}`)
 }
 
-export type PagePieces = Omit<PageState, 'away' | 'lastSeen' | 'pendingFeed'>
+export type PagePieces = Omit<PageState, 'pendingFeed'>
 
 export interface RecordInput {
   seed: number
   options: UniverseOptions
+  mode: GameMode
   savedAt: number
   save: WorkerSave
   frame: FrameData
@@ -164,8 +125,6 @@ export interface RecordInput {
   galaxies: number
   pendingFeed: FeedRecord[]
   page: PagePieces
-  away: AwayTally
-  lastSeen: PageState['lastSeen']
 }
 
 export function buildRecord(input: RecordInput): StoredRecord {
@@ -189,11 +148,12 @@ export function buildRecord(input: RecordInput): StoredRecord {
     yourStars: input.yourStars,
     heading: `Seed ${input.seed}`,
   }
-  const page: PageState = { ...input.page, pendingFeed: input.pendingFeed, away: input.away, lastSeen: input.lastSeen }
+  const page: PageState = { ...input.page, pendingFeed: input.pendingFeed }
   return {
     key: universeKey(input.seed, input.options),
     seed: input.seed,
     options: input.options,
+    mode: input.mode,
     savedAt: input.savedAt,
     steps: save.steps,
     format: SAVE_FORMAT,
@@ -208,8 +168,11 @@ export function buildRecord(input: RecordInput): StoredRecord {
 export interface SaveDeps {
   seed: number
   options: UniverseOptions
+  mode: GameMode
   store: SaveStore | null
   resumed: SaveRecord | null
+  /* The kept universe the player gave up for this new one, by its key. */
+  replaces?: string
   readAutosave: () => boolean
   writeAutosave: (on: boolean) => void
   setWorkerAutosave: (ms: number) => void
@@ -228,8 +191,9 @@ export interface SaveDeps {
 export class SavePersistence {
   private readonly deps: SaveDeps
   private on: boolean
-  private away: AwayTally
-  private lastSeen: PageState['lastSeen']
+  /* The one kept universe a save may take the place of: once this universe is kept, its own. */
+  private replaces: string | undefined
+  private refused = false
   private pending: (PageState['view'] & { selectedBody: number }) | null
   private savedAt: number | null = null
   /* When the player was last told that saving fails; null while saving works. */
@@ -242,8 +206,7 @@ export class SavePersistence {
     this.deps = deps
     const resumed = deps.resumed
     this.on = deps.readAutosave()
-    this.away = resumed !== null ? resumed.page.away : emptyTally(0)
-    this.lastSeen = resumed !== null ? resumed.page.lastSeen : { steps: 0, simTime: 0, wallMs: 0 }
+    this.replaces = resumed?.key ?? deps.replaces
     const view = resumed?.page.view
     this.pending = view !== undefined && view.selectedBody !== null ? { ...view, selectedBody: view.selectedBody } : null
   }
@@ -283,6 +246,9 @@ export class SavePersistence {
     }
     if (!this.on) {
       return 'off'
+    }
+    if (this.refused) {
+      return NOT_KEPT_STATUS
     }
     if (this.savedAt === null) {
       return 'on · not saved yet'
@@ -334,6 +300,7 @@ export class SavePersistence {
     const record = buildRecord({
       seed: this.deps.seed,
       options: this.deps.options,
+      mode: this.deps.mode,
       savedAt: Date.now(),
       save,
       frame,
@@ -342,8 +309,6 @@ export class SavePersistence {
       galaxies: this.deps.galaxyCount(),
       pendingFeed: this.deps.peekFeed().slice(-PENDING_FEED_CAP) as FeedRecord[],
       page: this.pieces(),
-      away: this.away,
-      lastSeen: this.lastSeen,
     })
     if (waiting.length > 0) {
       openRecord(record).then(
@@ -363,9 +328,17 @@ export class SavePersistence {
     if (!this.on || this.held || store === null) {
       return
     }
+    /* One after the other: a save may only take the place of the one before it. */
     const before = this.writing
-    const written = commitSave(store, localIndexStorage(), record).then(
+    const written = before.then(() => commitSave(store, localIndexStorage(), record, this.replaces)).then(
       (result) => {
+        this.refused = !result.stored
+        if (!result.stored) {
+          this.tellFailing(NOT_KEPT_HINT)
+          return
+        }
+        this.replaces = record.key
+        forgetBegun()
         this.savedAt = Date.now()
         this.failedToldAt = null
         this.deps.flashSaved()
@@ -374,32 +347,23 @@ export class SavePersistence {
         }
       },
       () => {
-        if (this.failedToldAt === null || Date.now() - this.failedToldAt >= SAVE_RETELL_MS) {
-          this.failedToldAt = Date.now()
-          this.deps.notify(SAVE_FAILED_HINT)
-        }
+        this.tellFailing(SAVE_FAILED_HINT)
       },
     )
     this.writing = written.then(() => before, () => before)
+  }
+
+  private tellFailing(hint: string): void {
+    if (this.failedToldAt === null || Date.now() - this.failedToldAt >= SAVE_RETELL_MS) {
+      this.failedToldAt = Date.now()
+      this.deps.notify(hint)
+    }
   }
 
   /* Until the saved selection is taken (no tick runs in a hidden tab), the page does not hold the saved view yet, so a save keeps it. */
   private pieces(): PagePieces {
     const pieces = this.deps.pieces()
     return this.pending === null ? pieces : { ...pieces, view: { ...this.pending, speed: pieces.view.speed } }
-  }
-
-  noteFeed(records: readonly FeedRecord[]): void {
-    if (document.hidden) {
-      tallyRecords(this.away, records)
-    }
-  }
-
-  observeLive(frame: FrameData | null): void {
-    if (!document.hidden && frame !== null) {
-      this.away = emptyTally(frame.time)
-      this.lastSeen = { steps: frame.steps, simTime: frame.time, wallMs: Date.now() }
-    }
   }
 
   takePendingSelect(frame: FrameData | null): { id: number; following: boolean } | null {
@@ -418,7 +382,6 @@ export class SavePersistence {
       }
     })
     window.addEventListener('pagehide', () => {
-      noteLeftAt(universeKey(this.deps.seed, this.deps.options), Date.now())
       if (this.on) {
         this.deps.requestSave()
       }

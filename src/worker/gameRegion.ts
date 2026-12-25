@@ -1,5 +1,6 @@
 import { GAME_SIM, PLANET_SYSTEMS, STELLAR } from '../config'
 import { accretionFeature } from '../features/accretion'
+import { actsFeature } from '../features/acts'
 import { binariesFeature } from '../features/binaries'
 import { collisionsFeature } from '../features/collisions'
 import { cosmosBangFeature, createCosmosFeature } from '../features/cosmos'
@@ -71,7 +72,7 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
       }
     }
     if (!off.has(planetSystemsFeature.id) && !off.has(lifeFeature.id)) {
-      features.push(handFeature)
+      features.push(handFeature, actsFeature)
     }
   }
   features.push(binariesFeature)

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { gunzipSync } from 'node:zlib'
 import { deserialize } from 'node:v8'
 import { readFileSync } from 'node:fs'
@@ -11,6 +11,11 @@ import { writeUniverseFile } from '../src/save/universeFile'
 
 const FIXTURE = new URL('./fixtures/save-seed2.600.v8.gz', import.meta.url).pathname
 
+const globals = globalThis as unknown as Record<string, unknown>
+
+beforeEach(() => void (globals.window = { localStorage: memoryStorage() }))
+afterEach(() => void delete globals.window)
+
 function fixtureRecord(): SaveRecord {
   return deserialize(gunzipSync(readFileSync(FIXTURE))) as SaveRecord
 }
@@ -19,6 +24,7 @@ function pageOf(record: SaveRecord, store: SaveStore, more: Partial<ConstructorP
   return new SavePersistence({
     seed: record.seed,
     options: record.options,
+    mode: 'explore',
     store,
     resumed: null,
     readAutosave: () => true,

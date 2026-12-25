@@ -1,17 +1,21 @@
 import { parseFate, parseParams } from '../ui/params'
 import { MAX_SPEED } from '../ui/speed'
-import { showWelcome, type WelcomeChoice, type WelcomeView } from '../ui/welcome'
-import { awayNote } from './away'
-import { configUniverseDefaults, optionsFromSearch, saveOffer, type BootPlan } from './boot'
-import { openSaveStore, readIndex, type SaveStore } from './db'
-import { isCurrentSave, type SaveRecord } from './format'
+import { begunWith, forgetBegun, noteBegun } from './begun'
+import { configUniverseDefaults, goesStraightIn, linkedSeed, optionsFromSearch, saveOffer, type BootPlan, type GameMode, type KeptState, type KeptUniverse, type MenuChoice, type ShowMenu } from './boot'
+import { KEEP_UNIVERSES, openSaveStore, readIndex, type SaveStore } from './db'
+import { isCurrentSave, type SaveIndexEntry, type UniverseOptions } from './format'
 import { downloadRecord, openUniverseBytes, pickUniverseFile } from './universeIO'
-import { isReadableRecord, localIndexStorage, readLeftAt, reloadWith, storiesSince, takeResumeFailure } from './persist'
-import { OTHER_VERSION_LINES, RESUME_FAILED_NOTICE, UNREADABLE_SAVE_LINE } from './save.constants'
+import { isReadableRecord, localIndexStorage, reloadWith, takeResumeFailure } from './persist'
 
 export interface StartEnv {
   store: SaveStore | null
+  /* What the player chose to play, or what the kept universe is. */
+  mode: GameMode
+  /* The kept universe that a new one may take the place of, by its key. */
+  replaces?: string
   notice: string | null
+  /* Told when the first frame of the universe is drawn. */
+  onFirstFrame?: () => void
 }
 
 export type StartFn = (plan: BootPlan, env: StartEnv) => void
@@ -19,32 +23,6 @@ export type StartFn = (plan: BootPlan, env: StartEnv) => void
 const RANDOM_SEED_RANGE = 4294967296
 const MAX_SEED = 4294967295
 const LABS: readonly string[] = ['bench', 'profile', 'gravity', 'stellar', 'systems', 'planets']
-
-async function welcomeChoice(view: WelcomeView, record: SaveRecord | undefined, store: SaveStore | null): Promise<WelcomeChoice> {
-  let current = view
-  for (;;) {
-    const choice = await showWelcome(uiRoot(), current)
-    if (choice === 'export') {
-      if (record !== undefined) {
-        await downloadRecord(record)
-      }
-      continue
-    }
-    if (choice !== 'open') {
-      return choice
-    }
-    const bytes = await pickUniverseFile()
-    if (bytes === null) {
-      continue
-    }
-    const result = await openUniverseBytes(bytes, store, localIndexStorage())
-    if (result.ok) {
-      reloadWith(`?seed=${result.seed}`)
-      return 'open'
-    }
-    current = { ...current, lines: [...view.lines, result.message] }
-  }
-}
 
 export function randomSeed(): number {
   return (Math.random() * RANDOM_SEED_RANGE) >>> 0
@@ -77,74 +55,95 @@ export function ignoredParams(search: string): string[] {
   return notes
 }
 
-function noticeOf(notes: readonly string[], extra: string | null): string | null {
-  const all = extra === null ? notes : [extra, ...notes]
-  return all.length === 0 ? null : all.join(' · ')
+function noticeOf(notes: readonly string[]): string | null {
+  return notes.length === 0 ? null : notes.join(' · ')
 }
 
-function uiRoot(): HTMLElement {
-  const root = document.getElementById('ui')
-  if (root === null) {
-    throw new Error('Missing #ui')
+/* Looks at the list and the store as they are now: another page may have gone on with it, or let it go. `failed`: the one the simulation would not take. */
+async function readKept(key: string, store: SaveStore | null, failed: string | null): Promise<KeptState> {
+  const entry = readIndex(localIndexStorage()).find((one) => one.key === key)
+  if (entry === undefined) {
+    return { kind: 'gone' }
   }
-  return root
+  if (!isCurrentSave(entry)) {
+    return { kind: 'otherVersion' }
+  }
+  const record = store === null ? undefined : await store.get(key).catch(() => undefined)
+  if (record !== undefined && !isCurrentSave(record)) {
+    return { kind: 'otherVersion' }
+  }
+  if (record === undefined || !isReadableRecord(record)) {
+    return { kind: 'unreadable' }
+  }
+  return { kind: key === failed ? 'refused' : 'ready', record }
 }
 
-export async function bootSaves(start: StartFn): Promise<void> {
+/* The one a page would go on with, then the others from the newest; those another version made come last. */
+function keptUniverses(first: SaveIndexEntry | null, index: readonly SaveIndexEntry[], store: SaveStore | null, failed: string | null): KeptUniverse[] {
+  const others = index.filter((entry) => entry.key !== first?.key).sort((a, b) => b.savedAt - a.savedAt)
+  const all = first === null ? others : [first, ...others]
+  return [...all.filter(isCurrentSave), ...all.filter((entry) => !isCurrentSave(entry))].map((entry) => ({ entry, read: () => readKept(entry.key, store, failed) }))
+}
+
+async function openFile(store: SaveStore | null): Promise<string | null> {
+  const bytes = await pickUniverseFile()
+  if (bytes === null) {
+    return null
+  }
+  const result = await openUniverseBytes(bytes, store, localIndexStorage())
+  if (!result.ok) {
+    return result.message
+  }
+  reloadWith(`?seed=${result.seed}`)
+  return null
+}
+
+function startChosen(start: StartFn, choice: MenuChoice, fresh: { seed: number; options: UniverseOptions }, env: Pick<StartEnv, 'store' | 'notice'>): void {
+  const { mode } = choice
+  if (choice.kind === 'continue') {
+    forgetBegun()
+    start({ kind: 'resume', record: choice.record }, { ...env, mode })
+    return
+  }
+  const { again, replaces } = choice
+  const { seed, options } = again ?? fresh
+  noteBegun({ seed, mode, replaces })
+  start({ kind: 'fresh', seed, options }, { ...env, mode, replaces })
+}
+
+/* The labs, the runs and the tools go straight in, and so does a link to a universe no save has while there is room to keep it. Everything else begins with the menu. */
+export async function bootSaves(start: StartFn, showMenu: ShowMenu): Promise<void> {
   const search = location.search
   const defaults = configUniverseDefaults()
-  const notes = ignoredParams(search)
-  const failure = takeResumeFailure()
-  if (failure !== null) {
-    start({ kind: 'fresh', seed: randomSeed(), options: failure.options }, { store: await openSaveStore(), notice: noticeOf(notes, RESUME_FAILED_NOTICE) })
-    return
-  }
-  const params = parseParams(search, randomSeed)
+  const failed = takeResumeFailure()?.key ?? null
   const options = optionsFromSearch(search, defaults)
   const store = await openSaveStore()
-  const offer = saveOffer(search, readIndex(localIndexStorage()), defaults)
-  if (offer === null) {
-    start({ kind: 'fresh', seed: params.seed, options }, { store, notice: noticeOf(notes, null) })
+  const index = readIndex(localIndexStorage())
+  const offer = saveOffer(search, index, defaults)
+  const notice = noticeOf(ignoredParams(search))
+  if (goesStraightIn(search)) {
+    start({ kind: 'fresh', seed: parseParams(search, randomSeed).seed, options }, { store, mode: 'explore', notice })
     return
   }
-  const current = isCurrentSave(offer)
-  const stored = current && store !== null ? await store.get(offer.key).catch(() => undefined) : undefined
-  const record = stored !== undefined && isReadableRecord(stored) ? stored : undefined
-  if (!current || (stored !== undefined && !isCurrentSave(stored))) {
-    const choice = await welcomeChoice({ heading: 'Welcome back', lines: [...OTHER_VERSION_LINES], canContinue: false, seed: offer.seed, otherVersion: true }, undefined, store)
-    if (choice !== 'open') {
-      start({ kind: 'fresh', seed: randomSeed(), options }, { store, notice: noticeOf(notes, null) })
-    }
+  const linked = linkedSeed(search)
+  const begun = linked === null ? null : begunWith(linked)
+  /* A kept universe begun once more is its own save's successor: a reload goes on with the new beginning. */
+  const again = offer !== null && begun?.replaces === offer.key
+  const isNew = linked !== null && (offer === null || again)
+  const mode = begun?.mode ?? 'explore'
+  const replaces = index.find((entry) => entry.key === begun?.replaces)?.key
+  const room = index.length < KEEP_UNIVERSES || replaces !== undefined
+  if (isNew && room && failed === null) {
+    start({ kind: 'fresh', seed: linked, options: again ? offer.options : options }, { store, mode, replaces, notice })
     return
   }
-  if (record !== undefined) {
-    const away = awayNote({
-      nowMs: Date.now(),
-      savedAt: record.savedAt,
-      leftAt: readLeftAt(offer.key),
-      summary: { ...record.summary, epochTime: record.snapshot.epochElapsed },
-      tally: record.page.away,
-      stories: storiesSince(record.page.names, record.page.lastSeen.simTime),
-      savedSpeed: record.page.view.speed,
-    })
-    const choice = await welcomeChoice({ heading: away.heading, lines: away.lines, canContinue: true, seed: offer.seed, exportable: true }, record, store)
-    if (choice === 'open') {
-      return
-    }
-    if (choice === 'continue') {
-      start({ kind: 'resume', record }, { store, notice: noticeOf(notes, null) })
-      return
-    }
-    start({ kind: 'fresh', seed: randomSeed(), options }, { store, notice: noticeOf(notes, null) })
-    return
-  }
-  const choice = await welcomeChoice({ heading: 'Welcome back', lines: [UNREADABLE_SAVE_LINE], canContinue: false, seed: offer.seed }, undefined, store)
-  if (choice === 'open') {
-    return
-  }
-  if (choice === 'again') {
-    start({ kind: 'fresh', seed: offer.seed, options: offer.options }, { store, notice: noticeOf(notes, null) })
-    return
-  }
-  start({ kind: 'fresh', seed: randomSeed(), options }, { store, notice: noticeOf(notes, null) })
+  const seed = isNew ? linked : randomSeed()
+  const choice = await showMenu({
+    kept: keptUniverses(offer, index, store, failed),
+    seed,
+    asks: !isNew || room ? null : mode,
+    openFile: () => openFile(store),
+    giveFile: downloadRecord,
+  })
+  startChosen(start, choice, { seed, options }, { store, notice })
 }

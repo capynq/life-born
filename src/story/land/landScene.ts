@@ -1,0 +1,347 @@
+import type { Screen } from '../base/screen'
+import { mix, smooth } from '../base/math'
+import { Soft } from '../base/soft'
+import type { Scene } from '../play/scene'
+import { Aboard } from './aboard/aboard'
+import { MARK } from './aboard/aboard.constants'
+import { Afoot } from './afoot'
+import { Descent } from './craft/descent'
+import { nearestEven } from './footing'
+import { MIDDLE } from './ground/ground.constants'
+import type { Ground } from './ground/ground'
+import { Here, type Cell } from './here'
+import { DOOR_S, FALL, LADDER, LOST_S, LOW, SHIP } from './land.constants'
+import { Lands } from './lands'
+import type { Fall, LandPorts, News } from './ports'
+import { Puffs } from './craft/puffs'
+import { Shuttle, type Trim } from './craft/shuttle'
+import { cellOn, hangOf, placeOf } from './spot'
+import { Spread } from './spread'
+import { waterAt } from './scoop'
+import { Works } from '../hands/works'
+import { Glass, type Holder } from '../scan/glass'
+import { noYard } from '../hands/yard/yard'
+import { Camera } from './craft/camera'
+import { footSpots } from './view/ship/lander'
+import { Picture } from './view/picture'
+import { Tracks } from './view/tracks'
+import { readWill, type Will } from './will'
+
+export type Phase = 'none' | 'down' | 'low' | 'set' | 'foot' | 'in' | 'aboard' | 'up'
+
+/* Who can hold the scanner, and when. */
+const HOLDERS: Partial<Record<Phase, Holder>> = { foot: 'foot', low: 'low' }
+
+/* When he is in her, and her sill is before him. */
+const ABOARD: ReadonlySet<Phase> = new Set(['down', 'low', 'aboard', 'up'])
+
+const STILL: Trim = { high: 0, power: 0, legs: 1, door: 0 }
+
+/* Coming down on a world, being there on foot, and going up again. The page keeps one, and shows it while she is away from space. */
+export class LandScene implements Scene {
+  phase: Phase = 'none'
+  readonly here = new Here()
+  readonly ship = new Shuttle()
+  readonly spread: Spread
+  readonly afoot: Afoot
+  readonly way: Descent
+  readonly board: Aboard
+  readonly works: Works
+  readonly glass: Glass
+  private fall: Fall | null = null
+  readonly puffs = new Puffs()
+  readonly tracks = new Tracks()
+  readonly lands = new Lands(this.here, { landed: (g) => this.take(g), slept: (a) => this.board.dream.take(a) })
+  private readonly camera = new Camera()
+  private readonly picture = new Picture(this)
+  t = 0
+  wait = 0
+  /* Where he was sent when he climbs out. */
+  private toward: Cell | null = null
+  /* How dark it still is after a step through her door. */
+  dark = 0
+  /* How far the light of a dead sun is gone, 0 to 1. */
+  readonly starless = new Soft(0, 1.1)
+  w = 720
+  h = 450
+  news: News
+
+  constructor(readonly ports: LandPorts) {
+    this.news = ports.news()
+    this.spread = new Spread(ports.sow)
+    this.way = new Descent(ports.calm)
+    this.board = new Aboard((year) => ports.runTo(year, this.spread.place), ports.calm)
+    this.afoot = new Afoot(this.here, this.ship, this.puffs, this.tracks, (at) => this.spread.wade(at, this.news))
+    const { needs, finds } = ports
+    const { here, ship, puffs, tracks, spread } = this
+    this.works = new Works({ here, ship, puffs, tracks, needs, finds, pilot: this.afoot.pilot, yard: noYard(), water: (at) => waterAt(here, spread.patches, this.news, at), sow: (at) => spread.wade(at, this.news) })
+    this.glass = new Glass(this.works, ports.input)
+  }
+
+  fit(s: Screen): void {
+    this.w = s.w
+    this.h = s.h
+  }
+
+  begin(fall: Fall): void {
+    this.news = this.ports.news()
+    const hang = hangOf(fall.prep, fall.light, fall.time, fall.turn)
+    const cell = Math.max(0, cellOn(hang, fall.u, fall.v))
+    this.fall = fall
+    this.phase = 'down'
+    this.wait = 0
+    this.toward = null
+    this.puffs.clear()
+    this.tracks.clear()
+    this.ship.reset(fall.ship.heading)
+    this.camera.put(MIDDLE)
+    this.way.begin(fall, { u: fall.u, v: fall.v })
+    this.spread.begin(fall.sysId, fall.moon < 0 ? fall.slot : -1)
+    this.works.leave()
+    this.board.begin()
+    const wreck = this.ports.finds.wreckSpot(fall.slot, fall.moon)
+    this.lands.open(fall, wreck ?? cell, wreck === null)
+    this.starless.put(this.news.star === 'burns' ? 0 : 1)
+    this.ports.input.forget()
+  }
+
+  private take(ground: Ground): void {
+    const { fall } = this
+    if (fall === null) {
+      return
+    }
+    this.puffs.dust = ground.dust
+    this.spread.stand(ground.spot)
+    const place = placeOf(hangOf(fall.prep, fall.light, fall.time, fall.turn), ground.spot)
+    if (place.front) {
+      this.way.aim({ u: place.x, v: place.y })
+    }
+    this.spread.settle(this.news)
+    this.works.arrive(ground, fall.prep, { sysId: fall.sysId, slot: fall.slot, moon: fall.moon, spot: ground.spot })
+    this.glass.scan.arrive(ground, fall.prep)
+  }
+
+  step(dt: number): void {
+    if (this.fall === null || this.phase === 'none') {
+      return
+    }
+    this.t += dt
+    this.news = this.ports.news()
+    const will = readWill(this.ports.input)
+    const trim = this[this.phase](dt, will)
+    const { needs, dash } = this.ports
+    const inside = ABOARD.has(this.phase)
+    needs.step(dt, trim.power * 0.4, this.board.near)
+    this.ship.step(dt, trim, 1 - needs.parts.legs)
+    this.spread.step(dt, this.news, this.board.sleep.asleep)
+    this.board.live(dt, inside, this.phase === 'up' || this.phase === 'low', this.spread.patches[0]?.r ?? 0, this.news, dash)
+    this.lands.step(dt, this.news.prep, this.ship)
+    this.starless.step(this.news.star === 'burns' ? 0 : 1, dt)
+    this.dark = Math.max(0, this.dark - dt / DOOR_S)
+    this.follow(dt, this.fall)
+    this.blow(dt)
+    this.puffs.step(dt)
+    this.tracks.step(dt)
+    this.works.hands.rest(dt)
+    this.glass.step(dt, HOLDERS[this.phase] ?? null)
+  }
+
+  private down(dt: number, will: Will): Trim {
+    const { way, ship } = this
+    way.sink(dt, this.here.ground !== null)
+    ship.face(dt, way.q, FALL.turn)
+    if (will.rise) {
+      this.phase = 'up'
+    } else if (way.q >= 1) {
+      this.dark = way.dusk
+      way.dusk = 0
+      this.touch(will.keys)
+    }
+    return { high: SHIP.hover, power: smooth(0.62, 0.9, way.q), legs: smooth(0.74, 0.8, way.q), door: 0 }
+  }
+
+  /* She is over the ground now, and sets down on the nearest even place unless one flies her. */
+  private touch(keys: boolean): void {
+    const hard = this.fall?.fast ?? 0
+    if (hard > 0.05) {
+      this.ports.needs.harm('legs', 0.2 + 0.6 * hard)
+      this.ship.slam(hard)
+      this.puffs.burst(this.ship.col, this.ship.row)
+    }
+    this.phase = keys ? 'low' : 'set'
+    this.ship.goal = this.even(this.ship)
+  }
+
+  even(at: { col: number; row: number }): { col: number; row: number } {
+    return nearestEven(this.here, at, footSpots(this.ship.heading, SHIP.len), this.works.full)
+  }
+
+  private up(dt: number): Trim {
+    const { way, ship } = this
+    if (way.q >= 1) {
+      way.lift(this.here, ship)
+    }
+    ship.still(dt, 2)
+    const { q } = way
+    if (way.rise(dt)) {
+      this.phase = 'none'
+      this.ports.done(this.news.prep === null ? null : way.over)
+    }
+    return { high: SHIP.hover, power: mix(0.4, 1, smooth(0.5, 0.95, q)), legs: smooth(0.86, 0.98, q), door: 0 }
+  }
+
+  private low(dt: number, will: Will): Trim {
+    const { ship, here } = this
+    if (will.click !== null) {
+      if (this.onShip(will.click.x, will.click.y)) {
+        this.phase = 'up'
+      } else {
+        ship.goal = this.even(here.under(will.click.x, will.click.y))
+      }
+    }
+    if (will.rise) {
+      this.phase = 'up'
+    }
+    if (will.keys) {
+      ship.goal = null
+    } else if (will.act) {
+      ship.goal = this.even(ship)
+    }
+    const { push } = this.ports.needs
+    if (ship.goal === null) {
+      ship.fly(dt, will.x * LOW.push * push, will.y * LOW.push * push, !will.keys, here)
+    } else if (ship.seek(dt, LOW.fast, push, here)) {
+      this.phase = 'set'
+    }
+    return { high: SHIP.hover + Math.sin(this.t * SHIP.swayPace) * SHIP.sway, power: 1, legs: 1, door: 0 }
+  }
+
+  private set(dt: number, will: Will): Trim {
+    const { ship } = this
+    if (!ship.seek(dt, LOW.gentle, 1, this.here)) {
+      return { ...STILL, high: SHIP.hover, power: 1 }
+    }
+    ship.still(dt, 6)
+    if (will.keys && ship.z.x > 6) {
+      this.phase = 'low'
+    }
+    const landed = ship.z.x < 0.4
+    this.wait = landed ? this.wait + dt : 0
+    if (this.wait > LADDER.open) {
+      this.wait = 0
+      this.stepOut()
+    }
+    return { ...STILL, power: ship.z.x > 1.2 ? 1 : 0, door: landed ? 1 : 0 }
+  }
+
+  private stepOut(): void {
+    this.phase = 'foot'
+    this.afoot.out(this.toward)
+    this.toward = null
+    this.works.hands.unload()
+  }
+
+  private foot(dt: number, will: Will): Trim {
+    if (this.afoot.step(dt, will, this.ports.input, this.works, (x, y) => this.onShip(x, y))) {
+      this.phase = 'in'
+      this.wait = 0
+      this.lands.board(this.spread.patches[0] ?? this.ship)
+      this.works.hands.gather()
+    }
+    return { ...STILL, door: 1 }
+  }
+
+  private in(dt: number): Trim {
+    this.wait += dt
+    this.afoot.climb(dt, this.wait)
+    this.works.hands.held.climb(dt, this.wait * LADDER.pace)
+    if (this.wait > LADDER.seen) {
+      this.works.hands.stow()
+    }
+    if (this.wait > LADDER.climb) {
+      this.phase = 'aboard'
+      this.wait = 0
+      this.ports.input.forget()
+      this.board.enter()
+    }
+    return { ...STILL, door: this.wait > LADDER.open ? 0 : 1 }
+  }
+
+  /* Aboard, and she stands where she stood: he sleeps, climbs out again or takes off. Where the world is gone, only space is left to him. */
+  private aboard(dt: number, will: Will): Trim {
+    const { board, ship, ports, here } = this
+    const { mx, my } = ports.input
+    if (this.news.prep === null) {
+      return this.lose(dt)
+    }
+    const { chosen } = board
+    const next = board.step(dt, will, { ship: this.onShip(mx, my), mark: this.onMark(mx, my) }, this.news)
+    if (board.chosen !== chosen) {
+      this.toward = board.chosen === 'out' && will.click !== null ? here.under(will.click.x, will.click.y) : null
+    }
+    if (next !== null) {
+      this.lands.shut()
+      ship.goal = null
+      this.phase = next === 'rise' ? 'up' : next === 'hover' ? 'low' : 'set'
+      this.wait = 0
+    }
+    return board.chosen === 'rise' ? { ...STILL, high: SHIP.hover, power: 1 } : STILL
+  }
+
+  /* The world is no more: it grows dark, and then there is only space. */
+  private lose(dt: number): Trim {
+    this.board.sleep.wake()
+    this.wait += dt
+    this.dark = Math.min(1, this.wait / LOST_S)
+    if (this.dark >= 1) {
+      this.phase = 'none'
+      this.lands.shut()
+      this.ports.done(null)
+    }
+    return STILL
+  }
+
+  onShip(x: number, y: number): boolean {
+    const { ship, here } = this
+    return Math.hypot(x - here.x(ship.col), (y - here.y(ship.row, ship.col) + ship.z.x + SHIP.leg + 6) * 1.3) < 27
+  }
+
+  /* The mark over her that says up. */
+  private onMark(x: number, y: number): boolean {
+    const { ship, here } = this
+    return Math.hypot(x - here.x(ship.col), y - here.y(ship.row, ship.col) + ship.z.x + MARK.up) < MARK.r
+  }
+
+  private blow(dt: number): void {
+    const { ship, way } = this
+    const near = way.q >= 1 ? 1 : smooth(0.8, 0.97, way.q)
+    const fire = ship.power.x * near
+    if (fire > 0.15 && this.here.ground !== null) {
+      const low = Math.min(1, Math.max(0, 1 - (ship.z.x - 4) / 60))
+      this.puffs.blow(ship.col, ship.row, fire * low, this.here.wet(ship.col, ship.row) > 0, dt)
+    }
+  }
+
+  private follow(dt: number, fall: Fall): void {
+    const { here, ship, way, camera } = this
+    camera.follow(dt, this.phase === 'foot' ? this.afoot.pilot : this.board.eye(ship, this.spread.patches[0]), ship)
+    if (way.q < 1) {
+      way.look(here, ship, fall, this.w, this.h, this.phase === 'down')
+    } else {
+      camera.look(here, this, this.ports.calm ? 0 : ship.shake, this.t)
+    }
+  }
+
+  paint(p: Screen, nowS: number): void {
+    if (this.fall !== null) {
+      this.picture.paint(p, this.fall, nowS)
+    }
+  }
+
+  /* She leaves this star: no years run on, and what is hers comes with her. */
+  close(): void {
+    this.board.sleep.wake()
+    this.works.leave()
+    this.lands.close()
+  }
+}

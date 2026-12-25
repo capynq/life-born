@@ -7,7 +7,6 @@ import { SavedBook } from '../src/app/savedBodies'
 import { buildRecord, type PagePieces } from '../src/save/persist'
 import { optionsFromSearch, configUniverseDefaults } from '../src/save/boot'
 import { openRecord, packSave } from '../src/save/packed'
-import { emptyTally } from '../src/save/away'
 import type { SavedRef, SaveRecord } from '../src/save/format'
 import { SimHost } from '../src/worker/simHost'
 import type { FrameData } from '../src/worker/protocol'
@@ -158,6 +157,7 @@ const save = host.takeSave(0)
 const record: SaveRecord = await openRecord(buildRecord({
   seed: SEED,
   options,
+  mode: 'explore',
   savedAt: Date.now(),
   save: packSave(save),
   frame: latest,
@@ -166,8 +166,6 @@ const record: SaveRecord = await openRecord(buildRecord({
   galaxies: 0,
   pendingFeed: [],
   page: pieces,
-  away: emptyTally(region.time),
-  lastSeen: { steps: region.steps, simTime: region.time, wallMs: 0 },
 }))
 
 const bytes = gzipSync(serialize(record))

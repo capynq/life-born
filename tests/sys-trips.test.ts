@@ -482,7 +482,7 @@ describe('the table', () => {
     atYear(s.host, s.w.civYear)
     s.host.handle({ type: 'watchTrips', sysId: s.sysId })
     const first = s.host.snapshot().frame
-    expect(frameTransferables(first)).toHaveLength(52)
+    expect(frameTransferables(first)).toHaveLength(53)
     expect(first.tripHost).toBe(s.sysId)
     expect(first.tripCount).toBeGreaterThan(0)
     const store = new SysTripsStore()

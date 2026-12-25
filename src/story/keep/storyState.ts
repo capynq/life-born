@@ -1,0 +1,20 @@
+import type { Cradle } from '../../features/acts/cradle'
+import type { FlightState } from '../flight/flight'
+import type { NeedsState } from '../flight/needs'
+import type { FindsState } from '../hands/finds'
+import type { LoreState } from '../lore/lore'
+
+/* What a save keeps of a Story besides the universe: her star, how she is and where she flies. */
+export interface StoryState {
+  cradle: Cradle
+  /* The game's own time when she came to this star: its worlds go round from where they stood then. */
+  since: number
+  /* How far her first world is turned beside its own spin; null while its surface was still to come. */
+  turn: number | null
+  flight: FlightState
+  needs: NeedsState
+  /* What she has taken from which ground, and what is known of the old ship. */
+  finds?: FindsState
+  /* What the pilot has learned; it outlasts her star. */
+  lore?: LoreState
+}

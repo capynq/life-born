@@ -1,0 +1,69 @@
+import type { RigPrep } from '../../../render/closeBodyRig'
+import type { AgesAsk } from '../aboard/ages/ages'
+import type { Cell } from '../here'
+
+/* A stone that lies about, in cells of the ground. */
+export interface Stone {
+  col: number
+  row: number
+  r: number
+}
+
+/* The way to the sun: right, toward the viewer, up. */
+export interface SunWay {
+  x: number
+  y: number
+  z: number
+}
+
+/* The ground under the boots, made once in a worker from the world's own cells about the place she lands on. */
+export interface Ground {
+  w: number
+  h: number
+  rows: number
+  /* What each cell of the picture is and how it is lit; a lut makes its colour. */
+  tones: Uint16Array
+  /* Its picture as it was last laid, in colours. */
+  ink: Uint32Array
+  bare: Uint32Array
+  green: Uint32Array
+  /* The cell of the field a cell of the picture shows, and how high each cell of the field is. */
+  cell: Int32Array
+  top: Int16Array
+  wet: Uint8Array
+  /* Twice the distance to the shoreline, on land and in water alike. */
+  shore: Uint8Array
+  /* How soon life takes a cell, 0 never to 255 at once: water and wet ground first, ragged at its edge. */
+  soon: Uint8Array
+  /* The cell of the world's map she stands on. */
+  spot: number
+  sun: SunWay
+  dust: readonly [number, number, number]
+  dry: boolean
+  airless: boolean
+  molten: boolean
+  stones: Stone[]
+}
+
+export interface GroundAsk {
+  key: number
+  prep: RigPrep
+  /* The cell of the world's map, row * cols + col; `find` lets her come down on the nearest shore instead. */
+  cell: number
+  find: boolean
+  /* The way over the screen to the sun, the game's time, and how far the world is turned beside its own spin: how it hangs and is lit. */
+  light: { x: number; y: number }
+  time: number
+  turn: number
+  /* Where she stands by now: no tree comes up there. */
+  ship?: Cell
+}
+
+/* All that can be asked of the worker. */
+export type DeskAsk = (GroundAsk & { kind: 'ground' }) | (AgesAsk & { kind: 'ages' })
+
+export interface GroundMade {
+  kind: 'ground'
+  key: number
+  ground: Ground
+}

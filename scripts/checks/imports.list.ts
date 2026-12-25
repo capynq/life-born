@@ -2,7 +2,7 @@ import type { Frozen } from './imports'
 
 /* Today's wrong-way imports and the imports that sit inside a loop. Both lists may only shrink: an entry that is no longer true fails the check, and each entry says why it is there. */
 
-export const IMPORTS_CEILING = { edges: 29, loops: 34 }
+export const IMPORTS_CEILING = { edges: 25, loops: 34 }
 const WAS_THERE = 'there when the check came in'
 
 export const IMPORTS: Frozen = {
@@ -19,13 +19,9 @@ export const IMPORTS: Frozen = {
     'src/galaxies/morphology.ts -> src/render/period.ts': WAS_THERE,
     'src/galaxies/timelapse.ts -> src/render/period.ts': WAS_THERE,
     'src/render/opening.ts -> src/ui/messages.ts': WAS_THERE,
-    'src/save/away.ts -> src/ui/rateLabel.ts': WAS_THERE,
-    'src/save/away.ts -> src/ui/speed.ts': WAS_THERE,
-    'src/save/away.ts -> src/ui/timeScale.ts': WAS_THERE,
     'src/save/boot.ts -> src/ui/params.ts': WAS_THERE,
     'src/save/startup.ts -> src/ui/params.ts': WAS_THERE,
     'src/save/startup.ts -> src/ui/speed.ts': WAS_THERE,
-    'src/save/startup.ts -> src/ui/welcome.ts': WAS_THERE,
     'src/save/universeIO.ts -> src/ui/replacePanel.ts': WAS_THERE,
     'src/surface/biomes.ts -> src/render/civInk.ts': WAS_THERE,
     'src/surface/biomes.ts -> src/render/palette.ts': WAS_THERE,

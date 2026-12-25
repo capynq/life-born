@@ -92,6 +92,11 @@ export interface FrameData {
   civSwarms: Float64Array
   /* LB-8's hand (features/hand/frame.ts): the spent and last-answer header, then the shield, mark and climate rows. */
   hand: Float64Array
+  /* The acts (features/acts/frame.ts), read with actRowsOf. */
+  acts: Float64Array
+  /* The year a run goes on to, -1 with no run, and the year it began (worker/tempo.ts). worldYear >= runTo: it has arrived and holds. */
+  runTo: number
+  runFrom: number
   /* The world tables (LB-124 W3, features/worlds/frame.ts): rows per world record, the watched world's regions, countries, cities, wars and log, and the snapshots of a worldLookBack. A table is empty when unchanged; its stamp says whether it is new. */
   worldStamp: number
   worldRows: Float64Array
@@ -162,6 +167,9 @@ export type ToWorker =
   | { type: 'save' }
   | { type: 'autosave'; ms: number }
   | { type: 'handPreview'; seq: number; power: HandPower; hostId: number; sysId: number; slot: number; moon: number; arg?: number }
+  /* Story's tempo (worker/tempo.ts): the ship's clock, and the run to a year. */
+  | { type: 'rest'; on: boolean }
+  | { type: 'runTo'; year: number | null; yearsPerSecond?: number; people?: { sysId: number; slot: number } }
   | { type: 'watchWorld'; world: { sysId: number; slot: number } | null }
   | { type: 'worldLookBack'; civ: number }
   | { type: 'watchImpacts'; hostId: number | null; slot: number | null; armed: boolean }
@@ -220,6 +228,7 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.civShips,
     frame.civSwarms,
     frame.hand,
+    frame.acts,
     frame.worldRows,
     frame.worldRegions,
     frame.worldCountries,

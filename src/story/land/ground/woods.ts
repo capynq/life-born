@@ -1,0 +1,57 @@
+import { cellAt, stampCrown, type Field } from '../../../render/closer/land/field'
+import { biomeOf } from '../../../render/closer/light/albedo'
+import { M } from '../../../render/closer/mats.constants'
+import { hash32 } from '../../../sim/rng'
+import { BIOME } from '../../../surface/biomes'
+import type { Cell } from '../here'
+import { FORE, FRAME, MIDDLE, TREES } from './ground.constants'
+import type { WideLand } from './wideLand'
+
+/* Owners of trees start here, above those of stones. */
+const FIRST_TREE = 4096
+
+const LEAVES = [M.leafA, M.leafB, M.leafB, M.leafC]
+const POINTED = new Set<number>([M.conifer, M.coniferDark])
+const LOW = new Set<number>([M.reed, M.hedge])
+
+function kindAt(land: WideLand, home: number, x: number, y: number, h: number): number {
+  if (home === BIOME.hotDesert || home === BIOME.beach) {
+    return land.river(x, y) < 30 || home === BIOME.beach ? M.palm : (h & 3) === 0 ? M.hedge : M.reed
+  }
+  const cold = land.cold(x, y) + land.height(x, y) * 0.014 + (home === BIOME.taiga ? 0.75 : 0.1)
+  if (cold > 0.42 + ((h & 255) / 255) * 0.4) {
+    return (h & 256) !== 0 ? M.conifer : M.coniferDark
+  }
+  return LEAVES[(h >>> 9) & 3]
+}
+
+/* How a crown is at a share of its full growth: a bush is wide for its height. */
+const wideAt = (grown: number): number => 0.3 + 0.7 * grown
+
+function plant(f: Field, x: number, y: number, kind: number, grow: number, owner: number, grown: number): void {
+  const pointed = POINTED.has(kind)
+  const low = LOW.has(kind)
+  const high = (pointed ? 19 : low ? 4 : 15) * grow * grown
+  stampCrown(f, { x, y }, (pointed ? 4.2 : low ? 2.2 : 5.6) * grow * wideAt(grown), high, kind, owner, pointed)
+}
+
+/* Trees where the land is wooded, as the game's woods stand, large enough to walk among. A land without life has no wood to read, so it stays empty. `ship` keeps the ground under her clear; `grown` below 1 is the same wood when it was young. */
+export function layWoods(f: Field, land: WideLand, ship: Cell = MIDDLE, grown = 1): void {
+  const home = biomeOf(land.site)
+  const from = -FRAME.ox
+  const top = -FRAME.oy / FORE
+  const [sx, sy] = [ship.col - FRAME.ox, (ship.row - FRAME.oy) / FORE]
+  for (let j = 0; j * TREES.step * FORE < FRAME.h; j++) {
+    for (let i = 0; i * TREES.step < FRAME.w; i++) {
+      const h = hash32(land.seed, j * 512 + i)
+      const x = from + (i + (h & 255) / 255) * TREES.step
+      const y = top + (j + ((h >>> 8) & 255) / 255) * TREES.step
+      const thick = land.wood(x, y) + (land.noise.fbm(x / 54 + 40, y / 54) - 0.5) * 1.1
+      const c = cellAt(f, x, y)
+      if (c < 0 || thick < TREES.from + ((h >>> 16) & 255) / 400 || !land.dry(x, y) || Math.hypot(x - sx, y - sy) < TREES.free || f.owner[c] !== 0) {
+        continue
+      }
+      plant(f, x, y, kindAt(land, home, x, y, h >>> 3), 0.72 + ((h >>> 21) & 255) / 510, FIRST_TREE + ((h >>> 4) & 0x3fff), grown)
+    }
+  }
+}

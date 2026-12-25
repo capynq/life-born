@@ -11,6 +11,8 @@ export interface PlanetLook {
   tone: number
   lum?: number
   life?: number
+  /* The cell of the world's map from which its life spreads, when it was brought there and is not all over the world yet. */
+  sown?: number
   civ?: CivLook
 }
 

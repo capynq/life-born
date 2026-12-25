@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { Kind } from '../src/sim/bodies'
 import { systemOfStar } from '../src/systems/seed'
-import { TIMEOUT, focusRadius, frames, settle, pillPaused, waitPaused, settleHud, waitFocusPaused, storyOpenOf, storyBadgeCleared, labelsOf, linesOf, panelOpen, layersOf, layerClosed, kindOf, centredOnTarget, crumbCount, cardFirstLines, cardRowKeys, zoomBucket, fleshed, hasHabitable, shownTexts, shownAny, watchToasts, pickLargest, categoryOf, isGalaxyKind, labelOf, uniqueSorted, pressUntilPaused, type Win, type Facts } from './traceLib'
+import { TIMEOUT, focusRadius, frames, settle, pillPaused, waitPaused, settleHud, waitFocusPaused, storyOpenOf, storyBadgeCleared, labelsOf, linesOf, panelOpen, layersOf, layerClosed, kindOf, centredOnTarget, crumbCount, cardFirstLines, cardRowKeys, zoomBucket, hasHabitable, shownTexts, shownAny, watchToasts, pickLargest, categoryOf, isGalaxyKind, labelOf, uniqueSorted, pressUntilPaused, type Win, type Facts } from './traceLib'
 
 const SAVE_KEY = 'lifeborn.saves'
 
@@ -203,17 +203,16 @@ try {
   record('save', { saved: true })
 
   await page.goto(`${base}/?seed=${SEED}&director=0`, { waitUntil: 'load' })
-  await page.waitForSelector('.welcome-panel', { timeout: TIMEOUT })
-  const welcome = await page.evaluate(() => ({
-    heading: document.querySelector('.welcome-panel .title')?.textContent ?? '',
-    lines: [...document.querySelectorAll('.welcome-panel .welcome-line')].map((line) => line.textContent ?? ''),
-    primary: document.querySelector('.welcome-primary')?.textContent ?? '',
+  await page.waitForSelector('.menu-kept-card.is-read', { timeout: TIMEOUT })
+  const kept = await page.evaluate(() => ({
+    title: document.querySelector('.menu-kept-card .menu-card-title')?.textContent ?? '',
+    signs: [...document.querySelectorAll<HTMLElement>('.menu-kept-card .menu-sign')].map((sign) => sign.dataset.tip ?? ''),
   }))
-  record('resume-welcome', { shown: true, heading: fleshed(welcome.heading), lines: welcome.lines.map(fleshed), primary: welcome.primary })
+  record('resume-menu', { shown: true, ...kept })
 
-  await page.click('.welcome-primary')
+  await page.click('.menu-kept-card')
   await page.waitForFunction(
-    () => !document.querySelector('.welcome') && (window as unknown as Win).__lifeborn.frame() !== null,
+    () => !document.querySelector('.menu') && (window as unknown as Win).__lifeborn.frame() !== null,
     undefined,
     { timeout: TIMEOUT },
   )

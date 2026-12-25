@@ -24,8 +24,10 @@ export interface Report {
 
 const BASE = ['sim', 'engine', 'features', 'systems', 'worker', 'save', 'galaxies', 'surface', 'names', 'root']
 const TOP = ['app', 'ui', 'render']
+/* The game one plays: it may use everything of the page, and only main.ts opens it. */
+const STORY = ['story']
 const HARNESS = ['bench', 'dev']
-const NAMED = [...BASE, ...TOP, ...HARNESS]
+const NAMED = [...BASE, ...TOP, ...STORY, ...HARNESS]
 
 const FORBIDDEN: { from: string[]; to: string[] }[] = [
   { from: BASE, to: TOP },
@@ -35,6 +37,8 @@ const FORBIDDEN: { from: string[]; to: string[] }[] = [
   { from: ['systems'], to: ['features', 'worker'] },
   { from: ['features'], to: ['worker'] },
   { from: [...BASE, 'render', 'ui'], to: HARNESS },
+  { from: [...BASE, ...TOP, ...HARNESS], to: STORY },
+  { from: STORY, to: HARNESS },
 ]
 
 function folderOf(file: string): string | null {
@@ -110,7 +114,7 @@ export function checkImports(graph: Graph, frozen: Frozen): Report {
 
 export function problemsOf(report: Report): string[] {
   return [
-    ...report.folders.map((f) => `src/${f}: no import rule names this folder, add it to BASE, TOP or HARNESS in imports.ts`),
+    ...report.folders.map((f) => `src/${f}: no import rule names this folder, add it to BASE, TOP, STORY or HARNESS in imports.ts`),
     ...report.unlisted.edges.map((e) => `${e}: imports the wrong way up`),
     ...report.unlisted.loops.map((e) => `${e}: a new import inside a loop`),
     ...report.stale.edges.map((e) => `${e}: gone, take it out of imports.list.ts`),

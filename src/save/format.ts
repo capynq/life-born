@@ -11,15 +11,19 @@ import type { LateStoryState } from '../ui/lateEras'
 import type { MilestonesState } from '../ui/milestones'
 import type { RogueCausesState } from '../ui/rogueCauses'
 import type { ToastPolicyState } from '../ui/toastPolicy'
+import type { StoryState } from '../story/keep/storyState'
 import type { FeedRecord } from '../worker/feed'
 import type { HostSaveState } from '../worker/protocol'
-import type { AwayTally } from './away'
 
 export const SAVE_FORMAT = 2
 
 export const DEFAULT_GOLDEN = '98891b391cf1ec95'
 export const SIM_FINGERPRINT = DEFAULT_GOLDEN
-export const RULES_VERSION = 23
+export const RULES_VERSION = 24
+
+/* The two ways to play one universe. */
+export const GAME_MODES = ['story', 'explore'] as const
+export type GameMode = (typeof GAME_MODES)[number]
 
 export interface UniverseOptions {
   scale: number
@@ -62,6 +66,7 @@ export interface SaveIndexEntry {
   key: string
   seed: number
   options: UniverseOptions
+  mode: GameMode
   savedAt: number
   steps: number
   format: number
@@ -71,8 +76,8 @@ export interface SaveIndexEntry {
 }
 
 export function entryOf(record: SaveIndexEntry): SaveIndexEntry {
-  const { key, seed, options, savedAt, steps, format, fingerprint, rules, summary } = record
-  return { key, seed, options, savedAt, steps, format, fingerprint, rules, summary }
+  const { key, seed, options, mode, savedAt, steps, format, fingerprint, rules, summary } = record
+  return { key, seed, options, mode, savedAt, steps, format, fingerprint, rules, summary }
 }
 
 export type SavedRef =
@@ -88,14 +93,14 @@ export interface PageState {
   milestones: MilestonesState
   toasts: ToastPolicyState
   rogueCauses: RogueCausesState
-  away: AwayTally
-  lastSeen: { steps: number; simTime: number; wallMs: number }
   view: { x: number; y: number; zoom: number; speed: number; selectedBody: number | null; following: boolean; planet?: { index: number; moon: number | null }; self?: true }
   chronicle: GalaxyChronicleState
   heartTitles: HeartTitlesState
   haloPairs: HaloPairsState
   lateStory: LateStoryState
   outsideZone: string[]
+  /* A Story's ship; absent in Explore, and in a Story until she has come to a star. */
+  story?: StoryState
   /* Absent while nothing is saved. */
   saved?: SavedRef[]
   /* LB-8's sparks: the keys earned on the page (app/handEarn.ts), absent while none is earned and no command is in flight. */

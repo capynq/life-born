@@ -24,6 +24,9 @@ export function lifeCodeOf(life: number | undefined): number {
   return life === undefined ? 0 : 1 + Math.min(7, Math.max(0, Math.floor(life)))
 }
 
+/* The cell life was brought to, as a small key; 0 for a world's own life, which shows everywhere. */
+export const sownCodeOf = (cell: number | undefined): number => (cell === undefined ? 0 : cell + 1)
+
 const GREEN_TO_ROCK: Partial<Record<BiomeCode, BiomeCode>> = {
   [BIOME.tundra]: BIOME.bareRock,
   [BIOME.taiga]: BIOME.bareRock,
@@ -34,6 +37,8 @@ const GREEN_TO_ROCK: Partial<Record<BiomeCode, BiomeCode>> = {
   [BIOME.shrubland]: BIOME.hotDesert,
   [BIOME.savanna]: BIOME.hotDesert,
 }
+
+export const isGreenBiome = (biome: number): boolean => biome in GREEN_TO_ROCK
 
 const WATER_SKY = new Set(['temperate', 'ocean', 'super-earth'])
 

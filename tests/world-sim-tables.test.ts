@@ -75,7 +75,7 @@ describe('the world tables', () => {
     const store = new WorldTablesStore()
     const first = frameOf(host)
     store.take(first)
-    expect(frameTransferables(first)).toHaveLength(52)
+    expect(frameTransferables(first)).toHaveLength(53)
     expect(first.worldRows.length).toBe(HOMES * WORLD_ROW_NAMES.length)
     expect(first.worldDetailCiv).toBe(-1)
     const idle = frameOf(host)

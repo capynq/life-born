@@ -1,0 +1,98 @@
+import { hash, mix, smooth, TAU } from '../../base/math'
+import type { Screen } from '../../base/screen'
+import type { Sheet } from '../../globes/globeClient'
+import type { Here } from '../here'
+import { FACE, FALL } from '../land.constants'
+import type { Fall, LandPorts } from '../ports'
+import type { Rim } from '../view/sky/clouds'
+import { paintAir, paintFace } from '../view/face'
+import type { Shuttle } from './shuttle'
+
+/* The way between space and the ground, one movement without a cut: `q` runs from 0 out there to 1 over the ground. With `calm` nothing swells or rushes by: it grows dark over the one and light over the other. */
+export class Descent {
+  q = 0
+  /* How dark it is before the picture changes, 0 to 1. */
+  dusk = 0
+  /* The place of the disc she comes down on, and the one she hung over when she began or hangs over when she is out. */
+  private at = { u: 0, v: 0 }
+  private from = { u: 0, v: 0 }
+  private rest = { x: 0, y: 0 }
+
+  constructor(private readonly calm: boolean) {}
+
+  begin(fall: Fall, at: { u: number; v: number }): void {
+    this.q = 0
+    this.dusk = 0
+    this.at = at
+    this.from = { u: (fall.ship.x - fall.world.x) / fall.world.r, v: (fall.ship.y - fall.world.y) / fall.world.r }
+  }
+
+  /* The ground turned out to lie elsewhere: a sea has only its shore. */
+  aim(at: { u: number; v: number }): void {
+    this.at = at
+  }
+
+  get over(): { u: number; v: number } {
+    return this.at
+  }
+
+  /* She waits high up, still sinking a little, until the land is there. */
+  sink(dt: number, ready: boolean): void {
+    const { q } = this
+    if (this.calm) {
+      this.dusk = ready ? Math.min(1, this.dusk + dt / FALL.dusk) : 0
+      this.q = this.dusk >= 1 ? 1 : 0
+      return
+    }
+    const pace = FALL.down * (1 - 0.62 * smooth(0.72, 1, q)) * mix(0.25, 1, smooth(0, 0.14, q))
+    this.q = Math.min(ready ? 1 : Math.max(q, FALL.wait), q + dt * pace)
+  }
+
+  /* True when she is out. */
+  rise(dt: number): boolean {
+    if (this.calm) {
+      this.dusk += dt / FALL.dusk
+      return this.dusk >= 1
+    }
+    this.q = Math.max(0, this.q - dt * mix(0.1, FALL.up, smooth(1.05, 0.8, this.q)))
+    return this.q <= 0
+  }
+
+  /* From here on the way leads up, out over the place she stood on. */
+  lift(here: Here, ship: Shuttle): void {
+    this.from = this.at
+    this.rest = { x: here.x(ship.col), y: here.flat(ship.row) }
+  }
+
+  /* The place itself is what stays in the eye all the way. */
+  look(here: Here, ship: Shuttle, fall: Fall, w: number, h: number, down: boolean): void {
+    if (down) {
+      this.rest = { x: Math.round(w / 2), y: Math.round(h / 2) + FALL.rest }
+    }
+    const e = smooth(0, 0.7, this.q)
+    const v = here.view
+    v.cx = ship.col
+    v.cy = ship.row
+    v.sx = mix(fall.ship.x, this.rest.x, e)
+    v.sy = mix(fall.ship.y, this.rest.y, e)
+    v.z = Math.exp(Math.log(FACE.far) * (1 - smooth(0.4, 1, this.q)))
+  }
+
+  paint(p: Screen, here: Here, fall: Fall, sheet: Sheet | null, behind: LandPorts['behind'], nowS: number): Rim {
+    const e = smooth(0, 0.45, this.q)
+    const r = fall.world.r * Math.exp(Math.log(FACE.deep / fall.world.r) * smooth(0, 0.68, this.q))
+    const x = here.view.sx - mix(this.from.u, this.at.u, e) * r
+    const y = here.view.sy - mix(this.from.v, this.at.v, e) * r
+    if (Math.hypot(Math.max(x, p.w - x), Math.max(y, p.h - y)) > r) {
+      behind(p, x, y, r, nowS)
+      paintAir(p, x, y, r, fall.air, 0.32)
+    }
+    if (sheet !== null) {
+      paintFace(p, sheet, x, y, r, 1)
+    }
+    return { x, y, r }
+  }
+}
+
+/* A shudder in cells, for a blow of so much, at time `t`. */
+export const jolt = (much: number, t: number): { x: number; y: number } => ({ x: Math.sin(t * 41) * 3 * much, y: Math.sin(t * 53 + hash(1) * TAU) * 5 * much })

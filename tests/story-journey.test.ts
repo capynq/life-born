@@ -1,0 +1,403 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
+import { packSave } from '../src/save/packed'
+import { SAVE_INTERVAL_MS } from '../src/save/persist'
+import { Kind } from '../src/sim/bodies'
+import { PLACE_KEY } from '../src/story/keep/keep.constants'
+import type { StoryState } from '../src/story/keep/storyState'
+import { GroundCues } from '../src/story/hints/groundCues'
+import { DrySpark } from '../src/story/adrift/drySpark'
+import { Kindle } from '../src/story/adrift/kindle'
+import { KINDLE } from '../src/story/adrift/adrift.constants'
+import { Seam } from '../src/story/hands/weld/seam'
+import { Landings } from '../src/story/play/landings'
+import { Opening } from '../src/story/start/opening'
+import { TELLS } from '../src/story/scan/scan.constants'
+import { MARK } from '../src/story/land/aboard/aboard.constants'
+import { LAND_RUNG } from '../src/surface/lifeGate'
+import { updateSettings } from '../src/ui/settingsModel'
+import { browserStorage } from '../src/ui/storage'
+import type { FrameData } from '../src/worker/protocol'
+import { answerGround, openPage, StillWorker, storyAt, wakeStory } from './helpers/storyPage'
+import { firstStar, openAge600 } from './helpers/storyStar'
+
+const { host, frame, seed } = openAge600()
+const found = firstStar(frame, seed)
+const { hostId, wet } = found.cradle
+const at = frame.id.subarray(0, frame.count).indexOf(hostId)
+let page: ReturnType<typeof openPage>
+beforeAll(() => {
+  page = openPage()
+})
+afterAll(() => page.leave())
+beforeEach(() => page.storage.removeItem(PLACE_KEY))
+
+/* The same frame with her star burnt out. */
+function burntOut(): FrameData {
+  const kind = frame.kind.slice()
+  kind[at] = Kind.WhiteDwarf
+  return { ...frame, kind }
+}
+
+/* The same frame with woods on her first world. */
+const wooded = (): FrameData => ({ ...frame, lifeRows: new Float64Array([...frame.lifeRows, hostId, wet | (1 << 3) | (LAND_RUNG << 5), 0, -1]) })
+const news = { type: 'lifeRose', hostId } as never
+
+/* Woken, arrived, and free to fly. */
+function awake(story: StoryState = storyAt(found)) {
+  const s = wakeStory(frame, seed, story)
+  s.step(5)
+  const { stay } = s.journey
+  if (stay === null || s.loop.now !== stay.landings) {
+    throw new Error('she did not come to her star')
+  }
+  return { ...s, stay }
+}
+
+/* And down on her first world, he on his feet. */
+function landed(speed = 0) {
+  const s = awake()
+  const { landings, scene } = s.stay
+  const { system, ship } = scene.flight
+  const world = system.worlds.find((w) => w.moon < 0 && system.facts.planets[w.planet].slot === wet)
+  if (world === undefined) {
+    throw new Error('no wet world')
+  }
+  ship.x = world.x + world.r
+  ship.y = world.y
+  ship.vx = world.vx + speed
+  ship.vy = world.vy
+  ship.feel(system)
+  const fast = ship.speed
+  landings.begin(world, 0, 0)
+  const ground = answerGround()
+  s.step(12)
+  expect(landings.land.phase).toBe('foot')
+  return { ...s, landings, land: landings.land, fast, ground }
+}
+
+/* He lies down, and the years run. */
+function asleep() {
+  const s = landed()
+  const { sleep } = s.land.board
+  const lie = { act: true, rest: true, held: false } as never
+  s.land.phase = 'aboard'
+  s.land.board.enter()
+  for (let k = 0; k < 600 && !sleep.asleep; k++) {
+    sleep.step(1 / 60, lie, false, s.land.news)
+  }
+  expect(s.landings.asleep).toBe(true)
+  expect(s.client.last('runTo')?.[0]).toBeGreaterThan(frame.worldYear)
+  return s
+}
+
+const IRON = (shape: number) => ({ kind: 'iron', shape, id: -1 }) as const
+const placed = (): StoryState => JSON.parse(page.storage.getItem(PLACE_KEY) ?? 'null').story
+
+describe('a Story goes on', () => {
+  test('at the star it was kept at, with the clock at rest and the save on its way', () => {
+    const { client, stay, link, loop } = awake()
+    expect(loop.now).toBeInstanceOf(Landings)
+    expect(stay.cradle).toEqual(found.cradle)
+    expect(link.watching).toBe(false)
+    expect(client.last('rest')).toEqual([true])
+    expect(client.last('runTo')).toEqual([null])
+    expect(client.last('autosave')).toEqual([SAVE_INTERVAL_MS])
+    expect(client.last('save')).toEqual([])
+  })
+
+  test('with what she carried and he knew, whether that star still shines or not', () => {
+    const story = storyAt(found)
+    Object.assign(story.needs, { fuel: 0.31, hold: [2, 0], parts: { ...story.needs.parts, legs: 0.77 } })
+    story.lore = { kinds: ['ground/iron'], acts: { weld: 2 } }
+    for (const now of [frame, burntOut()]) {
+      const { needs, lore, step } = wakeStory(now, seed, story)
+      step(0.1)
+      expect(needs.fuel).toBeCloseTo(0.31, 2)
+      expect(needs.parts.legs).toBeCloseTo(0.77, 2)
+      expect(needs.hold).toEqual([2, 0])
+      expect(lore.state).toEqual(story.lore)
+    }
+  })
+
+  test('and keeps itself though Explore is told not to', () => {
+    const settings = browserStorage()
+    updateSettings(settings, { autosave: false })
+    const { client } = awake()
+    updateSettings(settings, { autosave: true })
+    expect(client.last('autosave')).toEqual([SAVE_INTERVAL_MS])
+  })
+
+  test('without a star when that one is burnt out: the light of the universe again', () => {
+    const { journey, loop, step, link, client } = wakeStory(burntOut(), seed, storyAt(found))
+    step(0.1)
+    expect(journey.stay).toBeNull()
+    expect(loop.now).toBeInstanceOf(Opening)
+    expect(link.watching).toBe(true)
+    expect(client.last('autosave')).toEqual([0])
+  })
+})
+
+describe('the years he sleeps', () => {
+  for (const [what, go] of [
+    ['the page is hidden', () => page.doc.dispatchEvent(new Event('visibilitychange'))],
+    ['the page loses the keys', () => page.page.dispatchEvent(new Event('blur'))],
+    ['the page goes', () => page.page.dispatchEvent(new Event('pagehide'))],
+  ] as const) {
+    test(`stop when ${what}`, () => {
+      const s = asleep()
+      go()
+      expect(s.landings.asleep).toBe(false)
+      expect(s.client.last('runTo')).toEqual([null])
+    })
+  }
+
+  test('stop when she leaves this star, and its workers go with it', () => {
+    const s = asleep()
+    s.land.close()
+    expect(s.client.last('runTo')).toEqual([null])
+    expect(StillWorker.of('ground.worker').closed).toBe(true)
+  })
+
+  test('stop when the world under him is no more', () => {
+    const s = asleep()
+    const lost = { ...s.land.news, prep: null }
+    Object.assign(s.land.ports, { news: () => lost })
+    s.land.step(1 / 60)
+    expect(s.land.board.sleep.asleep).toBe(false)
+    expect(s.client.last('runTo')).toEqual([null])
+  })
+
+  test('change no picture until he wakes', () => {
+    const s = asleep()
+    const { facts } = s.stay.scene.flight.system
+    s.client.latest = wooded()
+    s.client.events.push(news)
+    s.link.step(0.01)
+    s.journey.step(1)
+    expect(s.stay.scene.flight.system.facts).toBe(facts)
+    s.landings.wake()
+    s.link.step(0.01)
+    s.client.events.push(news)
+    s.link.step(0.01)
+    s.journey.step(1)
+    const now = s.stay.scene.flight.system.facts
+    expect(now).not.toBe(facts)
+    expect(now.planets.find((p) => p.slot === wet)?.look.life).toBe(LAND_RUNG)
+  })
+})
+
+describe('what is kept of her', () => {
+  test('has every plate: in the hold, in his hands, in an open seam and on its way to her', () => {
+    const { needs, land, client, puts } = landed()
+    const { hands } = land.works
+    needs.hold.splice(0, needs.hold.length, 3)
+    hands.held.raise(IRON(1), 300, 200)
+    hands.spots.seams.push(new Seam('fins', IRON(2)))
+    page.page.dispatchEvent(new Event('pagehide'))
+    expect([...(placed().needs.hold ?? [])].sort()).toEqual([1, 2, 3])
+    client.onSave(packSave(host.takeSave(0)) as never)
+    return Bun.sleep(20).then(() => {
+      expect(puts.length).toBe(1)
+      expect(puts[0].mode).toBe('story')
+      expect([...(puts[0].page.story?.needs.hold ?? [])].sort()).toEqual([1, 2, 3])
+    })
+  })
+
+  test('has all the pilot has learned, and it is there again', () => {
+    const { lore } = awake()
+    lore.note('ground', 'iron')
+    lore.note('sky', 'gas')
+    lore.did('weld')
+    page.page.dispatchEvent(new Event('pagehide'))
+    const kept = placed()
+    expect(kept.lore).toEqual(lore.state)
+    const again = awake(kept).lore
+    expect(again).not.toBe(lore)
+    expect(again.state).toEqual({ kinds: ['ground/iron', 'sky/gas'], acts: { weld: 1 } })
+  })
+
+  test('is nothing between two stars', async () => {
+    const { client, puts, step } = wakeStory(burntOut(), seed, storyAt(found))
+    step(0.1)
+    client.onSave(packSave(host.takeSave(0)) as never)
+    await Bun.sleep(20)
+    expect(puts).toEqual([])
+  })
+})
+
+describe('her star burns out', () => {
+  test('while he stands on a world he stays there; once she is up she drifts on, and no plate is lost', () => {
+    const s = landed()
+    const { hands } = s.land.works
+    s.needs.hold.splice(0, s.needs.hold.length, 3)
+    hands.spots.seams.push(new Seam('fins', IRON(2)))
+    s.client.latest = burntOut()
+    s.client.events.push(news)
+    s.step(1.5)
+    expect(s.journey.stay).toBe(s.stay)
+    expect(s.loop.now).toBe(s.landings)
+    hands.held.raise(IRON(1), 300, 200)
+    s.land.ports.done(null)
+    expect(s.journey.stay).toBeNull()
+    expect(s.loop.now).toBeInstanceOf(Opening)
+    expect([...s.needs.hold].sort()).toEqual([1, 2, 3])
+    expect(StillWorker.of('ground.worker').closed).toBe(true)
+  })
+})
+
+describe('he climbs out', () => {
+  const aboard = () => {
+    const s = landed()
+    s.land.phase = 'aboard'
+    s.land.board.enter()
+    s.step(0.1)
+    return s
+  }
+  const press = (s: ReturnType<typeof aboard>, x: number, y: number): void => {
+    Object.assign(s.input, { mx: x, my: y, clicked: true })
+    s.step(1 / 60)
+  }
+  const key = (kind: 'keydown' | 'keyup', code: string): void => void page.page.dispatchEvent(Object.assign(new Event(kind), { code }))
+
+  test('toward the place that was clicked', () => {
+    const s = aboard()
+    const { here, ship } = s.land
+    press(s, here.x(ship.col + 90), here.y(ship.row + 40, ship.col + 90))
+    s.step(3)
+    expect(s.land.phase).toBe('foot')
+    s.step(6)
+    expect(Math.abs(s.land.afoot.pilot.col - ship.col)).toBeGreaterThan(50)
+  })
+
+  test('to the ladder alone when a key sends him, whatever was clicked before', () => {
+    const s = aboard()
+    const { here, ship } = s.land
+    press(s, here.x(ship.col), here.y(ship.row, ship.col) - 10)
+    expect(s.land.phase).toBe('aboard')
+    key('keydown', 'KeyS')
+    s.step(1 / 60)
+    key('keyup', 'KeyS')
+    s.step(3)
+    expect(s.land.phase).toBe('foot')
+    expect(s.land.afoot.pilot.goal).toBeNull()
+  })
+
+  test('on the next world without a thought of the mark that took her off the last one', () => {
+    const s = aboard()
+    const { here, ship } = s.land
+    press(s, here.x(ship.col), here.y(ship.row, ship.col) - ship.z.x - MARK.up)
+    expect(s.land.phase).toBe('up')
+    s.step(20)
+    expect(s.landings.down).toBe(false)
+    const { system } = s.stay.scene.flight
+    s.landings.begin(system.worlds.find((w) => w.moon < 0 && system.facts.planets[w.planet].slot === wet)!, 0, 0)
+    answerGround()
+    s.step(12)
+    expect(s.land.phase).toBe('foot')
+    const { pilot } = s.land.afoot
+    const { col, row } = pilot
+    s.step(3)
+    expect([pilot.goal, pilot.col, pilot.row]).toEqual([null, col, row])
+  })
+})
+
+describe('her engine', () => {
+  const cold = () => {
+    const s = awake()
+    let lit = 0
+    s.loop.go(new Kindle({ flight: s.stay.scene, input: s.input, spark: new DrySpark(), calm: true, lit: () => void lit++, done: () => undefined }))
+    return { s, lit: () => lit }
+  }
+
+  test('lights by itself for one who asks nothing of it, and not before', () => {
+    const { s, lit } = cold()
+    s.step(KINDLE.selfS - 0.5)
+    expect(lit()).toBe(0)
+    s.step(KINDLE.holdS + 1)
+    expect(lit()).toBe(1)
+  })
+})
+
+describe('coming down', () => {
+  test('gently harms nothing; in a dash her legs take it', () => {
+    const soft = landed()
+    expect(soft.fast).toBeLessThan(260)
+    const whole = soft.needs.parts.legs
+    const hard = landed(560)
+    expect(hard.fast).toBeGreaterThan(500)
+    expect(whole - hard.needs.parts.legs).toBeGreaterThan(0.5)
+  })
+
+  test('and up again: she is where he went down', () => {
+    const s = landed()
+    const { flight } = s.stay.scene
+    Object.assign(flight.ship, { vx: 999, vy: 999 })
+    s.land.ports.done({ u: 0.5, v: -0.25 })
+    expect(s.landings.down).toBe(false)
+    const world = flight.system.worlds.find((w) => w.moon < 0 && flight.system.facts.planets[w.planet].slot === wet)
+    expect([flight.ship.x, flight.ship.y]).toEqual([world!.x + world!.r * 0.5, world!.y - world!.r * 0.25])
+    expect([flight.ship.vx, flight.ship.vy]).toEqual([world!.vx, world!.vy])
+  })
+})
+
+describe('the light of her nose', () => {
+  test('makes a world known once it has lain on it long enough, and is known again after a reload', () => {
+    const s = awake()
+    const { lens, system } = s.stay.scene.flight
+    const [w] = system.worlds
+    const { slot } = system.facts.planets[w.planet]
+    const look = (seconds: number): void => {
+      for (let t = 0; t < seconds; t += 1 / 60) {
+        Object.assign(s.input, { aim: true, mx: lens.x(w.x), my: lens.y(w.y) })
+        s.step(1 / 120)
+      }
+    }
+    expect(s.stay.finds.scanned(slot, w.moon)).toBe(false)
+    look(TELLS.part * 0.6)
+    expect(s.stay.finds.scanned(slot, w.moon)).toBe(false)
+    look(TELLS.part)
+    expect(s.stay.finds.scanned(slot, w.moon)).toBe(true)
+    expect(s.lore.state.kinds.some((k) => k.startsWith('sky/'))).toBe(true)
+    page.page.dispatchEvent(new Event('pagehide'))
+    expect(awake(placed()).stay.finds.scanned(slot, w.moon)).toBe(true)
+  })
+})
+
+describe('how he steers', () => {
+  test('with the mouse until a key steers, and with the mouse again when it moves', () => {
+    const { input } = awake()
+    const key = (code: string) => page.page.dispatchEvent(Object.assign(new Event('keydown'), { code }))
+    const move = (x: number) => page.page.dispatchEvent(Object.assign(new Event('mousemove'), { clientX: x, clientY: 0 }))
+    move(100)
+    key('KeyQ')
+    expect(input.byMouse).toBe(true)
+    key('KeyW')
+    expect(input.byMouse).toBe(false)
+    move(100.5)
+    expect(input.byMouse).toBe(false)
+    move(140)
+    expect(input.byMouse).toBe(true)
+    expect(input.down('KeyW')).toBe(1)
+    page.page.dispatchEvent(new Event('blur'))
+    expect(input.down('KeyW')).toBe(0)
+  })
+})
+
+test('on foot the nearest water is shown from afar once her air is low, and only then', () => {
+  const s = landed()
+  const seen = (air: number) => {
+    s.needs.air = air
+    const cues = new GroundCues(s.land, s.input, () => undefined)
+    cues.step(1 / 60)
+    return cues.cues().find((k) => k.act === 'scoop')
+  }
+  const { pilot } = s.land.afoot
+  pilot.goal = null
+  expect(seen(0.9)).toBeUndefined()
+  const cue = seen(0.3)
+  expect(cue?.far).toBe(true)
+  const { here } = s.land
+  expect(Math.hypot((cue?.x ?? 0) - here.x(pilot.col), (cue?.y ?? 0) - here.y(pilot.row, pilot.col))).toBeGreaterThan(10)
+  s.land.works.bench.water = () => null
+  expect(seen(0.3)).toBeUndefined()
+})

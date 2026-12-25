@@ -1,0 +1,25 @@
+/* Pushes, in cells a second squared at zoom 1. */
+export const PUSH = { main: 205, side: 135, brake: 330 }
+
+/* Her reach for a stone, and how fast the keys turn her: once round in a little over two seconds. */
+export const REACH = 6
+export const TURN = 2.9
+
+/* She flies herself: the plain pace, how gently she runs out, and the berth she gives the sun, in its radii. */
+export const COURSE = { fast: 430, slowing: 165, berth: 2.4, far: 640, deep: 730, carried: 8, reached: 34, slow: 45 }
+
+/* What of her can be hurt, each by itself: 1 is whole, 0 as bad as it gets. Even then she limps on. */
+export const PARTS = ['engine', 'fins', 'window', 'legs'] as const
+
+/* What the burst left of her, 0 to 1 each. */
+export const START = { fuel: 0.52, air: 0.24, parts: { engine: 0.5, fins: 0.74, window: 0.7, legs: 0.9 } }
+
+/* Seconds: a full tank at the plain engine, a full breath of air. */
+export const LAST = { tank: 430, breath: 520 }
+
+/* A part above this counts as whole. */
+export const SOUND = 0.96
+
+/* The size of her at zoom 1, in cells of a picture 450 high. */
+export const LENGTH = 17
+export const HIGH = 450

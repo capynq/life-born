@@ -5,7 +5,7 @@ import { FeedLog } from '../src/ui/feedPolicy'
 import { parseSettings, DEFAULT_SETTINGS } from '../src/ui/settings'
 import { withSeed } from '../src/ui/params'
 import { SimHost } from '../src/worker/simHost'
-import { isReadableRecord, storiesSince } from '../src/save/persist'
+import { isReadableRecord } from '../src/save/persist'
 import type { SaveRecord } from '../src/save/format'
 import type { FeedRecord } from '../src/worker/feed'
 
@@ -59,8 +59,6 @@ describe('resume on the page', () => {
     book.rename(10, 'Lighthouse', 1)
     const changes = book.observeFrame(frameOf(10, Flag.Giant, 500), 0, CTX)
     expect(changes.map((change) => change.story.kind)).toContain('giant')
-    const stories = storiesSince(book.exportState(), 100)
-    expect(stories.some((story) => story.name === 'Lighthouse' && story.entry.kind === 'giant')).toBe(true)
   })
 
   test('the url carries the saved seed', () => {
@@ -95,22 +93,21 @@ describe('resume on the page', () => {
       haloPairs: [],
       lateStory: {},
       outsideZone: [],
-      away: { sinceSimTime: 0, starsBorn: 0, supernovae: 0, starsLost: 0, holeMerges: 0, novae: 0 },
-      lastSeen: { steps: 1, simTime: 1, wallMs: 0 },
       view: { x: 0, y: 0, zoom: 1, speed: 1, selectedBody: null, following: false },
     }
     const whole = {
+      mode: 'explore',
       summary: { simTime: 1, epochTime: 1, stars: 1, galaxies: 0, habitable: 0, yourStars: 0, heading: 'h' },
       snapshot: {},
       host: { jetLastAt: [] },
       page,
     } as unknown as SaveRecord
     expect(isReadableRecord(whole)).toBe(true)
-    expect(() => storiesSince(whole.page.names, 0)).not.toThrow()
     for (const part of Object.keys(page)) {
       expect(isReadableRecord({ ...whole, page: { ...page, [part]: undefined } } as unknown as SaveRecord)).toBe(false)
     }
     expect(isReadableRecord({ ...whole, snapshot: undefined } as unknown as SaveRecord)).toBe(false)
+    expect(isReadableRecord({ ...whole, mode: undefined } as unknown as SaveRecord)).toBe(false)
   })
 
 })

@@ -6,6 +6,8 @@ export interface WorldLook {
   wet: boolean
   bare: boolean
   life?: number
+  /* Where that life was brought to, while it is not all over the world. */
+  sown?: number
   /* The temperature the look was last seen at; not part of the look. The side a change leaves is painted at it, so a star that dies does not freeze the old picture before the change begins. */
   tempK?: number
 }
@@ -49,11 +51,11 @@ export interface LookLatch {
 }
 
 export function lookKeyOf(look: WorldLook): string {
-  return `${look.cls}|${look.wet ? 1 : 0}|${look.bare ? 1 : 0}|${look.life === undefined ? '-' : Math.floor(look.life)}`
+  return `${look.cls}|${look.wet ? 1 : 0}|${look.bare ? 1 : 0}|${look.life === undefined ? '-' : Math.floor(look.life)}${look.sown === undefined ? '' : `@${look.sown}`}`
 }
 
 export function sameLook(a: WorldLook, b: WorldLook): boolean {
-  return a.cls === b.cls && a.wet === b.wet && a.bare === b.bare && (a.life === undefined ? b.life === undefined : b.life !== undefined && Math.floor(a.life) === Math.floor(b.life))
+  return a.cls === b.cls && a.wet === b.wet && a.bare === b.bare && a.sown === b.sown && (a.life === undefined ? b.life === undefined : b.life !== undefined && Math.floor(a.life) === Math.floor(b.life))
 }
 
 export function settledLatch(look: WorldLook, now: number, lum = 1): LookLatch {

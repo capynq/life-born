@@ -179,9 +179,10 @@ async function viewSaved(persist: SavePersistence): Promise<PageState['view'] | 
 function resumedPage(live: () => PageState['view']): SavePersistence {
   return new SavePersistence({
     seed: 1,
+    mode: 'explore',
     options: { scale: 1, voidContrast: 1, spin: null, fate: 'lambda' },
     store: null,
-    resumed: { page: { view: SAVED_VIEW, away: {}, lastSeen: {} } } as unknown as SaveRecord,
+    resumed: { page: { view: SAVED_VIEW } } as unknown as SaveRecord,
     readAutosave: () => true,
     writeAutosave: () => {},
     setWorkerAutosave: () => {},

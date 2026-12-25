@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import { Camera } from '../src/render/camera'
 import { AUTO_FRAME_EASE_MS, AutoFrame, ViewFraming, galaxiesOnScreen, galaxyFramePose, keepSavedView, framedGalaxies, type FrameGalaxy, type FrameView } from '../src/render/framing'
 import { DEFAULT_SPEED, RESUME_SPEED_MAX, resumeSpeed } from '../src/ui/speed'
-import { awayNote, emptyTally } from '../src/save/away'
 import { nearImage } from '../src/render/period'
 
 const PERIOD = 4000
@@ -157,15 +156,6 @@ describe('resuming the saved speed', () => {
     for (const rate of [8, 16, 32, 64]) {
       expect(resumeSpeed(rate)).toBe(DEFAULT_SPEED)
     }
-  })
-
-  test('the welcome-back note says so only when the speed was changed', () => {
-    const base = { nowMs: 0, savedAt: 0, summary: { simTime: 100, epochTime: 100, stars: 1, galaxies: 1, habitable: 0, yourStars: 0, heading: 'h' }, tally: emptyTally(0), stories: [], savedSpeed: 1 }
-    expect(awayNote({ ...base, savedSpeed: 64 }).lines).toContain('It resumes at 1 sec = 2.8 Myr, not the 1 sec = 180 Myr you left it at.')
-    expect(awayNote({ ...base, savedSpeed: 64 }).lines.join(' ')).not.toContain('×')
-    expect(awayNote({ ...base, savedSpeed: 4 }).lines.join(' ')).not.toContain('resumes at')
-    expect(awayNote({ ...base, savedSpeed: 0 }).lines.join(' ')).toContain('resumes paused')
-    expect(awayNote({ ...base, savedSpeed: 1 }).lines.join(' ')).not.toContain('resumes paused')
   })
 })
 

@@ -15,22 +15,23 @@ function starsText(count: number): string {
   return `${count.toLocaleString('en-US')} ${count === 1 ? 'star' : 'stars'}`
 }
 
-export function replaceView(oldest: ReplaceOldest): ReplaceView {
+/* `same`: the file holds the kept universe itself, at another moment. */
+export function replaceView(oldest: ReplaceOldest, same = false): ReplaceView {
   const age = formatYears(yearsOf(oldest.summary.epochTime)).toLowerCase()
   return {
-    heading: 'Make room for this universe?',
+    heading: same ? 'Put the file in its place?' : 'Make room for this universe?',
     lines: [
-      `Three universes are already saved. Opening this file removes seed ${oldest.seed}, the one saved longest ago.`,
-      `That universe is ${age} old and has ${starsText(oldest.summary.stars)}.`,
+      same ? `Seed ${oldest.seed} is already saved. Opening this file puts the file's moment in its place.` : `Three universes are already saved. Opening this file removes seed ${oldest.seed}, the one saved longest ago.`,
+      `${same ? 'The saved one' : 'That universe'} is ${age} old and has ${starsText(oldest.summary.stars)}.`,
     ],
     open: 'Open',
     cancel: 'Cancel',
   }
 }
 
-export function askReplace(oldest: ReplaceOldest): Promise<boolean> {
+export function askReplace(oldest: ReplaceOldest, same = false): Promise<boolean> {
   return new Promise((resolve) => {
-    const view = replaceView(oldest)
+    const view = replaceView(oldest, same)
     const scrim = element('div', 'welcome replace-universe')
     const panel = element('div', 'panel welcome-panel')
     panel.setAttribute('role', 'dialog')

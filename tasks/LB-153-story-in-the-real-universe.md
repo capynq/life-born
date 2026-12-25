@@ -27,3 +27,41 @@ The owner, after flying the prototype: "I feel that we found that great gameplay
 ## Notes
 
 2026-12-25: the life on the pilot's boots comes from the old universe and is far ahead, so a world greens billions of years early, and what was just beginning there may be lost. The owner: "sounds interesting! I think we can do some non so realistic thing to see something faster for sake of gameplay." So in Story what one did shows soon, even where nature would be slower.
+
+2026-12-25, settled after an independent look (design: `docs/design/2026-12-25-story-pilot.md`):
+- The seed is hardy carried life: rung 1 at once, sure of its draws, about 512 times faster up to land, growing back after hits. A jump in rungs was dropped: hits undo it. In the young universe most worlds are still dead (29 of 31 at 0.83 billion years), so boots do begin life there.
+- The green comes from the sim's rung, spreading from where one walked, never from years alone.
+- Order of proof: the same world with and without boots; a home that stays habitable long enough for a people; caring for a town seen every 1,600 years; something to do in the young universe after the first green.
+- Sleep is held, not watched: hold to sleep, let go to wake at whatever year it is, with the live world changing in the window.
+- The scan is a small device in the hand that reads the one nearest thing looked at, part by part (owner: "like in rick and morty").
+- Great performance is a goal of its own (owner): almost nothing is simulated while one flies, since the clock is near real time.
+- Not decided by the owner: three things on the deck at the turn of an age.
+
+2026-12-25, the owner played the first whole Story:
+- "tips from the prototype dissapear, and I had to intuitively guess that I need something to press to fix the ship and so on". So: a quiet line of keys stands all the time, and a short hint stands beside the thing that can be used now, until it is learned.
+- "we shouldn't draw such view from ship, it kinda makes this screen with view from ship boring after few plays, so let's just keep camera where it was when we enter the ship". So: the cabin view goes; aboard and asleep one sees the ship from outside, and the land changes round her.
+- "we see these ship board icons, but not quite clear what they means. Of course we shouldn't tell all the info to hero, but he should be at least able to find it out step by step". So: a gauge says its name and state when pointed at, gives a clue first and the remedy once learned, and marks where to go when it first runs low.
+- "game start not very intuitive, like I can fly but something attracts me to the system I need". So: her engine is visibly out while she drifts, and from the first star on nothing pulls her unseen.
+- "I can't scan anything from the ship in space, while it was in prototype". It was left out when the scanner came over from the prototype. So: the scan works in flight too, and what it tells is how the pilot learns which world helps with what.
+
+2026-12-25, growing by finding out. The owner: "we can limit some powers of the hero and his ship, by making little skill up mechanics, by making him scanning bodies on planets and moons, giving him science scores, and useful materials, just need to make it balanced and not overcomplicated. A lot of text tips is our enemy - remember."
+- Hints are pictures: a drawn key or mouse button beside the thing, two or three words at the very most. A gauge answers with little pictures (a drop, an arrow, a leaf) and one word.
+- First draft, before an independent look: one kind of science, earned by the first scan of each new thing (never twice for the same, rarer gives more); two materials, iron and one rare; four parts of the ship that grow in three steps each (engine: how far and fast; skin: heat, closer to suns and hot worlds; tank: air and fuel; scanner: how far and what it tells). Science opens a step, metal builds it, by hand at the part itself, and one sees it on the ship. No tree, no menu, no points to spend elsewhere. The first step within ten minutes, and never a wall that ends a Story.
+- After the independent look, the first version is smaller; two parts grow, each one felt at once:
+  1. The eye (scanner), 6 finds and the old ship's lens, lifted from the wreck and welded to the nose by hand: from space a scanned world shows where water, iron and gleaming things lie, so one lands on purpose.
+  2. The jump, 11 finds and a gleaming lump from an airless world of the first star: the engine reaches another star. Built together with the jump itself.
+  - Finds: one for each new kind of thing scanned on the ground, ever, and one for each world first read on the ground; none from space alone, never twice, never spent. The smallest first star counted has 12, so nobody is walled in.
+  - Without words: a find sends a spark into the ship; scanning one's own part shows its grown shape with sockets that fill, and one socket in the shape of the missing piece.
+  - Later: skin against heat with the black hole, metal of dead stars, choosing among three as three rare pieces after a sleep. Left out: tanks (they only spare a refill), prices in iron, any menu.
+
+2026-12-25, the pilot (design with pictures, then an independent look; not confirmed by the owner):
+- The pilot gains a leap (spring hoops from the other pilot) and later a small drone. The leap is tried on today's ground first and must be a pleasure by itself, before any cleft is laid.
+- The other pilot is the older self who went through the Singularity at home, came out with this same burst and woke a little earlier. So prints, a stain and a dark station of theirs can be here.
+- Traces: the wreck; old prints (scanning one's own print is an early find); a fresh green stain at the second star, sown by the Story during the jump; the station and the drone; last, the wreck's weld with a knob where the player's own hand let go. Every closed weld leaves such a knob for good.
+- The painted stone in the village on one's own first world shows the pilot: a warm moment, no trace.
+- Left out: the frosted helmet close-up (a full-screen view again), the dragged leg. Later: arm band, bleached suit, thrown drone, station in side view.
+- Keys on foot: Space leaps; home is a click on the ship or the ladder.
+- Map and jump: built, reviewed twice, ready to join (not in the game yet). First villages: built, being mended after two reviews. The dark station in side view is the next slice: one at the first star one jumps to, left, right and jump, a chart to take home, the drone that pulls one back.
+
+2026-12-25, landed: the start menu with Story and Explore, the sim's side of Story (seeds on boots, the first star, sleep), and Story itself: flight, landing, walking, taking and welding by hand, the scan on the ground and in space, needs and damage, sleep seen from outside. The welcome window and the note on what happened while away are gone with their tests. Rules version 24. Before landing: both reviewers ready; 5442 tests pass in the quick run. The steppers and the globe desk in `tests/clouds.test.ts` and the end of the pace in `tests/story-start.test.ts` (11 to 40) were pinned anew.
+Built and not landed yet: star map and jump, the ship's eye, villages, the leap with its cleft, the dark station. The owner on the station: "increase size of such buildings (or to be specific, allow it to be bigger or smaller depending on body purposes)".

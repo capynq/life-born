@@ -13,8 +13,8 @@ export interface TickLoop {
   stop(): void
 }
 
-function frameIntervalMs(speed: number): number {
-  return 1000 / (speed > FAST_FRAME_ABOVE ? FAST_FRAME_HZ : FRAME_HZ)
+function frameIntervalMs(host: SimHost): number {
+  return 1000 / host.tempo.frameHz(host.speed * host.paceScaleNow > FAST_FRAME_ABOVE ? FAST_FRAME_HZ : FRAME_HZ)
 }
 
 export function startTickLoop(host: SimHost, emit: (result: TickResult) => void, emitSave?: (save: WorkerSave) => void, fault?: (info: FaultInfo) => void): TickLoop {
@@ -38,14 +38,14 @@ export function startTickLoop(host: SimHost, emit: (result: TickResult) => void,
     const now = performance.now()
     const realMs = now - last
     last = now
-    const backlog = host.advance(realMs, SLICE_MS)
+    const backlog = host.advance(realMs, host.tempo.sliceMs(SLICE_MS))
     const postedAt = performance.now()
     const saving = emitSave !== undefined && host.wantsSave(postedAt)
     /* Inside `attempt` the universe is only read: whatever changes it runs outside, and a throw there stops the sim as a step's does. */
     if (saving || now >= nextFrameAt) {
       const news = host.drainNews()
       attempt('frame', () => emit(host.snapshot(postedAt, news)), fault)
-      nextFrameAt = Math.max(nextFrameAt + frameIntervalMs(host.speed * host.paceScaleNow), now)
+      nextFrameAt = Math.max(nextFrameAt + frameIntervalMs(host), now)
     }
     if (saving) {
       const taken = host.takeSave(postedAt)

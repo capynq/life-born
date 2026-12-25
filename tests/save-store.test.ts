@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { Snapshot } from '../src/engine/snapshot'
-import { commitSave, memorySaveStore, memoryStorage, openSaveStore, readIndex, KEEP_UNIVERSES } from '../src/save/db'
+import { commitSave, memorySaveStore, memoryStorage, openSaveStore, readIndex, writeIndex, KEEP_UNIVERSES } from '../src/save/db'
 import { RULES_VERSION, SAVE_FORMAT, universeKey, type SaveRecord, type UniverseOptions } from '../src/save/format'
 import { packRecord } from '../src/save/packed'
 import { FeedLog } from '../src/ui/feedPolicy'
@@ -33,6 +33,7 @@ function recordFor(seed: number, savedAt: number): SaveRecord {
     key: universeKey(seed, OPTIONS),
     seed,
     options: OPTIONS,
+    mode: 'explore',
     savedAt,
     steps: 9000,
     format: SAVE_FORMAT,
@@ -54,8 +55,6 @@ function recordFor(seed: number, savedAt: number): SaveRecord {
       haloPairs: [],
       lateStory: { eras: new LateEras().exportState(), births: 0, worldSeen: false, light: 1, lightAtWaning: null, lastTime: null, beats: new LateBeats().exportState() },
       outsideZone: [],
-      away: { sinceSimTime: 0, starsBorn: 0, supernovae: 0, starsLost: 0, holeMerges: 0, novae: 0 },
-      lastSeen: { steps: 9000, simTime: 300, wallMs: 0 },
       view: { x: 0, y: 0, zoom: 1, speed: 1, selectedBody: null, following: false },
     },
   }
@@ -76,18 +75,81 @@ describe('save store', () => {
     expect(await store.get('missing')).toBeUndefined()
   })
 
-  test('the index keeps the three newest universes', async () => {
-    const store = memorySaveStore()
-    const storage = memoryStorage()
-    const records = [recordFor(1, 1), recordFor(2, 2), recordFor(3, 3), recordFor(4, 4)]
-    for (const record of records) {
-      await commitSave(store, storage, packRecord(record))
+  describe('with three universes kept', () => {
+    async function three() {
+      const store = memorySaveStore()
+      const storage = memoryStorage()
+      for (const seed of [1, 2, 3]) {
+        expect((await commitSave(store, storage, packRecord(recordFor(seed, seed)))).stored).toBe(true)
+      }
+      const seeds = (): number[] => readIndex(storage).map(({ seed }) => seed)
+      const has = async (seed: number): Promise<boolean> => (await store.get(universeKey(seed, OPTIONS))) !== undefined
+      return { store, storage, seeds, has }
     }
-    expect(KEEP_UNIVERSES).toBe(3)
-    const index = readIndex(storage)
-    expect(index.map((entry) => entry.seed)).toEqual([4, 3, 2])
-    expect(await store.get(records[0].key)).toBeUndefined()
-    expect(await store.get(records[3].key)).toBeDefined()
+
+    test('a fourth costs none that nobody gave up', async () => {
+      const { store, storage, seeds, has } = await three()
+      expect(KEEP_UNIVERSES).toBe(3)
+      for (const replaces of [undefined, 'one that is not kept']) {
+        expect(await commitSave(store, storage, packRecord(recordFor(4, 4)), replaces)).toEqual({ stored: false, orphaned: 0 })
+      }
+      expect(seeds()).toEqual([3, 2, 1])
+      expect([await has(1), await has(4)]).toEqual([true, false])
+    })
+
+    test('the one that was given up goes, by its key and not by its age', async () => {
+      const { store, storage, seeds, has } = await three()
+      expect((await commitSave(store, storage, packRecord(recordFor(4, 4)), universeKey(2, OPTIONS))).stored).toBe(true)
+      expect(seeds()).toEqual([4, 3, 1])
+      expect([await has(1), await has(2), await has(4)]).toEqual([true, false, true])
+    })
+
+    test('a save that fails, in the store or on the list, costs none of the three', async () => {
+      const full = (): never => {
+        throw new Error('quota')
+      }
+      const given = universeKey(2, OPTIONS)
+      const { store, storage, seeds, has } = await three()
+      const four = packRecord(recordFor(4, 4))
+      expect(commitSave({ ...store, put: async () => full() }, storage, four, given)).rejects.toThrow('quota')
+      expect(commitSave(store, { ...storage, setItem: full }, four, given)).rejects.toThrow()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(seeds()).toEqual([3, 2, 1])
+      expect(await Promise.all([1, 2, 3, 4].map(has))).toEqual([true, true, true, false])
+    })
+
+    test('a list that cannot be written does not take back a universe that is on it', async () => {
+      const { store, storage } = await three()
+      const later = packRecord({ ...recordFor(2, 9), steps: 9999 })
+      const shut = { ...storage, setItem: () => {
+        throw new Error('quota')
+      } }
+      expect(await commitSave(store, shut, later, later.key)).toEqual({ stored: true, orphaned: 0 })
+      expect((await store.get(later.key))?.steps).toBe(9999)
+    })
+
+    test('room that another page took meanwhile is not taken back', async () => {
+      const { store, storage, seeds, has } = await three()
+      const [gone, ...left] = readIndex(storage)
+      writeIndex(storage, left)
+      const slow = { ...store, put: async (record: Parameters<typeof store.put>[0]) => {
+        await store.put(record)
+        writeIndex(storage, [gone, ...left])
+      } }
+      expect(await commitSave(slow, storage, packRecord(recordFor(4, 4)))).toEqual({ stored: false, orphaned: 0 })
+      expect(seeds()).toEqual([3, 2, 1])
+      expect(await Promise.all([1, 2, 3, 4].map(has))).toEqual([true, true, true, false])
+    })
+
+    test('a universe is written over only by itself', async () => {
+      const { store, storage } = await three()
+      const later = packRecord({ ...recordFor(2, 9), steps: 9999 })
+      expect((await commitSave(store, storage, later)).stored).toBe(false)
+      expect((await store.get(later.key))?.steps).toBe(9000)
+      expect((await commitSave(store, storage, later, later.key)).stored).toBe(true)
+      expect((await store.get(later.key))?.steps).toBe(9999)
+      expect(readIndex(storage)).toHaveLength(3)
+    })
   })
 
   test('a blocked IndexedDB resolves to null', async () => {

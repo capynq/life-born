@@ -324,10 +324,11 @@ describe('the clock of the clouds', () => {
     expect(run(1, true)).toBe(0)
   })
 
-  test('is stepped once a frame, with the winds, by the draw phase alone, so the map moves without a card or a close-up', () => {
+  test('is stepped once a frame, with the winds, by the draw phase alone, so the map moves without a card or a close-up; the worker of the globes of Story has clocks of its own', () => {
     const root = new URL('../src/', import.meta.url).pathname
-    const steppers = [...new Bun.Glob('**/*.ts').scanSync(root)].filter((file) => /\b(cloudClock|driftClock)\.step\(/.test(readFileSync(root + file, 'utf8')))
-    expect(steppers).toEqual(['app/phases/drawPhase.ts'])
+    const having = (what: RegExp): string[] => [...new Bun.Glob('**/*.ts').scanSync(root)].filter((file) => what.test(readFileSync(root + file, 'utf8'))).sort()
+    expect(having(/\b(cloudClock|driftClock)\.step\(/)).toEqual(['app/phases/drawPhase.ts', 'story/globes/globeDesk.ts'])
+    expect(having(/from '[^']*\/globeDesk'/)).toEqual(['story/globes/globe.worker.ts'])
   })
 
   test('a long gap does not jump it', () => {

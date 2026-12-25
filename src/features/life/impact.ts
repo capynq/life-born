@@ -1,11 +1,12 @@
 import type { Region } from '../../engine/region'
 import { BIN_S } from '../../systems/bombardment'
-import { LIFE_CAUSE, lifeImpact } from '../../systems/life'
+import { LIFE_CAUSE, lifeImpact, type LifeSlot } from '../../systems/life'
+import { seedLife } from '../../systems/lifeCarried'
 import type { PlanetSpec } from '../../systems/types'
 import type { SystemRecord } from '../planetSystems/types'
-import { hostFacts, type HostFacts } from './facts'
+import { hostFacts, isCandidate, stateNow, type HostFacts } from './facts'
 import { readMoonsOf } from './moonRead'
-import { readHost } from './read'
+import { announceStep, readHost } from './read'
 import { touchLife } from './stamp'
 
 const lifeOn = (region: Region, record: SystemRecord): boolean => record.life !== undefined && region.installed.includes('life')
@@ -61,4 +62,34 @@ export function mergerLife(region: Region, hostId: number, record: SystemRecord)
   if (host >= 0 && lifeOn(region, record)) {
     readMoonsOf(region, host, record, region.time, undefined)
   }
+}
+
+/* One planet slot of a host read to now: whether the world is there, and its life entry if it has one. */
+export function lifeSlotNow(region: Region, host: number, record: SystemRecord, slot: number): { there: boolean; entry: LifeSlot | undefined } {
+  const facts = hostFacts(region, host, record)
+  const planet = facts?.spec.planets[slot]
+  if (facts === undefined || planet === undefined || !isCandidate(facts, planet)) {
+    return { there: true, entry: undefined }
+  }
+  readHost(region, facts, region.time, facts.traits)
+  return { there: stateNow(facts, planet) !== null, entry: record.life?.find((entry) => entry.slot === slot) }
+}
+
+/* Carried life on a world already read by lifeSlotNow (seedLife); false when it takes nothing over. */
+export function seedLifeAt(region: Region, host: number, record: SystemRecord, slot: number): boolean {
+  const life = record.life ?? []
+  const k = life.findIndex((entry) => entry.slot === slot)
+  const next = k < 0 ? null : seedLife(life[k])
+  if (next === null) {
+    return false
+  }
+  const entry = life[k]
+  if (next !== entry) {
+    record.life = life.map((candidate, j) => (j === k ? next : candidate))
+    touchLife(region)
+  }
+  if (next.rung > entry.rung) {
+    announceStep(region, record.sysId, region.bodies.id[host], host, slot, entry.rung, next.rung, entry.mode, null)
+  }
+  return true
 }

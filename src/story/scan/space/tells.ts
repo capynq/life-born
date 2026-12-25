@@ -1,0 +1,34 @@
+import type { RigPrep } from '../../../render/closeBodyRig'
+import type { PlanetClass } from '../../../systems/types'
+import { canLand, rungOf } from '../../land/ground/groundWorld'
+import { lumpsOf } from '../../hands/yard/yard'
+import type { World } from '../../system/storySystem'
+import { TELL, type Tell } from './space.constants'
+
+const COLD: ReadonlySet<PlanetClass> = new Set(['frozen', 'icy-ocean'])
+const WET: ReadonlySet<PlanetClass> = new Set(['ocean', 'temperate'])
+
+/* The one thing worth knowing of a world, from its own facts: what one would find there, or why one cannot come down. */
+export function tellOf(w: Pick<World, 'giant' | 'cls' | 'moon'>, prep: RigPrep): Tell {
+  if (w.moon < 0) {
+    if (w.giant) {
+      return TELL.gas
+    }
+    if (!canLand(prep)) {
+      return w.cls === 'greenhouse' ? TELL.hot : TELL.haze
+    }
+    if (w.cls === 'lava') {
+      return TELL.lava
+    }
+    if (rungOf(prep) > 0) {
+      return TELL.life
+    }
+    if (WET.has(w.cls)) {
+      return TELL.water
+    }
+    if (COLD.has(w.cls)) {
+      return TELL.ice
+    }
+  }
+  return lumpsOf(prep, w.moon >= 0 || w.cls === 'barren') > 0 ? TELL.iron : TELL.rock
+}

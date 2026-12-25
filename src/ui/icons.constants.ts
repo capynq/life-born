@@ -33,6 +33,8 @@ export const ICONS = {
   hide: ['wwwwwwwwwo', 'wcccccctor', 'wuuuuuuorS', 'wuuuuuorhS', 'wuuuuorbuh', 'wuuuorbbuh', 'wuuorbbbuh', 'mhorhhhhhh', '.or.......', 'or........'],
   clouds: ['....www...', '.ww.wwwm..', 'wwwwwwwmm.', 'wwwwwwmmmm', 'wwmmwmmmmh', '.mmmmhhhh.', '..........', '..sggssb..', '.sgglgsbb.', 'sggfgbbbbu'],
   starCount: ['....w.....', '....w.....', '...wwi....', 'wwwwwiiiB.', '.wwwwiiB..', '..wwwiB...', '..wwiiB...', '.wwi.iBB..', '.wi...BB..', '..........'],
+  galaxy: ['..........', '....uuuu..', '..uubssuu.', '.uub...bbu', '.ub.py..bu', 'ub..yp.bu.', 'ubb...buu.', '.uussbuu..', '..uuuu....', '..........'],
+  spark: ['..........', '....c.....', '....c.....', '....i.....', '.cciwicc..', '....i.....', '....c.....', '....c.....', '..........', '..........'],
   rise: ['..........', '..........', '....ll....', '...lggf...', '..lgggff..', '.lgggggff.', 'lggggggfff', '..........', '..........', '..........'],
   fall: ['..........', '..........', '..........', 'PrrrrrrrRR', '.PrrrrrRR.', '..PrrrRR..', '...PrRR...', '....RR....', '..........', '..........'],
   chevron: ['..........', '..........', '.ww....mm.', '.wwm..mmh.', '..wwmmmh..', '...wmmh...', '....mh....', '..........', '..........', '..........'],

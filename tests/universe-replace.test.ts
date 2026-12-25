@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { entryOf, type SaveRecord } from '../src/save/format'
 import { packRecord } from '../src/save/packed'
 import { memorySaveStore, memoryStorage, readIndex, writeIndex } from '../src/save/db'
+import { begunWith, noteBegun } from '../src/save/begun'
 import { openUniverseBytes } from '../src/save/universeIO'
 import { writeUniverseFile } from '../src/save/universeFile'
 import { replaceView } from '../src/ui/replacePanel'
@@ -66,5 +67,37 @@ describe('opening a file when three universes are stored', () => {
     const result = await openUniverseBytes(bytes, store, storage, async () => true)
     expect(result).toEqual({ ok: true, seed: record.seed })
     expect(readIndex(storage).map((e) => e.seed).sort((a, b) => a - b)).toEqual([102, 103, record.seed].sort((a, b) => a - b))
+  })
+
+  test('a reload goes on with the opened file, not with a universe begun before it', async () => {
+    const { store, storage, record } = await storedThree()
+    const globals = globalThis as unknown as Record<string, unknown>
+    globals.window = { sessionStorage: memoryStorage() }
+    try {
+      noteBegun({ seed: record.seed, mode: 'story' })
+      await openUniverseBytes(await writeUniverseFile(record), store, storage, async () => false)
+      expect(begunWith(record.seed)?.mode).toBe('story')
+      await openUniverseBytes(await writeUniverseFile(record), store, storage, async () => true)
+      expect(begunWith(record.seed)).toBeNull()
+    } finally {
+      delete globals.window
+    }
+  })
+
+  test('a file of a universe that is kept at another moment asks before it takes its place', async () => {
+    const { store, storage, record } = await storedThree()
+    await openUniverseBytes(await writeUniverseFile(record), store, storage, async () => true)
+    const earlier = await writeUniverseFile({ ...record, steps: record.steps - 100 })
+    const asked: [number, boolean][] = []
+    const ask = (answer: boolean) => async ({ seed }: { seed: number }, same: boolean) => {
+      asked.push([seed, same])
+      return answer
+    }
+    expect((await openUniverseBytes(earlier, store, storage, ask(false))).ok).toBe(false)
+    expect((await store.get(record.key))?.steps).toBe(record.steps)
+    expect((await openUniverseBytes(earlier, store, storage, ask(true))).ok).toBe(true)
+    expect((await store.get(record.key))?.steps).toBe(record.steps - 100)
+    expect(asked).toEqual([[record.seed, true], [record.seed, true]])
+    expect(readIndex(storage)).toHaveLength(3)
   })
 })

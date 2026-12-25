@@ -172,26 +172,25 @@ export class TipLayer {
   }
 }
 
-export function createTipLayer(parent: HTMLElement): TipLayer {
+/* `until` lets a layer that does not live as long as the page take its listeners along. */
+export function createTipLayer(parent: HTMLElement, until?: AbortSignal): TipLayer {
   const node = element('div', 'tooltip')
   parent.append(node)
   const layer = new TipLayer(node)
-  window.addEventListener('resize', () => {
-    layer.clear()
-  })
-  window.addEventListener('blur', () => {
-    layer.clear()
-  })
+  const listening = { signal: until }
+  const clear = (): void => layer.clear()
+  window.addEventListener('resize', clear, listening)
+  window.addEventListener('blur', clear, listening)
   document.addEventListener('focusin', (event) => {
     if (event.target instanceof HTMLInputElement) {
       layer.clear()
     }
-  })
+  }, listening)
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       layer.clear()
     }
-  })
+  }, listening)
   return layer
 }
 

@@ -90,7 +90,8 @@ export class FrameIntake {
   private readonly client: Pick<SimClient, 'latest' | 'onFrame'>
   private readonly images = new ImagedPositions()
 
-  constructor(client: Pick<SimClient, 'latest' | 'onFrame'>) {
+  /* `onFirst` hears of the first frame drawn, and is let go. */
+  constructor(client: Pick<SimClient, 'latest' | 'onFrame'>, private onFirst?: () => void) {
     this.client = client
     client.onFrame = (frame) => {
       this.clock.push(frame)
@@ -110,7 +111,12 @@ export class FrameIntake {
   }
 
   noteDrawn(view: BodyView, frame: FrameData, at: number, systemTime: number, selectGas: boolean): void {
+    const first = this.drawn === null
     this.drawn = { pick: { ...snapshotForPick(view, frame), selectGas }, at, systemTime }
+    if (first) {
+      this.onFirst?.()
+      this.onFirst = undefined
+    }
   }
 
   massOf(id: number): number | undefined {

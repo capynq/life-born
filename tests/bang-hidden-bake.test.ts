@@ -55,7 +55,7 @@ function starting() {
     () => void count.failed++,
     tiles,
   )
-  return { count, tiles, go: () => go({ kind: 'fresh' } as unknown as BootPlan, { store: null, notice: null }) }
+  return { count, tiles, go: () => go({ kind: 'fresh' } as unknown as BootPlan, { mode: 'explore', store: null, notice: null }) }
 }
 
 describe('the plasma baked before the game in a hidden tab', () => {

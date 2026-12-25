@@ -18,6 +18,10 @@
 
 `SelectionControl` owns the follow flag (`GalaxyWatch` stores it; others read a `SelectionView`). `Camera.place` is the one writer of the camera pose. `WorldWatch` is the one sender of `watchWorld` (order: a dev pin, the home of the civilisation watch mode follows, the selected home world, the home of the civilisation the clock hold looks at). `ImpactLook` is the one sender of `watchImpacts`, `TripWatch` of `watchTrips`. `ViewRoom` owns the part of the screen the low card leaves free (`Camera.holdRoom` is its one way into the camera). Route new writes through them; `tests/one-writer.test.ts` checks.
 
+## Start menu
+
+`StartMenu` (`menu/startMenu.ts`) is handed to `bootSaves` as `showMenu` and wraps the game's start, so the chosen picture stays until the game has drawn. `bootSaves` (`src/save/startup.ts`) shows it except for a lab, `autobang`, `resume=0` or a seed no save has while there is room to keep it; after a universe the worker would not take it comes back, that card marked. A mode opens in `menu/modes.constants.ts`, reaches the game as `StartEnv.mode` and is saved with the universe (`SaveRecord.mode`), so a kept Story comes back as `plan.kind` 'resume' with `mode` 'story'. `main.ts` hands it to the saves and always runs Explore. `MenuFilm` moves the pictures; a kept universe ends on its saved view.
+
 ## Focus and pairs
 
 - The selection is the only focus: wheel and pointer never change it, a click selects and follows, an empty click lets go at map and system zoom only. A star is drawn once, where it really is; no copy of the sun in a planet's sky.

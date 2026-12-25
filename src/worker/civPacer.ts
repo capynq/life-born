@@ -1,4 +1,5 @@
 import type { CivLoop } from '../engine/civClock'
+import { bangEpoch } from '../features/bang'
 import type { Region } from '../engine/region'
 import { worldsAfterRun } from '../features/worlds'
 import { YEARS_PER_GAME_SECOND } from '../systems/star'
@@ -79,6 +80,10 @@ export class CivPacer {
     }
     const offset = Math.max(0, live.civ.year() - live.base)
     return offset === 0 ? 0 : (offset + 0.5) / YEARS_PER_GAME_SECOND
+  }
+
+  yearNow(): number {
+    return this.worldYear(this.region.epochTime(), bangEpoch(this.region) === 'singularity')
   }
 
   /* Years since the bang: the loop's own year once it runs, else the epoch clock, and 0 before the bang. */

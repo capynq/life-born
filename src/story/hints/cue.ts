@@ -1,0 +1,23 @@
+/* What a hint can show, each an act of the pilot's own hand. */
+export type Act = 'begin' | 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'stow' | 'aboard' | 'sleep' | 'rise' | 'out' | 'scan'
+
+/* An act that can be done right now, and in cells of the picture the top of the thing it is about. */
+export interface Cue {
+  act: Act
+  x: number
+  y: number
+  /* Too far off for his arms: the keys take him there first. */
+  far?: boolean
+  /* The very spot, where the hint itself has to stand off from it. */
+  to?: { x: number; y: number }
+}
+
+/* Where one is, as far as the keys are concerned; `none` has no keys to show. */
+export type Place = 'none' | 'drift' | 'cold' | 'fly' | 'over' | 'down' | 'low' | 'foot' | 'aboard' | 'asleep'
+
+/* What a scene tells of what can be done in it. */
+export interface Tells {
+  readonly place?: Place
+  /* All that can be done now, the most wanted first. */
+  cues?(): readonly Cue[]
+}

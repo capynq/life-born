@@ -1,0 +1,31 @@
+import { TAU } from '../base/math'
+import type { Part } from '../flight/needs'
+
+/* How far his arms reach from his breast, in cells, and how he takes and lets go. `brief` seconds and `still` cells tell a click from a pull. */
+export const ARM = { reach: 32, breast: 12, over: 24, brief: 0.28, still: 7, own: 12, thing: 11, pool: 19, near: 14, swift: 150 } as const
+
+/* How eagerly what he holds follows: toward the pointer, and over his head. */
+export const EAGER = 13
+
+/* Cells a second a second, how a thing springs up from the ground, and how fast the deep sea gives iron back. */
+export const FALL = { pull: 95, bounce: 0.34, slide: 0.55, soft: 26, deep: 52, blunt: 0.4, step: 3 } as const
+
+/* What is sent to her takes so many seconds. */
+export const SEND_S = 0.3
+
+/* The torch: how far one stands from the seam, how fast the flame goes by hand and by key, how near it finds the seam and how wide it melts. */
+export const TORCH = { near: 38, key: 46, seam: 13, hand: 46, push: 26, snap: 6, melt: 2.6, off: 4, hot: 95, cold: 34, ring: 26 } as const
+
+/* Where each part of her is mended: along her, across her, and how high, in half lengths and cells. */
+export const ANCHOR: Record<Part, readonly [number, number, number]> = { engine: [-0.6, 0.02, 7], fins: [-0.38, 0.62, 5], window: [0.4, 0, 9], legs: [-0.6, -0.66, -1] }
+
+/* What a plate mends, and what the hatch takes of what is brought. */
+export const PLATE = { mends: 0.5, whole: 0.9 } as const
+export const GIVES = { water: { air: 0.34, fuel: 0.04 }, green: { air: 0.8, fuel: 0 } } as const
+
+/* The gap round a plate set on her, corner by corner, and how long a closed one is still seen. */
+export const SEAM_WAY = [[-9, -4], [-8, 1], [-5, 4], [0, 5], [5, 4], [8, 1], [9, -4]] as const
+export const SEAM = { cools: 0.55, least: 0.01, gone: 2.2, fades: 0.8 } as const
+
+/* Twelve ways round, for looking about. */
+export const ROUND_ABOUT: readonly (readonly [number, number])[] = Array.from({ length: 12 }, (_, k) => [Math.cos((k / 12) * TAU), Math.sin((k / 12) * TAU)] as const)

@@ -1,3 +1,4 @@
+import { actsFrame } from '../features/acts/frame'
 import { handFrame } from '../features/hand/frame'
 import { BINARY_COMPONENT, pairFrameOf } from '../features/binaries'
 import { bangEpoch } from '../features/bang'
@@ -134,6 +135,9 @@ export function allocateFrame(capacity: number): FrameData {
     civShips: new Float64Array(0),
     ...emptySwarmTables(),
     hand: new Float64Array(0),
+    acts: new Float64Array(0),
+    runTo: -1,
+    runFrom: 0,
     ...emptyWorldTables(),
     ...emptyImpactTables(),
     ...emptySysTripTables(),
@@ -166,6 +170,7 @@ export function fillFrame(region: Region, frame: FrameData): void {
   Object.assign(frame, civFrame(region))
   Object.assign(frame, swarmFrame(region))
   frame.hand = handFrame(region)
+  frame.acts = actsFrame(region)
   Object.assign(frame, worldFrame(region))
   if (region.hasComponent(BINARY_COMPONENT)) {
     for (let i = 0; i < n; i++) {

@@ -1,0 +1,312 @@
+import type { Cradle } from '../features/acts/cradle'
+import { Kindle } from './adrift/kindle'
+import { universeKey, type SaveRecord } from '../save/format'
+import { localIndexStorage, type SavePersistence } from '../save/persist'
+import type { StartEnv } from '../save/startup'
+import { Kind } from '../sim/bodies'
+import { Voice } from './dash/answer/voice'
+import type { Act } from './hints/cue'
+import type { Input } from './flight/input'
+import { Flight } from './flight/flight'
+import type { Needs } from './flight/needs'
+import type { Facing } from './globes/messages'
+import type { GlobeClient } from './globes/globeClient'
+import { PLACE_S, SLEEP_YEARS } from './keep/keep.constants'
+import { logbookOf, type Kept, type Universe } from './keep/logbook'
+import { lastPlace, notePlace } from './keep/place'
+import type { Lore } from './lore/lore'
+import { Finds, noFinds, type FindsState } from './hands/finds'
+import { wreckWorldOf } from './play/wreckWorld'
+import type { StoryState } from './keep/storyState'
+import { Waking } from './keep/waking'
+import { newPose, type Pose } from './paint/shipPaint'
+import { Backdrop } from './play/backdrop'
+import { FlightScene } from './play/flightScene'
+import { Landings } from './play/landings'
+import type { Loop } from './play/loop'
+import { WATCH } from './play/play.constants'
+import type { Stage } from './play/stage'
+import { StarWatch, systemOf } from './play/starWatch'
+import { WorldNews } from './play/worldNews'
+import { Scout } from './scan/space/scout'
+import type { Universe as Sky } from './sky/universe'
+import type { SkyView } from './sky/view'
+import { Arrival } from './start/arrival'
+import type { Burst } from './start/burst'
+import type { Castaway } from './start/castaway'
+import { cradleWorker, type Found } from './start/cradle'
+import type { Link } from './start/link'
+import { Opening, type Left } from './start/opening'
+import { ARRIVE, VIEW, WAKE } from './start/start.constants'
+import { globeTime, moveWorlds, type StorySystem, type World } from './system/storySystem'
+import { starFactsAt, type StarFacts } from './system/starFacts'
+
+export interface JourneyPorts {
+  loop: Loop
+  stage: Stage
+  input: Input
+  link: Link
+  sky: Sky
+  globes: GlobeClient
+  needs: Needs
+  lore: Lore
+  /* Hears of each act the hints show, once it is done. */
+  did: (act: Act) => void
+  burst: Burst
+  calm: boolean
+  universe: Universe
+  env: StartEnv
+}
+
+/* Her time at one star. */
+interface Stay {
+  cradle: Cradle
+  since: number
+  scene: FlightScene
+  landings: Landings
+  watch: StarWatch
+  finds: Finds
+}
+
+const wetWorldOf = ({ worlds, facts }: StorySystem, slot: number): World | undefined => worlds.find((w) => w.moon < 0 && facts.planets[w.planet].slot === slot)
+
+/* Her first world in the light it has when she comes to rest there. */
+function facingOf(system: StorySystem, slot: number, since: number, turn: number | null): Facing | null {
+  const world = wetWorldOf(system, slot)
+  if (world === undefined) {
+    return null
+  }
+  moveWorlds(system, ARRIVE.lastsS)
+  const far = Math.hypot(world.x, world.y)
+  return { id: world.id, lx: -world.x / far, ly: -world.y / far, time: globeTime(since, ARRIVE.lastsS), turn }
+}
+
+/* One Story from star to star: from the opening or a save to her worlds, what is kept of it, and what becomes of the worlds meanwhile. */
+export class Journey {
+  stay: Stay | null = null
+  private readonly book: SavePersistence
+  private readonly key: string
+  private readonly storage = localIndexStorage()
+  private noteIn = PLACE_S
+  private readIn = 0
+  private year = 0
+
+  constructor(private readonly ports: JourneyPorts) {
+    const { universe, env, link } = ports
+    this.key = universeKey(universe.seed, universe.options)
+    this.book = logbookOf(universe, env, link.client, () => this.kept())
+    link.heard = (event) => {
+      if (this.stay?.watch.concerns(event) === true) {
+        this.readIn = WATCH.readS
+      }
+    }
+    window.addEventListener('blur', () => this.stay?.landings.wake())
+    window.addEventListener('pagehide', () => this.leave())
+    document.addEventListener('visibilitychange', () => this.leave())
+    this.book.bindPageEvents()
+  }
+
+  /* The scene a new Story begins with. */
+  opening(begun = false): Opening {
+    const { link, sky, burst, input, needs, calm, stage, universe } = this.ports
+    const { ask, close } = cradleWorker(universe.seed)
+    const onward = ({ found, view, ship }: Left): void => {
+      close()
+      this.arrive(found, view, ship)
+    }
+    return new Opening({ link, universe: sky, burst, input, needs, calm, ask, begun, cell: stage.cell, onward })
+  }
+
+  /* The scene a kept Story begins with; `shown` is told once there is something to see. */
+  waking(record: SaveRecord, shown: () => void): Waking {
+    const story = lastPlace(this.storage, this.key, record.savedAt, record.page.story)
+    return new Waking(() => {
+      if (this.ports.link.age < 0) {
+        return
+      }
+      if (story === undefined || !this.resume(story, WAKE.lastsS)) {
+        this.adrift()
+      }
+      shown()
+    })
+  }
+
+  /* Once a frame of the page. */
+  step(dt: number): void {
+    const { frame, client } = this.ports.link
+    if (this.stay === null || frame === null) {
+      return
+    }
+    this.noteIn -= dt
+    if (this.noteIn <= 0) {
+      this.noteIn = PLACE_S
+      this.note()
+    }
+    const awake = frame.runTo < 0 || frame.worldYear >= frame.runTo
+    if (awake && frame.worldYear - this.year > SLEEP_YEARS) {
+      this.year = frame.worldYear
+      this.refresh()
+      client.requestSave()
+    }
+    if (this.readIn > 0) {
+      this.readIn -= dt
+      if (this.readIn <= 0) {
+        this.refresh()
+      }
+    }
+  }
+
+  private arrive({ facts, cradle, since }: Found, view: SkyView, ship: Castaway): void {
+    const { w, h } = this.ports.stage.screen
+    const { flight } = this.settle(facts, cradle, since, null, null).scene
+    const wet = facts.planets.findIndex((p) => p.slot === cradle.wet)
+    flight.berth(flight.system.worlds[Math.max(0, wet)], w, h)
+    this.enter(view, ship.pose, ARRIVE.lastsS, ship)
+  }
+
+  /* She goes on at her star as she was. False when that star no longer shines: then only what she carries is hers again. */
+  private resume(story: StoryState, lastsS: number): boolean {
+    const { link, stage, needs, lore } = this.ports
+    const { frame, matter } = link
+    const { w, h } = stage.screen
+    const { cradle, since } = story
+    needs.restore(story.needs)
+    if (story.lore !== undefined) {
+      lore.restore(story.lore)
+    }
+    const index = frame === null ? -1 : frame.id.subarray(0, frame.count).indexOf(cradle.hostId)
+    if (frame === null || index < 0 || frame.kind[index] !== Kind.Star) {
+      return false
+    }
+    const facts = starFactsAt(frame, link.seed, index, since)
+    if (facts.planets.length === 0) {
+      return false
+    }
+    const { flight } = this.settle(facts, cradle, since, story.turn, story.finds ?? null).scene
+    if (!flight.restore(story.flight, w, h)) {
+      flight.berth(flight.system.worlds[0], w, h)
+    }
+    const star = Math.max(0, matter.of(cradle.hostId))
+    const pose = { ...newPose(), x: w / 2, y: h / 2, heading: story.flight.heading, len: WAKE.length }
+    this.enter({ u: matter.u(star), v: matter.v(star), box: this.wide }, pose, lastsS)
+    return true
+  }
+
+  /* How many cells the universe is wide in the last picture before she falls toward her star. */
+  private get wide(): number {
+    return this.ports.stage.screen.w * VIEW.whole * VIEW.nearer
+  }
+
+  private settle(facts: StarFacts, cradle: Cradle, since: number, turn: number | null, found: FindsState | null): Stay {
+    const { link, globes, input, needs, lore } = this.ports
+    const system = systemOf(facts)
+    globes.open(system, facingOf(system, cradle.wet, since, turn))
+    const scene = new FlightScene(new Flight(system, needs), globes, input, since, () => undefined)
+    const watch = new StarWatch(() => link.frame, link.seed, facts, since)
+    const news = new WorldNews(() => link.frame, watch)
+    const finds = new Finds(found ?? noFinds(wreckWorldOf(system, cradle)), lore)
+    scene.scout = new Scout(scene.flight, input, finds)
+    scene.voice = new Voice(scene.flight, input, finds)
+    const landings = new Landings({
+      scene, flight: scene.flight, globes, input, since, calm: this.ports.calm, finds, did: this.ports.did,
+      news: (slot, moon) => news.of(slot, moon),
+      sow: (sysId, slot, cell) => link.client.command({ type: 'act', kind: 'seed', sysId, slot, cell, strength: 1 }),
+      runTo: (year, world) => (year === null ? link.tempo.rest() : link.tempo.sleep(year, world)),
+      renew: () => this.refresh(),
+    })
+    this.stay = { cradle, since, scene, landings, watch, finds }
+    return this.stay
+  }
+
+  /* `castaway`: she comes without an engine, and lights it herself once she is there. */
+  private enter(view: SkyView, pose: Pose, lastsS: number, castaway?: Castaway): void {
+    const { link, sky, input, calm, loop } = this.ports
+    const { stay } = this
+    if (stay === null) {
+      return
+    }
+    link.tempo.rest()
+    link.watching = false
+    this.year = link.frame?.worldYear ?? 0
+    const starId = stay.cradle.hostId
+    const star = Math.max(0, link.matter.of(starId))
+    const place = { u: link.matter.u(star), v: link.matter.v(star) }
+    const free = (): void => loop.go(stay.landings)
+    const done = castaway === undefined ? free : (): void => loop.go(new Kindle({ flight: stay.scene, input, spark: castaway.spark, calm, lit: () => this.ports.did('light'), done: free }))
+    loop.go(new Arrival({ flight: stay.scene, universe: sky, backdrop: new Backdrop(), input, starId, star: place, calm, lastsS, castaway, done }, view, pose))
+    link.client.setAutosave(this.book.autosaveMs)
+    link.client.requestSave()
+  }
+
+  /* Her star is gone: the light of the universe again, until another one is found. */
+  private adrift(): void {
+    const { link, loop } = this.ports
+    this.stay = null
+    link.client.setAutosave(0)
+    link.watching = true
+    loop.go(this.opening(true))
+  }
+
+  /* Reads her star again, and shows what has become of its worlds. */
+  private refresh(): void {
+    const { stay } = this
+    if (stay === null || stay.landings.asleep) {
+      return
+    }
+    const { watch, scene, landings } = stay
+    const { system } = scene.flight
+    watch.look()
+    const how = watch.against(system.facts)
+    if (how === 'same') {
+      return
+    }
+    if (how === 'changed') {
+      system.facts = watch.facts
+      for (const world of system.worlds) {
+        if (world.moon < 0) {
+          world.cls = watch.facts.planets[world.planet].state.cls
+        }
+      }
+      this.ports.globes.renew(system)
+    } else if (!landings.down) {
+      this.moveOn(stay)
+    }
+  }
+
+  /* Her worlds are others now, or her star is out. The land is left first: every plate in it is in her hold before she is written down. */
+  private moveOn(stay: Stay): void {
+    stay.landings.land.close()
+    if (!this.resume(this.storyOf(stay), 0)) {
+      this.adrift()
+    }
+  }
+
+  /* What is still in his hands or not yet welded is hers again after a pause. */
+  private storyOf({ cradle, since, scene, landings, finds }: Stay): StoryState {
+    const needs = { ...this.ports.needs.state, hold: landings.land.works.hands.plates }
+    const wet = wetWorldOf(scene.flight.system, cradle.wet)
+    return { cradle, since, turn: wet === undefined ? null : this.ports.globes.turnOf(wet.id), flight: scene.flight.state, needs, finds: finds.state, lore: this.ports.lore.state }
+  }
+
+  private kept(): Kept | null {
+    const { stay } = this
+    const { frame } = this.ports.link
+    const index = stay === null || frame === null ? -1 : frame.id.subarray(0, frame.count).indexOf(stay.cradle.hostId)
+    if (stay === null || frame === null || index < 0) {
+      return null
+    }
+    return { story: this.storyOf(stay), view: { x: frame.x[index], y: frame.y[index], zoom: this.wide / (frame.period || 1) } }
+  }
+
+  /* The page goes out of sight, and no frame of it will call the years off: he wakes before anything is kept. */
+  private leave(): void {
+    this.stay?.landings.wake()
+    this.note()
+  }
+
+  private note(): void {
+    if (this.stay !== null) {
+      notePlace(this.storage, { key: this.key, at: Date.now(), story: this.storyOf(this.stay) })
+    }
+  }
+}

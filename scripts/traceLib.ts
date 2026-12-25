@@ -173,8 +173,6 @@ export const cardRowKeys = async (page: Page): Promise<string[]> => labelsOf(pag
 
 export const zoomBucket = (zoom: number): number => Number(zoom.toPrecision(2))
 
-export const fleshed = (text: string): string => text.replace(/\d[\d.,]*/g, '#')
-
 export const hasHabitable = (lines: string[]): boolean | null => {
   const planets = lines.find((line) => /^planets/i.test(line))
   if (planets === undefined) return null

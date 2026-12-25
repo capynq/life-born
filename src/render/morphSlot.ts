@@ -23,6 +23,9 @@ export function worldLookOf(planet: PlanetSpec, cls: PlanetClass, look: PlanetLo
   const l: WorldLook = { cls, wet: planet.wet, bare: planet.bare === true }
   if (look.life !== undefined && !NO_GROUND.has(cls)) {
     l.life = look.life
+    if (look.sown !== undefined) {
+      l.sown = look.sown
+    }
   }
   if (tempK !== undefined) {
     l.tempK = tempK
@@ -38,10 +41,10 @@ function planetAs(planet: PlanetSpec, l: WorldLook): PlanetSpec {
 }
 
 function lookAs(look: PlanetLook, l: WorldLook): PlanetLook {
-  if (look.life === l.life || NO_GROUND.has(l.cls)) {
+  if ((look.life === l.life && look.sown === l.sown) || NO_GROUND.has(l.cls)) {
     return look
   }
-  return { metals: look.metals, age: look.age, tone: look.tone, ...(look.lum === undefined ? {} : { lum: look.lum }), ...(look.civ === undefined ? {} : { civ: look.civ }), ...(l.life === undefined ? {} : { life: l.life }) }
+  return { metals: look.metals, age: look.age, tone: look.tone, ...(look.lum === undefined ? {} : { lum: look.lum }), ...(look.civ === undefined ? {} : { civ: look.civ }), ...(l.life === undefined ? {} : { life: l.life }), ...(l.sown === undefined ? {} : { sown: l.sown }) }
 }
 
 function globeKey(seed: number): string {

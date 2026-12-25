@@ -1,0 +1,61 @@
+import type { Screen } from '../../base/screen'
+import type { Flight } from '../../flight/flight'
+import type { Input } from '../../flight/input'
+import type { Finds } from '../../hands/finds'
+import type { Pose } from '../../paint/shipPaint'
+import type { Look } from '../pick'
+import { Ray, type Spot } from '../ray'
+import { TELLS } from '../scan.constants'
+import { NOSE, REACH } from './space.constants'
+import { spaceSights, worldOf } from './spaceSights'
+
+const KEY = 'KeyQ'
+
+/* The scanner in her nose while she flies: the light goes to the pointer, or where she looks when she is steered by keys. */
+export class Scout {
+  readonly ray = new Ray({ x: (v) => v, y: (v) => v })
+
+  constructor(private readonly flight: Flight, private readonly input: Input, private readonly finds: Finds) {}
+
+  /* `able`: she is there, and nothing else is to be done now. */
+  step(dt: number, able: boolean, high: number): void {
+    const { input } = this
+    const on = able && (input.aim || input.down(KEY) === 1)
+    if (this.ray.step(dt, on ? this.look(high) : null, (l) => spaceSights(this.flight, l))) {
+      this.tell()
+    }
+  }
+
+  private look(high: number): Look {
+    const { input, flight } = this
+    const { px: x, py: y } = flight.lens
+    const aim = input.aim || (input.byMouse && input.seen) ? { x: input.mx, y: input.my } : null
+    return { x, y, dir: aim === null ? flight.ship.heading : Math.atan2(aim.y - y, aim.x - x), aim, reach: high * REACH.share }
+  }
+
+  /* What was looked at long enough is known from now on, and its gauge answers. */
+  private tell(): void {
+    const { finds, flight } = this
+    const { sight, age } = this.ray
+    if (sight === null) {
+      return
+    }
+    const { lit } = flight.needs
+    if (sight.use !== undefined && age > TELLS.uses) {
+      lit[sight.use] = Math.max(lit[sight.use], 0.4)
+    }
+    if (age > TELLS.part) {
+      const w = worldOf(flight.system, sight)
+      finds.lore.note('sky', sight.word)
+      if (w !== undefined) {
+        finds.scan(w === null ? null : flight.system.facts.planets[w.planet].slot, w?.moon ?? -1)
+      }
+    }
+  }
+
+  paint(p: Screen, pose: Pose): void {
+    const hand: Spot = { x: pose.x + Math.cos(pose.heading) * pose.len * NOSE, y: pose.y + Math.sin(pose.heading) * pose.len * NOSE }
+    this.ray.shine(p, hand)
+    this.ray.show(p, hand)
+  }
+}

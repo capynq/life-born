@@ -6,6 +6,7 @@ import { SimClient } from '../src/worker/client'
 import type { FromWorker } from '../src/worker/protocol'
 import { startTickLoop } from '../src/worker/tickLoop'
 import type { SimHost } from '../src/worker/simHost'
+import { Tempo } from '../src/worker/tempo'
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -13,6 +14,7 @@ function fakeHost(advance: () => boolean): SimHost {
   return {
     speed: 1,
     paceScaleNow: 1,
+    tempo: new Tempo(),
     anchor: () => undefined,
     advance: () => advance(),
     wantsSave: () => false,

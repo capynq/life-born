@@ -1,0 +1,134 @@
+import { clamp } from '../base/math'
+import type { StorySystem, World } from '../system/storySystem'
+import { flyTo, goalX, goalY, type Goal } from './course'
+import type { FarLights } from '../view/farLights'
+import type { Input } from './input'
+import type { Lens } from '../view/lens'
+import type { Needs } from './needs'
+import { restingWish, type Ship, type Wish } from './ship'
+
+/* A button held this long is followed. */
+const HELD_S = 0.22
+const MARK_S = 0.9
+
+/* What a ship listens to. */
+export type Hands = Pick<Input, 'down' | 'click' | 'held' | 'mx' | 'my'>
+
+/* Turns keys, clicks and a held button into what she is to do: any key takes over from a click. */
+export class Pilot {
+  goal: Goal | null = null
+  /* Where one last clicked, and how long ago. */
+  mark: Goal | null = null
+  markAge = 0
+  private hold = 0
+  readonly wish: Wish = restingWish()
+
+  constructor(private readonly system: StorySystem, private readonly far: FarLights) {}
+
+  step(dt: number, s: Ship, n: Needs, i: Hands, l: Lens): Wish {
+    const q = this.wish
+    const burn = i.down('ShiftLeft', 'ShiftRight')
+    const side = i.down('KeyD', 'ArrowRight') - i.down('KeyA', 'ArrowLeft')
+    const back = i.down('KeyS', 'ArrowDown')
+    const on = Math.max(burn, i.down('KeyW', 'ArrowUp')) * (1 - back)
+    const drift = i.down('Space') === 1
+    const touched = side !== 0 || back + on > 0 || drift
+    this.markAge += dt
+    if (this.markAge > MARK_S) {
+      this.mark = null
+    }
+    if (i.click()) {
+      this.goal = this.point(s, i.mx, i.my, l)
+      this.mark = this.goal
+      this.markAge = 0
+      this.hold = 0
+    }
+    this.hold = i.held ? this.hold + dt : 0
+    if (this.hold > HELD_S && this.goal !== null) {
+      this.goal = this.point(s, i.mx, i.my, l)
+    }
+    if (touched) {
+      this.goal = null
+    }
+    this.rest(q)
+    if (this.goal !== null) {
+      if (flyTo(this.system, s, this.goal, q) && !i.held) {
+        this.goal = null
+      }
+    } else {
+      /* Forward is always where the nose points. Back brakes her first, and then backs. */
+      const c = Math.cos(s.heading)
+      const e = Math.sin(s.heading)
+      const go = on - back * 0.6
+      const ahead = (s.vx - s.field.vx) * c + (s.vy - s.field.vy) * e
+      q.px = c * go
+      q.py = e * go
+      q.boost = burn * on
+      q.drift = drift
+      q.brake = back * clamp((ahead + 10) / 60) * 0.55
+      q.turn = side
+    }
+    this.hurt(q, n)
+    return q
+  }
+
+  /* How old the last mark is, 0 to 1. */
+  get markShare(): number {
+    return this.markAge / MARK_S
+  }
+
+  private rest(q: Wish): void {
+    q.px = q.py = q.turn = q.boost = q.brake = 0
+    q.nose = null
+    q.drift = q.far = false
+  }
+
+  private hurt(q: Wish, n: Needs): void {
+    if (n.fuel <= 0) {
+      q.boost = 0
+    }
+    q.push = n.push
+    q.swing = n.swing
+    q.pull = n.pull
+    q.lame = n.lame
+    q.side = n.side
+  }
+
+  /* What one pointed at: a light at the edge stands for the world itself, and beside the sun it is mild. */
+  private point(s: Ship, sx: number, sy: number, l: Lens): Goal {
+    const light = this.far.under(sx, sy)
+    if (light !== null) {
+      return light.world === null ? this.beside(s) : { x: 0, y: 0, world: light.world }
+    }
+    const x = l.ux(sx)
+    const y = l.uy(sy)
+    if (Math.hypot(x, y) < this.system.sunR * 1.6) {
+      return this.beside(s)
+    }
+    const world = this.worldAt(x, y, l.z)
+    return world === null ? { x, y, world } : { x: x - world.x, y: y - world.y, world }
+  }
+
+  private beside(s: Ship): Goal {
+    const a = Math.atan2(s.y, s.x)
+    return { x: Math.cos(a) * this.system.sunR * 3.6, y: Math.sin(a) * this.system.sunR * 3.6, world: null }
+  }
+
+  private worldAt(x: number, y: number, zoom: number): World | null {
+    let best: World | null = null
+    let least = Infinity
+    for (const w of this.system.worlds) {
+      const d = Math.hypot(x - w.x, y - w.y)
+      if (d < w.r * 1.12 + 6 / zoom && d < least) {
+        best = w
+        least = d
+      }
+    }
+    return best
+  }
+
+  /* How far she still has to go, for the tests and the tools. */
+  left(s: Ship): number {
+    return this.goal === null ? 0 : Math.hypot(goalX(this.goal) - s.x, goalY(this.goal) - s.y)
+  }
+}

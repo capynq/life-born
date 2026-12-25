@@ -46,7 +46,7 @@ describe('import direction and loops', () => {
 
   test('a folder of src that no rule names fails', () => {
     const report = checkImports(graph({ 'src/audio/a.ts': [], 'src/audio/deep/b.ts': [], 'src/config.ts': [], 'src/main.ts': [] }), { edges: {}, loops: {} })
-    expect(problemsOf(report)).toEqual(['src/audio: no import rule names this folder, add it to BASE, TOP or HARNESS in imports.ts'])
+    expect(problemsOf(report)).toEqual(['src/audio: no import rule names this folder, add it to BASE, TOP, STORY or HARNESS in imports.ts'])
   })
 
   test('the lists may only shrink: an added entry, a dropped one and a missing reason all fail', () => {

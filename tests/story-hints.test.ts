@@ -1,0 +1,120 @@
+import { describe, expect, test } from 'bun:test'
+import { Answers, helpsOf } from '../src/story/dash/answer/answers'
+import { PICTURES } from '../src/story/dash/answer/answer.constants'
+import { PLACES, SILL } from '../src/story/dash/dash.constants'
+import { Needs } from '../src/story/flight/needs'
+import { PARTS } from '../src/story/flight/ship.constants'
+import type { Act, Cue } from '../src/story/hints/cue'
+import { LINES, MANNERS, RESTS, SIGNS, SMALL, TIMES } from '../src/story/hints/hints.constants'
+import { Hints } from '../src/story/hints/hints'
+import { Lore } from '../src/story/lore/lore'
+
+const cue = (act: Act): Cue => ({ act, x: 100, y: 100 })
+const kept = () => {
+  const lore = new Lore()
+  const hints = new Hints(lore, { byMouse: true })
+  const run = (secs: number, ...acts: Act[]): Act | null => {
+    for (let t = 0; t < secs; t += 1 / 60) {
+      hints.step(1 / 60, { place: 'foot', cues: () => acts.map(cue) })
+    }
+    return hints.cue?.act ?? null
+  }
+  return { lore, hints, run }
+}
+
+describe('a hint', () => {
+  test('waits a moment, then stands by what can be done, the most wanted first', () => {
+    const { run } = kept()
+    expect(run(0.2, 'take', 'scan')).toBeNull()
+    expect(run(1, 'take', 'scan')).toBe('take')
+    expect(run(1)).toBeNull()
+  })
+  test('rests once the act was done a few times, and comes back beside one who hesitates', () => {
+    const { hints, run } = kept()
+    for (let i = 0; i < TIMES.rests; i++) {
+      expect(run(1, 'take')).toBe('take')
+      hints.did('take')
+      run(1)
+    }
+    expect(run(TIMES.back - 1, 'take')).toBeNull()
+    expect(run(2, 'take')).toBe('take')
+  })
+  test('gives way to the next when it is not followed, and comes round again', () => {
+    const { run } = kept()
+    expect(run(TIMES.stays - 1, 'take', 'scan')).toBe('take')
+    expect(run(3, 'take', 'scan')).toBe('scan')
+    expect(run(TIMES.away, 'take', 'scan')).toBe('take')
+  })
+  test('is learned for good: a kept lore shows it no more', () => {
+    const { lore, run } = kept()
+    lore.restore({ kinds: [], acts: { land: RESTS.land ?? TIMES.rests } })
+    expect(run(3, 'land')).toBeNull()
+  })
+  test('every act has a key, a button and a picture, and every word of the line can be drawn', () => {
+    for (const { sign } of Object.values(MANNERS)) {
+      expect(sign === undefined || sign in SIGNS).toBe(true)
+    }
+    for (const { word } of Object.values(LINES).flat()) {
+      expect([...word].every((c) => c in SMALL)).toBe(true)
+      expect(word).not.toContain(' ')
+    }
+  })
+})
+
+const W = 720
+const H = 450
+const far = { mx: 10, my: 10, seen: true }
+const on = (of: keyof typeof PLACES, dx = 0, dy = 0) => ({ mx: W / 2 + PLACES[of] + dx, my: H - SILL.high + SILL.row + dy, seen: true })
+const gauges = () => {
+  const lore = new Lore()
+  const needs = new Needs()
+  const answers = new Answers(needs, lore)
+  const run = (secs: number, at = far) => {
+    for (let t = 0; t < secs; t += 1 / 60) {
+      answers.step(1 / 60, at, W, H)
+    }
+    return answers.answer
+  }
+  return { lore, needs, answers, run }
+}
+
+describe('a gauge', () => {
+  test('pointed at says its name and how it stands, and asks where the pilot has found nothing out', () => {
+    const { run } = gauges()
+    expect(run(0.1, on('air'))).toEqual({ of: 'air', word: 'air', pictures: ['wilted', 'from', 'ask'] })
+    expect(run(0.1, on('fuel'))).toEqual({ of: 'fuel', word: 'fuel', pictures: ['flask', 'from', 'ask'] })
+    expect(run(0.1, on('clock'))?.word).toBe('time')
+    expect(run(0.1)).toBeNull()
+  })
+  test('tells what helps once it was scanned or done', () => {
+    const { lore, run } = gauges()
+    lore.note('sky', 'water')
+    expect(run(0.1, on('air'))?.pictures).toEqual(['wilted', 'from', 'drop'])
+    lore.did('weld')
+    expect(run(0.1, on('hull'))?.pictures.at(-1)).toBe('plate')
+    expect(helpsOf(lore, 'fuel')).toEqual([])
+  })
+  test('the little ship names the part that is pointed at, and is whole when all are', () => {
+    const { needs, run } = gauges()
+    expect(run(0.1, on('hull', 0, 6))?.word).toBe('engine')
+    expect(run(0.1, on('hull', 6 * needs.side, 3))?.word).toBe('fin')
+    expect(run(0.1, on('hull', 0, -5))?.word).toBe('window')
+    PARTS.forEach((k) => (needs.parts[k] = 1))
+    expect(run(0.1, on('hull'))).toEqual({ of: 'hull', word: 'hull', pictures: ['well'] })
+  })
+  test('low for the first time speaks up once, and once more when the pilot has found what helps', () => {
+    const { lore, answers, run } = gauges()
+    lore.did('hull/low')
+    expect(run(4)?.of).toBe('air')
+    expect(answers.calls).toBe('air')
+    expect(run(30)).toBeNull()
+    lore.note('ground', 'water')
+    expect(run(1)?.pictures).toEqual(['wilted', 'from', 'drop'])
+    expect(run(30)).toBeNull()
+  })
+  test('every picture is a whole block of cells', () => {
+    for (const { rows } of Object.values(PICTURES)) {
+      expect(new Set(rows.map((r) => r.length)).size).toBe(1)
+    }
+  })
+})

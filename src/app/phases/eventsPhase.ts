@@ -87,7 +87,6 @@ export class EventsPhase {
   applyPendingSelect(): void {
     const { client, persist, selector, planetResume } = this.d
     const liveFrame = client.latest
-    persist.observeLive(liveFrame)
     const pendingPick = persist.takePendingSelect(liveFrame)
     if (pendingPick !== null && liveFrame !== null && indexOfId(liveFrame.id, liveFrame.count, pendingPick.id) >= 0) {
       selector.selectStar(pendingPick.id)

@@ -9,6 +9,7 @@ function entryFor(seed: number, savedAt: number, options: UniverseOptions = DEFA
     key: universeKey(seed, options),
     seed,
     options,
+    mode: 'explore',
     savedAt,
     steps: 9000,
     format: SAVE_FORMAT,

@@ -4,6 +4,11 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
 
 ## 2026-12-25
 
+- **Story and Explore, chosen on large cards at the start** (owner: "Should we separate it on some two modes - Story and Explore?"; LB-153). In Story one is a pilot with a tiny ship who wakes the Singularity, flies, lands, walks and acts by hand; Explore is the game as it was.
+- **Text is the enemy in Story** (owner: "A lot of text tips is our enemy - remember"; LB-153). Hints are drawn keys and pictures, two or three words at most; gauges explain themselves step by step; no view from inside the ship; nothing pulls the ship unexplained.
+- **The pilot and the ship grow a little by finding things out** (owner: "little skill up mechanics ... balanced and not overcomplicated"; LB-153). No menus and no prices.
+- **Buildings in space come in sizes that fit what they were for** (owner, on the film of the dark station: "allow it to be bigger or smaller depending on body purposes"; LB-153).
+- **Old saves never hold anything back** (owner: "DON'T CARE ABOUT OLD SAVES ... never block yourself because of it"). Not even a question about them.
 - **The game must feel like playing, not like reading tables** (owner: "I kinda not like how playable our game is, I mean we should feel more like a player here ... comprehensive gameplay reimagination to add abstract player as actor here, cut off big part of interface we have ... now I feel like I'm reading just a lot of excel tables"; LB-152). The player becomes an actor; most of the interface is thought anew from the ground; whether all civilisations stand in a list is open, and so is how a story made with one people goes with the speed of galaxies. Five options with prototype gifs come first, the owner chooses, then it is built.
 - **The many `[?]` buttons go** (same message; LB-152), whichever option is chosen.
 - **All forces on life itself, less on the design of planets** (same message; LB-149, LB-150). First what is unfinished in the growth of civilisations: the Kardashev ladder, ships, colonies, wars, cities. Rare worlds after step B, wild life before minds and the speed work of LB-151 wait.

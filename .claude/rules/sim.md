@@ -45,12 +45,20 @@ paths:
 ## Saves
 
 - **No save compatibility is owed before publishing** (owner). Bump `RULES_VERSION` (`src/save/format.ts`) when saved state changes: a component added, removed or reshaped, a body column, a feature-state key, even when no golden moves. `tests/save-components.test.ts` pins the component names and body columns next to it.
-- Write no migrations or back-fills. `isCurrentSave` takes only this `SAVE_FORMAT` and `RULES_VERSION`; any other save is not loaded, the welcome card says so and offers a new universe, and the stored save is left as it is.
+- Write no migrations or back-fills. `isCurrentSave` takes only this `SAVE_FORMAT` and `RULES_VERSION`; any other save is not loaded, the start menu says so on its card, and the stored save is left as it is.
 - Each save records `SIM_FINGERPRINT` and `RULES_VERSION`. A current save resumes strictly, and a component mismatch is refused.
-- A universe is shared as a file (`src/save/universeFile.ts`, Settings or the welcome card). There are no share links.
+- No kept universe is lost unasked: `commitSave` lets a save take only a free place, its own, or that of the one key the player gave up (`StartEnv.replaces`); otherwise it is not stored and the page says so. `src/save/begun.ts` carries the choice over a reload before the first save.
+- A universe is shared as a file (`src/save/universeFile.ts`, Settings or the start menu). There are no share links.
 
 ## Budgets and speed
 
 - `LIMITS`: 6,000 bodies and 2,500 dust; `ROGUE.maxActive`: 160 rogue planets. The bang sets the early peak (about 4,500); by 120 game-min a lambda run peaks at 4,600 to 5,260, and past that the cap is not measured.
 - `GAME_SIM.theta` 1.4: rms force error 0.4 to 0.85%; 1.5 reaches 1% in crowded late cores.
 - The sim worker, not drawing, limits speed. Each time window stays within about 10% of today's speed; only the owner grants an exception (galaxy model A's late-run cost, 1.34x after about 3 sim-hours, is accepted). After every big addition, look for what can be made faster. Measure with the `speed-gate` skill.
+
+## Story: acts, rest, runs and the cradle
+
+- Acts (`src/features/acts`, rules in `src/systems/acts`) are what the pilot does to worlds. `featureState.acts` is made by the first act, so a universe without one is bit-identical; rows are bounded, in the digest and the save, and ship in `FrameData.acts`. A command with a bad slot or cell is dropped; one that waits on a stopped clock is applied when it next runs.
+- The seed is carried life (`LifeSlot.carried`, `src/systems/lifeCarried.ts`): every reader of life rungs and modes must keep the mark.
+- Rest and `runTo` (`src/worker/tempo.ts`) are pacing data, never state. A run stops on its year, never passes an earlier hold, ends early when the awaited people rise or their world's life is lost, and stays arrived for the same year and world.
+- The cradle (`src/features/acts/cradle.ts`) is pure: frame, seed and stage give the same star. It loosens by `CRADLE.stageAfter`. It forecasts scheduled hits, not a later merger or a dust grain falling into the star.

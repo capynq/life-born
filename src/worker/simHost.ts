@@ -18,6 +18,7 @@ import { ImpactWatch } from './impactWatch'
 import { SysTripsWatch } from './sysTrips'
 import { COMMAND_LOG_KEEP, clampSpeed, PaceEase } from './pace'
 import { Smoother } from './smoother'
+import { Tempo } from './tempo'
 import type { FrameData, FrameStats, FromWorker, ResumeState, TakenSave, ToWorker, WorldParams } from './protocol'
 
 export { createGameRegion, type GameRegionOptions } from './gameRegion'
@@ -91,6 +92,9 @@ export class SimHost {
   readonly region: Region
   speed = 1
   readonly pace = new PaceEase()
+  /* Story's ship clock and run to a year (pacing data, out of saves and digests). */
+  readonly tempo = new Tempo()
+  private commanded = false
   readonly civPacer: CivPacer
   /* The page's watched impacts (pacing data, out of saves and digests): the rows of one host's coming hits and the hold before a watched fall. */
   readonly impacts = new ImpactWatch()
@@ -123,7 +127,7 @@ export class SimHost {
   private autosaveFrom = Number.NEGATIVE_INFINITY
   private lastSaveSteps = -1
   private lastSaveYear = Number.NEGATIVE_INFINITY
-  private savedBefore: [number, number] = [-1, Number.NEGATIVE_INFINITY]
+  private savedBefore: [number, number, boolean] = [-1, Number.NEGATIVE_INFINITY, false]
 
   constructor(options: SimHostOptions) {
     this.maxStepsPerTick = options.maxStepsPerTick ?? MAX_STEPS_PER_TICK
@@ -178,7 +182,8 @@ export class SimHost {
       return true
     }
     /* New sim work since the last save: a step, or at slow rungs a civ tick between steps. */
-    const progressed = this.region.steps > this.lastSaveSteps || (this.civPacer.year ?? Number.NEGATIVE_INFINITY) > this.lastSaveYear
+    const year = this.civPacer.year ?? Number.NEGATIVE_INFINITY
+    const progressed = this.region.steps > this.lastSaveSteps || this.tempo.moved(year, this.lastSaveYear, this.commanded)
     return this.autosaveMs > 0 && atMs >= this.autosaveFrom && atMs - this.lastSaveAt >= this.autosaveMs && progressed
   }
 
@@ -188,8 +193,9 @@ export class SimHost {
     const snapshot = region.snapshot()
     delete snapshot.featureState[COLLISIONS_STATE]
     this.saveRequested = false
+    this.savedBefore = [this.lastSaveSteps, this.lastSaveYear, this.commanded]
+    this.commanded = false
     this.lastSaveAt = atMs
-    this.savedBefore = [this.lastSaveSteps, this.lastSaveYear]
     this.lastSaveSteps = region.steps
     this.lastSaveYear = this.civPacer.year ?? Number.NEGATIVE_INFINITY
     region.limitLog(COMMAND_LOG_KEEP)
@@ -207,7 +213,10 @@ export class SimHost {
   saveFailed(atMs: number): void {
     this.saveRequested = false
     this.lastSaveAt = atMs
-    ;[this.lastSaveSteps, this.lastSaveYear] = this.savedBefore
+    const [steps, year, commanded] = this.savedBefore
+    this.lastSaveSteps = steps
+    this.lastSaveYear = year
+    this.commanded ||= commanded
   }
 
   get gravityThreads(): number {
@@ -276,6 +285,13 @@ export class SimHost {
       case 'watchTrips':
         this.trips.set(message.sysId)
         return null
+      case 'rest':
+      case 'runTo':
+        if (this.tempo.take(message, this.civPacer.yearNow())) {
+          /* A change of tempo keeps none of the game time the old one had gathered. */
+          this.accumulator = this.civPacer.restoredAccumulator()
+        }
+        return null
       case 'init':
         return null
     }
@@ -289,6 +305,7 @@ export class SimHost {
   }
 
   private enqueue(command: Command): void {
+    this.commanded = true
     const { civ } = this.region
     if (civ !== null && this.region.yearKeyed(command.type)) {
       this.region.enqueueAt(command, civ.year())
@@ -333,12 +350,12 @@ export class SimHost {
   advance(realMs: number, budgetMs: number = this.budgetMs): boolean {
     const { region } = this
     const dt = region.config.dt
-    const rate = clampSpeed(this.speed)
+    const rate = this.tempo.asked(clampSpeed(this.speed))
     const elapsedReal = Math.max(0, realMs)
     const stepCap = this.maxStepsPerTick * dt
-    const paced = this.pacedRate(rate, elapsedReal)
+    const paced = this.tempo.active ? Math.min(rate, this.ceiling()) : this.pacedRate(rate, elapsedReal)
 
-    this.accumulator = Math.min(this.accumulator + (elapsedReal / 1000) * paced, stepCap)
+    this.accumulator = Math.min(paced === Infinity ? stepCap : this.accumulator + (elapsedReal / 1000) * paced, stepCap)
 
     const timed = Number.isFinite(budgetMs)
     const start = this.clock()
@@ -350,24 +367,29 @@ export class SimHost {
       (!timed || this.clock() - start < budgetMs) &&
       fateEndOf(region) === null
     ) {
-      if (!this.civPacer.beforeStep(this.player, this.impacts.holdYear(region, this.player))) {
+      if (this.civPacer.year === null && this.civPacer.yearNow() >= this.tempo.hold(Infinity)) {
+        break
+      }
+      if (!this.civPacer.beforeStep(this.player, this.tempo.hold(this.impacts.holdYear(region, this.player)))) {
         this.accumulator = this.civPacer.restoredAccumulator()
         break
       }
       region.step()
+      this.tempo.meet(region)
       this.accumulator -= dt
       steps++
     }
-    if (rate > 0 && fateEndOf(region) === null && !this.civPacer.catchUp(this.accumulator, this.player, this.impacts.holdYear(region, this.player))) {
+    if (rate > 0 && fateEndOf(region) === null && !this.civPacer.catchUp(this.accumulator, this.player, this.tempo.hold(this.impacts.holdYear(region, this.player)))) {
       this.accumulator = this.civPacer.restoredAccumulator()
     }
+    this.tempo.note(this.civPacer.yearNow(), region.civ?.yearAt(region.steps + 1) ?? null)
     this.busyMsTotal += this.clock() - start
     this.stepsTotal += steps
     if (fateEndOf(region) !== null) {
       this.accumulator = 0
       return false
     }
-    return rate > 0 && this.accumulator >= dt - ACCUMULATOR_EPSILON
+    return rate > 0 && !this.tempo.holding && this.accumulator >= dt - ACCUMULATOR_EPSILON
   }
 
   anchor(atMs: number): void {
@@ -381,7 +403,7 @@ export class SimHost {
   }
 
   msUntilNextStep(): number {
-    const rate = clampSpeed(this.speed) * this.paceScaleNow
+    const rate = this.tempo.rateNow(clampSpeed(this.speed), this.ceiling(), this.paceScaleNow)
     if (rate <= 0 || fateEndOf(this.region) !== null) {
       return Infinity
     }
@@ -414,13 +436,14 @@ export class SimHost {
     frame.paceScale = this.paceScaleNow
     this.impacts.fillFrame(region, frame, this.player)
     this.trips.fillFrame(region, frame)
+    this.tempo.fillFrame(frame)
     frame.worldYear = this.civPacer.worldYear(frame.epochTime, frame.epoch === 'singularity')
     const wallMs = Math.max(0, atMs - this.postedWallMs)
     const clock = this.worldClock()
     const simSeconds = clock - this.postedSimTime
     const wallSeconds = wallMs / 1000
     const quantum = this.civPacer.active ? 1 / YEARS_PER_GAME_SECOND : region.config.dt
-    const ceiling = clampSpeed(this.speed) * this.paceScaleNow + quantum / wallSeconds
+    const ceiling = this.tempo.rateNow(clampSpeed(this.speed), this.ceiling(), this.paceScaleNow) + quantum / wallSeconds
     const rawEffective = wallMs > 0 ? Math.min(ceiling, simSeconds / wallSeconds) : 0
     frame.effectiveSpeed = this.speedSmoother.push(rawEffective, wallMs)
     this.postedWallMs = atMs

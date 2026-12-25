@@ -1,22 +1,28 @@
-import { describe, expect, spyOn, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { gunzipSync } from 'node:zlib'
 import { deserialize } from 'node:v8'
 import { readFileSync } from 'node:fs'
-import { memorySaveStore, openSaveStore, type SaveStore } from '../../src/save/db'
+import { begunWith, noteBegun } from '../../src/save/begun'
+import { commitSave, memorySaveStore, memoryStorage, openSaveStore, readIndex, type SaveStore } from '../../src/save/db'
 import type { SaveRecord, StoredRecord } from '../../src/save/format'
-import { packSimState } from '../../src/save/packed'
+import { packRecord, packSimState } from '../../src/save/packed'
 import { SAVE_FAILED_HINT, SavePersistence } from '../../src/save/persist'
 import { SAVE_RETELL_MS } from '../../src/save/save.constants'
 
+const globals = globalThis as unknown as Record<string, unknown>
 const FIXTURE = new URL('../fixtures/save-seed2.600.v8.gz', import.meta.url).pathname
 
-function pageOf(store: SaveStore, told: string[]): SavePersistence {
-  const record = deserialize(gunzipSync(readFileSync(FIXTURE))) as SaveRecord
+const fixture = (): SaveRecord => deserialize(gunzipSync(readFileSync(FIXTURE))) as SaveRecord
+
+function pageOf(store: SaveStore, told: string[], replaces?: string): SavePersistence {
+  const record = fixture()
   return new SavePersistence({
     seed: record.seed,
     options: record.options,
+    mode: 'explore',
     store,
     resumed: null,
+    replaces,
     readAutosave: () => true,
     writeAutosave: () => {},
     setWorkerAutosave: () => {},
@@ -33,8 +39,8 @@ function pageOf(store: SaveStore, told: string[]): SavePersistence {
   })
 }
 
-async function autosave(page: SavePersistence): Promise<void> {
-  page.onSave({ packed: packSimState({ snapshot: {}, host: {} } as never), steps: 1, time: 1, epochTime: 1 } as never)
+async function autosave(page: SavePersistence, steps = 1): Promise<void> {
+  page.onSave({ packed: packSimState({ snapshot: {}, host: {} } as never), steps, time: 1, epochTime: 1 } as never)
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
@@ -49,6 +55,28 @@ function failingStore(): SaveStore & { broken: boolean } {
   }
   return store
 }
+
+beforeEach(() => void (globals.window = { localStorage: memoryStorage(), sessionStorage: memoryStorage() }))
+afterEach(() => void delete globals.window)
+
+test('a new universe takes the place given up for it once, then its own at every save', async () => {
+  const store = memorySaveStore()
+  const kept = fixture()
+  for (const key of ['a', 'b', 'c']) {
+    await commitSave(store, window.localStorage, packRecord({ ...kept, key, savedAt: 1 }))
+  }
+  const told: string[] = []
+  const page = pageOf(store, told, 'b')
+  noteBegun({ seed: kept.seed, mode: 'explore', replaces: 'b' })
+  await autosave(page, 1)
+  expect(begunWith(kept.seed)).toBeNull()
+  await autosave(page, 2)
+  await autosave(page, 3)
+  expect(told).toEqual([])
+  expect(page.status()).toContain('saved')
+  expect(readIndex(window.localStorage).map(({ key }) => key).sort()).toEqual([kept.key, 'a', 'c'].sort())
+  expect((await store.get(kept.key))?.steps).toBe(3)
+})
 
 describe('a save that fails', () => {
   test('is told again after a save went through in between', async () => {

@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import { generateClimate, generateSurface, planetSeed, samplePlanet } from '../src/surface'
 import { CIV_SHADE_BASE, LIFE_SHADE, LIFE_SHADE_BASE } from '../src/surface/biomes'
 import { lifeCodeOf, LIFE_CODES } from '../src/surface/lifeGate'
+import { sameLook } from '../src/surface/morph'
+import { lookCode } from '../src/render/surfaceSlot'
 import { drawGlobe } from '../src/render/globe'
 import { Framebuffer } from '../src/render/framebuffer'
 import { C } from '../src/render/palette'
@@ -46,6 +48,23 @@ describe('the life paint on a globe', () => {
       expect(painted(w.at())).toBe(0)
       expect(painted(w.at(0))).toBe(0)
     }
+  })
+
+  test('life brought to one cell is painted round it alone, wider with every rung, and is the whole world\'s from land life on', () => {
+    const { planet, surface, at } = land
+    const cell = at(1).shade.indexOf(LIFE_SHADE.shoreWater)
+    const sown = (life: number): Climate => generateClimate(surface, planet, 288, 0, 0.4, { ...look(life), sown: cell })
+    const marks = [1, 2, 3, 4, 5].map((rung) => painted(sown(rung)))
+    expect(marks[0]).toBeGreaterThan(0)
+    expect(marks[0]).toBeLessThan(painted(at(1)) / 8)
+    expect(sown(1).shade[cell]).toBe(LIFE_SHADE.shoreWater)
+    for (let k = 1; k < marks.length; k++) {
+      expect(marks[k]).toBeGreaterThan(marks[k - 1])
+    }
+    expect(differs(sown(6), at(6))).toBe(0)
+    expect(differs(at(1), land.at(1))).toBe(0)
+    expect(lookCode({ ...look(1), sown: cell })).not.toBe(lookCode(look(1)))
+    expect(sameLook({ cls: 'temperate', wet: true, bare: false, life: 1, sown: cell }, { cls: 'temperate', wet: true, bare: false, life: 1 })).toBe(false)
   })
 
   test('a world with life is marked from the first rung and the marks only grow', () => {

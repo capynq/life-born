@@ -1,9 +1,11 @@
+import { forgetBegun } from './begun'
 import { commitSave, KEEP_UNIVERSES, readIndex, type KeyValueStorage, type SaveStore } from './db'
 import { localIndexStorage, reloadWith, type SavePersistence } from './persist'
 
 export type SaveHandle = Pick<SavePersistence, 'exportNow' | 'store' | 'hold'>
-import type { SaveRecord } from './format'
+import type { SaveIndexEntry, SaveRecord } from './format'
 import { packRecord } from './packed'
+import { ROOM_TAKEN_FILE } from './save.constants'
 import { readUniverseFile, writeUniverseFile } from './universeFile'
 import { askReplace, type ReplaceOldest } from '../ui/replacePanel'
 
@@ -51,11 +53,23 @@ export function pickUniverseFile(): Promise<Uint8Array | null> {
   })
 }
 
+/* Asks for a kept universe to be given up for the file's. `same`: it is the same universe at another moment. */
+export type AskReplace = (going: ReplaceOldest, same: boolean) => Promise<boolean>
+
+/* The kept universe a file would cost: the same one, or the oldest while three are kept. */
+function givenFor(record: SaveRecord, index: readonly SaveIndexEntry[]): { entry: SaveIndexEntry; same: boolean } | null {
+  const same = index.find((entry) => entry.key === record.key)
+  if (same !== undefined) {
+    return { entry: same, same: true }
+  }
+  return index.length < KEEP_UNIVERSES ? null : { entry: [...index].sort((a, b) => a.savedAt - b.savedAt)[0], same: false }
+}
+
 export async function openUniverseBytes(
   bytes: Uint8Array,
   store: SaveStore | null,
   storage: KeyValueStorage,
-  ask: (oldest: ReplaceOldest) => Promise<boolean> = askReplace,
+  ask: AskReplace = askReplace,
 ): Promise<OpenResult> {
   let record
   try {
@@ -66,25 +80,27 @@ export async function openUniverseBytes(
   if (store === null) {
     return { ok: false, message: 'Saved universes are blocked in this browser, so this file cannot be opened' }
   }
-  const index = readIndex(storage)
   const imported = { ...record, savedAt: Date.now() }
-  const replaced = index.some((entry) => entry.key === imported.key)
-  if (!replaced && index.length >= KEEP_UNIVERSES) {
-    const oldest = [...index].sort((a, b) => a.savedAt - b.savedAt)[0]
-    if (!(await ask(oldest))) {
-      return { ok: false, message: `Nothing was opened · seed ${oldest.seed} stays saved` }
-    }
+  const gone = givenFor(record, readIndex(storage))
+  const loses = gone !== null && !(gone.same && gone.entry.steps === record.steps)
+  if (loses && !(await ask(gone.entry, gone.same))) {
+    return { ok: false, message: `Nothing was opened · seed ${gone.entry.seed} stays saved` }
   }
   try {
-    await commitSave(store, storage, packRecord(imported))
+    const { stored } = await commitSave(store, storage, packRecord(imported), gone?.entry.key)
+    if (!stored) {
+      return { ok: false, message: ROOM_TAKEN_FILE }
+    }
   } catch {
     return { ok: false, message: 'The universe could not be stored in this browser' }
   }
+  /* The page goes on with the file's universe, not with one it had begun. */
+  forgetBegun()
   return { ok: true, seed: imported.seed }
 }
 
 /* This page's saves stop, and the one being written is waited for, before the file goes into the store; they go on again only if it did not get there. */
-export async function openOverSaves(bytes: Uint8Array, persist: SaveHandle, storage: KeyValueStorage, ask?: (oldest: ReplaceOldest) => Promise<boolean>): Promise<OpenResult> {
+export async function openOverSaves(bytes: Uint8Array, persist: SaveHandle, storage: KeyValueStorage, ask?: AskReplace): Promise<OpenResult> {
   await persist.hold(true)
   let stored = false
   try {

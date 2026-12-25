@@ -6,7 +6,7 @@ import { reportFault, watchCanvasLoss, watchPageFaults } from './faults'
 import { parseThreads } from '../ui/params'
 import { SimClient } from '../worker/client'
 
-/* Starts the simulation worker for this universe, resuming the saved one when the plan says so. After a resume the worker cannot take, the page reloads into a new universe, so nothing is written over the saved one. */
+/* Starts the simulation worker for this universe, resuming the saved one when the plan says so. After a resume the worker cannot take, the page goes back to the start menu, where that universe's card says it would not open; the save stays as it is. */
 export function startClient(seed: number, options: UniverseOptions, plan: BootPlan, autosaveMs: number): SimClient {
   watchPageFaults(window)
   watchCanvasLoss(document)
@@ -22,8 +22,10 @@ export function startClient(seed: number, options: UniverseOptions, plan: BootPl
     reportFault(fault)
   }
   client.onResumeFailed = (reason) => {
-    console.warn(`Life-Born: could not resume the saved universe (${reason}); beginning a new one`)
-    rememberResumeFailure({ options })
+    console.warn(`Life-Born: could not resume the saved universe (${reason}); back to the start menu`)
+    if (plan.kind === 'resume') {
+      rememberResumeFailure({ key: plan.record.key })
+    }
     location.reload()
   }
   return client

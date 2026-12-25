@@ -78,6 +78,7 @@ function pageOf(record: SaveRecord, store: SaveStore, told: string[]): SavePersi
   return new SavePersistence({
     seed: record.seed,
     options: record.options,
+    mode: 'explore',
     store,
     resumed: null,
     readAutosave: () => true,
@@ -139,13 +140,13 @@ describe('the packed form of a save', () => {
 })
 
 describe('a packed save in the store', () => {
-  test('is put, got back whole and evicted with the oldest universe', async () => {
+  test('is put, got back whole and gone with the universe that made room', async () => {
     const store = memorySaveStore()
     const storage = memoryStorage()
     const record = lateRecord()
     const entries = [1, 2, 3, 4].map((at) => ({ ...record, key: `u${at}`, savedAt: at }))
     for (const entry of entries) {
-      await commitSave(store, storage, packRecord(entry))
+      await commitSave(store, storage, packRecord(entry), 'u1')
     }
     expect(await store.get('u4')).toStrictEqual(entries[3])
     expect(await store.get('u1')).toBeUndefined()

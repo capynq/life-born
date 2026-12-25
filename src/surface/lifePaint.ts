@@ -1,9 +1,11 @@
+import { seedReach } from '../systems/acts'
 import { BIOME, BIOME_SHADE_BASE, LIFE_SHADE } from './biomes'
+import { sownCodeOf } from './lifeGate'
 import { noteLifeRung } from './markedLand'
 import { ValueNoise3 } from './noise'
 import { whole, type Slices } from './slices'
 import { TERRAIN } from './terrain'
-import type { Climate, Surface } from './types'
+import { MAP_COLS, MAP_ROWS, type Climate, type Surface } from './types'
 
 /* How a world's life shows on its globe (LB-117). The rung the world's life has reached sets how much of a fixed, seeded pattern is painted over the map: a surface world gets a mat along its shores from the first rung, a bloom in its water from photosynthesis, and a reef on its shelf from many cells; a world under an ice shell gets a faint tint and a net of glowing cracks that grow with the rungs it can climb. Rung 6 and up add nothing on land here: the vegetation is the biome paint. The pattern depends on the world's seed only, so a world grows its marks in place and two sessions agree. */
 const SALT_SHORE = 0x5e0a
@@ -243,6 +245,27 @@ function paintIceWorld(base: Climate, f: LifeFields, rung: number): Uint8Array {
   return shade
 }
 
+function dirOf(cell: number, cols: number, rows: number): readonly [number, number, number] {
+  const col = cell % cols
+  const lon = ((col + 0.5) / cols) * 2 * Math.PI
+  const lat = Math.PI / 2 - (((cell - col) / cols + 0.5) / rows) * Math.PI
+  return [Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)]
+}
+
+/* A map painted with life, bare again wherever life sown at a cell has not come yet. */
+function shadeWithin(painted: Uint8Array, bare: Uint8Array, cols: number, sown: number, rung: number): Uint8Array {
+  const reach = seedReach(rung)
+  if (reach >= Math.PI) {
+    return painted
+  }
+  const [x, y, z] = dirOf(sown, MAP_COLS, MAP_ROWS)
+  const least = Math.cos(reach)
+  return painted.map((code, cell) => {
+    const [u, v, w] = dirOf(cell, cols, painted.length / cols)
+    return x * u + y * v + z * w >= least ? code : bare[cell]
+  })
+}
+
 function kindOf(surface: Surface): string {
   return surface.kind ?? surface.cls
 }
@@ -253,8 +276,8 @@ export function paintsLife(surface: Surface, rung: number | undefined): boolean 
   return rung !== undefined && rung >= 1 && (kind === 'icy-ocean' || SURFACE_KINDS.has(kind))
 }
 
-/* The climate with the life of its world painted on: `rung` is the world's life (0 or none for no paint). The marks depend on the world's seed and the rung, and the result is cached per base climate and rung, so a frame costs nothing. */
-export function lifeClimate(base: Climate, surface: Surface, rung: number | undefined): Climate {
+/* The climate with the life of its world painted on: `rung` is the world's life (0 or none for no paint). The marks depend on the world's seed and the rung, and the result is cached per base climate and rung, so a frame costs nothing. Life `sown` at a cell is painted only as far round it as it has come. */
+export function lifeClimate(base: Climate, surface: Surface, rung: number | undefined, sown?: number): Climate {
   if (rung === undefined || !paintsLife(surface, rung)) {
     return base
   }
@@ -265,12 +288,14 @@ export function lifeClimate(base: Climate, surface: Surface, rung: number | unde
     mine = new Map()
     painted.set(base, mine)
   }
-  let hit = mine.get(level)
+  const key = sownCodeOf(sown) * 8 + level
+  let hit = mine.get(key)
   if (hit === undefined) {
     const f = fieldsOf(surface)
-    hit = { ...base, shade: ice ? paintIceWorld(base, f, level) : paintSurfaceWorld(base, f, level) }
+    const shade = ice ? paintIceWorld(base, f, level) : paintSurfaceWorld(base, f, level)
+    hit = { ...base, shade: sown === undefined ? shade : shadeWithin(shade, base.shade, surface.cols, sown, level) }
     noteLifeRung(hit.shade, level)
-    mine.set(level, hit)
+    mine.set(key, hit)
   }
   return hit
 }

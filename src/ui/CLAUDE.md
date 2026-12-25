@@ -15,6 +15,12 @@ DOM HUD, help, settings, feed, toasts and cards. New settings go in `settings.ts
 - Below 1 kyr/s the age reads in whole years, below 1 yr/s in months.
 - The hold rules are in `src/app/CLAUDE.md`.
 
+## The start menu
+
+- `menu/menuDesk.ts` is the rules (spot, choice, the question before a kept universe is lost), `menuSpots.ts` where the arrows lead, `startMenuView.ts` the elements, `menu.constants.ts` every word. Pointing at a card, the focus and the arrow keys are one thing, `spot`.
+- While it asks (`MenuDesk.question`), all but the two answers is `inert` and unheard, and the save the question names goes by its key. A pressed Continue card is read anew before it opens. Its two small keys (a file, once more from its beginning) show only while it is pointed at.
+- The page side is `src/app/menu` (see there), the pictures are `src/render/menu`.
+
 ## The low card
 
 What is selected shows on one card on the bottom bar: a people, a world, a star, a pair, a galaxy, watch mode, a question and the settings. A row of picture keys (star, worlds, shield, moons) replaces tabs. A star's swarm takes the place of its story, which then heads the panel behind "more" (`besideSwarm`). A people, watched, selected or asking, is `peopleCard.ts` (see below); the rail is `civRail.ts` with `rail*.ts`. Numbers in words go through `formatCount.ts`, `timeScale.ts` and `describeFormat.ts` (grouped from 1,000, trillions from 1,000 billion).

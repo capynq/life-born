@@ -2,11 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import { HaloPairs } from '../src/galaxies/haloPairs'
 import { configUniverseDefaults, saveOffer } from '../src/save/boot'
 import { HeartTitles } from '../src/galaxies/heartLatch'
-import { awayNote, emptyTally } from '../src/save/away'
-import { RULES_VERSION, SAVE_FORMAT, SIM_FINGERPRINT, universeKey } from '../src/save/format'
+import { RULES_VERSION, SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type SaveIndexEntry } from '../src/save/format'
 import { ignoredParams } from '../src/save/startup'
-
-const MINUTE_MS = 60_000
 
 describe('page-state extras', () => {
   test('heart latches and halo pairs survive an export and import', () => {
@@ -35,23 +32,10 @@ describe('ignored url values', () => {
   })
 })
 
-describe('welcome pick-up line', () => {
-  const base = { nowMs: 5 * MINUTE_MS, savedAt: 0, summary: { simTime: 1, epochTime: 1, stars: 1, galaxies: 0, habitable: 0, yourStars: 0, heading: 'h' }, tally: emptyTally(0), stories: [], savedSpeed: 1 }
-
-  test('names the gap between the save and leaving', () => {
-    expect(awayNote({ ...base, leftAt: 14_000 }).lines).toContain('Picks up from your last save, 14 s before you left.')
-    expect(awayNote({ ...base, leftAt: 5 * MINUTE_MS }).lines).toContain('Picks up from your last save, 5 min before you left.')
-  })
-
-  test('without a leave time it says only that it picks up from the save', () => {
-    expect(awayNote(base).lines).toContain('Picks up from your last save.')
-  })
-})
-
 describe('a valid seed never offers another universe', () => {
   test('a different seed starts fresh even when another save is the newest', () => {
     const defaults = configUniverseDefaults()
-    const other = { key: universeKey(9, defaults), seed: 9, options: defaults, savedAt: 10, steps: 1, format: SAVE_FORMAT, rules: RULES_VERSION, fingerprint: SIM_FINGERPRINT, summary: { simTime: 1, epochTime: 1, stars: 1, galaxies: 0, habitable: 0, yourStars: 0, heading: 'h' } }
+    const other: SaveIndexEntry = { key: universeKey(9, defaults), seed: 9, options: defaults, mode: 'explore', savedAt: 10, steps: 1, format: SAVE_FORMAT, rules: RULES_VERSION, fingerprint: SIM_FINGERPRINT, summary: { simTime: 1, epochTime: 1, stars: 1, galaxies: 0, habitable: 0, yourStars: 0, heading: 'h' } }
     expect(saveOffer('?seed=7', [other], defaults)).toBeNull()
     expect(saveOffer('?seed=abc', [other], defaults)?.key).toBe(other.key)
   })

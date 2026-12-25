@@ -121,34 +121,55 @@ export function readIndex(storage: KeyValueStorage): SaveIndexEntry[] {
   }
 }
 
-export function writeIndex(storage: KeyValueStorage, entries: readonly SaveIndexEntry[]): void {
+/* False when the list could not be written: it is then as it was. */
+export function writeIndex(storage: KeyValueStorage, entries: readonly SaveIndexEntry[]): boolean {
   try {
     storage.setItem(INDEX_KEY, JSON.stringify(entries))
+    return true
   } catch {
-    return
+    return false
   }
 }
 
+/* `stored` is false when the record would have cost a kept universe that nobody gave up. */
 export interface CommitResult {
-  kept: SaveIndexEntry[]
+  stored: boolean
   orphaned: number
 }
 
-export async function commitSave(store: SaveStore, storage: KeyValueStorage, record: StoredRecord): Promise<CommitResult> {
-  const others = readIndex(storage).filter((entry) => entry.key !== record.key)
-  const kept = [indexEntryOf(record), ...others].sort((a, b) => b.savedAt - a.savedAt).slice(0, KEEP_UNIVERSES)
-  const keptKeys = new Set(kept.map((entry) => entry.key))
-  await store.put(record)
-  writeIndex(storage, kept)
-  let orphaned = 0
-  for (const entry of others) {
-    if (!keptKeys.has(entry.key)) {
-      await store.delete(entry.key).catch(() => {
-        orphaned++
-      })
-    }
+/* The kept universe that has to go for `key`: null when none has to, undefined when nobody gave up the one it would cost. */
+function givenUp(index: readonly SaveIndexEntry[], key: string, replaces: string | undefined): string | null | undefined {
+  if (index.some((entry) => entry.key === key)) {
+    return replaces === key ? null : undefined
   }
-  return { kept, orphaned }
+  return index.length < KEEP_UNIVERSES ? null : index.find((entry) => entry.key === replaces)?.key
+}
+
+/* Keeps a universe. Nothing kept is ever lost unasked: `replaces` names the one save that may go for it, which for a universe that is saved again is its own. */
+export async function commitSave(store: SaveStore, storage: KeyValueStorage, record: StoredRecord, replaces?: string): Promise<CommitResult> {
+  if (givenUp(readIndex(storage), record.key, replaces) === undefined) {
+    return { stored: false, orphaned: 0 }
+  }
+  await store.put(record)
+  /* Another page may have kept one meanwhile. */
+  const index = readIndex(storage)
+  const goes = givenUp(index, record.key, replaces)
+  const listed = index.some((entry) => entry.key === record.key)
+  if (goes === undefined) {
+    if (!listed) {
+      await store.delete(record.key)
+    }
+    return { stored: false, orphaned: 0 }
+  }
+  const others = index.filter((entry) => entry.key !== record.key && entry.key !== goes)
+  const written = writeIndex(storage, [indexEntryOf(record), ...others].sort((a, b) => b.savedAt - a.savedAt))
+  /* A new universe that is not on the list could never be opened, so nothing may go for it. */
+  if (!written && !listed) {
+    await store.delete(record.key)
+    throw new Error('The list of saved universes could not be written')
+  }
+  const orphaned = goes === null ? 0 : await store.delete(goes).then(() => 0, () => 1)
+  return { stored: true, orphaned }
 }
 
 export async function forgetAll(store: SaveStore, storage: KeyValueStorage): Promise<void> {

@@ -1,0 +1,8 @@
+.story {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  cursor: none;
+  image-rendering: pixelated;
+  background: #000;
+}

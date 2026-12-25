@@ -304,6 +304,10 @@ export const LIFE = {
   deepSurvive: 0.85,
   clockDelta: 3.6,
   clockFlux: 0.023,
+  /* How many times faster carried life (the pilot's boots) climbs up to land. */
+  carriedSpeed: 512,
+  /* Carried life's own step from land to minds, with no floor: 0.6 Gyr plus 0.2 Gyr of wait on average. */
+  carriedMinds: { build: 216, mean: 72 },
 } as const
 
 /* LB-8's hand on rocky and icy planets (design 2026-11-26-powers.md, section 7; the advisor's starting values): spark costs, the shield's window in bins with its renewal share and its lead in wall seconds at the commanded rate, the light share of one climate step and the steps allowed each way, the organics credit in effective habitable seconds, and the mass under which a comet sterilises a rocky world. */

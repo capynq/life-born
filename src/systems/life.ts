@@ -1,6 +1,8 @@
 import { LIFE, STELLAR } from '../config'
 import { Kind } from '../sim/bodies'
 import { hash32 } from '../sim/rng'
+import { LAND_RUNG } from '../surface/lifeGate'
+import { uncarried } from './lifeCarried'
 import { TRAIT_SLOTS } from './bombardment'
 import { ageHost, habitabilityLight, slotMode, type SlotMode } from './habitability'
 import { clockBetween, clockSolve, type LifeWorld } from './lifeClock'
@@ -33,6 +35,8 @@ export interface LifeSlot {
   nudges: number
   endedAt: number
   cause: LifeCause
+  /* Life brought from an older universe (an act's seed): it passes every draw, climbs LIFE.carriedSpeed times faster up to land and reaches minds by LIFE.carriedMinds with no floor. Present only while true, so it ends with its first people. */
+  carried?: true | undefined
 }
 
 export interface RungSpec {
@@ -90,14 +94,16 @@ export function nextRung(mode: SlotMode, rung: number, top: number = MINDS_RUNG)
 const drawKey = (entry: LifeSlot, rung: number): number => rung | (entry.tries << 3)
 
 export function passesRung(world: LifeKey, entry: LifeSlot, step: RungSpec): boolean {
-  return lifeDraw(world.seed, world.sysId, entry.slot, drawKey(entry, step.rung), entry.nudges, SALT_PASS) < step.pass
+  return entry.carried === true || lifeDraw(world.seed, world.sysId, entry.slot, drawKey(entry, step.rung), entry.nudges, SALT_PASS) < step.pass
 }
 
 /* Effective habitable seconds a rung takes: a build time plus a memoryless wait, both stretched on a locked surface world. */
 export function needOf(world: LifeWorld, entry: LifeSlot, step: RungSpec): number {
   const slow = world.locked && entry.mode === 1 ? LIFE.lockSlow : 1
   const u = lifeDraw(world.seed, world.sysId, entry.slot, drawKey(entry, step.rung), entry.nudges, SALT_NEED)
-  return slow * LIFE.timeScale * (step.build + step.mean * -Math.log(u))
+  const haste = entry.carried === true && step.rung <= LAND_RUNG ? LIFE.carriedSpeed : 1
+  const { build, mean } = entry.carried === true && step.rung === MINDS_RUNG ? LIFE.carriedMinds : step
+  return (slow * LIFE.timeScale * (build + mean * -Math.log(u))) / haste
 }
 
 /* The earliest time minds may arrive: the floor, with its keyed jitter, after the start of the continuous run. It delays arrival, not the start of the rung. */
@@ -116,7 +122,7 @@ export function shiftMode(entry: LifeSlot, mode: SlotMode, time: number, cause: 
     return entry
   }
   if (mode === 0) {
-    return { ...entry, mode, rung: 0, banked: 0, tries: entry.tries + 1, endedAt: time, cause }
+    return uncarried({ ...entry, mode, rung: 0, banked: 0, tries: entry.tries + 1, endedAt: time, cause })
   }
   if (entry.mode === 0) {
     return { ...entry, mode, since: time, run: time, banked: 0 }
@@ -129,7 +135,7 @@ export function stepLadder(entry: LifeSlot, world: LifeWorld, from: number, to: 
   if (entry.mode === 0 || to <= from) {
     return entry
   }
-  const floorAt = mindsFloorAt(world, entry)
+  const floorAt = entry.carried === true ? -Infinity : mindsFloorAt(world, entry)
   const gated = world.locked && entry.mode === 1
   let rung = entry.rung
   let banked = entry.banked
@@ -151,7 +157,11 @@ export function stepLadder(entry: LifeSlot, world: LifeWorld, from: number, to: 
     banked = 0
     at = arrival
   }
-  return rung === entry.rung && banked === entry.banked ? entry : { ...entry, rung, banked }
+  if (rung === entry.rung && banked === entry.banked) {
+    return entry
+  }
+  const next = { ...entry, rung, banked }
+  return rung === MINDS_RUNG ? uncarried(next) : next
 }
 
 function settle(earned: number, rung: number, floorAt: number): number {
@@ -174,12 +184,14 @@ export function lifeImpact(entry: LifeSlot, world: LifeKey, lifeTier: 0 | 3 | 4,
     const kept = lifeTier === 3 && lifeDraw(world.seed, world.sysId, entry.slot, bin, entry.tries, SALT_DEEP) < LIFE.deepSurvive
     rung = kept ? 1 : 0
   }
-  return { ...entry, rung, banked: 0, tries: entry.tries + 1 }
+  const next = { ...entry, rung, banked: 0, tries: entry.tries + 1 }
+  return entry.rung > 0 && rung === 0 ? uncarried(next) : next
 }
 
 /* LB-8's comet on a world with surface life (systems/hand.ts): the rung falls to `depth` if it stood higher, the banked time is lost and the draws are re-rolled, so a stalled ladder is drawn again even where the rung is kept. Nothing is drawn here. */
 export function handReset(entry: LifeSlot, depth: number): LifeSlot {
-  return { ...entry, rung: Math.min(entry.rung, depth), banked: 0, tries: entry.tries + 1 }
+  const next = { ...entry, rung: Math.min(entry.rung, depth), banked: 0, tries: entry.tries + 1 }
+  return entry.rung > 0 && next.rung === 0 ? uncarried(next) : next
 }
 
 /* A people that ended by its own hand or faded, on the world it was born on (LB-132 slice C): the minds rung falls one step on the ladder of the entry's mode (6 on land, 5 under ice), the banked time is lost and the draws are re-rolled, so the climb back to minds is a fresh one. The run, the spell and the cause of the entry stay; nothing is drawn here. */
@@ -258,6 +270,9 @@ function pushEntries(numbers: number[], at: number | undefined, entries: readonl
   numbers.push(at ?? -1, entries.length)
   for (const e of [...entries].sort(bySlot)) {
     numbers.push(e.slot, e.mode, e.since, e.run, e.rung, e.banked, e.tries, e.nudges, e.endedAt, e.cause)
+    if (e.carried === true) {
+      numbers.push(1)
+    }
   }
 }
 

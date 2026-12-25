@@ -5,6 +5,7 @@ import './ui/rail.css'
 import './ui/settings.css'
 import './ui/stripWorks.css'
 import './ui/rareList.css'
+import './ui/menu/menu.css'
 import { Camera } from './render/camera'
 import { Presenter } from './render/present'
 import { SceneRenderer } from './render/scene'
@@ -53,6 +54,8 @@ import { bootSaves, type StartEnv } from './save/startup'
 import { showBootError } from './ui/bootError'
 import { Opening } from './app/opening'
 import { bakedFirst } from './app/bangBake'
+import { StartMenu } from './app/menu/startMenu'
+import { byMode } from './story/door'
 import { openingPortOf } from './app/openingPort'
 import { GalaxyWatch } from './app/galaxies'
 import { Input } from './app/input'
@@ -108,11 +111,11 @@ function start(plan: BootPlan, env: StartEnv): void {
     hint: (text) => toasts.hint(text),
   })
   const persist = createPersistence(
-    { seed, options, store: env.store, resumed: plan.kind === 'resume' ? plan.record : null, storage },
+    { seed, options, mode: env.mode, store: env.store, resumed: plan.kind === 'resume' ? plan.record : null, replaces: env.replaces, storage },
     () => ({ client, names, naming, feed, toasts, toastPolicy, galaxies, galaxyWatch, milestones, rogueCauses, camera, speed, selection, selector, habitability, hud, now, lateStory, savedBook, savedWorlds, hand, restingSpeed: () => opening.restingSpeed(civPage.restingSpeed(speed.speed)) }),
   )
   const client = startClient(seed, options, plan, persist.autosaveMs)
-  const intake = new FrameIntake(client)
+  const intake = new FrameIntake(client, env.onFirstFrame)
 
   const speed = new SpeedControl(speedFromSearch(location.search))
   const lag = new SpeedLag()
@@ -362,10 +365,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   card.spot.onCover = (px) => room.coverBottom(px)
   selector.onSelect = () => room.expect()
 
-  client.onFeed = (records: readonly FeedRecord[]) => {
-    persist.noteFeed(records)
-    naming.noteFeed(records)
-  }
+  client.onFeed = (records: readonly FeedRecord[]) => naming.noteFeed(records)
   scene.nameSystem = (sysId, starId) => lookup.hostSpecOf(sysId, starId)
 
   client.onSave = (save) => persist.onSave(save)
@@ -492,4 +492,5 @@ function start(plan: BootPlan, env: StartEnv): void {
   loop.start()
 }
 
-void bootSaves(bakedFirst(start, showBootError)).catch(showBootError)
+const menu = new StartMenu(() => requireElement('ui'))
+void bootSaves(bakedFirst(menu.handsOver(byMode(start, showBootError)), showBootError), menu.show).catch(showBootError)

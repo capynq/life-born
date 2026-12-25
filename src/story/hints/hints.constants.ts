@@ -1,0 +1,124 @@
+import type { RGB } from '../base/math'
+import type { Act, Place } from './cue'
+
+/* One key or button; `wasd` are the four of them, `left` and `right` the mouse's. */
+export type Key = 'w' | 'a' | 's' | 'd' | 'e' | 'q' | 'ad' | 'wasd' | 'shift' | 'space' | 'left' | 'right'
+export type How = 'press' | 'hold' | 'move'
+
+export interface Way {
+  key: Key
+  how: How
+  /* Pushed with it, to lead what the first one does. */
+  and?: Key
+}
+
+export type Sign = 'drop' | 'spark' | 'moon' | 'up' | 'down' | 'eye' | 'ship' | 'flame'
+
+export interface Manner {
+  mouse: Way
+  keys: Way
+  sign?: Sign
+}
+
+/* How each act is done, by the mouse and by the keys, and the little picture of what comes of it. */
+export const MANNERS: Record<Act, Manner> = {
+  begin: { mouse: { key: 'left', how: 'press' }, keys: { key: 'left', how: 'press' } },
+  light: { mouse: { key: 'w', how: 'hold' }, keys: { key: 'w', how: 'hold' }, sign: 'flame' },
+  go: { mouse: { key: 'left', how: 'press' }, keys: { key: 'left', how: 'press' }, sign: 'ship' },
+  land: { mouse: { key: 'left', how: 'press' }, keys: { key: 'left', how: 'press' }, sign: 'down' },
+  walk: { mouse: { key: 'wasd', how: 'press' }, keys: { key: 'wasd', how: 'press' } },
+  take: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'up' },
+  set: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
+  weld: { mouse: { key: 'left', how: 'move' }, keys: { key: 'e', how: 'hold', and: 'wasd' }, sign: 'spark' },
+  scoop: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'drop' },
+  stow: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'ship' },
+  aboard: { mouse: { key: 'left', how: 'press' }, keys: { key: 'left', how: 'press' }, sign: 'ship' },
+  sleep: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'space', how: 'hold' }, sign: 'moon' },
+  rise: { mouse: { key: 'left', how: 'press' }, keys: { key: 'w', how: 'press' }, sign: 'up' },
+  out: { mouse: { key: 'left', how: 'press' }, keys: { key: 's', how: 'press' }, sign: 'down' },
+  scan: { mouse: { key: 'right', how: 'hold' }, keys: { key: 'q', how: 'hold' }, sign: 'eye' },
+}
+
+/* The keys that bring him to what is too far off. */
+export const THERE: Way = { key: 'wasd', how: 'press' }
+
+/* Seconds a hint waits, by itself and for some acts; how often one does a thing until it rests; when it comes back beside someone who hesitates; and how long it stays before another may have its turn. */
+export const TIMES = { after: 0.45, rests: 3, back: 14, stays: 7, away: 5, fades: 9 } as const
+export const AFTER: Partial<Record<Act, number>> = { begin: 2.5, go: 3, walk: 1.2, aboard: 8, rise: 2, out: 2.5 }
+export const RESTS: Partial<Record<Act, number>> = { begin: 1, light: 1, walk: 1, go: 2, land: 2, aboard: 2, sleep: 1, rise: 2, out: 1 }
+
+/* The quiet line above: the keys of the place one is in, one word each. */
+export const LINES: Record<Place, readonly { key: Key; word: string }[]> = {
+  none: [],
+  drift: [{ key: 'ad', word: 'turn' }],
+  cold: [{ key: 'w', word: 'engine' }, { key: 'ad', word: 'turn' }],
+  fly: [{ key: 'wasd', word: 'fly' }, { key: 'shift', word: 'burn' }, { key: 'space', word: 'drift' }, { key: 'left', word: 'go' }, { key: 'q', word: 'scan' }],
+  over: [{ key: 'wasd', word: 'fly' }, { key: 'shift', word: 'burn' }, { key: 'space', word: 'drift' }, { key: 'left', word: 'land' }, { key: 'q', word: 'scan' }],
+  down: [{ key: 'shift', word: 'up' }],
+  low: [{ key: 'wasd', word: 'fly' }, { key: 'space', word: 'land' }, { key: 'shift', word: 'up' }, { key: 'q', word: 'scan' }],
+  foot: [{ key: 'wasd', word: 'walk' }, { key: 'e', word: 'hand' }, { key: 'left', word: 'go' }, { key: 'q', word: 'scan' }],
+  aboard: [{ key: 'space', word: 'sleep' }, { key: 'w', word: 'up' }, { key: 's', word: 'out' }],
+  asleep: [],
+}
+export const LINE = { x: 9, y: 8, gap: 11, word: 4, a: 0.62 } as const
+
+/* While she flies: how near a world is under her, in its radii; how high over her a hint may stand, as a share of the picture; how clear of her; and how much fire still counts as idle. */
+export const SKY_CUE = { over: 1.5, high: 0.3, clear: 48, idle: 0.1 } as const
+/* On a ground: how far over things a hint stands, how far one has walked when one can, and how near a thing, water or the ship is to be offered; water is so while her air is below `thirst`, and it is looked for every so many seconds. */
+export const GROUND_CUE = { ship: 40, pilot: 32, beside: 50, out: 34, walked: 30, near: 110, home: 190, water: 200, thirst: 0.6, looks: 0.5 } as const
+
+export const INK = {
+  face: [30, 34, 54],
+  side: [12, 14, 26],
+  edge: [196, 206, 230],
+  letter: [238, 242, 255],
+  lit: [255, 214, 110],
+  dark: [6, 8, 16],
+} as const satisfies Record<string, RGB>
+
+/* Little pictures of what comes of an act. */
+export const SIGNS: Record<Sign, { rows: readonly string[]; c: RGB }> = {
+  drop: { rows: ['...#...', '...#...', '..###..', '.#####.', '.#####.', '#######', '#######', '.#####.', '..###..'], c: [120, 206, 255] },
+  spark: { rows: ['....#....', '.#..#..#.', '..#...#..', '....#....', '##.###.##', '....#....', '..#...#..', '.#..#..#.', '....#....'], c: [255, 226, 150] },
+  moon: { rows: ['..###..', '.##....', '##.....', '##.....', '##.....', '###...#', '.#####.', '..###..'], c: [255, 232, 170] },
+  up: { rows: ['...#...', '..###..', '.#####.', '#######', '..###..', '..###..', '..###..'], c: [255, 220, 120] },
+  down: { rows: ['..###..', '..###..', '..###..', '#######', '.#####.', '..###..', '...#...'], c: [255, 220, 120] },
+  eye: { rows: ['...#####...', '.##.....##.', '#...###...#', '#...###...#', '#...###...#', '.##.....##.', '...#####...'], c: [130, 236, 232] },
+  ship: { rows: ['...#...', '..###..', '.##.##.', '.##.##.', '.#####.', '.#####.', '#######', '##.#.##', '#.....#'], c: [214, 224, 246] },
+  flame: { rows: ['....#...', '...##...', '..###.#.', '.####.##', '.#######', '###..###', '###..###', '.##..##.'], c: [255, 176, 84] },
+}
+
+/* Letters in cells: the small ones of the quiet line, and the few larger ones on a drawn key. */
+export const SMALL: Record<string, readonly string[]> = {
+  a: ['.#.', '#.#', '###', '#.#', '#.#'],
+  b: ['##.', '#.#', '##.', '#.#', '##.'],
+  c: ['.##', '#..', '#..', '#..', '.##'],
+  d: ['##.', '#.#', '#.#', '#.#', '##.'],
+  e: ['###', '#..', '##.', '#..', '###'],
+  f: ['###', '#..', '##.', '#..', '#..'],
+  g: ['.##', '#..', '#.#', '#.#', '.##'],
+  h: ['#.#', '#.#', '###', '#.#', '#.#'],
+  i: ['#', '#', '#', '#', '#'],
+  k: ['#.#', '#.#', '##.', '#.#', '#.#'],
+  l: ['#..', '#..', '#..', '#..', '###'],
+  n: ['#..#', '##.#', '#.##', '#..#', '#..#'],
+  o: ['.#.', '#.#', '#.#', '#.#', '.#.'],
+  p: ['##.', '#.#', '##.', '#..', '#..'],
+  q: ['.##.', '#..#', '#..#', '#.#.', '.#.#'],
+  r: ['##.', '#.#', '##.', '#.#', '#.#'],
+  s: ['.##', '#..', '.#.', '..#', '##.'],
+  t: ['###', '.#.', '.#.', '.#.', '.#.'],
+  u: ['#.#', '#.#', '#.#', '#.#', '###'],
+  w: ['#...#', '#...#', '#.#.#', '#.#.#', '.#.#.'],
+  y: ['#.#', '#.#', '.#.', '.#.', '.#.'],
+}
+export const LARGE: Record<string, readonly string[]> = {
+  a: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  d: ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
+  e: ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
+  q: ['.###.', '#...#', '#...#', '#...#', '#.#.#', '#..#.', '.##.#'],
+  s: ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
+  w: ['#...#', '#...#', '#...#', '#.#.#', '#.#.#', '##.##', '#...#'],
+}
+export const SHIFT_MARK = ['...#...', '..#.#..', '.#...#.', '###.###', '..#.#..', '..###..'] as const
+export const SPACE_MARK = ['#.........#', '#.........#', '###########'] as const

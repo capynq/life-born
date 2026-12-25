@@ -92,6 +92,16 @@ export class SimClient {
     this.transport.send({ type: 'setPace', scale, player, now }, [])
   }
 
+  /* The ship's clock (pacing only): a world-year a wall second, a few frames a second. Turning it on also lets go of a run that has arrived. */
+  setRest(on: boolean): void {
+    this.transport.send({ type: 'rest', on }, [])
+  }
+
+  /* Go on to `year` and hold there (pacing only), at `yearsPerSecond` or as fast as the machine goes; null calls the run off. */
+  runTo(year: number | null, yearsPerSecond?: number, people?: { sysId: number; slot: number }): void {
+    this.transport.send({ type: 'runTo', year, yearsPerSecond, people }, [])
+  }
+
   /* The world the page shows (pacing data, never a command): the worker keeps it current and sends its detail. */
   watchWorld(world: { sysId: number; slot: number } | null): void {
     this.transport.send({ type: 'watchWorld', world }, [])

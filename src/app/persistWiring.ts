@@ -4,7 +4,7 @@ import type { Camera } from '../render/camera'
 import type { HabitabilityCache } from '../render/planetOverlay'
 import { SavePersistence } from '../save/persist'
 import type { SaveStore } from '../save/db'
-import type { SaveRecord, UniverseOptions } from '../save/format'
+import type { GameMode, SaveRecord, UniverseOptions } from '../save/format'
 import { savedPlanetOf } from './planetResume'
 import type { SelectionControl } from './selectionControl'
 import type { Hud } from '../ui/hud'
@@ -51,8 +51,10 @@ export interface PersistWorld {
 export interface PersistArgs {
   seed: number
   options: UniverseOptions
+  mode: GameMode
   store: SaveStore | null
   resumed: SaveRecord | null
+  replaces?: string
   storage: KeyValueStorage
 }
 
@@ -62,12 +64,9 @@ function planetPart(planet: { index: number; moon: number | null } | undefined):
 
 /* The save writer, fed from the page parts it saves. The parts are read when a save is made, so it can be built before they exist. */
 export function createPersistence(args: PersistArgs, parts: () => PersistWorld): SavePersistence {
-  const { seed, options, store, resumed, storage } = args
+  const { storage, ...universe } = args
   return new SavePersistence({
-    seed,
-    options,
-    store,
-    resumed,
+    ...universe,
     readAutosave: () => loadSettings(storage).autosave !== false,
     writeAutosave: (on) => updateSettings(storage, { autosave: on }),
     setWorkerAutosave: (ms) => parts().client.setAutosave(ms),

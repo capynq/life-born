@@ -1,0 +1,76 @@
+import { CIV_LIGHT_COLUMNS, CIV_ROW_COLUMNS } from '../../features/civs/frame'
+import { lifeRowsOf, type LifeRow } from '../../features/life/frame'
+import { actRowsOf, type ActRow } from '../../systems/acts'
+import { GAME_MASS_PER_SUN } from '../../systems/star'
+import type { FrameData } from '../../worker/protocol'
+import { rigPrepsOf } from '../globes/rigPreps'
+import type { News } from '../land/ports'
+import { starInk } from '../sky/starInk'
+import type { StorySystem } from '../system/storySystem'
+import { COLONY_AT, PEOPLE_AT } from './play.constants'
+import { systemOf, type StarWatch } from './starWatch'
+
+/* A people was born here, sits here or has settled here. */
+function peopled({ civRows: rows, civLights: lights }: FrameData, starId: number, slot: number): boolean {
+  for (let o = 0; o < rows.length; o += CIV_ROW_COLUMNS) {
+    if (PEOPLE_AT.some((at) => rows[o + at.host] === starId && rows[o + at.slot] === slot)) {
+      return true
+    }
+  }
+  for (let o = 0; o < lights.length; o += CIV_LIGHT_COLUMNS) {
+    if (lights[o + COLONY_AT.host] === starId && lights[o + COLONY_AT.slot] === slot) {
+      return true
+    }
+  }
+  return false
+}
+
+/* What each frame of the simulation says of the world she stands on. Nothing is read while she flies. */
+export class WorldNews {
+  private at = -1
+  private system: StorySystem
+  private life: LifeRow[] = []
+  private acts: readonly ActRow[] = []
+  private readonly held = new Map<number, boolean>()
+
+  constructor(private readonly latest: () => FrameData | null, private readonly watch: StarWatch) {
+    this.system = systemOf(watch.facts)
+  }
+
+  /* `moon` of the planet in that slot, -1 for the planet itself. */
+  of(slot: number, moon: number): News {
+    this.read()
+    const { system, watch } = this
+    const { facts } = system
+    const planet = facts.planets.findIndex((p) => p.slot === slot)
+    const id = system.worlds.findIndex((w) => w.planet === planet && w.moon === moon)
+    const row = moon < 0 ? this.life.find((k) => k.slot === slot) : undefined
+    return {
+      year: this.at, prep: id < 0 ? null : rigPrepsOf(system)[id].prep, mode: row?.mode ?? 0, rung: row?.rung ?? 0,
+      peopled: this.held.get(slot) ?? false, acts: this.acts, star: watch.star, arrived: this.arrived, sun: starInk(facts.mass / GAME_MASS_PER_SUN),
+    }
+  }
+
+  private get arrived(): boolean {
+    const frame = this.latest()
+    return frame !== null && frame.runTo >= 0 && frame.worldYear >= frame.runTo
+  }
+
+  private read(): void {
+    const { watch } = this
+    const frame = this.latest()
+    if (frame === null || frame.worldYear === this.at) {
+      return
+    }
+    this.at = frame.worldYear
+    watch.look()
+    const { facts } = watch
+    this.system = systemOf(facts)
+    this.life = lifeRowsOf(frame.lifeRows).filter((row) => row.hostId === facts.starId)
+    this.acts = actRowsOf(frame.acts)
+    this.held.clear()
+    for (const { slot } of facts.planets) {
+      this.held.set(slot, peopled(frame, facts.starId, slot))
+    }
+  }
+}

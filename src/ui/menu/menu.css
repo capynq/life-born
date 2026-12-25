@@ -1,0 +1,205 @@
+/* The start menu: a stage of pixels behind, one frame a card over it. */
+.menu {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-tip) - 1);
+  pointer-events: auto;
+  background: var(--shade);
+  --menu-gap: clamp(12px, 1.7vw, 32px);
+}
+
+.menu.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 450ms linear;
+}
+
+.menu-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  image-rendering: pixelated;
+}
+
+.menu-frame {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: var(--menu-gap) clamp(20px, 3.4vw, 72px) clamp(20px, 3.4vw, 56px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--menu-gap);
+  transition: opacity 220ms linear;
+}
+
+.menu.is-chosen .menu-frame {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.menu-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s16);
+}
+
+.menu-title {
+  margin: 0;
+  font: 400 calc(clamp(34px, 3.6vw, 60px) * var(--ui-scale)) / 1 var(--font-title);
+  color: var(--ink-strong);
+  letter-spacing: 0.02em;
+}
+
+.menu-note {
+  margin: 0 0 0 auto;
+  color: var(--ink-soft);
+}
+
+.menu-modes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--menu-gap);
+}
+
+.menu-kept {
+  flex: 0 0 24%;
+  display: grid;
+  gap: var(--menu-gap);
+}
+
+.menu-kept[data-count='2'] {
+  grid-template-columns: 2fr 1fr;
+}
+
+.menu-kept[data-count='3'] {
+  grid-template-columns: 2fr 1fr 1fr;
+}
+
+.menu-card {
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: var(--s4);
+  padding: clamp(12px, 1.5vw, 28px);
+  overflow: hidden;
+  border: 3px solid var(--border);
+  border-radius: 0;
+  background: linear-gradient(transparent 55%, rgba(5, 6, 11, 0.72));
+  color: var(--ink-strong);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+
+.menu-card.is-on {
+  border-color: var(--accent);
+}
+
+.menu-card[aria-disabled='true'] {
+  cursor: default;
+}
+
+.menu-card[aria-disabled='true'].is-on {
+  border-color: var(--ink-soft);
+}
+
+.menu-card-title {
+  font: 400 calc(clamp(24px, 2.5vw, 42px) * var(--ui-scale)) / 1.1 var(--font-title);
+}
+
+.menu-card-line,
+.menu-signs {
+  font-size: calc(clamp(16px, 1.05vw, 24px) * var(--ui-scale));
+  color: #c0cbdc;
+  text-shadow: 0 0 6px var(--shade), 0 1px 2px var(--shade);
+}
+
+.menu-kept-slot {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+}
+
+.menu-kept-keys {
+  position: absolute;
+  right: var(--s10);
+  bottom: var(--s10);
+  display: flex;
+  gap: var(--s4);
+}
+
+.menu-kept-card {
+  background: linear-gradient(90deg, rgba(5, 6, 11, 0.82), rgba(5, 6, 11, 0.62) 42%, transparent 72%);
+}
+
+/* The narrow ones have words over most of their width. */
+.menu-kept-slot + .menu-kept-slot .menu-kept-card {
+  background: linear-gradient(90deg, rgba(5, 6, 11, 0.84), rgba(5, 6, 11, 0.7) 62%, transparent);
+}
+
+.menu-kept-card .menu-card-title {
+  font-size: calc(clamp(20px, 1.9vw, 32px) * var(--ui-scale));
+}
+
+.menu-signs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4) var(--s16);
+}
+
+.menu-sign {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s6);
+  white-space: nowrap;
+}
+
+/* Words for a screen reader only. */
+.menu-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: pre;
+}
+
+.menu-room {
+  background: linear-gradient(rgba(5, 6, 11, 0.1) 35%, rgba(5, 6, 11, 0.86) 75%);
+  border-color: var(--attn);
+  cursor: default;
+}
+
+.menu-kept-card.is-going {
+  border-color: var(--attn);
+}
+
+/* The question takes the place of the card it is about. */
+.menu-modes > :nth-child(1),
+.menu-room[data-mode='story'] {
+  order: 1;
+}
+
+.menu-modes > :nth-child(2),
+.menu-room[data-mode='explore'] {
+  order: 2;
+}
+
+.menu-answers {
+  display: flex;
+  gap: var(--s8);
+  margin-top: var(--s10);
+}
+
+.menu-answers .btn-text {
+  width: auto;
+  min-width: var(--s100);
+}

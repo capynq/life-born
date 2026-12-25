@@ -1,0 +1,46 @@
+import type { RGB } from '../base/math'
+
+/* How long she is on the ground, and how high she hangs over it before she sets down. */
+export const SHIP = { len: 62, hover: 24, leg: 9, shade: 14, sway: 1.2, swayPace: 1.3 } as const
+
+/* What her engines give over the ground, in cells and seconds. */
+export const LOW = { push: 150, fast: 110, gentle: 60, ease: 1.5, gain: 3, idle: 1.7, drag: 1.1, turn: 2.2, near: 2, slow: 9, rim: { x: 60, top: 90, foot: 50 } } as const
+
+/* The way down and up, 0 out in space to 1 over the ground. `wait` is as far as she goes before the ground is made; `dusk` is how many seconds it takes to grow dark where nothing may rush by. */
+export const FALL = { down: 0.34, up: 0.42, wait: 0.05, turn: 0.6, rest: 14, dusk: 0.8 } as const
+
+/* The world as it swells under her: the size its picture is asked for, and the size it has when the clouds take it. */
+export const FACE = { r: 430, deep: 1100, far: 0.42 } as const
+
+/* How the pilot is hit by a click: half as wide, from under his boots to over his head. */
+export const BODY_AT = { half: 7, under: -3, top: 20 } as const
+
+/* The way from the ladder to the ground, and how long he climbs. */
+export const LADDER = { row: 13, out: { col: 2, row: 9 }, open: 0.75, climb: 1.5, pace: 20, seen: 0.7, near: 5 } as const
+
+/* He does not walk through her: this far from her middle, but for the way to the ladder. */
+export const ROUND = { r: 15, past: 18, lane: 5, from: 6 } as const
+
+/* A button held this long leads him; before that it was a click. */
+export const LEAD_S = 0.25
+
+export const LASTS = { print: 26, ring: 1.6, prints: 160 } as const
+
+/* How her weight swings on her legs. */
+export const LEAN = { most: 0.34, pull: 46, drag: 5.5, calm: 1.6 } as const
+
+export const SPRAY: readonly RGB[] = [[214, 238, 246], [226, 242, 250]]
+/* What comes off the boots in the water of a dead world. */
+export const SPORES: RGB = [150, 214, 130]
+
+/* When a ground is made anew: from this rung of life on it is green by itself, by so many kelvin, and in how long it shows. */
+export const RENEW = { rung: 6, warm: 8, fade: 1.6 } as const
+
+/* How long the dark of a fall takes to clear, in seconds. */
+export const DOOR_S = 0.45
+
+/* A world that is no more grows dark in so many seconds. */
+export const LOST_S = 1.4
+
+/* While she flies, waves and green are laid anew so many times less often: nobody looks at them. */
+export const ALOFT = 5
