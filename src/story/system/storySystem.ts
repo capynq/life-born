@@ -1,6 +1,7 @@
 import { isGiant, type PlanetClass } from '../../systems'
 import { hash, TAU } from '../base/math'
 import { BELT, EDGE, FAR_BELT, MOON, ORBIT, SPIN_SHARE, SUN, WORLD } from './system.constants'
+import type { Anchor } from './anchor'
 import type { PlanetFacts, StarFacts } from './starFacts'
 
 /* A planet or a moon where the ship flies. Its place and way are moved in place, every step. */
@@ -41,6 +42,8 @@ export interface StorySystem {
   /* From here on the emptiness begins, and is whole. */
   edge: number
   deep: number
+  /* What she can lie at here. */
+  anchor: Anchor | null
 }
 
 /* One ring of the system from the sun outward: a planet with its moons, or a belt. */
@@ -105,7 +108,7 @@ export function storySystemOf(facts: StarFacts, ringReach: (planet: PlanetFacts)
   worlds.forEach((w, id) => {
     w.id = id
   })
-  return { facts, sunR, worlds, belts, edge: outer * EDGE.from, deep: outer * EDGE.full }
+  return { facts, sunR, worlds, belts, edge: outer * EDGE.from, deep: outer * EDGE.full, anchor: null }
 }
 
 /* The game's own time for the turning of the worlds and their clouds, `t` seconds after she came. */
@@ -122,6 +125,7 @@ export function moveWorlds(system: StorySystem, t: number): void {
     w.vx = -s * w.rate + (w.parent?.vx ?? 0)
     w.vy = c * w.rate + (w.parent?.vy ?? 0)
   }
+  system.anchor?.move()
 }
 
 export interface Rock {

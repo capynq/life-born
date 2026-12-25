@@ -1,10 +1,12 @@
 import type { RGB } from '../base/math'
 import type { Screen } from '../base/screen'
+import { paintHaze } from '../dash/haze'
 import type { Voice } from '../dash/answer/voice'
 import { goalX, goalY } from '../flight/course'
 import type { Flight } from '../flight/flight'
 import type { Input } from '../flight/input'
 import type { Hands } from '../flight/pilot'
+import { BESIDE } from '../flight/ship.constants'
 import type { Glint } from '../glint/glint'
 import type { Rift } from '../glint/rift'
 import type { WorldMarks } from '../grow/worldMarks'
@@ -37,6 +39,8 @@ export class FlightScene implements Scene {
   readonly pose = newPose()
   /* Her scanner, once she has a star to use it at. */
   scout: Scout | null = null
+  /* What else is there besides the worlds. */
+  beside: { beside(s: Screen): void } | null = null
   /* What her eye shows on the worlds she has read. */
   marks: WorldMarks | null = null
   /* The old ship's metal in the sun. */
@@ -128,7 +132,11 @@ export class FlightScene implements Scene {
     this.worlds.sun(s, lens, f.t, nowS)
     this.light.over(s, lens, system.sunR)
     this.worlds.paint(s, lens, f.t, nowS)
-    paintFar(s, f.far, this.sunInk, f.t)
+    const near = system.anchor?.near ?? 0
+    if (near < 1) {
+      paintFar(s, f.far, this.sunInk, f.t, 1 - near)
+    }
+    this.beside?.beside(s)
     this.rift?.paint(s)
     this.marks?.paint(s)
     this.glint?.paint(s)
@@ -149,18 +157,33 @@ export class FlightScene implements Scene {
     this.scout?.paint(s, pose)
   }
 
-  /* Her window, her sill, and the pointer over all of it. */
-  inside(s: Screen): void {
-    const { needs } = this.flight
-    this.cabin.glass.paint(s, needs.mist * this.share, 1 - (1 - needs.shown.window.x) * this.share)
-    if (this.share > 0) {
-      this.dash.paint(s, needs, this.share)
-    }
+  /* She alone, lying still at a place of the picture. */
+  lying(s: Screen, x: number, y: number): void {
+    Object.assign(this.pose, { x, y, heading: -Math.PI / 2, bank: 0, len: BESIDE, main: 0, boost: 0, shade: 0 })
+    readWear(this.wear, this.flight.needs)
+    this.ship.paint(s, this.pose, this.wear, this.flight.t)
+  }
+
+  /* Her window, her sill, and the pointer over all of it. `felt` below 1 lets less of the thin air into the picture. */
+  inside(s: Screen, felt = 1): void {
+    this.sill(s, felt)
     if (this.share >= 1) {
       this.voice?.paint(s)
     }
     if (this.input.seen) {
       paintPointer(s, this.input.mx, this.input.my, this.input.held)
+    }
+  }
+
+  /* Beside a dark station the picture closes in as well when he is out of her and her sill is down. */
+  sill(s: Screen, felt = 1): void {
+    const { needs, system } = this.flight
+    const thin = needs.breath.want * felt
+    this.dash.narrow.paint(s, thin * Math.max(this.share, system.anchor?.near ?? 0))
+    this.cabin.glass.paint(s, needs.mist * this.share, 1 - (1 - needs.shown.window.x) * this.share, felt)
+    paintHaze(s, thin * this.share, needs.breath.out)
+    if (this.share > 0) {
+      this.dash.paint(s, needs, this.share)
     }
   }
 }

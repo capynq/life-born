@@ -38,6 +38,8 @@ function grains(s: Screen, x: number, y: number, { worlds, r }: { worlds: readon
 
 export interface Noted {
   note: StarNote
+  /* There is room for the round of its worlds. */
+  round: boolean
   /* What she saw there, and the year it is. */
   signs: readonly (keyof Marks)[]
   year: number
@@ -50,8 +52,10 @@ export interface Noted {
 export const signsOf = ({ marks }: StarNote, kind: number): (keyof Marks)[] => SIGN_ORDER.filter((what) => marks[what] || (what === 'dead' && kind !== Kind.Star))
 
 /* What is known of a star: its worlds as grains about it, and beside it what she saw there. */
-export function paintNote(s: Screen, x: number, y: number, { note, signs, year, ring, room }: Noted, a: number): void {
+export function paintNote(s: Screen, x: number, y: number, { note, round, signs, year, ring, room }: Noted, a: number): void {
   const pale = a * mix(1, PALE.least, clamp((year - note.year) / PALE.years))
-  grains(s, x, y, { worlds: note.worlds, r: ring }, pale * GRAINS.bright)
+  if (round) {
+    grains(s, x, y, { worlds: note.worlds, r: ring }, pale * GRAINS.bright)
+  }
   signs.forEach((what, k) => paintSign(s, what, x + room.x + (k - (signs.length - 1) / 2) * SIGNS.apart, y + room.y, smooth(0, 1, pale)))
 }

@@ -48,6 +48,9 @@ import { cradleWorker, type Found } from './start/cradle'
 import type { Link } from './start/link'
 import { Opening, type Left } from './start/opening'
 import { ARRIVE, VIEW, WAKE } from './start/start.constants'
+import type { Load } from './station/loads/carry.constants'
+import { Post } from './station/post'
+import { setInto } from './station/ofStar'
 import { globeTime, moveWorlds, type StorySystem, type World } from './system/storySystem'
 import { starFactsAt, type StarFacts } from './system/starFacts'
 import { withCleft } from './yonder/cleftWorld'
@@ -99,6 +102,8 @@ function facingOf(system: StorySystem, slot: number, since: number, turn: number
 /* One Story from star to star: from the opening or a save to her worlds, what is kept of it, and what becomes of the worlds meanwhile. */
 export class Journey {
   stay: Stay | null = null
+  /* Her very first star has it already, for tests and tools. */
+  stationFirst = false
   readonly voyage: Voyage
   private readonly cabin = new Cabin()
   private readonly book: SavePersistence
@@ -186,16 +191,16 @@ export class Journey {
 
   private arrive({ facts, cradle, since }: Found, view: SkyView, ship: Castaway): void {
     const { w, h } = this.ports.stage.screen
-    const { flight } = this.settle(facts, cradle, since, null, null).scene
+    const { flight } = this.settle(facts, cradle, since, null, this.stationFirst ? this.voyage.placed(systemOf(facts), noFinds(wreckWorldOf(systemOf(facts), cradle))) : null).scene
     const wet = facts.planets.findIndex((p) => p.slot === cradle.wet)
-    flight.berth(flight.system.worlds[Math.max(0, wet)], w, h)
+    flight.berth(flight.system.anchor?.world ?? flight.system.worlds[Math.max(0, wet)], w, h)
     this.enter(view, ship.pose, ARRIVE.lastsS, ship)
   }
 
   /* She comes out of a leap, and falls toward the star as she did the first time, with her engine alight. */
   private reach({ facts, cradle, since, turn, finds }: There, view: SkyView, ship: Pose, way: number): void {
     const { w, h } = this.ports.stage.screen
-    landfall(this.settle(facts, cradle, since, turn, finds).scene.flight, way, w, h)
+    landfall(this.settle(facts, cradle, since, turn, this.voyage.placed(systemOf(facts), finds)).scene.flight, way, w, h)
     this.enter(view, ship, LAND.lastsS, undefined, true)
   }
 
@@ -265,10 +270,18 @@ export class Journey {
       sow: (sysId, slot, cell) => link.client.command({ type: 'act', kind: 'seed', sysId, slot, cell, strength: 1 }),
       runTo: (year, world) => (year === null ? link.tempo.rest() : link.tempo.sleep(year, world)),
       renew: () => this.refresh(),
+      post: finds.station === undefined ? null : Post.at({ scene, globes, input, since, calm: this.ports.calm, did: this.ports.did, kept: finds.station, gives: this.setIn(cradle), renew: () => this.refresh() }),
     })
     const wet = wetWorldOf(system, cradle.wet)
     this.stay = { cradle, since, turn: () => (wet === undefined ? null : globes.turnOf(wet.id)), scene, landings, watch, finds, news, backdrop: new Backdrop() }
     return this.stay
+  }
+
+  private setIn(cradle: Cradle): (load: Load) => void {
+    return (load) => {
+      setInto(load, this.ports.needs, () => this.voyage.learn(cradle.hostId, cradle.sysId))
+      this.keep()
+    }
   }
 
   /* `castaway`: she comes without an engine, and lights it herself once she is there. `aboard`: she comes from another star. */
@@ -321,7 +334,7 @@ export class Journey {
         }
       }
       this.ports.globes.renew(system)
-    } else if (!landings.down) {
+    } else if (!landings.down && !landings.out) {
       this.moveOn(stay)
     }
   }
@@ -359,6 +372,7 @@ export class Journey {
   /* The page goes out of sight, and no frame of it will call the years off: he wakes before anything is kept. */
   private leave(): void {
     this.stay?.landings.wake()
+    this.voyage.finish()
     this.note()
   }
 

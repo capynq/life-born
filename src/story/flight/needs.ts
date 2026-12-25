@@ -1,6 +1,8 @@
 import { clamp, smooth } from '../base/math'
 import { Soft } from '../base/soft'
 import { Grown, type GrownState } from '../grow/grown'
+import { Breath } from './breath'
+import { WEAK } from './breath.constants'
 import { LAST, PARTS, SOUND, START } from './ship.constants'
 
 export type Part = (typeof PARTS)[number]
@@ -43,7 +45,13 @@ export class Needs {
   pace = 1
   readonly hold: number[] = []
   readonly grown = new Grown()
+  /* How the want of air is felt; a save does not keep it. */
+  readonly breath: Breath
   private t = 0
+
+  constructor(calm = false) {
+    this.breath = new Breath(calm)
+  }
 
   get state(): NeedsState {
     const { fuel, air, side, clock } = this
@@ -78,7 +86,7 @@ export class Needs {
   }
 
   get push(): number {
-    return (this.fuel > 0 ? 1 : 0.42) * (0.55 + 0.45 * smooth(0, 0.75, this.parts.engine)) * this.cough * (this.air > 0 ? 1 : 0.7)
+    return (this.fuel > 0 ? 1 : 0.42) * (0.55 + 0.45 * smooth(0, 0.75, this.parts.engine)) * this.cough * (1 - WEAK.push * this.breath.want)
   }
 
   /* How hard her nose is drawn to the right while she burns: that nozzle is the weak one. */
@@ -88,7 +96,7 @@ export class Needs {
 
   /* How well she turns, and how well to the side of the hurt fin. */
   get swing(): number {
-    return this.air > 0 ? 1 : 0.75
+    return 1 - WEAK.swing * this.breath.want
   }
 
   get lame(): number {
@@ -103,6 +111,7 @@ export class Needs {
     this.t += dt
     this.fuel = clamp(this.fuel - (burn * dt) / LAST.tank)
     this.air = clamp(this.air - (dt / LAST.breath) * (1 + 1.8 * (1 - this.parts.window)))
+    this.breath.step(dt, this.air)
     this.pace += (1 - 0.9 * near - this.pace) * Math.min(1, dt * 1.5)
     this.clock += dt * this.pace * 0.05
     for (const k of GAUGES) {
@@ -127,7 +136,10 @@ export class Needs {
   give({ air, fuel }: { air: number; fuel: number }): void {
     this.air = clamp(this.air + air)
     this.fuel = clamp(this.fuel + fuel)
-    this.lit.air = air > 0 ? 1 : this.lit.air
+    if (air > 0) {
+      this.lit.air = 1
+      this.breath.fresh()
+    }
     this.lit.fuel = fuel > 0 ? 1 : this.lit.fuel
   }
 

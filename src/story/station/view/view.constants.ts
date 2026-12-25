@@ -1,0 +1,31 @@
+/* Where the middle of the picture stands from outside, in cells of the station, and how far he may go from it before the view follows, in shares of the picture. */
+export const EYES = { x: 30, y: 0, side: 0.36, up: 0.34, eager: 1.6, lost: 2.4 } as const
+
+/* Inside one comes closer by a whole step: how large, how long that takes in seconds, and how the view goes with him through the rooms. */
+export const NEAR = { z: 2, overS: 0.7, eager: 2.6, x: 92, follow: 0.72, y: 4 } as const
+/* For eyes that want less motion one is there at once, and the picture before it fades in so many seconds. */
+export const FADE_S = 0.4
+
+/* The world behind, as the picture from outside has it: how large, where its middle stands from the station's, and how little it moves with the view. */
+export const BEYOND = { r: 400, x: 230, y: 545, slide: 0.45, sky: 0.12 } as const
+
+/* How quickly the wall opens, in shares a second. */
+export const WALL = { opens: 2.2 } as const
+
+/* How much of the dark one sees: of the rooms, of their far ends, and of what floats there; and what no light has fallen on yet. */
+export const DARK = { hull: 1, rooms: 1.55, ends: 2.1, loose: 2.3, unseen: [5, 6, 12] } as const
+
+/* The lamp over the mouth: where it hangs, and how strong it falls on the hull and into the first room. */
+export const MOUTH = { x: -80, y: -47, z: 14, hull: 1.9, open: 1.5, room: 1.2, roomR: 60 } as const
+
+/* The lamp of the helmet on the hull outside. */
+export const HELM = { r: 46, z: 12, a: 0.8, x: 5, y: -6, in: 1.35, inZ: 30 } as const
+
+/* Seconds until it stands there once it is painted. */
+export const SHOWS_S = 1.2
+
+/* So many milliseconds of a frame are given to painting it beforehand. */
+export const MAKES_MS = 2
+
+/* How near a thing or his ship is to be offered, and how far over them and over him a hint stands. */
+export const CUE = { near: 80, ship: 60, over: 14, him: 24 } as const

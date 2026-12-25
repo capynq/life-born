@@ -14,12 +14,16 @@ export interface Field {
   /* Over its disc: the way down is open. */
   over: boolean
   heat: number
+  /* Beside something to lie at: space stands still there and she goes slowly, 0 to 1. */
+  still: number
+  /* Her own pace there, in cells a second. */
+  creep: number
   /* The way of the world itself, without the soft ride round it. */
   wx: number
   wy: number
 }
 
-export const openField = (): Field => ({ vx: 0, vy: 0, ax: 0, ay: 0, air: 0, near: 0, world: null, over: false, heat: 0, wx: 0, wy: 0 })
+export const openField = (): Field => ({ vx: 0, vy: 0, ax: 0, ay: 0, air: 0, near: 0, world: null, over: false, heat: 0, still: 0, creep: 0, wx: 0, wy: 0 })
 
 /* 0 among the worlds, 1 in the emptiness beyond the last of them. */
 export const deepAt = (system: StorySystem, x: number, y: number): number => smooth(system.edge, system.deep, Math.hypot(x, y))
@@ -68,12 +72,16 @@ function world(out: Field, w: World, x: number, y: number, vx: number, vy: numbe
 
 export function fieldAt(system: StorySystem, x: number, y: number, vx: number, vy: number, out: Field): Field {
   out.vx = out.vy = out.ax = out.ay = out.wx = out.wy = 0
-  out.air = out.near = 0
+  out.air = out.near = out.still = 0
   out.over = false
   out.world = null
   const under = worldAt(system, x, y)
   if (under !== null) {
     world(out, under, x, y, vx, vy)
+  }
+  const { anchor } = system
+  if (anchor !== null && anchor.world === under) {
+    anchor.calm(x, y, Math.hypot(vx - anchor.vx, vy - anchor.vy), out)
   }
   /* The sun draws a fast one in, and its light presses back whoever comes too near. */
   const { sunR } = system

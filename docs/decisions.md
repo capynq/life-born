@@ -4,6 +4,9 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
 
 ## 2026-12-25
 
+- **Story is the lower level, Explore the view from above; the pilot and the ship get tools and weapons that grow** (owner: "set foundation already for main hero upgradable, different tools and weapons, and ship tools and weapons for different purposes, let's do this really big sided"; LB-153). One foundation for both: [design](design/2026-12-25-story-gear.md). It changes "no shooting" in the pilot design: weapons answer dangers.
+- **What one does by hand changes a place at once; the sleep is for great leaps of time only** (owner: "more activities so we don't need just to sleep to do time skip"; LB-153). First a villager who is changed by a gift before one's eyes, building together, a river set free.
+- **The peoples' light-speed jumps are used in Story too** (owner: "could also take place here"; LB-153). The fold is the first heart of the ship.
 - **Story and Explore, chosen on large cards at the start** (owner: "Should we separate it on some two modes - Story and Explore?"; LB-153). In Story one is a pilot with a tiny ship who wakes the Singularity, flies, lands, walks and acts by hand; Explore is the game as it was.
 - **Text is the enemy in Story** (owner: "A lot of text tips is our enemy - remember"; LB-153). Hints are drawn keys and pictures, two or three words at most; gauges explain themselves step by step; no view from inside the ship; nothing pulls the ship unexplained.
 - **The pilot and the ship grow a little by finding things out** (owner: "little skill up mechanics ... balanced and not overcomplicated"; LB-153). No menus and no prices.

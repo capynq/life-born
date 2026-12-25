@@ -72,7 +72,7 @@ function dusk(s: Screen, x: number, y: number, a: number): void {
   }
 }
 
-export function paintFar(s: Screen, far: FarLights, sun: RGB, t: number): void {
+export function paintFar(s: Screen, far: FarLights, sun: RGB, t: number, share = 1): void {
   far.all.forEach((e, k) => {
     if (!e.shown) {
       return
@@ -81,7 +81,7 @@ export function paintFar(s: Screen, far: FarLights, sun: RGB, t: number): void {
     const moon = e.by !== null
     const sought = e.world !== null && far.sought.includes(e.world)
     const near = sought ? MOON.sought : clamp(1.15 - e.far / 3600, 0.3, 1) * (moon ? MOON.a : 1)
-    const a = near * (0.88 + 0.12 * Math.sin(t * 1.3 + k * 2)) * e.a
+    const a = share * near * (0.88 + 0.12 * Math.sin(t * 1.3 + k * 2)) * e.a
     dusk(s, e.x, e.y, a)
     s.glow(e.x, e.y, (5 + a * 9) * (moon ? MOON.glow : 1), c, 0.5 * a, 4)
     rays(s, e.x, e.y, moon && !sought ? MOON.rays : 2 + Math.round(a * 3), c, a)

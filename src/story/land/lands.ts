@@ -43,6 +43,8 @@ export class Lands {
   /* The world the ground was last asked for, and where she stood then: no tree comes up there. */
   private prep: RigPrep | null = null
   private looks = ''
+  /* Who lived there when it was asked for. */
+  private folk: People | null = null
   /* What was last asked of the villages: word of them comes far more seldom than a frame. */
   private told: { people: People | null; spot: number; homes: string } = { people: null, spot: -1, homes: '' }
   private clear: Cell = MIDDLE
@@ -107,6 +109,7 @@ export class Lands {
   private ask({ light, time, turn }: Fall, prep: RigPrep, cell: number, how: How): void {
     const { people, clear, known, stood } = this
     this.prep = prep
+    this.folk = people
     this.looks = this.looksAt(prep, cell)
     this.busy = true
     this.desk.ask({ prep, cell, ...how, people, light, time, turn, ship: clear, known, stood })
@@ -135,6 +138,8 @@ export class Lands {
     const { here } = this
     const old = here.ground
     this.busy = false
+    /* Word that came since is for the next ground. */
+    this.people = this.folk
     this.was = old
     this.show = old === null ? 1 : 0
     here.ground = ground

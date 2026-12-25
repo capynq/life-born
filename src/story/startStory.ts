@@ -40,7 +40,7 @@ export function startStory(plan: BootPlan, env: StartEnv): void {
     link.step(dt)
     journey.step(dt)
   }, hints)
-  const journey = new Journey({ loop, stage, input, wheel: new Wheel(stage.canvas), link, sky: new Universe(link.matter), globes: new GlobeClient(), needs: new Needs(), lore, did: hints.did, burst: new Burst(seed, rollKeyFrom(location.search), calm), calm, universe: { seed, options, resumed }, env })
+  const journey = new Journey({ loop, stage, input, wheel: new Wheel(stage.canvas), link, sky: new Universe(link.matter), globes: new GlobeClient(), needs: new Needs(calm), lore, did: hints.did, burst: new Burst(seed, rollKeyFrom(location.search), calm), calm, universe: { seed, options, resumed }, env })
   syncSeedUrl(seed)
   /* The picture is on the page a frame after it was painted. */
   const shown = (): void => {

@@ -26,7 +26,7 @@ export function leftAt(sysId: number, was: Left): Left {
     return was
   }
   const { cradle, since, finds } = was
-  const { cleft: _, ...took } = finds ?? noFinds(null)
+  const { cleft: _, station: __, ...took } = finds ?? noFinds(null)
   return { cradle: { ...cradle, sysId, wet: -1, dead: -1, giant: -1, belt: false }, since, turn: null, finds: { ...took, wreck: null, seen: [] } }
 }
 

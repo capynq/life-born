@@ -72,6 +72,8 @@ export const LINES: Record<Place, readonly { key: Key; word: string }[]> = {
   asleep: [],
   map: [{ key: 'left', word: 'leap' }, { key: 'q', word: 'read' }, { key: 'wheel', word: 'back' }],
   stars: [{ key: 'q', word: 'read' }, { key: 'wheel', word: 'back' }],
+  held: [{ key: 'e', word: 'out' }, { key: 'w', word: 'fly' }, { key: 'wheel', word: 'stars' }],
+  hull: [{ key: 'ad', word: 'walk' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'hand' }, { key: 'left', word: 'go' }],
   gaze: [{ key: 'wheel', word: 'back' }],
 }
 export const LINE = { x: 9, y: 8, gap: 11, word: 4, a: 0.62, back: 5 } as const

@@ -4,6 +4,7 @@ import type { Cradle } from '../../../features/acts/cradle'
 import type { Finds } from '../../hands/finds'
 import type { StarFacts } from '../../system/starFacts'
 import { noMarks, type Marks, type StarNote } from './chart'
+import type { Charted } from './oldLight'
 
 const WET: ReadonlySet<PlanetClass> = new Set(['ocean', 'temperate'])
 
@@ -24,6 +25,9 @@ export interface Beheld {
 
 export const worldsOf = ({ planets }: StarFacts): boolean[] => planets.map((p) => isGiant(p.spec))
 
+/* A star as an old chart has it; `years` in one of its age. */
+export const chartedOf = (facts: StarFacts, years: number): Charted => ({ id: facts.starId, age: (facts.planets[0]?.look.age ?? 0) * years, worlds: worldsOf(facts), water: facts.planets.some((p) => WET.has(p.state.cls)) })
+
 /* Only what she looked at or stood on is told, and a people only where she stood; what she once found there stays found, but a people is there or not as she saw it last. */
 function marksOf({ facts, finds, dead, peopled }: Beheld, was: Marks, stood: readonly number[]): Marks {
   const looked = facts.planets.filter(({ slot }) => stood.includes(slot) || finds.scanned(slot, -1))
@@ -38,10 +42,10 @@ function marksOf({ facts, finds, dead, peopled }: Beheld, was: Marks, stood: rea
   }
 }
 
-/* `known`: what was written of it before; of a star whose worlds are others now that holds no longer. */
+/* `known`: what was written of it before. Of a star whose worlds are others now that holds no longer, nor what others wrote of one she has now seen herself. */
 export function noteOf(seen: Beheld, known: StarNote | undefined): StarNote {
   const { cradle, since, turn, facts, finds, year, on } = seen
-  const was = known?.cradle !== undefined && known.cradle.sysId !== cradle.sysId ? undefined : known
+  const was = known?.cradle?.sysId === cradle.sysId ? known : undefined
   const before = was?.stood ?? []
   const stood = on < 0 || before.includes(on) ? before : [...before, on]
   return { id: cradle.hostId, year, worlds: worldsOf(facts), stood, marks: marksOf(seen, was?.marks ?? noMarks(), stood), cradle: { ...cradle }, since, turn: turn ?? was?.turn ?? null, finds: finds.state }

@@ -24,6 +24,11 @@ export class Pilot implements Cell {
   arms = false
   /* Seconds left of shaking his head. */
   nay = 0
+  /* Out of breath: the share of his pace that is left, the fog on his glass, whether he stands bent down over his knees, and how hard he breathes out just now. */
+  pace = 1
+  fog = 0
+  spent = false
+  heave = 0
   /* Hoops under his boots, and whether they have him in the air now, `climb` over the ground. */
   springs = false
   aloft = false
@@ -48,6 +53,7 @@ export class Pilot implements Cell {
     this.climb = 0
     this.nay = 0
     this.bend = 0
+    this.spent = false
     this.aloft = false
     this.face = 'front'
   }
@@ -67,7 +73,7 @@ export class Pilot implements Cell {
     }
     const way = keys ? { x: wx, y: wy } : this.wayTo(here)
     const wade = here.wet(this.col, this.row)
-    const top = (wade === WET.land ? PACE.land : wade === WET.shallow ? PACE.shallow : PACE.knee) * (this.laden ? PACE.laden : 1)
+    const top = (wade === WET.land ? PACE.land : wade === WET.shallow ? PACE.shallow : PACE.knee) * (this.laden ? PACE.laden : 1) * this.pace
     const ease = 1 - Math.exp(-dt * PACE.ease)
     this.vx += (way.x * top - this.vx) * ease
     this.vy += (way.y * top - this.vy) * ease

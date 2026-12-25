@@ -10,10 +10,15 @@ import { COURSE } from './ship.constants'
 
 /* A button held this long is followed. */
 const HELD_S = 0.22
+/* A hand that has moved no further than this, in cells, still means what it clicked, wherever that has gone by now. */
+const STILL = 6
 const MARK_S = 0.9
 
 /* What a ship listens to. */
 export type Hands = Pick<Input, 'down' | 'click' | 'held' | 'mx' | 'my'>
+
+/* Nobody's: she is led. */
+export const RESTING: Hands = { down: () => 0, click: () => false, held: false, mx: 0, my: 0 }
 
 /* Turns keys, clicks and a held button into what she is to do: any key takes over from a click. */
 export class Pilot {
@@ -22,6 +27,8 @@ export class Pilot {
   mark: Goal | null = null
   markAge = 0
   private hold = 0
+  /* Where the button went down, and whether the goal stays what was clicked there. */
+  private readonly press = { x: 0, y: 0, keeps: false }
   /* The goal she is on the way to, how near she has come, and for how long no nearer. */
   private readonly way: { to: Goal | null; least: number; stale: number } = { to: null, least: 0, stale: 0 }
   readonly wish: Wish = restingWish()
@@ -45,9 +52,11 @@ export class Pilot {
       this.mark = this.goal
       this.markAge = 0
       this.hold = 0
+      Object.assign(this.press, { x: i.mx, y: i.my, keeps: this.goal.world !== null })
     }
     this.hold = i.held ? this.hold + dt : 0
-    if (this.hold > HELD_S && this.goal !== null) {
+    this.press.keeps &&= Math.hypot(i.mx - this.press.x, i.my - this.press.y) <= STILL
+    if (this.hold > HELD_S && this.goal !== null && !this.press.keeps) {
       this.goal = this.point(s, i.mx, i.my, l)
     }
     if (touched) {
@@ -118,11 +127,22 @@ export class Pilot {
     }
     const x = l.ux(sx)
     const y = l.uy(sy)
+    const { anchor } = this.system
+    const world = this.worldAt(x, y, l.z)
+    if (anchor !== null && anchor.gap(x, y, l.z) <= this.bare(x, y, l.z, world)) {
+      return { x: anchor.x - anchor.world.x, y: anchor.y - anchor.world.y, world: anchor.world, close: true }
+    }
     if (Math.hypot(x, y) < this.system.sunR * 1.6) {
       return this.beside(s)
     }
-    const world = this.worldAt(x, y, l.z)
     return world === null ? { x, y, world } : this.onto(world, x - world.x, y - world.y)
+  }
+
+  /* How far a place is from the nearest disc one may mean by it, in cells: of two under the pointer, the one drawn nearer to it is meant. */
+  private bare(x: number, y: number, zoom: number, world: World | null): number {
+    const sun = Math.hypot(x, y) - this.system.sunR
+    const off = world === null ? sun : Math.min(sun, Math.hypot(x - world.x, y - world.y) - world.r)
+    return Math.max(0, off) * zoom
   }
 
   /* A click at the rim or just beside it means the world too: she comes to rest over its disc. */

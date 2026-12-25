@@ -61,6 +61,16 @@ export class Chart {
     }
   }
 
+  /* What others wrote down: it stands only where she knows nothing herself. True when there was something new in it. */
+  learn(notes: readonly StarNote[]): boolean {
+    const fresh = notes.filter((n) => !this.notes.has(n.id))
+    for (const n of fresh) {
+      this.notes.set(n.id, copyOf(n))
+    }
+    this.changes += fresh.length > 0 ? 1 : 0
+    return fresh.length > 0
+  }
+
   keep(note: StarNote): void {
     this.notes.set(note.id, note)
     this.changes++

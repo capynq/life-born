@@ -23,11 +23,11 @@ export class Voyage {
     return this.bound !== null
   }
 
-  /* He is on foot: he walks there, or to her if it is too far to walk. False if he did not mean the smoke. */
+  /* He is on foot: he walks there, or to her if it is too far to walk. False if he did not mean the smoke. A key he holds in the air only steers him. */
   seeks({ click, keys }: Will): boolean {
     const { afar } = this
     if (click === null || !afar.hit(click.x, click.y) || afar.whose === null) {
-      this.bound = click !== null || keys ? null : this.bound
+      this.bound = click !== null || (keys && !this.afoot.springs.away) ? null : this.bound
       return false
     }
     this.bound = afar.whose.village

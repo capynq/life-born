@@ -1,4 +1,4 @@
-import type { RGB } from '../../base/math'
+import { mix, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { SunWay } from '../ground/ground'
 import { airLegs, leanOf } from '../../leap/airPose'
@@ -8,6 +8,7 @@ import type { Here } from '../here'
 import { pool } from '../view/pool'
 import type { Pilot } from './pilot'
 import { BODY, GLASS_LIGHT, INKS, LANTERN, LEGS, NAY, OUTLINE, SHADOW, SUNK, TURNED } from './pilot.constants'
+import { FOG, HEAVES, SPENT } from './winded.constants'
 
 const WIDE = 11
 const STILL_LEGS = LEGS.side[0].length
@@ -33,6 +34,14 @@ function bodyOf(q: Pilot): readonly string[] {
   return turn === 0 || q.nay === 0 ? body : [...(turn < 0 ? MIRRORED : TURNED), ...body.slice(TURNED.length)]
 }
 
+/* Bent down over his knees his back rises and falls with his breath. */
+const spentOf = (q: Pilot): readonly string[] => (q.heave > 0.5 ? SPENT[q.face].filter((_, j) => j !== HEAVES) : SPENT[q.face])
+
+const GLASS = new Set(['g', 'G', 'l'])
+
+/* The glass of his helmet mists over from within. */
+const fogged = (ink: string, fog: number): RGB => (fog > 0.02 && GLASS.has(ink) ? [mix(INKS[ink][0], FOG[0], fog), mix(INKS[ink][1], FOG[1], fog), mix(INKS[ink][2], FOG[2], fog)] : INKS[ink])
+
 function inkOf(q: Pilot, rows: readonly string[], sunk: number): Ink {
   const side = q.face === 'side'
   const lean = leanOf(q)
@@ -45,8 +54,12 @@ function inkOf(q: Pilot, rows: readonly string[], sunk: number): Ink {
     if (arm !== null) {
       return INKS[arm]
     }
-    return j < 0 ? undefined : INKS[rows[j][q.left && side ? WIDE - 1 - i : i]]
+    return j < 0 ? undefined : fogged(rows[j][q.left && side ? WIDE - 1 - i : i], q.fog)
   }
+}
+
+function rowsOf(q: Pilot, legs: readonly string[], bent: boolean): string[] {
+  return q.spent ? [...spentOf(q)] : [...bodyOf(q), ...legs.slice(bent ? 2 : 0)]
 }
 
 function shadow(p: Screen, x: number, y: number, sun: SunWay): void {
@@ -74,7 +87,7 @@ export function paintPilot(p: Screen, q: Pilot, here: Here): void {
   const bent = Math.round(q.bend * 4) > 2
   const legs = q.aloft ? airLegs(q) : LEGS[q.face === 'side' ? 'side' : 'front'][Math.floor(q.gait * 4) % 4]
   const tucked = STILL_LEGS - legs.length
-  const rows = [...bodyOf(q), ...legs.slice(bent ? 2 : 0)]
+  const rows = rowsOf(q, legs, bent)
   if (q.springs) {
     rows.push(...springRows(rows[rows.length - 1], q))
   }
@@ -102,6 +115,6 @@ export function paintPilot(p: Screen, q: Pilot, here: Here): void {
     }
   }
   if (q.face !== 'back') {
-    p.glow(x + 5 + (q.face === 'side' ? (q.left ? -3 : 3) : 0), y + 4, 9, GLASS_LIGHT, 0.42, 4)
+    p.glow(x + 5 + (q.face === 'side' ? (q.left ? -3 : 3) : 0), y + 4, 9, GLASS_LIGHT, 0.42 * (1 - 0.6 * q.fog), 4)
   }
 }

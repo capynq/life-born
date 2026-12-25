@@ -3,7 +3,7 @@ import { Kind } from '../../sim/bodies'
 import { Dissolve } from '../base/dissolve'
 import type { Needs } from '../flight/needs'
 import type { Input } from '../flight/input'
-import type { Finds } from '../hands/finds'
+import type { Finds, FindsState } from '../hands/finds'
 import type { Act } from '../hints/cue'
 import type { Pose } from '../paint/shipPaint'
 import type { Backdrop } from '../play/backdrop'
@@ -16,27 +16,36 @@ import type { Universe } from '../sky/universe'
 import type { SkyView } from '../sky/view'
 import type { Link } from '../start/link'
 import { starFactsAt, type StarFacts } from '../system/starFacts'
+import type { StorySystem } from '../system/storySystem'
 import { Chart, type StarNote } from '../map/stars/chart'
 import { Draw } from '../map/draw'
 import { MapScene } from '../map/mapScene'
 import { MapSky } from '../map/mapSky'
-import { noteOf, worldsOf } from '../map/stars/noted'
-import { yearsOf, type Way } from '../map/stars/reach'
+import { Reading } from '../map/stars/reading'
+import { chartedOf, noteOf, worldsOf } from '../map/stars/noted'
+import { lightsRound, yearsOf, type Knows, type Way } from '../map/stars/reach'
+import { OLD } from '../map/map.constants'
 import type { Wheel } from '../map/wheel'
 import { Leap } from './leap'
 import { Passage } from './passage'
 import { fuelAfter } from './price'
 import { indexIn, thereAt, type There } from './there'
+import { withStation, type Stood } from '../station/ofStar'
 
 /* What the ship can do besides flying. Nothing here sets it: her growth does. */
 export interface Grown {
   jump: boolean
+  /* Where the dark station of this Story stands. */
+  station?: Stood
 }
 
 export interface VoyageState {
   grown: Grown
   chart: StarNote[]
 }
+
+/* Of what shines, not of where she may go. */
+const NOWHERE: Knows = { jumps: false, sights: false, been: () => false, worlds: () => false }
 
 /* The star she is at, as far as the map wants to know it. */
 export interface Here {
@@ -80,6 +89,8 @@ export class Voyage {
   readonly fade = new Dissolve()
   /* The planet she stood on when it was last written down. */
   private stood = -1
+  /* An old chart that is being set beside the sky. */
+  private reading: Reading | null = null
 
   constructor(private readonly ports: VoyagePorts) {
     this.draw = new Draw(ports.wheel, ports.input, ports.calm)
@@ -92,6 +103,7 @@ export class Voyage {
 
   restore({ grown, chart }: Partial<VoyageState>): void {
     this.grown.jump ||= grown?.jump === true
+    this.grown.station = grown?.station ?? this.grown.station
     if (chart !== undefined) {
       this.chart.restore(chart)
     }
@@ -102,7 +114,9 @@ export class Voyage {
     const { loop, wheel, needs } = this.ports
     this.grown.jump ||= needs.grown.has('jump')
     const here = this.ports.here()
-    if (here === null || loop.now !== here.landings || here.landings.asleep) {
+    this.reading?.step()
+    this.reading = this.reading?.done === true ? null : this.reading
+    if (here === null || loop.now !== here.landings || here.landings.asleep || here.landings.out) {
       if (!(loop.now instanceof MapScene)) {
         wheel.take()
       }
@@ -152,6 +166,46 @@ export class Voyage {
     return frame === null || index < 0 || frame.kind[index] !== Kind.Star ? null : starFactsAt(frame, seed, index)
   }
 
+  /* Whether a star shines on with the worlds it had. */
+  private readonly stands = ({ star, sys }: Stood): boolean => {
+    const facts = this.factsOf(star)
+    return facts !== null && facts.sysId === sys && facts.planets.length > 0
+  }
+
+  /* What is hers at a star she comes to, and the dark station if it is there. */
+  placed(system: StorySystem, finds: FindsState): FindsState {
+    return withStation(this.grown, system, finds, this.stands)
+  }
+
+  /* An old chart is set into her: the stars about this one as they were when it was drawn. */
+  learn(home: number, seed: number): void {
+    const { frame, matter } = this.ports.link
+    this.ports.link.look()
+    if (frame === null) {
+      return
+    }
+    const { worldYear, time } = frame
+    this.grown.station = this.grown.station === undefined ? undefined : { ...this.grown.station, taken: true }
+    this.reading = new Reading({
+      ids: lightsRound(matter, home, NOWHERE).slice(0, OLD.among).filter(({ kind }) => kind === Kind.Star).map(({ id }) => id),
+      year: worldYear, seed,
+      charted: (id) => {
+        const facts = this.factsOf(id)
+        return facts === null ? null : chartedOf(facts, worldYear / Math.max(1e-9, time))
+      },
+      read: (notes) => {
+        this.chart.learn(notes)
+        this.ports.keep()
+      },
+    })
+  }
+
+  /* What is still being read is known at once: she leaves, or the page does. */
+  finish(): void {
+    this.reading?.finish()
+    this.reading = null
+  }
+
   /* From afar her light tells how many worlds a star has, and no more. */
   private read(id: number): void {
     const facts = this.factsOf(id)
@@ -163,6 +217,7 @@ export class Voyage {
     const { link, loop, sky, needs, input, calm, part, did } = this.ports
     const years = yearsOf(to.units)
     this.stood = -1
+    this.finish()
     did('leap')
     part()
     const passage = new Passage(link.tempo, this.year, years)

@@ -1,0 +1,32 @@
+/* The pilot's body on the station, in cells: half as wide as he is, and from his soles to his crown. */
+export const BODY = { half: 3, high: 17, middle: 8 } as const
+
+/* Boots that hold on: how fast he walks and how softly he gets there, how high a step he takes, and how deep a drop he goes over by himself. */
+export const WALK = { pace: 44, ease: 5, step: 6, drop: 70, least: 2, stride: 26 } as const
+
+/* The hull draws him, a little: whole up to `near` over it, nothing from `far` on. Whoever leaves it faster than that can hold does not come back. */
+export const DRAW = { pull: 26, near: 34, far: 112, under: 44 } as const
+
+/* A leap: the softest and the hardest, for how long a held key makes a leap grow after he has left the ground and how late in that most of it comes, how far from straight up a key sends him, how hard a leap is that is only tapped, and how steep one is that is pulled along the ground. A key counts that was pressed so many seconds before he could. */
+export const LEAP = { least: 27, most: 88, holdS: 0.45, late: 1.7, lean: 0.72, tap: 0.25, up: 0.16, early: 0.22 } as const
+
+/* Small jets of the suit: they bend an arc and no more. */
+export const PUFF = { push: 15, most: 34 } as const
+
+/* His hands: an edge so far over his soles is still in reach, and so fast he draws himself up on it. A wall slows him down by so much a second. */
+export const HANDS = { low: 1, high: 21, climb: 26, slows: 2.6, off: 26, mast: 5 } as const
+
+/* How his body turns in the air: softly, at most so far from upright, and from so far over the ground on he brings his feet down. From this speed on he turns once over himself; stepping down he hardly leans. */
+export const TURN = { eager: 4.2, most: 1.25, feet: 26, over: 47, lost: 0.55, fall: 0.3, rights: 0.55 } as const
+
+/* Out of reach of everything: so far beyond the hull he can only drift. No wall is thicker than `wall`. */
+export const LOST = { side: 26, below: 30, afterS: 0.5, wall: 80 } as const
+
+/* The mast of the wing, from its foot to its tip. */
+export const MAST = { x0: 172, y0: -58, x1: 189, y1: -194 } as const
+
+/* Where his own ship stands, and where he steps out of her. */
+export const DOCK = { x: -262, y: -55, len: 84, out: -224 } as const
+
+/* A gap: so near him it begins, and up to so far it is one to be leapt over, looked for in such steps. */
+export const GAP = { brink: 9, most: 84, step: 4 } as const

@@ -5,11 +5,14 @@ import type { Needs } from '../flight/needs'
 import { clockFace } from './clockFace'
 import { PLACES, SILL } from './dash.constants'
 import { airGauge, fuelGauge, hullGauge } from './gauges'
+import { Narrow } from './narrow'
 import { halfAt, paintSill } from './sill'
 import { lowOf, rim, rimLight } from './well'
 
 /* The sill of her cockpit: three round windows for what she lives on, and her old clock. Shapes and light, no words. It has a sheet of its own, painted again thirty times a second and laid on every picture. */
 export class Dash {
+  /* What thin air does to the picture round it. */
+  readonly narrow = new Narrow()
   private readonly sill = new Screen()
   private readonly sheet = new Screen()
   private readonly slosh = new Soft(0, 3.2)

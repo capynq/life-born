@@ -13,6 +13,7 @@ import type { Fall, LandPorts, News } from '../land/ports'
 import { paintFace } from '../land/view/face'
 import { FAR_INK } from '../paint/space'
 import { globeTime, type World } from '../system/storySystem'
+import type { Post } from '../station/post'
 import { smooth } from '../base/math'
 import type { Screen } from '../base/screen'
 import type { FlightScene } from './flightScene'
@@ -48,6 +49,8 @@ export interface LandingPorts {
   did(act: Act): void
   /* She can leap to other stars. */
   leaps(): boolean
+  /* The dark station of this star. */
+  post: Post | null
 }
 
 /* The flight and the landings of one system, one at a time: a click on the world she is over takes her down. */
@@ -83,11 +86,17 @@ export class Landings implements Scene {
   }
 
   get place(): Place {
-    return (this.down ? this.ground : this.sky).place
+    return this.ports.post?.place ?? (this.down ? this.ground : this.sky).place
   }
 
   cues(): readonly Cue[] {
-    return (this.down ? this.ground : this.sky).cues()
+    const { post } = this.ports
+    return post !== null && post.place !== null ? post.cues() : (this.down ? this.ground : this.sky).cues()
+  }
+
+  /* He is out on a dark station. */
+  get out(): boolean {
+    return this.ports.post?.out === true
   }
 
   get down(): boolean {
@@ -112,6 +121,7 @@ export class Landings implements Scene {
   fit(s: Screen): void {
     this.ports.scene.fit(s)
     this.land.fit(s)
+    this.ports.post?.fit(s)
   }
 
   step(dt: number): void {
@@ -125,7 +135,13 @@ export class Landings implements Scene {
       }
       return
     }
+    const { post } = this.ports
+    if (post !== null && this.out) {
+      post.step(dt)
+      return
+    }
     this.ports.scene.voice?.press()
+    post?.mind(dt)
     if (!this.pointed()) {
       this.ports.scene.step(dt)
       this.sky.step()
@@ -229,7 +245,9 @@ export class Landings implements Scene {
   }
 
   paint(s: Screen, nowS: number): void {
+    const { post, scene } = this.ports
+    const on = post !== null && this.out ? post : this.world === null ? scene : this.land
     this.nowS = nowS
-    ;(this.world === null ? this.ports.scene : this.land).paint(s, nowS)
+    on.paint(s, nowS)
   }
 }

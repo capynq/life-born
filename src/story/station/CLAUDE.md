@@ -1,0 +1,13 @@
+# The dark station
+
+One in a Story, beside a world of the first star she leaps to; in dev `&station` puts it at the first of all.
+
+- `ofStar.ts` decides where one is. What is gone from it is `finds.station` (`kept.ts`), and a copy goes with the voyage (`voyage.grown.station`), so it stays one: a merger or a death that takes it before its chart was taken gives the next star one, chart and all; afterwards it is simply gone. `where.ts` finds the round, clear of every moon.
+- `berth.ts` is an `Anchor` of the flight's field: the station goes with its world, she is drawn to the clamp, and the view sinks to it with no cut. `post.ts` joins it to the flight: near, held, out on foot, in again. While he is out she does not move and the map stays shut. The air goes on being used and its want is felt as on the ground (`needs.step`, `dash/narrow.ts`), but `walk/walker.ts` knows no stops for breath: here they could come in a leap or a drift.
+- `stationScene.ts` is the pilot on foot. `walk/`: `body.ts` moves him, `walker.ts` decides, `solid.ts` is what is hard, `roads.ts` finds the way to a click (it weighs what a leap would strike, a few thoughts a step). `hands.ts` reads keys and mouse; the pull is the one of the ground (`leap/pull.ts`), and so are the hints `spring` and `over` (`hullCues.ts`, `feats.ts`). A leap begins at the press and grows while the key is held, for longer than on a ground (`LEAP.holdS`): here a hard one takes him out of reach.
+- Nobody is lost. Too far out he drifts, and `drone.ts` fetches him: ten and a half seconds after his leap as a rule, eighteen and a half at the worst; always to a place outside: the small one once, then the hook of his own ship. `loads/`: what lies there, and what hangs on his cord until his ship has it.
+- `look/` is baked (`plate.ts`: ink and slope, lit by `shine`; `hull.ts`, `rooms.ts`), `view/` is painted. `sheets.ts` and `faraway.ts` bake in small steps, `MAKES_MS` a frame while she comes near: no step may take longer than a frame, and no cell makes an array.
+- For calm eyes the view is near or far with nothing between, he never turns over, and the lamps are still.
+- The chart is `map/stars/oldLight.ts`: stars as they were when it was drawn, read a few a frame (`reading.ts`). It never covers what she saw herself (`noted.ts`), and signs are drawn only where they have room (`taken.ts`).
+
+Tests: `tests/story-station.test.ts` (the whole visit), `tests/story-station-rules.test.ts`, `tests/story-station-walk.test.ts` (with a random play), `tests/story-station-hands.test.ts`; `tests/helpers/postRig.ts` has flight and station, `tests/helpers/stationRig.ts` the pilot alone.

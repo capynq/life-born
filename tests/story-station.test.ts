@@ -1,0 +1,220 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { Kind } from '../src/sim/bodies'
+import { thereAt, type There } from '../src/story/jump/there'
+import { Leap } from '../src/story/jump/leap'
+import { MapScene } from '../src/story/map/mapScene'
+import { OLD } from '../src/story/map/map.constants'
+import { Chart, noMarks } from '../src/story/map/stars/chart'
+import { chartAge, oldLight, type Charted } from '../src/story/map/stars/oldLight'
+import { newPose } from '../src/story/paint/shipPaint'
+import { newStation } from '../src/story/station/kept'
+import { GIVES } from '../src/story/station/loads/carry.constants'
+import type { Post } from '../src/story/station/post'
+import { starFactsAt } from '../src/story/system/starFacts'
+import type { FrameData } from '../src/worker/protocol'
+import { alongside, begun, beside, free, inside, outside, postOf, stayOf, storyOf } from './helpers/postRig'
+import { keptAt, standInPage, storyRig, type Rig } from './helpers/storyRig'
+
+let leavePage = (): void => undefined
+beforeAll(() => {
+  leavePage = standInPage()
+})
+afterAll(() => leavePage())
+
+describe('the ship at a dark station', () => {
+  test('she is drawn to it when she comes slowly, steps apart when told, and is not caught again at once', () => {
+    const r = begun()
+    const post = beside(r, 0.06)
+    expect(r.until(() => post.berth.state === 'held', 300)).toBe(true)
+    r.press('KeyW')
+    r.keys.add('KeyW')
+    r.tick()
+    expect(post.berth.state).toBe('free')
+    r.keys.clear()
+    for (let k = 0; k < 30; k++) {
+      r.tick()
+    }
+    expect(post.berth.state).toBe('free')
+  })
+
+  test('it leaves alone who only flies by', () => {
+    const r = begun()
+    const post = beside(r, 0.5)
+    const { ship } = stayOf(r).scene.flight
+    ship.vx += post.berth.world.r * 5
+    for (let k = 0; k < 40; k++) {
+      r.tick()
+      expect(post.berth.state).toBe('free')
+    }
+    expect(post.berth.near).toBeLessThan(0.1)
+  })
+
+  test('the map opens from there as from anywhere: her system closes to a point, and all is as before when it shuts', () => {
+    const r = begun()
+    const post = alongside(r)
+    const { flight } = stayOf(r).scene
+    const { z } = flight.lens
+    const zooms: number[] = []
+    r.press('KeyM')
+    expect(r.until(() => { zooms.push(flight.lens.z); return r.loop.now instanceof MapScene && r.loop.now.open }, 400)).toBe(true)
+    for (let k = 0; k < 200; k++) {
+      r.tick()
+      zooms.push(flight.lens.z)
+    }
+    expect(flight.lens.z * post.berth.world.r).toBeLessThan(1)
+    expect(zooms.slice(1).every((v, k) => v <= zooms[k] * 1.001)).toBe(true)
+    r.press('KeyM')
+    expect(r.until(() => free(r), 600)).toBe(true)
+    r.tick()
+    expect(flight.lens.z).toBeCloseTo(z, 6)
+  })
+
+  test('the pilot steps out, and what he brings home fills her and is kept', () => {
+    const { r, post } = outside()
+    r.needs.fuel = 0.2
+    const known = r.journey.stay === null ? 0 : (storyOf(r).chart ?? []).length
+    const hold = r.needs.hold.length
+    const before = r.saves()
+    for (const load of ['chart', 'iron', 'fuel'] as const) {
+      post.station.carry.take(load, post.station.walker.body.x, -30, 0)
+    }
+    r.press('KeyE')
+    expect(r.until(() => post.station.carry.behind.length === 0 && post.station.carry.going === null && r.needs.hold.length > hold, 300)).toBe(true)
+    for (let k = 0; k < OLD.among + 2; k++) {
+      r.tick()
+    }
+    const story = storyOf(r)
+    expect(story.finds?.station?.got.sort()).toEqual(['chart', 'fuel', 'iron'])
+    expect(r.needs.hold.at(-1)).toBe(GIVES.shape)
+    expect(r.needs.lit.hull).toBeGreaterThan(0)
+    expect(r.needs.fuel).toBeCloseTo(0.2 + GIVES.fuel, 1)
+    expect(story.grown?.station).toEqual({ star: stayOf(r).cradle.hostId, sys: stayOf(r).cradle.sysId, taken: true })
+    expect((story.chart ?? []).length).toBeGreaterThan(known + 3)
+    expect(r.saves()).toBeGreaterThan(before)
+    r.press('KeyE')
+    r.tick()
+    expect(post.out).toBe(false)
+    const again = storyRig()
+    expect(inside(again.journey).resume(story, 0)).toBe(true)
+    expect(postOf(again)?.station.lying.all).toEqual([])
+    expect(again.journey.voyage.grown.station).toEqual(story.grown?.station)
+  })
+})
+
+describe('what becomes of the star while he is out', () => {
+  test('it burns out: he is let finish, and finds it out as he comes aboard', () => {
+    const { r, post } = outside()
+    const { stay } = r.journey
+    const id = stay?.cradle.hostId as number
+    r.show((f) => {
+      const kind = f.kind.slice()
+      kind[f.id.indexOf(id)] = Kind.WhiteDwarf
+      return { ...f, kind }
+    })
+    inside(r.journey).refresh()
+    r.tick()
+    expect(r.journey.stay).toBe(stay)
+    expect(post.out).toBe(true)
+    r.press('KeyE')
+    r.tick()
+    expect(post.out).toBe(false)
+    expect(r.journey.stay).toBeNull()
+  }, 30000)
+
+  test('nothing: she still lies there with the same worlds', () => {
+    const { r, post } = outside()
+    const { stay } = r.journey
+    r.press('KeyE')
+    r.tick()
+    expect(post.out).toBe(false)
+    expect(r.journey.stay).toBe(stay)
+    expect(post.berth.state).toBe('held')
+  }, 30000)
+})
+
+describe('a star that has lost all its worlds', () => {
+  const bare = (r: Rig): There => {
+    const frame = r.link.frame as FrameData
+    const index = frame.id.subarray(0, frame.count).findIndex((_, i) => frame.kind[i] === Kind.Star && starFactsAt(frame, r.link.seed, i).planets.length === 0)
+    const there = thereAt(frame, r.link.seed, frame.id[index], undefined) as There
+    return { ...there, finds: { ...there.finds, station: newStation(0) } }
+  }
+
+  test('has no station either, for one who wakes there and for one who comes back', () => {
+    const [woken, back] = [storyRig(), storyRig()]
+    const there = bare(woken)
+    const state = keptAt(woken, { cradle: there.cradle, since: there.since, finds: there.finds, grown: { jump: true, station: { star: there.cradle.hostId, sys: there.cradle.sysId, taken: false } } })
+    expect(inside(woken.journey).resume(state, 0)).toBe(true)
+    inside(back.journey).reach(bare(back), { u: 0.5, v: 0.5, box: 1 }, newPose(), 0)
+    for (const r of [woken, back]) {
+      expect(postOf(r)).toBeNull()
+      expect(r.until(() => free(r), 1500)).toBe(true)
+    }
+  }, 30000)
+})
+
+describe('where one stands', () => {
+  test('the first star she leaps to has one, she comes to rest beside its world, and the next star has none', () => {
+    const r = storyRig()
+    expect(inside(r.journey).resume(keptAt(r), 0)).toBe(true)
+    expect(r.until(() => free(r))).toBe(true)
+    expect(postOf(r)).toBeNull()
+    for (const want of [true, false]) {
+      const from = r.journey.stay?.cradle.hostId
+      r.press('KeyM')
+      expect(r.until(() => r.loop.now instanceof MapScene && r.loop.now.open, 300)).toBe(true)
+      const map = r.loop.now as MapScene
+      const light = map.lights.find((l) => l.open && l.id !== r.found.cradle.hostId)
+      expect(light).toBeDefined()
+      r.input.seen = true
+      for (let k = 0; k < 40; k++) {
+        const { x, y } = map.at(light as NonNullable<typeof light>)
+        Object.assign(r.input, { mx: x, my: y })
+        r.tick()
+      }
+      r.input.held = true
+      expect(r.until(() => r.loop.now instanceof Leap, 400)).toBe(true)
+      r.input.held = false
+      r.needs.give({ air: 1, fuel: 1 })
+      expect(r.until(() => free(r) && r.journey.stay?.cradle.hostId !== from, 3000)).toBe(true)
+      expect(postOf(r) !== null).toBe(want)
+      if (want) {
+        const { flight } = stayOf(r).scene
+        const { world } = (postOf(r) as Post).berth
+        expect(Math.hypot(flight.ship.x - world.x, flight.ship.y - world.y)).toBeLessThan(world.r * 6)
+      }
+    }
+  }, 30000)
+})
+
+describe('the old chart', () => {
+  const near: Charted[] = Array.from({ length: 30 }, (_, k) => ({ id: 100 + k, age: k % 5 === 0 ? 1e6 : 9e9, worlds: [false, true], water: k % 7 === 3 }))
+  const YEAR = 1.2e10
+
+  test('knows no star that burns only since it was drawn, and is as old as the station', () => {
+    const notes = oldLight(near, YEAR, 5)
+    expect(notes.length).toBe(OLD.stars)
+    expect(notes.some((n) => (n.id - 100) % 5 === 0)).toBe(false)
+    expect(notes.every((n) => n.year === YEAR - chartAge(YEAR, 5))).toBe(true)
+    expect(notes.filter((n) => n.marks.people).length).toBe(1)
+  })
+
+  test('has worlds that are lost by now, on some stars and always the same', () => {
+    const lost = (seed: number): number[] => oldLight(near, YEAR, seed).filter((n) => n.worlds.length > 2).map((n) => n.id)
+    expect(lost(5)).toEqual(lost(5))
+    const many = Array.from({ length: 20 }, (_, k) => lost(k).length)
+    expect(Math.max(...many)).toBeGreaterThan(0)
+    expect(Math.max(...many)).toBeLessThan(OLD.stars)
+  })
+
+  test('does not write over what she saw herself, and what she sees later writes over it', () => {
+    const own = { id: 101, year: YEAR, worlds: [true], marks: noMarks() }
+    const chart = new Chart()
+    chart.keep(own)
+    expect(chart.learn(oldLight(near, YEAR, 5))).toBe(true)
+    expect(chart.of(101)?.year).toBe(YEAR)
+    expect(chart.learn(oldLight(near, YEAR, 5))).toBe(false)
+    chart.keep({ ...own, id: 102 })
+    expect(chart.of(102)?.year).toBe(YEAR)
+  })
+})

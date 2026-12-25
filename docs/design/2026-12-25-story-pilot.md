@@ -79,7 +79,7 @@ What follows from your acts, with no points in it: which peoples live to open th
 
 Ends: **go** (this universe becomes the next one's dust), **stay** (you give the ship to a people and grow old in one place; then the universe opens in Explore), **third way** (a people you raised goes with you, or holds the door so nothing need end).
 
-Our own, not a copy: no endless row of worlds, no centre to reach, no trade, no shooting, no crafting. One universe that really runs, whose age you can see, and a loop made of your own litter.
+Our own, not a copy: no endless row of worlds, no centre to reach, no trade, no loop of fights, no crafting tables (weapons came later, as answers to dangers: [gear](2026-12-25-story-gear.md)). One universe that really runs, whose age you can see, and a loop made of your own litter.
 
 ## Why hour three is not hour one, and what never becomes a grind
 

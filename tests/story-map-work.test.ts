@@ -5,6 +5,7 @@ import { Known } from '../src/story/map/known'
 import { Chart, noMarks } from '../src/story/map/stars/chart'
 import type { Light } from '../src/story/map/stars/reach'
 import { Standing } from '../src/story/map/stars/standing'
+import { Taken } from '../src/story/map/stars/taken'
 import { MapScene } from '../src/story/map/mapScene'
 import type { FrameData } from '../src/worker/protocol'
 import { keptAt, standInPage, storyRig, type Rig } from './helpers/storyRig'
@@ -88,6 +89,36 @@ describe('what she knows, painted', () => {
     standing.lay({ ...view, u: 0.001 }, W, H)
     known.paint(screen, 1, [], 1)
     expect(cost.lists).toBeGreaterThan(seen + 1)
+  })
+})
+
+describe('where the stars stand close', () => {
+  test('no sign and no round lies over another, and the nearest star keeps its own', () => {
+    const boxes: number[][] = []
+    const real = Taken.prototype.take
+    Taken.prototype.take = function (this: Taken, x, y, wide, high) {
+      const took = real.call(this, x, y, wide, high)
+      if (took) {
+        boxes.push([x - wide / 2, y - high / 2, x + wide / 2, y + high / 2])
+      }
+      return took
+    }
+    const standing = new Standing(sky(400))
+    const chart = new Chart()
+    for (let k = 1; k <= 200; k++) {
+      chart.keep(note(k))
+    }
+    const screen = new Screen()
+    screen.size(W, H)
+    standing.lay({ ...view, box: 260 }, W, H)
+    new Known(chart, standing).paint(screen, 1, [], 1)
+    Taken.prototype.take = real
+    expect(boxes.length).toBeGreaterThan(10)
+    expect(boxes.length).toBeLessThan(250)
+    const over = boxes.some((a, i) => boxes.some((b, j) => j < i && a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]))
+    expect(over).toBe(false)
+    const first = standing.shown.find((k) => chart.of(standing.all[k].id) !== undefined) as number
+    expect((boxes[0][0] + boxes[0][2]) / 2).toBeCloseTo(standing.x[first], 6)
   })
 })
 

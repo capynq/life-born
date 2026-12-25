@@ -6,8 +6,12 @@ import { DRAW } from '../src/story/leap/leap.constants'
 import { pullOn } from '../src/story/leap/pull'
 import { MIDDLE, WET } from '../src/story/land/ground/ground.constants'
 import type { Ground } from '../src/story/land/ground/ground'
+import { Voyage } from '../src/story/land/craft/voyage'
 import type { Cell } from '../src/story/land/here'
+import type { Will } from '../src/story/land/will'
 import { LADDER } from '../src/story/land/land.constants'
+import type { Afar } from '../src/story/village/afar'
+import type { Village } from '../src/story/village/village'
 import { CAUGHT } from '../src/story/yonder/yonder.constants'
 import { afootOn, DT, madeGround } from './helpers/storyAfoot'
 import { farOf, groundOf } from './helpers/storyCleft'
@@ -157,6 +161,34 @@ describe('in the air', () => {
       expect(s.pilot.aloft).toBe(true)
       expect(s.run(20)).toBe(true)
     }
+  })
+
+  test('clicked in the air, the smoke of others beyond takes him to them, whatever key he still holds; one pressed on the ground does not', () => {
+    const others = { id: 5, cell: 9 } as Village
+    const smoke = { hit: (x: number) => x === 1, whose: { hamlet: null, village: others, at: AT, many: 1 } } as unknown as Afar
+    const s = afootOn(FLAT, { col: MIDDLE.col + 60, row: MIDDLE.row + 40 })
+    const way = new Voyage(smoke, s.ship, s.afoot, () => null)
+    const step = (will: Partial<Will>): boolean => {
+      const sought = way.seeks({ x: 0, y: 0, keys: false, click: null, held: false, rise: false, act: false, rest: false, ...will })
+      return s.step(sought ? { ...will, click: null } : will)
+    }
+    s.step({ ...EAST, act: true })
+    s.run(0.1, EAST)
+    step({ ...EAST, keys: true, click: { x: 1, y: 0 } })
+    for (let t = 0; t < 0.2; t += DT) {
+      step({ ...EAST, keys: true })
+    }
+    expect(s.afoot.springs.away).toBe(true)
+    expect(way.bound).toBe(others)
+    let home = false
+    for (let t = 0; t < 20 && !home; t += DT) {
+      home = step({})
+    }
+    expect(home).toBe(true)
+    expect(way.bound).toBe(others)
+    s.pilot.put({ col: MIDDLE.col + 60, row: MIDDLE.row + 40 }, null)
+    step({ ...EAST, keys: true })
+    expect(way.bound).toBeNull()
   })
 
   test('a press on the ground after it calls that way home off', () => {

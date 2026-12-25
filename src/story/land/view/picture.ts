@@ -177,6 +177,7 @@ export class Picture {
     if (night > 0) {
       paintDark(p, night)
     }
+    ports.dash.narrow.paint(p, ports.needs.breath.want * smooth(0, 1, way.q))
     board.over(p, ports, { x: here.x(ship.col), y: here.y(ship.row, ship.col) - ship.z.x }, phase === 'aboard')
     if (ports.input.seen) {
       this.pointer(p, ports.input)

@@ -13,10 +13,12 @@ import type { People } from '../src/story/village/village'
 import { AFAR, HEARTH_SEEK, PATIENCE } from '../src/story/village/village.constants'
 import { VillageWatch } from '../src/story/village/villageWatch'
 import { bakeGround } from '../src/story/land/ground/bakeGround'
+import type { DeskAsk } from '../src/story/land/ground/ground'
 import { MIDDLE } from '../src/story/land/ground/ground.constants'
 import { Here } from '../src/story/land/here'
 import { MAP } from '../src/story/land/spot'
 import { placeOnGround } from '../src/story/land/spread'
+import type { Fall } from '../src/story/land/ports'
 import type { Will } from '../src/story/land/will'
 import { STAGE } from '../src/systems/civ/config'
 import { traitsOf } from '../src/systems/civ/draws'
@@ -325,6 +327,35 @@ describe('the ground she stands on', () => {
       expect(overHomes(ground?.hamlets ?? [], scene.ship)).toBe(false)
       expect(Math.hypot(scene.ship.col - (ground?.hamlets[0].hearth.col ?? 0), scene.ship.row - (ground?.hamlets[0].hearth.row ?? 0))).toBeLessThan(330)
       expect(scene.ship.col === MIDDLE.col && scene.ship.row === MIDDLE.row).toBe(false)
+    })
+  })
+})
+
+describe('word of a new village while the ground is still being made', () => {
+  test('is for the next ground, and there and in his dream the old village keeps its place', () => {
+    withWorker((worker) => {
+      const { scene, says, go, board, spot, desk } = ashore(worker)
+      const old = farming(spot)
+      says.news = lives(peopleWith([old]))
+      scene.begin(scene.fall as Fall)
+      says.news = lives(peopleWith([farming(spot, { id: 9, size: 0.4 }), old]))
+      const posted: DeskAsk[] = []
+      const post = desk.postMessage.bind(desk)
+      desk.postMessage = (ask) => {
+        posted.push(ask)
+        post(ask)
+      }
+      scene.step(1 / 30)
+      expect(scene.here.ground).toBeNull()
+      go(40, () => scene.phase === 'foot')
+      const [first] = scene.here.ground?.hamlets ?? []
+      expect(scene.here.ground?.hamlets.map(({ id }) => id)).toEqual([old.id])
+      board()
+      go(3)
+      const last = posted.filter((ask) => ask.kind === 'ages').at(-1)
+      expect(last?.people).toBe(says.news.people)
+      expect(last?.known).toEqual([{ id: first.id, hearth: first.hearth }])
+      expect(scene.here.ground?.hamlets.find(({ id }) => id === old.id)?.hearth).toEqual(first.hearth)
     })
   })
 })

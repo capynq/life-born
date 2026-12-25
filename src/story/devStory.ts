@@ -19,12 +19,16 @@ interface Ports {
 /* `&jump` in the address: she can leap from the start, until her growth gives it to her. */
 const JUMP_PARAM = 'jump'
 
+/* `&station` in the address: the first star has the dark station. */
+const STATION_PARAM = 'station'
+
 /* `window.__story`, for tests and tools in dev builds. */
 export function wireDevStory(ports: Ports): void {
   const { loop, link, journey } = ports
   if (new URLSearchParams(location.search).has(JUMP_PARAM)) {
     journey.voyage.grown.jump = true
   }
+  journey.stationFirst = new URLSearchParams(location.search).has(STATION_PARAM)
   Object.assign(window, {
     __story: {
       ...ports,

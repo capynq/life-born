@@ -13,14 +13,15 @@ export class Glass {
   private frostKey = ''
   private readonly broken = new BrokenPane()
 
-  paint(p: Screen, mist: number, whole: number): void {
-    this.paintMist(p, mist)
+  /* `shown` thins the frost without laying it anew. */
+  paint(p: Screen, mist: number, whole: number, shown = 1): void {
+    this.paintMist(p, mist, shown)
     this.broken.paint(p, 1 - whole)
   }
 
-  private paintMist(p: Screen, mist: number): void {
+  private paintMist(p: Screen, mist: number, shown: number): void {
     const step = Math.round(mist * MIST_STEPS)
-    if (step === 0) {
+    if (step === 0 || shown <= 0) {
       return
     }
     const key = `${p.w}x${p.h}:${step}`
@@ -31,7 +32,7 @@ export class Glass {
     const { px } = p
     for (let k = 0; k < this.frosts; k++) {
       const o = this.frost[k]
-      const a = this.frostA[k]
+      const a = this.frostA[k] * shown
       px[o] += ((FROST[0] - px[o]) * a) >> 8
       px[o + 1] += ((FROST[1] - px[o + 1]) * a) >> 8
       px[o + 2] += ((FROST[2] - px[o + 2]) * a) >> 8

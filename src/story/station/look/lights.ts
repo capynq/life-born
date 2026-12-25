@@ -1,0 +1,95 @@
+import { BAYER, clamp, TAU, turnTo, type RGB } from '../../base/math'
+import type { Screen } from '../../base/screen'
+import { BEAM } from './look.constants'
+import type { Plate } from './plate'
+
+export interface Lamp {
+  x: number
+  y: number
+  /* How far before the wall it hangs. */
+  z: number
+  r: number
+  c: RGB
+  a: number
+}
+
+/* A lamp's light on what is there, in dithered steps: what leans toward it takes it up. `share` tells how much of it goes a way, `seen` is told of each cell it falls on. */
+export function shine(s: Screen, p: Plate, X: number, Y: number, l: Lamp, share: ((dx: number, dy: number, d: number) => number) | null = null, seen: Uint8Array | null = null): void {
+  const { px } = s
+  const { there, ink, lean } = p
+  const { left: LEFT, top: TOP, w: W, h: H } = p.box
+  const lx = Math.floor(l.x)
+  const ly = Math.floor(l.y)
+  for (let y = Math.max(TOP, ly - l.r, -Y); y <= Math.min(TOP + H - 1, ly + l.r, s.h - 1 - Y); y++) {
+    for (let x = Math.max(LEFT, lx - l.r, -X); x <= Math.min(LEFT + W - 1, lx + l.r, s.w - 1 - X); x++) {
+      const o = (y - TOP) * W + x - LEFT
+      const dx = x - lx
+      const dy = y - ly
+      const d = Math.sqrt(dx * dx + dy * dy)
+      if (there[o] === 0 || d >= l.r) {
+        continue
+      }
+      const goes = share === null ? 1 : share(dx, dy, d)
+      if (goes <= 0) {
+        continue
+      }
+      const far = Math.sqrt(d * d + l.z * l.z)
+      const toward = (-dx * lean[o * 3] - dy * lean[o * 3 + 1] + l.z * lean[o * 3 + 2]) / (127 * far)
+      const fall = (1 - d / l.r) ** 1.6
+      const k = clamp(toward * 1.25) * fall * l.a * goes
+      const q = Math.floor(k * 8 + BAYER[(y & 3) * 4 + (x & 3)] * 0.9) / 8
+      if (q > 0) {
+        if (seen !== null) {
+          seen[o] = 1
+        }
+        const t = ((Y + y) * s.w + X + x) * 4
+        px[t] += (ink[o * 3] * l.c[0] * q) / 255
+        px[t + 1] += (ink[o * 3 + 1] * l.c[1] * q) / 255
+        px[t + 2] += (ink[o * 3 + 2] * l.c[2] * q) / 255
+      }
+    }
+  }
+}
+
+/* The way to each cell about a lamp, as a number of a ray: looked up, for a root and an arc a cell are dear. */
+const WIDE = BEAM.r * 2 + 1
+const PER = BEAM.fine / BEAM.rays
+const WAYS = Uint16Array.from({ length: WIDE * WIDE }, (_, k) => {
+  const a = Math.atan2(Math.floor(k / WIDE) - BEAM.r, (k % WIDE) - BEAM.r)
+  return Math.floor((a / TAU + 1) * BEAM.fine) % BEAM.fine
+})
+
+/* How far the light of a helmet goes each way round before something stops it. Its lamp stands on a whole cell. */
+export class Beam {
+  private readonly far = new Float32Array(BEAM.rays)
+  private readonly cone = new Float32Array(BEAM.fine)
+
+  cast(x: number, y: number, stops: (x: number, y: number) => boolean): void {
+    for (let k = 0; k < BEAM.rays; k++) {
+      const c = Math.cos((k / BEAM.rays) * TAU)
+      const n = Math.sin((k / BEAM.rays) * TAU)
+      let d = 0
+      while (d < BEAM.r && !stops(x + c * d, y + n * d)) {
+        d += 2
+      }
+      this.far[k] = d + 4
+    }
+  }
+
+  /* The lamp looks along `way`. */
+  toward(way: number): void {
+    const { cone } = this
+    for (let k = 0; k < BEAM.fine; k++) {
+      cone[k] = clamp((BEAM.half + BEAM.soft - Math.abs(turnTo(way, (k / BEAM.fine) * TAU))) / BEAM.soft)
+    }
+  }
+
+  /* How much of it goes to a place so far from the lamp. */
+  readonly share = (dx: number, dy: number, d: number): number => {
+    const k = WAYS[(dy + BEAM.r) * WIDE + dx + BEAM.r]
+    if (d > this.far[(k / PER) | 0]) {
+      return 0
+    }
+    return Math.max(this.cone[k], 0.55 * clamp(1 - d / BEAM.near))
+  }
+}

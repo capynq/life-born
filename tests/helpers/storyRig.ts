@@ -98,12 +98,12 @@ export function storyRig(calm = false): Rig {
   const input = {
     mx: 0, my: 0, seen: false, held: false, aim: false, clicked: false,
     down: (a: string, b = a) => (keys.has(a) || keys.has(b) ? 1 : 0), took: (code: string) => fresh.delete(code),
-    click: () => false, forget: () => fresh.clear(),
+    click() { const was = this.clicked; this.clicked = false; return was }, forget: () => fresh.clear(),
   }
   let turned = 0
   let saves = 0
   const wheel = { take: () => { const t = turned; turned = 0; return t } }
-  const globes = { open: () => undefined, renew: () => undefined, turnOf: () => 0, world: () => null, sun: () => null, sort: () => undefined }
+  const globes = { open: () => undefined, renew: () => undefined, turnOf: () => 0, bedsOn: () => [], placesOn: () => [], world: () => null, sun: () => null, sort: () => undefined }
   const needs = new Needs()
   const ports = {
     loop: loop as unknown as Loop, stage: { screen, cell: 2 }, input, wheel, link, sky: new Universe(link.matter), globes, needs, lore: new Lore(), did: (act: Act) => void rig.done.push(act), burst: { paint: () => undefined }, calm,

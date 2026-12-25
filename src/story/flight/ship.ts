@@ -60,15 +60,18 @@ export class Ship {
     const f = this.field
     const c = Math.cos(this.heading)
     const s = Math.sin(this.heading)
+    /* Beside something to lie at she goes on her smallest jets. */
+    const main = mix(PUSH.main, f.creep * PUSH.still, f.still)
+    const fine = main / PUSH.main
     const push = Math.min(1, Math.hypot(w.px, w.py))
     const along = w.px * c + w.py * s
     const across = -w.px * s + w.py * c
     const burn = this.boost.step(w.boost * Math.max(0, along), dt)
     let rx = this.vx - f.vx
     let ry = this.vy - f.vy
-    const ahead = along > 0 ? along * PUSH.main * (1 + burn * (w.far ? 2.2 : 1.35)) * w.push : along * PUSH.side * w.push
-    let ax = c * ahead - s * across * PUSH.side
-    let ay = s * ahead + c * across * PUSH.side
+    const ahead = along > 0 ? along * main * (1 + burn * (w.far ? 2.2 : 1.35)) * w.push : along * PUSH.side * fine * w.push
+    let ax = c * ahead - s * across * PUSH.side * fine
+    let ay = s * ahead + c * across * PUSH.side * fine
     /* Pushing against the way she goes brakes harder than pushing on. */
     const v = Math.hypot(rx, ry)
     const back = v > 1 ? Math.max(0, -(w.px * rx + w.py * ry) / v) : 0
@@ -82,7 +85,7 @@ export class Ship {
     /* Beyond the worlds there is little to hold her: what she has won she keeps for long. */
     const wide = mix(1, mix(0.12, 0.42, push), deepAt(system, this.x, this.y))
     const loose = w.drift ? 0.04 : mix(0.62, 0.58, push) + (1 - push) * 0.75 * (1 - smooth(10, 120, v))
-    const keep = Math.exp(-(loose * wide + w.brake * 2.6 + f.air * (0.9 + (1 - push) * 1.3)) * dt)
+    const keep = Math.exp(-(loose * wide + w.brake * 2.6 + f.air * (0.9 + (1 - push) * 1.3) + f.still * PUSH.still) * dt)
     const calm = mix(1, 0.5, f.air)
     const drawn = w.brake > 0.5 ? 0.3 : 1
     this.vx = f.vx + rx * keep + (ax * calm + f.ax * drawn) * dt

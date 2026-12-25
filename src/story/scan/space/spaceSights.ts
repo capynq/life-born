@@ -3,13 +3,13 @@ import type { Flight } from '../../flight/flight'
 import { rigPrepsOf } from '../../globes/rigPreps'
 import type { Rock, World } from '../../system/storySystem'
 import type { Look, Sight } from '../pick'
-import { OLD_SHIP, REACH, ROCKS, STONE, TELL, type Tell } from './space.constants'
+import { OLD_SHIP, REACH, ROCKS, STATION, STONE, TELL, type Tell } from './space.constants'
 import { tellOf } from './tells'
 
 const SUN_ID = 'sun'
 const WORLD_ID = 'world'
 
-/* The world a sight stands for: null for the sun, undefined for a stone. */
+/* The world a sight stands for: null for the sun, undefined for a stone and for a dark station. */
 export function worldOf({ worlds }: { worlds: readonly World[] }, { id }: Sight): World | null | undefined {
   return id === SUN_ID ? null : id.startsWith(WORLD_ID) ? worlds[Number(id.slice(WORLD_ID.length))] : undefined
 }
@@ -59,6 +59,14 @@ export function spaceSights(f: Flight, l: Look, old: World | null = null): Sight
     const at = { x: lens.x(w.x), y: lens.y(w.y), r: w.r * lens.z }
     if (near(at.x, at.y, at.r)) {
       out.push(bodySight(l, `${WORLD_ID}${w.id}`, at, w === old ? OLD_SHIP : tellOf(w, preps[w.id].prep)))
+    }
+  }
+  const { anchor } = system
+  if (anchor !== null && anchor.near < 0.5) {
+    const at = anchor.middle(lens.z)
+    const [x, y, r] = [lens.x(at.x), lens.y(at.y), Math.max(STATION.least, STATION.r * anchor.size(lens.z))]
+    if (near(x, y, r)) {
+      out.push({ id: 'station', x, y, rx: r * 1.6, ry: r * 0.7, seed: 0, ...TELL.silent })
     }
   }
   if (lens.z > STONE.zoom) {

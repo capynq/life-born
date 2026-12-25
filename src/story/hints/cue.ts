@@ -14,8 +14,8 @@ export interface Cue {
   to?: { x: number; y: number }
 }
 
-/* Where one is, as far as the keys are concerned; `none` has no keys to show. `map` is the view drawn back with a leap in hand, `stars` without one, `gaze` from the ground. */
-export type Place = 'none' | 'drift' | 'cold' | 'fly' | 'over' | 'down' | 'low' | 'foot' | 'sprung' | 'aboard' | 'asleep' | 'map' | 'stars' | 'gaze'
+/* Where one is, as far as the keys are concerned; `none` has no keys to show. `map` is the view drawn back with a leap in hand, `stars` without one, `gaze` from the ground. `held`: she lies at a dark station; `hull`: he is out on it. */
+export type Place = 'none' | 'drift' | 'cold' | 'fly' | 'over' | 'down' | 'low' | 'foot' | 'sprung' | 'aboard' | 'asleep' | 'map' | 'stars' | 'gaze' | 'held' | 'hull'
 
 /* What a scene tells of what can be done in it. */
 export interface Tells {

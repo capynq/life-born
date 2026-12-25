@@ -4,6 +4,7 @@ import { GRAINS, SIGNS } from './map.constants'
 import { paintNote, signsOf } from './paintLights'
 import { ringOf, roomFor, type Spot } from './stars/room'
 import type { Standing } from './stars/standing'
+import { Taken } from './stars/taken'
 
 /* The room a star has on the picture for what she knows of it. */
 interface Room {
@@ -20,19 +21,24 @@ const HIGH = SIGNS.gap + SIGNS.size + SIGNS.clear
 /* What she knows of the stars, beside each of them on the picture. Where there is room for it is found once, and again when the view has moved. */
 export class Known {
   private readonly rooms = new Map<number, Room>()
+  private readonly taken = new Taken()
 
   constructor(private readonly chart: Chart, private readonly standing: Standing) {}
 
-  /* `her`: the cells she herself takes up beside her sun, the first of all; empty on foot. */
+  /* `her`: the cells she herself takes up beside her sun, the first of all; empty on foot. A star whose signs would lie over those of one nearer to her is a star and no more. */
   paint(s: Screen, year: number, her: readonly Spot[], a: number): void {
-    const { chart, standing } = this
+    const { chart, standing, taken } = this
+    taken.clear()
     for (const k of standing.shown) {
       const light = standing.all[k]
       const note = chart.of(light.id)
       if (note !== undefined) {
         const signs = signsOf(note, light.kind)
         const room = k === 0 ? this.find(k, note, signs.length, her) : this.room(k, note, signs.length)
-        paintNote(s, standing.x[k], standing.y[k], { ...room, signs, year }, a)
+        const [x, y] = [standing.x[k], standing.y[k]]
+        const round = taken.take(x, y, room.ring * 2, room.ring * 2)
+        const told = signs.length > 0 && round && taken.take(x + room.room.x, y + room.room.y, signs.length * SIGNS.apart, SIGNS.size)
+        paintNote(s, x, y, { ...room, round, signs: told ? signs : [], year }, a)
       }
     }
   }

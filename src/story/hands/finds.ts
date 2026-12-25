@@ -1,5 +1,6 @@
 import { Lore } from '../lore/lore'
 import type { CleftPlace } from '../yonder/yonder'
+import { copyOf, type StationKept } from '../station/kept'
 
 /* A ground she has come down on: the world and the cell of its map. `moon` is -1 for the planet itself. */
 export interface GroundKey {
@@ -32,6 +33,8 @@ export interface FindsState {
   known: boolean
   /* What the scanner has told of from space. */
   seen?: Seen[]
+  /* The dark station here, and what is gone from it. */
+  station?: StationKept
   /* Where the ground is broken open. */
   cleft?: CleftPlace
 }
@@ -48,6 +51,7 @@ export class Finds {
   private readonly seen: Seen[]
   private readonly cleft: CleftPlace | undefined
   known: boolean
+  readonly station: StationKept | undefined
 
   constructor(kept: FindsState, readonly lore = new Lore()) {
     this.taken = kept.taken.map((k) => ({ ...k, ids: new Set(k.ids) }))
@@ -56,6 +60,7 @@ export class Finds {
     this.known = kept.known
     this.cleft = kept.cleft === undefined ? undefined : { ...kept.cleft }
     this.seen = (kept.seen ?? []).map((k) => ({ ...k }))
+    this.station = kept.station === undefined ? undefined : copyOf(kept.station)
   }
 
   get state(): FindsState {
@@ -65,6 +70,7 @@ export class Finds {
       told: [...this.parts],
       known: this.known,
       seen: this.seen.map((k) => ({ ...k })),
+      ...(this.station === undefined ? {} : { station: copyOf(this.station) }),
       ...(this.cleft === undefined ? {} : { cleft: { ...this.cleft } }),
     }
   }

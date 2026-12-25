@@ -204,6 +204,22 @@ describe('her flight', () => {
     expect(flight.pilot.goal).not.toBeNull()
     expect(flight.pilot.goal?.x).not.toBe(first.x)
   })
+
+  test('a slow click on a moon means the moon, though it has gone on from under the hand', () => {
+    const { flight, play, run } = begin()
+    const moon = flight.system.worlds.find((w) => w.parent !== null) as World
+    Object.assign(moon, { orbit: 900, rate: 2 })
+    run(1)
+    const { lens, pilot } = flight
+    play.at(lens.x(moon.x), lens.y(moon.y))
+    play.held = true
+    run(0.5)
+    expect(Math.hypot(lens.x(moon.x) - play.mx, lens.y(moon.y) - play.my)).toBeGreaterThan(moon.r * lens.z * 1.2 + 6)
+    expect(pilot.goal?.world).toBe(moon)
+    play.mx += 60
+    run(0.1)
+    expect(pilot.goal?.world).not.toBe(moon)
+  })
 })
 
 describe('trips', () => {

@@ -1,4 +1,4 @@
-import { clamp, turnTo } from '../base/math'
+import { clamp, mix, turnTo } from '../base/math'
 import { moveRocks } from '../system/rocks'
 import { moveWorlds, rocksOf, type Rock, type StorySystem, type World } from '../system/storySystem'
 import { Camera } from '../view/camera'
@@ -7,7 +7,7 @@ import { Lens } from '../view/lens'
 import { Needs } from './needs'
 import { Pilot, type Hands } from './pilot'
 import { Ship } from './ship'
-import { HIGH, LENGTH, REACH } from './ship.constants'
+import { BESIDE, HIGH, LENGTH, REACH } from './ship.constants'
 import { Trail } from '../trail/trail'
 import { Wake } from '../trail/wake'
 
@@ -91,6 +91,7 @@ export class Flight {
   private settle(w: number, h: number): void {
     this.ship.feel(this.system)
     this.camera.settle(this.ship, w, h)
+    this.bend(w, h)
     this.lens.set(this.camera, w, h, this.ship.x, this.ship.y)
   }
 
@@ -101,6 +102,7 @@ export class Flight {
     moveWorlds(this.system, this.t)
     const was = s.vx
     s.step(this.system, dt, wish)
+    this.system.anchor?.hold(s, dt)
     this.shove = (s.vx - was) / dt / 420
     this.live(dt)
     moveRocks(this.rocks, this.t, dt, s, REACH, this.hit)
@@ -110,15 +112,22 @@ export class Flight {
 
   view(dt: number, w: number, h: number): void {
     this.camera.step(this.ship, dt, w, h)
+    this.bend(w, h)
     this.lens.set(this.camera, w, h, this.ship.x, this.ship.y)
     this.far.place(this.lens, this.system.sunR)
+  }
+
+  private bend(w: number, h: number): void {
+    this.system.anchor?.bend(this.camera, w, h)
   }
 
   /* Her length in cells: a little less from afar, a little more close by. */
   get size(): number {
     const k = this.lens.h / HIGH
     const z = this.lens.z / k
-    return k * Math.max(z < 0.5 ? 11.5 : 0, LENGTH * Math.pow(z, z > 1 ? 0.12 : 0.4))
+    const own = k * Math.max(z < 0.5 ? 11.5 : 0, LENGTH * Math.pow(z, z > 1 ? 0.12 : 0.4))
+    const near = this.system.anchor?.near ?? 0
+    return near > 0 ? Math.exp(mix(Math.log(own), Math.log(BESIDE), near)) : own
   }
 
   /* What she uses, what space gives her and what it takes. */

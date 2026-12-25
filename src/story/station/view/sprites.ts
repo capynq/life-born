@@ -1,0 +1,72 @@
+import { TAU } from '../../base/math'
+import { Screen } from '../../base/screen'
+import { clockFace } from '../../dash/clockFace'
+import { Plate } from '../look/plate'
+import { layCan, layChart, layPlate, THINGS } from '../look/things'
+import { DARK } from './view.constants'
+import { SPRITE, STOPPED } from './loose.constants'
+
+export type Drawn = keyof typeof THINGS | 'clock' | 'chart' | 'fuel' | 'iron'
+
+const { size: SIZE, turns: TURNS } = SPRITE
+const HALF = SIZE / 2
+const BOX = { left: -HALF, top: -HALF, w: SIZE, h: SIZE }
+const EMPTY = 0xff000000
+
+/* The same clock her own sill has. */
+function layClock(p: Plate): void {
+  const s = new Screen()
+  s.size(SIZE, SIZE, false)
+  clockFace(s, HALF, HALF, STOPPED, 0)
+  for (let k = 0; k < s.px32.length; k++) {
+    if (s.px32[k] !== EMPTY) {
+      p.put((k % SIZE) - HALF, Math.floor(k / SIZE) - HALF, [s.px[k * 4], s.px[k * 4 + 1], s.px[k * 4 + 2]])
+    }
+  }
+}
+
+function laid(is: Drawn): Plate {
+  const p = new Plate(BOX)
+  if (is === 'clock') {
+    layClock(p)
+  } else if (is === 'chart') {
+    layChart(p, 0, 0)
+  } else if (is === 'fuel') {
+    layCan(p, 0, 0)
+  } else if (is === 'iron') {
+    layPlate(p, 0, 0)
+  } else {
+    THINGS[is](p, 0, 0)
+  }
+  return p
+}
+
+function turned(from: Plate, a: number): Plate {
+  const p = new Plate(BOX)
+  const [c, n] = [Math.cos(a), Math.sin(a)]
+  for (let y = -HALF; y < HALF; y++) {
+    for (let x = -HALF; x < HALF; x++) {
+      const o = from.at(Math.round(x * c + y * n), Math.round(-x * n + y * c))
+      if (o >= 0 && from.there[o] === 1) {
+        const [nx, ny, nz] = from.lean.subarray(o * 3, o * 3 + 3)
+        p.put(x, y, [from.ink[o * 3], from.ink[o * 3 + 1], from.ink[o * 3 + 2]], nx * c - ny * n, nx * n + ny * c, nz)
+      }
+    }
+  }
+  return p
+}
+
+const MADE = new Map<string, Plate>()
+
+/* A small thing as it lies turned by `a`, seen by next to no light. */
+export function spriteOf(is: Drawn, a: number): Plate {
+  const k = ((Math.round((a / TAU) * TURNS) % TURNS) + TURNS) % TURNS
+  const name = `${is}${k}`
+  let p = MADE.get(name)
+  if (p === undefined) {
+    p = turned(laid(is), (k / TURNS) * TAU)
+    p.bake({ sunny: 0, dark: () => DARK.loose })
+    MADE.set(name, p)
+  }
+  return p
+}

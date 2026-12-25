@@ -16,10 +16,10 @@ function bare(sunR: number, way: number): FlightState {
   return { t: 0, by: null, x, y, vx: 0, vy: 0, heading: way }
 }
 
-/* Where she comes to rest at a new star, `way` the heading she came by. */
+/* Where she comes to rest at a new star, beside the world a dark station goes round if there is one; `way` the heading she came by. */
 export function landfall(flight: Flight, way: number, w: number, h: number): void {
   const { system } = flight
-  const world = firstMet(system.worlds, way)
+  const world = system.anchor?.world ?? firstMet(system.worlds, way)
   if (world === undefined) {
     flight.restore(bare(system.sunR, way), w, h)
   } else {

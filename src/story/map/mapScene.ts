@@ -336,7 +336,8 @@ export class MapScene implements Scene {
     this.bend.look(s, closed, wide, this.bend.flight(flight, closed))
     this.stood()
     scene.outside(s, nowS)
-    scene.inside(s)
+    /* The map is for reading: it is clear before what she knows comes up. */
+    scene.inside(s, 1 - smooth(0, OUT.known, closed))
   }
 
   /* The sky with all she knows in it; it lies under her system and the ship. */

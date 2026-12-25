@@ -3,7 +3,7 @@ import { clamp, mix, smooth, turnTo } from '../base/math'
 import type { Dissolve } from '../base/dissolve'
 import type { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
-import type { Hands } from '../flight/pilot'
+import { RESTING } from '../flight/pilot'
 import type { Backdrop } from '../play/backdrop'
 import type { FlightScene } from '../play/flightScene'
 import { SKY } from '../play/play.constants'
@@ -14,8 +14,6 @@ import { half, type SkyView } from '../sky/view'
 import type { Pose } from '../paint/shipPaint'
 import type { Castaway } from './castaway'
 import { ARRIVE, CALM_S, THROWN } from './start.constants'
-
-const STILL: Hands = { down: () => 0, click: () => false, held: false, mx: 0, my: 0 }
 
 export interface ArrivalPorts {
   flight: FlightScene
@@ -54,7 +52,7 @@ export class Arrival implements Scene {
     this.view = { ...this.from }
     this.wasShip = { ...ship }
     this.lasts = ports.lastsS === 0 ? 0.001 : ports.calm ? CALM_S : ports.lastsS
-    ports.flight.hands = STILL
+    ports.flight.hands = RESTING
     ports.flight.share = ports.aboard === true ? 1 : 0
     ports.flight.sky = (s) => {
       const { pose } = ports.flight
@@ -92,7 +90,7 @@ export class Arrival implements Scene {
     scene.flight.camera.far = Math.pow(ARRIVE.small, Math.pow(1 - fall, 1.25))
     scene.share = this.ports.aboard === true ? 1 : smooth(ARRIVE.sill, 1, e)
     this.drift(dt, e)
-    if (e >= ARRIVE.handsFrom && scene.hands === STILL && this.ports.castaway === undefined) {
+    if (e >= ARRIVE.handsFrom && scene.hands === RESTING && this.ports.castaway === undefined) {
       input.forget()
       scene.hands = input
     }

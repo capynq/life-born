@@ -4,7 +4,7 @@ import { knobLines } from '../../knob/knobLines'
 import { shipLines } from './shipLines'
 import { gleamLines, heartLines, hoopsLines, printLines } from '../../yonder/paint/yonderLines'
 
-export type Model = 'stone' | 'plate' | 'drop' | 'sprout' | 'nose' | 'nozzle' | 'dome' | 'pod' | 'leg' | 'ship' | 'globe' | 'bands' | 'star' | 'knob' | 'print' | 'hoops' | 'gleam' | 'heart' | 'lens' | 'eye'
+export type Model = 'stone' | 'plate' | 'drop' | 'sprout' | 'nose' | 'nozzle' | 'dome' | 'pod' | 'leg' | 'ship' | 'globe' | 'bands' | 'star' | 'drum' | 'knob' | 'print' | 'hoops' | 'gleam' | 'heart' | 'lens' | 'eye'
 
 /* Stones come in so many shapes. */
 const STONES = 6
@@ -100,6 +100,16 @@ const eye = (): Line[] => [
 /* A great world with its rings. */
 const bands = (): Line[] => [...ball(0.8, 5, 9), line(1, ...ring(1.12, 0, 30)), line(1, ...ring(1.2, 0, 30))]
 
+/* A dark station: its drum, its ball, its long arm and its dish. */
+const drum = (): Line[] => [
+  ...moved(wheel([[0.36, -0.42], [0.42, -0.36], [0.42, 0.36], [0.36, 0.42]], 8, [0, 1, 2, 3]), ([x, y, z]) => [y + 0.2, x, z]),
+  ...moved(ball(0.24, 6, 4), ([x, y, z]) => [x - 0.42, y, z]),
+  ...[-0.06, 0.06].map((y) => line(0, [-0.62, y, 0], [-1.3, y, 0])),
+  line(0, ...arc(6, (t) => [-0.62 - t * 0.68, t * 6 % 2 < 1 ? -0.06 : 0.06, 0])),
+  line(1, [0.62, 0, 0], [0.86, -0.16, 0]),
+  ...moved([line(1, ...ring(0.26, 0))], ([x, y, z]) => [0.96 + y, x - 0.2, z]),
+]
+
 const star = (): Line[] => [
   ...ball(0.7, 8, 4),
   ...Array.from({ length: 12 }, (_, k): Line => {
@@ -111,7 +121,7 @@ const star = (): Line[] => [
   }),
 ]
 
-const MAKE: Record<Model, (seed: number) => Line[]> = { stone, plate, drop: () => wheel(DROP, 7, [2, 3, 4, 5]), sprout, nose, nozzle, dome, pod, leg, ship: shipLines, globe: () => ball(1, 9, 5), bands, star, knob: knobLines, print: printLines, hoops: hoopsLines, lens, eye, gleam: gleamLines, heart: heartLines }
+const MAKE: Record<Model, (seed: number) => Line[]> = { stone, plate, drop: () => wheel(DROP, 7, [2, 3, 4, 5]), sprout, nose, nozzle, dome, pod, leg, ship: shipLines, globe: () => ball(1, 9, 5), bands, star, drum, knob: knobLines, print: printLines, hoops: hoopsLines, lens, eye, gleam: gleamLines, heart: heartLines }
 
 /* The drawings, each made when it is first wanted. */
 export class Models {

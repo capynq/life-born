@@ -14,6 +14,7 @@ import { BODY_AT, LADDER, LEAD_S, ROUND, SPORES, SPRAY } from './land.constants'
 import { paintPilot } from './pilot/paintPilot'
 import { Pilot } from './pilot/pilot'
 import { CLIMB, NAY } from './pilot/pilot.constants'
+import { Winded } from './pilot/winded'
 import type { Puffs } from './craft/puffs'
 import type { Shuttle } from './craft/shuttle'
 import type { Tracks } from './view/tracks'
@@ -30,6 +31,7 @@ export class Afoot {
   readonly springs: Springs
   private readonly floor: Floor
   private readonly way: Way
+  private readonly winded: Winded
   private homing = false
   private leads = false
   private held = 0
@@ -44,6 +46,7 @@ export class Afoot {
     this.springs = new Springs(here, this.pilot, puffs, tracks, grown, calm)
     this.floor = new Floor(here, { wet: WET.knee, step: CLIMB.up })
     this.way = new Way(this.floor)
+    this.winded = new Winded(puffs)
   }
 
   private get door(): Cell {
@@ -77,6 +80,7 @@ export class Afoot {
   step(dt: number, will: Will, input: Input, works: Works, onShip: (x: number, y: number) => boolean): boolean {
     const { pilot, here, door } = this
     const { hands } = works
+    const spent = this.pant(dt, works)
     const asked = works.reach(input, will.x, will.y)
     const ship = will.click !== null && onShip(will.click.x, will.click.y)
     this.keyed = asked.pressed ? 0 : this.keyed + dt
@@ -115,7 +119,7 @@ export class Afoot {
     }
     this.homing &&= !will.keys
     if (!hands.busy) {
-      this.walk(dt, will, works)
+      this.walk(dt, will, works, spent)
     }
     if (here.wet(pilot.col, pilot.row) > 0) {
       this.wade(pilot)
@@ -124,9 +128,17 @@ export class Afoot {
     if ((this.homing && d < LADDER.near) || (d < LADDER.draws && will.y < 0)) {
       pilot.put(door, null)
       pilot.face = 'back'
+      this.winded.rest()
       return true
     }
     return false
+  }
+
+  /* He breathes; true while he has to stop for it. */
+  private pant(dt: number, { hands, bench: { needs } }: Works): boolean {
+    const { pilot, here } = this
+    const free = !hands.busy && hands.held.item === null && !pilot.aloft && pilot.bend === 0 && pilot.nay === 0 && here.wet(pilot.col, pilot.row) === 0
+    return this.winded.step(dt, pilot, needs.breath, free)
   }
 
   private goOn(will: Will): void {
@@ -185,8 +197,12 @@ export class Afoot {
   }
 
   /* A step of his way; where there is none he stands and shakes his head. */
-  private walk(dt: number, will: Will, works: Works): void {
+  private walk(dt: number, will: Will, works: Works, spent: boolean): void {
     const { pilot } = this
+    if (spent) {
+      pilot.stop()
+      return
+    }
     const blocked = (col: number, row: number): boolean => this.blockedBy(works, col, row)
     if (this.way.lead(dt, pilot, blocked) && this.held <= LEAD_S) {
       pilot.nay = NAY.s

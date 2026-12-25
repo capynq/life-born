@@ -9,6 +9,9 @@ export const REACH = { weak: 0.35, share: 0.58, least: 4, most: 30, over: 46 } a
 /* A stone is told apart from this size on, in cells, and by the light only this near. */
 export const STONE = { least: 2.4, zoom: 0.3, more: 2 } as const
 
+/* The dark station under her light, in its own cells, and never less than so many cells of the picture. */
+export const STATION = { x: 60, r: 90, least: 9 } as const
+
 /* Where her light begins, in her own lengths before her middle. */
 export const NOSE = 0.52
 
@@ -36,6 +39,7 @@ export const TELL = {
   iron: { model: 'plate', c: IRON, word: WORDS.iron, use: 'hull' },
   ice: { model: 'globe', c: STUFF.ice, word: 'ice' },
   rock: { model: 'globe', c: GLASS, word: 'rock' },
+  silent: { model: 'drum', c: GLASS, word: 'silent' },
 } as const satisfies Record<string, Tell>
 
 /* Her world answers with the old ship as she once was, and with no word, until she was read. */

@@ -73,3 +73,6 @@ export const GROUND = { gone: 0.92, edge: 0.94, round: 0.2 } as const
 
 /* The signs stand beside their star, in cells: their size, how far apart, how far from the star, and how clear of any other. */
 export const SIGNS = { size: 13, apart: 16, gap: 13, clear: 5 } as const
+
+/* A chart found on a dark station: how old it is, in shares of all the years so far; how many stars it has, out of so many that are looked at; and how often a star has lost a world since. */
+export const OLD = { least: 0.08, most: 0.2, stars: 14, among: 40, lost: 0.3 } as const

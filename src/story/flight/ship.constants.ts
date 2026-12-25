@@ -1,12 +1,13 @@
 /* Pushes, in cells a second squared at zoom 1. */
-export const PUSH = { main: 205, side: 135, brake: 330 }
+/* `still` is how soon she stands beside something to lie at. */
+export const PUSH = { main: 205, side: 135, brake: 330, still: 2.6 }
 
 /* Her reach for a stone, and how fast the keys turn her: once round in a little over two seconds. */
 export const REACH = 6
 export const TURN = 2.9
 
-/* She flies herself: the plain pace, how gently she runs out, and the berth she gives the sun, in its radii. There is so many cells from the goal, on a small world this share of its radius; and she is sent no nearer to a world's rim than `disc`, for past it she would be carried off again. What she comes no nearer to for `gives` seconds she lets be. */
-export const COURSE = { fast: 430, slowing: 165, berth: 2.4, far: 640, deep: 730, carried: 8, reached: 34, slow: 45, there: 5, onto: 0.15, disc: 0.88, gives: 10 }
+/* She flies herself: the plain pace, how gently she runs out, and the berth she gives the sun, in its radii. There is so many cells from the goal, on a small world this share of its radius; and she is sent no nearer to a world's rim than `disc`, for past it she would be carried off again. What she comes no nearer to for `gives` seconds she lets be. The last steps are `small`, and firmer where she is to go right up to a thing. */
+export const COURSE = { fast: 430, slowing: 165, berth: 2.4, far: 640, deep: 730, carried: 8, reached: 34, slow: 45, there: 5, onto: 0.15, disc: 0.88, gives: 10, small: 0.045, close: 0.4 }
 
 /* What of her can be hurt, each by itself: 1 is whole, 0 as bad as it gets. Even then she limps on. */
 export const PARTS = ['engine', 'fins', 'window', 'legs'] as const
@@ -22,4 +23,6 @@ export const SOUND = 0.96
 
 /* The size of her at zoom 1, in cells of a picture 450 high. */
 export const LENGTH = 17
+/* How long she is seen beside something she lies at: as one sees her who stands there. */
+export const BESIDE = 84
 export const HIGH = 450
