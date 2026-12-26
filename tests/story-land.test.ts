@@ -150,6 +150,20 @@ describe('the boots', () => {
     expect(sent.length).toBe(2)
   })
 
+  test('on a world with life of its own the boots take none of its green from the ground', () => {
+    const living = { rung: 1, prep: prepOf('temperate', 4242, 288, 1) }
+    const { spread } = landed()
+    const [own] = spread.shown(news(living))
+    expect(own.r).toBe(Infinity)
+    spread.wade(at, news(living))
+    spread.step(1, news(living), false)
+    const replaced = news({ ...living, acts: [row({ why: 'replaced' })] })
+    for (const seen of [news(living), replaced]) {
+      expect(spread.shown(seen)).toEqual([own, spread.patches[0]])
+    }
+    expect(spread.shown(news({ prep: living.prep, acts: [row({ why: 'took' })] }))).toEqual(spread.patches)
+  })
+
   test('a refusal of the sim takes the green back', () => {
     const { spread } = landed()
     spread.wade(at, news())

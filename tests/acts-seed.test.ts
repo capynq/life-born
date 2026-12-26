@@ -4,6 +4,7 @@ import { LIFE } from '../src/config'
 import { actsDigestOf, actsFrame, actsOf, findCradle, type Cradle } from '../src/features/acts'
 import { cradleSearch, wades } from '../src/features/acts/cradle'
 import { CRADLE, CRADLE_STAGE } from '../src/features/acts/cradle.constants'
+import { hostOfSys } from '../src/features/acts/state'
 import { lifeDigestOf } from '../src/features/life'
 import { lifeSlotNow } from '../src/features/life/impact'
 import { civStateOf } from '../src/features/civs'
@@ -13,7 +14,7 @@ import { Flag, Kind } from '../src/sim/bodies'
 import { bodyStateHash } from '../src/sim/stateHash'
 import { actRowsOf, ACTS_MAX, seedReach, seedWhy, type ActWhy } from '../src/systems/acts'
 import { handReset, lifeDigest, lifeImpact, needOf, nextRung, openLife, passesRung, shiftMode, stepLadder, type LifeSlot, type LifeWorld } from '../src/systems/life'
-import { seedLife } from '../src/systems/lifeCarried'
+import { seedLife, uncarried } from '../src/systems/lifeCarried'
 import { openSimHost, SimHost } from '../src/worker/simHost'
 import { STAGE } from '../src/systems/civ/config'
 import { specFor } from '../src/systems/specMemo'
@@ -135,6 +136,13 @@ describe('the seed rules', () => {
     expect(seedLife(entry)).toBe(entry)
   })
 
+  test('life that was there keeps how far it had come, and goes on faster', () => {
+    for (let rung = 1; rung < 6; rung++) {
+      const own: LifeSlot = { ...openLife(1, 1, 0), rung, banked: 12, tries: 3 }
+      expect(seedLife(own)).toEqual({ ...own, tries: 4, carried: true })
+    }
+  })
+
   test('carried life shows in the digest and ends with its last microbe', () => {
     const entry = seedLife(openLife(1, 1, 0)) as LifeSlot
     const digestOf = (slot: LifeSlot): string => lifeDigest([{ sysId: 9, lifeAt: 0, life: [slot] }])
@@ -197,6 +205,14 @@ describe('the seed in the sim', () => {
       expect(heard).toEqual([[1, 'took'], [0, 'carried']])
       act(host, worldWith(host, (e) => e.mode === 1 && e.rung > 0 && e.rung < 6 && e.carried !== true))
       expect(lastWhy(host)).toBe('replaced')
+      const joined = actsOf(host.region)!.rows.at(-1)!
+      const rungOfIt = (): number => actRowsOf(actsFrame(host.region)).find((row) => row.seq === joined.seq)!.rung
+      expect(rungOfIt()).toBeGreaterThan(0)
+      const { record } = hostOfSys(host.region, joined.sysId)!
+      const { life } = record
+      record.life = life!.map((entry) => (entry.slot === joined.slot ? uncarried(entry) : entry))
+      expect(rungOfIt()).toBe(0)
+      record.life = life
       act(host, worldWith(host, (e) => e.mode === 1 && e.rung >= 6))
       expect(['higher', 'people']).toContain(lastWhy(host) as string)
       act(host, worldWith(host, (e) => e.mode === 2))

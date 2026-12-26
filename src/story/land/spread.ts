@@ -97,11 +97,16 @@ export class Spread {
     return livingSeed(news.acts, this.world.sysId, this.world.slot) ?? null
   }
 
-  /* All that is green on the ground now: what the boots left, or the world's own. */
+  /* All that is green on the ground now: the world's own mats and what the boots left. On a world that was bare, only the latter. */
   shown(news: News): readonly Patch[] {
     const { prep } = news
-    const own = this.patches.length === 0 && prep !== null && WET.has(prep.cls) ? rungOf(prep) : 0
-    return own > 0 && own < LAND_RUNG ? MATS : this.patches
+    const own = prep !== null && WET.has(prep.cls) ? rungOf(prep) : 0
+    const act = this.living(news)
+    const wasBare = act === null ? this.patches.length > 0 && news.rung === 0 : act.why === 'took'
+    if (wasBare || own <= 0 || own >= LAND_RUNG) {
+      return this.patches
+    }
+    return this.patches.length === 0 ? MATS : [...MATS, ...this.patches]
   }
 
   /* An act is on its way or was refused: until its row says so, the page shows what the rule promised. */

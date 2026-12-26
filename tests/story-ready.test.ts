@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { earlySearch } from '../src/features/acts/cradle'
 import { CRADLE, CRADLE_STAGE } from '../src/features/acts/cradle.constants'
+import { SYSTEM_COMPONENT, type SystemRecord } from '../src/features/planetSystems'
+import { lifeSlotNow } from '../src/features/life/impact'
 import { configUniverseDefaults } from '../src/save/boot'
 import { memoryStorage } from '../src/save/db'
 import { RULES_VERSION, SAVE_FORMAT, universeKey } from '../src/save/format'
@@ -15,6 +17,7 @@ import { nextOf, playedSeeds, takeMade, type ShelfIndex } from '../src/story/rea
 import type { Found } from '../src/story/start/cradle'
 import { starFactsAt } from '../src/story/system/starFacts'
 import { SimHost } from '../src/worker/simHost'
+import { LAND_RUNG } from '../src/surface/lifeGate'
 import { answerGround, openPage, storyAt, wakeStory } from './helpers/storyPage'
 import { keptAt, standInPage, storyRig } from './helpers/storyRig'
 import { openAge600 } from './helpers/storyStar'
@@ -65,6 +68,29 @@ describe('the universes that come with the game', () => {
       expect(seeker.stop).toBe(-1)
     }
   })
+
+  test('in each the life from his boots has the land green after his first sleep', async () => {
+    const woken: number[] = []
+    for (const { file } of indexed().universes) {
+      const made = (await unpackMade(fileOf(file)))!
+      const { hostId, sysId, wet } = made.cradle
+      const host = resumed(made)
+      const run = (s: number): void => {
+        const until = host.region.epochTime() + s
+        while (host.region.epochTime() < until) {
+          host.region.step()
+        }
+        host.region.civ?.runTo(Infinity)
+      }
+      run(1)
+      host.handle({ type: 'command', command: { type: 'act', kind: 'seed', sysId, slot: wet, cell: 4160, strength: 1 } })
+      run(1 + CRADLE.sleep)
+      const i = host.region.bodies.indexOf(hostId)
+      const record = host.region.component<SystemRecord>(SYSTEM_COMPONENT).get(hostId)!
+      woken.push(lifeSlotNow(host.region, i, record, wet).entry?.rung ?? -1)
+    }
+    expect(Math.min(...woken), AGAIN).toBeGreaterThanOrEqual(LAND_RUNG)
+  }, 120000)
 
   test('one made by other rules is left alone', async () => {
     const [{ file }] = indexed().universes

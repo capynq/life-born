@@ -23,7 +23,7 @@ export interface ActRecord extends Act {
 
 export interface ActRow extends Act {
   why: ActWhy
-  /* The rung surface life stands on there now, 0 when there is none or the act never took. */
+  /* The rung its life stands on there now, 0 when that has died out or the act never took. */
   rung: number
 }
 

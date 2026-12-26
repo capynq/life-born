@@ -136,6 +136,10 @@ test('life the boots left is on its globe only round its cell, and the globe is 
   expect(sees(row(900, 1, 1)).against(facts)).toBe('changed')
   expect(sees(row(900, 1, 1)).against(withActs(row(900, 1, 1)))).toBe('same')
   expect(sees([]).against(withActs(row(900, 1, 1)))).toBe('changed')
+  const replaced = [1, 1e9, facts.sysId, cradle.wet, 900, 0, 1, 1, 1, 1]
+  expect(sownOf(withActs(replaced))).toEqual([])
+  const risen = { ...facts, planets: facts.planets.map((p) => ({ ...p, look: { ...p.look, life: (p.look.life ?? 0) + 1 } })) }
+  expect(sees([]).against(risen)).toBe('changed')
 })
 
 describe('the world the old ship lies on', () => {

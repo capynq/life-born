@@ -1,6 +1,5 @@
 import type { SimEvent } from '../../engine/events'
 import { Kind } from '../../sim/bodies'
-import { LAND_RUNG } from '../../surface/lifeGate'
 import { ringSpecFor } from '../../surface/rings'
 import type { FrameData } from '../../worker/protocol'
 import { starFactsAt, type PlanetFacts, type StarFacts } from '../system/starFacts'
@@ -9,8 +8,8 @@ import { WATCH } from './play.constants'
 
 export const systemOf = (facts: StarFacts): StorySystem => storySystemOf(facts, (p) => ringSpecFor(p.spec, p.state.cls)?.outer ?? 0)
 
-/* Whatever of a planet changes its picture: life brought to one place of it with every rung, as it spreads. */
-const looksOf = ({ slot, state, look }: PlanetFacts): string => `${slot}${state.cls}${look.sown === undefined ? (look.life ?? 0) >= LAND_RUNG : `${look.sown}@${look.life}`}${Math.round(state.tempK / WATCH.warm)}`
+/* Whatever of a planet changes its picture: every rung of its life, and where life brought to it spreads from. */
+const looksOf = ({ slot, state, look }: PlanetFacts): string => `${slot}${state.cls}${look.sown ?? ''}@${look.life ?? 0}:${Math.round(state.tempK / WATCH.warm)}`
 
 const TOLD: readonly SimEvent['type'][] = ['actDone', 'lifeRose', 'lifeFell']
 

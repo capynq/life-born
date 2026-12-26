@@ -2,7 +2,7 @@ import { MAP_COLS, MAP_ROWS } from '../../surface/types'
 
 /* What the pilot may do to a world, by code (the index). Only 'seed' does anything yet. */
 export const ACT_KINDS = ['seed', 'burn', 'water', 'warmth', 'stone', 'sickness', 'gift', 'taken'] as const
-/* What came of an act, by code: the first two took; 'replaced' cleared simple life that was there. */
+/* What came of an act, by code: the first two took; 'replaced' joined simple life that was there, which goes on from as far as it had come. */
 export const ACT_WHY = ['took', 'replaced', 'noWorld', 'ice', 'dead', 'higher', 'people', 'carried'] as const
 export const ACT_CELLS = MAP_COLS * MAP_ROWS
 export const ACT_STRENGTH_MAX = 1000
