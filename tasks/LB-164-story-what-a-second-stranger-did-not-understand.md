@@ -23,7 +23,7 @@ The second play by a stranger (125 acts, 2026-12-26), checked against its pictur
 - [ ] A world one cannot land on shows so, and what it is good for; a scan that finds nothing new ends with a sign.
 - [ ] A held left button on a world does what the hint beside it shows, or says no.
 - [ ] Water taken and poured: one sees that the flask is empty, and where it helped.
-- [ ] While he sleeps aboard, a living world's own green stays in the picture (today it goes outside the patch he poured, and comes back on waking).
+- [x] While he sleeps aboard, a living world's own green stays in the picture.
 - [ ] The line of keys grows with what one has used, not eight at once.
 
 ## Notes

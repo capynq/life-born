@@ -71,6 +71,9 @@ export const FILM_INK: Inks = {
 /* How life takes the land: the last of it lies `reach` cells from the water and is taken by so much the later; patches of two sizes and how much the fine ones count, how much is sure and how much is chance. */
 export const SOON = { reach: 260, late: 0.7, patch: 34, fine: 5, grain: 0.25, least: 0.15, more: 1.3 } as const
 
+/* A world's own mats lie wherever life takes sooner than this, 0 to 255. */
+export const MAT_LEAST = 232
+
 /* A world with less open water than this share is a dry one. */
 export const DRY_SHARE = 0.08
 

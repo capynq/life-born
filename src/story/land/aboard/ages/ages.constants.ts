@@ -7,7 +7,8 @@ export const GROWN = [0, 0.26, 0.5, 0.76, 1] as const
 
 /* Where the parts of a word lie. */
 export const WORD = { soft: 18, stuff: 23 } as const
-export const PLACE = { reach: 7, shore: 16, cold: 24 } as const
+export const PLACE = { reach: 7, shore: 16, cold: 24, mat: 30 } as const
+export const COLDEST = 63
 export const REACH = { cells: 3, never: 511 } as const
 export const SHORE = { steps: 3, zero: 128, most: 127 } as const
 export const ORDERS = 128

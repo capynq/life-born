@@ -8,7 +8,7 @@ import { WATERS } from '../../../../render/closer/mats.constants'
 import { LAND_RUNG } from '../../../../surface/lifeGate'
 import { clamp, hash, mix } from '../../../base/math'
 import { clearedBy, layBed, type Bed } from '../../ground/bakeGround'
-import { FORE, FRAME, SUN_UP } from '../../ground/ground.constants'
+import { FORE, FRAME, MAT_LEAST, SUN_UP } from '../../ground/ground.constants'
 import { stuffOf } from '../../ground/ink/inks'
 import { layWoods } from '../../ground/woods'
 import { inkOfPeople } from '../../../village/dyes'
@@ -19,7 +19,7 @@ import type { Cell } from '../../here'
 import { deepen } from '../../../yonder/ground/deepen'
 import type { Ages, AgesAsk, Hour } from './ages'
 import { darkWord, homesOrder, raiseHomes } from './homesAges'
-import { COLD, GROWN, HOURS, NIGHT, ORDER, ORDERS, PLACE, REACH, SHORE, WORD } from './ages.constants'
+import { COLD, COLDEST, GROWN, HOURS, NIGHT, ORDER, ORDERS, PLACE, REACH, SHORE, WORD } from './ages.constants'
 
 const CELLS = FRAME.w * FRAME.h
 
@@ -95,8 +95,9 @@ function placesOf(bed: Bed, f: Field, p: Picture, from: Cell, wild: Int32Array):
     const homes = own >= FIRST_OWNER && own < homesTo
     const x = homes ? wild[o] % f.w : col
     const y = homes ? Math.floor(wild[o] / f.w) : row
-    const frost = Math.floor(clamp(cold(x, y, own > 0 && !homes ? hash(own, 11) : hash(x * 7 + y * 4099, 11))) * 63)
-    out[o] = (order | (reach << PLACE.reach) | ((shore + SHORE.zero) << PLACE.shore) | (frost << PLACE.cold)) >>> 0
+    const frost = Math.floor(clamp(cold(x, y, own > 0 && !homes ? hash(own, 11) : hash(x * 7 + y * 4099, 11))) * COLDEST)
+    const mat = bed.soon[c] > MAT_LEAST ? 1 : 0
+    out[o] = (order | (reach << PLACE.reach) | ((shore + SHORE.zero) << PLACE.shore) | (frost << PLACE.cold) | (mat << PLACE.mat)) >>> 0
   }
   return out
 }
@@ -109,7 +110,8 @@ export function bakeAges(ask: Omit<AgesAsk, 'key'>): Ages {
   const bed = layBed({ ...ask, find: false })
   const { world, dry, molten, villages } = bed
   const { hamlets } = villages
-  const kind = hamlets.length > 0 ? 'homes' : world.rung >= LAND_RUNG ? 'wood' : 'bare'
+  const living = world.rung >= LAND_RUNG
+  const kind = hamlets.length > 0 ? 'homes' : living ? 'wood' : 'bare'
   /* Before the village the land lay as if no one had ever come, or as those left it who fell. */
   const wild = kind === 'homes' ? layBed({ ...ask, people: ask.people === null ? null : { ...ask.people, villages: [] }, find: false }) : bed
   const bare: Stage = (f) => raiseVillages(f, wild.villages)
@@ -150,5 +152,5 @@ export function bakeAges(ask: Omit<AgesAsk, 'key'>): Ages {
     was = { f, p: shown }
   })
   const { land: stuff, film, tint } = stuffOf(world, bed.site, dry, inkOfPeople(ask.people))
-  return { kind, w: FRAME.w, h: FRAME.h, stages: n, words, place, land: stuff, film, tint, mats: [...seen], home, hours, cloudy: !dry && !molten, tidal: !dry && !molten }
+  return { kind, living, w: FRAME.w, h: FRAME.h, stages: n, words, place, land: stuff, film, tint, mats: [...seen], home, hours, cloudy: !dry && !molten, tidal: !dry && !molten }
 }

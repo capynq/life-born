@@ -3,7 +3,7 @@ import { LAND_RUNG } from '../../surface/lifeGate'
 import { actTook, seedReach, seedWhy } from '../../systems/acts'
 import { TAU } from '../base/math'
 import { livingSeed } from '../system/sown'
-import { CELL_PX, FORE, MIDDLE } from './ground/ground.constants'
+import { CELL_PX, FORE, MAT_LEAST, MIDDLE } from './ground/ground.constants'
 import { rungOf } from './ground/groundWorld'
 import type { Cell } from './here'
 import type { News } from './ports'
@@ -17,7 +17,7 @@ const RADIAN = (CELL_PX * MAP.cols) / TAU
 const GROWS = { awake: 9, asleep: 1.4 }
 
 /* A world's own first life, before any of it lives on land: mats along its shores, as its globe shows them. */
-const MATS: readonly Patch[] = [{ col: 0, row: 0, r: Infinity, least: 232 }]
+const MATS: readonly Patch[] = [{ col: 0, row: 0, r: Infinity, least: MAT_LEAST }]
 
 const WET: ReadonlySet<string> = new Set(['temperate', 'ocean'])
 

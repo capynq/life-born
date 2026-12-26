@@ -180,7 +180,7 @@ export class LandScene implements Scene {
     needs.step(dt, trim.power * 0.4, this.board.near)
     this.ship.step(dt, trim, 1 - needs.parts.legs)
     this.spread.step(dt, this.news, this.board.sleep.asleep)
-    this.board.live(dt, inside, this.phase === 'up' || this.phase === 'low' || this.phase === 'hop', this.spread.patches[0]?.r ?? 0, this.news, dash)
+    this.board.live(dt, inside, this.phase === 'up' || this.phase === 'low' || this.phase === 'hop', this.spread.shown(this.news), this.news, dash)
     if (this.phase === 'aboard' || this.here.ground === null) {
       this.lands.people = this.news.people
     }

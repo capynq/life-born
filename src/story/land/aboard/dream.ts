@@ -36,6 +36,8 @@ export class Dream {
   private rests = 0
   /* How far the green has crept. */
   private crept = 0
+  /* How much of the world's own mats lies, 0 to 1. */
+  private mats = 0
   private readonly stream = new Stream()
   private readonly page = new Page()
   private readonly snow = new Soft(64, SNOW.eager)
@@ -54,7 +56,8 @@ export class Dream {
     const goesOn = now !== null && this.share > 0
     const had = goesOn ? now.ages.kind : null
     const grows = goesOn && (ages.kind === 'homes' ? had !== 'homes' : ages.kind === 'wood' && had === 'bare')
-    const growth = goesOn && had === ages.kind ? now.growth : growthOf(ages, grows ? 0 : 1)
+    const same = goesOn && had === ages.kind
+    const growth = same && now.ages.living === ages.living ? now.growth : growthOf(ages, same ? now.growth.front : grows ? 0 : 1)
     const old = now !== null && ages.kind === 'wood' && !growth.grown ? now : { before: ages.land, film: ages.film }
     this.was = goesOn ? now : null
     this.show = goesOn ? 0 : 1
@@ -67,7 +70,7 @@ export class Dream {
 
   /* The land about her lives. */
   get isGreen(): boolean {
-    return this.now !== null && this.now.ages.kind !== 'bare' && this.share > 0
+    return this.now !== null && this.now.ages.living && this.share > 0
   }
 
   /* How much of the village stands: all of it when he is awake. */
@@ -88,9 +91,12 @@ export class Dream {
     this.show = 1
   }
 
-  /* `kelvin` is how warm the world is now, `spread` how far from the first steps it is green. */
-  step(dt: number, asleep: boolean, kelvin: number, spread: number): void {
+  /* `kelvin` is how warm the world is now, `spread` how far from the first steps it is green, `mats` whether it has its own along the shores. */
+  step(dt: number, asleep: boolean, kelvin: number, spread: number, mats = false): void {
     const { now, wheel } = this
+    const lies = mats ? 1 : 0
+    const turns = dt / OVER.mats
+    this.mats = this.share <= 0 ? lies : clamp(lies, this.mats - turns, this.mats + turns)
     if (now === null) {
       return
     }
@@ -161,7 +167,7 @@ export class Dream {
     const snow = this.snow.x
     const stuffs: Stuffs = [before, film, ages.land]
     table.mix(stuffs, ages.mats, light, snow < 63)
-    const moment: Moment = { wheel, growth, stream, table, reach, snow, tide, share: Math.round(share * 256) }
+    const moment: Moment = { wheel, growth, stream, table, reach, mats: this.mats, snow, tide, share: Math.round(share * 256) }
     paintAges(this.page, ages, moment)
   }
 

@@ -2,7 +2,7 @@ import { BAYER, blended } from '../../../base/math'
 import { M } from '../../../../render/closer/mats.constants'
 import { STREAM } from '../aboard.constants'
 import type { Ages } from '../ages/ages'
-import { ORDERS, PLACE, REACH, SHORE, WORD } from '../ages/ages.constants'
+import { COLDEST, ORDERS, PLACE, REACH, SHORE, WORD } from '../ages/ages.constants'
 import type { Growth } from '../growth/growth'
 import { AIRS, LEVEL_BITS, LOOK, SHEET_BITS, type InkTable } from './inkTable'
 import type { Page } from './page'
@@ -23,6 +23,8 @@ export interface Moment {
   table: InkTable
   /* How far life has spread, in cells, and below which cold no snow lies (64: none anywhere). */
   reach: number
+  /* How much of the world's own mats lies, 0 to 1. */
+  mats: number
   snow: number
   /* How far the sea has come in at a column and at a row, in steps of the way to the shoreline. */
   tide: { col: Int16Array; row: Int16Array }
@@ -92,7 +94,7 @@ export function paintAges({ px, part: { c0: start, c1: end, r0, r1 }, turn, of }
 }
 
 function layPiece(px: Uint32Array, { words, place }: Ages, m: Moment, { o, n, c, slope, air: all, by, col, tide: tideRow }: Piece): void {
-  const { share, snow } = m
+  const { share, snow, mats } = m
   const { inks } = m.table
   const { ka, kb, ks, a, b } = m.wheel
   const sa = a * 3
@@ -110,12 +112,12 @@ function layPiece(px: Uint32Array, { words, place }: Ages, m: Moment, { o, n, c,
     let stuff = word >>> WORD.stuff
     let look = looks[q]
     let air = all >= 0 ? all : bandOf(c + slope * k + (grain - 0.5) * STREAM.grain)
-    if (look === LOOK.bare && ((at >>> PLACE.reach) & REACH.never) < reach) {
+    if (look === LOOK.bare && (((at >>> PLACE.reach) & REACH.never) < reach || (((at >>> PLACE.mat) & 1) !== 0 && grain < mats))) {
       look = LOOK.film
     }
     if (shore >= 0) {
       stuff = lies < 0 ? LAID_BARE : stuff
-      look = at >>> PLACE.cold > snow ? LOOK.snow : look
+      look = ((at >>> PLACE.cold) & COLDEST) > snow ? LOOK.snow : look
     } else {
       stuff = lies >= 0 ? SHALLOW : stuff
       if (shore > -VEIL && (VEIL + shore) / VEIL + (c + slope * k - 0.5) * 1.6 > 0.35 + grain) {

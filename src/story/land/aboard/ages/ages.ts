@@ -25,10 +25,12 @@ export interface AgesAsk {
 
 /* The land under her at every hour of a day and at every age of its wood or of the village on it, so that a sleep is only a mixing of pictures.
    A word of `words`, one for a cell of the picture and each stage of the wood: three bits of light for each of the six hours, five for a day's mean light in quarter steps, one for a crease and seven for what is there.
-   A word of `place`: seven bits for when the wood reaches it or the village changes it, nine for how far life must spread to take it (in thirds of a cell), eight for the way to the shoreline (water below 128), six for how cold it is. */
+   A word of `place`: seven bits for when the wood reaches it or the village changes it, nine for how far life must spread to take it (in thirds of a cell), eight for the way to the shoreline (water below 128), six for how cold it is, one for whether the world's own mats take it. */
 export interface Ages {
   /* What comes over the land from stage to stage: nothing, its wood, or a village on wooded land. */
   kind: 'bare' | 'wood' | 'homes'
+  /* Whether life has come onto its land. */
+  living: boolean
   w: number
   h: number
   stages: number

@@ -4,9 +4,9 @@ import { Growth } from './growth'
 
 /* A village: its fire first, the way to the water, one house after the other, the fields. */
 export class Homes extends Growth {
-  constructor(share: number) {
+  constructor(share: number, living: boolean) {
     super(share)
-    this.lives.fill(1)
+    this.lives.fill(living ? 1 : 0)
     this.lay()
   }
 

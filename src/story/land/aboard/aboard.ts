@@ -1,11 +1,13 @@
 import type { Dash } from '../../dash/dash'
 import type { Needs } from '../../flight/needs'
+import { LAND_RUNG } from '../../../surface/lifeGate'
 import { clamp, mix } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { Soft } from '../../base/soft'
 import { pool } from '../view/pool'
 import { paintWay } from '../view/hints'
 import type { Cell } from '../here'
+import type { Patch } from '../view/groundView'
 import type { News } from '../ports'
 import type { Stand } from '../view/ship/hull'
 import { windowOf } from '../view/ship/lander'
@@ -31,6 +33,8 @@ export class Aboard {
   /* How far moss has grown over her, 0 to 1. */
   moss = 0
   private next: Next | null = null
+  /* The world's own mats lie on the ground she stands on. */
+  private mats = false
   /* The keys that brought him in were let go. */
   private free = false
   private readonly sill = new Soft(0, 5)
@@ -47,6 +51,7 @@ export class Aboard {
     this.sill.put(1)
     this.dream.drop()
     this.moss = 0
+    this.mats = false
   }
 
   /* `next` is what he came in for. */
@@ -72,11 +77,13 @@ export class Aboard {
     return this.next
   }
 
-  /* What goes on whether he is aboard or not; `green` is how far the land has turned green. */
-  live(dt: number, inside: boolean, aloft: boolean, green: number, news: News, dash: Dash): void {
+  /* What goes on whether he is aboard or not; `green` is all that is green on the ground now. */
+  live(dt: number, inside: boolean, aloft: boolean, green: readonly Patch[], news: News, dash: Dash): void {
     const { sleep, dream } = this
     this.t += dt
-    dream.step(dt, sleep.asleep, news.prep?.tempK ?? 0, green)
+    /* Life that climbs onto the land while he sleeps leaves no shore bare before the wood is there. */
+    this.mats = green.some((k) => k.least !== undefined) || (this.mats && news.rung >= LAND_RUNG)
+    dream.step(dt, sleep.asleep, news.prep?.tempK ?? 0, green.find((k) => k.least === undefined)?.r ?? 0, this.mats)
     const lives = sleep.asleep && dream.isGreen
     this.moss = clamp(this.moss + (aloft ? -dt / MOSS.sheds : lives ? dt / MOSS.grows : 0), 0, MOSS.most)
     this.sill.step(inside ? 1 : 0, dt)
