@@ -1,5 +1,4 @@
 import { douseAt, douses } from '../../fire/douse'
-import { apart } from '../../village/lay/lie'
 import type { Hands } from '../hands'
 import { ARM } from '../hands.constants'
 import { isBall, type Item } from '../things/load'
@@ -45,17 +44,4 @@ export function pressLaden(h: Hands, { kind }: Item, x: number, y: number, ship:
   h.errand = { what: 'put', to }
   pilot.goal = spots.stand(to)
   return true
-}
-
-/* What the key means then: into her where he stands beside her, to the one who waits for it, else down. */
-export function keyLaden(h: Hands): void {
-  const { bench: { folk, pilot }, fits: to } = h
-  const who = to === null ? folk.waiting() : null
-  if (to !== null) {
-    h.send(to)
-  } else if (who !== null && apart(who.at, pilot) >= who.near) {
-    h.errand = { what: 'give', to: who, sent: null }
-  } else {
-    h.hand()
-  }
 }

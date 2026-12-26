@@ -42,3 +42,6 @@ export const SEAM = { cools: 0.55, least: 0.01, gone: 2.2, fades: 0.8 } as const
 
 /* Twelve ways round, for looking about. */
 export const ROUND_ABOUT: readonly (readonly [number, number])[] = Array.from({ length: 12 }, (_, k) => [Math.cos((k / 12) * TAU), Math.sin((k / 12) * TAU)] as const)
+
+/* The ring about what E would do: half its width and height, and how faint and strong it breathes. */
+export const RINGED = { rx: 9, ry: 5, dim: 0.34, lit: 0.62 } as const

@@ -25,7 +25,7 @@ import { oldLight, type Charted } from '../map/stars/oldLight'
 import { Reading } from '../map/stars/reading'
 import { chartedOf, noteOf, worldsOf } from '../map/stars/noted'
 import { lightsRound, yearsOf, type Knows, type Way } from '../map/stars/reach'
-import { KEYS, OLD } from '../map/map.constants'
+import { OLD } from '../map/map.constants'
 import type { Wheel } from '../map/wheel'
 import type { Coming } from './coming'
 import { fold } from './fold/fold'
@@ -38,6 +38,7 @@ import { indexIn, thereAt, type There } from './there'
 import { withStation, type Stations, type Stood } from '../station/ofStar'
 import type { Nearby } from '../station/relay/relay'
 import { nearbyOf } from '../station/relay/nearby'
+import { KEYS } from '../flight/keys.constants'
 
 /* What the ship can do besides flying. Nothing here sets it: her growth does. */
 export interface Grown extends Stations {
@@ -172,7 +173,7 @@ export class Voyage {
   /* Taken every frame she has a star: what was asked in vain does nothing later either. */
   private asked(): { turned: number; home: boolean } {
     const { wheel, input } = this.ports
-    return { turned: wheel.take() + notchesOf(input), home: input.took(KEYS.home) }
+    return { turned: wheel.take() + notchesOf(input), home: input.took(KEYS.back[0]) }
   }
 
   private get year(): number {

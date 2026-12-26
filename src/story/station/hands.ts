@@ -2,6 +2,7 @@ import { clamp } from '../base/math'
 import type { Input } from '../flight/input'
 import { pullOn } from '../leap/pull'
 import { still, type Asked, type Walker } from './walk/walker'
+import { KEYS } from '../flight/keys.constants'
 
 /* So near his middle a press takes hold of him; so long a button is held to be followed. */
 const HIM = 15
@@ -41,11 +42,11 @@ export class Hands {
   read(dt: number, at: Spot, w: Walker): Asked {
     const { input: i } = this
     const a = still()
-    a.side = i.down('KeyD', 'ArrowRight') - i.down('KeyA', 'ArrowLeft')
-    a.up = i.down('KeyW', 'ArrowUp') - i.down('KeyS', 'ArrowDown')
+    a.side = i.down(...KEYS.right) - i.down(...KEYS.left)
+    a.up = i.down(...KEYS.ahead) - i.down(...KEYS.astern)
     this.leaps = a.up > 0 && (this.rose ? this.leaps : w.body.mode === 'stand' && !w.on.atFoot(w.body))
     this.rose = a.up > 0
-    a.spring = i.down('Space') === 1 || this.leaps
+    a.spring = i.down(KEYS.hop[0]) === 1 || this.leaps
     this.clicked = null
     if (i.click()) {
       this.press(at, w)

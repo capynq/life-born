@@ -214,7 +214,7 @@ describe('those who live here', () => {
     const far = { col: s.ship.col + 200, row: s.ship.row }
     const folk = { at: { ...far, col: far.col + 30 }, asked: 0, refused: 0, owes: false, takes: null as boolean | null, got: [] as string[] }
     const near = (x: number): { at: typeof folk.at; near: number } | null => (Math.abs(x - folk.at.col) < 8 ? { at: folk.at, near: 26 } : null)
-    bench.folk = { at: near, owed: (x) => (folk.owes ? near(x) : null), ask: () => void folk.asked++, refuse: () => void folk.refused++, among: () => true, beside: () => false, waiting: () => null, take: ({ kind }, at) => {
+    bench.folk = { at: near, owed: (x) => (folk.owes ? near(x) : null), ask: () => void folk.asked++, refuse: () => void folk.refused++, among: () => true, beside: () => false, owedBy: () => null, waiting: () => null, take: ({ kind }, at) => {
       if (folk.takes === true && apart(at, folk.at) < HAND.reach) {
         folk.got.push(kind)
       }

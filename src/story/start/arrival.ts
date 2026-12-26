@@ -15,6 +15,7 @@ import type { Coming } from '../jump/coming'
 import type { Pose } from '../paint/shipPaint'
 import type { Castaway } from './castaway'
 import { ARRIVE, CALM_S, THROWN } from './start.constants'
+import { KEYS } from '../flight/keys.constants'
 
 export interface ArrivalPorts {
   flight: FlightScene
@@ -106,8 +107,8 @@ export class Arrival implements Scene {
     if (castaway === undefined) {
       return
     }
-    this.sway += (input.down('KeyD', 'ArrowRight') - input.down('KeyA', 'ArrowLeft')) * THROWN.turn * dt
-    castaway.spark.step(dt, input.down('KeyW', 'ArrowUp') + input.down('ShiftLeft', 'ShiftRight') > 0, flight.pose)
+    this.sway += (input.down(...KEYS.right) - input.down(...KEYS.left)) * THROWN.turn * dt
+    castaway.spark.step(dt, input.down(...KEYS.ahead) + input.down(...KEYS.shift) > 0, flight.pose)
   }
 
   paint(s: Screen, nowS: number): void {

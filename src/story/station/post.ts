@@ -1,6 +1,8 @@
 import { clamp, smooth } from '../base/math'
 import type { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
+import { KEYS } from '../flight/keys.constants'
+import { Leave } from '../flight/leave'
 import { RESTING } from '../flight/pilot'
 import type { GlobeClient } from '../globes/globeClient'
 import type { Act, Cue, Place } from '../hints/cue'
@@ -10,6 +12,7 @@ import { globeTime, type World } from '../system/storySystem'
 import { WHOLE } from '../view/whole.constants'
 import { Berth } from './berth'
 import type { Load } from './loads/carry.constants'
+import { paintLeave } from '../hints/paintHints'
 import { HullCues } from './hullCues'
 import type { StationKept } from './kept'
 import type { Plan } from './plans/plan'
@@ -20,6 +23,7 @@ import { CUE, MAKES_MS, SHOWS_S } from './view/view.constants'
 import type { Faraway } from './view/faraway'
 import { YardView } from './view/yardView'
 import { StationZoom } from './zoom/stationZoom'
+import { backed, isOn, lies, type Lies } from './reach/lies'
 import { Offer } from './reach/offer'
 import { Standing, stillOne } from './reach/standing'
 import { Yard, type Makers } from './yard/yard'
@@ -43,27 +47,25 @@ export interface PostPorts {
   year(): number
 }
 
-const AWAY = ['KeyW', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']
-const BACK = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'Space', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']
-const OUT = ['KeyE', 'KeyS', 'ArrowDown']
-
 /* What stands at this star, dark or alive: how it is seen from the ship, how she lies at it, and the pilot out there on foot. */
 export class Post {
   readonly berth: Berth
   readonly station: StationScene
+  private readonly leaving = new Leave()
   /* He is out of her. */
   out = false
-  /* What was asked for last and waits for the picture: he steps out once it has closed in, or she leaves once it is the flight's own again. One takes the place of the other. */
+  /* What was asked for last and waits for the picture: he steps out once the view has come to her, or she leaves once it is the flight's own again. One takes the place of the other. */
   private wish: 'out' | 'away' | null = null
   /* She lies there since she came. */
   private came = false
   /* He has seen it from afar since he last did a thing out there. */
   private drew = false
-  private readonly calls: Offer
+  readonly calls: Offer
   readonly sheets: Laid
   readonly yard: Yard | null
   private readonly view: YardView | null
   private readonly plan: Plan
+  private readonly seen: Lies
   private readonly standing: Standing
   private readonly made: Generator<void>
   private readonly cue: HullCues
@@ -101,6 +103,7 @@ export class Post {
       ship: (s, X, Y, g) => scene.lying(s, X + this.plan.dock.x * g, Y + this.plan.dock.y * g, { size: g }),
       done: () => this.boards(),
     })
+    this.seen = { plan: this.plan, berth: this.berth, station: this.station, lens: ports.scene.flight.lens }
     this.standing = new Standing({ plan, sheets, far }, this.yard === null || this.view === null ? null : { yard: this.yard, view: this.view }, this.station, flight, calm)
     this.cue = new HullCues(this.station)
     flight.system.anchors.push(this.berth)
@@ -141,18 +144,16 @@ export class Post {
     if (this.out) {
       return this.afar ? [] : this.cue.all()
     }
-    const { plan: { dock }, berth: { scale, zoom } } = this
-    if (!this.whole || !zoom.settles || this.ports.scene.flight.whole.away) {
+    if (!this.whole || !this.berth.zoom.settles || this.ports.scene.flight.whole.away) {
       return []
     }
-    const { x, y } = this.near ? this.station.onPicture(dock.x, dock.y) : { x: this.ports.scene.flight.lens.px, y: this.ports.scene.flight.lens.py }
-    const z = this.near ? this.berth.zoom.z : scale
-    return [{ act: 'out', x, y: y - (dock.len / 2) * z - CUE.over, film: 'hullOut' }]
+    const { x, y, half } = lies(this.seen, this.near)
+    return [{ act: 'out', x, y: y - half - CUE.over, film: 'hullOut' }]
   }
 
-  /* He can step out. */
+  /* He can step out. The picture may still be closing in: it goes on behind him. */
   private get ready(): boolean {
-    return this.whole && this.berth.zoom.rests && !this.ports.scene.flight.whole.away
+    return this.whole && this.berth.near === 1 && !this.ports.scene.flight.whole.away
   }
 
   /* She lies there, and is seen from nearer than the flight's own picture shows anything. */
@@ -204,13 +205,14 @@ export class Post {
     /* At a rock that has her, the key is the rock's. */
     const bound = moored(system.anchors)
     this.yard?.step(dt, null)
-    this.calls.step(dt, this.whole && !bound)
+    this.calls.step(dt, this.whole && !bound && berth.state === 'free')
     if (berth.state === 'free') {
       this.came = false
+      this.leaving.away()
       /* A press is for what is in her reach at that moment, or for nothing. */
-      const pressed = !bound && input.took('KeyE')
-      if (pressed && this.calls.lit) {
-        pilot.goal = this.calls.goal
+      const pressed = this.calls.lit && input.took(KEYS.hand[0])
+      if (pressed) {
+        pilot.send(this.calls.goal, input)
       }
       if (pilot.goal?.by === berth) {
         berth.wanted()
@@ -232,18 +234,23 @@ export class Post {
       this.ports.did('dock')
     }
     const clicked = input.click()
-    if (OUT.some((k) => input.took(k)) || (clicked && this.pointed())) {
+    if (input.took(KEYS.hand[0]) || (clicked && this.pointed())) {
       const { whole } = scene.flight
       this.wish = whole.away ? null : 'out'
       whole.home()
-    } else if (AWAY.some((k) => input.took(k))) {
+    } else if (this.leaving.step(dt, input)) {
       this.wish = 'away'
+    } else if (this.leaving.share > 0 && this.wish === 'out') {
+      /* A ring that fills takes back the step out that still waits. */
+      this.wish = null
     }
+    this.leaving.refuse(dt, input)
     this.follows()
   }
 
   private follows(): void {
     const { berth, wish, ports: { scene, input } } = this
+    berth.hurries = wish === 'out'
     if (wish === 'out' && this.ready) {
       this.leave()
     } else if (wish === 'away' && berth.zoom.z > 1) {
@@ -264,22 +271,18 @@ export class Post {
     }
     if (this.near) {
       const at = this.station.pointer
-      return this.touches(at.x, at.y)
+      return isOn(this.plan.dock, this.sheets.hull, at.x, at.y)
     }
     const { scale } = this.berth
     const [x, y] = [(input.mx - lens.px) / scale + this.plan.dock.x, (input.my - lens.py) / scale + this.plan.dock.y]
-    return Math.hypot(input.mx - lens.px, input.my - lens.py) < this.plan.dock.len / 2 || this.touches(x, y)
+    return Math.hypot(input.mx - lens.px, input.my - lens.py) < this.plan.dock.len / 2 || isOn(this.plan.dock, this.sheets.hull, x, y)
   }
 
-  /* A place of the station is on the ship or on the hull. */
-  private touches(x: number, y: number): boolean {
-    const { plan: { dock }, sheets: { hull } } = this
-    return Math.hypot(x - dock.x, y - dock.y) < dock.len / 2 || hull.there[hull.at(x, y)] === 1
-  }
 
   leave(): void {
     this.wish = null
     this.out = true
+    this.leaving.away()
     this.station.begin()
     this.ports.did('out')
   }
@@ -287,6 +290,8 @@ export class Post {
   private boards(): void {
     this.out = false
     this.lies()
+    /* The flight stood still while he was out, and the picture may have closed in since. */
+    this.ports.scene.flight.view(0, this.station.w, this.station.h)
     this.ports.input.forget()
     this.ports.renew()
   }
@@ -310,7 +315,7 @@ export class Post {
       }
       this.lies()
       scene.flight.view(dt, this.station.w, this.station.h)
-      if (input.click() || BACK.some((k) => input.took(k))) {
+      if (input.click() || backed(input)) {
         input.forget()
         whole.home()
       }
@@ -338,6 +343,12 @@ export class Post {
     } else {
       scene.inside(s)
     }
+  }
+
+  /* The ring of one who is leaving lies over her. */
+  atop(s: Screen): void {
+    const { x, y, half } = lies(this.seen, this.near)
+    paintLeave(s, x, y, half, this.leaving.share, this.leaving.pulse)
   }
 
   /* Seen from the ship, before the worlds and behind her. */

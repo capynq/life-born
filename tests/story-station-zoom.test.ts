@@ -6,6 +6,8 @@ import { HATCH } from '../src/story/hints/hints.constants'
 import { keyWay, mouseWay } from '../src/story/hints/manner'
 import type { Body } from '../src/story/hints/near/clear'
 import type { SkyCues } from '../src/story/hints/skyCues'
+import { rigPrepsOf } from '../src/story/globes/rigPreps'
+import { canLand } from '../src/story/land/ground/groundWorld'
 import { hung } from './helpers/beltRig'
 import { alongside, begun, beside, outside, stayOf } from './helpers/postRig'
 import { standInPage, type Rig } from './helpers/storyRig'
@@ -20,6 +22,13 @@ const waits = (r: Rig, frames: number): void => {
   for (let k = 0; k < frames; k++) {
     r.tick()
   }
+}
+/* Shift pressed afresh and held till its ring has filled. */
+const leaves = (r: Rig): void => {
+  r.press('ShiftLeft')
+  r.keys.add('ShiftLeft')
+  waits(r, 45)
+  r.keys.delete('ShiftLeft')
 }
 const click = (r: Rig, x: number, y: number): void => {
   Object.assign(r.input, { mx: x, my: y, seen: true, clicked: true })
@@ -109,7 +118,7 @@ describe('the wheel at a station', () => {
 })
 
 describe('a click that misses', () => {
-  test('does not cast her off from a station, a key does, also from nearer than the flight has it', () => {
+  test('does not cast her off from a station, a held Shift does, also from nearer than the flight has it', () => {
     const r = begun()
     const post = alongside(r)
     const { lens } = stayOf(r).scene.flight
@@ -126,8 +135,9 @@ describe('a click that misses', () => {
     waits(r, 20)
     expect([post.berth.state, post.out]).toEqual(['held', false])
     r.press('KeyW')
-    r.tick()
+    waits(r, 60)
     expect(post.berth.state).toBe('held')
+    leaves(r)
     expect(r.until(() => post.berth.state === 'free', 200)).toBe(true)
     expect(post.shows).toBe(false)
   }, 60000)
@@ -139,7 +149,9 @@ describe('a click that misses', () => {
     waits(r, 20)
     expect([belt.mooring.state, belt.out]).toEqual(['held', false])
     r.press('KeyW')
-    waits(r, 2)
+    waits(r, 30)
+    expect(belt.mooring.state).toBe('held')
+    leaves(r)
     expect(belt.mooring.state).toBe('free')
   }, 60000)
 })
@@ -164,11 +176,27 @@ describe('a station in her reach', () => {
     const [out, ...more] = stayOf(r).landings.cues()
     expect([out.act, more.length, keyWay(out), mouseWay(out)]).toEqual(['out', 0, HATCH, HATCH])
     r.press('KeyE')
-    waits(r, 2)
-    expect(post.out).toBe(true)
+    expect(r.until(() => post.out, 60)).toBe(true)
     waits(r, 30)
     r.press('KeyE')
     expect(r.until(() => !post.out, 300)).toBe(true)
+  }, 60000)
+
+  test('and out of its reach, at its own star, E still lands her on the world under her', () => {
+    const r = begun()
+    const post = beside(r, 40)
+    const { landings, scene } = stayOf(r)
+    ;(landings as unknown as { touch: { globes: { turnOf(): number } } }).touch.globes.turnOf = () => 0
+    const preps = rigPrepsOf(scene.flight.system)
+    const world = scene.flight.system.worlds.filter((w) => canLand(preps[w.id].prep)).sort((a, b) => b.r - a.r)[0]
+    scene.flight.put(world, { u: 0.3, v: 0 }, 0)
+    waits(r, 60)
+    scene.flight.put(world, { u: 0.3, v: 0 }, 0)
+    waits(r, 1)
+    expect(post.offer).toBeNull()
+    r.press('KeyE')
+    waits(r, 1)
+    expect(landings.down).toBe(true)
   }, 60000)
 
   test('and from far off, or just after she left, it is not, and E does nothing', () => {
@@ -181,12 +209,11 @@ describe('a station in her reach', () => {
     expect(stayOf(r).scene.flight.pilot.goal).toBeNull()
   }, 60000)
 
-  test('and once a tap has freed her and she stands there still, it is ringed again and E docks her', () => {
+  test('and once a held Shift has freed her and she stands there still, it is ringed again and E docks her', () => {
     const r = begun()
     const post = alongside(r)
     waits(r, 30)
-    r.press('KeyW')
-    r.tick()
+    leaves(r)
     expect(post.berth.state).toBe('free')
     waits(r, 300)
     expect([post.berth.state, hints(r)[0], stayOf(r).landings.place]).toEqual(['free', 'dock', 'by'])
@@ -198,6 +225,7 @@ describe('a station in her reach', () => {
     const r = begun()
     const post = alongside(r)
     waits(r, 30)
+    leaves(r)
     r.press('KeyW')
     r.keys.add('KeyW')
     r.tick()

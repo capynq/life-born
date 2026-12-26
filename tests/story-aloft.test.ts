@@ -230,7 +230,7 @@ describe('in the air', () => {
     const { hands } = s.works
     const seam = new Seam('legs', { kind: 'iron', shape: 0, id: 1 })
     hands.torch.light(seam, null)
-    s.input.down = (key) => (key === 'KeyE' ? 1 : 0)
+    s.input.down = (key) => (key === 'KeyF' ? 1 : 0)
     s.step({ act: true })
     expect([hands.busy, s.pilot.aloft]).toEqual([true, false])
     s.input.down = () => 0

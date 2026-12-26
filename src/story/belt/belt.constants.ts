@@ -37,9 +37,6 @@ export const NOON = -0.95
 export const THROW_S = 0.35
 export const CABLE = { dark: [96, 104, 132] as RGB, light: [150, 158, 186] as RGB, tip: [196, 204, 226] as RGB } as const
 
-/* While she hangs there: what lets go, and what is his way out. */
-export const KEYS = { away: ['KeyW', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'], out: ['KeyE', 'KeyS', 'ArrowDown'] } as const
-
 /* She stands so far beside the middle of the ground and so high over it; he steps out so far from her. */
 export const STAND = { x: -44, up: 45, out: 32, hooks: 33 } as const
 

@@ -220,9 +220,9 @@ describe('the line of keys', () => {
     const lore = new Lore()
     const joins = new Joins(lore)
     joins.step(DT, 'fly', NOTHING, null)
-    expect(keys(joins)).toEqual(['wasd', 'left'])
+    expect(keys(joins)).toEqual(['wasd'])
     joins.step(DT, 'fly', NOTHING, { act: 'scan', x: 0, y: 0 })
-    expect(keys(joins)).toEqual(['wasd', 'left', 'q'])
+    expect(keys(joins)).toEqual(['wasd', 'q'])
     expect([...joins.lit(NOTHING)]).toEqual(['q'])
     for (let t = 0; t < JOINED_S + 0.1; t += DT) {
       joins.step(DT, 'fly', NOTHING, null)
@@ -236,7 +236,7 @@ describe('the line of keys', () => {
     new Joins(lore).step(DT, 'fly', new Set<Key>(['m']), null)
     const again = new Lore()
     again.restore(lore.state)
-    expect(keys(new Joins(again))).toEqual(['wasd', 'left', 'm'])
+    expect(keys(new Joins(again))).toEqual(['wasd', 'm'])
     Object.keys(JOINS).forEach((key) => again.did(`key/${key}`))
     for (const place of GROWS) {
       expect(new Joins(again).line(place)).toEqual(LINES[place])

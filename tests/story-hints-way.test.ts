@@ -54,11 +54,11 @@ describe('the key that is lit', () => {
     }
   })
 
-  test('is the one the film shows, and the film goes that way; by the mouse it does not turn', () => {
+  test('is the one the film shows, and the film goes that way, with the mouse on too', () => {
     const paint = (toward: Cue['toward'], byMouse: boolean): number => {
       const s = new Screen()
       s.size(720, 450, false)
-      const hints = new Hints(new Lore(), { byMouse })
+      const hints = new Hints(new Lore(), { mouse: byMouse })
       for (let t = 0; t < 1.6; t += 1 / 30) {
         hints.step(1 / 30, { place: 'foot', cues: () => [{ act: 'take', x: 300, y: 250, far: true, toward }] })
         hints.paint(s)
@@ -67,7 +67,7 @@ describe('the key that is lit', () => {
     }
     const all = ['w', 'a', 's', 'd'] as const
     expect(new Set(all.map((k) => paint(k, false))).size).toBe(4)
-    expect(new Set(all.map((k) => paint(k, true))).size).toBe(1)
+    expect(new Set(all.map((k) => paint(k, true))).size).toBe(4)
     for (const name of ['near', 'beside', 'bear', 'bring', 'quench', 'over'] as const) {
       expect(all.map((k) => FILMS[name].only?.(0.3, k))).toEqual([...all])
     }
@@ -159,8 +159,8 @@ test('a flame that rests on what is closed already: the way on along the seam is
   stand({ col: scene.ship.col, row: scene.ship.row + 24 })
   const keys = Reflect.get(input, 'keys') as Set<string>
   const fresh = Reflect.get(input, 'fresh') as Set<string>
-  keys.add('KeyE')
-  fresh.add('KeyE')
+  keys.add('KeyF')
+  fresh.add('KeyF')
   const seen: string[] = []
   go(5, () => {
     const now = hands.torch.flame === null ? 'none' : `${hands.torch.flame.hot} ${cues.cues().map((k) => k.act).join()}`

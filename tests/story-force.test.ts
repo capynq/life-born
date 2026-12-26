@@ -85,12 +85,12 @@ describe('the answerers of a scene', () => {
   })
 })
 
-describe('a press that may mean either of two things', () => {
+describe('a press of the button that may mean either of two things', () => {
   const press: Press = { x: 0, y: 0, held: true, key: true, wx: 0, wy: 0 }
-  const chosen = (key: boolean, steps: { s: number; p?: Partial<Press>; away?: boolean }[]): string[] => {
+  const chosen = (steps: { s: number; p?: Partial<Press>; away?: boolean }[]): string[] => {
     const either = new Either()
     const got: string[] = []
-    either.wait(key, () => got.push('short'), () => got.push('long'))
+    either.wait(() => got.push('short'), () => got.push('long'))
     for (const { s, p, away = false } of steps) {
       either.step(s, { ...press, ...p }, away)
     }
@@ -98,14 +98,12 @@ describe('a press that may mean either of two things', () => {
   }
 
   test('is the first let go soon, drawn away or walked off, and the second held', () => {
-    expect(chosen(false, [{ s: HELD_S - 0.01 }])).toEqual([])
-    expect(chosen(false, [{ s: HELD_S }, { s: 1, p: { held: false } }])).toEqual(['long'])
-    expect(chosen(false, [{ s: 0.1 }, { s: 0.01, p: { held: false } }])).toEqual(['short'])
-    expect(chosen(false, [{ s: 0.1, away: true }])).toEqual(['short'])
-    expect(chosen(false, [{ s: 0.1, p: { wx: 1 } }])).toEqual(['short'])
-    expect(chosen(false, [{ s: 0.1, p: { wy: -1 } }])).toEqual(['short'])
-    expect(chosen(true, [{ s: 0.1, p: { held: false }, away: true }, { s: HELD_S }])).toEqual(['long'])
-    expect(chosen(true, [{ s: 0.1, p: { key: false } }])).toEqual(['short'])
+    expect(chosen([{ s: HELD_S - 0.01 }])).toEqual([])
+    expect(chosen([{ s: HELD_S }, { s: 1, p: { held: false } }])).toEqual(['long'])
+    expect(chosen([{ s: 0.1 }, { s: 0.01, p: { held: false } }])).toEqual(['short'])
+    expect(chosen([{ s: 0.1, away: true }])).toEqual(['short'])
+    expect(chosen([{ s: 0.1, p: { wx: 1 } }])).toEqual(['short'])
+    expect(chosen([{ s: 0.1, p: { wy: -1 } }])).toEqual(['short'])
   })
 })
 

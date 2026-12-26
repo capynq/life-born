@@ -197,7 +197,7 @@ describe('the star map\'s button', () => {
     const chart = new ChartButton()
     const screen = new Screen()
     screen.size(W, H, false)
-    const input = { px: 0, py: 0, seen: true, clicked: true, click: () => true } as unknown as Input
+    const input = { px: 0, py: 0, seen: true, clicked: true, click: () => true, tap: () => true } as unknown as Input
     chart.step(DT, input, true)
     chart.paint(screen)
     const { x, y } = chart.at

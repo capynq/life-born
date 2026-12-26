@@ -1,7 +1,11 @@
-const STEERS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])
+import { DEED_KEYS, KEYS, PLACE_OF, STEERING } from './keys.constants'
+
+const STEERS: ReadonlySet<string> = new Set(STEERING)
 
 /* A hand that lets go sooner than this only tapped, in ms. */
 const TAP_MS = 550
+/* A click waits so long for a drawn button to take it, in ms. */
+const CLICK_MS = 250
 /* The buttons that mean something, by their number. */
 const BUTTONS: readonly (string | undefined)[] = ['Left', undefined, 'Right']
 /* So many are kept for one who asks late. */
@@ -25,7 +29,11 @@ export class Input {
   private readonly lens = { z: 1, x: 0, y: 0 }
   seen = false
   /* Steered with the mouse last, and not with the keys. */
-  byMouse = true
+  byMouse = false
+  /* "Mouse control" in the settings: the buttons go and do only while it is on. */
+  private on = false
+  /* When the last click came that no drawn button has taken: they answer whatever the setting. */
+  private tapped = -Infinity
   held = false
   /* The right button is down. */
   aim = false
@@ -42,11 +50,18 @@ export class Input {
   private readonly since = new Map<string, number>()
   /* Keys that count only from their next press on. */
   private readonly stale = new Set<string>()
+  private place = ''
 
   constructor(canvas: HTMLElement, private readonly cell: () => number) {
     addEventListener('mousemove', this.at)
     canvas.addEventListener('mousedown', (e: MouseEvent) => {
       this.at(e)
+      if (e.button === 0) {
+        this.tapped = performance.now()
+      }
+      if (!this.on) {
+        return
+      }
       if (e.button === 0) {
         this.held = true
         this.lost = this.strayed = false
@@ -59,7 +74,9 @@ export class Input {
       if (e.button === 0) {
         this.held = false
       }
-      this.tell(BUTTONS[e.button], true)
+      if (this.on) {
+        this.tell(BUTTONS[e.button], true)
+      }
       this.aim &&= e.button !== 2
     })
     addEventListener('contextmenu', (e) => e.preventDefault())
@@ -79,6 +96,17 @@ export class Input {
     })
   }
 
+  get mouse(): boolean {
+    return this.on
+  }
+
+  set mouse(on: boolean) {
+    this.on = this.byMouse = on
+    if (!on) {
+      this.held = this.aim = this.clicked = false
+    }
+  }
+
   down(first: string, second = first): number {
     return this.keys.has(first) || this.keys.has(second) ? 1 : 0
   }
@@ -86,6 +114,16 @@ export class Input {
   /* Whether this key went down since it was last asked for. */
   took(code: string): boolean {
     return this.fresh.delete(code)
+  }
+
+  /* A drawn button takes the click, and then it is nobody else's. */
+  tap(): boolean {
+    if (!(performance.now() - this.tapped < CLICK_MS)) {
+      return false
+    }
+    this.tapped = -Infinity
+    this.clicked = false
+    return true
   }
 
   /* Whether the picture was clicked since it was last asked. */
@@ -104,6 +142,18 @@ export class Input {
   forget(): void {
     this.fresh.clear()
     this.clicked = false
+    this.tapped = -Infinity
+  }
+
+  /* The step is over, and a press that nothing took in it is gone: it does nothing later. In another `place` than before, a deed's key still held counts from its next press. */
+  lapse(place = ''): void {
+    this.fresh.clear()
+    const at = PLACE_OF[place]
+    if (at === undefined || at === this.place) {
+      return
+    }
+    this.place = at
+    DEED_KEYS.filter((code) => this.keys.delete(code)).forEach((code) => this.stale.add(code))
   }
 
   /* What is held now does nothing until it is pressed anew. */
@@ -128,7 +178,7 @@ export class Input {
   private readonly at = (e: MouseEvent): void => {
     const x = e.clientX / this.cell()
     const y = e.clientY / this.cell()
-    this.byMouse ||= Math.abs(x - this.px) + Math.abs(y - this.py) > 1
+    this.byMouse ||= this.on && Math.abs(x - this.px) + Math.abs(y - this.py) > 1
     this.px = x
     this.py = y
     this.seen = true
@@ -156,7 +206,7 @@ export class Input {
     if (e.metaKey || e.ctrlKey) {
       return
     }
-    if (e.code === 'Space' || e.code.startsWith('Arrow')) {
+    if (e.code === KEYS.hop[0] || e.code.startsWith('Arrow')) {
       e.preventDefault()
     }
     if (!e.repeat) {

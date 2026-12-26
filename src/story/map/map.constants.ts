@@ -18,9 +18,6 @@ export const DRAW = { notch: 0.09, key: 2, most: 3, eager: 12.5, stars: 0.5, hom
 /* The first view of the map: so many stars stand in it, clear of the edge and of the dashboard, in cells; drawing in from there one can set the nearest one so far `apart` from her. The box is never larger than `most`. */
 export const FIRST = { stars: 11, edge: 36, dash: 84, apart: 44, most: 9000 } as const
 
-/* The key of the star map, the one that leads back to her from everywhere, and the two that do what the wheel does. */
-export const KEYS = { map: 'KeyM', home: 'Escape', out: 'Minus', near: 'Equal' } as const
-
 /* How large the whole box is against the picture when one is farthest out. */
 export const WHOLE = 1.04
 

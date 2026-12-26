@@ -79,17 +79,17 @@ export class SkyCues {
     }
   }
 
-  /* A station in her reach comes first, but over a world its ground does. One thing is told at a time: while a card stands there, nothing but the station, which is soon gone by, and clear of the card. */
+  /* What the hand's key does comes first: the station that is ringed, or else the ground under her. One thing is told at a time: while a card stands there, nothing but that, clear of the card. */
   cues(offer: Cue | null = null, card: Body | null = null): readonly Cue[] {
     const { scout, share, flight } = this.scene
     if (share < 1 || flight.whole.open || scout === null || scout.ray.up.x > 0.1) {
       return []
     }
+    const deed = offer ?? this.land()
     if (card !== null) {
-      return offer === null ? [] : [this.clear({ ...offer, clear: [card] })]
+      return deed === null ? [] : [this.clear({ ...deed, clear: [card] })]
     }
-    const [first, then] = this.under === null ? [offer, null] : [null, offer]
-    return [first, this.scan(), this.land(), this.skim(), then, this.go(), this.whole(), this.map()].filter((k) => k !== null).map((k) => this.clear(k))
+    return [deed, this.scan(), this.skim(), this.go(), this.whole(), this.map()].filter((k) => k !== null).map((k) => this.clear(k))
   }
 
   holds(code: string): Cue | null {

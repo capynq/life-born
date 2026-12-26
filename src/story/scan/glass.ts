@@ -9,13 +9,14 @@ import { paintDevice } from './paintScan'
 import type { Look } from './pick'
 import { Scan } from './scan'
 import { LINGERS, REACH } from './scan.constants'
+import { KEYS } from '../flight/keys.constants'
 
 /* Who holds the glass: he in his hand, or she before her nose. */
 export type Holder = 'foot' | 'low'
 
 /* A look across the ground is shorter up and down than along. */
 const FLAT = { foot: 0.8, low: 0.75 } as const
-const KEY = 'KeyQ'
+const KEY = KEYS.look[0]
 
 /* The scanner as one holds it: up with Q or the right button, turned toward the pointer or the way he looks. */
 export class Glass {

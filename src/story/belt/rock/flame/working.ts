@@ -5,6 +5,7 @@ import type { Gear, Picked } from '../../../gear/gear'
 import type { Input } from '../../../flight/input'
 import type { Walker } from '../../../station/walk/walker'
 import type { Spot } from '../../look/lodeLine'
+import { KEYS } from '../../../flight/keys.constants'
 
 /* His gear on whatever of the rock answers it: which piece that is, the gear knows. */
 export class Working {
@@ -54,7 +55,7 @@ export class Working {
     if (sent !== null && input.held && this.near(sent)) {
       return this.start(sent, { x: sent.at.col, y: sent.at.row }, pointer)
     }
-    return key !== null && this.near(key) && input.took('KeyE') && this.start(key, { x: key.at.col, y: key.at.row }, null)
+    return key !== null && this.near(key) && input.took(KEYS.tool[0]) && this.start(key, { x: key.at.col, y: key.at.row }, null)
   }
 
   private start(target: Target, at: Spot, pointer: Spot | null): boolean {

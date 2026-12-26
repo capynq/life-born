@@ -2,6 +2,15 @@
 
 The owner's decisions, newest first, one bullet each. The reason is given when a source states it. Task status lives in [tasks/BOARD.md](../tasks/BOARD.md); advisory reports live in [docs/design/](design/). A later change is recorded as a new bullet under its own date, not by editing the old one.
 
+## 2026-12-26
+
+- **In Story the hero comes first: abilities, tools, weapons and things to do** (owner: "accent on gameplay now ... unique for each play ... engageable, entertaining, and not so boring ... concentrate on the main hero itself. Its abilities, its tools, weapons ... less treat it as a relaxed game, but more like a sandbox game"; LB-175). It replaces "a game to rest in" and "no loop of fights" for Story; Explore stays calm.
+- **The grapple line is a main idea of Story** (owner: "one of the main concept ... give a bit physics there, to fly around some things with real risk to fly away ... maybe we can grab something with it ... some cooldown"; LB-175). With it go raids, enemies and abandoned stations "a bit horror style".
+- **What a people builds in space follows how far it has come, with human building as the measure** (owner: "it should begin from the satellites, from just template of space stations"; LB-165, LB-174). Not the focus now.
+- **The keyboard is the one way to play Story, the mouse a setting that is off at first** (owner: "make single way of doing it. I prefer to put it on keyboard"; LB-169).
+- **Tips come one after another along one road** (owner: "it should be more sequential, and depending on context"; LB-172).
+- **A people grows by one set of phases in Explore and in Story** (owner: "So we just don't do the same game twice"; LB-174).
+
 ## 2026-12-25
 
 - **Story is the lower level, Explore the view from above; the pilot and the ship get tools and weapons that grow** (owner: "set foundation already for main hero upgradable, different tools and weapons, and ship tools and weapons for different purposes, let's do this really big sided"; LB-153). One foundation for both: [design](design/2026-12-25-story-gear.md). It changes "no shooting" in the pilot design: weapons answer dangers.

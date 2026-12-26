@@ -25,6 +25,7 @@ export interface Neighbours {
   owed(x: number, y: number): Met | null
   ask(at: Cell): void
   /* The one who waits for what he holds. */
+  owedBy(from: Cell): Met | null
   waiting(): Met | null
   /* He holds it out to the one who waits for it. Whether it was taken; null when there is no one to take or refuse it. */
   take(item: Item, pilot: Cell, from: { x: number; y: number }): boolean | null

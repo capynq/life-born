@@ -5,7 +5,7 @@ import type { Here, Standing } from '../land/here'
 import { ringOf } from '../land/near/rings'
 import { apart } from '../village/lay/lie'
 import { seenAt, type Bench } from './bench'
-import { ARM } from './hands.constants'
+import { ARM, RINGED } from './hands.constants'
 import { FLAME, GLAD, PULL, SHADE, WARM } from './things/inks.constants'
 import type { Hands } from './hands'
 import { isBall, paintLoad, type Thing } from './things/load'
@@ -129,6 +129,15 @@ function paintFlame(p: Screen, { flame }: Torch, bench: Bench, feet: number): vo
 }
 
 /* What is seen over everything that stands there: her seams, what would take a thing, what is on its way, and the flame. */
+/* The one thing E would do, ringed. */
+function paintRinged(p: Screen, { ringed, t }: Hands, { here }: Bench): void {
+  if (ringed !== null) {
+    const { rx, ry, dim, lit } = RINGED
+    const a = dim + (lit - dim) * (0.5 + 0.5 * Math.sin(t * 3.4))
+    ringOf(p, { x: right(here, ringed.x), y: down(here, ringed.y), rx, ry }, WARM, a)
+  }
+}
+
 export function paintOver(p: Screen, h: Hands, bench: Bench, afoot: boolean): void {
   const { here, pilot } = bench
   for (const k of h.spots.seams) {
@@ -142,6 +151,7 @@ export function paintOver(p: Screen, h: Hands, bench: Bench, afoot: boolean): vo
   if (afoot) {
     paintWarm(p, h, bench)
     paintPool(p, h, bench)
+    paintRinged(p, h, bench)
   }
   if (h.held.grip && h.held.item !== null) {
     const x = right(here, h.held.at.x)

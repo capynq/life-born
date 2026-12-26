@@ -26,6 +26,7 @@ type Hand = ReturnType<typeof over>
 /* In open space, so many of its radii beside a world with ground or without one, and a real mouse in his hand. */
 function over(firm: boolean, aside = 0.3, above = 0) {
   const s = wakeStory(frame, seed, storyAt(found))
+  s.input.mouse = true
   s.step(5)
   const { stay } = s.journey
   if (stay === null) {

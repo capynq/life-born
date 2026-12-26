@@ -196,7 +196,7 @@ export class StationScene implements Scene {
       hands.pull = null
       walker.right(dt)
     } else {
-      this.errands.step(asked.side !== 0 || asked.spring || asked.drawn !== null, hands.clicked)
+      this.errands.step(asked, hands.clicked)
       walker.step(dt, asked)
     }
     this.fetch(dt)

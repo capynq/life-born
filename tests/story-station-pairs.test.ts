@@ -10,10 +10,17 @@ beforeAll(() => {
 })
 afterAll(() => leavePage())
 
-type Deed = (r: Rig) => void
+type Deed = (r: Rig, waits: (frames: number) => void) => void
 const key = (code: string): Deed => (r) => r.press(code)
+/* Shift pressed afresh and held till its ring has filled: the one way off. */
+const leaves: Deed = (r, waits) => {
+  r.press('ShiftLeft')
+  r.keys.add('ShiftLeft')
+  waits(45)
+  r.keys.delete('ShiftLeft')
+}
 const DEEDS: Record<string, Deed> = {
-  E: key('KeyE'), S: key('KeyS'), W: key('KeyW'), D: key('KeyD'), shift: key('ShiftLeft'), escape: key('Escape'),
+  E: key('KeyE'), S: key('KeyS'), W: key('KeyW'), D: key('KeyD'), A: key('KeyA'), shift: key('ShiftLeft'), escape: key('Escape'), space: key('Space'), leaves,
   near: (r) => r.wheel(-2), far: (r) => r.wheel(2),
   click: (r) => {
     const { px, py } = stayOf(r).scene.flight.lens
@@ -63,11 +70,12 @@ describe('two presses, one soon after the other', () => {
         for (const gap of GAPS) {
           const what = `${a}, ${gap} frames, ${b}`
           out.put(z)
-          DEEDS[a](r)
+          DEEDS[a](r, waits)
           waits(gap)
-          DEEDS[b](r)
+          DEEDS[b](r, waits)
           waits(30)
           comes(`${what}: she is drawn in and never lies there`, () => berth.state !== 'drawn', 200)
+          waits(120)
           if (whole.away) {
             r.press(berth.state === 'free' ? 'Escape' : 'KeyE')
             comes(`${what}: no key brings the view home`, () => !whole.away, 200)
@@ -78,7 +86,13 @@ describe('two presses, one soon after the other', () => {
           }
           if (berth.state === 'held') {
             r.press('KeyW')
-            comes(`${what}: W does not free her`, () => berth.state === 'free', 200)
+            r.keys.add('KeyW')
+            comes(`${what}: W takes her off`, () => berth.state === 'held', 1)
+            waits(6)
+            r.keys.delete('KeyW')
+            expect([what, berth.state]).toEqual([what, 'held'])
+            leaves(r, waits)
+            comes(`${what}: a held Shift does not free her`, () => berth.state === 'free', 200)
           }
           comes(`${what}: free, and nothing offers to dock`, () => post.offer !== null, 200)
           r.press('KeyE')

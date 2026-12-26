@@ -78,11 +78,19 @@ function stowed(r: Rig, { walker }: RockScene, ore: number): void {
   expect(r.until(() => bookOf(r).ore === ore, 200)).toBe(true)
 }
 
-function letGo(r: Rig, rock: RockScene): void {
+/* A held Shift lets go of the rock. */
+function shove(r: Rig, belt: ReturnType<typeof atBelt>['belt']): void {
+  r.press('ShiftLeft')
+  r.keys.add('ShiftLeft')
+  expect(r.until(() => belt.mooring.state === 'free', 200)).toBe(true)
+  r.keys.delete('ShiftLeft')
+}
+
+function letGo(r: Rig, belt: ReturnType<typeof atBelt>['belt'], rock: RockScene): void {
   rock.walker.put(rock.ground.plan.dock.out, rock.ground.plan.dock.sole)
   r.press('KeyE')
   expect(r.until(() => !rock.out, 60)).toBe(true)
-  r.press('KeyW')
+  shove(r, belt)
   r.tick()
 }
 
@@ -161,10 +169,10 @@ test('out on the cord the torch frees a lump, his hand takes it, and she has it'
   walker.put(lode.x - 20, Math.floor(ground.roofAt(lode.x - 20)))
   r.tick()
   expect(belt.cues().some((c) => c.act === 'melt' && c.far !== true)).toBe(true)
-  r.keys.add('KeyE')
-  r.press('KeyE')
+  r.keys.add('KeyF')
+  r.press('KeyF')
   expect(r.until(() => !lode.there, 900)).toBe(true)
-  r.keys.delete('KeyE')
+  r.keys.delete('KeyF')
   expect(pieces.all.length).toBe(1)
   Object.assign(pieces.all[0], { x: walker.body.x, y: walker.body.y - 8, vx: 0, vy: 0 })
   expect(r.until(() => carry.behind.length === 1, 200)).toBe(true)
@@ -173,7 +181,7 @@ test('out on the cord the torch frees a lump, his hand takes it, and she has it'
   expect(r.until(() => bookOf(r).ore === 3, 200)).toBe(true)
   r.press('KeyE')
   expect(r.until(() => !rock.out, 60)).toBe(true)
-  r.press('KeyW')
+  shove(r, belt)
   expect(r.until(() => belt.mooring.state === 'free' && !belt.shows, 200)).toBe(true)
 }, SLOW)
 
@@ -249,8 +257,8 @@ test('by the key the flame goes along the seam by itself, and leaves a whole lum
   const { r, rock } = afoot(true)
   const [, lode] = rock.rock.lodes
   rock.walker.put(lode.x - 20, Math.floor(rock.ground.roofAt(lode.x - 20)))
-  r.keys.add('KeyE')
-  r.press('KeyE')
+  r.keys.add('KeyF')
+  r.press('KeyF')
   let n = 0
   for (; n < 900 && lode.there; n++) {
     r.tick()
@@ -285,10 +293,10 @@ test('the first knock starts the loose hook, a flame sets it for good; the next 
   expect(Math.abs(bad.x - was)).toBeGreaterThan(2)
   const x = bad.x + bad.side * 14
   rock.walker.put(x, Math.floor(rock.ground.roofAt(x)))
-  r.keys.add('KeyE')
-  r.press('KeyE')
+  r.keys.add('KeyF')
+  r.press('KeyF')
   expect(r.until(() => bad.set === 1, 200)).toBe(true)
-  r.keys.delete('KeyE')
+  r.keys.delete('KeyF')
   expect(tethers.state).toBe('sits')
   const buried = g.lodes[3]
   expect([shelf?.state, buried.buried, rock.working.at(buried)]).toEqual(['whole', true, null])
@@ -385,7 +393,7 @@ test('of a broken lump one piece is stowed: the lump is taken, and the other two
   const two = freed(60)
   caught(two.r, two.rock)
   stowed(two.r, two.rock, 1)
-  letGo(two.r, two.rock)
+  letGo(two.r, two.belt, two.rock)
   expect([two.lode.there, bookOf(two.r).ore, two.belt.strays.all.length]).toEqual([false, 1, 2])
 }, SLOW)
 
@@ -395,7 +403,7 @@ test('when she lets go, a loose lump is in its seam again, uncut, in the ground 
   const high = rock.rock.line.ridge.slice()
   follow(r, rock, lode, 26)
   const belt = beltOf(r)
-  letGo(r, rock)
+  letGo(r, belt, rock)
   expect([lode.there, belt.strays.all.length, bookOf(r).state?.rocks[rock.rock.hue]?.taken ?? []]).toEqual([true, 0, []])
   expect([...rock.rock.line.ridge].map(String)).toEqual([...high].map(String))
   expect(r.until(() => !belt.shows, 90)).toBe(true)
@@ -446,7 +454,7 @@ test('one picture goes over into the other as she hangs on and as she lets go, e
     expect(over.fadeS).toBeGreaterThan(0.5)
     expect(r.until(() => over.fadeS === 0, 60)).toBe(true)
     const g = belt.mooring.by
-    r.press('KeyW')
+    shove(r, belt)
     r.tick()
     expect([belt.rock, belt.shows, over.fadeS > 0.5]).toEqual([null, true, true])
     expect(r.until(() => !belt.shows, 60)).toBe(true)
@@ -474,10 +482,10 @@ test('on every rock, with one hook off and at rest for ten seconds, the key take
       expect([i, x, rock.byShip]).toEqual([i, x, true])
     }
     if (rock.slips !== null) {
-      r.keys.add('KeyE')
-      r.press('KeyE')
+      r.keys.add('KeyF')
+      r.press('KeyF')
       expect([i, r.until(() => tethers.state === 'sits', 200)]).toEqual([i, true])
-      r.keys.delete('KeyE')
+      r.keys.delete('KeyF')
       r.tick()
     }
     r.press('KeyE')
@@ -488,7 +496,7 @@ test('on every rock, with one hook off and at rest for ten seconds, the key take
 test('with the whole system in view the way out only brings the view home, by key and by a click on her hatch; the next one is the way out', () => {
   const { r, belt } = hung()
   const { flight } = stayOf(r).scene
-  for (const code of ['KeyE', 'KeyS', 'ArrowDown']) {
+  for (const code of ['KeyE']) {
     r.wheel(10)
     expect(r.until(() => flight.whole.x > 0.9, 120)).toBe(true)
     r.press(code)

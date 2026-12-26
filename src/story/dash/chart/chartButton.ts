@@ -26,13 +26,13 @@ export class ChartButton {
   }
 
   /* `there`: it can be used now. True when it was pressed, and that press is nobody else's. */
-  step(dt: number, input: Pick<Input, 'px' | 'py' | 'seen' | 'clicked' | 'click'>, there: boolean): boolean {
+  step(dt: number, input: Pick<Input, 'px' | 'py' | 'seen' | 'tap'>, there: boolean): boolean {
     this.up.step(there ? 1 : 0, dt)
     const { x, y } = this.at
     this.over = there && input.seen && Math.abs(input.px - x) <= CHART.half + CHART.more && Math.abs(input.py - y) <= CHART.high + CHART.more * 2
     this.lit.step(this.over || this.open ? 1 : 0, dt)
     this.told.step(this.over ? 1 : 0, dt)
-    return this.over && input.clicked && input.click()
+    return this.over && input.tap()
   }
 
   paint(p: Screen): void {

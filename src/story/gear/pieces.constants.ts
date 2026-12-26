@@ -30,6 +30,5 @@ export const PIECES = {
 
 export const STAGES = 3
 
-/* The places one takes in hand by number, and the keys that do. */
+/* The places one takes in hand by number. */
 export const ROW: readonly Place[] = ['hand', 'belt1', 'belt2', 'belt3']
-export const PICK_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4'] as const

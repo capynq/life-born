@@ -13,5 +13,6 @@
 - **A press on the world under her** (`src/story/touch/touch.ts`) tells only later what it is: let go within `HELD_S` it lands, or without ground is answered with a struck landing (`refused()`, `echo/refusal.ts`); held it scans, moved it leads her. A ring fills meanwhile. A click on any other place is answered at once.
 - Over a world without ground nothing lands; over one with gas (`World.gas`: giants, and sub-neptunes somewhat less) the `skim` film shows how she drinks there, and its scan ends with the drop of fuel. A greenhouse has neither.
 - In and out at a station is one key both ways, whatever his hand is on (`HATCH`, `keyWay`), and by one that can be reached the line is `by`.
+- Hints and lines show keys; with the mouse on its button stands beside them in the same hint (`Way.or`, `Told.mouse`), and beside `F` in the line the tool in hand.
 - How an act is done is `MANNERS`; `manner.ts` tells the mouse's way: in the sky a world is scanned with the left button held (it flies there and looks), on foot with the right.
 - A dial that does not know yet what helps shows the scan (key and eye), never a question mark: `src/story/dash/answer/row.ts`.

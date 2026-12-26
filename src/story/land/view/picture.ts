@@ -49,6 +49,8 @@ import { COLD } from './sky/starless.constants'
 import type { Tracks } from './tracks'
 import { underLight } from './underLight'
 import { AFAR } from '../../village/village.constants'
+import { paintLeave } from '../../hints/paintHints'
+import type { Leave } from '../../flight/leave'
 
 /* What of a landing is painted. */
 export interface Seen {
@@ -67,6 +69,7 @@ export interface Seen {
   readonly puffs: Puffs
   readonly tracks: Tracks
   readonly works: Works
+  readonly leave: Leave
   readonly villages: Villages
   readonly danger: Danger
   readonly rivers: Rivers
@@ -167,7 +170,9 @@ export class Picture {
       paintStarless(p, cold)
     }
     board.window(p, { ...stand, home: stand.home * (1 + cold * 0.7) })
-    board.mark(p, { x: here.x(ship.col), y: here.y(ship.row, ship.col) - ship.z.x }, phase === 'aboard')
+    const hull = { x: here.x(ship.col), y: here.y(ship.row, ship.col) - ship.z.x }
+    board.mark(p, hull, phase === 'aboard' && this.scene.ports.input.mouse)
+    paintLeave(p, hull.x, hull.y, SHIP.len / 2, this.scene.leave.share)
     if (this.scene.ports.input.seen) {
       this.pointed(p, this.scene.ports.input)
     }

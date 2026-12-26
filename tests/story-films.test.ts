@@ -112,7 +112,7 @@ describe('a moving hint', () => {
     }
   })
   test('of two at one thing the films take turns', () => {
-    const hints = new Hints(new Lore(), { byMouse: true })
+    const hints = new Hints(new Lore(), { mouse: true })
     const s = screen()
     const acts = new Set<Act | undefined>()
     for (let t = 0; t < 9; t += 1 / 30) {

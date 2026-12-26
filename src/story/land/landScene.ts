@@ -32,7 +32,7 @@ import { Villages } from '../village/villages'
 import { pullOf } from '../leap/gravity'
 import { Glass, type Holder } from '../scan/glass'
 import { noYard } from '../hands/yard/yard'
-import { besides, Lean } from '../river/answer/lean'
+import { Lean } from '../river/answer/lean'
 import { RiverAnswers } from '../river/answer/riverAnswers'
 import { RiverBook } from '../river/keep/book'
 import { RiverLog } from '../river/keep/log'
@@ -46,6 +46,8 @@ import { footSpots } from './view/ship/lander'
 import { Picture } from './view/picture'
 import { Tracks } from './view/tracks'
 import { readWill, type Will } from './will'
+import { KEYS } from '../flight/keys.constants'
+import { Leave } from '../flight/leave'
 
 export type Phase = 'none' | 'down' | 'low' | 'set' | 'foot' | 'in' | 'aboard' | 'hop' | 'up'
 
@@ -54,6 +56,8 @@ const HOLDERS: Partial<Record<Phase, Holder>> = { foot: 'foot', low: 'low' }
 
 /* When he is in her, and her sill is before him. */
 const ABOARD: ReadonlySet<Phase> = new Set(['down', 'low', 'aboard', 'hop', 'up'])
+/* Where a held Shift takes her up. */
+const LEAVES: ReadonlySet<Phase> = new Set(['down', 'low', 'aboard', 'hop'])
 
 /* How near one may look at him, or at her. */
 const NEARS: Partial<Record<Phase, number>> = { foot: NEAREST.foot, in: NEAREST.ship, aboard: NEAREST.ship, set: NEAREST.ship, low: NEAREST.ship }
@@ -88,6 +92,7 @@ export class LandScene implements Scene {
   readonly camera = new Camera()
   readonly near: Near
   private readonly picture = new Picture(this)
+  readonly leave = new Leave()
   t = 0
   wait = 0
   /* Where he was sent when he climbs out. */
@@ -191,6 +196,11 @@ export class LandScene implements Scene {
     this.t += dt
     this.news = this.ports.news()
     const will = readWill(this.ports.input)
+    if (LEAVES.has(this.phase)) {
+      will.rise = this.leave.step(dt, this.ports.input)
+    } else {
+      this.leave.away()
+    }
     const trim = this[this.phase](dt, will)
     const { needs, dash } = this.ports
     const inside = ABOARD.has(this.phase)
@@ -339,7 +349,7 @@ export class LandScene implements Scene {
 
   private foot(dt: number, told: Will): Trim {
     const will = this.voyage.seeks(told) ? { ...told, click: null } : told
-    if (this.works.hands.held.item === null && this.lean.step(dt, this.rivers.stone, will, this.ports.input, this.afoot.pilot, besides(this.works.hands.nearby.thing, this.villages.folk.all))) {
+    if (this.works.hands.held.item === null && this.lean.step(dt, this.rivers.stone, will, this.ports.input, this.afoot.pilot)) {
       this.works.hands.drop()
       return { ...STILL, door: 1 }
     }
@@ -376,7 +386,7 @@ export class LandScene implements Scene {
       return this.lose(dt)
     }
     const { chosen } = board
-    const next = board.step(dt, will, { ship: ship.isAt(here, mx, my), mark: ship.isMark(here, mx, my), smoke: afar.hit(mx, my) && afar.whose?.village != null }, rising.hear(dt, this.news, board))
+    const next = board.step(dt, will, { ship: ship.isAt(here, mx, my), mark: ship.isMark(here, mx, my), smoke: afar.hit(mx, my) && afar.whose?.village != null, out: ports.input.took(KEYS.hand[0]) }, rising.hear(dt, this.news, board))
     if (board.chosen !== chosen) {
       const what = board.chosen
       this.toward = this.voyage.chose(what === 'away' || what === 'out' ? what : null, will.click, (x, y) => here.under(x, y))

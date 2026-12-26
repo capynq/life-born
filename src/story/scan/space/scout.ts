@@ -9,8 +9,9 @@ import { Ray, type Spot } from '../ray'
 import { LINGERS, TELLS } from '../scan.constants'
 import { NOSE, REACH } from './space.constants'
 import { spaceSights, worldOf } from './spaceSights'
+import { KEYS } from '../../flight/keys.constants'
 
-const KEY = 'KeyQ'
+const KEY = KEYS.look[0]
 
 /* The scanner in her nose while she flies: the light goes to the pointer, to the world the button is held on, or where she looks when she is steered by keys. */
 export class Scout {

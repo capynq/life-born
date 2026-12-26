@@ -110,7 +110,11 @@ describe('the ship at a dark station', () => {
     r.press('KeyW')
     r.keys.add('KeyW')
     r.tick()
-    expect(post.berth.state).toBe('free')
+    expect([post.berth.state, (post as unknown as { leaving: { pulse: number } }).leaving.pulse]).toEqual(['held', 1])
+    r.keys.clear()
+    r.press('ShiftLeft')
+    r.keys.add('ShiftLeft')
+    expect(r.until(() => post.berth.state === 'free', 200)).toBe(true)
     r.keys.clear()
     for (let k = 0; k < 30; k++) {
       r.tick()
@@ -154,7 +158,7 @@ describe('the ship at a dark station', () => {
     const r = begun()
     const post = alongside(r)
     const { flight } = stayOf(r).scene
-    for (const code of ['KeyE', 'KeyS', 'ArrowDown']) {
+    for (const code of ['KeyE']) {
       r.wheel(10)
       expect(r.until(() => post.berth.zoom.whole(false), 200)).toBe(true)
       r.wheel(10)

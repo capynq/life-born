@@ -51,10 +51,8 @@ function under(z: number, off: number, what: (l: Landing, near: Near) => void): 
     go(20, () => scene.phase === 'aboard')
     go(4)
     go(60, () => scene.here.ground!.hamlets.length > 0 && scene.villages.folk.all.length > 0)
-    const keys = Reflect.get(input, 'keys') as Set<string>
-    keys.add('KeyS')
+    ;(Reflect.get(input, 'fresh') as Set<string>).add('KeyE')
     go(8, () => scene.phase === 'foot')
-    keys.clear()
     go(1)
     expect(scene.phase).toBe('foot')
     scene.works.hands.gear.wear(GLOVE, GLOVE_PLACE)

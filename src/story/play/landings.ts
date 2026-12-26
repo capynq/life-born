@@ -67,8 +67,12 @@ export class Landings implements Scene {
   private renewed = 0
   private nowS = 0
 
+  /* The overlay shows the tool in hand beside its key. */
+  readonly gear: LandPorts['gear']
+
   constructor(private readonly ports: LandingPorts) {
     const { input, flight, calm, sow, runTo, finds, gear, deeds, rivers } = ports
+    this.gear = gear
     this.land = new LandScene({
       dash: ports.scene.dash, input, near: ports.near, needs: flight.needs, finds, gear, deeds, rivers, calm, sow, runTo,
       face: (r, nowS) => (this.world === null ? null : ports.globes.world(this.world.id, r, this.light, this.time, nowS)),
@@ -214,7 +218,7 @@ export class Landings implements Scene {
     }
     post?.mind(dt)
     belt?.mind(dt)
-    const to = this.touch.step(dt)
+    const to = this.touch.step(dt, this.stop !== null || post?.calls.lit === true)
     if (to === null) {
       this.ports.scene.step(dt)
       this.told.inSky(dt)
@@ -225,6 +229,7 @@ export class Landings implements Scene {
   }
 
   begin(w: World, u: number, v: number): void {
+    this.touch.drop()
     const { flight, since, globes } = this.ports
     const { lens, ship, system } = flight
     const planet = system.facts.planets[w.planet]
@@ -298,6 +303,7 @@ export class Landings implements Scene {
     const on = this.world === null ? flown : this.land
     this.nowS = nowS
     on.paint(s, nowS)
+    post?.atop(s)
     this.touch.paint(s)
     this.told.paint(s)
   }

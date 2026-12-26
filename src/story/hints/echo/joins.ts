@@ -33,9 +33,12 @@ export class Joins {
     }
   }
 
-  /* `cue`: the act that is shown now, with its keys. */
-  step(dt: number, place: Place, pressed: ReadonlySet<Key>, cue: Cue | null): void {
+  /* `cue`: the act that is shown now, with its keys. `offered`: all that can be done; E joins as soon as his hands can do one, before its film has waited its turn. */
+  step(dt: number, place: Place, pressed: ReadonlySet<Key>, cue: Cue | null, offered: readonly Cue[] = []): void {
     pressed.forEach((key) => does(place, key) && this.met(key))
+    if (offered.some((k) => keyWay(k).key === 'e')) {
+      this.met('e')
+    }
     if (cue !== null) {
       for (const { key, and = key } of [mouseWay(cue), keyWay(cue)]) {
         this.met(key)

@@ -146,9 +146,10 @@ describe('the world she comes down on', () => {
       const f = over(worker, 0.4)
       many(3, f.frame)
       click(f, -0.3, 0.2)
-      const rounds = many(50, f.frame)
+      const rounds = many(1, f.frame)
+      f.r.press('ShiftLeft')
       f.r.keys.add('ShiftLeft')
-      rounds.push(...many(2, f.frame))
+      rounds.push(...many(80, f.frame))
       f.r.keys.clear()
       for (let k = 0; k < 400 && f.land.phase === 'up'; k++) {
         rounds.push(f.frame())

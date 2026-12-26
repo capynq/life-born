@@ -4,6 +4,7 @@ import type { Touch } from '../app/touch/touch'
 import type { BootPlan } from '../save/boot'
 import type { StartEnv } from '../save/startup'
 import { reducedMotion } from '../ui/motion'
+import { browserStorage } from '../ui/storage'
 import { syncSeedUrl } from '../ui/params'
 import { wireDevStory } from './devStory'
 import { Input } from './flight/input'
@@ -86,7 +87,7 @@ function* pieces(plan: BootPlan, env: StartEnv, touch: Touch | null, sought: Sou
   if (import.meta.env.DEV) {
     lore.grown.springs = new URLSearchParams(location.search).has('springs')
   }
-  const over = new Overlay(lore, input, calm)
+  const over = new Overlay(lore, input, calm, browserStorage())
   const maker = new Maker()
   const loop = new Loop(stage, (dt) => {
     link.step(dt)

@@ -1,8 +1,9 @@
-import { clamp } from '../base/math'
+import { clamp, TAU } from '../base/math'
+import { ringOf } from '../land/near/rings'
 import type { Screen } from '../base/screen'
 import { clearOfAll } from './near/clear'
 import type { Cue, Place } from './cue'
-import { INK, LINE, LINES, SIGNS, SMALL, type Key, type Sign, type Told, type Way } from './hints.constants'
+import { INK, LEAVE_RING, LINE, LINES, SIGNS, SMALL, type Key, type Sign, type Told, type Way } from './hints.constants'
 import { paintKey, roomOf, rowsAt } from './keycap'
 
 /* Seconds of one press, one hold and one stroke, and how far the hand goes in it. */
@@ -31,13 +32,23 @@ export function smallWord(p: Screen, word: string, x: number, y: number, a: numb
 /* The one that is pressed of a key, or of several that are drawn as one. */
 const partOf = (key: Key, pressed: ReadonlySet<Key>): Key | null => (pressed.has(key) ? key : key === 'wasd' || key === 'ad' ? ((['w', 'a', 's', 'd'] as const).find((k) => key.includes(k) && pressed.has(k)) ?? null) : null)
 
+/* What stands beside the keys: the mouse's buttons where it is on, and the tool in hand. */
+export interface Beside {
+  line?: readonly Told[]
+  mouse?: boolean
+  tool?: Sign
+}
+
 /* The keys of a place, small and quiet, on one line; on snow as on the dark. Those the moving picture shows make room by `gone`; a `pressed` one lights up. */
-export function paintLine(p: Screen, place: Place, share: number, shown: ReadonlySet<Key> = NONE, gone = 0, pressed: ReadonlySet<Key> = NONE, line: readonly Told[] = LINES[place]): void {
+export function paintLine(p: Screen, place: Place, share: number, shown: ReadonlySet<Key> = NONE, gone = 0, pressed: ReadonlySet<Key> = NONE, { line = LINES[place], mouse = false, tool = 'spark' }: Beside = {}): void {
   const low = LINE.y + roomOf('wasd', 'small').h
   let x: number = LINE.x
-  for (const { key, word } of line) {
+  for (const { key, word, mouse: button } of line) {
     const { w, h } = roomOf(key, 'small')
-    const wide = w + LINE.word + wideOf(word)
+    const too = mouse && button !== undefined ? button : null
+    const sign = key === 'f' && word === '' ? SIGNS[tool] : null
+    const caps = w + (too === null ? 0 : 1 + roomOf(too, 'small').w) + (sign === null ? 0 : LINE.word + sign.rows[0].length)
+    const wide = caps + (word === '' ? 0 : LINE.word + wideOf(word))
     const left = shown.has(key) ? 1 - gone : 1
     const down = partOf(key, pressed)
     const a = (down === null ? LINE.a : 1) * share * left ** 2
@@ -45,7 +56,13 @@ export function paintLine(p: Screen, place: Place, share: number, shown: Readonl
     if (left > 0.03) {
       paintBack(p, at + wide / 2, low - h / 2, wide / 2 + LINE.back, h / 2 + LINE.back, share * left)
       paintKey(p, key, 'small', { x: at, y: low - h, a, down: down !== null, only: down ?? undefined })
-      smallWord(p, word, at + w + LINE.word, low - 9, a)
+      if (too !== null) {
+        paintKey(p, too, 'small', { x: at + w + 1, y: low - roomOf(too, 'small').h, a, down: false })
+      }
+      if (sign !== null) {
+        paintSign(p, sign, at + w + LINE.word, low - sign.rows.length - 1, a)
+      }
+      smallWord(p, word, at + caps + LINE.word, low - 9, a)
     }
     x += (wide + LINE.gap) * left
   }
@@ -86,12 +103,26 @@ function pulled(p: Screen, x: number, y: number, dx: number, down: boolean, a: n
   }
 }
 
+/* A second cap after the first, level with its middle. */
+function paintBeside(p: Screen, key: Key | undefined, size: 'small' | 'large', { x, y, high, a, down }: { x: number; y: number; high: number; a: number; down: boolean }): void {
+  if (key !== undefined) {
+    paintKey(p, key, size, { x, y: y + Math.round((high - roomOf(key, size).h) / 2), a, down })
+  }
+}
+
+function paintSign(p: Screen, { rows, c }: (typeof SIGNS)[Sign], x: number, y: number, a: number): void {
+  rowsAt(p, rows, x + 1, y + 1, INK.dark, a * 0.8)
+  rowsAt(p, rows, x, y, c, a)
+}
+
 /* The key, how it is used, and a little picture of what comes of it, over the thing it is about. */
-export function paintHint(p: Screen, { x, y, to, clear = [] }: Cue, { key, how, and }: Way, sign: Sign | undefined, a: number, t: number): void {
+export function paintHint(p: Screen, { x, y, to, clear = [] }: Cue, { key, how, and, or }: Way, sign: Sign | undefined, a: number, t: number): void {
   const room = roomOf(key, 'large')
   const mark = sign === undefined ? null : SIGNS[sign]
   const lead = and === undefined ? null : roomOf(and, 'small')
-  const wide = room.w + (lead === null ? 0 : GAP + lead.w) + (mark === null ? 0 : GAP + mark.rows[0].length)
+  const too = or === undefined ? null : roomOf(or, 'large')
+  const second = room.w + (lead === null ? 0 : GAP + lead.w)
+  const wide = second + (too === null ? 0 : GAP + too.w) + (mark === null ? 0 : GAP + mark.rows[0].length)
   const own = { x: Math.round(clamp(x - wide / 2, RIM + BEAT.far, p.w - wide - RIM - BEAT.far)) - BACK.x, y: Math.round(clamp(y - OVER - room.h, RIM + 30, p.h - room.h - RIM)) - BACK.y }
   const at = clearOfAll(p, { ...own, w: wide + BACK.x * 2, h: room.h + BACK.y * 2 }, clear)
   const [x0, y0] = [at.x + BACK.x, at.y + BACK.y]
@@ -115,14 +146,10 @@ export function paintHint(p: Screen, { x, y, to, clear = [] }: Cue, { key, how, 
       p.ink(x0 + i, y0 + room.h + 3, i < full * room.w ? INK.lit : INK.side, a)
     }
   }
-  if (and !== undefined && lead !== null) {
-    paintKey(p, and, 'small', { x: x0 + room.w + GAP, y: y0 + Math.round((room.h - lead.h) / 2), a, down })
-  }
+  paintBeside(p, and, 'small', { x: x0 + room.w + GAP, y: y0, high: room.h, a, down })
+  paintBeside(p, or, 'large', { x: x0 + second + GAP, y: y0, high: room.h, a, down })
   if (mark !== null) {
-    const mx = x0 + wide - mark.rows[0].length + (how === 'move' || how === 'pull' ? BEAT.far : 0)
-    const my = y0 + Math.round((room.h - mark.rows.length) / 2)
-    rowsAt(p, mark.rows, mx + 1, my + 1, INK.dark, a * 0.8)
-    rowsAt(p, mark.rows, mx, my, mark.c, a)
+    paintSign(p, mark, x0 + wide - mark.rows[0].length + (how === 'move' || how === 'pull' ? BEAT.far : 0), y0 + Math.round((room.h - mark.rows.length) / 2), a)
   }
 }
 
@@ -135,5 +162,18 @@ export function paintBack(p: Screen, x: number, y: number, rx: number, ry: numbe
         p.ink(x + i, y + j, INK.dark, Math.min(0.42, d) * a)
       }
     }
+  }
+}
+
+/* The ring about her that fills while Shift is held; `half` is half her length in the picture. */
+export function paintLeave(p: Screen, x: number, y: number, half: number, share: number, pulse = 0): void {
+  if (share <= 0 && pulse <= 0) {
+    return
+  }
+  const { out, thick, ink, dim, lit } = LEAVE_RING
+  for (let n = 0; n < thick; n++) {
+    const r = half + out + n
+    ringOf(p, { x, y, rx: r, ry: r }, ink, share > 0 ? dim : lit * pulse)
+    ringOf(p, { x, y, rx: r, ry: r, dashes: 1, much: share, turned: -TAU / 4 }, ink, lit)
   }
 }

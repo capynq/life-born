@@ -7,6 +7,7 @@ import type { Gear } from '../../gear/gear'
 import type { Walker } from '../../station/walk/walker'
 import type { Spot } from '../look/lodeLine'
 import { CORD } from './rock.constants'
+import { KEYS } from '../../flight/keys.constants'
 
 /* The cord he hangs on: loose it lies about, and it answers a pull by drawing him home to her. */
 export class Cord implements Answerer {
@@ -59,7 +60,7 @@ export class Cord implements Answerer {
   /* Hand over hand, for as long as he holds on: nobody waits to be fetched who can do that. True when it is done. */
   haul(dt: number, input: Input, pointer: Spot): boolean {
     const { winch, walker: { body } } = this
-    const key = input.down('KeyE') === 1 || input.down('KeyS', 'ArrowDown') === 1
+    const key = input.down(KEYS.hand[0]) === 1 || input.down(...KEYS.astern) === 1
     const hers = input.held ? this.aim('pull', pointer.x, pointer.y) : null
     const pull = strokeOf(this.gear, 'belly', 'pull')
     if (winch.target === null && pull !== null && this.aloft && (key || hers !== null)) {
@@ -68,7 +69,7 @@ export class Cord implements Answerer {
     if (winch.target === null) {
       return false
     }
-    input.took('KeyE')
+    input.took(KEYS.hand[0])
     winch.step(dt, { ...pointer, held: input.held, key, wx: 0, wy: 0 })
     return winch.target === null
   }

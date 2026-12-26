@@ -3,7 +3,6 @@ import { Answerers } from '../force/answerers'
 import { Either } from '../force/either'
 import { Use } from '../force/use'
 import { Gear, type Picked } from '../gear/gear'
-import { douseAt, douses } from '../fire/douse'
 import { don } from '../glove/gloveFind'
 import { isGlove, Palm } from '../glove/palm'
 import { isPiece, type Piece } from '../grow/grown'
@@ -19,8 +18,9 @@ import { HullSpots, type Goal } from './hullSpots'
 import { GIVEN, isBall, NO_ID, type Item, type Thing } from './things/load'
 import { Loose } from './things/loose'
 import { Nearby } from './things/nearby'
-import { keyEmpty, pickNow, pressEmpty } from './press/empty'
-import { keyLaden, pressLaden } from './press/laden'
+import { keyTool, pressEmpty } from './press/empty'
+import { pressLaden } from './press/laden'
+import { reachOf, type Deed } from './press/reach'
 import { Pushed } from './things/pushed'
 import { Seam, type Reach } from './weld/seam'
 import { Torch } from './weld/torch'
@@ -44,6 +44,10 @@ export class Hands {
   readonly either = new Either()
   readonly palm: Palm
   errand: Errand | null = null
+  /* What E would do now. */
+  ringed: Deed | null = null
+  /* A key's deed has set him going in this step. */
+  sent = false
   pressed = 0
   private moved = 0
   fromArms = false
@@ -279,22 +283,15 @@ export class Hands {
     return to === null || to === 'hatch' ? (spots.reached(item.kind, pilot) ?? to) : to
   }
 
-  /* The one key for everything: weld, put, throw, take. */
-  private key(): void {
-    this.errand = null
-    this.either.clear()
-    const now = pickNow(this)
-    const fire = now === null ? douseAt(this, null) : null
-    if (now !== null) {
-      this.lay()
-      this.wield(now, null)
-    } else if (fire !== null) {
-      douses(this, fire)
-    } else if (this.held.item === null) {
-      keyEmpty(this)
-    } else {
-      keyLaden(this)
+  /* E, his hands: the one ringed thing. None is ringed while he is on an errand or sent home, and then it does nothing. */
+  private deed(): boolean {
+    const deed = this.errand !== null || this.homeward ? null : reachOf(this)
+    if (deed === null) {
+      return false
     }
+    this.either.clear()
+    deed.run()
+    return true
   }
 
   step(dt: number, r: Reach): void {
@@ -312,18 +309,24 @@ export class Hands {
     } else if (r.pick !== undefined && r.pick >= 0) {
       this.gear.choose(r.pick)
     }
-    if (r.pressed && !this.busy) {
-      this.key()
+    let did = r.pressed && !this.busy && this.deed()
+    if (r.tooled === true && !this.busy) {
+      this.errand = null
+      keyTool(this)
+      did = true
     }
     this.use.step(dt, r)
     this.palm.step(dt, r, this.use.target)
-    this.palm.looks(dt, this.held.item === null && !this.busy ? () => this.pickAt(r.x, r.y) : null)
-    if (keys) {
+    this.palm.looks(dt, r.hovers !== false && this.held.item === null && !this.busy ? () => this.pickAt(r.x, r.y) : null)
+    this.sent = did && (this.errand !== null || this.homeward)
+    /* The walking keys that were down already call nothing off. */
+    if (keys && !this.sent) {
       this.errand = null
     }
     run(this, r)
     this.held.step(dt, r, this.pressed)
     this.nearby.step(dt, this.held.item === null && !this.busy)
+    this.ringed = this.busy || this.errand !== null || this.homeward ? null : reachOf(this)
   }
 
   /* The springs have him: what he bears goes with him. */

@@ -6,15 +6,15 @@ The core every tool and weapon stands on. A `Blow` (`force.ts`) is one of the fo
 
 A class in a file of its own, beside what it speaks for, added with `hands.answerers.add` (examples: `hands/weld/torch.ts`, `hands/things/pushed.ts`, `village/meet/answers.ts`).
 
-- `aim(force, x, y, reach)`: the `Target` under a place of the picture, or null; `reach` is of the piece that asks. `off` says how near; the nearest of all wins (a piece that `spares` passes the living by). Asked on a press and on `E` only; a glint before the press must ask at most every few frames.
+- `aim(force, x, y, reach)`: the `Target` under a place of the picture, or null; `reach` is of the piece that asks. `off` says how near; the nearest of all wins (a piece that `spares` passes the living by). Asked on a press and on `F` only; a glint before the press must ask at most every few frames.
 - `Target`: `at`; `stand` and `near(from)` (where he walks to first); `hit(blow, dt)`, each step while the button or key is down; `over()` ends it; `begin(blow)` once; `atOnce` if a press on it has always meant this; `seen()` where it is in the picture if it is not on the ground; `goes(blow)` where a blow would send it.
-- `ahead(force, from)`: what `E` turns the force on from there, wherever it is seen.
+- `ahead(force, from)`: what `F` turns the force on from there, wherever it is seen.
 - `around(force, at, reach)`: who a sent blow reaches. Without it, sent blows pass the thing by.
 - `rest(dt)`: what goes on by itself, healing for one.
 
 ## A press
 
-Where the press or `E` already means something (take, ask, give, scoop, home, lift, the torch's seam), that is the short press, and gear has the thing only held past `HELD_S` (`base/press.constants.ts`; `either.ts`, `hands/press/empty.ts`). Else gear answers at once. The living are aimed at only by the piece he took in hand by its number.
+Where the mouse's press already means something (take, ask, give, scoop, home, lift, the torch's seam), that is the short press, and gear has the thing only held past `HELD_S` (`base/press.constants.ts`; `either.ts`, `hands/press/empty.ts`). Else gear answers at once. The living are aimed at only by the piece he took in hand by its number.
 
 A use ends when the target gets out of reach by more than `BLOWS.slack`; by the mouse he walks after it, unless it lives. `Hands.halt` ends it wherever he leaves off.
 

@@ -36,10 +36,9 @@ function byVillage(what: (l: Landing) => void, worn = true): void {
     go(20, () => scene.phase === 'aboard')
     go(4)
     go(60, () => scene.here.ground!.hamlets.length > 0 && scene.villages.folk.all.length > 0)
-    /* Out again beside her, by a walk to anywhere. */
-    keys(l).add('KeyS')
+    /* Out again beside her, by E. */
+    ;(l.input as unknown as { fresh: Set<string> }).fresh.add('KeyE')
     go(8, () => scene.phase === 'foot')
-    keys(l).clear()
     go(1)
     expect([scene.phase, scene.here.ground!.hamlets.length > 0]).toEqual(['foot', true])
     const { bench, hands } = scene.works
@@ -482,7 +481,7 @@ describe('what the rock leaves', () => {
 describe('the hint beside the rock', () => {
   const shown = (l: Landing): string[] => {
     const lore = new Lore()
-    const hints = new Hints(lore, { byMouse: true })
+    const hints = new Hints(lore, { mouse: true })
     const cues = new GroundCues(l.scene, l.input, hints.did)
     const { rock } = rockOver(l, AFTER.fling! + 1.6)
     const out = new Set<string>()
@@ -534,7 +533,7 @@ describe('the hint beside the rock', () => {
       cues.step(1 / 30)
       const who = scene.villages.folk.all.find((k) => !k.hidden)!
       Object.assign(who, { col: scene.afoot.pilot.col + 20, row: scene.afoot.pilot.row })
-      ;(scene.works.hands as unknown as { key(): void }).key()
+      ;(l.input as unknown as { fresh: Set<string> }).fresh.add('KeyE')
       for (let i = 0; i < 90; i++) {
         go(1 / 30)
         cues.step(1 / 30)

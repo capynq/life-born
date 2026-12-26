@@ -24,6 +24,8 @@ export interface Aim {
   ship: boolean
   mark: boolean
   smoke: boolean
+  /* E: he climbs out. */
+  out?: boolean
 }
 
 /* He is aboard, and she stands where she stood: he sleeps, takes off or climbs out again. */
@@ -68,6 +70,8 @@ export class Aboard {
       this.next = sleep.held ? null : nextOf(will, aim)
     } else {
       this.free ||= !will.keys && !will.rest && !will.held
+      /* A fresh press on what is shown counts even with a key still down. */
+      this.next ??= nextOf({ ...will, keys: false, click: null }, aim)
     }
     return dream.share <= 0 ? this.next : null
   }
@@ -145,13 +149,13 @@ export class Aboard {
 }
 
 function nextOf(will: Will, aim: Aim): Next | null {
-  if (will.rise || will.y < -0.5 || (will.click !== null && aim.mark)) {
+  if (will.rise || (will.click !== null && aim.mark)) {
     return 'rise'
   }
   if (will.click !== null && aim.smoke) {
     return 'away'
   }
-  if (will.y > 0.5 || (will.click !== null && !aim.ship)) {
+  if (aim.out === true || (will.click !== null && !aim.ship)) {
     return 'out'
   }
   return will.keys ? 'hover' : null

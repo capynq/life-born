@@ -7,6 +7,8 @@ import type { Stage } from './stage'
 
 /* What is painted over every scene, by what the scene tells of itself. */
 export interface Over {
+  /* Before the scene steps. */
+  first?(dt: number): void
   step(dt: number, scene: Scene): void
   paint(s: Screen): void
 }
@@ -49,6 +51,7 @@ export class Loop {
       this.scene?.fit?.(this.stage.screen)
     }
     this.left = Math.max(0, this.left - dt)
+    this.over.first?.(dt)
     this.before(dt)
     const parts = Math.max(1, Math.ceil(dt / STEP.part))
     for (let k = 0; k < parts; k++) {

@@ -68,7 +68,7 @@ describe('the way back into her', () => {
 
 /* Two seams are open; the key goes down on him wherever he is, and stays down. */
 const holds = (s: ReturnType<typeof by>, seconds: number): void => {
-  Object.assign(s.input, { took: (code: string) => code === 'KeyE', down: (code: string) => (code === 'KeyE' ? 1 : 0) })
+  Object.assign(s.input, { took: (code: string) => code === 'KeyF', down: (code: string) => (code === 'KeyF' ? 1 : 0) })
   s.step()
   Object.assign(s.input, { took: () => false })
   s.run(seconds)
@@ -194,18 +194,18 @@ describe('the key tapped while he walks', () => {
   })
 })
 
-describe('the key where something else is meant than going home', () => {
-  const meant: [string, (s: ReturnType<typeof by>) => void][] = [
-    ['beside one who lives here', (s) => void (s.works.bench.folk.beside = () => true)],
-    ['looking at what gear answers, out of reach', (s) => void (s.works.hands.pickAt = () => ({ target: { near: () => false }, use: { piece: 'glove' } }) as never)],
-  ]
-  for (const [where, so] of meant) {
-    test(`${where}, shakes his head and stays`, () => {
-      const s = by(['before', 0, 40], null)
-      so(s)
-      tap(s, { x: 0, y: 0 })
-      expect(s.pilot.nay).toBeGreaterThan(0)
-      expect(s.run(9)).toBe(false)
-    })
-  }
+describe('the hand\'s key by her hatch', () => {
+  test('beside one who lives here nothing of hers is ringed, and he stays', () => {
+    const s = by(['before', 0, 40], null)
+    s.works.bench.folk.beside = () => true
+    tap(s, { x: 0, y: 0 })
+    expect(s.works.hands.ringed).toBeNull()
+    expect(s.run(9)).toBe(false)
+  })
+  test('what only gear answers is the tool\'s business: he goes in', () => {
+    const s = by(['before', 0, 40], null)
+    s.works.hands.pickAt = () => ({ target: { near: () => false }, use: { piece: 'glove' } }) as never
+    tap(s, { x: 0, y: 0 })
+    expect(s.run(9)).toBe(true)
+  })
 })

@@ -4,7 +4,7 @@ import type { Role } from '../village/roles/role'
 import type { Act, Place } from './cue'
 
 /* One key or button; `wasd` are the four of them, `left`, `right` and `wheel` the mouse's. */
-export type Key = 'w' | 'a' | 's' | 'd' | 'e' | 'q' | 'ad' | 'wasd' | 'shift' | 'space' | 'left' | 'right' | 'wheel' | 'm' | 'i'
+export type Key = 'w' | 'a' | 's' | 'd' | 'e' | 'f' | 'q' | 'ad' | 'wasd' | 'shift' | 'space' | 'left' | 'right' | 'wheel' | 'm' | 'i'
 export type How = 'press' | 'hold' | 'move' | 'pull'
 
 export interface Way {
@@ -12,6 +12,8 @@ export interface Way {
   how: How
   /* Pushed with it, to lead what the first one does. */
   and?: Key
+  /* The mouse's button, where the mouse is on and does it too. */
+  or?: Key
 }
 
 export type Sign = 'drop' | 'spark' | 'moon' | 'up' | 'down' | 'eye' | 'ship' | 'flame' | 'arc' | 'rounds' | 'stars' | 'leap' | 'hammer' | 'flower' | 'wave' | 'flask'
@@ -25,19 +27,19 @@ export interface Manner {
 /* `spring` is a leap and `over` a long one, on a ground and on a station alike. How each act is done, by the mouse and by the keys, and the little picture of what comes of it. */
 export const MANNERS: Record<Act, Manner> = {
   light: { mouse: { key: 'w', how: 'hold' }, keys: { key: 'w', how: 'hold' }, sign: 'flame' },
-  go: { mouse: { key: 'left', how: 'press' }, keys: { key: 'left', how: 'press' }, sign: 'ship' },
-  land: { mouse: { key: 'left', how: 'press' }, keys: { key: 'left', how: 'press' }, sign: 'down' },
-  walk: { mouse: { key: 'wasd', how: 'press' }, keys: { key: 'wasd', how: 'press' } },
+  go: { mouse: { key: 'left', how: 'press' }, keys: { key: 'wasd', how: 'press' }, sign: 'ship' },
+  land: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
+  walk: { mouse: { key: 'left', how: 'press' }, keys: { key: 'wasd', how: 'press' } },
   take: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'up' },
   set: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
-  weld: { mouse: { key: 'left', how: 'move' }, keys: { key: 'e', how: 'hold', and: 'wasd' }, sign: 'spark' },
+  weld: { mouse: { key: 'left', how: 'move' }, keys: { key: 'f', how: 'hold', and: 'wasd' }, sign: 'spark' },
   scoop: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'drop' },
   give: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
   stow: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'ship' },
   aboard: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'ship' },
   sleep: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'space', how: 'hold' }, sign: 'moon' },
-  rise: { mouse: { key: 'left', how: 'press' }, keys: { key: 'w', how: 'press' }, sign: 'up' },
-  out: { mouse: { key: 'left', how: 'press' }, keys: { key: 's', how: 'press' }, sign: 'down' },
+  rise: { mouse: { key: 'left', how: 'press' }, keys: { key: 'shift', how: 'hold' }, sign: 'up' },
+  out: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
   scan: { mouse: { key: 'right', how: 'hold' }, keys: { key: 'q', how: 'hold' }, sign: 'eye' },
   spring: { mouse: { key: 'left', how: 'pull' }, keys: { key: 'space', how: 'press' }, sign: 'up' },
   over: { mouse: { key: 'left', how: 'pull' }, keys: { key: 'space', how: 'hold', and: 'wasd' }, sign: 'arc' },
@@ -45,22 +47,28 @@ export const MANNERS: Record<Act, Manner> = {
   whole: { mouse: { key: 'wheel', how: 'press' }, keys: { key: 'wheel', how: 'press' }, sign: 'rounds' },
   map: { mouse: { key: 'left', how: 'press' }, keys: { key: 'm', how: 'press' }, sign: 'stars' },
   skim: { mouse: { key: 'w', how: 'hold' }, keys: { key: 'w', how: 'hold' }, sign: 'flask' },
-  leap: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'w', how: 'hold' }, sign: 'leap' },
+  leap: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'space', how: 'hold' }, sign: 'leap' },
   douse: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'drop' },
-  fling: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'wave' },
-  turn: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'e', how: 'hold' }, sign: 'drop' },
+  fling: { mouse: { key: 'left', how: 'press' }, keys: { key: 'f', how: 'press' }, sign: 'wave' },
+  turn: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'f', how: 'hold' }, sign: 'drop' },
   read: { mouse: { key: 'right', how: 'hold' }, keys: { key: 'q', how: 'hold' }, sign: 'eye' },
   haul: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'e', how: 'hold' }, sign: 'ship' },
   cling: { mouse: { key: 's', how: 'hold' }, keys: { key: 's', how: 'hold' }, sign: 'down' },
   dock: { mouse: { key: 'e', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'ship' },
-  melt: { mouse: { key: 'left', how: 'move' }, keys: { key: 'e', how: 'hold' }, sign: 'spark' },
+  melt: { mouse: { key: 'left', how: 'move' }, keys: { key: 'f', how: 'hold' }, sign: 'spark' },
 }
+
+/* The tool he holds, as it stands beside its key. */
+export const TOOL_SIGNS: Readonly<Partial<Record<string, Sign>>> = { torch: 'spark', glove: 'wave', ball: 'drop' }
 
 /* Held on a world she flies there and looks at it on the way. */
 export const ON_WORLD: Way = { key: 'left', how: 'hold' }
 
 /* The hatch at a station is one key both ways, whatever his hand is on. */
 export const HATCH: Way = { key: 'e', how: 'press' }
+
+/* With bare shoulders the stone is leant on by walking into it. */
+export const LEAN_WAY: Way = { key: 'wasd', how: 'hold' }
 
 /* Two hints at one thing stand so far to its left and right, and their middle so far within the picture, in cells. */
 export const PAIR = { apart: 30, edge: 66 } as const
@@ -78,6 +86,8 @@ export const BACK: Partial<Record<Act, number>> = { scoop: Infinity }
 export interface Told {
   key: Key
   word: string
+  /* The button that does it too, where the mouse is on. */
+  mouse?: Key
 }
 
 /* The quiet line above: the keys of the place one is in, one word each; the wheel alone needs none. */
@@ -86,21 +96,21 @@ export const LINES: Record<Place, readonly Told[]> = {
   waits: [{ key: 'wheel', word: 'look' }],
   drift: [{ key: 'ad', word: 'turn' }],
   cold: [{ key: 'w', word: 'engine' }, { key: 'ad', word: 'turn' }],
-  fly: [{ key: 'wasd', word: 'fly' }, { key: 'shift', word: 'burn' }, { key: 'space', word: 'drift' }, { key: 'left', word: 'go' }, { key: 'q', word: 'scan' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: 'system' }, { key: 'm', word: 'stars' }],
-  over: [{ key: 'wasd', word: 'fly' }, { key: 'shift', word: 'burn' }, { key: 'space', word: 'drift' }, { key: 'left', word: 'land' }, { key: 'q', word: 'scan' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: 'system' }, { key: 'm', word: 'stars' }],
-  by: [{ key: 'wasd', word: 'fly' }, { key: 'shift', word: 'burn' }, { key: 'space', word: 'drift' }, { key: 'e', word: 'dock' }, { key: 'q', word: 'scan' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: 'system' }, { key: 'm', word: 'stars' }],
-  down: [{ key: 'shift', word: 'up' }],
-  low: [{ key: 'wasd', word: 'fly' }, { key: 'space', word: 'land' }, { key: 'shift', word: 'up' }, { key: 'q', word: 'scan' }, { key: 'wheel', word: '' }],
-  foot: [{ key: 'wasd', word: 'walk' }, { key: 'e', word: 'hand' }, { key: 'left', word: 'go' }, { key: 'q', word: 'scan' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: '' }],
-  sprung: [{ key: 'wasd', word: 'walk' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'hand' }, { key: 'left', word: 'go' }, { key: 'q', word: 'scan' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: '' }],
-  aboard: [{ key: 'space', word: 'sleep' }, { key: 'w', word: 'up' }, { key: 's', word: 'out' }, { key: 'wheel', word: '' }],
+  fly: [{ key: 'wasd', word: 'fly', mouse: 'left' }, { key: 'shift', word: 'burn' }, { key: 'space', word: 'drift' }, { key: 'q', word: 'scan', mouse: 'right' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: 'system' }, { key: 'm', word: 'stars' }],
+  over: [{ key: 'wasd', word: 'fly', mouse: 'left' }, { key: 'shift', word: 'burn' }, { key: 'space', word: 'drift' }, { key: 'e', word: 'land', mouse: 'left' }, { key: 'q', word: 'scan', mouse: 'right' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: 'system' }, { key: 'm', word: 'stars' }],
+  by: [{ key: 'wasd', word: 'fly', mouse: 'left' }, { key: 'shift', word: 'burn' }, { key: 'space', word: 'drift' }, { key: 'e', word: 'dock' }, { key: 'q', word: 'scan', mouse: 'right' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: 'system' }, { key: 'm', word: 'stars' }],
+  down: [{ key: 'shift', word: 'up', mouse: 'left' }],
+  low: [{ key: 'wasd', word: 'fly', mouse: 'left' }, { key: 'space', word: 'land' }, { key: 'shift', word: 'up' }, { key: 'f', word: 'fire' }, { key: 'q', word: 'scan', mouse: 'right' }, { key: 'wheel', word: '' }],
+  foot: [{ key: 'wasd', word: 'walk', mouse: 'left' }, { key: 'e', word: 'hand', mouse: 'left' }, { key: 'f', word: '' }, { key: 'q', word: 'scan', mouse: 'right' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: '' }],
+  sprung: [{ key: 'wasd', word: 'walk', mouse: 'left' }, { key: 'space', word: 'leap', mouse: 'left' }, { key: 'e', word: 'hand', mouse: 'left' }, { key: 'f', word: '' }, { key: 'q', word: 'scan', mouse: 'right' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: '' }],
+  aboard: [{ key: 'wasd', word: 'lift' }, { key: 'space', word: 'sleep', mouse: 'left' }, { key: 'shift', word: 'up', mouse: 'left' }, { key: 'e', word: 'out', mouse: 'left' }, { key: 'wheel', word: '' }],
   asleep: [],
-  whole: [{ key: 'left', word: 'go' }, { key: 'wheel', word: 'back' }, { key: 'm', word: 'stars' }],
-  map: [{ key: 'left', word: 'leap' }, { key: 'q', word: 'read' }, { key: 'm', word: 'back' }],
-  stars: [{ key: 'q', word: 'read' }, { key: 'm', word: 'back' }],
-  held: [{ key: 'e', word: 'out' }, { key: 'w', word: 'fly' }, { key: 'wheel', word: 'system' }, { key: 'm', word: 'stars' }],
-  hull: [{ key: 'ad', word: 'walk' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'hand' }, { key: 'left', word: 'go' }, { key: 'wheel', word: '' }],
-  mast: [{ key: 'wasd', word: 'climb' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'hand' }, { key: 'left', word: 'go' }],
+  whole: [{ key: 'wasd', word: 'fly', mouse: 'left' }, { key: 'wheel', word: 'back' }, { key: 'm', word: 'stars' }],
+  map: [{ key: 'ad', word: 'turn' }, { key: 'space', word: 'leap', mouse: 'left' }, { key: 'q', word: 'read', mouse: 'right' }, { key: 'm', word: 'back' }],
+  stars: [{ key: 'q', word: 'read', mouse: 'right' }, { key: 'm', word: 'back' }],
+  held: [{ key: 'e', word: 'out', mouse: 'left' }, { key: 'shift', word: 'leave' }, { key: 'wheel', word: 'system' }, { key: 'm', word: 'stars' }],
+  hull: [{ key: 'ad', word: 'walk', mouse: 'left' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'hand', mouse: 'left' }, { key: 'f', word: '' }, { key: 'wheel', word: '' }],
+  mast: [{ key: 'wasd', word: 'climb', mouse: 'left' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'hand', mouse: 'left' }],
   gaze: [{ key: 'm', word: 'back' }],
 }
 export const LINE = { x: 9, y: 8, gap: 11, word: 4, a: 0.62, back: 5, rows: 44, steps: 100 } as const
@@ -172,6 +182,7 @@ export const SMALL: Record<string, readonly string[]> = {
   s: ['.##', '#..', '.#.', '..#', '##.'],
   t: ['###', '.#.', '.#.', '.#.', '.#.'],
   u: ['#.#', '#.#', '#.#', '#.#', '###'],
+  v: ['#.#', '#.#', '#.#', '#.#', '.#.'],
   w: ['#...#', '#...#', '#.#.#', '#.#.#', '.#.#.'],
   y: ['#.#', '#.#', '.#.', '.#.', '.#.'],
 }
@@ -179,6 +190,7 @@ export const LARGE: Record<string, readonly string[]> = {
   a: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
   d: ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
   e: ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
+  f: ['#####', '#....', '#....', '####.', '#....', '#....', '#....'],
   m: ['#...#', '##.##', '#.#.#', '#.#.#', '#...#', '#...#', '#...#'],
   q: ['.###.', '#...#', '#...#', '#...#', '#.#.#', '#..#.', '.##.#'],
   s: ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
@@ -186,3 +198,6 @@ export const LARGE: Record<string, readonly string[]> = {
 }
 export const SHIFT_MARK = ['...#...', '..#.#..', '.#...#.', '###.###', '..#.#..', '..###..'] as const
 export const SPACE_MARK = ['#.........#', '#.........#', '###########'] as const
+
+/* The ring of a leave: cool and two cells thick, outside her outline, so that it is never taken for the warm ring of what `E` does. */
+export const LEAVE_RING = { out: 6, thick: 2, ink: [190, 236, 255], dim: 0.45, lit: 1 } as const

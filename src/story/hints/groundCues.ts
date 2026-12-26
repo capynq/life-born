@@ -1,5 +1,6 @@
 import { blaze, douse, fling } from '../danger/cues'
 import type { Input } from '../flight/input'
+import { KEYS } from '../flight/keys.constants'
 import { OVER } from '../grow/grow.constants'
 import { isPiece } from '../grow/grown'
 import { groundAt } from '../hands/bench'
@@ -185,7 +186,7 @@ export class GroundCues {
     if (isScan(code) && (phase === 'foot' || phase === 'low')) {
       return phase === 'foot' ? { ...this.at.overHim('scan'), clear: bodiesOf(this.land) } : { act: 'scan', x: here.x(ship.col), y: here.y(ship.row, ship.col) - ship.z.x - GROUND_CUE.ship }
     }
-    const lies = code === 'Space' || (code === 'Left' && ship.isAt(here, input.mx, input.my) && !ship.isMark(here, input.mx, input.my))
+    const lies = code === KEYS.hop[0] || (code === 'Left' && ship.isAt(here, input.mx, input.my) && !ship.isMark(here, input.mx, input.my))
     return phase === 'aboard' && !this.asleep && lies ? this.sleep : null
   }
 

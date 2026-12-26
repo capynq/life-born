@@ -1,7 +1,6 @@
 import type { RigPrep } from '../../render/closeBodyRig'
 import type { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
-import { PICK_KEYS } from '../gear/pieces.constants'
 import { paintGlove } from '../glove/paintGlove'
 import { paintOldKnob } from '../knob/oldKnob'
 import type { Ground } from '../land/ground/ground'
@@ -19,6 +18,7 @@ import { lying, paintBorne, paintOver } from './paintHands'
 import type { Reach } from './weld/seam'
 import { Hulk } from './yard/hulk'
 import { furnish, gloveOf, inWreck, noYard } from './yard/yard'
+import { KEYS } from '../flight/keys.constants'
 
 /* She sets down this far from the old ship and from what lies about, beyond her own feet; and so far one looks for a free place. */
 const CLEAR = { wreck: 36, thing: 32, seek: 170 } as const
@@ -75,7 +75,7 @@ export class Works {
 
   reach(input: Input, wx: number, wy: number): Reach {
     const { view } = this.bench.here
-    return { x: input.mx - view.sx + view.cx, y: input.my - view.sy + view.cy, held: input.held, key: input.down('KeyE') === 1, pressed: input.took('KeyE'), wx, wy, pick: PICK_KEYS.findIndex((k) => input.took(k)) }
+    return { x: input.mx - view.sx + view.cx, y: input.my - view.sy + view.cy, held: input.held, hovers: input.mouse, key: input.down(KEYS.tool[0]) === 1, tooled: input.took(KEYS.tool[0]), pressed: input.took(KEYS.hand[0]), wx, wy, pick: KEYS.choose.findIndex((k) => input.took(k)) }
   }
 
   standing(p: Screen, g: Ground): Standing[] {

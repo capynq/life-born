@@ -1,5 +1,6 @@
 import { clamp } from '../../base/math'
 import type { Input } from '../../flight/input'
+import { KEYS } from '../../flight/keys.constants'
 import type { Answerers } from '../../force/answerers'
 import type { Blow } from '../../force/force'
 import { BLOWS } from '../../force/force.constants'
@@ -26,7 +27,7 @@ export class Fire {
   /* Where she is led with the fire on, by the pointer or the keys, or null while it is not held. */
   step(dt: number, will: Will, press: { x: number; y: number } | null): Cell | null {
     const { here, ship, input } = this
-    const key = input.down('KeyE') === 1
+    const key = input.down(...KEYS.tool) === 1
     if (press !== null) {
       this.pressed = this.isUnder(press) ? press : null
       this.held = 0

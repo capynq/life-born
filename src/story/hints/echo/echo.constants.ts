@@ -5,24 +5,24 @@ import type { Key } from '../hints.constants'
 /* What a pressed key or button is called on the drawn ones. */
 export const DRAWN: Readonly<Record<string, Key>> = {
   KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', ArrowUp: 'w', ArrowLeft: 'a', ArrowDown: 's', ArrowRight: 'd',
-  KeyE: 'e', KeyQ: 'q', KeyI: 'i', KeyM: 'm', Space: 'space', ShiftLeft: 'shift', ShiftRight: 'shift', Left: 'left', Right: 'right',
+  KeyE: 'e', KeyF: 'f', KeyQ: 'q', KeyI: 'i', KeyM: 'm', Space: 'space', ShiftLeft: 'shift', ShiftRight: 'shift', Left: 'left', Right: 'right',
 }
 
 /* These say that they do nothing where they do nothing. */
-export const DOERS: ReadonlySet<Key> = new Set<Key>(['e', 'q', 'i', 'm', 'space', 'shift'])
+export const DOERS: ReadonlySet<Key> = new Set<Key>(['e', 'f', 'q', 'i', 'm', 'space', 'shift'])
 
 /* Those that do something in a place although its line does not tell of them; where all is silent every one does. */
 const ALL: readonly Key[] = [...DOERS]
 export const ALSO: Partial<Record<Place, readonly Key[]>> = {
   none: ALL, waits: ALL, asleep: ALL, drift: ['w' as const, 'shift', 'space'], cold: ['shift', 'space'],
-  down: ['m'], low: ['m', 'i'], foot: ['m'], sprung: ['m'], aboard: ['shift', 'm', 'i'], whole: ['space', 'shift', 'i'], held: ['s', 'shift', 'i', 'q'], map: ['space'],
+  down: ['m'], low: ['m', 'i'], foot: ['m'], sprung: ['m'], aboard: ['m', 'i'], whole: ['space', 'shift', 'i'], held: ['i', 'q'], map: ['space'],
 }
 
 /* The long lines begin short: which of their keys wait, and after which of these acts they come if they were not used or shown before. */
 export const GROWS: ReadonlySet<Place> = new Set<Place>(['fly', 'over', 'by', 'foot', 'sprung'])
 const LOW = ['air/low', 'fuel/low', 'hull/low'] as const
 export const JOINS: Partial<Record<Key, readonly string[]>> = {
-  shift: ['go', 'land'], q: ['scan', ...LOW], i: LOW, wheel: ['whole', 'walk'], m: ['whole'], e: ['take', 'scoop'], space: ['key/shift', 'spring'],
+  shift: ['go', 'land'], q: ['scan', ...LOW], i: LOW, wheel: ['whole', 'walk'], m: ['whole'], e: ['take', 'scoop', 'land', 'dock'], f: ['weld', 'melt', 'fling', 'douse'], space: ['key/shift', 'spring'],
 }
 /* So long one that joins is lit. */
 export const JOINED_S = 1.2

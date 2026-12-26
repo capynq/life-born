@@ -21,6 +21,7 @@ import { Loading } from './wait/loading'
 import { SHOWN } from './wait/loading.constants'
 import { BAKES, CALM_S, COMES_S, DAWN, EMBERS, GLEAM, LOOKS_S, NEARER, RUNS_AT, THROWN, WAKES } from './start.constants'
 import { Zoom } from './wait/zoom'
+import { KEYS } from '../flight/keys.constants'
 
 const BLACK = 0xff000000
 
@@ -141,8 +142,8 @@ export class Opening implements Scene {
     }
     this.zoom.step(dt)
     const awake = this.woke >= WAKES.keysFrom
-    const side = awake ? input.down('KeyD', 'ArrowRight') - input.down('KeyA', 'ArrowLeft') : 0
-    const engine = awake && input.down('KeyW', 'ArrowUp') + input.down('ShiftLeft', 'ShiftRight') > 0
+    const side = awake ? input.down(...KEYS.right) - input.down(...KEYS.left) : 0
+    const engine = awake && input.down(...KEYS.ahead) + input.down(...KEYS.shift) > 0
     const { seen } = input
     this.ship.step(dt, { x: seen ? (input.mx / this.wide) * 2 - 1 : 0, y: seen ? (input.my / this.high) * 2 - 1 : 0, side, engine }, 1 - this.leaves)
   }

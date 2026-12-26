@@ -4,14 +4,18 @@ import type { Screen } from '../base/screen'
 import { RESTING } from '../flight/pilot'
 import { BESIDE } from '../flight/ship.constants'
 import type { Input } from '../flight/input'
+import { KEYS } from '../flight/keys.constants'
+import { Leave } from '../flight/leave'
 import { fromShip } from '../gear/aboard'
 import type { Gear } from '../gear/gear'
 import type { Act, Cue, Place } from '../hints/cue'
+import { paintLeave } from '../hints/paintHints'
 import type { FlightScene } from '../play/flightScene'
 import { starInk } from '../sky/starInk'
 import { MAKES_MS } from '../station/view/view.constants'
 import { GAME_MASS_PER_SUN } from '../../systems/star'
-import { KEYS, KNOCK, MASTERS, OVER_S, OWN, STAND, UNDER } from './belt.constants'
+import { KNOCK, MASTERS, OVER_S, OWN, STAND, UNDER } from './belt.constants'
+import { SHIP } from '../land/land.constants'
 import { familyOf, makeRoom, mend, type Great } from './family'
 import { Greats } from './greats'
 import type { Spot } from './look/lodeLine'
@@ -38,6 +42,7 @@ export interface BeltPorts {
 export class BeltPost {
   readonly mooring: Mooring
   readonly strays = new Strays()
+  private readonly leave = new Leave()
   /* The rock she hangs on, while she does. */
   rock: RockScene | null = null
   private readonly greats: Greats
@@ -117,6 +122,7 @@ export class BeltPost {
     this.gather(dt)
     this.outS += dt
     if (mooring.state === 'free' && !this.throws(dt)) {
+      this.leave.away()
       return
     }
     scene.lift(dt, 1)
@@ -129,7 +135,7 @@ export class BeltPost {
     this.rock ??= this.hung()
     this.rock.step(dt)
     const { whole } = scene.flight
-    if (KEYS.out.some((k) => input.took(k)) || (input.clicked && !whole.open && this.pointed(this.rock))) {
+    if (input.took(KEYS.hand[0]) || (input.clicked && !whole.open && this.pointed(this.rock))) {
       if (whole.away) {
         input.click()
         whole.home()
@@ -137,13 +143,16 @@ export class BeltPost {
       }
       this.rock.begin()
       this.ports.did('out')
-    } else if (KEYS.away.some((k) => input.took(k))) {
+      this.leave.away()
+      return
+    } else if (this.leave.step(dt, input)) {
       this.letGo(this.rock)
       scene.hands = input
     } else {
       /* One that misses is no way off. */
       input.click()
     }
+    this.leave.refuse(dt, input)
   }
 
   /* What still flies there is in its seam again, uncut, unless a part of that lump is hers: then the rest of it is out in space. */
@@ -277,6 +286,8 @@ export class BeltPost {
       this.greats.make(rock.rock, true, MAKES_MS)
       rock.fit(s)
       rock.paint(s)
+      const { dock } = rock.ground.plan
+      paintLeave(s, rock.at.x + dock.x, rock.at.y + dock.y, SHIP.len / 2, this.leave.share, this.leave.pulse)
       if (rock.out) {
         scene.sill(s)
         rock.pointerOn(s)

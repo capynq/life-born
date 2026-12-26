@@ -5,6 +5,7 @@ import type { Spot } from '../plans/plan'
 import type { Walker } from '../walk/walker'
 import { answerOf, type Rim } from './rim'
 import { RIM, TORCH } from './yard.constants'
+import { KEYS } from '../../flight/keys.constants'
 
 export interface Spark { x: number; y: number; vx: number; vy: number; left: number }
 
@@ -38,7 +39,7 @@ export class Weld {
   step(dt: number, input: Input, rim: Rim | null, w: Walker, at: Spot): boolean {
     this.fall(dt)
     const { flame } = this
-    if (flame !== null && (rim === null || rim.left === 0 || !(flame.mouse ? input.held : input.down('KeyE') === 1))) {
+    if (flame !== null && (rim === null || rim.left === 0 || !(flame.mouse ? input.held : input.down(KEYS.tool[0]) === 1))) {
       this.flame = null
       this.idle = 0
       this.back = 0
@@ -59,7 +60,7 @@ export class Weld {
       const near = rim.nearest(at.x, at.y)
       to = toward(flame, Math.hypot(near.x - at.x, near.y - at.y) < RIM.snap ? near : at, TORCH.hand * dt)
     } else {
-      to = rim.along(flame, i.down('KeyD', 'ArrowRight') - i.down('KeyA', 'ArrowLeft'), i.down('KeyS', 'ArrowDown') - i.down('KeyW', 'ArrowUp'), TORCH.push * dt)
+      to = rim.along(flame, i.down(...KEYS.right) - i.down(...KEYS.left), i.down(...KEYS.astern) - i.down(...KEYS.ahead), TORCH.push * dt)
     }
     flame.x = to.x
     flame.y = to.y
@@ -78,6 +79,11 @@ export class Weld {
   private home(dt: number, w: Walker): void {
     const { from } = this
     if (from === null) {
+      return
+    }
+    /* One whom the flame never drew off his spot is free at once. */
+    if (w.body.x === from.x && w.body.y === from.y) {
+      this.from = null
       return
     }
     this.idle += dt

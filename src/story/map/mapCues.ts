@@ -5,9 +5,10 @@ import { readable } from './stars/pointed'
 import type { Light } from './stars/reach'
 import { nextOf, type Spot } from './stars/room'
 import type { Standing } from './stars/standing'
+import { KEYS } from '../flight/keys.constants'
 
 const { room, high } = MAP_CUE
-const LEAPS: ReadonlySet<string> = new Set(['Left', 'KeyW', 'ArrowUp', 'Space'])
+const LEAPS: ReadonlySet<string> = new Set(['Left', ...KEYS.hop])
 
 /* Of the stars in reach the nearest with room about it for a hint, else the first. */
 function roomy(standing: Standing, w: number, h: number): Spot | null {

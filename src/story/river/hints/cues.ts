@@ -10,7 +10,7 @@ export function dam({ rivers: { stone }, afoot: { pilot }, works }: LandScene, a
   if (stone === null || stone.open || works.hands.held.item !== null || apart(stone.at, pilot) > LEAN.seen) {
     return null
   }
-  const cue: Cue = { ...at.byThing('turn', stone.at, GROUND_CUE.dam), far: false, ...(stone.ice ? { film: 'crack' } : {}) }
+  const cue: Cue = { ...at.byThing('turn', stone.at, GROUND_CUE.dam), far: false, ...(stone.ice ? { film: 'crack' } : pilot.gloved ? {} : { film: 'lean' }) }
   return apart(stone.at, pilot) < LEAN.reach ? cue : at.led(cue, stone.at, LEAN.reach - 2)
 }
 

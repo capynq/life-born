@@ -98,7 +98,8 @@ export function storyRig(calm = false, pictures: object = {}): Rig {
   const input = {
     mx: 0, my: 0, px: 0, py: 0, seen: false, held: false, aim: false, clicked: false, see: () => undefined,
     down: (a: string, b = a) => (keys.has(a) || keys.has(b) ? 1 : 0), took: (code: string) => fresh.delete(code),
-    click() { const was = this.clicked; this.clicked = false; return was }, forget: () => fresh.clear(),
+    click() { const was = this.clicked; this.clicked = false; return was }, forget: () => fresh.clear(), letGo: () => fresh.clear(), mouse: true,
+    tap() { const was = this.clicked; this.clicked = false; return was },
   }
   let turned = 0
   let saves = 0
@@ -125,6 +126,8 @@ export function storyRig(calm = false, pictures: object = {}): Rig {
       link.step(dt)
       journey.step(dt)
       loop.now?.step(dt, 0)
+      /* As in the page: a press nothing took in its step is gone. */
+      fresh.clear()
       loop.now?.paint(screen, 0)
     },
     until(so, frames = 900) {

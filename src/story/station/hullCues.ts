@@ -23,8 +23,8 @@ export class HullCues {
   constructor(private readonly at: StationScene) {}
 
   all(): readonly Cue[] {
-    const { walker, carry, fetcher, eyes, hands, errands, plan: { dock } } = this.at
-    if (walker.bound || hands.pull !== null || !FOOTED.has(walker.body.mode) || fetcher.has || !eyes.zoom.rests) {
+    const { walker, carry, fetcher, eyes, hands, errands, yard, plan: { dock } } = this.at
+    if (walker.bound || yard?.weld.busy === true || hands.pull !== null || !FOOTED.has(walker.body.mode) || fetcher.has || !eyes.zoom.rests) {
       return []
     }
     const m = walker.middle

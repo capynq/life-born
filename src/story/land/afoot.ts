@@ -1,5 +1,7 @@
 import type { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
+import { Passed } from '../base/passed'
+import { MOVES } from '../flight/keys.constants'
 import { groundAt } from '../hands/bench'
 import { ARM } from '../hands/hands.constants'
 import type { Works } from '../hands/works'
@@ -22,7 +24,7 @@ import type { Tracks } from './view/tracks'
 import { Floor } from './way/floor'
 import { Homeward } from './way/homeward'
 import { Way } from './way/way'
-import type { Will } from './will'
+import { still, type Will } from './will'
 
 /* What he was told while he was off the ground: she was pressed there, or he was sent to a place, null for her ladder. */
 type Wish = { x: number; y: number } | { to: Cell | null }
@@ -36,6 +38,7 @@ export class Afoot {
   private readonly way: Way
   private readonly winded: Winded
   private readonly home = new Homeward()
+  private readonly passed = new Passed(MOVES)
   private leads = false
   private held = 0
   /* Asked for while he was off the ground, and done when he is down again: the key of the hands, by how many seconds ago, and where he goes. */
@@ -89,6 +92,7 @@ export class Afoot {
   step(dt: number, will: Will, input: Input, works: Works, onShip: (x: number, y: number) => boolean): boolean {
     const { pilot, here, door } = this
     const { hands } = works
+    this.keeps(will, input, hands)
     const spent = this.pant(dt, works)
     const asked = works.reach(input, will.x, will.y)
     const ship = will.click !== null && onShip(will.click.x, will.click.y)
@@ -118,6 +122,7 @@ export class Afoot {
       pilot.goal = nearestShallow(here, here.under(input.mx, input.my))
     }
     hands.step(dt, reach)
+    this.sets(will, input, hands)
     const waits = hands.held.item !== null && hands.spots.open(hands.held.item.kind).length > 0
     this.turnHome(dt, will, works, waits)
     if (!hands.busy) {
@@ -135,6 +140,21 @@ export class Afoot {
       return true
     }
     return false
+  }
+
+  /* While he is on his way to what E set him to, the keys that were down then do not walk him. The way home sees to its own. */
+  private keeps(will: Will, input: Input, { errand }: Works['hands']): void {
+    if (errand !== null && this.passed.only(input)) {
+      still(will)
+    }
+  }
+
+  /* E has just set him going. */
+  private sets(will: Will, input: Input, { sent, errand }: Works['hands']): void {
+    if (sent && errand !== null) {
+      this.passed.take(input)
+      still(will)
+    }
   }
 
   /* A click while he is off the ground is kept until he is down. */

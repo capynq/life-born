@@ -9,7 +9,7 @@ import { HAZE_PICTURES, NOTE_FADE_MS, NOTE_HOLD_MS } from './settings.constants'
 import { settingsChoice } from './settingsChoice'
 import { settingsGroup } from './settingsGroup'
 import { settingsKey } from './settingsKey'
-import { applyUiScale, directorOf, loadSettings, nebulaeOf, selectGasOf, tourWorldsOf, UI_SCALES, updateSettings, type SaveControls, type Settings, type StatsControl, type Toggle } from './settingsModel'
+import { applyUiScale, directorOf, loadSettings, mouseControlOf, nebulaeOf, selectGasOf, tourWorldsOf, UI_SCALES, updateSettings, type SaveControls, type Settings, type StatsControl, type Toggle } from './settingsModel'
 import { settingsRow } from './settingsRow'
 import { SettingsSaves } from './settingsSaves'
 import { settingsSwitch } from './settingsSwitch'
@@ -199,6 +199,7 @@ export class SettingsPanel {
       ...(quiet === null ? [] : [this.onOff('quiet', quiet.get(), (on) => this.turn(quiet, on))]),
       this.onOff('director', directorOf(settings), (on) => this.setSetting({ director: on })),
       this.onOff('tourWorlds', tourWorldsOf(settings), (on) => this.setSetting({ tourWorlds: on })),
+      this.onOff('mouseControl', mouseControlOf(settings), (on) => this.setSetting({ mouseControl: on })),
     ]
   }
 
@@ -206,7 +207,7 @@ export class SettingsPanel {
     return [this.onOff('selectGas', selectGasOf(this.settings), (on) => this.setSetting({ selectGas: on })), this.onOff('stats', this.stats.get(), (on) => this.turn(this.stats, on))]
   }
 
-  private onOff(name: 'quiet' | 'director' | 'tourWorlds' | 'selectGas' | 'stats', on: boolean, set: (on: boolean) => void): HTMLElement {
+  private onOff(name: 'quiet' | 'director' | 'tourWorlds' | 'selectGas' | 'mouseControl' | 'stats', on: boolean, set: (on: boolean) => void): HTMLElement {
     const hint = name === 'quiet' || name === 'stats' ? SETTING_KEYS[name] : undefined
     return settingsRow({ id: name, label: SETTING_LABELS[name], tip: SETTING_TIPS[name], control: settingsSwitch(name, on, set), hint, tips: this.tips })
   }

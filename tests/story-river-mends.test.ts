@@ -221,17 +221,19 @@ describe('a lake that is still closed', () => {
     const says = (item: object | null): boolean => dam({ rivers, afoot: { pilot }, works: { hands: { held: { item } } } } as unknown as LandScene, placing) !== null
     expect([says(null), says({})]).toEqual([true, false])
   })
-  test('leaves the key to whatever is nearer than its stone', () => {
+  test('is leant on by walking into it: not by walking away, and not by his hands', () => {
     const { rivers, here } = wild(bake(LAKED))
     const stone = rivers.stone!
-    const leansBy = (off: number | null): boolean => {
+    const leansBy = (will: Partial<Will>, down: readonly string[] = []): boolean => {
       const lean = new Lean(here)
-      const pilot = pilotBy(lean, stone)
-      const input = { held: false, down: (k: string) => (k === 'KeyE' ? 1 : 0), took: () => false } as unknown as Input
-      return lean.step(1 / 30, stone, { click: null, keys: false } as unknown as Will, input, pilot, off === null ? [] : [{ col: pilot.col + off, row: pilot.row }])
+      const input = { held: false, down: (...keys: string[]) => (keys.some((k) => down.includes(k)) ? 1 : 0), took: () => false } as unknown as Input
+      return lean.step(1 / 30, stone, { click: null, keys: false, x: 0, y: 0, ...will } as unknown as Will, input, pilotBy(lean, stone))
     }
-    expect([leansBy(null), leansBy(4), leansBy(60)]).toEqual([true, false, true])
+    const at = new Lean(here).stand(stone.at, stone.at)
+    const to = { x: stone.at.col - at.col, y: stone.at.row - at.row }
+    expect([leansBy({ keys: true, ...to }), leansBy({ keys: true, x: -to.x, y: -to.y }), leansBy({}, ['KeyE']), leansBy({}, ['KeyF'])]).toEqual([true, false, false, false])
   })
+
 })
 
 test('a stone of ice floats off and melts before his eyes, down to nothing', () => {

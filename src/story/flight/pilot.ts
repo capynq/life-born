@@ -10,9 +10,11 @@ import { SIGN, WHOLE } from '../view/whole.constants'
 import { signAt } from '../view/whole'
 import type { Anchor } from '../system/anchor'
 import type { Needs } from './needs'
+import { Passed } from '../base/passed'
 import { restingWish, type Ship, type Wish } from './ship'
 import { COURSE } from './ship.constants'
 import { REACH } from '../touch/touch.constants'
+import { KEYS, MOVES } from './keys.constants'
 
 const MARK_S = 0.9
 
@@ -22,7 +24,7 @@ export type Hands = Pick<Input, 'down' | 'click' | 'held' | 'mx' | 'my'> & Parti
 /* Nobody's: she is led. */
 export const RESTING: Hands = { down: () => 0, click: () => false, held: false, mx: 0, my: 0 }
 
-/* Turns keys, clicks and a held button into what she is to do: any key takes over from a click. */
+/* Turns keys, clicks and a held button into what she is to do: any key takes over from a place she was sent to. */
 export class Pilot {
   goal: Goal | null = null
   /* Where one last clicked, and how long ago. */
@@ -34,6 +36,7 @@ export class Pilot {
   /* The goal she is on the way to, how near she has come, and for how long no nearer. */
   private readonly way: { to: Goal | null; least: number; stale: number } = { to: null, least: 0, stale: 0 }
   readonly wish: Wish = restingWish()
+  private readonly passed = new Passed(MOVES)
 
   constructor(private readonly system: StorySystem, private readonly far: FarLights) {}
 
@@ -45,16 +48,23 @@ export class Pilot {
     }
   }
 
+  /* A deed's key sends her: what is held already does not take over. */
+  send(goal: Goal, i: Pick<Input, 'down'>): void {
+    this.goal = goal
+    this.passed.take(i)
+  }
+
   step(dt: number, s: Ship, n: Needs, i: Hands, l: Lens): Wish {
     const q = this.wish
-    const burn = i.down('ShiftLeft', 'ShiftRight')
-    const side = i.down('KeyD', 'ArrowRight') - i.down('KeyA', 'ArrowLeft')
-    const back = i.down('KeyS', 'ArrowDown')
-    const on = Math.max(burn, i.down('KeyW', 'ArrowUp')) * (1 - back)
-    const drift = i.down('Space') === 1
-    const touched = side !== 0 || back + on > 0 || drift
+    const burn = i.down(...KEYS.shift)
+    const side = i.down(...KEYS.right) - i.down(...KEYS.left)
+    const back = i.down(...KEYS.astern)
+    const on = Math.max(burn, i.down(...KEYS.ahead)) * (1 - back)
+    const drift = i.down(KEYS.hop[0]) === 1
+    const touched = !this.passed.only(i) && (side !== 0 || back + on > 0 || drift)
     this.fade(dt)
     if (i.click()) {
+      this.passed.clear()
       this.goal = this.point(s, i.mx, i.my, l)
       this.mark = this.goal
       this.markAge = 0

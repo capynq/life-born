@@ -17,8 +17,12 @@ export interface Reach {
   x: number
   y: number
   held: boolean
-  /* The key of the hands: down now, and just pressed. */
+  /* F, the key of the tool: down now, and just pressed. */
   key: boolean
+  tooled?: boolean
+  /* False where the mouse is off: nothing is looked at under the pointer. */
+  hovers?: boolean
+  /* E, the key of the hands, just pressed. */
   pressed: boolean
   /* The way one pushes. */
   wx: number

@@ -60,8 +60,8 @@ export class Reel {
     this.key(film, way, f)
   }
 
-  /* The key in the middle of its place, lit while it is down; one that leads stands under it, and a bar tells how long one holds on. */
-  private key({ only: way }: Film, { key, and, how }: Way, f: number): void {
+  /* The key in the middle of its place, lit while it is down; one that leads stands under it, and a bar tells how long one holds on. With the mouse on its button stands under all of that. */
+  private key({ only: way }: Film, { key, and, how, or }: Way, f: number): void {
     const { s } = this.sheet
     const { down, held, toward } = this.stage
     const only = way?.(f, toward)
@@ -69,12 +69,17 @@ export class Reel {
     const lead = and === undefined ? null : roomOf(and, 'small')
     const wheel = key === 'wheel'
     const bar = wheel ? TOWARD.high : how === 'hold' && and === undefined ? GAP + 2 : 0
-    const high = room.h + (lead === null ? bar : lead.h + LEAD)
+    const too = or === undefined ? null : roomOf(or, 'small')
+    const above = room.h + (lead === null ? bar : lead.h + LEAD)
+    const high = above + (too === null ? 0 : too.h + LEAD)
     const x = SHEET.pad + Math.floor((SHEET.key - room.w) / 2)
     const y = Math.floor((s.h - high) / 2)
     paintKey(s, key, key === 'wasd' ? 'small' : 'film', { x, y, a: 1, down, only, roll: down ? Math.floor(held * TOWARD.rows) : 0 })
     if (and !== undefined && lead !== null) {
       paintKey(s, and, 'small', { x: SHEET.pad + Math.floor((SHEET.key - lead.w) / 2), y: y + room.h + LEAD, a: 1, down, only })
+    }
+    if (or !== undefined && too !== null) {
+      paintKey(s, or, 'small', { x: SHEET.pad + Math.floor((SHEET.key - too.w) / 2), y: y + above + LEAD, a: 1, down, only })
     }
     for (let i = 0; i < room.w && bar > 0 && !wheel; i++) {
       const c = down && i < held * room.w ? INK.lit : INK.side

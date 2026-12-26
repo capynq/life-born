@@ -7,7 +7,7 @@ import type { Film } from '../../hints/film/films'
 import type { Stage } from '../../hints/film/stage'
 
 /* Water that is turned by hand: the stone of a lake pushed or the ice of one melted, and her fire that leads it over snow, or from a river another way. */
-export type Turned = 'crack' | 'thaw' | 'branch'
+export type Turned = 'lean' | 'crack' | 'thaw' | 'branch'
 
 interface Spot {
   x: number
@@ -87,14 +87,16 @@ function led(k: Stage, way: readonly Spot[], green: number): void {
   k.hand(way[0].x, way[0].y, at.x - way[0].x, at.y - way[0].y)
 }
 
-export const RIVER: Record<'turn' | Turned, Film> = {
-  turn: { lasts: 4.4, down: HELD, still: [0.4, 0.84], play: (k) => {
+const PUSHED: Film = { lasts: 4.4, down: HELD, still: [0.4, 0.84], play: (k) => {
     lake(k, false)
     const leans = k.down
     hero(k, HIM.x - (leans ? 4 + k.held : 0), HIM.y, { left: true })
     k.hand(STONE.x, STONE.y)
-  } },
+  } }
 
+export const RIVER: Record<'turn' | Turned, Film> = {
+  turn: PUSHED,
+  lean: PUSHED,
   crack: { lasts: 4.4, down: HELD, still: [0.4, 0.84], play: (k) => {
     lake(k, true)
     hero(k, HIM.x + 4, HIM.y, { left: true })

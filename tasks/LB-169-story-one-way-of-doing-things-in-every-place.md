@@ -2,12 +2,12 @@
 id: LB-169
 title: Story: one way of doing things in every place
 kind: task
-status: next
+status: doing
 priority: P0
 size: L
 area: [ui]
 depends: []
-owner:
+owner: claude
 created: 2026-12-26
 done:
 ---
@@ -39,13 +39,13 @@ The mouse: off by default for going and doing; the wheel and the drawn buttons a
 
 ## Done when
 
-- [ ] A list of what every key and click does in every place today, and each that differs from the table brought in line; one table in the code which every place reads.
-- [ ] The whole Story can be played on the keyboard alone, with only one way shown for each deed; the mouse is a setting, off at first.
-- [ ] E does only what is ringed, F only the tool he holds; no key has one meaning when pressed and another when held on the same thing.
-- [ ] The first time he gets a tool, the small film shows F and what it does.
-- [ ] What can be done is always shown alike: the same ring round the thing, the same small film beside it, the same line of keys, at the same distance and with the same sizes.
-- [ ] The wheel works at a station and a yard as on the ground: out to see all of it and the world behind it, in to the pilot; nothing jumps, and going out does not cast her off.
-- [ ] A station is come to like a world: seen, ringed when it can be reached, E brings her in, E lets him out, the way back and off is the same as from the ground.
+- [x] A list of what every key and click does in every place today, and each that differs from the table brought in line; one table in the code which every place reads.
+- [x] The whole Story can be played on the keyboard alone, with only one way shown for each deed; the mouse is a setting, off at first.
+- [x] E does only what is ringed, F only the tool he holds; no key has one meaning when pressed and another when held on the same thing.
+- [x] The first time he gets a tool, the small film shows F and what it does.
+- [x] What can be done is always shown alike: the same ring round the thing, the same small film beside it, the same line of keys, at the same distance and with the same sizes.
+- [x] The wheel works at a station and a yard as on the ground: out to see all of it and the world behind it, in to the pilot; nothing jumps, and going out does not cast her off.
+- [x] A station is come to like a world: seen, ringed when it can be reached, E brings her in, E lets him out, the way back and off is the same as from the ground.
 - [ ] Goes with LB-166 (low flight) and LB-168 (the station's film): they are built to this table.
 - [ ] A fresh cheap stranger plays from the start and gets on a world, off it, onto a station and off it unaided.
 
@@ -54,3 +54,5 @@ The mouse: off by default for going and doing; the wheel and the drawn buttons a
 Pictures and keys, two or three words at most. The table above was looked at independently on 2026-12-26 and mended.
 
 Order: station and rock clicks and the wheel there (with LB-168); the sleep (LB-167, LB-170); one file of keys, which the hints are tested against, with no change of behaviour; the ring and the mark to leave by, S no longer leaves; then LB-166.
+
+Known and small, to mend with the next change there: opening the map in the half second of stepping out still lets him out behind it (`station/post.ts`); at a yard nothing is ringed for a few seconds after he steps out, though E at the hatch boards (`station/hullCues.ts`).

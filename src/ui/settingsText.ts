@@ -21,6 +21,7 @@ export const SETTING_LABELS = {
   forget: 'Forget saved',
   forgetArmed: 'Click again',
   selectGas: 'Select gas clouds',
+  mouseControl: 'Mouse control',
   stats: 'Stats',
 } as const
 
@@ -38,6 +39,7 @@ export const SETTING_TIPS = {
   export: 'Downloads this universe as one file, to open in any browser',
   open: 'Opens a universe file as a saved universe of its own',
   forget: 'Forget saved universes · clears every universe kept in this browser · asks for a second click first',
+  mouseControl: 'Mouse control · Story · off, the keys are the one way to go and do · on, clicks go and do as well',
   selectGas: 'Select gas clouds · on, they can be hovered and selected · off, clicks pass through them to what is beneath',
   stats: 'Stats (I) · frame rate and body counts under the age',
 } as const

@@ -2,15 +2,17 @@ import { HELD_S, STILL } from '../base/press.constants'
 import type { Screen } from '../base/screen'
 import type { Flight } from '../flight/flight'
 import type { Input } from '../flight/input'
+import { KEYS } from '../flight/keys.constants'
 import type { GlobeClient } from '../globes/globeClient'
 import { rigPrepsOf } from '../globes/rigPreps'
 import type { Spot } from '../hints/cue'
 import { canLand } from '../land/ground/groundWorld'
+import { ringOf } from '../land/near/rings'
 import type { World } from '../system/storySystem'
 import { paintTouch } from './paintTouch'
-import { REACH } from './touch.constants'
+import { REACH, RINGED } from './touch.constants'
 
-type Hand = Pick<Input, 'mx' | 'my' | 'held' | 'lost' | 'strayed' | 'clicked' | 'click'>
+type Hand = Pick<Input, 'mx' | 'my' | 'held' | 'lost' | 'strayed' | 'clicked' | 'click' | 'took'>
 
 /* Where she is to come down: a world, and the place on its disc in its radii. */
 export interface Landfall {
@@ -30,12 +32,20 @@ interface Press extends Landfall, Spot {
 export class Touch {
   private press: Press | null = null
   private sign: Spot | null = null
+  /* The place right under her, ringed: where the hand's key brings her down. */
+  ringed: Landfall | null = null
 
   constructor(private readonly flight: Flight, private readonly input: Hand, private readonly globes: Pick<GlobeClient, 'turnOf'>, private readonly calm: boolean) {}
 
   /* Before the flight's own step. The place to come down on, at the very moment the button is let go. */
-  step(dt: number): Landfall | null {
+  step(dt: number, taken = false): Landfall | null {
     const { input, flight } = this
+    this.ringed = taken ? null : this.below()
+    const at = this.ringed
+    if (at !== null && input.took(KEYS.hand[0])) {
+      this.drop()
+      return at
+    }
     if (input.clicked) {
       this.sign = null
       this.press = this.under()
@@ -66,6 +76,23 @@ export class Touch {
     return null
   }
 
+  private over(): World | null {
+    const { flight: { ship, whole } } = this
+    const { world } = ship.field
+    return world === null || whole.open || Math.hypot(ship.x - world.x, ship.y - world.y) > world.r * REACH.ship ? null : world
+  }
+
+  private below(): Landfall | null {
+    const world = this.over()
+    if (world === null || !canLand(rigPrepsOf(this.flight.system)[world.id].prep) || this.globes.turnOf(world.id) === null) {
+      return null
+    }
+    const { ship } = this.flight
+    const [u, v] = [(ship.x - world.x) / world.r, (ship.y - world.y) / world.r]
+    const k = Math.min(1, REACH.under / Math.hypot(u, v))
+    return { world, u: u * k, v: v * k }
+  }
+
   /* Where one clicked for a landing that cannot be; it is told once. */
   refused(): Spot | null {
     const { sign } = this
@@ -75,15 +102,16 @@ export class Touch {
 
   /* Something else came between. */
   drop(): void {
+    this.ringed = null
     this.press = null
     this.sign = null
   }
 
   /* What the pointer is on of the world she hangs over. */
   private under(): Press | null {
-    const { flight: { lens, ship, system, whole }, input: { mx, my }, globes } = this
-    const { world } = ship.field
-    if (world === null || whole.open || Math.hypot(ship.x - world.x, ship.y - world.y) > world.r * REACH.ship) {
+    const { flight: { lens, system }, input: { mx, my }, globes } = this
+    const world = this.over()
+    if (world === null) {
       return null
     }
     const r = world.r * lens.z
@@ -95,8 +123,22 @@ export class Touch {
   }
 
   paint(s: Screen): void {
+    this.paintRinged(s)
     if (this.press !== null) {
       paintTouch(s, this.press.x, this.press.y, this.calm ? null : this.press.s / HELD_S)
+    }
+  }
+
+  private paintRinged(s: Screen): void {
+    const { ringed, flight: { lens } } = this
+    if (ringed !== null) {
+      const { world, u, v } = ringed
+      const r = world.r * lens.z
+      const { rx, ry, thick, ink, a } = RINGED
+      const at = { x: lens.x(world.x) + u * r, y: lens.y(world.y) + v * r }
+      for (let n = 0; n < thick; n++) {
+        ringOf(s, { ...at, rx: rx + n, ry: ry + n }, ink, a)
+      }
     }
   }
 }

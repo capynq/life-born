@@ -32,10 +32,21 @@ function wordOf(map: Seen, light: Light, home: boolean): string | null {
   return map.foot ? WORDS.ship : WORDS.bare
 }
 
-/* What the pointer is on, and what was clicked just now; the click is used up. The first of all lights is her own. */
-export function asked(map: Seen, input: Pick<Input, 'mx' | 'my' | 'seen' | 'click'>, all: readonly Light[], known: Known): [over: Word | null, clicked: Word | null] {
+/* What the pointer is on, and what was just asked for, by a click or, `keyed`, by the key for a leap that cannot be; the click is used up. The first of all lights is her own. */
+export function asked(map: Seen, input: Pick<Input, 'mx' | 'my' | 'seen' | 'click'>, all: readonly Light[], known: Known, keyed: Light | null = null): [over: Word | null, clicked: Word | null] {
   const clicked = input.click()
-  if (!map.open || !input.seen) {
+  if (!map.open) {
+    return [null, null]
+  }
+  const said = (light: Light): Word | null => {
+    const word = wordOf(map, light, light === all[0])
+    const at = map.at(light)
+    return word === null ? null : { word, at, star: true, far: word === '' || word === WORDS.far, under: known.over(at) }
+  }
+  if (keyed !== null) {
+    return [null, said(keyed)]
+  }
+  if (!input.seen) {
     return [null, null]
   }
   const { mx, my } = input
@@ -46,10 +57,5 @@ export function asked(map: Seen, input: Pick<Input, 'mx' | 'my' | 'seen' | 'clic
   }
   const onto: Onto = { x: (k) => map.at(k).x, y: (k) => map.at(k).y }
   const light = underPointer(all, onto, mx, my)
-  const word = light === null ? null : wordOf(map, light, light === all[0])
-  if (light === null || word === null) {
-    return [over, null]
-  }
-  const at = map.at(light)
-  return [over, { word, at, star: true, far: word === '' || word === WORDS.far, under: known.over(at) }]
+  return [over, light === null ? null : said(light)]
 }

@@ -15,6 +15,8 @@ export interface Settings {
   autosave?: boolean
   nebulae?: NebulaeLevel
   selectGas?: boolean
+  /* Story: the buttons of the mouse go and do. Off, the keys are the one way; absent is off. */
+  mouseControl?: boolean
   director?: boolean
   tourWorlds?: boolean
 }
@@ -52,6 +54,7 @@ export function parseSettings(raw: string | null): Settings {
       ...(typeof data?.autosave === 'boolean' ? { autosave: data.autosave } : {}),
       ...(isNebulae(data?.nebulae) && data.nebulae !== DEFAULT_NEBULAE ? { nebulae: data.nebulae } : {}),
       ...(data?.selectGas === true ? { selectGas: true } : {}),
+      ...(data?.mouseControl === true ? { mouseControl: true } : {}),
       ...(data?.director === false ? { director: false } : {}),
       ...(data?.tourWorlds === true ? { tourWorlds: true } : {}),
     }
@@ -76,6 +79,9 @@ export function updateSettings(store: KeyValueStorage, patch: Partial<Settings>)
   if (next.selectGas !== true) {
     delete next.selectGas
   }
+  if (next.mouseControl !== true) {
+    delete next.mouseControl
+  }
   if (next.director !== false) {
     delete next.director
   }
@@ -88,6 +94,10 @@ export function updateSettings(store: KeyValueStorage, patch: Partial<Settings>)
 
 export function nebulaeOf(settings: Settings): NebulaeLevel {
   return settings.nebulae ?? DEFAULT_NEBULAE
+}
+
+export function mouseControlOf(settings: Settings): boolean {
+  return settings.mouseControl === true
 }
 
 export function selectGasOf(settings: Settings): boolean {

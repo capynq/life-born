@@ -1,5 +1,5 @@
 import type { Cue } from './cue'
-import { HATCH, MANNERS, ON_WORLD, type Way } from './hints.constants'
+import { HATCH, LEAN_WAY, MANNERS, ON_WORLD, type Way } from './hints.constants'
 
 const hatch = (film: Cue['film']): boolean => film === 'hullOut' || film === 'hullBoard'
 
@@ -7,4 +7,4 @@ const hatch = (film: Cue['film']): boolean => film === 'hullOut' || film === 'hu
 export const mouseWay = ({ act, film }: Pick<Cue, 'act' | 'film'>): Way => (film === 'sweep' ? ON_WORLD : hatch(film) ? HATCH : MANNERS[act].mouse)
 
 /* And how the keys do. */
-export const keyWay = ({ act, film }: Pick<Cue, 'act' | 'film'>): Way => (hatch(film) ? HATCH : MANNERS[act].keys)
+export const keyWay = ({ act, film }: Pick<Cue, 'act' | 'film'>): Way => (hatch(film) ? HATCH : film === 'lean' ? LEAN_WAY : MANNERS[act].keys)

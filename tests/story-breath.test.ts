@@ -160,7 +160,7 @@ describe('on foot', () => {
     run(STOPS.stands + 0.3)
     expect(pilot.spent).toBe(true)
     let fresh = true
-    Object.assign(input, { down: (a: string) => (a === 'KeyE' ? 1 : 0), took: (code: string) => code === 'KeyE' && fresh && !(fresh = false) })
+    Object.assign(input, { down: (a: string) => (a === 'KeyF' ? 1 : 0), took: (code: string) => code === 'KeyF' && fresh && !(fresh = false) })
     run(3 * DT)
     expect(hands.busy).toBe(true)
     expect(pilot.spent).toBe(false)

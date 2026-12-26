@@ -176,6 +176,17 @@ export class Folk {
     return this.found(x, y, ({ giving }, who) => giving.owes(who))
   }
 
+  /* The same within reach of him, for the key. */
+  owedBy(from: Cell): Met | null {
+    for (const place of this.places) {
+      const who = place.folk.find((k) => place.giving.owes(k) && !k.hidden && apart(k, from) < HAND.reach)
+      if (who !== undefined) {
+        return { at: who, near: nearTo(place) }
+      }
+    }
+    return null
+  }
+
   private found(x: number, y: number, which: (place: Place, who: Person) => boolean): Met | null {
     for (const place of this.places) {
       const who = place.folk.find((k) => which(place, k) && !k.hidden && Math.abs(k.col - x) < WHO.half && Math.abs(seenAt(this.here, k) - WHO.up - y) < WHO.high)

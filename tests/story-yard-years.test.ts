@@ -72,7 +72,7 @@ describe('the years go on while he is busy with a plate', () => {
     const { rim } = r.yard.plates
     r.scene.walker.put(rim!.middle.x, Math.floor(rim!.middle.y) - 40)
     r.go(1)
-    r.go(0.6, ['KeyE'])
+    r.go(0.6, ['KeyF'])
     expect(r.yard.weld.busy).toBe(true)
     r.year(at(2.02))
     r.go(4)

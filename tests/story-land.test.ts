@@ -255,10 +255,12 @@ describe('aboard', () => {
     return board.step(0.05, will(w), aim, news())
   }
 
-  test('up, out and a little aside, by the mouse and by the keys', () => {
-    expect(wants({ keys: true, y: -1 })).toBe('rise')
+  test('up by a held Shift, out by E, and a little aside by any of WASD', () => {
+    expect(wants({ rise: true })).toBe('rise')
     expect(wants({ click }, { ship: false, mark: true, smoke: false })).toBe('rise')
-    expect(wants({ keys: true, y: 1 })).toBe('out')
+    expect(wants({}, { ...nowhere, out: true })).toBe('out')
+    expect(wants({ keys: true, y: -1 })).toBe('hover')
+    expect(wants({ keys: true, y: 1 })).toBe('hover')
     expect(wants({ click })).toBe('out')
     expect(wants({ keys: true, x: 1 })).toBe('hover')
     expect(wants({ click }, { ship: true, mark: false, smoke: false })).toBeNull()
@@ -266,11 +268,11 @@ describe('aboard', () => {
 
   test('the key that brought him in does nothing until it was let go', () => {
     const board = new Aboard(() => undefined, true)
-    const up = will({ keys: true, y: -1 })
+    const up = will({ keys: true, x: 1 })
     board.enter()
     expect(board.step(0.05, up, nowhere, news())).toBeNull()
     board.step(0.05, will(), nowhere, news())
-    expect(board.step(0.05, up, nowhere, news())).toBe('rise')
+    expect(board.step(0.05, up, nowhere, news())).toBe('hover')
   })
 })
 

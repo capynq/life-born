@@ -19,6 +19,8 @@ export class Berth implements Anchor {
   vy = 0
   state: 'free' | 'drawn' | 'held' = 'free'
   known = false
+  /* He waits to step out. */
+  hurries = false
   /* She has just left, and it does not draw her back by itself. */
   private left = false
   /* How fast she moves against it, in the world's radii. */
@@ -125,7 +127,7 @@ export class Berth implements Anchor {
   }
 
   private draw(s: Hull, dt: number): void {
-    this.soft.step(1, dt)
+    this.soft.step(1, this.hurries ? dt * CATCH.haste : dt)
     this.drawnS += dt
     const f = smooth(0, 1, this.drawnS / CATCH.overS)
     s.x = this.x + this.from.x * (1 - f)
@@ -155,6 +157,7 @@ export class Berth implements Anchor {
   /* The clamp lets go of her. */
   loose(): void {
     this.state = 'free'
+    this.hurries = false
     this.left = true
     this.speed = 0
   }

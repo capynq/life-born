@@ -1,8 +1,9 @@
 import { clamp, smooth } from '../base/math'
 import { Soft } from '../base/soft'
 import type { Input } from '../flight/input'
-import { DRAW, KEYS } from './map.constants'
+import { DRAW } from './map.constants'
 import type { Wheel } from './wheel'
+import { KEYS } from '../flight/keys.constants'
 
 /* How far the view is drawn back from her to the stars: 0 where she is, 1 with the whole universe in the picture. Its key and its button alone open and shut it; the wheel moves within it. */
 export class Draw {
@@ -22,7 +23,7 @@ export class Draw {
   /* Whether one asks for the stars, while the view is at her: whatever was drawn before is over. */
   asked(): boolean {
     this.rest()
-    const wants = this.input.took(KEYS.map)
+    const wants = this.input.took(KEYS.map[0])
     this.to = wants || this.pressed ? this.first : 0
     this.pressed = false
     return this.to > 0
@@ -51,7 +52,7 @@ export class Draw {
   /* Pressed in vain they are taken all the same, so that they do nothing later either. */
   private keys(bound: boolean): number {
     const { input } = this
-    const goes = [KEYS.map, KEYS.home].map((key) => input.took(key)).includes(true) || this.pressed
+    const goes = [KEYS.map[0], KEYS.back[0]].map((key) => input.took(key)).includes(true) || this.pressed
     this.pressed = false
     if (goes && !bound) {
       this.to = this.leaves ? this.first : 0
@@ -90,4 +91,4 @@ export class Draw {
 }
 
 /* The two keys that do what the wheel does, in its notches. */
-export const notchesOf = (input: Pick<Input, 'took'>): number => (input.took(KEYS.out) ? DRAW.key : 0) - (input.took(KEYS.near) ? DRAW.key : 0)
+export const notchesOf = (input: Pick<Input, 'took'>): number => (input.took(KEYS.farther[0]) ? DRAW.key : 0) - (input.took(KEYS.nearer[0]) ? DRAW.key : 0)

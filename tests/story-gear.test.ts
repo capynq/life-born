@@ -140,7 +140,7 @@ function scene(gear?: Gear) {
   ship.z.put(0)
   const pilot = new Pilot()
   pilot.put({ col: ship.col, row: ship.row + 40 }, null)
-  const works = new Works({ here, ship, pilot, needs: new Needs(), finds: new Finds(noFinds(null)), puffs: new Puffs(), tracks: new Tracks(), yard: noYard(), gear, water: () => null, sow: () => undefined, worldOf: () => null, folk: { at: () => null, owed: () => null, ask: () => undefined, waiting: () => null, take: () => null, flying: () => [], refuse: () => undefined, among: () => false, beside: () => false } })
+  const works = new Works({ here, ship, pilot, needs: new Needs(), finds: new Finds(noFinds(null)), puffs: new Puffs(), tracks: new Tracks(), yard: noYard(), gear, water: () => null, sow: () => undefined, worldOf: () => null, folk: { at: () => null, owed: () => null, ask: () => undefined, owedBy: () => null, waiting: () => null, take: () => null, flying: () => [], refuse: () => undefined, among: () => false, beside: () => false } })
   works.arrive(GROUND, PREP, { sysId: 5, slot: 3, moon: -1, spot: GROUND.spot })
   const { hands } = works
   const { things } = works.bench.yard
@@ -148,7 +148,7 @@ function scene(gear?: Gear) {
   const still: Reach = { x: -999, y: -999, held: false, key: false, pressed: false, wx: 0, wy: 0 }
   const run = (s: number, r: Partial<Reach> = {}): void => {
     for (let k = 0; k < s / DT; k++) {
-      hands.step(DT, { ...still, ...r, pressed: k === 0 && r.pressed === true, pick: k === 0 ? r.pick : -1 })
+      hands.step(DT, { ...still, ...r, pressed: k === 0 && r.pressed === true, tooled: k === 0 && r.tooled === true, pick: k === 0 ? r.pick : -1 })
       if (!hands.busy) {
         pilot.step(DT, 0, 0, here, works.blocked)
       }
@@ -236,7 +236,7 @@ describe('gear in the hands', () => {
     key.run(0.2)
     key.pilot.look = 0
     const stood = key.pilot.col
-    key.run(4, { key: true, pressed: true })
+    key.run(4, { key: true, tooled: true })
     expect([key.pilot.col, key.hands.busy, near.col > stood + ARM.reach]).toEqual([stood, false, true])
   })
 
@@ -278,24 +278,22 @@ describe('gear in the hands', () => {
     expect(Math.hypot(s.pilot.col - stand.col, s.pilot.row - stand.row)).toBeLessThan(30)
   })
 
-  test('the key does the same toward where he looks: short it takes, held it uses gear', () => {
+  test('toward where he looks the hand\'s key takes and the tool\'s key uses gear', () => {
     const s = scene(bar())
     const k = s.iron(14)
     const from = k.col
     s.run(0.2)
     s.pilot.look = 0
-    s.run(0.5, { key: true, pressed: true })
+    s.run(0.5, { key: true, tooled: true })
     expect(s.hands.held.item).toBeNull()
     expect(k.col).toBeGreaterThan(from + 8)
 
-    const short = scene(bar())
-    short.iron(14)
-    short.run(0.2)
-    short.pilot.look = 0
-    short.run(0.1, { key: true, pressed: true })
-    expect(short.hands.held.item).toBeNull()
-    short.run(0.05)
-    expect(short.hands.held.item?.kind).toBe('iron')
+    const hand = scene(bar())
+    hand.iron(14)
+    hand.run(0.2)
+    hand.pilot.look = 0
+    hand.run(0.15, { pressed: true })
+    expect(hand.hands.held.item?.kind).toBe('iron')
   })
 
   test('a villager who is owed a thing is asked by a short press, and gear is turned on him only held and taken in hand', () => {
@@ -360,7 +358,7 @@ describe('gear in the hands', () => {
     expect(s.hands.busy).toBe(true)
   })
 
-  test('with the torch in hand the key welds what empty hands would', () => {
+  test('with the torch in hand the tool\'s key welds what empty hands would', () => {
     const run = (taken: boolean): { busy: boolean; held: string | null; reach: number } => {
       const s = scene()
       s.hands.spots.seams.push(new Seam('window', { kind: 'iron', shape: 0, id: NO_ID }))
@@ -375,7 +373,7 @@ describe('gear in the hands', () => {
       s.run(0.2)
       s.pilot.look = Math.PI
       s.run(0.1, { pick: taken ? 0 : -1 })
-      s.run(0.5, { key: true, pressed: true })
+      s.run(0.5, { key: true, tooled: true })
       return { busy: s.hands.busy, held: s.hands.held.item?.kind ?? null, reach: off }
     }
     const bare = run(false)
@@ -385,7 +383,7 @@ describe('gear in the hands', () => {
     expect(run(true)).toEqual(bare)
   })
 
-  test('a seam by him is welded by the key at once, with the torch in hand or not', () => {
+  test('a seam by him is welded by the tool\'s key at once, with the torch in hand or not', () => {
     for (const pick of [-1, 0]) {
       const s = scene()
       s.hands.spots.seams.push(new Seam('window', { kind: 'iron', shape: 0, id: NO_ID }))
@@ -393,12 +391,12 @@ describe('gear in the hands', () => {
       const at = s.hands.spots.at('window')
       s.pilot.look = Math.atan2((at.y - seenAt(s.here, s.pilot) + ARM.breast / 2) / FORE, at.x - s.pilot.col)
       s.run(DT, { pick })
-      s.run(DT, { key: true, pressed: true })
-      expect([s.hands.busy, s.hands.either]).toMatchObject([true, { choice: { walks: false } }])
+      s.run(DT, { key: true, tooled: true })
+      expect(s.hands.busy).toBe(true)
     }
   })
 
-  test('with another thing in hand that answers a seam by him is welded unless that thing is at hand and the key is held', () => {
+  test('with another thing in hand that answers a seam by him is welded unless that thing is at hand', () => {
     const run = (near: boolean, held: number): { seam: boolean; used: boolean } => {
       const s = scene(bar())
       s.hands.spots.seams.push(new Seam('window', { kind: 'iron', shape: 0, id: NO_ID }))
@@ -407,7 +405,7 @@ describe('gear in the hands', () => {
       let used = false
       s.hands.answerers.add({ aim: (force) => (force === 'push' ? { at, off: 0, stand: at, near: () => near, hit: () => (used = true) } : null) })
       s.run(DT, { pick: 1 })
-      s.run(DT, { key: true, pressed: true })
+      s.run(DT, { key: true, tooled: true })
       const first = s.hands.use.target instanceof Melting
       s.run(held, { key: true })
       return { seam: first || s.hands.use.target instanceof Melting, used }
@@ -416,7 +414,7 @@ describe('gear in the hands', () => {
     expect(run(false, 1)).toEqual({ seam: true, used: false })
   })
 
-  test('the key forgets a press still waiting, so what it lifts is not lost under another', () => {
+  test('the hand\'s key forgets a press still waiting, so what it lifts is not lost under another', () => {
     const s = scene(bar())
     const k = s.iron(26)
     const other = s.iron(-12)
@@ -425,7 +423,7 @@ describe('gear in the hands', () => {
     s.pilot.look = Math.PI
     const at = s.press(k)
     s.run(0.05, { ...at, held: true })
-    s.run(DT, { ...at, held: true, key: true, pressed: true })
+    s.run(DT, { ...at, held: true, pressed: true })
     s.run(0.5, at)
     expect([s.hands.held.item?.kind, s.works.bench.yard.things]).toEqual(['water', [k]])
   })

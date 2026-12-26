@@ -52,6 +52,31 @@ export const MOUSE_DOWN = [
   '..#ooooo#..',
   '...#####...',
 ] as const
+/* The Space bar, beside the mouse: the key that does the same. */
+export const SPACE_UP = [
+  '.###############.',
+  '#ooooooooooooooo#',
+  '#ooooooooooooooo#',
+  '#ooooooooooooooo#',
+  '#ooo#ooooooo#ooo#',
+  '#ooo#########ooo#',
+  '#ooooooooooooooo#',
+  '#ooooooooooooooo#',
+  '#################',
+  '.xxxxxxxxxxxxxxx.',
+] as const
+export const SPACE_DOWN = [
+  '.................',
+  '.###############.',
+  '#ooooooooooooooo#',
+  '#ooooooooooooooo#',
+  '#ooooooooooooooo#',
+  '#ooo*ooooooo*ooo#',
+  '#ooo*********ooo#',
+  '#ooooooooooooooo#',
+  '#ooooooooooooooo#',
+  '#################',
+] as const
 export const GLOVE = [
   '...##.......',
   '..#oo#......',

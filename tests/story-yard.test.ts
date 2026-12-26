@@ -268,7 +268,7 @@ describe('she comes to a yard', () => {
     return r
   }
 
-  test('sees all of it small, then it closes in and he steps out, back in and away, and nothing ever jumps', () => {
+  test('sees all of it small, steps out at once while it closes in behind him, back in and away, and nothing ever jumps', () => {
     const r = there(0.6)
     const post = beside(r, 0.02)
     const { scene: { flight } } = stayOf(r)
@@ -296,7 +296,9 @@ describe('she comes to a yard', () => {
       most = Math.max(most, ...now.map((v, k) => Math.abs(v - (last ?? now)[k])))
       last = now
     }
-    expect(r.until(() => { watch(); return post.out }, 600)).toBe(true)
+    expect(r.until(() => { watch(); return post.out }, 60)).toBe(true)
+    expect(post.berth.zoom.z).toBeLessThan(1)
+    expect(r.until(() => { watch(); return post.berth.zoom.rests }, 600)).toBe(true)
     for (let k = 0; k < 60; k++) {
       r.tick()
       watch()

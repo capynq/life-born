@@ -54,6 +54,8 @@ export type Place = 'none' | 'waits' | 'drift' | 'cold' | 'fly' | 'over' | 'by' 
 /* What a scene tells of what can be done in it. */
 export interface Tells {
   readonly place?: Place
+  /* The piece of gear the tool's key uses now is the chosen one. */
+  readonly gear?: { readonly chosen: string | null }
   /* All that can be done now, the most wanted first. */
   cues?(): readonly Cue[]
   /* What this key does here when it is held; null where a tap is enough or nothing comes of it. */

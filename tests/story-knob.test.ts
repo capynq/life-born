@@ -31,7 +31,7 @@ function weld(who: number): Knob | null {
   for (let k = 0; k < 60 / DT && seam.left > 0; k++) {
     const left = seam.left
     const [x, y] = WAYS[way]
-    hands.step(DT, { x: -999, y: -999, held: false, key: true, pressed: !hands.busy, wx: x, wy: y })
+    hands.step(DT, { x: -999, y: -999, held: false, key: true, pressed: false, tooled: !hands.busy, wx: x, wy: y })
     shut = seam.left < left ? 0 : shut + DT
     if (shut > 0.12 + 0.2 * hash(who + k, 7)) {
       way = (way + turn + 8) % 8

@@ -35,6 +35,7 @@ import { Told } from './told/told'
 import { berthOf, nextOf, type Spot } from './stars/room'
 import { Standing } from './stars/standing'
 import { paintHome, paintStars, sizeOf } from './suns'
+import { KEYS } from '../flight/keys.constants'
 
 const STILL: Hands = { down: () => 0, click: () => false, held: false, mx: 0, my: 0 }
 
@@ -127,7 +128,7 @@ export class MapScene implements Scene {
     this.aboard = { voice: scene.voice, scout: scene.scout }
     this.mx = input.mx
     this.my = input.my
-    input.forget()
+    input.letGo()
     if (!this.foot) {
       scene.hands = STILL
       scene.sky = (s) => this.behindAll(s)
@@ -200,7 +201,8 @@ export class MapScene implements Scene {
       this.steer(dt)
       this.reach(dt)
     }
-    const [over, clicked] = asked(this, input, this.standing.all, this.known)
+    const tried = input.took(KEYS.hop[0])
+    const [over, clicked] = asked(this, input, this.standing.all, this.known, tried && this.on?.open === false ? this.on : null)
     this.told.step(dt, over, clicked)
     if (clicked?.far === true) {
       this.bounds.ask()
@@ -268,10 +270,11 @@ export class MapScene implements Scene {
   /* Her nose follows the star one points at, or the keys. */
   private steer(dt: number): void {
     const { input } = this.ports
-    const side = input.down('KeyD', 'ArrowRight') - input.down('KeyA', 'ArrowLeft')
+    const side = input.down(...KEYS.right) - input.down(...KEYS.left)
     if (Math.abs(input.mx - this.mx) + Math.abs(input.my - this.my) > 1) {
       this.mouse = true
     }
+    this.mouse &&= input.mouse
     this.mx = input.mx
     this.my = input.my
     if (side !== 0) {
@@ -296,7 +299,7 @@ export class MapScene implements Scene {
 
   private get pressed(): boolean {
     const { input } = this.ports
-    return (this.mouse && input.held) || input.down('KeyW', 'ArrowUp') + input.down('Space') > 0
+    return (this.mouse && input.held) || input.down(KEYS.hop[0]) === 1
   }
 
   private reach(dt: number): void {
@@ -312,7 +315,7 @@ export class MapScene implements Scene {
     const goes = filling.step(dt, held, needs.fuel)
     this.comes(dt, filling.bound ?? held)
     showPrice(needs, open === null ? 0 : yearsOf(open.units), dt)
-    const reads = readable(on) && (input.aim || input.down('KeyQ') === 1)
+    const reads = readable(on) && (input.aim || input.down(KEYS.look[0]) === 1)
     this.readS = reads ? this.readS + dt : 0
     if (on !== null && this.readS > READING.holdS && chart.of(on.id) === undefined && year() > 0) {
       read(on.id)

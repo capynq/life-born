@@ -62,7 +62,7 @@ export const PLUG = { r: 8, heaves: 1.7, slips: 0.6, rides: 150, melts: 0.5, flo
 export const SHIVER = { near: 74, every: 2.1, lasts: 0.55, drops: 16 } as const
 
 /* His shoulder: how near he must be to a thing, how much farther his gear reaches, how near a press must be to it, how far off he stands to it, on how many sides he looks for a dry place and how level that is, and from how far a hint leads to it. */
-export const LEAN = { seen: 190, reach: 19, gear: 4, press: 12, stands: 13, ways: 16, even: 5 } as const
+export const LEAN = { seen: 190, reach: 19, gear: 4, press: 12, into: 0.7, stands: 13, ways: 16, even: 5 } as const
 
 /* What the scanner's light finds of a lake that is held back: how near before him it looks for what seeps from it, and how large that and the stone are to it. */
 export const SCENT = { ahead: 60, seep: 9, stone: 12 } as const

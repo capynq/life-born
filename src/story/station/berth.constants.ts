@@ -16,8 +16,8 @@ export const OUTWARD = 0.03
 /* Space holds still about it: from where on, from where on wholly, and how fast she goes there, all in radii. */
 export const CALM = { far: 1, near: 0.32, pace: 0.24 } as const
 
-/* From here on it draws her in by itself, when she is this slow, in radii; how long that takes, and how far she has to leave before it does so again. Faster than `parts` she is on her way off. */
-export const CATCH = { at: 0.08, slow: 0.3, overS: 1.4, again: 0.17, parts: 0.02 } as const
+/* From here on it draws her in by itself, when she is this slow, in radii; how long that takes, and how far she has to leave before it does so again. Faster than `parts` she is on her way off. While he waits to step out, the view comes to her `haste` times as fast. */
+export const CATCH = { at: 0.08, slow: 0.3, overS: 1.4, again: 0.17, parts: 0.02, haste: 5 } as const
 
 /* How wide it is seen before one is near, in the radii of its world: less than a moon there, a yard more than a post. Below `least` of its own cells only its lamp is seen. */
 export const FAR_SIZE = { post: 0.2, great: 0.32, least: 0.003 } as const

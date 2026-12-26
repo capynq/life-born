@@ -1,13 +1,15 @@
 import type { Input } from '../../flight/input'
+import { Passed } from '../../base/passed'
 import type { Plan, Spot } from '../plans/plan'
 import type { Relay } from '../relay/relay'
 import { SETS } from '../relay/relay.constants'
 import { standAt } from '../walk/roads'
-import type { Walker } from '../walk/walker'
+import { still, type Asked, type Walker } from '../walk/walker'
 import { isJob, type Job, type Yard } from '../yard/yard'
 import type { Carry } from './carry'
 import { ARM, type Load } from './carry.constants'
 import type { Lies, Lying } from './lying'
+import { KEYS, MOVES } from '../../flight/keys.constants'
 
 /* What his hand goes to: a thing, his ship, the bare end of a rod, or work at the yard. */
 type Goal = Load | 'ship' | 'rod' | Job
@@ -31,12 +33,15 @@ const near = (a: Spot, b: Spot, r: number): boolean => Math.hypot(a.x - b.x, a.y
 export class Errands {
   /* What he goes to do. */
   goal: Goal | null = null
+  private readonly passed = new Passed(MOVES)
 
   constructor(private readonly at: With, private readonly plan: Plan) {}
 
   /* What his hand can reach now: a thing that lies there, or his ship. */
   get reach(): Goal | null {
-    return this.at.lying.near(this.at.walker.middle, ARM.reach)?.load ?? this.at.yard?.near(this.at.walker.middle)?.job ?? (this.byRod ? 'rod' : this.byShip ? 'ship' : null)
+    const job = this.at.yard?.near(this.at.walker.middle)?.job
+    /* A gap is for the torch, not for the hand. */
+    return this.at.lying.near(this.at.walker.middle, ARM.reach)?.load ?? (job === 'gap' ? null : job) ?? (this.byRod ? 'rod' : this.byShip ? 'ship' : null)
   }
 
   /* He has the tip with him, and the place it belongs to is empty and near. */
@@ -80,18 +85,23 @@ export class Errands {
     return what === 'ship' ? this.byShip : what === 'rod' ? this.byRod : this.at.lying.all.some((k) => k.load === what && near(k, this.at.walker.middle, ARM.reach))
   }
 
-  /* `moved`: he goes another way by himself; `clicked`: a place that was pointed at just now. */
-  step(moved: boolean, clicked: Spot | null): void {
-    const { input } = this.at
-    if (moved) {
+  /* `asked`: what the keys ask of him now, which may be to go another way; `clicked`: a place that was pointed at just now. */
+  step(asked: Asked, clicked: Spot | null): void {
+    const { input, walker } = this.at
+    if (this.passed.only(input) && this.goal !== null && walker.bound) {
+      Object.assign(asked, still())
+    }
+    if (asked.side !== 0 || asked.spring || asked.drawn !== null) {
       this.goal = null
     }
     if (clicked !== null) {
       this.point(clicked)
     }
     const { reach } = this
-    if (input.took('KeyE')) {
-      this.takes(reach)
+    if (input.took(KEYS.hand[0]) && this.takes(reach)) {
+      /* The keys that were down already call it off no more. */
+      this.passed.take(input)
+      Object.assign(asked, still())
     }
     if (this.goal !== null && this.there(this.goal)) {
       const what = this.goal
@@ -110,16 +120,18 @@ export class Errands {
   }
 
   /* He goes up to what is over him; with nothing at all there for his hand he shakes his head: the key was heard. */
-  private takes(reach: Goal | null): void {
+  private takes(reach: Goal | null): boolean {
     const { above, at: { walker } } = this
     if (reach !== null) {
       this.does(reach)
     } else if (above !== null) {
       this.goal = above.load
       walker.go(above.x, above.y)
+      return true
     } else if (!walker.bound) {
       walker.refuse(walker.body.x + (walker.left ? -1 : 1))
     }
+    return false
   }
 
   private point(at: Spot): void {

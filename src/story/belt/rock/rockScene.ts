@@ -29,6 +29,7 @@ import { BOARDS, CUES, PASSER } from './rock.constants'
 import { Seam } from './flame/seam'
 import { Torchlight } from './flame/torchlight'
 import { Working } from './flame/working'
+import { KEYS } from '../../flight/keys.constants'
 
 export interface RockPorts {
   input: Input
@@ -161,9 +162,9 @@ export class RockScene {
 
   private work(dt: number): void {
     const { torch, working, pointer, ports: { input } } = this
-    const wx = input.down('KeyD', 'ArrowRight') - input.down('KeyA', 'ArrowLeft')
-    const wy = input.down('KeyS', 'ArrowDown') - input.down('KeyW', 'ArrowUp')
-    working.step(dt, { ...pointer, held: input.held, key: input.down('KeyE') === 1, wx, wy })
+    const wx = input.down(...KEYS.right) - input.down(...KEYS.left)
+    const wy = input.down(...KEYS.astern) - input.down(...KEYS.ahead)
+    working.step(dt, { ...pointer, held: input.held, key: input.down(KEYS.tool[0]) === 1, wx, wy })
     this.answerers.step(dt)
     torch.step(dt)
   }
@@ -228,8 +229,6 @@ export class RockScene {
       ports.did('stow')
       ports.gives(rock, load, tows.shift() as Lode)
     }
-    /* A press that found nothing for his hand does nothing later. */
-    ports.input.took('KeyE')
   }
 
   private move(dt: number): void {
@@ -295,7 +294,7 @@ export class RockScene {
   /* The button that sent him to a thing is still down: he goes there, and not after the pointer. */
   private get sent(): boolean {
     const { errand, ports: { input } } = this
-    return errand !== null && errand !== 'ship' && input.held && input.down('KeyA', 'ArrowLeft') + input.down('KeyD', 'ArrowRight') === 0
+    return errand !== null && errand !== 'ship' && input.held && input.down(...KEYS.left) + input.down(...KEYS.right) === 0
   }
 
   get byShip(): boolean {
@@ -313,7 +312,7 @@ export class RockScene {
     if (clicked !== null) {
       this.point(clicked)
     }
-    if (this.byShip && (this.errand === 'ship' || input.took('KeyE'))) {
+    if (this.byShip && (this.errand === 'ship' || input.took(KEYS.hand[0]))) {
       this.errand = null
       this.walker.stop()
       this.board()

@@ -8,6 +8,7 @@ import { BIT } from '../trail/trail.constants'
 import { KINDLE } from './adrift.constants'
 import { coldHands } from './coldHands'
 import type { DrySpark } from './drySpark'
+import { KEYS } from '../flight/keys.constants'
 
 const FIRE: RGB = [255, 190, 110]
 
@@ -66,7 +67,7 @@ export class Kindle implements Scene {
       return
     }
     this.waited += dt
-    const asked = input.down('KeyW', 'ArrowUp') + input.down('ShiftLeft', 'ShiftRight') > 0 || input.held || this.waited > KINDLE.selfS
+    const asked = input.down(...KEYS.ahead) + input.down(...KEYS.shift) > 0 || input.held || this.waited > KINDLE.selfS
     const was = this.held
     this.held = clamp(asked ? was + dt / KINDLE.holdS : was - dt / KINDLE.sinks)
     if (asked && (was === 0 || KINDLE.coughs.some((at) => was < at && this.held >= at))) {

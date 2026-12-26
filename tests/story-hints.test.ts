@@ -15,7 +15,7 @@ import { Lore } from '../src/story/lore/lore'
 const cue = (act: Act): Cue => ({ act, x: 100, y: 100 })
 const kept = () => {
   const lore = new Lore()
-  const hints = new Hints(lore, { byMouse: true })
+  const hints = new Hints(lore, { mouse: true })
   const run = (secs: number, ...acts: Act[]): Act | null => {
     for (let t = 0; t < secs; t += 1 / 60) {
       hints.step(1 / 60, { place: 'foot', cues: () => acts.map(cue) })
@@ -102,7 +102,7 @@ describe('a hint', () => {
     const weld: Cue = { act: 'weld', x: 360, y: 200, pair: true }
     const home: Cue = { act: 'aboard', x: 420, y: 250, pair: true, still: true }
     const painted = (cues: readonly Cue[]): { films: Set<Act>; px: Uint32Array } => {
-      const hints = new Hints(new Lore(), { byMouse: true })
+      const hints = new Hints(new Lore(), { mouse: true })
       const films = new Set<Act>()
       for (let t = 0; t < TIMES.stays - 1; t += 1 / 60) {
         hints.step(1 / 60, { cues: () => cues })
@@ -123,7 +123,7 @@ describe('a hint', () => {
   })
   test('into his ship the keys have a way of their own: to her, and there the hand', () => {
     const drawn = (far: boolean, byMouse = false): number => {
-      const hints = new Hints(new Lore(), { byMouse })
+      const hints = new Hints(new Lore(), { mouse: byMouse })
       const by: Cue = { ...cue('aboard'), far, way: 'home' }
       for (let t = 0; t < 10; t += 1 / 60) {
         hints.step(1 / 60, { cues: () => [by] })
@@ -135,7 +135,8 @@ describe('a hint', () => {
     }
     expect(MANNERS.aboard.keys.key).toBe('e')
     expect(drawn(true)).not.toBe(drawn(false))
-    expect(drawn(true, true)).toBe(drawn(false, true))
+    expect(drawn(true, true)).not.toBe(drawn(false, true))
+    expect(drawn(false, true)).not.toBe(drawn(false))
   })
   test('every act has a key, a button and a picture, and every word of the line can be drawn', () => {
     for (const { sign } of Object.values(MANNERS)) {

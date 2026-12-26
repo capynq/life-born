@@ -52,7 +52,7 @@ function scene(finds = 0) {
   for (let k = 0; k < finds; k++) {
     found.lore.note('ground', `thing${k}`)
   }
-  const works = new Works({ here, ship, pilot, needs, finds: found, puffs: new Puffs(), tracks: new Tracks(), yard: noYard(), water: () => null, sow: () => undefined, worldOf: () => null, folk: { at: () => null, owed: () => null, ask: () => undefined, refuse: () => undefined, among: () => false, beside: () => false, waiting: () => null, take: () => null, flying: () => [] } })
+  const works = new Works({ here, ship, pilot, needs, finds: found, puffs: new Puffs(), tracks: new Tracks(), yard: noYard(), water: () => null, sow: () => undefined, worldOf: () => null, folk: { at: () => null, owed: () => null, ask: () => undefined, refuse: () => undefined, among: () => false, beside: () => false, owedBy: () => null, waiting: () => null, take: () => null, flying: () => [] } })
   works.arrive(GROUND, PREP, KEY)
   const run = (s: number, at: { x: number; y: number; held?: boolean }): void => {
     for (let k = 0; k < s / DT; k++) {

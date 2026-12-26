@@ -16,6 +16,7 @@ import { middleOf, Plates } from './plates'
 import { PILE, PLATE, RIM, SEATS } from './yard.constants'
 import { Weld } from './weld'
 import { YardSheets } from './yardSheets'
+import { KEYS } from '../../flight/keys.constants'
 
 /* What is known of the people whose yard it is: their first world by its slot, when they reached the stars, how they build, and what one asked to see of it. */
 export interface Makers { civ: number; slot: number; risen: number; by: Builders; asked?: Asked }
@@ -161,7 +162,7 @@ export class Yard {
       folk.cheer(plates.rim.middle, 90)
     }
     const { rim } = plates
-    if (rim !== null && weld.busy && weld.flame === null && input.took('KeyE')) {
+    if (input.took(KEYS.tool[0]) && rim !== null && weld.flame === null && (weld.busy || Weld.reaches(rim, walker))) {
       weld.light(rim, walker, null)
     }
     const on = rim !== null && far(rim.nearest(at.x, at.y), at) < RIM.press
