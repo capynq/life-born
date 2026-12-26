@@ -6,13 +6,15 @@ import { ring } from '../../hints/film/cast'
 import { apart } from '../../village/lay/lie'
 import { nearestOf } from '../../land/footing'
 import type { Cell } from '../../land/here'
-import type { LandScene } from '../../land/landScene'
+import type { LandScene, Phase } from '../../land/landScene'
 import type { Lore } from '../../lore/lore'
 import { answerOf, helpsOf, nextOf, wantsOf, type Asked } from '../answer/answers'
 import { ANSWER, ASK } from '../answer/answer.constants'
 import { Resting } from '../answer/resting'
 import { GROUND_CARD } from './card.constants'
 import { Card } from './card'
+
+const TELLS: ReadonlySet<Phase> = new Set(['foot', 'low', 'set', 'aboard'])
 
 /* On a ground she tells of herself where she is pointed at: a hurt part of its hurt, she herself of what she lacks. What helps and lies near is lit. */
 export class GroundCard {
@@ -40,6 +42,12 @@ export class GroundCard {
     return phase === 'foot' && hands.held.item === null && !hands.busy && !this.input.held && !hands.spots.seams.some((k) => k.left > 0) && glass.scan.up.x < 0.1
   }
 
+  /* Her key tells of her wherever he is, unless his hands are at work. */
+  private get tells(): boolean {
+    const { phase, works: { hands }, board, glass } = this.land
+    return TELLS.has(phase) && !hands.busy && !board.sleep.held && board.dream.share <= 0 && glass.scan.up.x < 0.1
+  }
+
   /* What the pointer is on. */
   private get pointed(): Asked | null {
     const { input, land: { here, ship, works, ports: { needs } } } = this
@@ -62,7 +70,7 @@ export class GroundCard {
     this.t += dt
     this.left -= dt
     this.due -= dt
-    const took = input.took(ASK) && this.free
+    const took = input.took(ASK) && this.tells
     if (took) {
       this.resting.hold(input)
     }
@@ -75,7 +83,7 @@ export class GroundCard {
     } else if (this.rests >= GROUND_CARD.rests) {
       this.byKey = false
       this.asked = on
-    } else if (!this.byKey || this.left <= 0 || !this.free) {
+    } else if (!this.byKey || this.left <= 0 || !this.tells) {
       this.byKey = false
       this.asked = null
     }

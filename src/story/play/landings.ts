@@ -6,11 +6,7 @@ import { GROWTHS } from '../grow/grow.constants'
 import { canLand } from '../land/ground/groundWorld'
 import type { Input } from '../flight/input'
 import { RESTING } from '../flight/pilot'
-import type { Act, Cue, Place } from '../hints/cue'
-import { GroundCard } from '../dash/card/groundCard'
-import { GroundCues } from '../hints/groundCues'
-import { seenFrom } from '../hints/placing'
-import { SkyCues } from '../hints/skyCues'
+import type { Act, Cue, Place, Spot } from '../hints/cue'
 import type { Near } from '../land/near/near'
 import { LandScene } from '../land/landScene'
 import type { Fall, LandPorts, News } from '../land/ports'
@@ -24,6 +20,7 @@ import { smooth } from '../base/math'
 import type { Screen } from '../base/screen'
 import type { FlightScene } from './flightScene'
 import type { Scene } from './scene'
+import { Telling } from './telling'
 
 /* From this far of its middle, in its radii, a click on a world's disc is a landing, and how near the disc's rim that click may be. */
 const REACH = { ship: 1.5, rim: 0.97 }
@@ -64,9 +61,7 @@ export interface LandingPorts {
 /* The flight and the landings of one system, one at a time: a click on the world she is over takes her down. */
 export class Landings implements Scene {
   readonly land: LandScene
-  private readonly sky: SkyCues
-  private readonly ground: GroundCues
-  private readonly card: GroundCard
+  private readonly told: Telling
   private world: World | null = null
   private time = 0
   private light = 0
@@ -92,9 +87,7 @@ export class Landings implements Scene {
       done: (over) => this.rise(over),
       worldOf: (limb) => (GROWTHS[limb].old ? ports.scene.glint : ports.scene.rift)?.face(this.nowS) ?? null,
     })
-    this.sky = new SkyCues(ports.scene, finds, ports)
-    this.ground = new GroundCues(this.land, input, ports.did)
-    this.card = new GroundCard(this.land, input, finds.lore, calm)
+    this.told = new Telling(this, ports)
   }
 
   get flight(): Flight {
@@ -102,23 +95,23 @@ export class Landings implements Scene {
   }
 
   get place(): Place {
-    return this.whole ? this.sky.place : this.stop?.place ?? (this.down ? this.ground : this.sky).place
+    return this.told.place
   }
 
   cues(): readonly Cue[] {
-    const { stop } = this
-    if (this.whole) {
-      return this.sky.cues()
-    }
-    /* One thing is told at a time. */
-    if (stop === null && (this.down ? this.card.asked : (this.ports.scene.voice?.answers.of ?? null)) !== null) {
-      return []
-    }
-    return stop !== null && stop.place !== null ? stop.cues() : this.down ? this.ground.cues().map((cue) => seenFrom(this.land.near, cue)) : this.sky.cues()
+    return this.told.cues()
+  }
+
+  holds(code: string): Cue | null {
+    return this.told.holds(code)
+  }
+
+  pin(x: number, y: number): () => Spot {
+    return this.told.pin(x, y)
   }
 
   /* The whole system is in the picture. */
-  private get whole(): boolean {
+  get whole(): boolean {
     return !this.down && !this.out && this.flight.whole.open
   }
 
@@ -133,7 +126,7 @@ export class Landings implements Scene {
   }
 
   /* What she lies at or is drawn to. */
-  private get stop(): Post | BeltPost | null {
+  get stop(): Post | BeltPost | null {
     const { post, belt } = this.ports
     return post?.busy === true ? post : belt?.busy === true ? belt : null
   }
@@ -170,24 +163,22 @@ export class Landings implements Scene {
     const { fall } = this.land
     if (this.world !== null && fall !== null) {
       flight.look(s.w, s.h)
-      Object.assign(fall, this.seenAt(this.world))
+      Object.assign(fall, flight.seen(this.world))
     }
     this.ports.post?.fit(s)
     this.ports.belt?.fit(s)
   }
 
-  /* What she told of herself before is over: nothing of it comes back later. */
   hush(): void {
-    this.ports.scene.voice?.rest()
-    this.card.rest()
+    this.told.hush()
   }
 
   step(dt: number): void {
+    this.told.step(dt)
     if (this.world !== null) {
       this.ports.scene.voice?.rest()
       this.land.step(dt)
-      this.ground.step(dt)
-      this.card.step(dt)
+      this.told.onGround(dt)
       this.flight.fade(dt)
       this.renewed += dt
       if (this.renewed > RENEW_S && !this.asleep) {
@@ -213,7 +204,7 @@ export class Landings implements Scene {
     belt?.mind(dt)
     if (!this.pointed()) {
       this.ports.scene.step(dt)
-      this.sky.step()
+      this.told.inSky()
     }
   }
 
@@ -247,7 +238,7 @@ export class Landings implements Scene {
     const fall: Fall = {
       prep: rigPrepsOf(system)[w.id].prep, sysId: system.facts.sysId, slot: planet.slot, moon: w.moon, u, v,
       light: { x: Math.cos(this.light), y: Math.sin(this.light) }, time: this.time, turn: globes.turnOf(w.id) ?? 0,
-      ...this.seenAt(w),
+      ...flight.seen(w),
       slide: { x: (ship.vx - w.vx) * lens.z, y: (ship.vy - w.vy) * lens.z },
       air: FAR_INK[w.cls],
       glow: glowOf(w),
@@ -255,15 +246,6 @@ export class Landings implements Scene {
     }
     this.land.begin(fall)
     flight.whole.rest()
-  }
-
-  /* Where she and the world are on the picture of the flight. */
-  private seenAt(w: World): Pick<Fall, 'ship' | 'world'> {
-    const { lens, ship, size } = this.flight
-    return {
-      ship: { x: lens.px, y: lens.py, heading: ship.heading, len: size },
-      world: { x: lens.x(w.x), y: lens.y(w.y), r: w.r * lens.z },
-    }
   }
 
   /* The old ship has her place before one comes down on her world. */
@@ -319,8 +301,6 @@ export class Landings implements Scene {
     const on = this.world === null ? flown : this.land
     this.nowS = nowS
     on.paint(s, nowS)
-    if (on === this.land) {
-      this.card.paint(s)
-    }
+    this.told.paint(s)
   }
 }

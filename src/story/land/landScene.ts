@@ -291,7 +291,7 @@ export class LandScene implements Scene {
       return { ...STILL, high: SHIP.hover, power: 1 }
     }
     ship.still(dt, 6)
-    if (will.keys && ship.z.x > 6) {
+    if (will.keys && ship.z.x > LOW.free) {
       this.phase = 'low'
     }
     const landed = ship.z.x < 0.4

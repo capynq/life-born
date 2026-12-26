@@ -63,3 +63,6 @@ export const SIGNS: Record<Need, { rows: readonly string[]; c: RGB }> = {
   fuel: { rows: ['....#....', '...##....', '...###...', '..####.#.', '.###.###.', '.##...##.', '.##...##.', '..##.##..'], c: [255, 176, 84] },
   air: { rows: ['..###....', '.#...#...', '.#...#.#.', '.#...##.#', '..###..#.', '...##....', '..#..#...', '...##....'], c: [170, 236, 255] },
 }
+
+/* A key that was only tapped lets the light stand for so many seconds. */
+export const LINGERS = 0.6

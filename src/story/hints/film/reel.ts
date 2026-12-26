@@ -1,6 +1,6 @@
 import { clamp } from '../../base/math'
 import type { Screen } from '../../base/screen'
-import { clearOfAll } from '../clear'
+import { clearOfAll } from '../near/clear'
 import type { Cue } from '../cue'
 import { INK, type Way } from '../hints.constants'
 import { paintKey, roomOf } from '../keycap'

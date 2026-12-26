@@ -5,7 +5,7 @@ import { GLOBE_MOST } from '../globes/globes.constants'
 export const SHIP = { len: 62, hover: 24, leg: 9, shade: 14, sway: 1.2, swayPace: 1.3 } as const
 
 /* What her engines give over the ground, in cells and seconds. */
-export const LOW = { push: 150, fast: 110, gentle: 60, ease: 1.5, gain: 3, idle: 1.7, drag: 1.1, turn: 2.2, near: 2, slow: 9, rim: { x: 60, top: 90, foot: 50 } } as const
+export const LOW = { push: 150, fast: 110, gentle: 60, ease: 1.5, gain: 3, idle: 1.7, drag: 1.1, turn: 2.2, near: 2, slow: 9, free: 6, rim: { x: 60, top: 90, foot: 50 } } as const
 
 /* The way down and up, 0 out in space to 1 over the ground. `wait` is as far as she goes before the ground is made; `dusk` is how many seconds it takes to grow dark where nothing may rush by. */
 export const FALL = { down: 0.34, up: 0.42, wait: 0.05, turn: 0.6, rest: 14, dusk: 0.8 } as const
@@ -27,6 +27,9 @@ export const LADDER = { row: 13, out: { col: 2, row: 9 }, open: 0.75, climb: 1.5
 
 /* He does not walk through her: this far from her middle, but for the way to the ladder. */
 export const ROUND = { r: 15, lane: 5, from: 6 } as const
+
+/* Pushing against her hull for so many seconds, from so near, is meant as going aboard. */
+export const PUSHES = { s: 0.25, slack: 3 } as const
 
 /* A button held this long leads him; before that it was a click. */
 export const LEAD_S = 0.25

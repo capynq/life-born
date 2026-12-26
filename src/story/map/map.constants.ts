@@ -72,6 +72,10 @@ export const PALE = { years: 3e9, least: 0.5 } as const
 export const GROUND = { gone: 0.92, edge: 0.94, round: 0.2 } as const
 
 /* The signs stand beside their star, in cells: their size, how far apart, how far from the star, and how clear of any other. */
+/* A word on the map: how long it stays after a click, how fast it comes, how far over its place and from the picture's edge; how bright the ring about its star is; how much of the picture's height the broken glass takes; and what the signs and stars are called. */
+export const TOLD = { stays: 1.8, eager: 12, over: 22, edge: 12, ring: 0.45, crack: 0.16, ink: [232, 238, 255] as RGB } as const
+export const WORDS = { home: 'home', far: 'too far', bare: 'no worlds', ship: 'ship first', water: 'water', leaf: 'life', wreck: 'wreck', people: 'people', dead: 'dead star' } as const
+
 export const SIGNS = { size: 13, apart: 16, gap: 13, clear: 5 } as const
 
 /* A chart found on a dark station: how old it is, in shares of all the years so far; how many stars it has, out of so many that are looked at; and how often a star has lost a world since. */

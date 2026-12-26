@@ -1,4 +1,4 @@
-import type { Screen } from '../base/screen'
+import type { Screen } from '../../base/screen'
 
 /* One who must stay in sight: where he stands on the picture, half his width and how high he is. */
 export interface Body {

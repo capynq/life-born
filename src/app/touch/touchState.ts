@@ -1,7 +1,7 @@
 import { BangFx } from '../../render/bangFx'
 import { rollOf } from '../../render/bang/bangRoll'
 import type { TouchPose } from '../../render/touch/touchScene'
-import { CHARGE_S, DRAWS, FOLLOWS, HINT, HUSH_S, PRESS_FROM_S, REACHES } from './touch.constants'
+import { CHARGE_S, DRAWS, FOLLOWS, HINT, HUSH_S, PRESS_FROM_S, PRESS_HEARD_S, REACHES } from './touch.constants'
 
 const clamp = (v: number, a = 0, b = 1): number => Math.max(a, Math.min(b, v))
 const ease = (v: number): number => clamp(v) ** 2 * (3 - 2 * clamp(v))
@@ -22,6 +22,8 @@ export class TouchState implements TouchPose {
   private pressed = -1
   private touched = -1
   private from = 0
+  /* Pressed before he can set out. */
+  private early = false
   private readonly fx: BangFx
 
   /* `time`: what the picture's clock shows; `ready`: whether the new universe can come. */
@@ -37,8 +39,12 @@ export class TouchState implements TouchPose {
   }
 
   press(): boolean {
-    if (this.pressed >= 0 || this.age < PRESS_FROM_S) {
+    if (this.pressed >= 0 || this.age < PRESS_HEARD_S) {
       return false
+    }
+    if (this.age < PRESS_FROM_S) {
+      this.early = true
+      return true
     }
     this.pressed = 0
     this.from = this.near
@@ -49,6 +55,9 @@ export class TouchState implements TouchPose {
   step(dt: number): boolean {
     this.age += dt
     this.time += dt * (1 - 0.97 * this.hush)
+    if (this.early && this.pressed < 0) {
+      this.press()
+    }
     if (this.pressed < 0) {
       this.follow(dt)
     } else {

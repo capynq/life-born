@@ -9,7 +9,7 @@ import { wireDevStory } from './devStory'
 import { Input } from './flight/input'
 import { Needs } from './flight/needs'
 import { GlobeClient } from './globes/globeClient'
-import { Hints } from './hints/hints'
+import { Overlay } from './hints/echo/overlay'
 import { Journey } from './journey'
 import { Lore } from './lore/lore'
 import { Wheel } from './map/wheel'
@@ -86,14 +86,14 @@ function* pieces(plan: BootPlan, env: StartEnv, touch: Touch | null, sought: Sou
   if (import.meta.env.DEV) {
     lore.grown.springs = new URLSearchParams(location.search).has('springs')
   }
-  const hints = new Hints(lore, input, calm)
+  const over = new Overlay(lore, input, calm)
   const maker = new Maker()
   const loop = new Loop(stage, (dt) => {
     link.step(dt)
     journey.step(dt)
     const { frame } = link
     maker.step(journey.stay !== null, frame !== null && frame.runTo >= 0 && frame.worldYear < frame.runTo)
-  }, hints)
+  }, over)
   /* Journey keeps `thrown` for good, and is not to keep the scene with it. */
   let scene = touch
   const thrown = (): FlungFrom => {
@@ -107,11 +107,11 @@ function* pieces(plan: BootPlan, env: StartEnv, touch: Touch | null, sought: Sou
   }
   const sky = new Universe(link.matter)
   yield
-  const journey = new Journey({ loop, stage, input, wheel: new Wheel(stage.canvas), link, sky, globes, needs: new Needs(calm), lore, did: hints.did, burst, thrown, calm, universe: { seed, options, resumed }, env, begins })
+  const journey = new Journey({ loop, stage, input, wheel: new Wheel(stage.canvas), link, sky, globes, needs: new Needs(calm), lore, did: over.hints.did, burst, thrown, calm, universe: { seed, options, resumed }, env, begins })
   syncSeedUrl(seed)
   yield
   if (import.meta.env.DEV) {
-    wireDevStory({ loop, link, stage, journey, hints, input })
+    wireDevStory({ loop, link, stage, journey, hints: over.hints, input })
   }
   if (resumed !== null) {
     loop.go(journey.waking(resumed, () => shown(env)))

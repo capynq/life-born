@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { Screen } from '../src/story/base/screen'
 import { PARTS } from '../src/story/flight/ship.constants'
 import type { Goal } from '../src/story/hands/hullSpots'
+import { Seam } from '../src/story/hands/weld/seam'
 import type { Act, Cue } from '../src/story/hints/cue'
 import { FILMS } from '../src/story/hints/film/films'
 import { Hints } from '../src/story/hints/hints'
@@ -12,14 +13,18 @@ import { landed } from './helpers/hintsRig'
 import { onFoot } from './helpers/stationRig'
 
 describe('the key that is lit', () => {
-  test('brings him up her ladder from wherever he stands, and round her from behind', () => {
-    const { scene, stand, follow, go } = landed()
+  test('brings him near his ship from wherever he stands, and there the key of the hand takes him up her ladder', () => {
+    const { scene, stand, follow, go, cue, input } = landed()
     const lost: string[] = []
     for (let k = 0; k < 12; k++) {
       const way = (k / 12) * Math.PI * 2
-      stand({ col: scene.ship.col + Math.cos(way) * 40, row: scene.ship.row + Math.sin(way) * 40 * FORE })
+      stand({ col: scene.ship.col + Math.cos(way) * 100, row: scene.ship.row + Math.sin(way) * 100 * FORE })
       const lit = follow('aboard', 12)
-      if (scene.phase === 'foot' || lit.length > 4) {
+      const near = cue('aboard')?.far === false
+      const fresh = Reflect.get(input, 'fresh') as Set<string>
+      fresh.add('KeyE')
+      go(9, () => scene.phase !== 'foot')
+      if (!near || scene.phase === 'foot' || lit.length > 4) {
         lost.push(`${k} ${lit}`)
       }
       go(3, () => scene.phase === 'aboard')
@@ -146,4 +151,24 @@ describe('what he bears', () => {
     expect(hands.fits).not.toBeNull()
     expect(cue('give')).toBeUndefined()
   })
+})
+
+test('a flame that rests on what is closed already: the way on along the seam is shown, and not while it melts', () => {
+  const { scene, hands, input, stand, go, cues } = landed()
+  hands.spots.seams.push(new Seam('engine', { kind: 'iron', shape: 2, id: -1 }))
+  stand({ col: scene.ship.col, row: scene.ship.row + 24 })
+  const keys = Reflect.get(input, 'keys') as Set<string>
+  const fresh = Reflect.get(input, 'fresh') as Set<string>
+  keys.add('KeyE')
+  fresh.add('KeyE')
+  const seen: string[] = []
+  go(5, () => {
+    const now = hands.torch.flame === null ? 'none' : `${hands.torch.flame.hot} ${cues.cues().map((k) => k.act).join()}`
+    if (seen.at(-1) !== now) {
+      seen.push(now)
+    }
+    return false
+  })
+  expect(seen).toContain('true ')
+  expect(seen.at(-1)).toBe('false weld')
 })

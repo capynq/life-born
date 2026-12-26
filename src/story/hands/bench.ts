@@ -34,6 +34,8 @@ export interface Neighbours {
   refuse(at: Cell): void
   /* Whether a place lies where they live. */
   among(at: Cell): boolean
+  /* Whether one of them stands within reach of a place. */
+  beside(at: Cell): boolean
 }
 
 /* What the hands work with. */

@@ -65,6 +65,15 @@ describe('the scene of the touch on its page', () => {
     touch.end()
   })
 
+  test('is pressed wherever the pointer is', () => {
+    const { touch, run, press } = played()
+    run(1.5)
+    press(0.6)
+    run(0.1)
+    expect(touch.state.reaching).toBe(true)
+    touch.end()
+  })
+
   test('while an edge is dragged the hole is not made anew for every size', () => {
     const { touch, scene, run } = played()
     run(1)

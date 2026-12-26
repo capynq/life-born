@@ -22,14 +22,16 @@ import { BERTH, OUT, PLACE, POINT_FROM, READ_INK, READING, RING, RING_INK, SUN, 
 import type { MapSky } from './mapSky'
 import { Known } from './known'
 import { paintRing } from './paintLights'
-import { beforeNose, readable, underPointer, type Onto } from './stars/pointed'
+import { beforeNose, readable, otherAt, type Onto } from './stars/pointed'
 import { Pulled } from './pulled'
-import { mapCues } from './mapCues'
+import { mapCues, mapHolds } from './mapCues'
 import { drawnTo, firstOf } from './stars/first'
 import { lightsRound, yearsOf, type Light, type Way } from './stars/reach'
+import { asked } from './told/asked'
+import { Told } from './told/told'
 import { berthOf, nextOf, type Spot } from './stars/room'
 import { Standing } from './stars/standing'
-import { breathOf, paintBare, paintClear, paintHome, paintShut, sizeOf } from './suns'
+import { paintHome, paintStars, sizeOf } from './suns'
 
 const STILL: Hands = { down: () => 0, click: () => false, held: false, mx: 0, my: 0 }
 
@@ -66,7 +68,9 @@ export class MapScene implements Scene {
   private readonly bend: Bend
   private readonly nearer: Nearer
   private readonly pulled: Pulled | null
-  private readonly foot: boolean
+  readonly foot: boolean
+  readonly jumps: boolean
+  readonly needs: FlightScene['flight']['needs']
   private readonly sky: FlightScene['sky']
   private readonly aboard: Pick<FlightScene, 'voice' | 'scout'>
   private readonly ring = new Soft(0, RING.eager)
@@ -78,6 +82,7 @@ export class MapScene implements Scene {
   /* Her star first, then the lights. */
   private readonly standing: Standing
   private readonly known: Known
+  private readonly told = new Told()
   /* On which side of her sun she lies. */
   private side: number | null = null
   private readonly home: Light
@@ -97,6 +102,8 @@ export class MapScene implements Scene {
     const { landings, scene, matter, starId, behind, jumps, chart, input, worlds } = ports
     const star = Math.max(0, matter.of(starId))
     this.foot = landings.down
+    this.jumps = jumps
+    this.needs = scene.flight.needs
     this.pulled = this.foot ? new Pulled() : null
     this.home = { id: starId, du: 0, dv: 0, units: 0, suns: matter.now.suns[star], kind: matter.now.kind[star], open: false }
     this.filling = new Filling(ports.look, ports.calm, this.home)
@@ -166,6 +173,11 @@ export class MapScene implements Scene {
     return mapCues(on === null ? null : { light: on, at: this.at(on), unread: this.ports.chart.of(on.id) === undefined }, this.standing, this)
   }
 
+  holds(code: string): Cue | null {
+    const { on } = this
+    return this.place !== 'map' && this.place !== 'stars' ? null : mapHolds(code, on === null ? null : { light: on, at: this.at(on) })
+  }
+
   step(dt: number): void {
     const { draw, scene, input, landings } = this.ports
     this.t += dt
@@ -179,7 +191,7 @@ export class MapScene implements Scene {
       this.steer(dt)
       this.reach(dt)
     }
-    input.click()
+    this.told.step(dt, ...asked(this, input, this.standing.all, this.known))
     if (this.left) {
       return
     }
@@ -256,7 +268,7 @@ export class MapScene implements Scene {
     if (!open) {
       this.on = null
     } else if (bound === null && (charge.share === 0 || !this.pressed) && !(this.mouse && this.nearer.stays(input.mx, input.my))) {
-      this.on = this.mouse ? (input.seen ? underPointer(this.lights, this.onto, input.mx, input.my) : null) : beforeNose(this.lights, this.nose)
+      this.on = this.mouse ? (input.seen ? otherAt(this.standing.all, this.onto, input.mx, input.my) : null) : beforeNose(this.lights, this.nose)
     }
     if (this.on !== null && (this.mouse || charge.share > 0)) {
       this.nose += turnTo(this.nose, Math.atan2(this.on.dv, this.on.du)) * Math.min(1, dt * PLACE.turns)
@@ -355,6 +367,7 @@ export class MapScene implements Scene {
       this.behindAll(s)
       this.pulled.paint(s, closed, mid.x, mid.y)
       scene.dash.chart.paint(s)
+      this.told.paint(s, 1)
       if (input.seen) {
         paintPointer(s, input.mx, input.my, false)
       }
@@ -369,6 +382,8 @@ export class MapScene implements Scene {
     this.filling.paint(s, nowS, scene)
     /* The map is for reading: it is clear before what she knows comes up. */
     scene.inside(s, 1 - smooth(0, OUT.known, closed))
+    /* Before the glass, which would break the word. */
+    this.told.paint(s, smooth(OUT.known, 1, closed))
   }
 
   /* The sky with all she knows in it; it lies under her system and the ship. */
@@ -381,7 +396,7 @@ export class MapScene implements Scene {
     if (known > 0) {
       this.look()
       this.own(s, known * smooth(OUT.sun, 1, out))
-      this.stars(s, known)
+      paintStars(s, this.standing, { chart: this.ports.chart, t: this.t, calm: this.ports.calm, zoom: mix(SUN.far, 1, smooth(s.w * WHOLE, bend.near, bend.view.box)) }, known)
       this.known.paint(s, year(), this.her, known)
       this.answer(s)
     }
@@ -392,26 +407,6 @@ export class MapScene implements Scene {
       const next = nextOf([...this.round(SUN.home / SUN.spills, this.bend.view.box), ...this.her])
       const { x, y } = this.bend.at
       paintHome(s, x, y, { light: this.home, next }, a)
-    }
-  }
-
-  /* Every star there truly is: the ones in reach burn clear and breathe, the others stay small and dull. */
-  private stars(s: Screen, a: number): void {
-    const { chart, calm } = this.ports
-    const { all, shown, x, y } = this.standing
-    const zoom = mix(SUN.far, 1, smooth(s.w * WHOLE, this.bend.near, this.bend.view.box))
-    for (const k of shown) {
-      const light = all[k]
-      if (k === 0) {
-        continue
-      }
-      if (chart.of(light.id)?.worlds.length === 0) {
-        paintBare(s, x[k], y[k], light, a)
-      } else if (light.open || chart.been(light.id)) {
-        paintClear(s, x[k], y[k], light, breathOf(light.id, this.t, calm || !light.open), a)
-      } else {
-        paintShut(s, x[k], y[k], light, zoom, a)
-      }
     }
   }
 

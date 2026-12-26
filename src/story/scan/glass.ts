@@ -8,7 +8,7 @@ import type { Near } from '../land/near/near'
 import { paintDevice } from './paintScan'
 import type { Look } from './pick'
 import { Scan } from './scan'
-import { REACH } from './scan.constants'
+import { LINGERS, REACH } from './scan.constants'
 
 /* Who holds the glass: he in his hand, or she before her nose. */
 export type Holder = 'foot' | 'low'
@@ -22,6 +22,8 @@ export class Glass {
   readonly scan: Scan
   private readonly dir = new Soft(0, 14)
   private by: Holder = 'foot'
+  /* Seconds the light still stands after a tap. */
+  private after = 0
 
   constructor(private readonly works: Works, private readonly input: Input) {
     this.scan = new Scan(works)
@@ -30,7 +32,8 @@ export class Glass {
   /* `by` is null where nobody can hold it. */
   step(dt: number, by: Holder | null): void {
     const { input } = this
-    const on = by !== null && (input.aim || input.down(KEY) === 1)
+    this.after = input.took(KEY) ? LINGERS : Math.max(0, this.after - dt)
+    const on = by !== null && (input.aim || input.down(KEY) === 1 || this.after > 0)
     this.by = by ?? this.by
     this.scan.step(dt, on ? this.look(this.by) : null)
     this.scan.growing.step(dt, by === 'foot')

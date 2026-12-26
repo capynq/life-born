@@ -1,5 +1,6 @@
 import type { Screen } from '../../base/screen'
 import { seenAt, type Met } from '../../hands/bench'
+import { ARM } from '../../hands/hands.constants'
 import type { Item } from '../../hands/things/load'
 import type { Ground } from '../../land/ground/ground'
 import type { Cell, Here, Standing } from '../../land/here'
@@ -238,6 +239,10 @@ export class Folk {
   }
 
   /* Whether a place is where they live, or one of them stands by it. */
+  beside(at: Cell): boolean {
+    return this.all.some((k) => !k.hidden && apart(k, at) < ARM.reach)
+  }
+
   among(at: Cell): boolean {
     return this.places.some(({ hamlet, folk }) => apart(at, hamlet.hearth) < GIFT.far || folk.some((k) => apart(k, at) < GIFT.free * GIFT.far))
   }

@@ -55,6 +55,15 @@ export class Flight {
     moveWorlds(system, this.t)
   }
 
+  /* Where she and that world are in the picture. */
+  seen(w: World): { ship: { x: number; y: number; heading: number; len: number }; world: { x: number; y: number; r: number } } {
+    const { lens, ship, size } = this
+    return {
+      ship: { x: lens.px, y: lens.py, heading: ship.heading, len: size },
+      world: { x: lens.x(w.x), y: lens.y(w.y), r: w.r * lens.z },
+    }
+  }
+
   /* At rest beside a world. */
   berth(world: World, w: number, h: number): void {
     const s = this.ship

@@ -2,11 +2,12 @@ import type { Toward } from '../cue'
 import { HATCH, borne, ground, hut, lander, ring, thing } from './cast'
 import { blaze } from './dangerFilms'
 import { BORNE, hero, person } from './figures'
+import { INK } from '../hints.constants'
 import type { Film } from './films'
 import type { Stage } from './stage'
 
 /* The ways the keys lead him: to a thing, to the side of his ship, up her ladder; and with a load to her, to someone or to a fire. */
-export type Led = 'near' | 'beside' | 'home' | 'bear' | 'bring' | 'quench'
+export type Led = 'near' | 'beside' | 'home' | 'bear' | 'bring' | 'quench' | 'seam'
 
 interface Spot {
   x: number
@@ -99,6 +100,16 @@ export const WAYS: Record<Led, Film> = {
     lander(k, at.x, at.y, 'open')
     ring(k, at.x + HATCH.x, at.y + HATCH.y)
     goes(k, SHIP[way], f, true)
+  }),
+
+  /* To where the gap in her glows. */
+  seam: led((k, f, way) => {
+    const { at } = SHIP[way]
+    const [x, y] = [at.x - 6, at.y + 2]
+    lander(k, at.x, at.y, 'open')
+    k.s.disc(x, y, 2 + Math.sin(k.t * 7) * 0.5, INK.lit, 0.8)
+    ring(k, x, y)
+    goes(k, SHIP[way], f)
   }),
 
   bring: led((k, f, way) => {

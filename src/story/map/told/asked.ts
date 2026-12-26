@@ -1,0 +1,52 @@
+import type { Input } from '../../flight/input'
+import type { Needs } from '../../flight/needs'
+import type { Known } from '../known'
+import { REACH, WORDS } from '../map.constants'
+import { underPointer, type Onto } from '../stars/pointed'
+import type { Light } from '../stars/reach'
+import type { Spot } from '../stars/room'
+import { crackAt, type Word } from './told'
+
+/* What of the map is asked about. */
+interface Seen {
+  readonly open: boolean
+  readonly w: number
+  readonly h: number
+  readonly foot: boolean
+  readonly jumps: boolean
+  readonly needs: Pick<Needs, 'hurt'>
+  at(light: Light): Spot
+}
+
+/* Her own star, or why she cannot go to one: it is too far, she could if he were in her, or near as it is it has no worlds. One she can go to answers by itself. */
+function wordOf(map: Seen, light: Light, home: boolean): string | null {
+  if (home || light.open) {
+    return home ? WORDS.home : null
+  }
+  if (!map.jumps || light.units > REACH.units) {
+    return WORDS.far
+  }
+  return map.foot ? WORDS.ship : WORDS.bare
+}
+
+/* What the pointer is on, and what was clicked just now; the click is used up. The first of all lights is her own. */
+export function asked(map: Seen, input: Pick<Input, 'mx' | 'my' | 'seen' | 'click'>, all: readonly Light[], known: Known): [over: Word | null, clicked: Word | null] {
+  const clicked = input.click()
+  if (!map.open || !input.seen) {
+    return [null, null]
+  }
+  const { mx, my } = input
+  const sign = known.signAt(mx, my)
+  const over = sign === null ? crackAt(map, mx, my) : { word: WORDS[sign.what], at: sign, star: false }
+  if (!clicked) {
+    return [over, null]
+  }
+  const onto: Onto = { x: (k) => map.at(k).x, y: (k) => map.at(k).y }
+  const light = underPointer(all, onto, mx, my)
+  const word = light === null ? null : wordOf(map, light, light === all[0])
+  if (light === null || word === null) {
+    return [over, null]
+  }
+  const at = map.at(light)
+  return [over, { word, at, star: true, under: known.over(at) }]
+}

@@ -10,7 +10,7 @@ const EDGE = 12
 const LIT = [255, 214, 130] as const
 const RING = { least: 9, most: 240, over: 5 } as const
 
-function picture(p: Screen, k: Picture, x: number, y: number, a: number): void {
+export function picture(p: Screen, k: Picture, x: number, y: number, a: number): void {
   const { rows, c } = PICTURES[k]
   rowsAt(p, rows, x + 1, y + 1, DARK, a * 0.85)
   rowsAt(p, rows, x, y, c, a)

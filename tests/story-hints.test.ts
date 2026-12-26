@@ -5,7 +5,7 @@ import { PICTURES } from '../src/story/dash/answer/answer.constants'
 import { PLACES, SILL } from '../src/story/dash/dash.constants'
 import { Needs } from '../src/story/flight/needs'
 import { PARTS } from '../src/story/flight/ship.constants'
-import { clearOfAll, type Body } from '../src/story/hints/clear'
+import { clearOfAll, type Body } from '../src/story/hints/near/clear'
 import { paintHint } from '../src/story/hints/paintHints'
 import type { Act, Cue } from '../src/story/hints/cue'
 import { LINES, MANNERS, RESTS, SIGNS, SMALL, TIMES } from '../src/story/hints/hints.constants'
@@ -97,6 +97,29 @@ describe('a hint', () => {
     const single = kept()
     expect(single.run(3, 'read', 'leap')).toBe('read')
     expect(single.hints.other).toBeNull()
+  })
+  test('of the weld and the way home the weld has the moving picture all along, and home stands beside it as its key', () => {
+    const weld: Cue = { act: 'weld', x: 360, y: 200, pair: true }
+    const home: Cue = { act: 'aboard', x: 420, y: 250, pair: true, still: true }
+    const painted = (cues: readonly Cue[]): { films: Set<Act>; px: Uint32Array } => {
+      const hints = new Hints(new Lore(), { byMouse: true })
+      const films = new Set<Act>()
+      for (let t = 0; t < TIMES.stays - 1; t += 1 / 60) {
+        hints.step(1 / 60, { cues: () => cues })
+        const act = hints.film?.act
+        if (act !== undefined) {
+          films.add(act)
+        }
+      }
+      const s = new Screen()
+      s.size(720, 450, false)
+      hints.paint(s)
+      return { films, px: s.px32 }
+    }
+    const [both, alone] = [painted([weld, home]), painted([weld])]
+    expect([...both.films]).toEqual(['weld'])
+    const atHome = (px: Uint32Array): number[] => Array.from({ length: 30 * 30 }, (_, n) => px[(220 + Math.floor(n / 30)) * 720 + 405 + (n % 30)])
+    expect(atHome(both.px)).not.toEqual(atHome(alone.px))
   })
   test('into his ship the keys have a way of their own: to her, and there the hand', () => {
     const drawn = (far: boolean, byMouse = false): number => {

@@ -87,12 +87,12 @@ export const LINES: Record<Place, readonly { key: Key; word: string }[]> = {
   mast: [{ key: 'wasd', word: 'climb' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'hand' }, { key: 'left', word: 'go' }],
   gaze: [{ key: 'm', word: 'back' }],
 }
-export const LINE = { x: 9, y: 8, gap: 11, word: 4, a: 0.62, back: 5 } as const
+export const LINE = { x: 9, y: 8, gap: 11, word: 4, a: 0.62, back: 5, rows: 44, steps: 100 } as const
 
 /* While she flies: how near a world is under her, in its radii; how high over her a hint may stand, as a share of the picture; how clear of her; how far over herself one stands that is about neither, and over the star map's button; how much room a moving picture leaves round her; and how much fire still counts as idle. */
 export const SKY_CUE = { over: 1.5, high: 0.3, clear: 48, self: 26, button: 14, free: 3, idle: 0.1 } as const
 /* On a ground: how far over things a hint stands, how far one has walked when one can, and how near a thing, water or the ship is to be offered; water is so while her air is below `thirst`, and it is looked for every so many seconds. A moving picture that would come over her or him, so near to its thing, hangs under it. */
-export const GROUND_CUE = { ship: 40, pilot: 32, beside: 50, out: 34, walked: 30, near: 110, home: 190, water: 200, thirst: 0.6, looks: 0.5, under: 36, folk: 17, stand: 6, smoke: 70, company: 75, fire: 420, roof: 30, rock: 34, body: { half: 8, high: 27, laden: 40 }, other: { half: 6, high: 17 }, sheet: { x: 72, y: 84, hang: 22 } } as const
+export const GROUND_CUE = { ship: 40, pilot: 32, beside: 50, byHer: 8, out: 34, walked: 30, near: 110, home: 190, water: 200, thirst: 0.6, looks: 0.5, under: 36, folk: 17, stand: 6, smoke: 70, company: 75, fire: 420, roof: 30, rock: 34, body: { half: 8, high: 27, laden: 40 }, other: { half: 6, high: 17 }, sheet: { x: 72, y: 84, hang: 22 } } as const
 
 /* A way as the four keys walk it, in cells: what counts as level with a place, how wide of an edge it goes if it can, and steps aslant between two edges no shorter than `step`. Only so many legs are laid at once. So far beside a leg he has left it, and a thing so far from where it was is another. */
 export const LEGS = { level: 4, wide: [2, 0], step: 12, most: 6, strays: 10, other: 12 } as const

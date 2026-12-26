@@ -22,6 +22,12 @@ export function underPointer(lights: readonly Light[], on: Onto, mx: number, my:
   return best
 }
 
+/* The same, but for her own star, the first of all: there is none to go to. */
+export function otherAt(all: readonly Light[], on: Onto, mx: number, my: number): Light | null {
+  const light = underPointer(all, on, mx, my)
+  return light === all[0] ? null : light
+}
+
 /* What her nose shows, turned by keys: the open star closest to its line, a near one before a far one. */
 export function beforeNose(lights: readonly Light[], nose: number): Light | null {
   let best: Light | null = null

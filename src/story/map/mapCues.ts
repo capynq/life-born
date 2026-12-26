@@ -1,10 +1,13 @@
 import type { Cue } from '../hints/cue'
+import { isScan } from '../hints/echo/holds'
 import { MAP_CUE } from '../hints/hints.constants'
+import { readable } from './stars/pointed'
 import type { Light } from './stars/reach'
 import { nextOf, type Spot } from './stars/room'
 import type { Standing } from './stars/standing'
 
 const { room, high } = MAP_CUE
+const LEAPS: ReadonlySet<string> = new Set(['Left', 'KeyW', 'ArrowUp', 'Space'])
 
 /* Of the stars in reach the nearest with room about it for a hint, else the first. */
 function roomy(standing: Standing, w: number, h: number): Spot | null {
@@ -30,6 +33,14 @@ export interface Pointed {
   at: Spot
   /* Nothing is known of it. */
   unread: boolean
+}
+
+/* A key that was only tapped on the star pointed at, where it is to be held. */
+export function mapHolds(code: string, on: Omit<Pointed, 'unread'> | null): Cue | null {
+  if (on === null) {
+    return null
+  }
+  return isScan(code) ? (readable(on.light) ? { act: 'read', ...beside(on.at) } : null) : on.light.open && LEAPS.has(code) ? { act: 'leap', ...beside(on.at) } : null
 }
 
 /* That one can hold on to a star: by the one pointed at, or by one that may be. Of one nothing is known of, first that its light can be read: one looks before one leaps. */

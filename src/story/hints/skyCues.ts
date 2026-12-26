@@ -7,6 +7,7 @@ import type { Act, Cue, Place } from './cue'
 import { SHEET } from './film/film.constants'
 import { placeOf } from './film/reel'
 import { SKY_CUE } from './hints.constants'
+import { isScan } from './echo/holds'
 import { Looked } from './looked'
 
 interface SkyPorts {
@@ -57,6 +58,11 @@ export class SkyCues {
       return []
     }
     return [this.scan(), this.land(), this.go(), this.whole(), this.map()].filter((k) => k !== null).map((k) => this.clear(k))
+  }
+
+  holds(code: string): Cue | null {
+    const { scout, share, flight: { lens } } = this.scene
+    return isScan(code) && scout !== null && share >= 1 ? { act: 'scan', x: lens.px, y: lens.py - SKY_CUE.self } : null
   }
 
   /* Its moving picture leaves her free: over the place it is about, else under it, else beside her. */

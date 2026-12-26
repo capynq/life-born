@@ -9,9 +9,10 @@ export const ARM = { reach: 32, breast: 12, over: 24, brief: 0.28, still: 7, own
 /* How eagerly what he holds follows: toward the pointer, and over his head. */
 export const EAGER = 13
 
-/* How high a shoved thing hops, so that it tumbles, and how far ahead of him, in cells, the key looks for what answers. */
+/* How high a shoved thing hops, so that it tumbles, and how far ahead of him, in cells, the key looks for what answers. So near to her, with nothing else about, it sends him home. */
 export const SHOVE = { hop: 34, rolls: 1.2 } as const
 export const AHEAD = [10, 20, 30] as const
+export const HOME = 90
 
 /* Cells a second a second, how a thing springs up from the ground, and how fast the deep sea gives iron back. */
 export const FALL = { pull: 95, bounce: 0.34, slide: 0.55, soft: 26, deep: 52, blunt: 0.4, step: 3, gentle: 48 } as const

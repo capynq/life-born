@@ -59,9 +59,20 @@ export class Torch implements Answerer {
     this.use.begin(this.melting(seam, 0), stroke, this.bench.pilot, at)
   }
 
-  /* The nearest open seam the key would weld. */
+  /* The nearest open seam, however far. */
+  get open(): Seam | undefined {
+    return this.spots.seams.filter((k) => k.left > 0).sort((a, b) => this.reach(a) - this.reach(b))[0]
+  }
+
+  /* Whether the key would weld that one where he stands; behind her nobody would see it. */
+  lies(seam: Seam): boolean {
+    const { pilot, ship } = this.bench
+    return seam.left > 0 && pilot.row >= ship.row && this.reach(seam) < TORCH.key
+  }
+
   get within(): Seam | undefined {
-    return this.spots.seams.filter((k) => k.left > 0 && this.reach(k) < TORCH.key).sort((a, b) => this.reach(a) - this.reach(b))[0]
+    const { open } = this
+    return open !== undefined && this.lies(open) ? open : undefined
   }
 
   /* By the key at that seam; true if there is one. */

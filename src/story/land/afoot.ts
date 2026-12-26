@@ -20,6 +20,7 @@ import type { Puffs } from './craft/puffs'
 import type { Shuttle } from './craft/shuttle'
 import type { Tracks } from './view/tracks'
 import { Floor } from './way/floor'
+import { Homeward } from './way/homeward'
 import { Way } from './way/way'
 import type { Will } from './will'
 
@@ -34,7 +35,7 @@ export class Afoot {
   readonly floor: Floor
   private readonly way: Way
   private readonly winded: Winded
-  private homing = false
+  private readonly home = new Homeward()
   private leads = false
   private held = 0
   /* Asked for while he was off the ground, and done when he is down again: the key of the hands, by how many seconds ago, and where he goes. */
@@ -59,7 +60,7 @@ export class Afoot {
   out(to: Cell | null = null): void {
     const { door } = this
     this.next = to === null ? null : nearestShallow(this.here, to)
-    this.homing = false
+    this.home.stop()
     this.leads = false
     this.held = 0
     this.floor.forget()
@@ -87,16 +88,10 @@ export class Afoot {
     const asked = works.reach(input, will.x, will.y)
     const ship = will.click !== null && onShip(will.click.x, will.click.y)
     this.keyed = asked.pressed ? 0 : this.keyed + dt
-    if (will.click !== null && this.springs.away) {
-      this.wish = ship ? { x: asked.x, y: asked.y } : null
-    }
-    if (ship && this.wish !== null) {
-      this.springs.stay()
-      will.click = null
-    }
+    this.later(will, ship, asked)
     const reach = { ...asked, held: asked.held && this.wish === null, pressed: this.keyed < CHAIN.early }
     if (this.springs.step(dt, will, reach, works, will.click !== null && this.takesHold(will.click, works, reach, ship), door, (col, row) => this.blockedBy(works, col, row))) {
-      this.homing = false
+      this.home.stop()
       this.leads = false
       hands.ride(dt)
       return false
@@ -109,26 +104,25 @@ export class Afoot {
     }
     this.wish = null
     this.goOn(will)
+    /* Without hoops he cannot leap. */
+    if (will.act && !pilot.springs && !hands.busy) {
+      pilot.nay = NAY.s
+    }
     this.held = input.held && this.leads ? this.held + dt : 0
     if (this.held > LEAD_S && !onShip(input.mx, input.my)) {
       pilot.goal = nearestShallow(here, here.under(input.mx, input.my))
     }
     hands.step(dt, reach)
-    if (hands.homeward) {
-      hands.homeward = false
-      this.homing = true
-      hands.drop()
-      pilot.goal = door
-    }
-    this.homing &&= !will.keys
+    const waits = hands.held.item !== null && hands.spots.open(hands.held.item.kind).length > 0
+    this.turnHome(dt, will, works, waits)
     if (!hands.busy) {
-      this.walk(dt, will, works, spent)
+      this.walk(dt, this.home.on ? { x: 0, y: 0 } : will, works, spent)
     }
     if (here.wet(pilot.col, pilot.row) > 0) {
       this.wade(pilot)
     }
     const d = Math.hypot(pilot.col - door.col, (pilot.row - door.row) / FORE)
-    if ((this.homing && d < LADDER.near) || (d < LADDER.draws && will.y < 0)) {
+    if ((this.home.on && d < LADDER.near) || (!waits && d < LADDER.draws && will.y < 0)) {
       pilot.put(door, null)
       pilot.face = 'back'
       this.winded.rest()
@@ -136,6 +130,31 @@ export class Afoot {
       return true
     }
     return false
+  }
+
+  /* A click while he is off the ground is kept until he is down. */
+  private later(will: Will, ship: boolean, { x, y }: Reach): void {
+    if (will.click !== null && this.springs.away) {
+      this.wish = ship ? { x, y } : null
+    }
+    if (ship && this.wish !== null) {
+      this.springs.stay()
+      will.click = null
+    }
+  }
+
+  /* The key of his hands sends him home, and so does walking at her, but not while he bears what `waits` for a place on her. */
+  private turnHome(dt: number, will: Will, { hands }: Works, waits: boolean): void {
+    const { pilot, home, door } = this
+    if (hands.homeward) {
+      hands.homeward = false
+      home.send()
+      hands.drop()
+      pilot.goal = door
+    }
+    if (!hands.busy && home.push(dt, will.keys && (home.on || !waits), will, pilot, this.ship)) {
+      pilot.goal = door
+    }
   }
 
   /* He breathes; true while he has to stop for it. */
@@ -163,13 +182,15 @@ export class Afoot {
   /* The button went down: the hands first, then the way home, then the way there. On the pilot himself it means neither: that press is kept free, unless he stands behind her and it is she one sees there. */
   private point(at: { x: number; y: number }, works: Works, reach: Reach, ship: boolean): void {
     const { pilot, here, door } = this
-    this.homing = false
+    this.home.stop()
     this.leads = false
     if (this.takesHold(at, works, reach, ship)) {
       pilot.goal = null
     } else if (!works.hands.press(reach.x, reach.y, ship)) {
-      this.homing = ship
       this.leads = !ship
+      if (ship) {
+        this.home.send()
+      }
       pilot.goal = ship ? door : nearestShallow(here, here.under(at.x, at.y))
     }
   }
@@ -184,7 +205,11 @@ export class Afoot {
       return
     }
     const to = 'to' in wish ? wish.to : null
-    this.homing = to === null
+    if (to === null) {
+      this.home.send()
+    } else {
+      this.home.stop()
+    }
     this.pilot.goal = to === null ? this.door : nearestShallow(this.here, to)
   }
 
@@ -201,7 +226,7 @@ export class Afoot {
   }
 
   /* A step of his way; where there is none he stands and shakes his head. */
-  private walk(dt: number, will: Will, works: Works, spent: boolean): void {
+  private walk(dt: number, will: Pick<Will, 'x' | 'y'>, works: Works, spent: boolean): void {
     const { pilot } = this
     if (spent) {
       pilot.stop()

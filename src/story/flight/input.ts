@@ -1,5 +1,19 @@
 const STEERS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])
 
+/* A hand that lets go sooner than this only tapped, in ms. */
+const TAP_MS = 550
+/* The buttons that mean something, by their number. */
+const BUTTONS: readonly (string | undefined)[] = ['Left', undefined, 'Right']
+/* So many are kept for one who asks late. */
+const HEARD = 24
+
+/* One press or its end, a button by the name of its side. `tap`: it was let go before a hold could begin. */
+export interface Heard {
+  code: string
+  up: boolean
+  tap: boolean
+}
+
 /* Keys and mouse as they are now; nothing is decided here. There is one for the page, and the scene that runs reads it. */
 export class Input {
   /* The pointer in the cells of what is painted: from near that is a smaller sheet than the picture. */
@@ -19,6 +33,9 @@ export class Input {
   /* Keys that went down since they were last taken. */
   private readonly fresh = new Set<string>()
   private readonly keys = new Set<string>()
+  /* All that was pressed and let go since it was last asked, whoever took it. */
+  private readonly told: Heard[] = []
+  private readonly since = new Map<string, number>()
   /* Keys that count only from their next press on. */
   private readonly stale = new Set<string>()
 
@@ -30,12 +47,14 @@ export class Input {
         this.held = true
         this.clicked = true
       }
+      this.tell(BUTTONS[e.button], false)
       this.aim ||= e.button === 2
     })
     addEventListener('mouseup', (e: MouseEvent) => {
       if (e.button === 0) {
         this.held = false
       }
+      this.tell(BUTTONS[e.button], true)
       this.aim &&= e.button !== 2
     })
     addEventListener('contextmenu', (e) => e.preventDefault())
@@ -43,10 +62,12 @@ export class Input {
     addEventListener('keyup', (e: KeyboardEvent) => {
       this.keys.delete(e.code)
       this.stale.delete(e.code)
+      this.tell(e.code, true)
     })
     addEventListener('blur', () => {
       this.keys.clear()
       this.stale.clear()
+      this.since.clear()
       this.held = false
       this.aim = false
     })
@@ -68,6 +89,11 @@ export class Input {
     return was
   }
 
+  /* What the hand did since this was last asked. */
+  heard(): readonly Heard[] {
+    return this.told.splice(0)
+  }
+
   /* Nothing pressed for one scene reaches the next. */
   forget(): void {
     this.fresh.clear()
@@ -79,6 +105,18 @@ export class Input {
     this.keys.forEach((code) => this.stale.add(code))
     this.keys.clear()
     this.forget()
+  }
+
+  private tell(code: string | undefined, up: boolean): void {
+    if (code === undefined) {
+      return
+    }
+    const now = performance.now()
+    if (!up) {
+      this.since.set(code, now)
+    }
+    this.told.push({ code, up, tap: up && now - (this.since.get(code) ?? -Infinity) < TAP_MS })
+    this.told.splice(0, this.told.length - HEARD)
   }
 
   private readonly at = (e: MouseEvent): void => {
@@ -117,6 +155,7 @@ export class Input {
     }
     if (!e.repeat) {
       this.fresh.add(e.code)
+      this.tell(e.code, false)
       this.stale.delete(e.code)
     }
     if (this.stale.has(e.code)) {

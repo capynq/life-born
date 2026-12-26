@@ -2,6 +2,7 @@ import type { Input } from '../../flight/input'
 import type { Need, Needs, Part } from '../../flight/needs'
 import { PARTS } from '../../flight/ship.constants'
 import type { Lore } from '../../lore/lore'
+import { ORIGIN } from '../brokenPane.constants'
 import { PLACES, SILL } from '../dash.constants'
 import { ANSWER, NAMES, ON_HULL, type Picture } from './answer.constants'
 import { Resting } from './resting'
@@ -21,6 +22,8 @@ export interface Answer {
 export interface Asked {
   of: Told
   part: Part | null
+  /* A plate lies set on the part: it is the welding that helps. */
+  weld?: boolean
 }
 
 /* What helps a need, each with what one must have found out for it: a thing looked at, or an act done. */
@@ -53,12 +56,12 @@ function partAt(n: Needs, dx: number, dy: number): Part | null {
 }
 
 /* What a gauge says, or a part of her that is hurt. */
-export function answerOf(needs: Needs, lore: Lore, of: Told, asked: Part | null): Answer {
+export function answerOf(needs: Needs, lore: Lore, of: Told, asked: Part | null, weld = false): Answer {
   if (of === 'clock') {
     const near = needs.pace < ANSWER.near
     return { of, word: near ? NAMES.slow : NAMES.time, pictures: near ? ['globe'] : [] }
   }
-  const helps = helpsOf(lore, of)
+  const helps: Picture[] = weld ? ['weld'] : helpsOf(lore, of)
   const wants = wantsOf(needs, of)
   const from: Picture[] = !wants && needs[of === 'hull' ? 'air' : of] > 0.95 && of !== 'hull' ? [] : ['from', ...(helps.length === 0 ? (['ask'] as const) : helps)]
   if (of === 'hull') {
@@ -92,6 +95,9 @@ export function gaugeAt(input: Pointer, w: number, h: number): Told | null {
   return input.seen ? ((Object.keys(PLACES) as Told[]).find((k) => Math.hypot(x - PLACES[k], y) < SILL.r + 2) ?? null) : null
 }
 
+/* Whether the pointer is where a stone broke her window. */
+const onCrack = ({ mx, my, seen }: Pointer, w: number, h: number, needs: Needs): boolean => seen && needs.hurt('window') && Math.hypot(mx - w * ORIGIN.x, my - h * ORIGIN.y) < h * ANSWER.crack
+
 /* The gauges tell what they are when they are pointed at, and the first time one of them runs low; what helps they tell only once it was found out. */
 export class Answers {
   over: Told | null = null
@@ -104,6 +110,8 @@ export class Answers {
   private asked: Asked | null = null
   private stays = 0
   private readonly resting = new Resting()
+  /* How long the pointer has been on the broken glass. */
+  private broken = 0
 
   constructor(private readonly needs: Needs, private readonly lore: Lore) {}
 
@@ -137,11 +145,14 @@ export class Answers {
   /* `w`, `h`: the picture she is seen in. */
   step(dt: number, input: Pointer, w: number, h: number): void {
     this.stays -= dt
-    const at = this.resting.rests(input) ? null : gaugeAt(input, w, h)
+    const rests = this.resting.rests(input)
+    this.broken = !rests && onCrack(input, w, h, this.needs) ? this.broken + dt : 0
+    const glass = this.broken > ANSWER.still
+    const at = rests ? null : glass ? 'hull' : gaugeAt(input, w, h)
     const { x, y } = onSill(input, w, h)
     this.asked = at !== null || this.stays <= 0 ? null : this.asked
     this.over = at ?? this.asked?.of ?? null
-    this.part = at === 'hull' ? partAt(this.needs, x - PLACES.hull, y) : (this.asked?.part ?? null)
+    this.part = glass ? 'window' : at === 'hull' ? partAt(this.needs, x - PLACES.hull, y) : (this.asked?.part ?? null)
     this.left -= dt
     this.quiet -= dt
     if (this.left <= 0) {

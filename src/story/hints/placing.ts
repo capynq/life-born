@@ -1,20 +1,15 @@
 import { DOUSE } from '../fire/fire.constants'
 import type { Goal } from '../hands/hullSpots'
 import { seenAt } from '../hands/bench'
-import type { Cell } from '../land/here'
+import type { Cell, Here } from '../land/here'
 import { LADDER } from '../land/land.constants'
 import type { LandScene } from '../land/landScene'
 import type { Near } from '../land/near/near'
 import { apart } from '../village/lay/lie'
 import type { Hut } from '../village/village'
-import type { Act, Cue } from './cue'
+import type { Act, Cue, Spot } from './cue'
 import { GROUND_CUE } from './hints.constants'
 import { Guide } from './guide'
-
-interface Spot {
-  x: number
-  y: number
-}
 
 /* A hint is no larger from near, but stays at the thing it is about, and beside those it must not hide: they have grown. */
 export function seenFrom(near: Near, cue: Cue): Cue {
@@ -27,6 +22,14 @@ export function seenFrom(near: Near, cue: Cue): Cue {
     ...(hang === undefined ? {} : { hang: near.down(hang) }),
     ...(clear === undefined ? {} : { clear: clear.map((k) => ({ ...at(k), half: k.half * near.z, high: k.high * near.z })) }),
   }
+}
+
+/* A place of the picture, kept on the ground that is seen there however the view moves. */
+export function pinned(near: Near, here: Here, x: number, y: number): () => Spot {
+  const { view } = here
+  const col = view.cx + (near.fx + x / near.z - view.sx) / view.z
+  const row = view.cy + (near.fy + y / near.z - view.sy) / view.z
+  return () => ({ x: near.across(here.x(col)), y: near.down(here.flat(row)) })
 }
 
 /* Where a hint stands on a ground, and which key leads to what it is about. */

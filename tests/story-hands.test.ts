@@ -76,7 +76,7 @@ describe('a ball given back to him', () => {
     for (const kind of ['water', 'green'] as const) {
       const s = scene()
       let sown = 0
-      Object.assign(s.works.bench, { sow: () => sown++, folk: { at: () => null, owed: () => null, ask: () => undefined, refuse: () => undefined, among: () => true } })
+      Object.assign(s.works.bench, { sow: () => sown++, folk: { at: () => null, owed: () => null, ask: () => undefined, refuse: () => undefined, among: () => true, beside: () => false } })
       s.pilot.put({ col: s.yard.things[0].col - 14, row: s.yard.things[0].row }, null)
       Object.assign(s.ship, { col: 60, row: 60 })
       const n = s.yard.things.length
@@ -214,7 +214,7 @@ describe('those who live here', () => {
     const far = { col: s.ship.col + 200, row: s.ship.row }
     const folk = { at: { ...far, col: far.col + 30 }, asked: 0, refused: 0, owes: false, takes: null as boolean | null, got: [] as string[] }
     const near = (x: number): { at: typeof folk.at; near: number } | null => (Math.abs(x - folk.at.col) < 8 ? { at: folk.at, near: 26 } : null)
-    bench.folk = { at: near, owed: (x) => (folk.owes ? near(x) : null), ask: () => void folk.asked++, refuse: () => void folk.refused++, among: () => true, waiting: () => null, take: ({ kind }, at) => {
+    bench.folk = { at: near, owed: (x) => (folk.owes ? near(x) : null), ask: () => void folk.asked++, refuse: () => void folk.refused++, among: () => true, beside: () => false, waiting: () => null, take: ({ kind }, at) => {
       if (folk.takes === true && apart(at, folk.at) < HAND.reach) {
         folk.got.push(kind)
       }

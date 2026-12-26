@@ -1,7 +1,7 @@
 import type { Load } from '../hands/things/load'
 import type { Drawn } from '../station/view/sprites'
 import type { Role } from '../village/roles/role'
-import type { Body } from './clear'
+import type { Body } from './near/clear'
 import type { Variant } from './film/films'
 
 /* What a hint can show, each an act of the pilot's own hand. */
@@ -9,6 +9,11 @@ export type Act = 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | '
 
 /* The one of the four keys that leads there. */
 export type Toward = 'w' | 'a' | 's' | 'd'
+
+export interface Spot {
+  x: number
+  y: number
+}
 
 /* An act that can be done right now, and in cells of the picture the top of the thing it is about. */
 export interface Cue {
@@ -23,6 +28,8 @@ export interface Cue {
   toward?: Toward
   /* Of two such at one thing both are shown side by side, until they are learned. */
   pair?: boolean
+  /* Of a pair, this one leaves the moving picture to the other and stands by as its key. */
+  still?: boolean
   /* The very spot, where the hint itself has to stand off from it. */
   to?: { x: number; y: number }
   /* Those it never hides. */
@@ -49,4 +56,8 @@ export interface Tells {
   readonly place?: Place
   /* All that can be done now, the most wanted first. */
   cues?(): readonly Cue[]
+  /* What this key does here when it is held; null where a tap is enough or nothing comes of it. */
+  holds?(code: string): Cue | null
+  /* A place of the picture kept on what is seen there while the view moves. */
+  pin?(x: number, y: number): () => Spot
 }

@@ -6,7 +6,7 @@ import type { Finds } from '../../hands/finds'
 import type { Pose } from '../../paint/shipPaint'
 import type { Look } from '../pick'
 import { Ray, type Spot } from '../ray'
-import { TELLS } from '../scan.constants'
+import { LINGERS, TELLS } from '../scan.constants'
 import { NOSE, REACH } from './space.constants'
 import { spaceSights, worldOf } from './spaceSights'
 
@@ -15,13 +15,16 @@ const KEY = 'KeyQ'
 /* The scanner in her nose while she flies: the light goes to the pointer, or where she looks when she is steered by keys. */
 export class Scout {
   readonly ray = new Ray({ x: (v) => v, y: (v) => v })
+  /* Seconds the light still stands after a tap. */
+  private after = 0
 
   constructor(private readonly flight: Flight, private readonly input: Input, private readonly finds: Finds) {}
 
   /* `able`: she is there, and nothing else is to be done now. */
   step(dt: number, able: boolean, high: number): void {
     const { input, flight, finds } = this
-    const on = able && (input.aim || input.down(KEY) === 1)
+    this.after = input.took(KEY) ? LINGERS : Math.max(0, this.after - dt)
+    const on = able && (input.aim || input.down(KEY) === 1 || this.after > 0)
     if (this.ray.step(dt, on ? this.look(high) : null, (l) => spaceSights(flight, l, finds.known ? null : oldWorldOf(flight.system, finds)))) {
       this.tell()
     }

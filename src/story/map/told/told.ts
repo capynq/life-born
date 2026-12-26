@@ -1,0 +1,59 @@
+import { clamp } from '../../base/math'
+import type { Screen } from '../../base/screen'
+import { Soft } from '../../base/soft'
+import { ORIGIN } from '../../dash/brokenPane.constants'
+import type { Needs } from '../../flight/needs'
+import { NAMES } from '../../dash/answer/answer.constants'
+import { paintBack } from '../../hints/paintHints'
+import { Letters } from '../../scan/letters'
+import { RING, RING_INK, TOLD } from '../map.constants'
+import { paintRing } from '../paintLights'
+import type { Spot } from '../stars/room'
+
+/* One word at a place of the picture; a `star` has a ring about it. */
+export interface Word {
+  word: string
+  at: Spot
+  star: boolean
+  /* Something else stands over it. */
+  under?: boolean
+}
+
+/* What the map says of a thing in one word: a sign while it is pointed at, a star for a while after it was clicked. */
+export class Told {
+  now: Word | null = null
+  private readonly letters = new Letters()
+  private readonly share = new Soft(0, TOLD.eager)
+  private left = 0
+
+  /* `over`: what the pointer is on. `clicked`: what was asked by a click just now. */
+  step(dt: number, over: Word | null, clicked: Word | null): void {
+    this.left = clicked === null ? this.left - dt : TOLD.stays
+    const next = clicked ?? (this.left > 0 ? this.now : over)
+    this.now = next ?? this.now
+    this.share.step(next === null ? 0 : 1, dt)
+  }
+
+  paint(s: Screen, a: number): void {
+    const { now, letters } = this
+    const f = clamp(this.share.x) * a
+    if (now === null || f < 0.03) {
+      return
+    }
+    const { word, at, star, under = false } = now
+    if (star) {
+      paintRing(s, at.x, at.y, RING.r + (1 - this.share.x) * RING.opens, RING_INK, f * TOLD.ring)
+    }
+    const half = letters.wide(word) / 2
+    const x = clamp(at.x, half + TOLD.edge, s.w - half - TOLD.edge)
+    const y = under || at.y - TOLD.over < TOLD.edge ? at.y + TOLD.over : at.y - TOLD.over
+    paintBack(s, x, y + 1, half + 8, 9, f)
+    letters.paint(s, word, Math.round(x - half), Math.round(y - 5), TOLD.ink, f)
+  }
+}
+
+/* Where a stone broke her window: it lies over the stars, and is none. On foot there is no window before him, and a whole one has nothing to say. */
+export function crackAt({ w, h, foot, needs }: { w: number; h: number; foot: boolean; needs: Pick<Needs, 'hurt'> }, mx: number, my: number): Word | null {
+  const at = { x: w * ORIGIN.x, y: h * ORIGIN.y }
+  return !foot && needs.hurt('window') && Math.hypot(mx - at.x, my - at.y) < h * TOLD.crack ? { word: NAMES.window, at, star: false } : null
+}

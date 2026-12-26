@@ -3,7 +3,7 @@ import { bangTiles } from '../../render/bang/bangTiles'
 import type { Framebuffer } from '../../render/framebuffer'
 import type { MenuStage } from '../../render/menu/menuStage'
 import type { HeroStand, TouchScene } from '../../render/touch/touchScene'
-import { MOST_DT_S, PIECES_MS, PRESS_KEYS, PRESS_WITHIN, REFIT_S, WIDEN_MS } from './touch.constants'
+import { MOST_DT_S, PIECES_MS, PRESS_KEYS, REFIT_S, WIDEN_MS } from './touch.constants'
 import { TouchState } from './touchState'
 
 /* What is to be made, step by step; 'idle' says that nothing more can be done this frame. */
@@ -96,9 +96,8 @@ export class Touch {
     this.keepFit(w, h, dt)
     if (state.pointer !== null) {
       const at = scene.pointAt(w, h, state)
-      const far = Math.hypot(this.px - at.x, this.py - at.y)
-      state.pointer = far / h
-      canvas.style.cursor = far < scene.shadow * PRESS_WITHIN ? 'pointer' : ''
+      state.pointer = Math.hypot(this.px - at.x, this.py - at.y) / h
+      canvas.style.cursor = state.reaching ? '' : 'pointer'
     }
     if (state.step(dt)) {
       this.banged?.()
@@ -173,9 +172,7 @@ export class Touch {
 
   private readonly press = (event: PointerEvent): void => {
     this.point(event)
-    const { stage, scene } = this.ports
-    const at = scene.pointAt(stage.width, stage.height, this.state)
-    if (event.button === 0 && Math.hypot(this.px - at.x, this.py - at.y) < scene.shadow * PRESS_WITHIN) {
+    if (event.button === 0) {
       this.state.press()
     }
   }

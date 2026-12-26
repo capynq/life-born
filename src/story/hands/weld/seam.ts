@@ -1,6 +1,6 @@
 import { bayer, clamp, hash, mix, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
-import { SEAM, SEAM_WAY } from '../hands.constants'
+import { SEAM, SEAM_WAY, TORCH } from '../hands.constants'
 import type { Place } from '../hullSpots'
 import { COLD_BEAD, GAP, PLATES } from '../things/inks.constants'
 import type { Item } from '../things/load'
@@ -99,9 +99,14 @@ export class Seam {
     return Math.hypot(k.x - x, k.y - y) < r ? k : null
   }
 
-  /* `d` cells on from a place under a push (wx, wy), whichever way the seam bends there. */
+  /* `d` cells on from a place under a push (wx, wy): to an open place close by that lies there, else along the seam, whichever way it bends. */
   along(at: Spot, wx: number, wy: number, d: number): Spot {
     const { way } = this
+    const open = this.start(at.x, at.y)
+    const far = Math.hypot(open.x - at.x, open.y - at.y)
+    if (this.left > 0 && far < TORCH.snap && (open.x - at.x) * wx + (open.y - at.y) * wy > 0.2 * far) {
+      return toward(at, open, d)
+    }
     const q = this.index(at.x, at.y, 0)
     const n = way.length
     let to = q

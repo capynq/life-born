@@ -1,12 +1,14 @@
 import { clamp } from '../base/math'
 import type { Screen } from '../base/screen'
 import { Soft } from '../base/soft'
+import { Still } from '../base/still'
 import type { Lore } from '../lore/lore'
 import type { Act, Cue, Place, Tells } from './cue'
 import { Reel } from './film/reel'
-import { AFTER, BACK, COMES, MANNERS, PAIR, RESTS, THERE, TIMES, type Key, type Way } from './hints.constants'
+import { AFTER, BACK, COMES, LINE, MANNERS, PAIR, RESTS, THERE, TIMES, type Key, type Way } from './hints.constants'
 import { paintHint, paintLine } from './paintHints'
 
+const NONE: ReadonlySet<Key> = new Set()
 const backOf = (act: Act): number => BACK[act] ?? TIMES.back
 
 /* One hint at a time beside the thing it is about: a moving picture of the act until one has done it a few times, then for a while the key alone; the picture comes back beside someone who hesitates. The line of keys stands above all the while. */
@@ -24,6 +26,7 @@ export class Hints {
   /* From the key alone, 0, to the moving picture, 1. */
   private readonly moves = new Soft(1, TIMES.fades)
   private readonly reel: Reel
+  private readonly quiet = new Still()
   private shows: ReadonlySet<Key> = new Set()
   private t = 0
 
@@ -54,9 +57,11 @@ export class Hints {
     return !this.learned(cue) || (this.idle.get(cue.act) ?? 0) >= backOf(cue.act)
   }
 
-  /* The act whose moving picture is shown now; of two at one thing they take turns. */
+  /* The act whose moving picture is shown now; of two at one thing they take turns, unless one keeps still. */
   get film(): Cue | null {
-    const both = [this.cue, this.other].filter((k) => k !== null && this.moving(k))
+    const moving = [this.cue, this.other].filter((k) => k !== null && this.moving(k))
+    const leads = moving.filter((k) => k?.still !== true)
+    const both = leads.length === 0 ? moving : leads
     return both.length === 0 ? null : both[this.reel.rounds % both.length]
   }
 
@@ -109,29 +114,51 @@ export class Hints {
     }
   }
 
-  paint(s: Screen): void {
+  /* `pressed`: the keys that light up in the line. `gone`: how far the hint gives way to something else. */
+  paint(s: Screen, pressed: ReadonlySet<Key> = NONE, gone = 0): void {
     const { film } = this
     const moves = clamp(this.moves.x)
+    const share = clamp(this.share.x) * (1 - gone)
     if (film !== null) {
       const { mouse, keys } = MANNERS[film.act]
       this.shows = new Set([mouse, keys].flatMap(({ key, and = key }) => [key, and]))
     }
     if (this.line.x > 0.03) {
-      paintLine(s, this.place, clamp(this.line.x), this.shows, clamp(this.share.x) * moves)
+      this.lineOf(s, share * moves, pressed)
     }
-    if (film !== null && this.share.x > 0.03) {
-      this.reel.paint(s, this.afar(film) ? { ...film, film: film.way ?? 'near' } : film, this.wayOf(film), clamp(this.share.x) * moves)
+    if (film !== null && share > 0.03) {
+      this.reel.paint(s, this.afar(film) ? { ...film, film: film.way ?? 'near' } : film, this.wayOf(film), share * moves)
     }
-    if (this.cue !== null && this.share.x > 0.03 && moves < 0.97) {
-      const { cue, other } = this
-      if (other === null) {
-        this.one(s, cue)
-      } else {
-        const x = clamp(cue.x, PAIR.edge, s.w - PAIR.edge)
-        this.one(s, { ...cue, x: x - PAIR.apart })
-        this.one(s, { ...other, x: x + PAIR.apart })
-      }
+    if (this.cue !== null && share > 0.03) {
+      this.keys(s, this.cue, share, film)
     }
+  }
+
+  /* The keys alone, going out as the picture comes; one that keeps still stays beside the other's picture. */
+  private keys(s: Screen, cue: Cue, share: number, film: Cue | null): void {
+    const { other } = this
+    const less = 1 - clamp(this.moves.x)
+    const by = film === null ? null : ([cue, other].find((k) => k !== film && k?.still === true) ?? null)
+    if (by !== null) {
+      this.one(s, by, share)
+    }
+    if (less <= 0.03) {
+      return
+    }
+    if (by !== null || other === null) {
+      this.one(s, by !== null && film !== null ? film : cue, share * less)
+    } else {
+      const x = clamp(cue.x, PAIR.edge, s.w - PAIR.edge)
+      this.one(s, { ...cue, x: x - PAIR.apart }, share * less)
+      this.one(s, { ...other, x: x + PAIR.apart }, share * less)
+    }
+  }
+
+  /* The line stands still most of the time. */
+  private lineOf(s: Screen, gone: number, pressed: ReadonlySet<Key>): void {
+    const { place, shows } = this
+    const [share, less] = [clamp(this.line.x), gone].map((k) => Math.round(k * LINE.steps) / LINE.steps)
+    this.quiet.paint(s, `${place}|${share}|${less}|${[...shows].join()}|${[...pressed].join()}`, [0, LINE.rows], (p) => paintLine(p, place, share, shows, less, pressed))
   }
 
   private afar({ far = false }: Cue): boolean {
@@ -143,7 +170,7 @@ export class Hints {
     return this.hand.byMouse ? mouse : this.afar(cue) ? THERE : keys
   }
 
-  private one(s: Screen, cue: Cue): void {
-    paintHint(s, cue, this.wayOf(cue), cue.makes === undefined ? MANNERS[cue.act].sign : COMES[cue.makes], clamp(this.share.x) * (1 - clamp(this.moves.x)), this.t)
+  private one(s: Screen, cue: Cue, a: number): void {
+    paintHint(s, cue, this.wayOf(cue), cue.makes === undefined ? MANNERS[cue.act].sign : COMES[cue.makes], a, this.t)
   }
 }

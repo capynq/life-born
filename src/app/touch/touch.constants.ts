@@ -2,10 +2,9 @@
 export const FOLLOWS = { pull: 1.7, drag: 2.1, most: 0.88, unseen: 0.34, away: 0.04 } as const
 /* The pointer draws him from so far to so near, in shares of the view's height. */
 export const DRAWS = { near: 0.05, far: 0.72 } as const
-/* A press on the point counts within so many radii of the hole's shadow. */
-export const PRESS_WITHIN = 1.3
-/* No press counts before the cards are gone, in seconds. */
+/* He sets out no sooner than this, when the cards are gone. A press before it is kept, but for the first moment: that one still belongs to the card. In seconds. */
 export const PRESS_FROM_S = 1
+export const PRESS_HEARD_S = 0.35
 /* A view of another size gets its picture after so many seconds. */
 export const REFIT_S = 0.2
 /* The last of his way after the press, in seconds: at the least, and from the far place. */
@@ -14,7 +13,7 @@ export const REACHES = { least: 0.35, whole: 1.7 } as const
 export const HUSH_S = 0.75
 export const CHARGE_S = 0.7
 /* The hint comes when nothing was pressed for so long, and how fast. */
-export const HINT = { afterS: 7, comesS: 0.7 } as const
+export const HINT = { afterS: 1, comesS: 0.6 } as const
 /* What is still to be made: so many ms a frame while the menu stands, and while the scene runs. */
 export const WIDEN_MS = { menu: 2, scene: 3 } as const
 /* So long a frame pieces of the game are made, the last one begun within it. */

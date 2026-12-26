@@ -140,7 +140,7 @@ function scene(gear?: Gear) {
   ship.z.put(0)
   const pilot = new Pilot()
   pilot.put({ col: ship.col, row: ship.row + 40 }, null)
-  const works = new Works({ here, ship, pilot, needs: new Needs(), finds: new Finds(noFinds(null)), puffs: new Puffs(), tracks: new Tracks(), yard: noYard(), gear, water: () => null, sow: () => undefined, worldOf: () => null, folk: { at: () => null, owed: () => null, ask: () => undefined, waiting: () => null, take: () => null, flying: () => [], refuse: () => undefined, among: () => false } })
+  const works = new Works({ here, ship, pilot, needs: new Needs(), finds: new Finds(noFinds(null)), puffs: new Puffs(), tracks: new Tracks(), yard: noYard(), gear, water: () => null, sow: () => undefined, worldOf: () => null, folk: { at: () => null, owed: () => null, ask: () => undefined, waiting: () => null, take: () => null, flying: () => [], refuse: () => undefined, among: () => false, beside: () => false } })
   works.arrive(GROUND, PREP, { sysId: 5, slot: 3, moon: -1, spot: GROUND.spot })
   const { hands } = works
   const { things } = works.bench.yard
@@ -394,7 +394,7 @@ describe('gear in the hands', () => {
       s.pilot.look = Math.atan2((at.y - seenAt(s.here, s.pilot) + ARM.breast / 2) / FORE, at.x - s.pilot.col)
       s.run(DT, { pick })
       s.run(DT, { key: true, pressed: true })
-      expect([s.hands.busy, s.hands.either]).toMatchObject([true, { choice: null }])
+      expect([s.hands.busy, s.hands.either]).toMatchObject([true, { choice: { walks: false } }])
     }
   })
 

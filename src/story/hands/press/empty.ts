@@ -1,11 +1,13 @@
 import type { Picked } from '../../gear/gear'
 import { nearestShallow } from '../../land/footing'
 import { FORE } from '../../land/ground/ground.constants'
+import { NAY } from '../../land/pilot/pilot.constants'
 import { apart } from '../../village/lay/lie'
 import { groundAt, seenAt } from '../bench'
-import { goUse } from '../errands'
+import { goUse, goWeld } from '../errands'
 import type { Hands } from '../hands'
-import { AHEAD, ARM } from '../hands.constants'
+import { Melting } from '../weld/melting'
+import { AHEAD, ARM, HOME } from '../hands.constants'
 
 /* What the button and the key mean with nothing in his arms. A press does what it has always done; gear on the same thing has it only where the press is held. */
 export function pressEmpty(h: Hands, x: number, y: number, ship: boolean): boolean {
@@ -83,13 +85,13 @@ function pressBare(h: Hands, x: number, y: number, ship: boolean): boolean {
 /* The gear for what is to be done where he stands, wherever he looks. */
 export const pickNow = (h: Hands): Picked | null => h.gear.pick((force) => h.answerers.ahead(force, h.bench.pilot))
 
-/* The gear that answers what he looks at, from near to farther. */
+/* The gear that answers what he looks at, from near to farther; seams are the torch's own. */
 function pickAhead(h: Hands): Picked | null {
   const { pilot, here } = h.bench
   const y = seenAt(here, pilot) - ARM.breast / 2
   for (const d of AHEAD) {
     const got = h.pickAt(pilot.col + Math.cos(pilot.look) * d, y + Math.sin(pilot.look) * d * FORE)
-    if (got !== null) {
+    if (got !== null && !(got.target instanceof Melting)) {
       return got
     }
   }
@@ -101,12 +103,13 @@ export function keyEmpty(h: Hands): void {
   const { pilot } = h.bench
   const got = pickAhead(h)
   const other = got !== null && got.use.piece === h.gear.chosen && got.target.atOnce !== true
-  if (!other && h.torch.strike()) {
-    pilot.stop()
+  if (!other && strikes(h)) {
     return
   }
   if (got === null || !got.target.near(pilot)) {
-    keyBare(h)
+    if (!strikes(h)) {
+      keyBare(h, true, got !== null)
+    }
     return
   }
   const use = (): void => {
@@ -116,20 +119,42 @@ export function keyEmpty(h: Hands): void {
     }
   }
   if (h.torch.within !== undefined || h.nearby.thing !== null || h.nearby.pool !== null) {
-    h.either.wait(true, () => keyBare(h), use)
+    h.either.wait(true, () => keyBare(h, false), use)
   } else {
     use()
   }
 }
 
-/* Without gear. */
-function keyBare(h: Hands): void {
-  const { torch, nearby, bench } = h
-  if (torch.strike()) {
-    bench.pilot.stop()
-  } else if (nearby.thing !== null) {
+/* The flame is there at once; let go as soon, the press was not meant for the seam. */
+function strikes(h: Hands): boolean {
+  if (!h.torch.strike()) {
+    return false
+  }
+  h.bench.pilot.stop()
+  h.either.wait(true, () => keyBare(h, false), () => undefined, false)
+  return true
+}
+
+/* Without gear: what lies there, else home, or, `held` on, to a seam of hers that is still open. Far from all of it, or where something `meant` out of reach or one who lives here stands before the way home, he shakes his head. */
+function keyBare(h: Hands, held = true, meant = false): void {
+  const { nearby, torch, bench: { pilot, ship, folk } } = h
+  const home = (): void => {
+    if (meant || folk.beside(pilot)) {
+      pilot.nay = NAY.s
+    } else {
+      h.homeward = true
+    }
+  }
+  if (nearby.thing !== null) {
     h.lift(nearby.thing)
   } else if (nearby.pool !== null) {
     h.scoop(nearby.pool)
+  } else if (apart(pilot, ship) > HOME) {
+    pilot.nay = NAY.s
+  } else if (held && torch.open !== undefined) {
+    const seam = torch.open
+    h.either.wait(true, home, () => goWeld(h, seam))
+  } else {
+    home()
   }
 }

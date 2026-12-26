@@ -4,7 +4,7 @@ import type { Guests } from '../../src/story/village/folk/day/day'
 import type { Kept, Kin, Role } from '../../src/story/village/roles/role'
 
 /* Ground where no one lives. */
-export const noFolk = (): Neighbours => ({ at: () => null, owed: () => null, ask: () => undefined, refuse: () => undefined, among: () => false, waiting: () => null, take: () => null, flying: () => [] })
+export const noFolk = (): Neighbours => ({ at: () => null, owed: () => null, ask: () => undefined, refuse: () => undefined, among: () => false, beside: () => false, waiting: () => null, take: () => null, flying: () => [] })
 
 /* So many of each craft, `from` the first of them on. */
 export function kinOf(some: Partial<Record<Role, number>>, from = 0): Kin {

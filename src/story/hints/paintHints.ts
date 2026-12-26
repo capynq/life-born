@@ -1,6 +1,6 @@
 import { clamp } from '../base/math'
 import type { Screen } from '../base/screen'
-import { clearOfAll } from './clear'
+import { clearOfAll } from './near/clear'
 import type { Cue, Place } from './cue'
 import { INK, LINE, LINES, SIGNS, SMALL, type Key, type Sign, type Way } from './hints.constants'
 import { paintKey, roomOf, rowsAt } from './keycap'
@@ -28,19 +28,23 @@ export function smallWord(p: Screen, word: string, x: number, y: number, a: numb
   }
 }
 
-/* The keys of a place, small and quiet, on one line; on snow as on the dark. Those the moving picture shows make room by `gone`. */
-export function paintLine(p: Screen, place: Place, share: number, shown: ReadonlySet<Key> = NONE, gone = 0): void {
+/* The one that is pressed of a key, or of several that are drawn as one. */
+const partOf = (key: Key, pressed: ReadonlySet<Key>): Key | null => (pressed.has(key) ? key : key === 'wasd' || key === 'ad' ? ((['w', 'a', 's', 'd'] as const).find((k) => key.includes(k) && pressed.has(k)) ?? null) : null)
+
+/* The keys of a place, small and quiet, on one line; on snow as on the dark. Those the moving picture shows make room by `gone`; a `pressed` one lights up. */
+export function paintLine(p: Screen, place: Place, share: number, shown: ReadonlySet<Key> = NONE, gone = 0, pressed: ReadonlySet<Key> = NONE): void {
   const low = LINE.y + roomOf('wasd', 'small').h
   let x: number = LINE.x
   for (const { key, word } of LINES[place]) {
     const { w, h } = roomOf(key, 'small')
     const wide = w + LINE.word + wideOf(word)
     const left = shown.has(key) ? 1 - gone : 1
-    const a = LINE.a * share * left ** 2
+    const down = partOf(key, pressed)
+    const a = (down === null ? LINE.a : 1) * share * left ** 2
     const at = Math.round(x)
     if (left > 0.03) {
       paintBack(p, at + wide / 2, low - h / 2, wide / 2 + LINE.back, h / 2 + LINE.back, share * left)
-      paintKey(p, key, 'small', { x: at, y: low - h, a, down: false })
+      paintKey(p, key, 'small', { x: at, y: low - h, a, down: down !== null, only: down ?? undefined })
       smallWord(p, word, at + w + LINE.word, low - 9, a)
     }
     x += (wide + LINE.gap) * left

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { HINT, PRESS_FROM_S } from '../src/app/touch/touch.constants'
+import { HINT, PRESS_FROM_S, PRESS_HEARD_S } from '../src/app/touch/touch.constants'
 import { TouchState } from '../src/app/touch/touchState'
 
 const DT = 1 / 60
@@ -54,11 +54,22 @@ describe('the pilot before the Singularity', () => {
     expect(most).toBeLessThan(0.03)
   })
 
-  test('a press while the cards still go is none; a later one bangs once, however often it is made', () => {
+  test('a press while the cards still go is kept, and he sets out when they are gone; the one that opened them is none', () => {
     const { state, run, bangs } = scene()
-    run(PRESS_FROM_S / 2)
+    run(PRESS_HEARD_S / 2)
     expect(state.press()).toBe(false)
+    run(PRESS_HEARD_S)
+    expect(state.press()).toBe(true)
+    expect(state.reaching).toBe(false)
     run(PRESS_FROM_S)
+    expect(state.reaching).toBe(true)
+    run(12)
+    expect(bangs()).toBe(1)
+  })
+
+  test('a press bangs once, however often it is made', () => {
+    const { state, run, bangs } = scene()
+    run(PRESS_FROM_S * 1.5)
     expect(state.press()).toBe(true)
     expect(state.press()).toBe(false)
     run(12)
@@ -78,11 +89,11 @@ describe('the pilot before the Singularity', () => {
     expect(bangs()).toBe(1)
   })
 
-  test('is shown what to press only after some seconds without one, and no longer once he goes', () => {
+  test('is shown what to press within two seconds, and no longer once he goes', () => {
     const { state, run } = scene()
     run(HINT.afterS - 0.5)
     expect(state.hint).toBe(0)
-    run(2)
+    run(2 - HINT.afterS + 0.5)
     expect(state.hint).toBe(1)
     state.press()
     run(1)

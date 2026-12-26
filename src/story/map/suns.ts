@@ -4,7 +4,9 @@ import { Kind } from '../../sim/bodies'
 import { HOLE_INK } from '../sky/sky.constants'
 import { starInk } from '../sky/starInk'
 import { BREATH, SUN } from './map.constants'
+import type { Chart } from './stars/chart'
 import type { Light } from './stars/reach'
+import type { Standing } from './stars/standing'
 
 export type Shining = Pick<Light, 'suns' | 'kind'>
 
@@ -88,4 +90,21 @@ export function paintBare(s: Screen, x: number, y: number, light: Shining, a: nu
 export function paintHome(s: Screen, x: number, y: number, { light, next }: { light: Shining; next: number }, a: number): void {
   s.glow(x, y, Math.min(SUN.home, next * SUN.spills), inkOf(light), 0.42 * a, 9)
   paintClear(s, x, y, light, 1, a)
+}
+
+/* Every star there truly is but her own, the first: the ones in reach burn clear and breathe, the others stay small and dull. */
+export function paintStars(s: Screen, { all, shown, x, y }: Standing, { chart, t, calm, zoom }: { chart: Chart; t: number; calm: boolean; zoom: number }, a: number): void {
+  for (const k of shown) {
+    const light = all[k]
+    if (k === 0) {
+      continue
+    }
+    if (chart.of(light.id)?.worlds.length === 0) {
+      paintBare(s, x[k], y[k], light, a)
+    } else if (light.open || chart.been(light.id)) {
+      paintClear(s, x[k], y[k], light, breathOf(light.id, t, calm || !light.open), a)
+    } else {
+      paintShut(s, x[k], y[k], light, zoom, a)
+    }
+  }
 }
