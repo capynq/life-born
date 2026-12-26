@@ -25,13 +25,14 @@ export const peopleWith = (villages: readonly Village[], ruins: readonly Village
 
 /* The worker that makes grounds, on the page's own thread: `asked` is what waits, and `answer` makes all of it. The ages of a sleep are never made. */
 export class SlowWorker {
-  static made: SlowWorker[] = []
+  /* Only the newest: a worker holds its whole ground, and this module outlives the test files. */
+  static last: SlowWorker
   readonly asked: DeskAsk[] = []
   readonly grounds: GroundAsk[] = []
   private hear: (e: { data: unknown }) => void = () => undefined
 
   constructor() {
-    SlowWorker.made.push(this)
+    SlowWorker.last = this
   }
 
   addEventListener(_: string, hear: (e: { data: unknown }) => void): void {
@@ -63,7 +64,7 @@ export function withWorker<T>(what: (worker: () => SlowWorker) => T): T {
   const was = globalThis.Worker
   Object.assign(globalThis, { Worker: SlowWorker })
   try {
-    return what(() => SlowWorker.made[SlowWorker.made.length - 1])
+    return what(() => SlowWorker.last)
   } finally {
     Object.assign(globalThis, { Worker: was })
   }

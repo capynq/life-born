@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { batches, LIGHT_GB, LONG_GB, PARENT_GB, PROCESS_GB, shareCount, weighs } from '../scripts/verify/limits'
+import { batches, heldOver, LIGHT_GB, LONG_GB, PARENT_GB, PROCESS_GB, shareCount, unrecorded, weighs } from '../scripts/verify/limits'
 
 describe('the memory of a run of verify', () => {
   test('as many processes run at once as cores and the booked GB allow, the long goldens counted as one', () => {
@@ -17,5 +17,17 @@ describe('the memory of a run of verify', () => {
     expect(lists[0]).toContain('f79')
     expect(weighs(['unrecorded'], {})).toBe(LIGHT_GB)
     expect(batches([], {}, {})).toEqual([])
+  })
+
+  test('a run says which files were in a process that held more than planned', () => {
+    expect(heldOver(['a', 'b'], PROCESS_GB, {})).toBeNull()
+    expect(heldOver(['a', 'b'], 4.3, { a: 0.5 })).toBe(`OVER 4.3 GB held by one process, ${PROCESS_GB.toFixed(1)} planned: a b`)
+    expect(heldOver(['heavy'], 3.5, { heavy: 4 })).toBeNull()
+  })
+
+  test('a run says which files have no record, without writing them all out', () => {
+    expect(unrecorded(['a'], { a: 1 })).toBeNull()
+    expect(unrecorded(['a', 'b'], { a: 1 })).toBe('NO RECORD for 1 of 2 test files (bun run verify -- --record): b')
+    expect(unrecorded(['a', 'b', 'c', 'd', 'e', 'f', 'g'], {})).toBe('NO RECORD for 7 of 7 test files (bun run verify -- --record): a b c d e and 2 more')
   })
 })

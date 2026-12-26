@@ -19,7 +19,7 @@ const KEYS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 
 /* Left of here is the house, with ledges of its own. */
 const SLIPWAY = 545
 
-/* Each way of building at each of the stages, every purpose and number in turn. The sheets of one are given back before the next: on a busy machine they grew to gigabytes. */
+/* Each way of building at each of the stages, every purpose and number in turn. */
 function* yards(from: number): Generator<{ name: string; make: Make; hull: Hull }> {
   for (const [n, grown] of STAGES.entries()) {
     for (const [k, way] of EVERY_WAY.entries()) {
@@ -27,7 +27,6 @@ function* yards(from: number): Generator<{ name: string; make: Make; hull: Hull 
       const purpose = PURPOSES[(k + n) % 4]
       const make = shipOf(peopleOf(seed), purpose, seed % 7, way)
       yield { name: `${way} ${purpose} of ${seed} at ${grown}`, make, hull: grownTo(make, 0, grown) }
-      Bun.gc(true)
     }
   }
 }

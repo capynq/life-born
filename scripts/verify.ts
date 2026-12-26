@@ -8,7 +8,7 @@ import { changedFiles } from './verify/affected'
 import { bunTest, perTestMs, type TestRun } from './verify/bunTest'
 import { verifyHead } from './verify/head'
 import { company, jobCount, readMachine } from './verify/jobs'
-import { batches, BUILD_LIMIT, CHECK_LIMIT, LIGHT_GB, LONG_LIMIT, shareCount, testLimit, WEIGHTS_FILE, type Weights } from './verify/limits'
+import { batches, BUILD_LIMIT, CHECK_LIMIT, heldOver, LIGHT_GB, LONG_LIMIT, shareCount, testLimit, unrecorded, WEIGHTS_FILE, type Weights } from './verify/limits'
 import { parseOptions, USAGE } from './verify/options'
 import { writeReport } from './verify/report'
 import { afterSecondLook, onceOrTwice, starved } from './verify/rerun'
@@ -73,19 +73,28 @@ function finish(noTests = false): never {
   process.exit(failedParts.length === 0 ? 0 : 1)
 }
 
+interface Sharded {
+  runs: TestRun[]
+  /* A line for each process that held more than was planned for it. */
+  over: string[]
+}
+
 /* `shares` processes at a time, each on the next list until none is left. */
-async function shardedTests(lists: string[][], durations: Durations, shares: number): Promise<TestRun[]> {
+async function shardedTests(lists: string[][], durations: Durations, shares: number): Promise<Sharded> {
   const queue = [...lists]
   const runs: TestRun[] = []
+  const over: string[] = []
   const worker = async (): Promise<void> => {
     for (let list = queue.shift(); list !== undefined; list = queue.shift()) {
       const result = await bunTest(root, list, {}, testLimit(list, durations))
+      const heavy = heldOver(list, result.gb ?? 0, weights)
+      if (heavy) over.push(heavy)
       if (record && result.ok) keep(list[0], result, durations)
       runs.push(result)
     }
   }
   await Promise.all(Array.from({ length: shares }, worker))
-  return runs
+  return { runs, over }
 }
 
 function keep(file: string, result: TestRun, durations: Durations): void {
@@ -142,6 +151,7 @@ const weights: Weights = loadDurations(root, WEIGHTS_FILE)
 const timed = chosen.filter((f) => f in TIMING)
 /* A long file holds its short cases too. A recording times every file, so there it stays. */
 const rest = chosen.filter((f) => !(f in TIMING) && (record || !long.includes(f)))
+const unsaid = record ? null : unrecorded(rest, durations)
 
 /* The long goldens take one of the places beside the shards, and of the booked memory. */
 const longBeside = long.length > 0 && !record
@@ -150,24 +160,25 @@ const shares = record ? RECORD_SHARES : shareCount(booked, jobCount(readMachine(
 machine.hold(shares + (longBeside ? 1 : 0))
 const lists = record ? (split(rest, durations, 1)[0] ?? []).map((file) => [file]) : batches(rest, durations, weights)
 
-async function shardPart(): Promise<{ runs: TestRun[]; took: string }> {
+async function shardPart(): Promise<Sharded & { took: string }> {
   const from = performance.now()
-  const runs = await shardedTests(lists, durations, shares)
-  return { runs, took: since(from) }
+  const sharded = await shardedTests(lists, durations, shares)
+  return { ...sharded, took: since(from) }
 }
 
 /* Said after the long goldens have ended, so that a file tried again has the machine to itself. */
-async function reportShards({ runs, took }: { runs: TestRun[]; took: string }): Promise<void> {
+async function reportShards({ runs, over, took }: Sharded & { took: string }): Promise<void> {
   if (rest.length === 0) return part('tests', null, `0 of ${all.length} files selected, nothing run`)
   const most = Math.max(...runs.map((r) => r.gb ?? 0))
   const detail = `${rest.length} of ${all.length} files in ${lists.length} processes, ${Math.min(shares, lists.length)} at once, at most ${most.toFixed(1)} GB in one, ${counts(runs)} (${took})`
+  const said = [...over, ...(unsaid ? [unsaid] : [])]
   const again = starved(runs)
-  if (again.length === 0) return part('tests', runs.every((r) => r.ok), detail, failureNotes(runs))
+  if (again.length === 0) return part('tests', runs.every((r) => r.ok), detail, [...failureNotes(runs), ...said])
   await machine.untilAlone()
   const reruns: TestRun[] = []
   for (const file of again) reruns.push(await bunTest(root, [file], {}, testLimit([file], durations)))
   const { failures: left, flaky } = afterSecondLook(runs, again, reruns)
-  part('tests', left.length === 0, detail, [...failureNotes([{ failures: left }]), ...flaky.map((f) => `FLAKY ${f.file}: ${f.name}: timed out, then passed alone`)])
+  part('tests', left.length === 0, detail, [...failureNotes([{ failures: left }]), ...flaky.map((f) => `FLAKY ${f.file}: ${f.name}: timed out, then passed alone`), ...said])
 }
 
 async function longPart(): Promise<void> {
@@ -176,7 +187,7 @@ async function longPart(): Promise<void> {
   part('long', ran.ok, `${counts([ran])} (${elapsed(ran.seconds)})`, failureNotes([ran]))
 }
 
-async function shardAndLong(): Promise<{ runs: TestRun[]; took: string }> {
+async function shardAndLong(): Promise<Sharded & { took: string }> {
   if (!record) return (await Promise.all([shardPart(), longPart()]))[0]
   const sharded = await shardPart()
   await longPart()

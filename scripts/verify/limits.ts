@@ -17,6 +17,21 @@ export const PARENT_GB = 1
 /* A test file with no weight on record counts as this much. */
 export const LIGHT_GB = 0.1
 
+const NAMED = 5
+
+/* What a run says of its own weights, so that nobody has to think of looking. */
+export function heldOver(files: string[], gb: number, weights: Weights): string | null {
+  const planned = Math.max(PROCESS_GB, weighs(files, weights))
+  return gb > planned ? `OVER ${gb.toFixed(1)} GB held by one process, ${planned.toFixed(1)} planned: ${files.join(' ')}` : null
+}
+
+export function unrecorded(files: string[], durations: Durations): string | null {
+  const none = files.filter((file) => !(file in durations))
+  if (none.length === 0) return null
+  const more = none.length > NAMED ? ` and ${none.length - NAMED} more` : ''
+  return `NO RECORD for ${none.length} of ${files.length} test files (bun run verify -- --record): ${none.slice(0, NAMED).join(' ')}${more}`
+}
+
 export function testLimit(files: string[], durations: Durations): number {
   const median = medianOf(files, durations)
   const recorded = files.reduce((sum, file) => sum + (durations[file] ?? median), 0)

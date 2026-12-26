@@ -28,13 +28,14 @@ const [W, H] = [720, 450]
 
 /* A worker that never runs: what it was sent is kept, and the test answers for it. */
 export class StillWorker {
+  /* Only the newest of each kind: this module outlives the test files, and a worker holds what it was told by. */
   static all: StillWorker[] = []
   readonly sent: Record<string, unknown>[] = []
   closed = false
   private hear: (e: { data: unknown }) => void = () => undefined
 
   constructor(readonly url: URL) {
-    StillWorker.all.push(this)
+    StillWorker.all = [...StillWorker.all.filter((w) => String(w.url) !== String(url)), this]
   }
 
   static of(name: string): StillWorker {
@@ -62,11 +63,23 @@ export class StillWorker {
   }
 }
 
+/* A Journey listens to the page, and a test file holds its page to the end of the process: the answer lets go of all it was told. */
+function forgetful(target: EventTarget): () => void {
+  const heard: Parameters<EventTarget['addEventListener']>[] = []
+  const add = target.addEventListener.bind(target)
+  target.addEventListener = (...told: Parameters<EventTarget['addEventListener']>): void => {
+    heard.push(told)
+    add(...told)
+  }
+  return () => heard.splice(0).forEach((told) => target.removeEventListener(...told))
+}
+
 /* What of a browser Story asks for, until `leave` puts everything back. */
 export function openPage() {
   const page = new EventTarget()
   const doc = Object.assign(new EventTarget(), { hidden: false, fonts: { load: () => new Promise<void>(() => undefined) } })
   const storage = memoryStorage()
+  const forget = [forgetful(page), forgetful(doc)]
   const listen = page.addEventListener.bind(page)
   const stubs: Record<string, unknown> = {
     Worker: StillWorker, document: doc, addEventListener: listen,
@@ -78,6 +91,8 @@ export function openPage() {
   }
   StillWorker.all = []
   const leave = (): void => {
+    forget.forEach((drop) => drop())
+    StillWorker.all = []
     for (const [key, was] of were) {
       if (was === undefined) {
         Reflect.deleteProperty(globalThis, key)
