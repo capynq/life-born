@@ -68,6 +68,11 @@ export interface Ground {
   isles?: Islet[]
   /* What the place itself is rich in, as the marks on the world's disc tell. */
   holds: PlaceKind | null
+  /* How far the heat that will end its life shows, 0 to 1; set by the page as the years pass. */
+  heat?: number
+  /* Once that heat has drawn the water back: how deep it lay before, and how far it has gone, in the measure of `shore`. */
+  sea?: Uint8Array
+  ebb?: number
 }
 
 export interface GroundAsk {

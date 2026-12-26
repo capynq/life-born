@@ -45,6 +45,7 @@ export class WorldNews {
   private life: LifeRow[] = []
   private acts: readonly ActRow[] = []
   private readonly held = new Map<number, boolean>()
+  private readonly turns = new Map<number, number | null>()
 
   constructor(private readonly latest: () => FrameData | null, private readonly watch: StarWatch, private readonly villages: VillageWatch) {
     this.system = systemOf(watch.facts)
@@ -61,8 +62,13 @@ export class WorldNews {
     const peopled = this.hasPeople(slot)
     const place = slot >= 0 && moon < 0 ? { sysId: facts.sysId, slot } : null
     const people = this.villages.look(place, performance.now(), { year: this.at, bornIn: this.bornIn })
+    /* What he would miss: a world that can carry life, sown or not, and one where people live. */
+    const alive = new Set(this.life.filter((k) => k.mode > 0).map((k) => k.slot))
+    const cared = new Set([...alive, ...facts.planets.map((p) => p.slot).filter((k) => this.hasPeople(k)), ...(people === null ? [] : [slot])])
+    const turnOf = (at: number): number | null => this.turnOf(at, !alive.has(at))
+    const turns = [...cared].map(turnOf).filter((t) => t !== null)
     return {
-      year: this.at, prep: id < 0 ? null : rigPrepsOf(system)[id].prep, mode: row?.mode ?? 0, rung: row?.rung ?? 0,
+      year: this.at, turn: moon < 0 && cared.has(slot) ? turnOf(slot) : null, turns, prep: id < 0 ? null : rigPrepsOf(system)[id].prep, mode: row?.mode ?? 0, rung: row?.rung ?? 0,
       peopled, lived: peopled || (place !== null && this.villages.isKnown(place)), people, acts: this.acts, star: watch.star, arrived: this.arrived, sun: starInk(facts.mass / GAME_MASS_PER_SUN),
     }
   }
@@ -71,6 +77,15 @@ export class WorldNews {
   hasPeople(slot: number): boolean {
     this.read()
     return this.held.get(slot) ?? false
+  }
+
+  private turnOf(slot: number, bare: boolean): number | null {
+    let turn = this.turns.get(slot)
+    if (turn === undefined) {
+      turn = this.watch.turn(slot, bare)
+      this.turns.set(slot, turn)
+    }
+    return turn
   }
 
   /* The year a people rose, as long as it lives. */
@@ -102,6 +117,7 @@ export class WorldNews {
     this.life = lifeRowsOf(frame.lifeRows).filter((row) => row.hostId === facts.starId)
     this.acts = actRowsOf(frame.acts)
     this.held.clear()
+    this.turns.clear()
     for (const { slot } of facts.planets) {
       this.held.set(slot, peopled(frame, facts.starId, slot))
     }

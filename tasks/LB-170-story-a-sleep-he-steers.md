@@ -19,10 +19,11 @@ Today a sleep lasts as long as the button or key is held, at a pace he does not 
 
 ## Done when
 
-- [ ] One press lies him down, one press wakes him at once; nothing has to be held.
+- [ ] A short hold of Space with a ring that fills lies him down, so that a leap by habit never costs ages; one press wakes him at once. Nothing is held while he sleeps.
 - [ ] The years that have passed are read plainly while he sleeps, and stay a moment after he wakes.
 - [ ] He sets the pace as he sleeps, slower and faster, from years to ages, and sees which pace it is; it starts gently.
 - [ ] He sees what the place is growing to: village, town, city, and may choose to sleep until the next of them.
 - [ ] He is woken when something comes, and sees at once what: a new stage of the people, strangers or ships, war, fire, a falling rock, life rising or dying, the star growing hot. The same thing does not wake him again and again.
 - [ ] At a slow pace the land and the village are seen to change without jumps; the pace never costs frames.
+- [ ] When a world of people is lost to the heat, what became of them is seen: they left for another world, or their town is a ruin (from LB-167).
 - [ ] Keys and signs follow the one table (LB-169).

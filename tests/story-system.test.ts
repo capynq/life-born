@@ -9,7 +9,7 @@ import { formedPlanets } from '../src/systems/lost'
 import { moveWorlds, storySystemOf, type StorySystem } from '../src/story/system/storySystem'
 import { fieldAt, openField } from '../src/story/system/field'
 import { wreckWorldOf } from '../src/story/play/wreckWorld'
-import { canLand } from '../src/story/land/ground/groundWorld'
+import { canLand, isClouded } from '../src/story/land/ground/groundWorld'
 import { rigPrepsOf } from '../src/story/globes/rigPreps'
 import { ringSpecFor } from '../src/surface/rings'
 import { firstStar, openAge600 } from './helpers/storyStar'
@@ -143,7 +143,7 @@ test('life the boots left is on its globe only round its cell, and the globe is 
 })
 
 describe('the world the old ship lies on', () => {
-  const landable = (s: StorySystem) => s.worlds.filter((w) => canLand(rigPrepsOf(s)[w.id].prep))
+  const landable = (s: StorySystem) => s.worlds.filter((w) => canLand(rigPrepsOf(s)[w.id].prep) && !isClouded(rigPrepsOf(s)[w.id].prep))
 
   test('the dead one the first star was chosen for, wherever one can come down on it', () => {
     let judged = 0

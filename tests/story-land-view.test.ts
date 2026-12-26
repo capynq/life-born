@@ -143,7 +143,7 @@ describe('a sleep', () => {
 test('asleep the ground has the green it has awake, the shores own and a patch far from her, until life there dies', () => {
   const living: RigPrep = { ...prep, look: { ...NEUTRAL_LOOK, life: 1 } }
   const g = bake(1)
-  const news = (extra: Partial<News>): News => ({ year: 100, prep: living, mode: 1, rung: 1, peopled: false, lived: false, people: null, acts: [], star: 'burns', arrived: false, sun: [255, 240, 200], ...extra })
+  const news = (extra: Partial<News>): News => ({ year: 100, turn: null, turns: [], prep: living, mode: 1, rung: 1, peopled: false, lived: false, people: null, acts: [], star: 'burns', arrived: false, sun: [255, 240, 200], ...extra })
   const greenOf = (why: 'took' | 'replaced', people: People | null = null): { shown: readonly Patch[]; ages: Ages } => {
     const spread = new Spread(() => undefined)
     spread.begin(7, 1)

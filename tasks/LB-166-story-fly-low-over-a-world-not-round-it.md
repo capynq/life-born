@@ -20,8 +20,8 @@ Aboard, W and Shift mean space (`nextOf` in `src/story/land/aboard/aboard.ts`); 
 ## Done when
 
 - [ ] Aboard, any of the four keys lifts her low over the land and flies that way. Space is only reached by an act that is meant: the mark over her, or a key held while a ring fills.
-- [ ] A click from aboard on land he cannot walk to (another coast, an island) flies her there low and sets her down.
-- [ ] A click on her while she flies low does not send her to space.
+- [ ] From aboard the four keys lift her low and fly her over the land and the water, to another coast or an island; Space sets her down.
+- [ ] Nothing but a held Shift takes her to space (keys: LB-169).
 - [ ] Flown on over the edge she comes to the next piece of the same world, on the side she came from, still low and still flying; never into space. The way back leads to the land she left, with all that was done there.
 - [ ] Over open sea she flies on until there is land or she turns back; the sea does not end the world.
 - [ ] Climbing out stays one plain act, and the drawn keys and films show the new ones (`hints/groundCues.ts`, `echo/`).

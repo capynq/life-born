@@ -186,10 +186,8 @@ export class GlobeDetail {
     this.baking = null
     this.fresh = 0
     if (this.ready.width === this.cols) {
-      this.ready = { width: this.cols, height: this.rows, code: this.canonicalCodes() }
-      this.readySurface = this.surface
-      this.readyFrom = this.climate
-      this.stale = false
+      this.takeCells()
+      this.fresh = 0
     } else {
       this.stale = true
     }
@@ -203,10 +201,21 @@ export class GlobeDetail {
     return this.baking === null ? 0 : this.baking.width
   }
 
+  /* The finest level wanted. With none wanted (0: a cloud deck, a small globe) no bake will ever replace the map a previous state left, so its own cells stand at once. */
   request(width: number): void {
     if (width > this.target) {
       this.target = width
+    } else if (this.target === 0 && this.stale) {
+      this.takeCells()
     }
+  }
+
+  private takeCells(): void {
+    this.ready = { width: this.cols, height: this.rows, code: this.canonicalCodes() }
+    this.readySurface = this.surface
+    this.readyFrom = this.climate
+    this.fresh = this.cols
+    this.stale = false
   }
 
   step(rows: number = DETAIL_SLICE_ROWS): boolean {

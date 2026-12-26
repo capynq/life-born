@@ -57,16 +57,20 @@ function paintGear(p: Screen, { fishes, pace, t, way }: Boat, x: number, y: numb
 
 export function paintBoat(p: Screen, k: Boat, here: Here): void {
   const x = Math.round(here.x(k.col))
-  const rides = here.y(k.row, k.col) + Math.sin(k.t * RIDE.bobs) * RIDE.bob
+  const beached = here.wet(k.col, k.row) === 0
+  const rides = here.y(k.row, k.col) + (beached ? 0 : Math.sin(k.t * RIDE.bobs) * RIDE.bob)
   const y = Math.round(rides)
   if (x < -20 || y < -10 || x > p.w + 20 || y > p.h + 20) {
     return
   }
   if (p instanceof NearScreen && p.fine > 1) {
-    paintFineBoat(p, k, here.x(k.col), rides)
+    paintFineBoat(p, k, here.x(k.col), rides, beached)
     return
   }
   paintHull(p, x, y, k.way)
+  if (beached) {
+    return
+  }
   const seat = spot(k.way, RIDE.seat, 0)
   const sx = Math.round(x + seat.i)
   const sy = Math.round(y + seat.j)

@@ -7,10 +7,12 @@ import { PATIENCE } from '../village/village.constants'
 import { inSight, villageBy } from '../village/sight'
 import type { Ground, GroundAsk } from './ground/ground'
 import { MIDDLE } from './ground/ground.constants'
+import { drawnBack } from './ground/tide'
 import { GroundDesk } from './groundDesk'
 import type { Cell, Here } from './here'
 import { RENEW } from './land.constants'
 import type { Fall, News } from './ports'
+import { heatOf } from './view/layGround'
 import type { YonderAsk } from '../yonder/yonder'
 
 /* What of a world changes its ground: its kind, whether green covers it, how warm it is, and which villages stand on it. */
@@ -29,6 +31,8 @@ interface Heirs {
   /* `fresh`: it is no other face of the ground she stands on, but a place she has come to. */
   landed(ground: Ground, fresh: boolean): void
   slept(ages: Ages): void
+  /* The water has drawn back on the ground she stands on. */
+  dried(ground: Ground): void
 }
 
 /* The ground under her, made once for a landing and made anew when the world itself has become another; while he is aboard its ages with it. */
@@ -58,6 +62,8 @@ export class Lands {
   private due: { cell: number; how: How; left: number } | null = null
   /* What breaks this ground open, now and every time it is made anew. */
   private yonder: YonderAsk | undefined
+  /* How far the heat that will end its life shows, 0 to 1. On one world it only grows. */
+  private heat = 0
   /* Where life began, while he is aboard and the ages are wanted. */
   private from: Cell | null = null
   private readonly desk: GroundDesk
@@ -71,7 +77,8 @@ export class Lands {
   }
 
   /* The ground about a cell of a world, as `how` says: the marked place it lies at, else `home`, else the village and then the shore that is nearest to it. `yonder` breaks it open. */
-  open(fall: Fall, cell: number, how: How, { lived, people }: News): void {
+  open(fall: Fall, cell: number, how: How, { lived, people, turn }: News): void {
+    this.heat = heatOf(turn)
     this.fall = fall
     this.prep = fall.prep
     this.here.ground = null
@@ -145,16 +152,34 @@ export class Lands {
     this.people = this.folk
     this.was = old
     this.show = old === null ? 1 : 0
-    here.ground = ground
+    here.ground = drawnBack(ground, this.heat)
     this.yonder = ground.yonder === undefined ? undefined : this.yonder
     if (this.prep !== null) {
       this.looks = this.looksAt(this.prep, ground.spot, this.gave)
     }
-    this.heirs.landed(ground, old?.spot !== ground.spot)
+    this.heirs.landed(here.ground, old?.spot !== ground.spot)
+  }
+
+  /* At the loss itself no end is told any more: the water stays back until the ground is made anew. */
+  private parch(turn: number | null): void {
+    const ground = this.here.ground
+    const heat = heatOf(turn)
+    if (heat <= this.heat) {
+      return
+    }
+    this.heat = heat
+    if (ground === null) {
+      return
+    }
+    this.here.ground = drawnBack(ground, this.heat)
+    if (this.here.ground !== ground) {
+      this.heirs.dried(this.here.ground)
+    }
   }
 
   /* `prep` is the world as the sim has it now, `ship` where she stands. */
-  step(dt: number, prep: RigPrep | null, ship: Cell): void {
+  step(dt: number, prep: RigPrep | null, ship: Cell, turn: number | null): void {
+    this.parch(turn)
     const { now, fall } = this
     this.settle(dt)
     this.show = Math.min(1, this.show + dt / RENEW.fade)
@@ -165,6 +190,9 @@ export class Lands {
       this.clear = cellOf(ship)
       this.stood = this.clear
       this.known = [...now.hamlets, ...now.ruins].map(({ id, hearth, keepsakes }) => ({ id, hearth, keepsakes }))
+      if (prep.cls !== this.prep?.cls) {
+        this.heat = heatOf(turn)
+      }
       this.ask(fall, prep, now.spot, { find: false, yonder: this.yonder })
       this.askAges()
     }

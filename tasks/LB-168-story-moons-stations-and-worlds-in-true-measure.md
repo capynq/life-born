@@ -22,5 +22,5 @@ What the code says: the station lies 1.94 radii from its planet's middle (`PLACE
 - [ ] No moon's way crosses a station, its approach or a ring: each has room of its own, on many seeds.
 - [ ] Sizes read right side by side: a station is small beside a moon, a moon small beside its world, and moons go farther out. The way there stays short.
 - [ ] A world that comes upon her is felt: she is lifted over it or carried along, with her shadow on it; a hard meeting shakes and hurts. Never nothing.
-- [ ] Beside a station or yard one not yet visited, a small film shows the click that brings her in, and at the clamp the key that lets him out.
+- [ ] Beside a station or yard one not yet visited, a small film shows the key E that brings her in, and at the clamp that E lets him out.
 - [ ] Before and after, in the page: a planet with moon and yard, near and from the whole system's view.

@@ -81,6 +81,43 @@ describe('the first world', () => {
   })
 })
 
+/* A change of class while he is away from it: the globe the flight already holds is told the new facts. */
+describe('a world that turned while it was held', () => {
+  const id = wet?.id ?? 0
+  const as = (cls: 'temperate' | 'greenhouse', tempK: number) => rigPrepsOf(system).map((k) => (k.id === id ? { id, prep: { ...k.prep, cls, tempK } } : k))
+  const green = as('temperate', 288)
+  const hot = as('greenhouse', 420)
+
+  /* The picture once nothing is owed and the finer levels have had their draws to come in. */
+  function held(worlds: typeof green): (next?: typeof green) => Picture {
+    const desk = new GlobeDesk()
+    let anew = true
+    return (next = worlds) => {
+      desk.system(found.facts.look, next, true, anew, null)
+      anew = false
+      desk.sort([id])
+      const ask = (): Picture => desk.globe({ id, r: R, lx: 1, ly: 0, time, buffer: null }, 0)
+      let picture = ask()
+      for (let k = 0; k < 40; k++) {
+        while (desk.work()) {
+          continue
+        }
+        picture = ask()
+      }
+      return picture
+    }
+  }
+
+  test('from temperate to greenhouse it is pictured as the deck of cloud it now is', () => {
+    const show = held(green)
+    const before = show()
+    const after = show(hot)
+    const fresh = held(hot)()
+    expect(changed(before, fresh)).toBeGreaterThan(0.2)
+    expect(changed(after, fresh)).toBeLessThan(0.02)
+  })
+})
+
 describe('the pictures the page asks for', () => {
   let page: ReturnType<typeof openPage>
   beforeAll(() => {

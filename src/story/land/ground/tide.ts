@@ -1,5 +1,7 @@
 import type { Field } from '../../../render/closer/land/field'
 import { M, WATERS } from '../../../render/closer/mats.constants'
+import { HEAT } from '../land.constants'
+import type { Ground } from './ground'
 import { FORE, FRAME, SHELVES, WADE, WET } from './ground.constants'
 import type { WideLand } from './wideLand'
 
@@ -62,4 +64,15 @@ export function layShelves(f: Field, land: WideLand, far: Float32Array, molten: 
     f.matTop[o] = d < SHELVES.shallow ? M.shallow : d < SHELVES.near ? M.river : d < SHELVES.sea ? M.sea : M.deep
   }
   return wet
+}
+
+/* The ground with its water drawn back by the heat: what the water has left is dry for feet, boats and picture alike. The same ground while nothing has changed. */
+export function drawnBack(g: Ground, heat: number): Ground {
+  g.heat = heat
+  const ebb = g.molten ? 0 : Math.round(heat * HEAT.ebb * 2)
+  if (ebb === (g.ebb ?? 0)) {
+    return g
+  }
+  const sea = g.sea ?? g.wet
+  return { ...g, sea, ebb, wet: sea.map((deep, u) => (g.shore[u] < ebb ? 0 : deep)) }
 }

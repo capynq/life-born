@@ -26,7 +26,7 @@ const prepOf = (cls: RigPrep['cls'], seed: number, tempK: number, life = 0): Rig
 const WET = prepOf('temperate', 4242, 288)
 const LIGHTS = [0.4, 2.6].map((a) => ({ x: Math.cos(a), y: Math.sin(a) }))
 
-const news = (extra: Partial<News> = {}): News => ({ year: 100, prep: WET, mode: 1, rung: 0, peopled: false, lived: false, people: null, acts: [], star: 'burns', arrived: false, sun: [255, 240, 200], ...extra })
+const news = (extra: Partial<News> = {}): News => ({ year: 100, turn: null, turns: [], prep: WET, mode: 1, rung: 0, peopled: false, lived: false, people: null, acts: [], star: 'burns', arrived: false, sun: [255, 240, 200], ...extra })
 const will = (extra: Partial<Will> = {}): Will => ({ x: 0, y: 0, keys: false, click: null, held: false, act: false, rest: false, rise: false, ...extra })
 
 describe('the ground is the globe one saw', () => {

@@ -37,6 +37,11 @@ export class Boat implements Cell {
   /* `looks`: she is overhead, and nobody paddles on. */
   step(dt: number, here: Here, tracks: Tracks, stares: boolean): void {
     this.t += dt
+    if (here.wet(this.col, this.row) === 0) {
+      this.pace = 0
+      this.fishes = false
+      return
+    }
     const far = apart(this, this.to)
     this.fishes = far < 4 && this.pace < 2
     if (far < 4) {

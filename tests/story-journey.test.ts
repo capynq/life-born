@@ -1,8 +1,13 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { packSave } from '../src/save/packed'
 import { rigPrepsOf } from '../src/story/globes/rigPreps'
 import { oldWorldOf } from '../src/story/glint/oldWorld'
 import { bedsOf } from '../src/story/grow/places'
+import { GlobeDesk } from '../src/story/globes/globeDesk'
+import { ARRIVE } from '../src/story/start/start.constants'
+import { starFactsAt } from '../src/story/system/starFacts'
+import { globeTime, type StorySystem } from '../src/story/system/storySystem'
+import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 import { groundWorldOf } from '../src/story/land/ground/groundWorld'
 import { SAVE_INTERVAL_MS } from '../src/save/persist'
 import { Kind } from '../src/sim/bodies'
@@ -269,6 +274,76 @@ describe('the years he sleeps', () => {
     const now = s.stay.scene.flight.system.facts
     expect(now).not.toBe(facts)
     expect(now.planets.find((p) => p.slot === wet)?.look.life).toBe(LAND_RUNG)
+  })
+})
+
+/* The same frame when so long has passed that her first world lies under cloud, as the star's own facts have it. */
+function grownHot(): FrameData {
+  for (let years = 1e9; years < 2e10; years += 2.5e8) {
+    const age = Float32Array.from(frame.age)
+    age[at] += years / YEARS_PER_GAME_SECOND
+    const aged = { ...frame, age, worldYear: frame.worldYear + years }
+    if (starFactsAt(aged, seed, at).planets.find((p) => p.slot === wet)?.state.cls === 'greenhouse') {
+      return aged
+    }
+  }
+  throw new Error('her first world never grew hot')
+}
+
+/* A world from space, as the globe's own desk draws it once nothing is owed. */
+function pictured(desk: GlobeDesk, orders: ReturnType<typeof rigPrepsOf>, id: number, anew: boolean): Uint8Array {
+  desk.system(found.facts.look, orders, true, anew, null)
+  desk.sort([id])
+  const ask = () => desk.globe({ id, r: 40, lx: 1, ly: 0, time: globeTime(found.since, ARRIVE.lastsS), buffer: null }, 0)
+  let picture = ask()
+  for (let k = 0; k < 40; k++) {
+    while (desk.work()) {
+      continue
+    }
+    picture = ask()
+  }
+  return new Uint8Array(picture.buffer)
+}
+
+const unlike = (a: Uint8Array, b: Uint8Array): number => a.reduce((n, v, k) => n + (v === b[k] ? 0 : 1), 0) / a.length
+
+describe('a world that grew too hot while he was down on it', () => {
+  test('is pictured from space as the ground under him has it', () => {
+    const s = asleep()
+    const was = s.stay.scene.flight.system
+    const id = was.worlds.findIndex((w) => w.moon < 0 && was.facts.planets[w.planet].slot === wet)
+    const desk = new GlobeDesk()
+    const green = pictured(desk, rigPrepsOf(was), id, true)
+    const { globes } = Reflect.get(s.journey, 'ports') as { globes: { renew(system: StorySystem): void } }
+    const renewed = spyOn(globes, 'renew')
+    s.client.latest = grownHot()
+    s.landings.wake()
+    s.client.events.push(news)
+    s.link.step(0.01)
+    s.journey.step(1)
+    s.land.step(1 / 60)
+    const under = s.land.news.prep!
+    expect(under.cls).toBe('greenhouse')
+    const orders = rigPrepsOf(renewed.mock.calls.at(-1)![0])
+    const space = pictured(desk, orders, id, false)
+    const want = pictured(new GlobeDesk(), orders.map((k) => (k.id === id ? { id, prep: under } : k)), id, true)
+    expect(unlike(green, want)).toBeGreaterThan(0.1)
+    expect(unlike(space, want)).toBeLessThan(0.02)
+  })
+
+  test('every living world of this star is read ahead, not the one under him alone', () => {
+    const s = asleep()
+    const other = found.facts.planets.find((p) => p.slot !== wet)!.slot
+    const rowOf = (slot: number): number[] => [hostId, slot | (1 << 3) | (LAND_RUNG << 5), 0, -1]
+    const told = (rows: number[], after: number): readonly number[] => {
+      s.client.latest = { ...frame, lifeRows: new Float64Array(rows), worldYear: frame.worldYear + after }
+      s.link.step(0.01)
+      s.land.step(1 / 60)
+      return s.land.news.turns
+    }
+    const one = told(rowOf(wet), 1)
+    expect(one).toEqual([s.land.news.turn!])
+    expect(told([...rowOf(wet), ...rowOf(other)], 2).length).toBe(2)
   })
 })
 

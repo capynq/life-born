@@ -260,9 +260,7 @@ export class CloseGlobe {
     const detail = this.detailFor(surface, climate)
     this.takeFields(detail, surface, climate, this.knownFor(surface, options))
     detail.setPaint(this.landPaint, this.bodyVersion)
-    if (!isCloudWorld(surface)) {
-      detail.request(detailWidthFor(R))
-    }
+    detail.request(isCloudWorld(surface) ? 0 : detailWidthFor(R))
     detail.bakeAll()
     this.ground.settle(reliefLookOf(surface, detail.bestClimate), R)
     this.living?.settle()
@@ -352,10 +350,7 @@ export class CloseGlobe {
       this.takeFields(detail, surface, climate, known)
     }
     detail.setPaint(this.landPaint, this.bodyVersion)
-    const want = isCloudWorld(surface) ? 0 : detailWidthFor(R)
-    if (want > 0) {
-      detail.request(want)
-    }
+    detail.request(isCloudWorld(surface) ? 0 : detailWidthFor(R))
     if (detail.pending) {
       detail.step()
     }

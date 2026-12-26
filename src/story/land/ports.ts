@@ -44,6 +44,10 @@ export interface Fall {
 /* What the newest frame says of the world she stands on. */
 export interface News {
   year: number
+  /* Years until the world under him is lost, as far as the star's light tells ahead; null where neither life nor people would be, or it is safe. */
+  turn: number | null
+  /* The same for every world of this star that can carry life or has people. */
+  turns: readonly number[]
   /* Null: the world is no more. */
   prep: RigPrep | null
   /* Its life's mode and rung as `lifeRowsOf` gives them, and whether a people holds it. */

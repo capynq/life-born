@@ -14,7 +14,7 @@ import { drawFlatWorld, drawLavaGlow, drawWorld, worldReachPx } from '../../rend
 import { ringSpecFor } from '../../surface/rings'
 import { clamp } from '../base/math'
 import { bedsOf, placesOf } from '../grow/places'
-import { canLand } from '../land/ground/groundWorld'
+import { canLand, isClouded } from '../land/ground/groundWorld'
 import { BUFFER_STEP, FINE, HELD_MOST, LIGHT, NIGHT, PAD, SOLID, SUN_SOLID } from './globes.constants'
 import { openSide } from './openSide'
 import { SUN_ID, type Facing, type GlobeAsk, type GlobeOrder, type Picture } from './messages'
@@ -149,7 +149,7 @@ export class GlobeDesk {
     }
     held.told = { surface, climate, prep }
     const world = { surface, climate }
-    return canLand(prep) ? { places: placesOf(world, prep), beds: bedsOf(world) } : { places: [], beds: [] }
+    return canLand(prep) && !isClouded(prep) ? { places: placesOf(world, prep), beds: bedsOf(world) } : { places: [], beds: [] }
   }
 
   /* Once, before its surface is first seen. */

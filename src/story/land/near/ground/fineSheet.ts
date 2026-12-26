@@ -1,4 +1,5 @@
 import { MAT_AT } from '../../../../render/closer/light/lut'
+import { M } from '../../../../render/closer/mats.constants'
 import { clamp, hash, wrap } from '../../../base/math'
 import type { Ground } from '../../ground/ground'
 import type { NearScreen } from '../nearScreen'
@@ -6,6 +7,7 @@ import { CELL_BITS, LIGHT_MID } from './detail'
 import { DARK, LIGHT, TILE } from './detail.constants'
 import { STUFF_OF, tiles } from './tiles'
 
+const BED = STUFF_OF[M.wetSand]
 const MASK = TILE - 1
 const CELL = (1 << CELL_BITS) - 1
 const NOWHERE = -1e9
@@ -168,7 +170,10 @@ export class FineSheet {
       const g = old ? was : now
       const o = r * now.w + c
       const about = inside && col > 0 && col < now.w - 1 ? beside : this.rimAt(now, r, c)
-      const tex = all[STUFF_OF[g.tones[o] >> MAT_AT]]
+      const under = g.cell[o]
+      /* The bed the water has left keeps the colours of the sea in its tones, not its ripples. */
+      const bed = g.wet[under] === 0 && (g.sea?.[under] ?? 0) !== 0
+      const tex = all[bed ? BED : STUFF_OF[g.tones[o] >> MAT_AT]]
       if (tex !== null) {
         this.cell((old ? inks.was : null) ?? inks.now, o, about, { tex, t: down + (col & MASK) * fine, d: base + wrap(col, w) * fine })
       }

@@ -1,0 +1,43 @@
+import { STELLAR } from '../../config'
+import { Kind } from '../../sim/bodies'
+import { planetStateFor, type PlanetSpec } from '../../systems'
+import { ageHost, habitabilityLight, hostTimeOf, modeOfState } from '../../systems/habitability'
+import { pairAt, turningMassOf } from '../../systems/pairDisplay'
+import { lifetimeOfMass, YEARS_PER_GAME_SECOND } from '../../systems/star'
+import type { FrameData } from '../../worker/protocol'
+import { AHEAD, BURNT } from './turn.constants'
+
+/* How many years from this frame the star's own brightening leaves a living world as it is: 0 once it can carry no life, null if not within reach. A `bare` one has no life of its own, only people: it is lost when it is burnt, and null once it is. Read ahead from the star's light curve on the world's present path; the sim is not run. */
+export function yearsToTurn(frame: FrameData, seed: number, index: number, planet: PlanetSpec, bare = false): number | null {
+  const mass = frame.mass[index]
+  const pair = pairAt(seed, frame, index, frame.id[index])
+  const { kind, ageSeconds } = hostTimeOf(frame, index)
+  const span = lifetimeOfMass(turningMassOf(mass, pair))
+  const lost = (years: number): boolean => {
+    const age = ageSeconds + years / YEARS_PER_GAME_SECOND
+    const host = ageHost(mass, pair, { ageSeconds: age, kind, giant: kind !== Kind.WhiteDwarf && age >= STELLAR.giantFrom * span })
+    const state = planetStateFor(planet, habitabilityLight(host.mass, host.pair))
+    return bare ? BURNT.includes(state.cls) : modeOfState(state) === 0
+  }
+  if (lost(0)) {
+    return bare ? null : 0
+  }
+  let safe = 0
+  let past: number = AHEAD.step
+  while (!lost(past)) {
+    if (past >= AHEAD.reach) {
+      return null
+    }
+    safe = past
+    past += AHEAD.step
+  }
+  while (past - safe > AHEAD.fine) {
+    const half = (safe + past) / 2
+    if (lost(half)) {
+      past = half
+    } else {
+      safe = half
+    }
+  }
+  return safe
+}

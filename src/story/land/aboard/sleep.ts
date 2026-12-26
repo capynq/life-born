@@ -50,7 +50,7 @@ export class Sleep {
     this.deep = Math.min(1, Math.max(0, this.deep + (this.grip === null ? -dt : dt) / SLEEP.falls))
     if (this.grip !== null && this.deep >= SLEEP.deep && !this.runs) {
       this.runs = true
-      this.runTo(news.year + SLEEP.years)
+      this.runTo(news.year + lengthOf(news))
     }
   }
 
@@ -68,3 +68,6 @@ export class Sleep {
     }
   }
 }
+
+/* He is woken while each living world of the star is still alive, once for each, to see it; to lie down again is his own choice. */
+const lengthOf = ({ turns }: News): number => Math.min(SLEEP.years, ...turns.filter((t) => t > SLEEP.brink + SLEEP.slack).map((t) => t - SLEEP.brink))

@@ -1,6 +1,6 @@
 import type { RigPrep } from '../../../render/closeBodyRig'
 import type { PlanetClass } from '../../../systems/types'
-import { canLand, rungOf } from '../../land/ground/groundWorld'
+import { canLand, isClouded, rungOf } from '../../land/ground/groundWorld'
 import { lumpsOf } from '../../hands/yard/lumps'
 import type { World } from '../../system/storySystem'
 import { TELL, type Tell } from './space.constants'
@@ -14,8 +14,11 @@ export function tellOf(w: Pick<World, 'gas' | 'cls' | 'moon'>, prep: RigPrep): T
     if (w.gas > 0) {
       return TELL.gas
     }
+    if (isClouded(prep)) {
+      return TELL.hot
+    }
     if (!canLand(prep)) {
-      return w.cls === 'greenhouse' ? TELL.hot : TELL.haze
+      return TELL.haze
     }
     if (w.cls === 'lava') {
       return TELL.lava

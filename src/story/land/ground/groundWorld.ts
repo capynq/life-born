@@ -12,20 +12,33 @@ export interface GroundWorld {
   rung: number
 }
 
-const DECKS = new Set(['gas-giant', 'ice-giant', 'sub-neptune', 'hot-jupiter', 'greenhouse'])
+const DECKS = new Set(['gas-giant', 'ice-giant', 'sub-neptune', 'hot-jupiter'])
 
-/* She can come down on whatever has ground; a giant and a world under a deck of cloud have none one sees. */
+/* She can come down on whatever has ground; a giant has none. */
 export const canLand = (prep: RigPrep): boolean => prep.moon !== undefined || !DECKS.has(prep.cls)
+
+/* A world too hot under its deck of cloud: it is pictured by the deck, and its ground is seen only from below it. */
+export const isClouded = ({ cls, moon }: Pick<RigPrep, 'cls' | 'moon'>): boolean => moon === undefined && cls === 'greenhouse'
 
 /* A moon bears no life, and a world nothing is known of is dead. */
 export const rungOf = ({ look, moon }: Pick<RigPrep, 'look' | 'moon'>): number => (moon === undefined ? (look?.life ?? 0) : 0)
+
+const isSea = (terrain: number): boolean => terrain === TERRAIN.deepWater || terrain === TERRAIN.shallowWater
+
+/* Under the deck no water lies open: where it was are the dry basins. */
+const boiled = ({ surface, climate, rung }: GroundWorld): GroundWorld => ({
+  surface: { ...surface, terrain: surface.terrain.map((t) => (isSea(t) ? TERRAIN.basin : t)) },
+  climate: { ...climate, biome: climate.biome.map((b, cell) => (isSea(surface.terrain[cell]) ? BIOME.hotDesert : b)), river: new Uint8Array(climate.river.length) },
+  rung,
+})
 
 /* The world's map and weather made as its globe makes them, so the ground one walks is the ground one saw. */
 export function groundWorldOf({ planet, cls, starSeed, seedIndex, tempK, look = NEUTRAL_LOOK, moon }: RigPrep, season: number): GroundWorld {
   const slot = new PortraitSurface()
   const own: PlanetLook = look
   if (moon === undefined) {
-    slot.select(planet, cls, starSeed, seedIndex, tempK, season, undefined, own)
+    /* Under the deck lies the dry hot land it has become. */
+    slot.select(planet, cls === 'greenhouse' ? 'desert' : cls, starSeed, seedIndex, tempK, season, undefined, own)
   } else {
     slot.selectMoon(moon.moon, planet, moon.parentCls, moon.parentSeed, moon.index, tempK, season, own)
   }
@@ -33,7 +46,8 @@ export function groundWorldOf({ planet, cls, starSeed, seedIndex, tempK, look = 
   if (current === null || climateMap === null) {
     throw new Error('a world to land on has no surface')
   }
-  return { surface: current, climate: climateMap, rung: rungOf({ look, moon }) }
+  const world = { surface: current, climate: climateMap, rung: rungOf({ look, moon }) }
+  return isClouded({ cls, moon }) ? boiled(world) : world
 }
 
 /* Where nothing burns up on its way down. */

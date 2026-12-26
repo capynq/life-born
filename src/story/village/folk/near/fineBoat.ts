@@ -113,12 +113,15 @@ function paintSitter(p: NearScreen, { inks }: Looks, x: number, y: number, lean:
   limb(p, [x + side * arm.out, y - arm.up, x + side * (arm.out + 0.3), y - arm.up], arm.r * 0.9, inks.s)
 }
 
-/* A dugout from near, with the one who sits in it; (x, y) is her middle on the water. */
-export function paintFineBoat(p: NearScreen, k: Boat, x: number, y: number): void {
+/* A dugout from near, with the one who sits in it; (x, y) is her middle. One left on dry bed lies empty. */
+export function paintFineBoat(p: NearScreen, k: Boat, x: number, y: number, beached: boolean): void {
   const { way, t, pace, looks } = k
   p.carry(x, y, () => {
     const [X, Y] = [Math.round(x), Math.round(y)]
     paintHull(p, k, X, Y)
+    if (beached) {
+      return
+    }
     const lean = pace > RIDE.rows ? Math.sin(t * RIDE.beat) * Math.cos(way) * RIDE.lean : 0
     const seat = { x: X + Math.cos(way) * RIDE.seat, y: Y + Math.sin(way) * RIDE.seat * FORE }
     paintSitter(p, looks, seat.x, seat.y, lean, Math.cos(way) >= 0 ? 1 : -1)

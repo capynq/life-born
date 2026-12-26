@@ -4,6 +4,7 @@ import { ringSpecFor } from '../../surface/rings'
 import type { FrameData } from '../../worker/protocol'
 import { starFactsAt, type PlanetFacts, type StarFacts } from '../system/starFacts'
 import { storySystemOf, type StorySystem } from '../system/storySystem'
+import { yearsToTurn } from '../system/turn'
 import { WATCH } from './play.constants'
 
 export const systemOf = (facts: StarFacts): StorySystem => storySystemOf(facts, (p) => ringSpecFor(p.spec, p.state.cls)?.outer ?? 0)
@@ -40,6 +41,14 @@ export class StarWatch {
     const index = indexIn(frame, this.facts.starId)
     this.star = fateOf(frame, index)
     this.facts = index < 0 ? { ...this.facts, planets: [] } : starFactsAt(frame, this.seed, index, this.since)
+  }
+
+  /* Years until the world in that slot is lost (`yearsToTurn`), null if it is not in sight. */
+  turn(slot: number, bare: boolean): number | null {
+    const frame = this.latest()
+    const planet = this.facts.planets.find((p) => p.slot === slot)
+    const index = frame === null ? -1 : indexIn(frame, this.facts.starId)
+    return frame === null || planet === undefined || index < 0 ? null : yearsToTurn(frame, this.seed, index, planet.spec, bare)
   }
 
   /* Whether its worlds look otherwise than `facts` has them, and whether they are other worlds altogether. */

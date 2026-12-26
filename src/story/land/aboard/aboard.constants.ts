@@ -1,7 +1,8 @@
 import type { RGB } from '../../base/math'
 
 /* How long the hatch takes to shut her in and one to fall asleep, how long the button is held before it is no click, and how far a sleep may reach in years. */
-export const SLEEP = { falls: 1.05, deep: 0.94, hold: 0.22, years: 1e10 } as const
+/* A sleep ends `brink` years before the world he lies on is lost; one laid down with less than `slack` more than that to go runs on. */
+export const SLEEP = { falls: 1.05, deep: 0.94, hold: 0.22, years: 1e10, brink: 3e8, slack: 5e7 } as const
 
 /* The wheel of days, in days a second: the first slow ones, then quicker, then only a slow swing of the shadows. `melt` is when the days run into one light, in seconds of sleep. Beside people they pass one by one again: so `slow`, and the light is clear after so many seconds. */
 export const DAYS = { first: 0.1, quick: 0.5, from: 0.4, to: 4.4, swing: 0.055, melt: { from: 2, to: 7.4 }, haze: 0.6, home: 0.6, slow: 0.115, clears: 1.8 } as const

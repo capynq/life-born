@@ -68,7 +68,7 @@ export function withWorker<T>(what: (worker: () => SlowWorker) => T): T {
   }
 }
 
-export const quietNews = (over: Partial<News> = {}): News => ({ year: 100, prep: greenPrep, mode: 1, rung: LAND_RUNG, peopled: false, lived: false, people: null, acts: [], star: 'burns', arrived: false, sun: [255, 240, 200], ...over })
+export const quietNews = (over: Partial<News> = {}): News => ({ year: 100, turn: null, turns: [], prep: greenPrep, mode: 1, rung: LAND_RUNG, peopled: false, lived: false, people: null, acts: [], star: 'burns', arrived: false, sun: [255, 240, 200], ...over })
 
 const FALL: Fall = {
   prep: greenPrep, sysId: 5, slot: 2, moon: -1, u: 0.1, v: -0.05, light: { x: 0.9, y: 0.4 }, time: 100, turn: 0, air: [120, 160, 220], glow: 0.32, slide: { x: 0, y: 0 },

@@ -95,7 +95,7 @@ export class LandScene implements Scene {
     this.way = new Descent(ports.calm)
     this.board = new Aboard((year) => ports.runTo(year, this.spread.place), ports.calm)
     this.afoot = new Afoot(this.here, this.ship, this.puffs, this.tracks, (at) => this.spread.wade(at, this.news), ports.finds.lore.grown, ports.calm)
-    this.lands = new Lands(this.here, { landed: (g, fresh) => take(this, g, fresh), slept: (a) => this.board.dream.take(a) }, ports.finds.gifts)
+    this.lands = new Lands(this.here, { landed: (g, fresh) => take(this, g, fresh), slept: (a) => this.board.dream.take(a), dried: (g) => this.villages.arrive(g) }, ports.finds.gifts)
     this.villages = new Villages(this.here, this.tracks, this.lands, () => ports.runTo(null), { calm: ports.calm, puffs: this.puffs })
     this.voyage = new Voyage(this.villages.afar, this.ship, this.afoot, (whose) => beside(this, whose?.hamlet ?? undefined))
     const { needs, finds, gear } = ports
@@ -184,7 +184,7 @@ export class LandScene implements Scene {
     if (this.phase === 'aboard' || this.here.ground === null) {
       this.lands.people = this.news.people
     }
-    this.lands.step(dt, this.news.prep, this.ship)
+    this.lands.step(dt, this.news.prep, this.ship, this.news.turn)
     this.villages.step(dt, this.guests, this.board.dream, this.board.sleep.asleep)
     this.starless.step(this.news.star === 'burns' ? 0 : 1, dt)
     this.dark = Math.max(0, this.dark - dt / DOOR_S)
