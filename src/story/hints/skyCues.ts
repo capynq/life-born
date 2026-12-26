@@ -8,6 +8,7 @@ import { SHEET } from './film/film.constants'
 import { placeOf } from './film/reel'
 import { SKIM, SKY_CUE } from './hints.constants'
 import { isScan } from './echo/holds'
+import type { Body } from './near/clear'
 import { Looked } from './looked'
 
 interface SkyPorts {
@@ -43,8 +44,9 @@ export class SkyCues {
     return w !== null && this.grounded(w) ? w : null
   }
 
-  get place(): Place {
-    return this.scene.flight.whole.open ? 'whole' : this.under === null ? 'fly' : 'over'
+  /* `offer`: a station she can go to. */
+  placeBy(offer: Cue | null): Place {
+    return this.scene.flight.whole.open ? 'whole' : offer !== null ? 'by' : this.under === null ? 'fly' : 'over'
   }
 
   step(dt: number): void {
@@ -77,12 +79,17 @@ export class SkyCues {
     }
   }
 
-  cues(): readonly Cue[] {
+  /* A station in her reach comes first, but over a world its ground does. One thing is told at a time: while a card stands there, nothing but the station, which is soon gone by, and clear of the card. */
+  cues(offer: Cue | null = null, card: Body | null = null): readonly Cue[] {
     const { scout, share, flight } = this.scene
     if (share < 1 || flight.whole.open || scout === null || scout.ray.up.x > 0.1) {
       return []
     }
-    return [this.scan(), this.land(), this.skim(), this.go(), this.whole(), this.map()].filter((k) => k !== null).map((k) => this.clear(k))
+    if (card !== null) {
+      return offer === null ? [] : [this.clear({ ...offer, clear: [card] })]
+    }
+    const [first, then] = this.under === null ? [offer, null] : [null, offer]
+    return [first, this.scan(), this.land(), this.skim(), then, this.go(), this.whole(), this.map()].filter((k) => k !== null).map((k) => this.clear(k))
   }
 
   holds(code: string): Cue | null {

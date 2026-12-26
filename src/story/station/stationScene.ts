@@ -1,4 +1,4 @@
-import { clamp } from '../base/math'
+import { clamp, mix } from '../base/math'
 import { Dissolve } from '../base/dissolve'
 import { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
@@ -15,18 +15,20 @@ import type { StationKept } from './kept'
 import { Lying } from './loads/lying'
 import { Relay, type Nearby } from './relay/relay'
 import { enlarge } from '../base/enlarge'
-import { laySky, layWorld } from './view/beyond'
-import { Eyes } from './view/eyes'
+import { laySky, layWorld, worldR } from './view/beyond'
+import { Eyes, seenAt } from './view/eyes'
 import { paintFore } from './view/fore'
 import { Loose } from './view/loose'
 import { paintSmallPilot } from './view/pilotPose'
 import { paintLamp, StationPaint, type Shown } from './view/paintStation'
 import type { Laid } from './view/sheets'
 import type { Faraway } from './view/faraway'
+import { PLACE } from './berth.constants'
 import { BEYOND, FADE_S, WALL } from './view/view.constants'
 import type { YardView } from './view/yardView'
 import type { Plan } from './plans/plan'
 import { Solid } from './walk/solid'
+import { StationZoom } from './zoom/stationZoom'
 import { still, Walker, type Asked } from './walk/walker'
 import type { Yard } from './yard/yard'
 import { WIDE } from './yard/yard.constants'
@@ -41,6 +43,8 @@ export interface StationPorts {
   /* A living yard, and how it is painted. */
   yard: Yard | null
   view: YardView | null
+  /* How near it is seen, for her who lies there as well. */
+  zoom?: StationZoom
   /* Paints the far sky on a whole picture, once. */
   sky(s: Screen): void
   /* The world below, `r` cells large. */
@@ -82,12 +86,14 @@ export class StationScene implements Scene {
   private readonly sky = new Screen()
   private readonly whole = new Screen()
   private readonly half = new Screen()
-  private w = 720
+  w = 720
   h = 450
   private skyDue = true
   /* The picture before one that came all at once. */
   private readonly fade = new Dissolve()
   private seenZ = 0
+  /* He is out there; else it is seen from her. */
+  private manned = true
   /* He has gone on while she leaves, and one is with him again. */
   private stays = false
   private fadeAt = -FADE_S
@@ -108,7 +114,7 @@ export class StationScene implements Scene {
     this.lying.see(0)
     this.walker = new Walker(on, calm)
     ports.yard?.bears(this.walker)
-    this.eyes = new Eyes(plan, calm)
+    this.eyes = new Eyes(plan, calm, ports.zoom)
     this.relay = plan.calls === undefined ? null : new Relay(plan.calls, kept, ports.around)
     const { walker, lying, carry, relay } = this
     this.errands = new Errands({ walker, lying, carry, relay, yard: ports.yard, input: ports.input, did: ports.did, done: ports.done }, plan)
@@ -118,12 +124,40 @@ export class StationScene implements Scene {
   begin(): void {
     this.walker.start()
     this.walker.left = false
+    this.manned = true
     this.eyes.begin(this.who, this.w, this.h)
     this.stays = false
     this.open = 0
     this.skyDue = true
     this.errands.goal = null
     this.hands.forget()
+  }
+
+  /* It is seen as by him who is about to step out of her, and he is not there. */
+  waits(): void {
+    const { dock } = this.plan
+    this.manned = false
+    this.open = 0
+    this.eyes.begin({ ...seenAt(dock), inside: false, lost: false }, this.w, this.h)
+  }
+
+  /* So many notches of the wheel, more than 0 away from him; false when all of it is seen and there is no farther here. */
+  turn(notches: number): boolean {
+    const { eyes: { zoom, between } } = this
+    const inside = this.manned && this.walker.inside
+    if (notches > 0 && zoom.whole(inside)) {
+      if (!between) {
+        zoom.leads(inside)
+      }
+      return between
+    }
+    zoom.turn(notches, inside)
+    return true
+  }
+
+  /* Back to where he is seen from by himself. */
+  nears(): void {
+    this.eyes.zoom.home(this.manned && this.walker.inside)
   }
 
   fit(s: Screen): void {
@@ -152,6 +186,7 @@ export class StationScene implements Scene {
   step(dt: number): void {
     const { walker, hands, fetcher, loose, eyes, carry, ports } = this
     this.t += dt
+    eyes.zoom.step(dt)
     ports.yard?.step(dt, walker.middle)
     const welds = ports.yard?.works(dt, ports.input, this.pointer, walker) === true
     const asked = welds ? still() : hands.read(dt, this.pointer, walker)
@@ -229,11 +264,11 @@ export class StationScene implements Scene {
       this.sky.size(w, h, false)
       this.ports.sky(this.sky)
     }
-    if (this.ports.calm && eyes.z !== this.seenZ) {
+    if (this.leaps) {
       this.fade.take(s)
       this.fadeAt = this.t
-      this.seenZ = eyes.z
     }
+    this.seenZ = eyes.z
     const left = eyes.left(w)
     const top = eyes.top(h)
     if (eyes.z < 1) {
@@ -247,9 +282,13 @@ export class StationScene implements Scene {
       this.compose(t, -x, -y, nowS)
       enlarge(s, t, left - x, top - y, eyes.z)
     }
-    if (this.ports.calm) {
-      this.fade.over(s, 1 - (this.t - this.fadeAt) / FADE_S)
-    }
+    this.fade.over(s, 1 - (this.t - this.fadeAt) / FADE_S)
+  }
+
+  /* For eyes that want less motion each nearness comes at a stroke; and the rooms are not seen from farther than their own cells. */
+  private get leaps(): boolean {
+    const { eyes: { z }, seenZ, open, ports: { calm } } = this
+    return calm ? z !== seenZ : this.manned && open > 0 && seenZ > 0 && z < 1 !== seenZ < 1
   }
 
   private compose(s: Screen, X: number, Y: number, nowS: number): void {
@@ -257,8 +296,13 @@ export class StationScene implements Scene {
     const { gone } = eyes
     laySky(s, this.sky, gone.x, gone.y)
     layWorld(s, ports.world(BEYOND.r, nowS), X, Y, gone.x, gone.y)
-    const { shown, ports: { view } } = this
+    const { ports: { view } } = this
     view?.behind(s, X, Y, 1)
+    if (!this.manned) {
+      this.empty(s, X, Y)
+      return
+    }
+    const { shown } = this
     paints.paint(s, X, Y, this.open, shown)
     if (this.open > 0) {
       this.relay?.within(s, X, Y, this.open, ports.sheets, { t: this.t, calm: ports.calm })
@@ -272,17 +316,40 @@ export class StationScene implements Scene {
     view?.hand(s, X, Y, this.walker.middle)
   }
 
-  /* All of it smaller, painted as it is seen. */
+  /* As the flight's own picture has it. */
+  private empty(s: Screen, X: number, Y: number): void {
+    const { ports: { view, sheets, ship } } = this
+    sheets.lay(s, X, Y, 0)
+    if (view === null) {
+      this.lights(s, X, Y)
+    }
+    view?.over(s, X, Y, 1, null)
+    ship(s, X, Y, 1)
+  }
+
+  /* All of it smaller, painted as it is seen; its world keeps its place under her. */
   private small(s: Screen, nowS: number): void {
-    const { eyes, eyes: { gone, z }, ports, ports: { view, far }, w, h, walker } = this
-    const [X, Y] = [Math.round(w / 2 - eyes.x * z), Math.round(h / 2 - eyes.y * z)]
-    laySky(s, this.sky, gone.x, gone.y)
-    layWorld(s, ports.world(BEYOND.r, nowS), Math.round(w / 2 - eyes.x), Math.round(h / 2 - eyes.y), gone.x, gone.y)
+    const { eyes, eyes: { gone, z, zoom }, ports, ports: { view, far, calm }, plan: { dock, lamp: at }, relay, t, w, h } = this
+    const [X, Y] = [-Math.round(eyes.x * z - w / 2), -Math.round(eyes.y * z - h / 2)]
+    const close = StationZoom.close(z, zoom.least)
+    laySky(s, this.sky, gone.x * close, gone.y * close)
+    const r = worldR(close)
+    const [wx, wy] = [dock.x * z + mix(PLACE.x * -r - BEYOND.x, -dock.x, close), dock.y * z + mix(PLACE.y * -r - BEYOND.y, -dock.y, close)]
+    layWorld(s, ports.world(r, nowS), X + Math.round(wx), Y + Math.round(wy), gone.x * close, gone.y * close, r)
     view?.behind(s, X, Y, z)
     far?.paint(s, X, Y, z, 1)
+    if (view === null) {
+      far?.lamp(s, X, Y, z, 1, { t, calm, at })
+      relay?.paint(s, X, Y, z, 1, { t, calm })
+    }
     ports.ship(s, X, Y, z)
     view?.over(s, X, Y, z, null)
-    paintSmallPilot(s, walker, X, Y, z)
+    this.him(s, X, Y, z)
+  }
+
+  /* He himself, as small as all of it. */
+  him(s: Screen, X: number, Y: number, z: number): void {
+    paintSmallPilot(s, this.walker, X, Y, z)
   }
 
   /* What shines of itself. X, Y is where the station's middle stands. */

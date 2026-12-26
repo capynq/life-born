@@ -15,6 +15,7 @@ import type { GlobeClient } from '../globes/globeClient'
 import { paintMark, paintPointer } from '../paint/pointer'
 import { RockPaint } from '../paint/rockPaint'
 import { Shade } from '../paint/shade'
+import { paintShadow } from '../flight/meeting/shadow'
 import { newPose, paintFlames, ShipPaint, WHOLE } from '../paint/shipPaint'
 import { newWear, readWear } from '../paint/shipWear'
 import { paintDust, paintFar } from '../paint/space'
@@ -138,6 +139,7 @@ export class FlightScene implements Scene {
     this.behind(s, nowS)
     this.before(s, nowS)
     round?.(s)
+    paintShadow(s, f, pose)
     pose.night = 0
     pose.shade = this.shade.step(s, pose.x, pose.y, pose.len)
     this.wash(s)

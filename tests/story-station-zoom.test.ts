@@ -1,0 +1,311 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { ASK } from '../src/story/dash/answer/answer.constants'
+import { SHEET } from '../src/story/hints/film/film.constants'
+import { placeOf } from '../src/story/hints/film/reel'
+import { HATCH } from '../src/story/hints/hints.constants'
+import { keyWay, mouseWay } from '../src/story/hints/manner'
+import type { Body } from '../src/story/hints/near/clear'
+import type { SkyCues } from '../src/story/hints/skyCues'
+import { hung } from './helpers/beltRig'
+import { alongside, begun, beside, outside, stayOf } from './helpers/postRig'
+import { standInPage, type Rig } from './helpers/storyRig'
+
+let leavePage = (): void => undefined
+beforeAll(() => {
+  leavePage = standInPage()
+})
+afterAll(() => leavePage())
+
+const waits = (r: Rig, frames: number): void => {
+  for (let k = 0; k < frames; k++) {
+    r.tick()
+  }
+}
+const click = (r: Rig, x: number, y: number): void => {
+  Object.assign(r.input, { mx: x, my: y, seen: true, clicked: true })
+  r.tick()
+  Object.assign(r.input, { clicked: false })
+}
+
+describe('the wheel at a station', () => {
+  test.each([false, true])('out: %p, from him to all of it, to the whole system and back, and never off', (out) => {
+    const { r, post } = out ? outside() : ((k) => ({ r: k, post: alongside(k) }))(begun())
+    const { flight } = stayOf(r).scene
+    const { zoom } = post.berth
+    waits(r, 90)
+    expect(zoom.z).toBe(1)
+    const seen: number[] = []
+    for (let k = 0; k < 6; k++) {
+      r.wheel(-3)
+      let was = zoom.z
+      for (let n = 0; n < 70; n++) {
+        r.tick()
+        expect(zoom.z / was).toBeLessThan(1.2)
+        expect(zoom.z / was).toBeGreaterThan(0.98)
+        was = zoom.z
+      }
+      seen.push(zoom.z)
+    }
+    expect(seen.at(-1)).toBe(3)
+    expect([post.berth.state, post.out, flight.whole.away]).toEqual(['held', out, false])
+    for (let k = 0; k < 14 && !zoom.whole(false); k++) {
+      r.wheel(3)
+      waits(r, 70)
+      expect(flight.whole.away).toBe(false)
+    }
+    expect(zoom.z).toBe(0.5)
+    r.wheel(12)
+    waits(r, 160)
+    expect(flight.whole.open).toBe(true)
+    expect([post.berth.state, post.out, zoom.z]).toEqual(['held', out, 0.5])
+    r.wheel(-30)
+    waits(r, 300)
+    expect([flight.whole.away, zoom.z, post.out]).toEqual([false, 0.5, out])
+    r.press('Escape')
+    waits(r, 120)
+    expect([zoom.z, post.berth.state]).toEqual([1, 'held'])
+  }, 60000)
+
+  test('from inside a room it leads on in one piece: she lies where she lay, as large as she was', () => {
+    const { r, post } = outside()
+    const { flight } = stayOf(r).scene
+    const { station, berth } = post
+    const { dock } = (station as unknown as { plan: { dock: { x: number; y: number } } }).plan
+    waits(r, 30)
+    station.walker.put(60, 30)
+    waits(r, 120)
+    expect(station.walker.inside).toBe(true)
+    let last = { ...station.onPicture(dock.x, dock.y), z: station.eyes.z }
+    for (let k = 0; k < 20 && !flight.whole.away; k++) {
+      r.wheel(1)
+      for (let n = 0; n < 40 && flight.lens.all === 0; n++) {
+        last = { ...station.onPicture(dock.x, dock.y), z: station.eyes.z }
+        r.tick()
+      }
+    }
+    expect(flight.lens.all).toBeGreaterThan(0)
+    expect(berth.size(flight.lens.z) / last.z).toBeCloseTo(1, 1)
+    expect(Math.hypot(flight.lens.px - last.x, flight.lens.py - last.y)).toBeLessThan(6)
+    r.press('Escape')
+    waits(r, 200)
+    expect([flight.whole.away, post.out, station.eyes.z]).toEqual([false, true, 0.5])
+  }, 60000)
+
+  test('a click and a held click leave it as near as it was', () => {
+    const { r, post } = outside()
+    waits(r, 60)
+    r.wheel(-6)
+    waits(r, 90)
+    const { z } = post.berth.zoom
+    expect(z).toBeGreaterThan(1)
+    click(r, 500, 200)
+    waits(r, 60)
+    Object.assign(r.input, { held: true })
+    waits(r, 60)
+    Object.assign(r.input, { held: false })
+    waits(r, 30)
+    expect(post.berth.zoom.z).toBe(z)
+  }, 60000)
+})
+
+describe('a click that misses', () => {
+  test('does not cast her off from a station, a key does, also from nearer than the flight has it', () => {
+    const r = begun()
+    const post = alongside(r)
+    const { lens } = stayOf(r).scene.flight
+    waits(r, 5)
+    for (const [x, y] of [[lens.px + 150, lens.py + 20], [lens.px + 260, lens.py - 90], [30, 40]]) {
+      click(r, x, y)
+      waits(r, 20)
+      expect([post.berth.state, post.out]).toEqual(['held', false])
+    }
+    r.wheel(-6)
+    waits(r, 90)
+    expect(post.shows).toBe(true)
+    click(r, 30, 40)
+    waits(r, 20)
+    expect([post.berth.state, post.out]).toEqual(['held', false])
+    r.press('KeyW')
+    r.tick()
+    expect(post.berth.state).toBe('held')
+    expect(r.until(() => post.berth.state === 'free', 200)).toBe(true)
+    expect(post.shows).toBe(false)
+  }, 60000)
+
+  test('nor from a rock', () => {
+    const { r, belt } = hung()
+    waits(r, 60)
+    click(r, 40, 60)
+    waits(r, 20)
+    expect([belt.mooring.state, belt.out]).toEqual(['held', false])
+    r.press('KeyW')
+    waits(r, 2)
+    expect(belt.mooring.state).toBe('free')
+  }, 60000)
+})
+
+describe('a station in her reach', () => {
+  const hints = (r: Rig): string[] => stayOf(r).landings.cues().map((k) => k.act)
+
+  test('is ringed, E brings her in, and E lets him out and back, each told by one hint with that key', () => {
+    const r = begun()
+    const post = beside(r, 1.6)
+    expect(r.until(() => post.offer !== null, 600)).toBe(true)
+    expect(hints(r)[0]).toBe('dock')
+    expect(stayOf(r).landings.place).toBe('by')
+    r.press('KeyE')
+    waits(r, 2)
+    expect(hints(r)).not.toContain('dock')
+    expect(r.until(() => post.berth.state === 'held', 900)).toBe(true)
+    expect(r.until(() => post.cues().length > 0, 600)).toBe(true)
+    r.tick()
+    expect(post.offer).toBeNull()
+    expect(r.done.filter((k) => k === 'dock')).toEqual(['dock'])
+    const [out, ...more] = stayOf(r).landings.cues()
+    expect([out.act, more.length, keyWay(out), mouseWay(out)]).toEqual(['out', 0, HATCH, HATCH])
+    r.press('KeyE')
+    waits(r, 2)
+    expect(post.out).toBe(true)
+    waits(r, 30)
+    r.press('KeyE')
+    expect(r.until(() => !post.out, 300)).toBe(true)
+  }, 60000)
+
+  test('and from far off, or just after she left, it is not, and E does nothing', () => {
+    const r = begun()
+    const post = beside(r, 6)
+    waits(r, 200)
+    expect(post.offer).toBeNull()
+    r.press('KeyE')
+    waits(r, 2)
+    expect(stayOf(r).scene.flight.pilot.goal).toBeNull()
+  }, 60000)
+
+  test('and once a tap has freed her and she stands there still, it is ringed again and E docks her', () => {
+    const r = begun()
+    const post = alongside(r)
+    waits(r, 30)
+    r.press('KeyW')
+    r.tick()
+    expect(post.berth.state).toBe('free')
+    waits(r, 300)
+    expect([post.berth.state, hints(r)[0], stayOf(r).landings.place]).toEqual(['free', 'dock', 'by'])
+    r.press('KeyE')
+    expect(r.until(() => post.berth.state === 'held', 200)).toBe(true)
+  }, 60000)
+
+  test('but she is not told to dock while W takes her away', () => {
+    const r = begun()
+    const post = alongside(r)
+    waits(r, 30)
+    r.press('KeyW')
+    r.keys.add('KeyW')
+    r.tick()
+    let off = 0
+    for (let k = 0; k < 240 && off < 0.17; k++) {
+      r.tick()
+      const { ship } = stayOf(r).scene.flight
+      off = Math.hypot(ship.x - post.berth.x, ship.y - post.berth.y) / post.berth.world.r
+      if (k > 6 && off < 0.17) {
+        expect(post.offer).toBeNull()
+      }
+    }
+    expect(off).toBeGreaterThanOrEqual(0.17)
+  }, 60000)
+
+  test('is ringed no more while he comes down on its world', () => {
+    const r = begun()
+    const post = beside(r, 1.6)
+    expect(r.until(() => post.offer !== null, 600)).toBe(true)
+    const { landings } = stayOf(r)
+    landings.begin(post.berth.world, 0.4, 0.5)
+    waits(r, 2)
+    expect([landings.down, post.offer]).toEqual([true, null])
+  }, 60000)
+
+  test('is told of while her card is open too, and the two never lie over each other', () => {
+    const r = begun()
+    const post = beside(r, 1.6)
+    expect(r.until(() => post.offer !== null, 600)).toBe(true)
+    const { scene } = stayOf(r)
+    const { lens } = scene.flight
+    const cards = new Map<string, Body>()
+    for (let k = 0; k < 9; k++) {
+      r.press(ASK)
+      waits(r, 3)
+      const { of } = scene.voice?.answers ?? { of: null }
+      if (of !== null) {
+        cards.set(of, scene.voice?.stands as Body)
+      }
+    }
+    expect(cards.size).toBe(4)
+    r.press(ASK)
+    waits(r, 3)
+    const [cue, ...more] = stayOf(r).landings.cues()
+    expect([cue.act, more.length]).toEqual(['dock', 0])
+    const sky = (stayOf(r).landings as unknown as { told: { sky: SkyCues } }).told.sky
+    for (const card of cards.values()) {
+      for (let y = 40; y < lens.h - 30; y += 15) {
+        for (let x = 60; x < lens.w - 60; x += 30) {
+          const at = placeOf(lens, sky.cues({ act: 'dock', x, y }, card)[0])
+          const over = at.x < card.x + card.half && at.x + SHEET.w > card.x - card.half && at.y < card.y && at.y + SHEET.h > card.y - card.high
+          expect(over).toBe(false)
+        }
+      }
+    }
+  }, 60000)
+
+  test('a press made too far off does nothing once she comes into reach', () => {
+    const r = begun()
+    const post = beside(r, 8)
+    waits(r, 200)
+    r.press('KeyE')
+    waits(r, 60)
+    beside(r, 1.6)
+    expect(r.until(() => post.offer !== null, 600)).toBe(true)
+    waits(r, 60)
+    expect([stayOf(r).scene.flight.pilot.goal, post.berth.state]).toEqual([null, 'free'])
+  }, 60000)
+})
+
+describe('a press that did nothing where it was made', () => {
+  test('out on a hull does not bring him back from the view of the whole system', () => {
+    const { r, post } = outside()
+    const { whole } = stayOf(r).scene.flight
+    waits(r, 60)
+    for (const code of ['KeyD', 'KeyW', 'Space']) {
+      r.press(code)
+    }
+    waits(r, 60)
+    for (let k = 0; k < 14 && !post.berth.zoom.whole(false); k++) {
+      r.wheel(3)
+      waits(r, 70)
+    }
+    expect(whole.away).toBe(false)
+    r.wheel(12)
+    waits(r, 160)
+    expect([whole.open, post.out]).toEqual([true, true])
+    r.press('KeyD')
+    waits(r, 160)
+    expect([whole.away, post.out]).toEqual([false, true])
+  }, 60000)
+
+  test('out on a rock does not take him aboard as he comes by, and at a rock E is his whatever else is near', () => {
+    const { r, belt } = hung()
+    waits(r, 60)
+    r.press('KeyE')
+    waits(r, 2)
+    expect(belt.out).toBe(true)
+    const { walker } = belt.rock as NonNullable<typeof belt.rock>
+    const from = walker.body.x
+    walker.body.x += 60
+    r.press('KeyE')
+    waits(r, 3)
+    walker.body.x = from
+    waits(r, 60)
+    expect(belt.out).toBe(true)
+    r.press('KeyE')
+    waits(r, 2)
+    expect(belt.out).toBe(false)
+  }, 60000)
+})

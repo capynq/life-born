@@ -101,6 +101,15 @@ export class BeltPost {
     return [{ act: 'out', x: rock.at.x + dock.x + STAND.out, y: rock.at.y + dock.y + 24, hang: rock.at.y + dock.y + 24 }]
   }
 
+  /* Out on a rock he is seen from one place only, and the wheel does nothing. */
+  turn(): boolean {
+    return this.out
+  }
+
+  home(): void {
+    this.ports.scene.flight.whole.home()
+  }
+
   /* Whatever she does, before she is stepped. */
   mind(dt: number): void {
     const { mooring, ports: { scene, input } } = this
@@ -128,9 +137,12 @@ export class BeltPost {
       }
       this.rock.begin()
       this.ports.did('out')
-    } else if (input.clicked || KEYS.away.some((k) => input.took(k))) {
+    } else if (KEYS.away.some((k) => input.took(k))) {
       this.letGo(this.rock)
       scene.hands = input
+    } else {
+      /* One that misses is no way off. */
+      input.click()
     }
   }
 

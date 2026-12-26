@@ -33,6 +33,8 @@ interface TellingPorts {
   input: Input
   finds: Finds
   calm: boolean
+  /* What stands at this star, and may be in her reach. */
+  post: Post | null
   did(act: Act): void
   leaps(): boolean
 }
@@ -57,20 +59,28 @@ export class Telling {
     return this.at.down ? this.ground : this.sky
   }
 
+  private get offer(): Cue | null {
+    return this.ports.post?.offer ?? null
+  }
+
   get place(): Place {
-    return this.at.whole ? this.sky.place : (this.at.stop?.place ?? this.here.place)
+    const { whole, stop, down } = this.at
+    return (whole ? null : stop?.place) ?? (down ? this.ground.place : this.sky.placeBy(this.offer))
   }
 
   cues(): readonly Cue[] {
     const { land, whole, stop, down } = this.at
     if (whole) {
-      return this.sky.cues()
+      return this.sky.cues(null)
+    }
+    if (stop !== null && stop.place !== null) {
+      return stop.cues()
+    }
+    if (!down) {
+      return this.sky.cues(this.offer, this.ports.scene.voice?.stands ?? null)
     }
     /* One thing is told at a time. */
-    if (stop === null && (down ? this.card.asked : (this.ports.scene.voice?.answers.of ?? null)) !== null) {
-      return []
-    }
-    return stop !== null && stop.place !== null ? stop.cues() : down ? this.ground.cues().map((cue) => seenFrom(land.near, cue)) : this.sky.cues()
+    return stop === null && this.card.asked !== null ? [] : this.ground.cues().map((cue) => seenFrom(land.near, cue))
   }
 
   holds(code: string): Cue | null {

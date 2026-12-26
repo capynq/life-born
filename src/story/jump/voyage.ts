@@ -137,7 +137,10 @@ export class Voyage {
     if (here === null || !free) {
       /* Without a star she drifts, and the wheel is the opening's. */
       if (here !== null && !map) {
-        this.asked()
+        const asked = this.asked()
+        if (loop.now === here.landings && !here.landings.asleep) {
+          this.draws(here, asked)
+        }
       }
       return
     }
@@ -145,22 +148,24 @@ export class Voyage {
       this.stood = here.landings.on
       this.note(here)
     }
-    this.draws(here)
+    this.draws(here, this.asked())
     if (this.draw.asked()) {
       this.open(here)
     }
   }
 
-  /* The wheel draws the view back from her to the whole of her system and no farther; on a ground it brings the view to him and back, and never leads away from the world. */
-  private draws({ landings, scene: { flight: { whole } } }: Here): void {
-    const { turned, home } = this.asked()
+  /* The wheel draws the view back from her, or from him and what he is at, to the whole of her system and no farther; on a ground it brings the view to him and back, and never leads away from the world. */
+  private draws({ landings, scene: { flight: { whole } } }: Here, { turned, home }: { turned: number; home: boolean }): void {
+    const { stop } = landings
     if (landings.down) {
       landings.land.near.turn(turned)
       return
     }
-    whole.turn(turned)
+    if (stop?.turn(turned) !== true) {
+      whole.turn(turned)
+    }
     if (home) {
-      whole.home()
+      (stop ?? whole).home()
     }
   }
 

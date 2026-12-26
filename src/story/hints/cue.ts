@@ -5,7 +5,7 @@ import type { Body } from './near/clear'
 import type { Variant } from './film/films'
 
 /* What a hint can show, each an act of the pilot's own hand. */
-export type Act = 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'give' | 'stow' | 'aboard' | 'sleep' | 'rise' | 'out' | 'scan' | 'spring' | 'over' | 'lay' | 'whole' | 'map' | 'leap' | 'read' | 'melt' | 'haul' | 'cling' | 'douse' | 'fling' | 'skim' | 'turn'
+export type Act = 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'give' | 'stow' | 'aboard' | 'sleep' | 'rise' | 'out' | 'scan' | 'spring' | 'over' | 'lay' | 'whole' | 'map' | 'leap' | 'read' | 'melt' | 'haul' | 'cling' | 'douse' | 'fling' | 'skim' | 'turn' | 'dock'
 
 /* The one of the four keys that leads there. */
 export type Toward = 'w' | 'a' | 's' | 'd'
@@ -48,8 +48,8 @@ export interface Cue {
   hang?: number
 }
 
-/* Where one is, as far as the keys are concerned; `none` has no keys to show. `whole` is the view of her whole system, `map` the stars with a leap in hand, `stars` without one, `gaze` from the ground. `held`: she lies at a dark station; `hull`: he is out on it, and `mast`: on its mast. */
-export type Place = 'none' | 'waits' | 'drift' | 'cold' | 'fly' | 'over' | 'down' | 'low' | 'foot' | 'sprung' | 'aboard' | 'asleep' | 'whole' | 'map' | 'stars' | 'gaze' | 'held' | 'hull' | 'mast'
+/* Where one is, as far as the keys are concerned; `none` has no keys to show. `whole` is the view of her whole system, `map` the stars with a leap in hand, `stars` without one, `gaze` from the ground. `by`: a station is in her reach; `held`: she lies at a dark station; `hull`: he is out on it, and `mast`: on its mast. */
+export type Place = 'none' | 'waits' | 'drift' | 'cold' | 'fly' | 'over' | 'by' | 'down' | 'low' | 'foot' | 'sprung' | 'aboard' | 'asleep' | 'whole' | 'map' | 'stars' | 'gaze' | 'held' | 'hull' | 'mast'
 
 /* What a scene tells of what can be done in it. */
 export interface Tells {

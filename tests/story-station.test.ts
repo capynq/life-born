@@ -14,7 +14,6 @@ import { newPose } from '../src/story/paint/shipPaint'
 import { newStation } from '../src/story/station/kept'
 import { GIVES } from '../src/story/station/loads/carry.constants'
 import type { Post } from '../src/story/station/post'
-import { FAR_SIZE } from '../src/story/station/berth.constants'
 import { signAt } from '../src/story/view/whole'
 import { starFactsAt } from '../src/story/system/starFacts'
 import type { FrameData } from '../src/worker/protocol'
@@ -157,6 +156,8 @@ describe('the ship at a dark station', () => {
     const { flight } = stayOf(r).scene
     for (const code of ['KeyE', 'KeyS', 'ArrowDown']) {
       r.wheel(10)
+      expect(r.until(() => post.berth.zoom.whole(false), 200)).toBe(true)
+      r.wheel(10)
       expect(r.until(() => flight.whole.x > 0.9, 120)).toBe(true)
       r.press(code)
       expect(r.until(() => post.out || flight.lens.all === 0, 200)).toBe(true)
@@ -185,13 +186,13 @@ describe('the ship at a dark station', () => {
     expect(inside(r.journey).resume({ ...story, finds, grown: { ...r.journey.voyage.grown } }, 0)).toBe(true)
     expect(r.until(() => free(r))).toBe(true)
     const post = postOf(r) as Post
-    const { far } = post as unknown as { far: { ready: boolean; paint: (s: unknown, X: number, Y: number, g: number, a: number) => void } }
+    const { far } = (post as unknown as { standing: { is: { far: { ready: boolean; paint: (s: unknown, X: number, Y: number, g: number, a: number) => void } } } }).standing.is
     const { flight } = stayOf(r).scene
     expect(r.until(() => far.ready, 600)).toBe(true)
     const seen: number[] = []
     const real = far.paint.bind(far)
     far.paint = (s, X, Y, g, a) => {
-      if (flight.whole.x > 0.9 && g >= FAR_SIZE.least) {
+      if (flight.whole.x > 0.9) {
         seen.push(a)
       }
       real(s, X, Y, g, a)

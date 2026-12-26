@@ -1,5 +1,5 @@
-/* From outside: how far he may go from the middle of the picture before the view follows, in shares of the picture. */
-export const EYES = { side: 0.36, up: 0.34, eager: 1.6, lost: 2.4 } as const
+/* From outside: how far he may go from the middle of the picture before the view follows, in shares of the picture; from near it never has him further out than `keeps`. */
+export const EYES = { side: 0.36, up: 0.34, keeps: 0.44, eager: 1.6, lost: 2.4 } as const
 /* On a place too large for one picture he comes to stand in the middle of it, so many cells from where he stepped out. */
 export const ROAMS = { side: 0.05, up: 0.16, from: 30, over: 360 } as const
 
@@ -8,8 +8,8 @@ export const NEAR = { z: 2, overS: 0.7, eager: 2.6, follow: 0.72 } as const
 /* For eyes that want less motion one is there at once, and the picture before it fades in so many seconds. */
 export const FADE_S = 0.4
 
-/* The world behind, as the picture from outside has it: how large, where its middle stands from the station's, and how little it moves with the view. */
-export const BEYOND = { r: 400, x: 230, y: 545, slide: 0.45, sky: 0.12 } as const
+/* The world behind, as the picture from outside has it: how large, where its middle stands from the station's, how little it moves with the view, and how much smaller it is when all of the station is seen. */
+export const BEYOND = { r: 400, all: 0.56, x: 230, y: 545, slide: 0.45, sky: 0.12 } as const
 
 /* How quickly the wall opens, in shares a second. */
 export const WALL = { opens: 2.2 } as const

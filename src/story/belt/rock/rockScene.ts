@@ -228,6 +228,8 @@ export class RockScene {
       ports.did('stow')
       ports.gives(rock, load, tows.shift() as Lode)
     }
+    /* A press that found nothing for his hand does nothing later. */
+    ports.input.took('KeyE')
   }
 
   private move(dt: number): void {

@@ -2,6 +2,9 @@ import type { Screen } from '../../base/screen'
 import type { Flight } from '../../flight/flight'
 import type { Input } from '../../flight/input'
 import type { Finds } from '../../hands/finds'
+import { FRAME, SHEET } from '../../hints/film/film.constants'
+import { placeOf } from '../../hints/film/reel'
+import type { Body } from '../../hints/near/clear'
 import { moored } from '../../system/anchor'
 import { Card } from '../card/card'
 import { PLACES, SILL } from '../dash.constants'
@@ -41,6 +44,21 @@ export class Voice {
     }
   }
 
+  private foot({ w, h }: Pick<Screen, 'w' | 'h'>): { x: number; y: number } {
+    return { x: Math.round(w / 2) + PLACES[this.of], y: h - SILL.high }
+  }
+
+  /* While a gauge tells something: where its card stands, for what else is shown to keep clear of. */
+  get stands(): Body | null {
+    if (this.answers.of === null) {
+      return null
+    }
+    const { lens } = this.flight
+    const { x, y } = placeOf(lens, this.foot(lens))
+    const half = SHEET.w / 2 + FRAME.tail
+    return { x: x + SHEET.w / 2, y: y + SHEET.h + FRAME.tail, half, high: SHEET.h + FRAME.tail * 2 }
+  }
+
   /* She is not before him now, and comes back silent. */
   rest(): void {
     this.answers.rest()
@@ -63,7 +81,7 @@ export class Voice {
   }
 
   paint(p: Screen): void {
-    const { answers, flight, card, of } = this
+    const { answers, flight, card } = this
     const { over, calls } = answers
     const asked = over === 'clock' ? null : over
     const marks = this.marks.all(flight.lens, flight.far, asked)
@@ -74,6 +92,6 @@ export class Voice {
     if (calls !== null) {
       paintStir(p, calls, card.open)
     }
-    card.paint(p, { x: Math.round(p.w / 2) + PLACES[of], y: p.h - SILL.high })
+    card.paint(p, this.foot(p))
   }
 }

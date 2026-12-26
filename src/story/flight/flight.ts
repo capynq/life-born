@@ -7,6 +7,8 @@ import { FarLights } from '../view/farLights'
 import { Lens } from '../view/lens'
 import { Whole } from '../view/whole'
 import { HER } from '../view/whole.constants'
+import { Meeting } from './meeting/meeting'
+import { LIFT } from './meeting/meeting.constants'
 import { Needs } from './needs'
 import { Pilot, type Hands } from './pilot'
 import { Ship } from './ship'
@@ -39,6 +41,8 @@ export class Flight {
   readonly lens: Lens
   readonly whole: Whole
   readonly trail = new Trail()
+  /* What it does to her when a world and she come together. */
+  readonly meeting: Meeting
   readonly rocks: Rock[]
   readonly far: FarLights
   readonly pilot: Pilot
@@ -48,6 +52,7 @@ export class Flight {
 
   constructor(readonly system: StorySystem, readonly needs = new Needs()) {
     this.rocks = rocksOf(system)
+    this.meeting = new Meeting(needs, this.trail)
     this.lens = new Lens(system)
     this.whole = new Whole(system)
     this.far = new FarLights(system)
@@ -123,6 +128,7 @@ export class Flight {
     for (const a of this.system.anchors) {
       a.hold(s, dt)
     }
+    this.meeting.step(dt, s, { held: moored(this.system.anchors), led: this.pilot.goal !== null, idle: this.pilot.goal === null && wish.px === 0 && wish.py === 0 && !wish.drift })
     this.shove = (s.vx - was) / dt / 230
     this.live(dt)
     moveRocks(this.rocks, this.t, dt, s, REACH, this.hit)
@@ -138,6 +144,10 @@ export class Flight {
     this.bend(w, h)
     lens.set(camera, w, h, ship.x, ship.y)
     whole.place(lens, camera, ship)
+    if (whole.cut === null) {
+      const { x, y } = this.meeting.shake
+      lens.slide(x, y)
+    }
     this.far.place(this.lens, this.system.sunR)
   }
 
@@ -178,9 +188,10 @@ export class Flight {
     const k = this.lens.h / HIGH
     const z = this.camera.zoom / k
     const own = k * Math.max(z < 0.5 ? 11.5 : 0, LENGTH * Math.pow(z, z > 1 ? 0.12 : 0.4))
+    const lifted = 1 + LIFT.more * this.meeting.lift
     const { anchors } = this.system
     const near = nearestOf(anchors)
-    return near > 0 ? Math.exp(mix(Math.log(own), Math.log(BESIDE * scaleOf(anchors)), near)) : own
+    return near > 0 ? Math.exp(mix(Math.log(own * lifted), Math.log(BESIDE * scaleOf(anchors)), near)) : own * lifted
   }
 
   /* What she uses, what space gives her and what it takes. */

@@ -2,7 +2,7 @@ import { clamp, mix, smooth } from '../base/math'
 import { Soft } from '../base/soft'
 import type { Ship } from '../flight/ship'
 import type { Anchor } from '../system/anchor'
-import type { StorySystem } from '../system/storySystem'
+import { grown, type StorySystem } from '../system/storySystem'
 import type { Camera } from './camera'
 import type { Lens } from './lens'
 import { FITS, GROWS, SIGN, WHOLE } from './whole.constants'
@@ -27,10 +27,24 @@ export class Whole {
   private to = 0
   private idle = 0
   private readonly at = new Soft(0, WHOLE.eager)
-  private readonly outer: number
+  private far = 1
+  /* So many places stood by its worlds when `far` was taken. */
+  private stood = -1
 
-  constructor(private readonly system: StorySystem) {
-    this.outer = Math.max(1, ...system.worlds.filter(({ parent }) => parent === null).map(({ orbit, room }) => orbit + room), ...system.belts.map(({ r, wide }) => r + wide))
+  constructor(private readonly system: StorySystem) {}
+
+  /* How far from the sun anything of it is drawn once all of it is in the picture, where worlds, moons and what stands by them are farther out than they are. */
+  private get outer(): number {
+    const { system: { worlds, belts, anchors } } = this
+    if (this.stood !== anchors.length) {
+      this.stood = anchors.length
+      const planets = worlds.filter(({ parent }) => parent === null).map((w) => {
+        const by = anchors.filter((a) => a.world === w).map((a) => Math.hypot(a.x - w.x, a.y - w.y) * GROWS.worlds)
+        return w.orbit + Math.max(w.room, grown(w, worlds.filter(({ parent }) => parent === w)).reach, ...by)
+      })
+      this.far = Math.max(1, ...planets, ...belts.map(({ r, wide }) => r + wide))
+    }
+    return this.far
   }
 
   /* 0 at her, 1 with all of it in the picture. */

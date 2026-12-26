@@ -147,14 +147,13 @@ describe('from the ship', () => {
     Object.assign(r.input, { clicked: false })
   }
 
-  test('a click on the hull lets him out, one past it lets her go', () => {
+  test('a click on the hull lets him out, one past it leaves her where she lies', () => {
     const [on, by] = [begun(), begun()]
-    const [out, gone] = [alongside(on), alongside(by)]
+    const [out, stays] = [alongside(on), alongside(by)]
     click(on, 0, -53)
     expect(out.out).toBe(true)
     click(by, 0, 150)
-    expect(gone.out).toBe(false)
-    expect(gone.berth.state).toBe('free')
+    expect([stays.out, stays.berth.state]).toEqual([false, 'held'])
   }, 30000)
 
   test('the station goes round with its world', () => {
@@ -230,15 +229,13 @@ describe('one station in a Story', () => {
 })
 
 describe('where it goes', () => {
-  /* Its worlds have not been moved yet: all of them are at the star. */
-  const system = (sysId: number, orbits: readonly number[]): StorySystem => {
-    const planets = orbits.map((_, planet) => ({ x: 0, y: 0, r: 10, moon: -1, planet, parent: null }) as unknown as World)
-    const moons = orbits.map((orbit, planet) => ({ x: 0, y: 0, r: 2, moon: 0, planet, orbit, parent: planets[planet] }) as unknown as World)
-    return { worlds: [...planets, ...moons], facts: { sysId, planets: orbits.map((_, slot) => ({ slot })) } } as unknown as StorySystem
+  const system = (sysId: number, rings: readonly number[]): StorySystem => {
+    const planets = rings.map((ring, planet) => ({ x: 0, y: 0, r: 10, ring, moon: -1, planet, parent: null }) as unknown as World)
+    return { worlds: planets, facts: { sysId, planets: rings.map((_, slot) => ({ slot })) } } as unknown as StorySystem
   }
 
-  test('no moon passes through it, whether or not the worlds have been moved', () => {
-    const slots = Array.from({ length: 40 }, (_, k) => stationSlot(system(k * 31 + 5, [18, 60, 22, 45])))
+  test('no ring goes through it, where there is a world without one', () => {
+    const slots = Array.from({ length: 40 }, (_, k) => stationSlot(system(k * 31 + 5, [18, 0, 22, 0])))
     expect(new Set(slots)).toEqual(new Set([1, 3]))
     expect(stationSlot(system(5, [18]))).toBe(0)
     expect(stationSlot(system(5, []))).toBeNull()
@@ -342,7 +339,7 @@ describe('from afar', () => {
     const r = begun()
     const post = beside(r, 4)
     const seen: number[] = []
-    Object.assign((post as unknown as { far: object }).far, { paint: (_s: unknown, _x: number, _y: number, _g: number, a: number) => void seen.push(a) })
+    Object.assign((post as unknown as { standing: { is: { far: object } } }).standing.is.far, { paint: (_s: unknown, _x: number, _y: number, _g: number, a: number) => void seen.push(a) })
     expect(r.until(() => seen.at(-1) === 1, 900)).toBe(true)
     expect(seen[0]).toBeLessThan(0.05)
     expect(seen.length).toBeGreaterThan(SHOWS_S * 50)
@@ -411,8 +408,10 @@ describe('a click on the station', () => {
   test('is one on whichever is drawn nearer the pointer, it or the world it hangs over', () => {
     const r = begun()
     const { lens, pilot } = stayOf(r).scene.flight
-    const { berth } = off(r, 14, 2.3)
-    const { world } = berth
+    /* A small world, where the two are near each other in the picture. */
+    const { world } = (postOf(r) as Post).berth
+    world.r = 20
+    const { berth } = off(r, 30, 2.3)
     const at = berth.middle(lens.z)
     press(r, lens.x(at.x) - 12, lens.y(at.y) - 12, 1)
     expect(pilot.goal?.close).toBe(true)

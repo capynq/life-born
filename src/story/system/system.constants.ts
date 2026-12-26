@@ -4,11 +4,11 @@ export const SUN = { r: 118, least: 0.7, most: 1.5, power: 0.5 }
 /* A world of one Earth radius is this large; the others keep their order, squeezed. */
 export const WORLD = { earth: 54, power: 0.22, least: 36, most: 96 }
 
-/* A moon by its share of its planet's radius, and where the first and the next ones go round. */
-export const MOON = { size: 0.6, power: 0.45, least: 6, most: 0.36, first: 1.95, gap: 9, stretch: 1.18, rate: 0.055, nearest: 34 }
+/* A moon's radius by its share of its planet's, between `least` and `most` of it, and how much further out than the last one the next goes round; `reach` of its own radii about it are its own, so nothing that lies there is ever taken by it. `nearest`: the view sinks no closer than to a world so large. */
+export const MOON = { size: 0.44, power: 0.4, least: 0.15, most: 0.27, reach: 2.4, ring: 0.3, gap: 9, stretch: 1.1, rate: 0.055, nearest: 34 }
 
 /* The first orbit, the room between two worlds, and how the true ratio of their distances widens it. */
-export const ORBIT = { first: 610, room: 150, wide: 300, most: 1.25, reach: 1.7, rate: 0.0042, rateAt: 1100 }
+export const ORBIT = { first: 610, room: 95, wide: 250, most: 1.25, reach: 1.7, rate: 0.0042, rateAt: 1100 }
 
 export const BELT = { wide: 120, room: 60, count: 560 }
 export const FAR_BELT = { wide: 230, room: 160, count: 340 }

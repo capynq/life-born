@@ -1,6 +1,6 @@
 import { clamp, smooth } from '../base/math'
 import type { StorySystem, World } from './storySystem'
-import { FIELD } from './system.constants'
+import { FIELD, MOON } from './system.constants'
 
 /* What space itself does to the ship at a place: the frame in which she comes to rest, the pull of the bodies, how thick the air is and which world is under her. */
 export interface Field {
@@ -37,7 +37,7 @@ function worldAt(system: StorySystem, x: number, y: number): World | null {
   let least: number = FIELD.reach
   for (const w of system.worlds) {
     const k = Math.hypot(x - w.x, y - w.y) / w.r
-    if (w.parent === null ? k < least : k < 2.4 && k < least) {
+    if (w.parent === null ? k < least : k < MOON.reach && k < least) {
       best = w
       least = k
     }
@@ -55,7 +55,7 @@ function world(out: Field, w: World, x: number, y: number, vx: number, vy: numbe
   const speed = Math.hypot(rx, ry)
   const hold = w.parent === null ? 1 - smooth(2, 6, k) : 1
   out.world = w
-  out.near = 1 - smooth(1.15, w.parent === null ? 3.4 : 2.4, k)
+  out.near = 1 - smooth(1.15, w.parent === null ? 3.4 : MOON.reach, k)
   out.over = k < 0.94
   out.wx = w.vx * hold
   out.wy = w.vy * hold

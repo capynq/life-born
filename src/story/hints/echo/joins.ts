@@ -1,6 +1,7 @@
 import type { Lore } from '../../lore/lore'
 import type { Cue, Place } from '../cue'
-import { LINES, MANNERS, type Key, type Told } from '../hints.constants'
+import { LINES, type Key, type Told } from '../hints.constants'
+import { keyWay, mouseWay } from '../manner'
 import { does } from './echo'
 import { GROWS, JOINED_S, JOINS } from './echo.constants'
 
@@ -36,8 +37,7 @@ export class Joins {
   step(dt: number, place: Place, pressed: ReadonlySet<Key>, cue: Cue | null): void {
     pressed.forEach((key) => does(place, key) && this.met(key))
     if (cue !== null) {
-      const { mouse, keys } = MANNERS[cue.act]
-      for (const { key, and = key } of [mouse, keys]) {
+      for (const { key, and = key } of [mouseWay(cue), keyWay(cue)]) {
         this.met(key)
         this.met(and)
       }

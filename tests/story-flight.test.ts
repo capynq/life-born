@@ -166,7 +166,7 @@ describe('her flight', () => {
       const { ship, system, pilot } = flight
       const world = system.worlds[3]
       expect(world.parent).not.toBeNull()
-      expect(world.r).toBeLessThan(10)
+      expect(world.r).toBeLessThan(12)
       world.at0 += k * 1.7
       flight.berth(system.worlds[4], W, H)
       flight.step(DT, new Play(), W, H)

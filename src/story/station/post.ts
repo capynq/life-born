@@ -1,26 +1,27 @@
 import { clamp, smooth } from '../base/math'
-import { Dissolve } from '../base/dissolve'
 import type { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
 import { RESTING } from '../flight/pilot'
 import type { GlobeClient } from '../globes/globeClient'
 import type { Act, Cue, Place } from '../hints/cue'
 import type { FlightScene } from '../play/flightScene'
+import { moored } from '../system/anchor'
 import { globeTime, type World } from '../system/storySystem'
 import { WHOLE } from '../view/whole.constants'
 import { Berth } from './berth'
-import { LAMP_OUT } from './berth.constants'
 import type { Load } from './loads/carry.constants'
 import { HullCues } from './hullCues'
 import type { StationKept } from './kept'
-import type { Plan, StillPlan } from './plans/plan'
-import { PLANS } from './plans/plans'
+import type { Plan } from './plans/plan'
 import type { Nearby } from './relay/relay'
 import { StationScene } from './stationScene'
-import { Faraway } from './view/faraway'
-import { Sheets, type Laid } from './view/sheets'
-import { MAKES_MS, SHOWS_S } from './view/view.constants'
+import type { Laid } from './view/sheets'
+import { CUE, MAKES_MS, SHOWS_S } from './view/view.constants'
+import type { Faraway } from './view/faraway'
 import { YardView } from './view/yardView'
+import { StationZoom } from './zoom/stationZoom'
+import { Offer } from './reach/offer'
+import { Standing, stillOne } from './reach/standing'
 import { Yard, type Makers } from './yard/yard'
 
 export interface PostPorts {
@@ -42,15 +43,8 @@ export interface PostPorts {
   year(): number
 }
 
-/* Something that stands there, as it is painted. */
-interface Stands { plan: Plan; sheets: Laid; far: Faraway }
-
-function stillOne(kind: StillPlan['kind']): Stands {
-  const sheets = new Sheets(PLANS[kind])
-  return { plan: sheets.plan, sheets, far: new Faraway(sheets) }
-}
-
 const AWAY = ['KeyW', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']
+const BACK = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'Space', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']
 const OUT = ['KeyE', 'KeyS', 'ArrowDown']
 
 /* What stands at this star, dark or alive: how it is seen from the ship, how she lies at it, and the pilot out there on foot. */
@@ -59,18 +53,23 @@ export class Post {
   readonly station: StationScene
   /* He is out of her. */
   out = false
-  private asked = false
+  /* What was asked for last and waits for the picture: he steps out once it has closed in, or she leaves once it is the flight's own again. One takes the place of the other. */
+  private wish: 'out' | 'away' | null = null
+  /* She lies there since she came. */
+  private came = false
+  /* He has seen it from afar since he last did a thing out there. */
+  private drew = false
+  private readonly calls: Offer
   readonly sheets: Laid
   readonly yard: Yard | null
   private readonly view: YardView | null
   private readonly plan: Plan
-  private readonly far: Faraway
+  private readonly standing: Standing
   private readonly made: Generator<void>
   private readonly cue: HullCues
   /* Her own time when it was all painted. */
   private whole = false
   private seenAt: number | null = null
-  private readonly fade = new Dissolve()
 
   /* None where no planet is left for it to go round, or no people for its yard. */
   static at(ports: PostPorts): Post | null {
@@ -90,29 +89,30 @@ export class Post {
     const { plan, sheets, far } = this.yard ?? stillOne(kept.kind === 'yard' ? 'watch' : kept.kind)
     this.plan = plan
     this.sheets = sheets
-    this.far = far
-    this.berth = new Berth(world, this.plan)
+    this.berth = new Berth(world, plan, new StationZoom(plan, calm))
+    this.calls = new Offer(this.berth, plan, flight, calm)
     this.berth.known = kept.spent || kept.got.length > 0
     const light = Math.atan2(-world.y, -world.x)
-    this.made = this.make({ x: Math.cos(light) * 0.62, y: Math.min(-0.3, Math.sin(light) * 0.75) })
+    this.made = this.make(far, { x: Math.cos(light) * 0.62, y: Math.min(-0.3, Math.sin(light) * 0.75) })
     this.station = new StationScene({
-      input, calm, kept, sheets: this.sheets, far: this.far, yard: this.yard, view: this.view, did, gives, around,
+      input, calm, kept, sheets: this.sheets, far, yard: this.yard, view: this.view, zoom: this.berth.zoom, did, gives, around,
       sky: (s) => scene.sky(s),
       world: (r, nowS) => globes.world(world.id, r, Math.atan2(-world.y, -world.x), globeTime(since, flight.t), nowS),
       ship: (s, X, Y, g) => scene.lying(s, X + this.plan.dock.x * g, Y + this.plan.dock.y * g, { size: g }),
-      done: () => this.home(),
+      done: () => this.boards(),
     })
+    this.standing = new Standing({ plan, sheets, far }, this.yard === null || this.view === null ? null : { yard: this.yard, view: this.view }, this.station, flight, calm)
     this.cue = new HullCues(this.station)
     flight.system.anchors.push(this.berth)
     scene.beside.push(this)
   }
 
-  private *make(sun: { x: number; y: number }): Generator<void> {
+  private *make(far: Faraway, sun: { x: number; y: number }): Generator<void> {
     if (this.yard !== null) {
       yield* this.yard.make(sun)
     } else {
       yield* this.sheets.make(sun)
-      yield* this.far.make()
+      yield* far.make()
     }
     if (this.view !== null) {
       yield* this.view.make(sun)
@@ -126,57 +126,132 @@ export class Post {
   }
 
   get place(): Place | null {
+    if (this.afar) {
+      return 'none'
+    }
     return this.out ? (this.station.walker.body.mode === 'mast' ? 'mast' : 'hull') : this.berth.state === 'held' ? 'held' : null
+  }
+
+  /* She can be brought here by a key: what shows that. */
+  get offer(): Cue | null {
+    return this.whole ? this.calls.cue : null
   }
 
   cues(): readonly Cue[] {
     if (this.out) {
-      return this.cue.all()
+      return this.afar ? [] : this.cue.all()
     }
-    if (!this.ready) {
+    const { plan: { dock }, berth: { scale, zoom } } = this
+    if (!this.whole || !zoom.settles || this.ports.scene.flight.whole.away) {
       return []
     }
-    const { lens } = this.ports.scene.flight
-    return [{ act: 'out', x: lens.px + this.plan.dock.out - this.plan.dock.x, y: lens.py + 24, hang: lens.py + 24, film: 'hullOut' }]
+    const { x, y } = this.near ? this.station.onPicture(dock.x, dock.y) : { x: this.ports.scene.flight.lens.px, y: this.ports.scene.flight.lens.py }
+    const z = this.near ? this.berth.zoom.z : scale
+    return [{ act: 'out', x, y: y - (dock.len / 2) * z - CUE.over, film: 'hullOut' }]
   }
 
   /* He can step out. */
   private get ready(): boolean {
-    return this.whole && this.berth.close >= 1 && !this.ports.scene.flight.whole.away
+    return this.whole && this.berth.zoom.rests && !this.ports.scene.flight.whole.away
+  }
+
+  /* She lies there, and is seen from nearer than the flight's own picture shows anything. */
+  private get near(): boolean {
+    return this.berth.state === 'held' && this.whole && this.berth.zoom.z > 1 && this.ports.scene.flight.lens.all === 0
+  }
+
+  /* The picture is the station's own now. */
+  get shows(): boolean {
+    return this.out || this.near
+  }
+
+  /* The whole system comes into the picture while he is out there. */
+  private get afar(): boolean {
+    return this.out && this.ports.scene.flight.whole.away
+  }
+
+  /* So many notches of the wheel, more than 0 away from him: past all of the station it leads on to the whole system, and back again. True when it was the station's. */
+  turn(notches: number): boolean {
+    const { berth, ports: { scene: { flight: { whole } } } } = this
+    if (berth.state !== 'held' || whole.away || notches === 0) {
+      return false
+    }
+    if (this.wish === 'away') {
+      this.wish = null
+    }
+    return this.station.turn(notches)
+  }
+
+  /* One view back toward him. */
+  home(): void {
+    const { whole } = this.ports.scene.flight
+    if (whole.away) {
+      whole.home()
+    } else if (this.berth.state === 'held') {
+      this.station.nears()
+    }
+  }
+
+  /* He is on a world or out on a rock: she is not called from here. */
+  rests(dt: number): void {
+    this.calls.step(dt, false)
   }
 
   /* She lies at it, or is drawn to it: then her keys mean other things. */
   mind(dt: number): void {
     const { berth, ports: { scene, input } } = this
+    const { pilot, system } = scene.flight
+    /* At a rock that has her, the key is the rock's. */
+    const bound = moored(system.anchors)
     this.yard?.step(dt, null)
+    this.calls.step(dt, this.whole && !bound)
     if (berth.state === 'free') {
+      this.came = false
+      /* A press is for what is in her reach at that moment, or for nothing. */
+      const pressed = !bound && input.took('KeyE')
+      if (pressed && this.calls.lit) {
+        pilot.goal = this.calls.goal
+      }
+      if (pilot.goal?.by === berth) {
+        berth.wanted()
+      }
       return
     }
     scene.lift(dt, 1)
-    scene.flight.pilot.goal = null
+    pilot.goal = null
     scene.hands = RESTING
     if (berth.state === 'drawn') {
       input.forget()
       return
     }
+    if (berth.zoom.z > 1) {
+      this.station.waits()
+    }
+    if (!this.came) {
+      this.came = true
+      this.ports.did('dock')
+    }
     const clicked = input.click()
     if (OUT.some((k) => input.took(k)) || (clicked && this.pointed())) {
       const { whole } = scene.flight
-      this.asked = !whole.away
+      this.wish = whole.away ? null : 'out'
       whole.home()
-    } else if ((clicked && this.ready) || AWAY.some((k) => input.took(k))) {
-      this.asked = false
-      berth.loose()
-      scene.hands = input
+    } else if (AWAY.some((k) => input.took(k))) {
+      this.wish = 'away'
     }
-    this.goes()
+    this.follows()
   }
 
-  /* He asked to step out, and does as soon as the picture has closed in. */
-  private goes(): void {
-    if (this.asked && this.berth.state === 'held' && this.ready) {
-      this.asked = false
+  private follows(): void {
+    const { berth, wish, ports: { scene, input } } = this
+    if (wish === 'out' && this.ready) {
       this.leave()
+    } else if (wish === 'away' && berth.zoom.z > 1) {
+      berth.zoom.home(false)
+    } else if (wish === 'away') {
+      this.wish = null
+      berth.loose()
+      scene.hands = input
     }
   }
 
@@ -187,30 +262,61 @@ export class Post {
     if (whole.open) {
       return false
     }
+    if (this.near) {
+      const at = this.station.pointer
+      return this.touches(at.x, at.y)
+    }
     const { scale } = this.berth
     const [x, y] = [(input.mx - lens.px) / scale + this.plan.dock.x, (input.my - lens.py) / scale + this.plan.dock.y]
-    const near = Math.hypot(input.mx - lens.px, input.my - lens.py) < this.plan.dock.len / 2
-    return near || this.sheets.hull.there[this.sheets.hull.at(x, y)] === 1
+    return Math.hypot(input.mx - lens.px, input.my - lens.py) < this.plan.dock.len / 2 || this.touches(x, y)
+  }
+
+  /* A place of the station is on the ship or on the hull. */
+  private touches(x: number, y: number): boolean {
+    const { plan: { dock }, sheets: { hull } } = this
+    return Math.hypot(x - dock.x, y - dock.y) < dock.len / 2 || hull.there[hull.at(x, y)] === 1
   }
 
   leave(): void {
+    this.wish = null
     this.out = true
     this.station.begin()
     this.ports.did('out')
   }
 
-  private home(): void {
+  private boards(): void {
     this.out = false
-    this.berth.comes(this.station.eyes.gone)
+    this.lies()
     this.ports.input.forget()
     this.ports.renew()
   }
 
-  /* Out there he uses up her air as he does on the ground. */
+  /* The flight has the station where he sees it. */
+  private lies(): void {
+    const { eyes, w, h } = this.station
+    this.berth.comes(eyes, w, h)
+  }
+
+  /* Out there he uses up her air as he does on the ground. With the whole system in the picture he stands still, and whatever he asks for brings it back to him. */
   step(dt: number): void {
-    const { needs, ship } = this.ports.scene.flight
+    const { scene, input } = this.ports
+    const { needs, ship, whole } = scene.flight
     needs.step(dt, 0, ship.field.near)
-    this.ports.scene.lift(dt, 0)
+    scene.lift(dt, 0)
+    if (this.afar) {
+      if (!this.drew) {
+        this.drew = true
+        input.forget()
+      }
+      this.lies()
+      scene.flight.view(dt, this.station.w, this.station.h)
+      if (input.click() || BACK.some((k) => input.took(k))) {
+        input.forget()
+        whole.home()
+      }
+      return
+    }
+    this.drew = false
     this.station.step(dt)
   }
 
@@ -219,15 +325,24 @@ export class Post {
   }
 
   paint(s: Screen, nowS: number): void {
+    const { scene } = this.ports
     this.yard?.paints(MAKES_MS)
+    if (this.out && scene.flight.lens.all > 0) {
+      scene.paint(s, nowS)
+      return
+    }
     this.station.paint(s, nowS)
-    this.ports.scene.sill(s)
-    this.station.pointerOn(s)
+    if (this.out) {
+      scene.sill(s)
+      this.station.pointerOn(s)
+    } else {
+      scene.inside(s)
+    }
   }
 
   /* Seen from the ship, before the worlds and behind her. */
   beside(s: Screen): void {
-    const { berth, ports: { scene, calm }, far, plan: { dock, lamp: at } } = this
+    const { berth, ports: { scene }, plan: { dock } } = this
     if (!this.whole) {
       const from = performance.now()
       while (!this.whole && performance.now() - from < MAKES_MS) {
@@ -246,45 +361,10 @@ export class Post {
     if (a === 0) {
       return
     }
-    if (this.yard !== null) {
-      this.alive(s, X, Y, g, a)
-      return
+    this.standing.paint(s, X, Y, g, a)
+    if (this.out) {
+      this.station.him(s, X, Y, g)
     }
-    if (g >= 1) {
-      this.sheets.lay(s, Math.round(X), Math.round(Y), 0)
-      this.station.lights(s, Math.round(X), Math.round(Y))
-      return
-    }
-    far.paint(s, X, Y, g, a)
-    const lamp = a * smooth(LAMP_OUT, 1, scene.flight.camera.out)
-    if (lamp > 0) {
-      far.lamp(s, X, Y, g, lamp, { t, calm, at })
-      this.station.relay?.paint(s, X, Y, g, lamp, { t, calm })
-    }
-  }
-
-  /* The living yard, all at once with its folk and its lights. */
-  private alive(s: Screen, X: number, Y: number, g: number, a: number): void {
-    const { yard, view, far, sheets, fade, ports: { scene } } = this
-    if (yard === null || view === null) {
-      return
-    }
-    const shows = a * smooth(LAMP_OUT, 1, scene.flight.camera.out)
-    if (shows <= 0) {
-      return
-    }
-    yard.paints(MAKES_MS)
-    if (shows < 1) {
-      fade.take(s)
-    }
-    const [x, y] = [Math.round(X), Math.round(Y)]
-    view.behind(s, x, y, g)
-    if (g >= 1) {
-      sheets.lay(s, x, y, 0)
-    } else {
-      far.paint(s, x, y, g, 1)
-    }
-    view.over(s, x, y, g, null)
-    fade.over(s, 1 - shows)
+    this.calls.paint(s)
   }
 }

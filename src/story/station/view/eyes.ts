@@ -1,6 +1,7 @@
 import { clamp, mix } from '../../base/math'
 import type { Plan } from '../plans/plan'
 import { WIDE } from '../yard/yard.constants'
+import { StationZoom } from '../zoom/stationZoom'
 import { EYES, NEAR, ROAMS } from './view.constants'
 
 interface Who { x: number; y: number; inside: boolean; lost: boolean }
@@ -13,10 +14,11 @@ const TALL = 8
 /* What stands in the middle of the picture for one who is somewhere outside. */
 const seenBy = ({ x, y }: { x: number; y: number }, at: { x: number; y: number }, sx: number, sy: number): { x: number; y: number } => ({ x: clamp(x, at.x - sx, at.x + sx), y: clamp(y, at.y - sy, at.y + sy) })
 
-/* And as he steps out of her. */
-export const seenFirst = ({ eyes, dock }: Pick<Plan, 'eyes' | 'dock'>, w: number, h: number): { x: number; y: number } => seenBy(eyes, { x: dock.out, y: dock.sole - TALL }, w * EYES.side, h * EYES.up)
+/* Where he is as he steps out of her, and what is in the middle of the picture then. */
+export const seenAt = ({ out, sole }: Plan['dock']): { x: number; y: number } => ({ x: out, y: sole - TALL })
+export const seenFirst = ({ eyes, dock }: Pick<Plan, 'eyes' | 'dock'>, w: number, h: number): { x: number; y: number } => seenBy(eyes, seenAt(dock), w * EYES.side, h * EYES.up)
 
-/* From where one sees the station: from afar outside, twice as near inside. */
+/* From where one sees the station: from afar outside, twice as near inside, and as near as the wheel has it. */
 export class Eyes {
   /* What stands in the middle of the picture. */
   x: number
@@ -34,7 +36,7 @@ export class Eyes {
   private readonly within: { x: number; y: number }
 
   /* `calm`: it goes from the one to the other at a stroke. */
-  constructor(private readonly home: Pick<Plan, 'eyes' | 'near' | 'dock' | 'rests'>, private readonly calm: boolean) {
+  constructor(private readonly home: Pick<Plan, 'eyes' | 'near' | 'dock' | 'rests'>, private readonly calm: boolean, readonly zoom = new StationZoom(home, calm)) {
     this.out = { ...home.eyes }
     this.first = { ...home.eyes }
     this.within = { ...home.near }
@@ -47,12 +49,24 @@ export class Eyes {
     return { x: this.x - this.first.x, y: this.y - this.first.y }
   }
 
+  /* On its way into a room or out of it, or to and from what leaves. */
+  get between(): boolean {
+    return [this.near, this.back].some((k) => k > 0 && k < 1)
+  }
+
   /* All at once, for one who starts there. */
   begin(who: Who, w: number, h: number): void {
     Object.assign(this.first, seenFirst(this.home, w, h))
     Object.assign(this.out, this.first)
     this.back = 0
     this.near = who.inside ? 1 : 0
+    this.stand(who, w, h)
+  }
+
+  /* She lies there and nobody is out: seen as by him who is about to step out of her. */
+  stand(who: Who, w: number, h: number): void {
+    const { out } = this
+    Object.assign(out, seenBy(this.home.eyes, who, ...this.freely(who, w, h)))
     this.step(0, who, w, h)
   }
 
@@ -61,7 +75,7 @@ export class Eyes {
     this.near = clamp(this.near + (who.inside ? dt : -dt) / NEAR.overS)
     this.come = !this.calm ? soft(this.near) : this.near === 0 || this.near === 1 ? this.near : this.come
     const f = this.come
-    this.z = NEAR.z ** f
+    this.z = this.zoom.seen(f)
     const { out, within, home: { eyes, near } } = this
     const [sx, sy] = who.lost ? [0, 0] : this.freely(who, w, h)
     const k = 1 - Math.exp(-dt * (who.lost ? EYES.lost : EYES.eager))
@@ -73,16 +87,22 @@ export class Eyes {
       within.x += (mix(near.x, who.x, NEAR.follow) - within.x) * q
       within.y += (mix(near.y, who.y, 0.2) - within.y) * q
     }
-    this.x = mix(out.x, within.x, f)
-    this.y = mix(out.y, within.y, f)
+    const { z } = this.zoom
+    if (z > 1 && !who.lost) {
+      Object.assign(out, seenBy(out, who, (w * EYES.keeps) / z, (h * EYES.keeps) / z))
+    }
+    const close = StationZoom.close(this.z, this.zoom.least)
+    this.x = mix(eyes.x, mix(out.x, within.x, f), close)
+    this.y = mix(eyes.y, mix(out.y, within.y, f), close)
     this.goesBack(dt, all)
   }
 
-  /* How far from the middle of the picture he may be. */
+  /* How far from the middle of the picture he may be: the nearer he is seen, the less. */
   private freely(who: Who, w: number, h: number): [number, number] {
     const { dock, rests } = this.home
     const f = rests === undefined ? 0 : soft(clamp((Math.abs(who.x - dock.out) - ROAMS.from) / ROAMS.over))
-    return [w * mix(EYES.side, ROAMS.side, f), h * mix(EYES.up, ROAMS.up, f)]
+    const less = Math.max(1, this.zoom.z) ** 2
+    return [(w * mix(EYES.side, ROAMS.side, f)) / less, (h * mix(EYES.up, ROAMS.up, f)) / less]
   }
 
   private goesBack(dt: number, all: { x: number; y: number } | null): void {

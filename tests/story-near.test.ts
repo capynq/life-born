@@ -97,10 +97,9 @@ describe('the wheel brings the view to him', () => {
   test('and never leads away from the ground', () => {
     const near: number[] = []
     const whole: number[] = []
-    const voyage = { asked: () => ({ turned: 9, home: false }) }
-    const of = (down: boolean): void => Reflect.get(Voyage.prototype, 'draws').call(voyage, {
-      landings: { down, land: { near: { turn: (n: number) => near.push(n) } } }, scene: { flight: { whole: { turn: (n: number) => whole.push(n) } } },
-    })
+    const of = (down: boolean): void => Reflect.get(Voyage.prototype, 'draws').call({}, {
+      landings: { down, stop: null, land: { near: { turn: (n: number) => near.push(n) } } }, scene: { flight: { whole: { turn: (n: number) => whole.push(n) } } },
+    }, { turned: 9, home: false })
     of(true)
     expect([near, whole]).toEqual([[9], []])
     of(false)

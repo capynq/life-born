@@ -65,7 +65,11 @@ export class WholePaint {
       const t = from - (way * k * TAU) / n
       const i = Math.round(x + Math.cos(t) * r)
       const j = Math.round(y + Math.sin(t) * r)
-      if (i >= 0 && j >= 0 && i < s.w && j < s.h) {
+      const off = Math.max(-i, -j, i - s.w + 1, j - s.h + 1)
+      if (off > 0) {
+        /* A step is no longer than a cell: from so far outside, the next ones cannot be in the picture either. */
+        k += Math.max(0, off - 2)
+      } else {
         s.ink(i, j, LOOK.round, a * (LOOK.faint + LOOK.behind * Math.max(0, 1 - k / n / LOOK.fades)))
       }
     }

@@ -2,14 +2,14 @@
 id: LB-168
 title: Story: moons, stations and worlds in measure, and nothing passes through
 kind: bug
-status: next
+status: done
 priority: P0
 size: M
 area: [ui]
 depends: []
 owner:
 created: 2026-12-26
-done:
+done: 2026-12-26
 ---
 ## Why
 
@@ -19,8 +19,14 @@ What the code says: the station lies 1.94 radii from its planet's middle (`PLACE
 
 ## Done when
 
-- [ ] No moon's way crosses a station, its approach or a ring: each has room of its own, on many seeds.
-- [ ] Sizes read right side by side: a station is small beside a moon, a moon small beside its world, and moons go farther out. The way there stays short.
-- [ ] A world that comes upon her is felt: she is lifted over it or carried along, with her shadow on it; a hard meeting shakes and hurts. Never nothing.
-- [ ] Beside a station or yard one not yet visited, a small film shows the key E that brings her in, and at the clamp that E lets him out.
-- [ ] Before and after, in the page: a planet with moon and yard, near and from the whole system's view.
+- [x] No moon's way crosses a station, its approach or a ring: each has room of its own, on many seeds.
+- [x] Sizes read right side by side: a station is small beside a moon, a moon small beside its world, and moons go farther out. The way there stays short.
+- [x] A world that comes upon her is felt: she is lifted over it or carried along, with her shadow on it; a hard meeting shakes and hurts. Never nothing.
+- [x] Beside a station or yard one not yet visited, a small film shows the key E that brings her in, and at the clamp that E lets him out.
+- [x] Before and after, in the page: a planet with moon and yard, near and from the whole system's view.
+
+## Left
+
+- With a key of flight still down the ring shows at a station, but E waits until it is let go: mended with the keys (LB-169).
+- Out on a rock the wheel does nothing yet (LB-169).
+- Her shadow is hard to see on bright ground.

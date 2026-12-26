@@ -6,7 +6,7 @@ import type { Lore } from '../lore/lore'
 import type { Act, Cue, Place, Tells } from './cue'
 import { Reel } from './film/reel'
 import { AFTER, BACK, COMES, LINE, LINES, MANNERS, PAIR, RESTS, THERE, TIMES, type Key, type Told, type Way } from './hints.constants'
-import { mouseWay } from './manner'
+import { keyWay, mouseWay } from './manner'
 import { paintHint, paintLine } from './paintHints'
 
 const NONE: ReadonlySet<Key> = new Set()
@@ -121,7 +121,7 @@ export class Hints {
     const moves = clamp(this.moves.x)
     const share = clamp(this.share.x) * (1 - gone)
     if (film !== null) {
-      this.shows = new Set([mouseWay(film), MANNERS[film.act].keys].flatMap(({ key, and = key }) => [key, and]))
+      this.shows = new Set([mouseWay(film), keyWay(film)].flatMap(({ key, and = key }) => [key, and]))
     }
     if (this.line.x > 0.03) {
       this.lineOf(s, share * moves, pressed, told(this.place))
@@ -166,7 +166,7 @@ export class Hints {
   }
 
   private wayOf(cue: Cue): Way {
-    return this.hand.byMouse ? mouseWay(cue) : this.afar(cue) ? THERE : MANNERS[cue.act].keys
+    return this.hand.byMouse ? mouseWay(cue) : this.afar(cue) ? THERE : keyWay(cue)
   }
 
   private one(s: Screen, cue: Cue, a: number): void {

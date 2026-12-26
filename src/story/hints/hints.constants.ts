@@ -52,11 +52,15 @@ export const MANNERS: Record<Act, Manner> = {
   read: { mouse: { key: 'right', how: 'hold' }, keys: { key: 'q', how: 'hold' }, sign: 'eye' },
   haul: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'e', how: 'hold' }, sign: 'ship' },
   cling: { mouse: { key: 's', how: 'hold' }, keys: { key: 's', how: 'hold' }, sign: 'down' },
+  dock: { mouse: { key: 'e', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'ship' },
   melt: { mouse: { key: 'left', how: 'move' }, keys: { key: 'e', how: 'hold' }, sign: 'spark' },
 }
 
 /* Held on a world she flies there and looks at it on the way. */
 export const ON_WORLD: Way = { key: 'left', how: 'hold' }
+
+/* The hatch at a station is one key both ways, whatever his hand is on. */
+export const HATCH: Way = { key: 'e', how: 'press' }
 
 /* Two hints at one thing stand so far to its left and right, and their middle so far within the picture, in cells. */
 export const PAIR = { apart: 30, edge: 66 } as const
@@ -66,8 +70,8 @@ export const THERE: Way = { key: 'wasd', how: 'press' }
 
 /* Seconds a hint waits, by itself and for some acts; how often one does a thing until it rests; when it comes back beside someone who hesitates; and how long it stays before another may have its turn. The small key alone stands there until it was done `keys` times as often. */
 export const TIMES = { after: 0.45, rests: 3, keys: 2, back: 14, stays: 10, away: 5, fades: 9 } as const
-export const AFTER: Partial<Record<Act, number>> = { go: 3, walk: 1.2, aboard: 8, rise: 2, out: 2.5, over: 0.2, lay: 0, cling: 0, douse: 0.6, fling: 3, whole: 5, map: 6, leap: 1.2, skim: 0.6, turn: 0.8 }
-export const RESTS: Partial<Record<Act, number>> = { light: 1, walk: 1, scoop: 1, go: 2, land: 2, aboard: 2, sleep: 1, rise: 2, out: 1, whole: 2, map: 2, leap: 2, read: 2, cling: 4, skim: 2, turn: 2 }
+export const AFTER: Partial<Record<Act, number>> = { go: 3, walk: 1.2, aboard: 8, rise: 2, out: 0.8, over: 0.2, lay: 0, cling: 0, douse: 0.6, fling: 3, whole: 5, map: 6, dock: 0.3, leap: 1.2, skim: 0.6, turn: 0.8 }
+export const RESTS: Partial<Record<Act, number>> = { light: 1, walk: 1, scoop: 1, go: 2, land: 2, aboard: 2, sleep: 1, rise: 2, out: 1, whole: 2, map: 2, leap: 2, read: 2, cling: 4, skim: 2, dock: 2, turn: 2 }
 /* Once they are known these come no more, or only so late, and the key alone has no time of its own. */
 export const BACK: Partial<Record<Act, number>> = { scoop: Infinity }
 
@@ -84,6 +88,7 @@ export const LINES: Record<Place, readonly Told[]> = {
   cold: [{ key: 'w', word: 'engine' }, { key: 'ad', word: 'turn' }],
   fly: [{ key: 'wasd', word: 'fly' }, { key: 'shift', word: 'burn' }, { key: 'space', word: 'drift' }, { key: 'left', word: 'go' }, { key: 'q', word: 'scan' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: 'system' }, { key: 'm', word: 'stars' }],
   over: [{ key: 'wasd', word: 'fly' }, { key: 'shift', word: 'burn' }, { key: 'space', word: 'drift' }, { key: 'left', word: 'land' }, { key: 'q', word: 'scan' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: 'system' }, { key: 'm', word: 'stars' }],
+  by: [{ key: 'wasd', word: 'fly' }, { key: 'shift', word: 'burn' }, { key: 'space', word: 'drift' }, { key: 'e', word: 'dock' }, { key: 'q', word: 'scan' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: 'system' }, { key: 'm', word: 'stars' }],
   down: [{ key: 'shift', word: 'up' }],
   low: [{ key: 'wasd', word: 'fly' }, { key: 'space', word: 'land' }, { key: 'shift', word: 'up' }, { key: 'q', word: 'scan' }, { key: 'wheel', word: '' }],
   foot: [{ key: 'wasd', word: 'walk' }, { key: 'e', word: 'hand' }, { key: 'left', word: 'go' }, { key: 'q', word: 'scan' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: '' }],
@@ -93,8 +98,8 @@ export const LINES: Record<Place, readonly Told[]> = {
   whole: [{ key: 'left', word: 'go' }, { key: 'wheel', word: 'back' }, { key: 'm', word: 'stars' }],
   map: [{ key: 'left', word: 'leap' }, { key: 'q', word: 'read' }, { key: 'm', word: 'back' }],
   stars: [{ key: 'q', word: 'read' }, { key: 'm', word: 'back' }],
-  held: [{ key: 's', word: 'out' }, { key: 'w', word: 'fly' }, { key: 'wheel', word: 'system' }, { key: 'm', word: 'stars' }],
-  hull: [{ key: 'ad', word: 'walk' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'hand' }, { key: 'left', word: 'go' }],
+  held: [{ key: 'e', word: 'out' }, { key: 'w', word: 'fly' }, { key: 'wheel', word: 'system' }, { key: 'm', word: 'stars' }],
+  hull: [{ key: 'ad', word: 'walk' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'hand' }, { key: 'left', word: 'go' }, { key: 'wheel', word: '' }],
   mast: [{ key: 'wasd', word: 'climb' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'hand' }, { key: 'left', word: 'go' }],
   gaze: [{ key: 'm', word: 'back' }],
 }

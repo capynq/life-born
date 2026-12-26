@@ -24,7 +24,7 @@ export class HullCues {
 
   all(): readonly Cue[] {
     const { walker, carry, fetcher, eyes, hands, errands, plan: { dock } } = this.at
-    if (walker.bound || hands.pull !== null || !FOOTED.has(walker.body.mode) || fetcher.has || (eyes.z !== 1 && eyes.z !== 2)) {
+    if (walker.bound || hands.pull !== null || !FOOTED.has(walker.body.mode) || fetcher.has || !eyes.zoom.rests) {
       return []
     }
     const m = walker.middle

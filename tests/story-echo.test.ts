@@ -75,7 +75,7 @@ describe('a pressed key', () => {
 /* What each place acts on of the keys that are refused aloud; from the scene that reads them. */
 const ACTS: Record<Place, readonly string[]> = {
   none: ['e', 'q', 'i', 'm', 'space', 'shift'], waits: ['e', 'q', 'i', 'm', 'space', 'shift'], asleep: ['e', 'q', 'i', 'm', 'space', 'shift'],
-  drift: ['space', 'shift'], cold: ['space', 'shift'], fly: ['q', 'i', 'm', 'space', 'shift'], over: ['q', 'i', 'm', 'space', 'shift'],
+  drift: ['space', 'shift'], cold: ['space', 'shift'], fly: ['q', 'i', 'm', 'space', 'shift'], over: ['q', 'i', 'm', 'space', 'shift'], by: ['e', 'q', 'i', 'm', 'space', 'shift'],
   down: ['m', 'shift'], low: ['q', 'i', 'm', 'space', 'shift'], foot: ['e', 'q', 'i', 'm'], sprung: ['e', 'q', 'i', 'm', 'space'], aboard: ['i', 'm', 'space', 'shift'],
   whole: ['i', 'm', 'space', 'shift'], map: ['q', 'm', 'space'], stars: ['q', 'm'], gaze: ['m'], held: ['e', 'q', 'i', 'm', 'shift'], hull: ['e', 'space'], mast: ['e', 'space'],
 }

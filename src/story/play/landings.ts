@@ -184,6 +184,7 @@ export class Landings implements Scene {
     this.told.step(dt)
     if (this.world !== null) {
       this.ports.scene.voice?.rest()
+      this.ports.post?.rests(dt)
       this.land.step(dt)
       this.told.onGround(dt)
       this.flight.fade(dt)
@@ -198,6 +199,9 @@ export class Landings implements Scene {
     if (stop?.out === true) {
       scene.voice?.rest()
       this.touch.drop()
+      if (stop === belt) {
+        post?.rests(dt)
+      }
       stop.step(dt)
       return
     }
@@ -290,7 +294,7 @@ export class Landings implements Scene {
 
   paint(s: Screen, nowS: number): void {
     const { post, belt, scene } = this.ports
-    const flown = belt?.shows === true ? belt : post?.out === true ? post : scene
+    const flown = belt?.shows === true ? belt : post?.shows === true ? post : scene
     const on = this.world === null ? flown : this.land
     this.nowS = nowS
     on.paint(s, nowS)

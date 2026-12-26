@@ -4,6 +4,7 @@ import { Flight } from '../src/story/flight/flight'
 import type { Hands } from '../src/story/flight/pilot'
 import { ChartButton } from '../src/story/dash/chart/chartButton'
 import { Screen } from '../src/story/base/screen'
+import { WholePaint } from '../src/story/paint/whole/wholePaint'
 import type { World } from '../src/story/system/storySystem'
 import { firstStar, flownSystem, openAge600 } from './helpers/storyStar'
 
@@ -116,6 +117,35 @@ describe('the whole system', () => {
     expect(flight.whole.x).toBe(0)
     expect(cuts).toBe(2)
   })
+})
+
+test('the rounds are the same cells whether the picture shows all of them or a part', () => {
+  const shown = (w: number, h: number, x: number, y: number, z: number): Screen => {
+    const s = new Screen()
+    s.size(w, h, false)
+    s.px32.fill(0xff000000)
+    const worlds = system.worlds.filter((k) => k.parent === null)
+    new WholePaint({ lens: { all: 1, z, x: () => x, y: () => y }, camera: { far: 1 }, system: { worlds } } as unknown as Flight).rounds(s)
+    return s
+  }
+  const system = flownSystem(found)
+  const WIDE = 2400
+  for (const [x, y, z] of [[360, 200, 0.1], [-300, 700, 0.2], [900, -120, 0.35]]) {
+    const [left, top] = [WIDE / 2 - x, WIDE / 2 - y]
+    const all = shown(WIDE, WIDE, WIDE / 2, WIDE / 2, z)
+    const part = shown(W, H, x, y, z)
+    let differ = 0
+    let lit = 0
+    for (let j = 0; j < H; j++) {
+      for (let i = 0; i < W; i++) {
+        const [a, b] = [part.px32[j * W + i], all.px32[(j + top) * WIDE + i + left]]
+        differ += a === b ? 0 : 1
+        lit += a === 0xff000000 ? 0 : 1
+      }
+    }
+    expect(differ).toBe(0)
+    expect(lit).toBeGreaterThan(300)
+  }
 })
 
 describe('her pace', () => {

@@ -51,6 +51,11 @@ export function onFoot(kept = newStation(0), calm = false, more: Partial<Station
   const screen = new Screen()
   screen.size(720, 450, false)
   scene.fit(screen)
+  /* The picture has closed in before he can step out. */
+  scene.eyes.zoom.home(false)
+  for (let k = 0; k < 600; k++) {
+    scene.eyes.zoom.step(1 / 120)
+  }
   scene.begin()
   const point = (x: number, y: number): void => {
     const at = scene.onPicture(x, y)

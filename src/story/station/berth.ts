@@ -3,10 +3,11 @@ import { Soft } from '../base/soft'
 import type { Anchor } from '../system/anchor'
 import type { Field } from '../system/field'
 import type { World } from '../system/storySystem'
-import { AIMED, APPROACH, CALM, CATCH, CLOSES, FAR_SIZE, OUTWARD, PLACE } from './berth.constants'
+import { AIMED, APPROACH, CALM, CATCH, CLOSES, FAR_SIZE, GREETS, OUTWARD, PLACE } from './berth.constants'
 import type { Plan } from './plans/plan'
+import { StationZoom } from './zoom/stationZoom'
 import { seenFirst } from './view/eyes'
-import { BEYOND } from './view/view.constants'
+import { worldR } from './view/beyond'
 
 type Hull = Parameters<Anchor['hold']>[0]
 
@@ -18,20 +19,19 @@ export class Berth implements Anchor {
   vy = 0
   state: 'free' | 'drawn' | 'held' = 'free'
   known = false
-  /* She has just left, and it lets her go. */
+  /* She has just left, and it does not draw her back by itself. */
   private left = false
+  /* How fast she moves against it, in the world's radii. */
+  private speed = 0
   private readonly soft = new Soft(0, APPROACH.eager)
   private drawnS = 0
-  /* How far the picture has closed in on her where she lies. */
-  private readonly closes = new Soft(0, CLOSES.eager)
-  private heldS = 0
   /* How far the view was from where one sees it first, when he came back aboard. */
   readonly shift = { x: 0, y: 0 }
   /* What is left of the view here while it is drawn back from her. */
   private kept = 1
   private from = { x: 0, y: 0, heading: 0 }
 
-  constructor(readonly world: World, private readonly plan: Plan) {
+  constructor(readonly world: World, private readonly plan: Plan, readonly zoom = new StationZoom(plan)) {
     this.move()
   }
 
@@ -39,19 +39,38 @@ export class Berth implements Anchor {
     return this.state !== 'free'
   }
 
+  /* She can be asked for: not while she hurries off. */
+  private get open(): boolean {
+    return this.state === 'free' && (!this.left || this.speed < CATCH.slow)
+  }
+
+  /* She has just left and is under way: she can be asked for, but is not told so. */
+  get parts(): boolean {
+    return this.left && this.speed > CATCH.parts
+  }
+
+  /* She is so near that the key at her hand brings her here. */
+  within({ x, y }: { x: number; y: number }, radii: number): boolean {
+    return this.open && this.away(x, y) < radii
+  }
+
+  /* She is on her way here, however lately she left. */
+  wanted(): void {
+    this.left = false
+  }
+
   get near(): number {
     return (this.soft.x > 0.9985 ? 1 : clamp(this.soft.x)) * this.kept
   }
 
-  /* All of it is there cell for cell, and he can step out. */
-  get close(): number {
-    const { x } = this.closes
-    return this.plan.rests === undefined || x > 0.9985 ? 1 : x < 0.0015 ? 0 : x
+  /* From all of it, 0, to its own cells, 1. */
+  private get close(): number {
+    return StationZoom.close(this.scale, this.zoom.least)
   }
 
+  /* From nearer than its own cells it is the station's own picture. */
   get scale(): number {
-    const { rests = 1 } = this.plan
-    return this.close <= 0 ? rests : rests ** (1 - this.close)
+    return Math.min(1, this.zoom.z)
   }
 
   move(): void {
@@ -83,8 +102,12 @@ export class Berth implements Anchor {
     const d = this.away(s.x, s.y)
     const speed = Math.hypot(s.vx - this.vx, s.vy - this.vy) / this.world.r
     this.left &&= d < CATCH.again
-    this.heldS = this.state === 'held' ? this.heldS + dt : 0
-    this.closes.step(this.heldS > CLOSES.after ? 1 : 0, dt)
+    this.speed = speed
+    if (this.state !== 'free') {
+      this.zoom.step(dt, this.state === 'held')
+    } else if (this.near <= 0) {
+      this.zoom.fresh()
+    }
     const still = Math.exp(-dt * CLOSES.shift)
     this.shift.x *= still
     this.shift.y *= still
@@ -116,16 +139,24 @@ export class Berth implements Anchor {
     }
   }
 
-  /* He is back in her: the view goes home from where it was. */
-  comes({ x, y }: { x: number; y: number }): void {
-    this.shift.x = x
-    this.shift.y = y
+  /* The view from here is that of him out there, who has this in the middle of a picture of that size; back in her it goes home from there. */
+  comes({ x, y }: { x: number; y: number }, w: number, h: number): void {
+    const from = this.middleOf(w, h)
+    this.shift.x = x - from.x
+    this.shift.y = y - from.y
+  }
+
+  private middleOf(w: number, h: number): { x: number; y: number } {
+    const { plan: { eyes }, close } = this
+    const first = seenFirst(this.plan, w, h)
+    return { x: mix(eyes.x, first.x, close), y: mix(eyes.y, first.y, close) }
   }
 
   /* The clamp lets go of her. */
   loose(): void {
     this.state = 'free'
     this.left = true
+    this.speed = 0
   }
 
   bend(view: { x: number; y: number; zoom: number; readonly out: number }, w: number, h: number): void {
@@ -134,22 +165,23 @@ export class Berth implements Anchor {
     if (k <= 0) {
       return
     }
-    const z = Math.exp(mix(Math.log(view.zoom), Math.log(BEYOND.r / this.world.r), k))
-    const { plan: { eyes, dock }, scale, close, shift } = this
-    const first = seenFirst(this.plan, w, h)
+    const z = Math.exp(mix(Math.log(view.zoom), Math.log(worldR(this.close) / this.world.r), k))
+    const { plan: { dock }, scale, shift } = this
+    const from = this.middleOf(w, h)
     /* On the same cells as `Eyes.left` and `Eyes.top`, for every size of the picture. */
-    const bx = Math.round(dock.x * scale) - Math.round((mix(eyes.x, first.x, close) + shift.x) * scale - w / 2)
-    const by = Math.round(dock.y * scale) - Math.round((mix(eyes.y, first.y, close) + shift.y) * scale - h / 2)
+    const bx = Math.round(dock.x * scale) - Math.round((from.x + shift.x) * scale - w / 2)
+    const by = Math.round(dock.y * scale) - Math.round((from.y + shift.y) * scale - h / 2)
     view.x = mix(view.x, this.x + (w / 2 - bx) / z, k)
     view.y = mix(view.y, this.y + (h / 2 - by) / z, k)
     view.zoom = z
   }
 
-  /* How large the station is in the picture, 1 for its own cells; `zoom` is that of the picture. */
+  /* How large the station is in the picture, 1 for its own cells; `zoom` is that of the picture. It keeps its measure beside worlds and moons until the view is nearly there. */
   size(zoom: number): number {
     const k = this.near
-    const far = Math.min(FAR_SIZE.most, FAR_SIZE.at * zoom ** FAR_SIZE.power)
-    return k >= 1 ? this.scale : Math.exp(mix(Math.log(far), Math.log(this.scale), k))
+    const { rests, box } = this.plan
+    const far = ((rests === undefined ? FAR_SIZE.post : FAR_SIZE.great) * this.world.r * zoom) / box.w
+    return k >= 1 ? this.scale : Math.exp(mix(Math.log(far), Math.log(this.scale), k ** GREETS))
   }
 
   middle(zoom: number): { x: number; y: number } {
@@ -170,6 +202,6 @@ export class Berth implements Anchor {
     const at = this.middle(zoom)
     const dx = Math.max(0, Math.abs(x - at.x) * zoom - aimed.x * g)
     const dy = Math.max(0, Math.abs(y - at.y) * zoom - aimed.y * g)
-    return this.state === 'free' && !this.left && Math.max(dx, dy) < AIMED ? Math.hypot(dx, dy) : Infinity
+    return this.open && Math.max(dx, dy) < AIMED ? Math.hypot(dx, dy) : Infinity
   }
 }

@@ -21,7 +21,7 @@ const SHIP: Spot = { x: 45, y: TOP - 15 }
 const arc = (f: number): number => Math.sin(f * Math.PI)
 
 /* Plates of a hull from a corner on, its lit edge above. */
-function hull({ s }: Stage, x0: number, x1: number, y0: number): void {
+export function hull({ s }: Stage, x0: number, x1: number, y0: number): void {
   for (let j = Math.max(0, y0); j < s.h; j++) {
     for (let i = Math.max(0, x0); i < Math.min(s.w, x1); i++) {
       const seam = (i - x0) % 12 === 11 || (j - y0) % 8 === 7

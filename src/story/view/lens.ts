@@ -70,13 +70,18 @@ export class Lens {
     return (v - this.by) / this.z
   }
 
+  /* The rounds of the moons have room enough to grow by less than the worlds, or they would cross those of the next planet. */
+  private get rounds(): number {
+    return this.grow ** GROWS.rounds
+  }
+
   /* Where a world's middle is on the picture, and its radius there: a moon keeps to its planet as that grows. */
   wx({ x, parent }: World): number {
-    return parent === null ? this.x(x) : this.x(parent.x + (x - parent.x) * this.grow)
+    return parent === null ? this.x(x) : this.x(parent.x + (x - parent.x) * this.rounds)
   }
 
   wy({ y, parent }: World): number {
-    return parent === null ? this.y(y) : this.y(parent.y + (y - parent.y) * this.grow)
+    return parent === null ? this.y(y) : this.y(parent.y + (y - parent.y) * this.rounds)
   }
 
   wr({ r }: World): number {
