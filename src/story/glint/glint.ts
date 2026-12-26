@@ -71,6 +71,12 @@ export class Glint {
     return this.ports.flight.needs.grown.owns('lens') ? null : this.known
   }
 
+  /* The same world, once he stood by her or read a part of her: then one knows what gleams there. */
+  get met(): World | null {
+    const { known, told } = this.ports.finds
+    return known || told.size > 0 ? this.sought : null
+  }
+
   /* Her world in the empty place of the lens, once it was seen from near. */
   face(nowS: number): Sheet | null {
     return this.tiny.of(this.known, nowS)

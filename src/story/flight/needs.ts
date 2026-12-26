@@ -107,10 +107,11 @@ export class Needs {
     return 1 - smooth(0.06, 0.42, this.air)
   }
 
-  step(dt: number, burn: number, near: number): void {
+  /* `breath`: how much of her air he takes, 1 on a ground. */
+  step(dt: number, burn: number, near: number, breath = 1): void {
     this.t += dt
     this.fuel = clamp(this.fuel - (burn * dt) / LAST.tank)
-    this.air = clamp(this.air - (dt / LAST.breath) * (1 + 1.8 * (1 - this.parts.window)))
+    this.air = clamp(this.air - (dt / LAST.breath) * breath * (1 + 1.8 * (1 - this.parts.window)))
     this.breath.step(dt, this.air)
     this.pace += (1 - 0.9 * near - this.pace) * Math.min(1, dt * 1.5)
     this.clock += dt * this.pace * 0.05

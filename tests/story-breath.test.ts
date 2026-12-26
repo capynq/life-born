@@ -304,7 +304,7 @@ describe('in the game', () => {
       on.go(40, () => on.scene.phase === 'foot')
       expect(on.scene.phase).toBe('foot')
       const { ports } = on.scene as unknown as { ports: { dash: object; needs: Needs } }
-      Object.assign(ports.dash, { narrow: new Narrow(), paint: () => undefined })
+      Object.assign(ports.dash, { narrow: new Narrow(), chart: { paint: () => undefined }, paint: () => undefined })
       on.input.seen = false
       const s = new Screen()
       s.size(720, 450, false)

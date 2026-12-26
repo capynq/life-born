@@ -350,6 +350,7 @@ export class MapScene implements Scene {
       this.bend.look(s, 1, wide, mid)
       this.behindAll(s)
       this.pulled.paint(s, closed, mid.x, mid.y)
+      scene.dash.chart.paint(s)
       if (input.seen) {
         paintPointer(s, input.mx, input.my, false)
       }

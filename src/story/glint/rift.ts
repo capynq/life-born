@@ -70,6 +70,13 @@ export class Rift {
     return this.ports.flight.needs.grown.owns('gleam') ? null : this.known
   }
 
+  /* The same world, once her scanner has told of it. */
+  get met(): World | null {
+    const { finds } = this.ports
+    const { rift } = finds
+    return rift !== null && finds.scanned(rift.slot, rift.moon) ? this.sought : null
+  }
+
   /* Its world in the empty place of the lump, once it was seen from near or her scanner has told of it. */
   face(nowS: number): Sheet | null {
     return this.tiny.of(this.known, nowS)

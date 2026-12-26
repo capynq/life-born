@@ -81,7 +81,8 @@ export class BeltPost {
 
   /* The picture is the belt's own now. */
   get shows(): boolean {
-    return this.rock !== null || this.fadeS > 0
+    const { lens } = this.ports.scene.flight
+    return (this.rock !== null && lens.all === 0) || this.fadeS > 0
   }
 
   get place(): Place | null {
@@ -118,7 +119,13 @@ export class BeltPost {
     }
     this.rock ??= this.hung()
     this.rock.step(dt)
-    if (KEYS.out.some((k) => input.took(k)) || (input.clicked && this.pointed(this.rock))) {
+    const { whole } = scene.flight
+    if (KEYS.out.some((k) => input.took(k)) || (input.clicked && !whole.open && this.pointed(this.rock))) {
+      if (whole.away) {
+        input.click()
+        whole.home()
+        return
+      }
       this.rock.begin()
       this.ports.did('out')
     } else if (input.clicked || KEYS.away.some((k) => input.took(k))) {
@@ -143,7 +150,7 @@ export class BeltPost {
     }
     mooring.loose()
     this.rock = null
-    this.fadeS = OVER_S
+    this.fadeS = this.ports.scene.flight.lens.all === 0 ? OVER_S : 0
   }
 
   /* Her hooks at the rock beside her. True when they hold. */

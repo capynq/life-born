@@ -6,13 +6,13 @@ export const YEARS_PER_UNIT = 36
 /* A star so many units off is in reach, and however empty it is round her, the few nearest are. */
 export const REACH = { units: 260, nearest: 3 } as const
 
-/* What a turn of the wheel does, and how the view follows. Up to `stars` the system closes to a point, from there on the universe draws in; a touch below `least` falls back to her, one past `goes` takes one out to the first view, and there the wheel rests until it has been still for `holdS`. */
-export const DRAW = { notch: 0.09, most: 3, eager: 5.5, stars: 0.5, least: 0.1, goes: 0.25, holdS: 0.3, backS: 0.35, home: 0.004 } as const
+/* What a turn of the wheel does on the map, and a `key` that does the same, at `most` at once; and how the view follows. Up to `stars` the system closes to a point, from there on the universe draws in; below `home` she is there again. */
+export const DRAW = { notch: 0.09, key: 2, most: 3, eager: 12.5, stars: 0.5, home: 0.006 } as const
 
 /* The first view of the map: so many stars stand in it, clear of the edge and of the dashboard, in cells; drawing in from there one can set the nearest one so far `apart` from her. The box is never larger than `most`. */
 export const FIRST = { stars: 11, edge: 36, dash: 84, apart: 44, most: 9000 } as const
 
-/* The key that draws the view back and brings it in again, and the ones that go on from there. */
+/* The key of the star map, the one that leads back to her from everywhere, and the two that do what the wheel does. */
 export const KEYS = { map: 'KeyM', home: 'Escape', out: 'Minus', near: 'Equal' } as const
 
 /* How large the whole box is against the picture when one is farthest out. */

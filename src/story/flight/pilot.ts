@@ -3,8 +3,12 @@ import { HELD_S } from '../base/press.constants'
 import type { StorySystem, World } from '../system/storySystem'
 import { flyTo, goalX, goalY, type Goal } from './course'
 import type { FarLights } from '../view/farLights'
+import { gaitAt } from './gait'
 import type { Input } from './input'
 import type { Lens } from '../view/lens'
+import { SIGN, WHOLE } from '../view/whole.constants'
+import { signAt } from '../view/whole'
+import type { Anchor } from '../system/anchor'
 import type { Needs } from './needs'
 import { restingWish, type Ship, type Wish } from './ship'
 import { COURSE } from './ship.constants'
@@ -56,7 +60,7 @@ export class Pilot {
       this.mark = this.goal
       this.markAge = 0
       this.hold = 0
-      Object.assign(this.press, { x: i.mx, y: i.my, keeps: this.goal.world !== null || this.goal.by !== undefined })
+      Object.assign(this.press, { x: i.mx, y: i.my, keeps: this.goal.world !== null || this.goal.by !== undefined || l.all > 0 })
     }
     this.hold = i.held ? this.hold + dt : 0
     this.press.keeps &&= Math.hypot(i.mx - this.press.x, i.my - this.press.y) <= STILL
@@ -83,6 +87,8 @@ export class Pilot {
       q.drift = drift
       q.brake = back * clamp((ahead + 10) / 60) * 0.55
       q.turn = side
+      q.gait = gaitAt(this.system, s.x, s.y)
+      q.eased = true
     }
     this.hurt(q, n)
     return q
@@ -109,7 +115,8 @@ export class Pilot {
   private rest(q: Wish): void {
     q.px = q.py = q.turn = q.boost = q.brake = 0
     q.nose = null
-    q.drift = q.far = false
+    q.drift = q.far = q.eased = false
+    q.gait = 1
   }
 
   private hurt(q: Wish, n: Needs): void {
@@ -131,25 +138,37 @@ export class Pilot {
     }
     const x = l.ux(sx)
     const y = l.uy(sy)
-    const world = this.worldAt(x, y, l.z)
-    const bare = this.bare(x, y, l.z, world)
+    const world = this.worldAt(sx, sy, l)
+    const bare = this.bare(sx, sy, l, world)
     for (const a of this.system.anchors) {
-      const by = a.aimed(x, y, l.z, bare)
+      const by = this.signed(a, sx, sy, l) ?? a.aimed(x, y, l.z, bare)
       if (by !== null) {
         return { x: 0, y: 0, world: a.world, by, close: true }
       }
     }
-    if (Math.hypot(x, y) < this.system.sunR * 1.6) {
+    if (Math.hypot(sx - l.x(0), sy - l.y(0)) < this.system.sunR * l.sun * l.z * 1.6) {
       return this.beside(s)
     }
-    return world === null ? { x, y, world } : this.onto(world, x - world.x, y - world.y)
+    if (world === null) {
+      return { x, y, world }
+    }
+    const share = world.r / l.wr(world)
+    return this.onto(world, (sx - l.wx(world)) * share, (sy - l.wy(world)) * share)
+  }
+
+  /* In the view of the whole system a place she has seen stands as a sign beside its world. */
+  private signed(a: Anchor, sx: number, sy: number, l: Lens): { x: number; y: number } | null {
+    if (l.all < WHOLE.from || a.world === null || !a.known) {
+      return null
+    }
+    const at = signAt(a, l)
+    return Math.hypot(sx - at.x, sy - at.y) < SIGN.hit ? a.aimed(a.x, a.y, l.z, Infinity) : null
   }
 
   /* How far a place is from the nearest disc one may mean by it, in cells: of two under the pointer, the one drawn nearer to it is meant. */
-  private bare(x: number, y: number, zoom: number, world: World | null): number {
-    const sun = Math.hypot(x, y) - this.system.sunR
-    const off = world === null ? sun : Math.min(sun, Math.hypot(x - world.x, y - world.y) - world.r)
-    return Math.max(0, off) * zoom
+  private bare(sx: number, sy: number, l: Lens, world: World | null): number {
+    const sun = Math.hypot(sx - l.x(0), sy - l.y(0)) - this.system.sunR * l.sun * l.z
+    return Math.max(0, world === null ? sun : Math.min(sun, Math.hypot(sx - l.wx(world), sy - l.wy(world)) - l.wr(world)))
   }
 
   /* A click at the rim or just beside it means the world too: she comes to rest over its disc. */
@@ -163,12 +182,13 @@ export class Pilot {
     return { x: Math.cos(a) * this.system.sunR * 3.6, y: Math.sin(a) * this.system.sunR * 3.6, world: null }
   }
 
-  private worldAt(x: number, y: number, zoom: number): World | null {
+  /* The world under a cell of the picture. */
+  worldAt(sx: number, sy: number, l: Lens): World | null {
     let best: World | null = null
     let least = Infinity
     for (const w of this.system.worlds) {
-      const d = Math.hypot(x - w.x, y - w.y)
-      if (d < w.r * 1.12 + 6 / zoom && d < least) {
+      const d = Math.hypot(sx - l.wx(w), sy - l.wy(w))
+      if (d < l.wr(w) * 1.12 + 6 && d < least) {
         best = w
         least = d
       }

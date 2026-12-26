@@ -6,6 +6,7 @@ import type { GlobeClient } from '../globes/globeClient'
 import type { Act, Cue, Place } from '../hints/cue'
 import type { FlightScene } from '../play/flightScene'
 import { globeTime, type World } from '../system/storySystem'
+import { WHOLE } from '../view/whole.constants'
 import { Berth } from './berth'
 import { LAMP_OUT } from './berth.constants'
 import type { Load } from './loads/carry.constants'
@@ -59,6 +60,7 @@ export class Post {
     const { scene, input, calm, kept, did, gives, globes, since } = ports
     const { flight } = scene
     this.berth = new Berth(world)
+    this.berth.known = kept.spent || kept.got.length > 0
     const light = Math.atan2(-world.y, -world.x)
     this.made = this.make({ x: Math.cos(light) * 0.62, y: Math.min(-0.3, Math.sin(light) * 0.75) })
     this.station = new StationScene({
@@ -110,7 +112,11 @@ export class Post {
     if (berth.state === 'drawn') {
       input.forget()
     } else if (OUT.some((k) => input.took(k)) || (input.clicked && this.pointed())) {
-      if (this.far.ready) {
+      const { whole } = scene.flight
+      if (whole.away) {
+        input.click()
+        whole.home()
+      } else if (this.far.ready) {
         this.leave()
       }
     } else if (input.clicked || AWAY.some((k) => input.took(k))) {
@@ -122,7 +128,10 @@ export class Post {
   /* Whether the pointer is on the ship or on the hull. */
   private pointed(): boolean {
     const { input, scene } = this.ports
-    const { lens } = scene.flight
+    const { lens, whole } = scene.flight
+    if (whole.open) {
+      return false
+    }
     const [x, y] = [input.mx - lens.px + DOCK.x, input.my - lens.py + DOCK.y]
     const near = Math.hypot(input.mx - lens.px, input.my - lens.py) < DOCK.len / 2
     return near || this.sheets.hull.there[this.sheets.hull.at(x, y)] === 1
@@ -170,16 +179,22 @@ export class Post {
     }
     const { lens, t } = scene.flight
     this.seenAt ??= t
-    const a = clamp((t - this.seenAt) / SHOWS_S)
     const g = berth.size(lens.z)
-    const [X, Y] = [lens.x(berth.x) - DOCK.x * g, lens.y(berth.y) - DOCK.y * g]
+    const off = lens.aside(berth.x, berth.y)
+    const [X, Y] = [lens.x(berth.x) + off.x - DOCK.x * g, lens.y(berth.y) + off.y - DOCK.y * g]
+    berth.known ||= scene.flight.camera.far === 1 && lens.all === 0 && X > 0 && Y > 0 && X < lens.w && Y < lens.h
+    /* One she has not found is not given away by the view of the whole system. */
+    const a = clamp((t - this.seenAt) / SHOWS_S) * (berth.known ? 1 : 1 - smooth(0, WHOLE.from, lens.all))
+    if (a === 0) {
+      return
+    }
     if (g >= 1) {
       this.sheets.lay(s, Math.round(X), Math.round(Y), 0)
       paintLamp(s, Math.round(X), Math.round(Y), this.station.t, calm)
       return
     }
     far.paint(s, X, Y, g, a)
-    const lamp = a * smooth(LAMP_OUT, 1, scene.flight.camera.far)
+    const lamp = a * smooth(LAMP_OUT, 1, scene.flight.camera.out)
     if (lamp > 0) {
       far.lamp(s, X, Y, g, lamp, t, calm)
     }

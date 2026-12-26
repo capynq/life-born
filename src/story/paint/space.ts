@@ -8,12 +8,15 @@ import type { PlanetClass } from '../../systems'
 const MOTES = { all: 130, front: 26, tile: 900, longest: 34 }
 
 /* Dust that hangs in the space one flies through: it tells the speed. At rest one hardly sees it, in flight it draws lines. */
-export function paintDust(s: Screen, c: Camera, l: Lens, vx: number, vy: number, front: boolean): void {
+export function paintDust(s: Screen, c: Camera, l: Lens, vx: number, vy: number, front: boolean, share = 1): void {
+  if (share <= 0) {
+    return
+  }
   const v = Math.hypot(vx, vy)
   const ex = v > 1 ? vx / v : 0
   const ey = v > 1 ? vy / v : 0
   const tile = MOTES.tile * (front ? 1.6 : 1)
-  const a = (front ? 0.16 : 0.2) + Math.min(0.34, v / 1300)
+  const a = ((front ? 0.16 : 0.2) + Math.min(0.34, v / 1300)) * share
   const base = Math.max(l.z, (0.76 * l.h) / 450)
   for (let k = front ? 0 : MOTES.front; k < (front ? MOTES.front : MOTES.all); k++) {
     const z = base * (front ? 1.35 + hash(k, 13) * 0.5 : 0.45 + hash(k, 13) * 0.6)

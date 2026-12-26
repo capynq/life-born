@@ -32,8 +32,8 @@ export class WorldMarks {
 
   private seen(w: World): boolean {
     const { lens, system } = this.flight
-    const r = w.r * lens.z
-    return r >= DISC.gleam && lens.sees(w.x, w.y, w.r) && this.finds.scanned(system.facts.planets[w.planet].slot, w.moon)
+    const r = lens.wr(w)
+    return r >= DISC.gleam && lens.has(w) && this.finds.scanned(system.facts.planets[w.planet].slot, w.moon)
   }
 
   step(dt: number): void {
@@ -70,7 +70,7 @@ export class WorldMarks {
   private world(p: Screen, w: World, a: number): void {
     const { flight, globes, since } = this
     const { lens } = flight
-    const r = w.r * lens.z
+    const r = lens.wr(w)
     const hang = hangNow({ flight, globes, since }, w)
     this.places(w).forEach(({ kind, cell }, k, all) => {
       const at = placeOf(hang, cell)
@@ -81,7 +81,7 @@ export class WorldMarks {
         return
       }
       const { rows, c } = MARKS[kind]
-      const [mx, my] = [Math.round(lens.x(w.x) + at.x * r), Math.round(lens.y(w.y) + at.y * r)]
+      const [mx, my] = [Math.round(lens.wx(w) + at.x * r), Math.round(lens.wy(w) + at.y * r)]
       const x = mx - Math.floor(rows[0].length / 2)
       const y = my - Math.floor(rows.length / 2)
       if (r > DISH.from || cleft) {

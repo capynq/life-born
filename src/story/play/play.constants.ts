@@ -23,3 +23,6 @@ export const ORDER = { everyS: 0.7, aheadS: 2.5 }
 export const PEOPLE_AT = [{ host: 2, slot: 3 }, { host: 19, slot: 20 }] as const
 export const BORN_AT = 8
 export const COLONY_AT = { host: 1, slot: 11 } as const
+
+/* How long one picture goes over into the next where nothing may move. */
+export const CUT_S = 0.25

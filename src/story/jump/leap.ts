@@ -111,7 +111,7 @@ export class Leap implements Scene {
 
   step(dt: number): void {
     const { ports, lasts, leaving, between, coming } = this
-    const { needs, scene, years, calm } = ports
+    const { needs, scene, input, years, calm } = ports
     const was = this.t
     const next = was + dt
     const held = lasts * LEAP.waits
@@ -119,7 +119,10 @@ export class Leap implements Scene {
     this.more += (runsAt(this.along) * (next - this.t)) / LEAP.outS
     needs.pace = paceFor(years)
     needs.clock = this.turned + turnsFor(years, calm) * smooth(PARTS.clock[0], PARTS.clock[1], this.share * LEAP.lastsS)
-    scene.dash.step(dt, 0)
+    const { dash } = scene
+    dash.step(dt, 0)
+    dash.chart.open = false
+    dash.chart.step(dt, input, false)
     leaving.t = this.t
     leaving.clock += dt
     between.t = this.t

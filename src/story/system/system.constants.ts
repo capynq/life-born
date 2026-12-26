@@ -17,7 +17,7 @@ export const FAR_BELT = { wide: 230, room: 160, count: 340 }
 export const EDGE = { from: 1.35, full: 3, least: 2600 }
 
 /* What a world does to the ship: how hard it pulls, and how fast she is carried round it. */
-export const FIELD = { pull: 760, swirl: 30, reach: 7, sunPush: 1500, sunPull: 420 }
+export const FIELD = { pull: 760, swirl: 30, reach: 7, sunPush: 1500, sunPull: 420, passing: 330 }
 
 /* A world's own turning, as a share of the pace the game's globes turn at. */
 export const SPIN_SHARE = 0.22

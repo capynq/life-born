@@ -141,7 +141,7 @@ export function wakeStory(frame: FrameData, seed: number, story: StoryState, sto
   screen.size(W, H, false)
   const canvas = new EventTarget()
   const input = new Input(canvas as never as HTMLElement, () => 1)
-  const loop = { now: null as Scene | null, go(scene: Scene): void { loop.now = scene; scene.fit?.(screen) } }
+  const loop = { now: null as Scene | null, go(scene: Scene): void { loop.now = scene; scene.fit?.(screen) }, cut: (): void => undefined }
   const needs = new Needs()
   const lore = new Lore()
   const globes = new GlobeClient()

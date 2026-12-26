@@ -19,6 +19,8 @@ export class Mooring implements Anchor, Answerer {
   vx = 0
   vy = 0
   state: 'free' | 'drawn' | 'held' = 'free'
+  /* A rock of many has no sign of its own. */
+  readonly known = false
   /* The rock nearest to her, and how far its side is. */
   by: Great
   off = Infinity
@@ -208,7 +210,7 @@ export class Mooring implements Anchor, Answerer {
   }
 
   bend(view: View, w: number, h: number): void {
-    this.kept = smooth(OUTWARD, 1, view.far)
+    this.kept = smooth(OUTWARD, 1, view.out)
     const kin = clamp(this.kin.x) * this.kept
     if (kin > 0.001) {
       const z = Math.exp(mix(Math.log(view.zoom), Math.log(Math.max(view.zoom, KIN.zoom)), kin))

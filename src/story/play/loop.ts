@@ -1,4 +1,6 @@
-import { COSTS_KEPT, STEP } from './play.constants'
+import { clamp } from '../base/math'
+import { Dissolve } from '../base/dissolve'
+import { COSTS_KEPT, CUT_S, STEP } from './play.constants'
 import type { Screen } from '../base/screen'
 import type { Scene } from './scene'
 import type { Stage } from './stage'
@@ -18,6 +20,9 @@ export class Loop {
   private clock = 0
 
   private scene: Scene | null = null
+  private readonly was = new Dissolve()
+  private wants = false
+  private left = 0
 
   constructor(private readonly stage: Stage, private readonly before: (dt: number) => void, private readonly over: Over) {}
 
@@ -30,6 +35,11 @@ export class Loop {
     scene.fit?.(this.stage.screen)
   }
 
+  /* Where nothing may move: the picture that is there now goes over into the next one. */
+  readonly cut = (): void => {
+    this.wants = true
+  }
+
   start(): void {
     requestAnimationFrame(this.frame)
   }
@@ -38,6 +48,7 @@ export class Loop {
     if (this.stage.fit()) {
       this.scene?.fit?.(this.stage.screen)
     }
+    this.left = Math.max(0, this.left - dt)
     this.before(dt)
     const parts = Math.max(1, Math.ceil(dt / STEP.part))
     for (let k = 0; k < parts; k++) {
@@ -50,7 +61,14 @@ export class Loop {
   }
 
   private show(): void {
-    this.scene?.paint(this.stage.screen, this.clock)
+    const { screen } = this.stage
+    if (this.wants) {
+      this.wants = false
+      this.was.take(screen)
+      this.left = CUT_S
+    }
+    this.scene?.paint(screen, this.clock)
+    this.was.over(screen, clamp(this.left / CUT_S))
     this.over.paint(this.stage.screen)
     this.stage.show()
   }

@@ -186,7 +186,7 @@ export class Journey {
   /* Once a frame of the page. */
   step(dt: number): void {
     const { frame, client } = this.ports.link
-    this.voyage.step()
+    this.voyage.step(dt)
     if (this.stay === null || frame === null) {
       return
     }
@@ -281,6 +281,7 @@ export class Journey {
     globes.open(system, facingOf(system, cradle.wet, since, turn))
     const finds = new Finds(withCleft(found ?? noFinds(wreckWorldOf(system, cradle)), system, since), lore)
     const scene = new FlightScene(new Flight(system, needs), this.cabin, globes, input, since, () => undefined)
+    scene.flight.whole.cut = this.ports.calm ? this.ports.loop.cut : null
     const watch = new StarWatch(() => link.frame, link.seed, facts, since)
     const news = new WorldNews(() => link.frame, watch, new VillageWatch(link.client, link.seed))
     scene.scout = new Scout(scene.flight, input, finds)

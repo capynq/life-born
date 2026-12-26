@@ -5,6 +5,7 @@ import { fold } from '../src/story/jump/fold/fold'
 import { thereAt, type There } from '../src/story/jump/there'
 import { Leap } from '../src/story/jump/leap'
 import { MapScene } from '../src/story/map/mapScene'
+import type { StoryState } from '../src/story/keep/storyState'
 import { OLD } from '../src/story/map/map.constants'
 import { Chart, noMarks } from '../src/story/map/stars/chart'
 import { chartAge, oldLight, type Charted } from '../src/story/map/stars/oldLight'
@@ -12,6 +13,7 @@ import { newPose } from '../src/story/paint/shipPaint'
 import { newStation } from '../src/story/station/kept'
 import { GIVES } from '../src/story/station/loads/carry.constants'
 import type { Post } from '../src/story/station/post'
+import { FAR_SIZE } from '../src/story/station/berth.constants'
 import { starFactsAt } from '../src/story/system/starFacts'
 import type { FrameData } from '../src/worker/protocol'
 import { alongside, begun, beside, free, inside, outside, postOf, stayOf, storyOf } from './helpers/postRig'
@@ -70,6 +72,68 @@ describe('the ship at a dark station', () => {
     r.tick()
     expect(flight.lens.z).toBeCloseTo(z, 6)
   })
+
+  test('with the whole system in view the way out only brings the view home, and the next one is the way out', () => {
+    const r = begun()
+    const post = alongside(r)
+    const { flight } = stayOf(r).scene
+    for (const code of ['KeyE', 'KeyS', 'ArrowDown']) {
+      r.wheel(10)
+      expect(r.until(() => flight.whole.x > 0.9, 120)).toBe(true)
+      r.press(code)
+      expect(r.until(() => post.out || flight.lens.all === 0, 200)).toBe(true)
+      expect([code, post.out, post.berth.state]).toEqual([code, false, 'held'])
+    }
+    /* One notch of the wheel, and a click on her before the view is open: it is spent on the way home. */
+    r.wheel(1)
+    expect(r.until(() => flight.lens.all > 0.02, 20)).toBe(true)
+    Object.assign(r.input, { mx: flight.lens.px, my: flight.lens.py, seen: true, clicked: true })
+    r.tick()
+    expect(r.until(() => post.out || flight.lens.all === 0, 200)).toBe(true)
+    r.tick()
+    expect([post.out, post.berth.state]).toEqual([false, 'held'])
+    r.press('KeyE')
+    r.tick()
+    expect(post.out).toBe(true)
+  }, 30000)
+
+  test('one she has not found is not in the view of the whole system, however small that is', () => {
+    const r = storyRig()
+    r.journey.first = { facts: (is) => ({ ...is, planets: is.planets.slice(0, 1), spec: { ...is.spec, planets: is.spec.planets.slice(0, 1), belts: [] } }), put: () => undefined }
+    expect(inside(r.journey).resume(keptAt(r), 0)).toBe(true)
+    expect(r.until(() => free(r))).toBe(true)
+    const story = storyOf(r)
+    const finds = r.journey.voyage.placed(stayOf(r).scene.flight.system, story.finds as NonNullable<StoryState['finds']>)
+    expect(inside(r.journey).resume({ ...story, finds, grown: { ...r.journey.voyage.grown } }, 0)).toBe(true)
+    expect(r.until(() => free(r))).toBe(true)
+    const post = postOf(r) as Post
+    const { far } = post as unknown as { far: { ready: boolean; paint: (s: unknown, X: number, Y: number, g: number, a: number) => void } }
+    const { flight } = stayOf(r).scene
+    expect(r.until(() => far.ready, 600)).toBe(true)
+    const seen: number[] = []
+    const real = far.paint.bind(far)
+    far.paint = (s, X, Y, g, a) => {
+      if (flight.whole.x > 0.9 && g >= FAR_SIZE.least) {
+        seen.push(a)
+      }
+      real(s, X, Y, g, a)
+    }
+    /* The star map draws her whole system together: what is on that picture is not found by it. */
+    r.press('KeyM')
+    expect(r.until(() => r.loop.now instanceof MapScene && r.loop.now.open, 400)).toBe(true)
+    r.press('KeyM')
+    expect(r.until(() => free(r), 600)).toBe(true)
+    r.tick()
+    r.wheel(10)
+    for (let k = 0; k < 120; k++) {
+      r.tick()
+    }
+    expect(flight.whole.x).toBeGreaterThan(0.9)
+    expect([post.berth.known, seen.filter((a) => a > 0)]).toEqual([false, []])
+    post.berth.known = true
+    r.tick()
+    expect(seen.at(-1)).toBe(1)
+  }, 30000)
 
   test('the pilot steps out, and what he brings home fills her and is kept', () => {
     const { r, post } = outside()

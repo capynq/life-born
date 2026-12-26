@@ -2,6 +2,7 @@ import { clamp } from '../base/math'
 import { Screen } from '../base/screen'
 import { Soft } from '../base/soft'
 import type { Needs } from '../flight/needs'
+import { ChartButton } from './chart/chartButton'
 import { clockFace } from './clockFace'
 import { PLACES, SILL } from './dash.constants'
 import { airGauge, fuelGauge, hullGauge } from './gauges'
@@ -13,6 +14,8 @@ import { lowOf, rim, rimLight } from './well'
 export class Dash {
   /* What thin air does to the picture round it. */
   readonly narrow = new Narrow()
+  /* The star map's button, beside it. */
+  readonly chart = new ChartButton()
   private readonly sill = new Screen()
   private readonly sheet = new Screen()
   private readonly slosh = new Soft(0, 3.2)

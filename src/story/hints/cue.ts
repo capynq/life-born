@@ -1,5 +1,5 @@
 /* What a hint can show, each an act of the pilot's own hand. */
-export type Act = 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'give' | 'stow' | 'aboard' | 'sleep' | 'rise' | 'out' | 'scan' | 'spring' | 'over' | 'lay' | 'map' | 'leap' | 'read' | 'melt' | 'haul' | 'cling'
+export type Act = 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'give' | 'stow' | 'aboard' | 'sleep' | 'rise' | 'out' | 'scan' | 'spring' | 'over' | 'lay' | 'whole' | 'map' | 'leap' | 'read' | 'melt' | 'haul' | 'cling'
 
 /* An act that can be done right now, and in cells of the picture the top of the thing it is about. */
 export interface Cue {
@@ -14,8 +14,8 @@ export interface Cue {
   to?: { x: number; y: number }
 }
 
-/* Where one is, as far as the keys are concerned; `none` has no keys to show. `map` is the view drawn back with a leap in hand, `stars` without one, `gaze` from the ground. `held`: she lies at a dark station; `hull`: he is out on it. */
-export type Place = 'none' | 'waits' | 'drift' | 'cold' | 'fly' | 'over' | 'down' | 'low' | 'foot' | 'sprung' | 'aboard' | 'asleep' | 'map' | 'stars' | 'gaze' | 'held' | 'hull'
+/* Where one is, as far as the keys are concerned; `none` has no keys to show. `whole` is the view of her whole system, `map` the stars with a leap in hand, `stars` without one, `gaze` from the ground. `held`: she lies at a dark station; `hull`: he is out on it. */
+export type Place = 'none' | 'waits' | 'drift' | 'cold' | 'fly' | 'over' | 'down' | 'low' | 'foot' | 'sprung' | 'aboard' | 'asleep' | 'whole' | 'map' | 'stars' | 'gaze' | 'held' | 'hull'
 
 /* What a scene tells of what can be done in it. */
 export interface Tells {

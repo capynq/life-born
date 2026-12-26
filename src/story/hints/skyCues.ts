@@ -17,6 +17,7 @@ interface SkyPorts {
 export class SkyCues {
   private readonly looked = new Looked()
   private going = false
+  private drew = false
 
   constructor(private readonly scene: FlightScene, private readonly finds: Finds, private readonly ports: SkyPorts) {}
 
@@ -28,7 +29,7 @@ export class SkyCues {
   }
 
   get place(): Place {
-    return this.under === null ? 'fly' : 'over'
+    return this.scene.flight.whole.open ? 'whole' : this.under === null ? 'fly' : 'over'
   }
 
   step(): void {
@@ -41,20 +42,31 @@ export class SkyCues {
       this.ports.did('go')
     }
     this.going = going
+    const { open } = flight.whole
+    if (open && !this.drew) {
+      this.ports.did('whole')
+    }
+    this.drew = open
   }
 
   cues(): readonly Cue[] {
-    const { scout, share } = this.scene
-    if (share < 1 || scout === null || scout.ray.up.x > 0.1) {
+    const { scout, share, flight } = this.scene
+    if (share < 1 || flight.whole.open || scout === null || scout.ray.up.x > 0.1) {
       return []
     }
-    return [this.scan(), this.land(), this.go(), this.map()].filter((k) => k !== null)
+    return [this.scan(), this.land(), this.go(), this.whole(), this.map()].filter((k) => k !== null)
   }
 
   /* Over herself: it is about all that is round her. */
-  private map(): Cue | null {
+  private whole(): Cue | null {
     const { lens, ship } = this.scene.flight
-    return this.ports.leaps() && ship.main.x < SKY_CUE.idle ? { act: 'map', x: lens.px, y: lens.py - SKY_CUE.self } : null
+    return ship.main.x < SKY_CUE.idle ? { act: 'whole', x: lens.px, y: lens.py - SKY_CUE.self } : null
+  }
+
+  /* Over the star map's button. */
+  private map(): Cue | null {
+    const { flight: { ship }, dash } = this.scene
+    return this.ports.leaps() && ship.main.x < SKY_CUE.idle ? { act: 'map', x: dash.chart.at.x, y: dash.chart.at.y - SKY_CUE.button } : null
   }
 
   /* The nearest world in reach that nothing is known of. */

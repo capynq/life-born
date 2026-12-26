@@ -57,16 +57,15 @@ export class WorldPaint {
   /* Those from the `from`th on and before the `to`th: the later lie before the earlier. */
   paint(s: Screen, l: Lens, t: number, nowS: number, from = 0, to = Infinity): void {
     for (const w of this.system.worlds.slice(from, to)) {
-      const r = w.r * l.z
-      if (l.sees(w.x, w.y, w.r * 2.6 + 4 / l.z)) {
-        this.world(s, l, w, r, t, nowS)
+      if (l.has(w, 2.6, 4)) {
+        this.world(s, l, w, l.wr(w), t, nowS)
       }
     }
   }
 
   private world(s: Screen, l: Lens, w: World, r: number, t: number, nowS: number): void {
-    const x = l.x(w.x)
-    const y = l.y(w.y)
+    const x = l.wx(w)
+    const y = l.wy(w)
     const c = FAR_INK[w.cls]
     if (r < SPECK_PX) {
       speck(s, x, y, r, c)
@@ -85,10 +84,10 @@ export class WorldPaint {
   }
 
   sun(s: Screen, l: Lens, t: number, nowS: number): void {
-    const r = this.system.sunR * l.z
+    const r = this.system.sunR * l.sun * l.z
     const x = l.x(0)
     const y = l.y(0)
-    if (r < 7 || !l.sees(0, 0, this.system.sunR * 1.4)) {
+    if (r < 7 || !l.sees(0, 0, this.system.sunR * l.sun * 1.4)) {
       return
     }
     const sheet = this.globes.sun(r, t * 0.02, t, nowS)

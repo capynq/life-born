@@ -484,3 +484,28 @@ test('on every rock, with one hook off and at rest for ten seconds, the key take
     expect([i, r.until(() => !rock.out, 60)]).toEqual([i, true])
   }
 }, SLOW * 3)
+
+test('with the whole system in view the way out only brings the view home, by key and by a click on her hatch; the next one is the way out', () => {
+  const { r, belt } = hung()
+  const { flight } = stayOf(r).scene
+  for (const code of ['KeyE', 'KeyS', 'ArrowDown']) {
+    r.wheel(10)
+    expect(r.until(() => flight.whole.x > 0.9, 120)).toBe(true)
+    r.press(code)
+    expect(r.until(() => belt.out || flight.lens.all === 0, 200)).toBe(true)
+    expect([code, belt.out, belt.mooring.state]).toEqual([code, false, 'held'])
+  }
+  r.wheel(1)
+  expect(r.until(() => flight.lens.all > 0.02, 20)).toBe(true)
+  expect(flight.whole.open).toBe(false)
+  const { at, ground: { plan: { hatch } } } = belt.rock as RockScene
+  Object.assign(r.input, { mx: at.x + hatch.x, my: at.y + hatch.y, seen: true, clicked: true })
+  r.tick()
+  expect([belt.out, belt.mooring.state, flight.whole.leaves]).toEqual([false, 'held', true])
+  expect(r.until(() => belt.out || flight.lens.all === 0, 200)).toBe(true)
+  r.tick()
+  expect(belt.out).toBe(false)
+  r.press('KeyE')
+  r.tick()
+  expect(belt.out).toBe(true)
+}, SLOW)

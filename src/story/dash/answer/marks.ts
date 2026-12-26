@@ -49,8 +49,8 @@ export class Marks {
         continue
       }
       const light = far.of(w)
-      const x = light?.x ?? lens.x(w?.x ?? 0)
-      const y = light?.y ?? lens.y(w?.y ?? 0) - (w?.r ?? this.system.sunR) * lens.z
+      const x = light?.x ?? (w === null ? lens.x(0) : lens.wx(w))
+      const y = light?.y ?? (w === null ? lens.y(0) - this.system.sunR * lens.sun * lens.z : lens.wy(w) - lens.wr(w))
       if (!out.some((k) => Math.abs(k.x - x) < 12 && Math.abs(k.y - y) < 12)) {
         out.push({ x, y, picture })
       }

@@ -15,6 +15,8 @@ export interface Anchor {
   readonly near: number
   /* She lies at it, or is drawn to it. */
   readonly holds: boolean
+  /* She has seen it, so that it stands in the view of the whole system. */
+  readonly known: boolean
   /* With its world, wherever that is `t` seconds after she came. */
   move(t: number): void
   /* What it makes of space about it. */
@@ -26,8 +28,8 @@ export interface Anchor {
   middle(zoom: number): { x: number; y: number }
   /* Where she has to go when one points there, null when it is not meant or a world's disc is drawn nearer to the pointer, `bare` cells off. That place moves on with it. */
   aimed(x: number, y: number, zoom: number, bare: number): At | null
-  /* The view as it is without it goes in, and comes out closer; one that the map draws back (`far` below 1) is let go. */
-  bend(view: { x: number; y: number; zoom: number; far: number }, w: number, h: number): void
+  /* The view as it is without it goes in, and comes out closer; one that is drawn back (`out` below 1) is let go. */
+  bend(view: { x: number; y: number; zoom: number; readonly out: number }, w: number, h: number): void
 }
 
 /* How near she is to any of them. */

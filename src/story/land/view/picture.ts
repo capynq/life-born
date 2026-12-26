@@ -180,6 +180,7 @@ export class Picture {
     ports.dash.narrow.paint(p, ports.needs.breath.want)
     ports.pane(p, (1 - smooth(0, 0.3, way.q)) * (1 - way.dusk))
     board.over(p, ports, { x: here.x(ship.col), y: here.y(ship.row, ship.col) - ship.z.x }, phase === 'aboard')
+    ports.dash.chart.paint(p)
     if (ports.input.seen) {
       this.pointer(p, ports.input)
     }

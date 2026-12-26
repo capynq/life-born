@@ -235,24 +235,67 @@ describe('a star read to have no worlds', () => {
 
 describe('drawing back', () => {
   const wheel = { turned: 0, take: (): number => { const { turned } = wheel; wheel.turned = 0; return turned } }
-  const turn = (draw: Draw, notches: number, frames: number): void => {
-    for (let k = 0; k < frames; k++) {
-      wheel.turned = k < Math.abs(notches) ? Math.sign(notches) : 0
+  const keys = new Set<string>()
+  const made = (cut: (() => void) | null = null): Draw => new Draw(wheel, { took: (code) => keys.delete(code) }, cut)
+  const run = (draw: Draw, seconds: number, turned = 0): void => {
+    wheel.turned = turned
+    for (let k = 0; k < seconds * 60; k++) {
       draw.step(1 / 60, true)
     }
   }
 
-  test('one long turn of the wheel rests at the first view; the next goes on, and back in leads to her', () => {
-    const draw = new Draw(wheel, { took: () => false }, true)
-    wheel.turned = 1
+  test('the wheel does not open the stars, their key and their button do', () => {
+    const draw = made()
+    wheel.turned = 9
+    expect(draw.asked()).toBe(false)
+    keys.add('KeyM')
     expect(draw.asked()).toBe(true)
+    expect(draw.asked()).toBe(false)
+    draw.press()
+    expect(draw.asked()).toBe(true)
+  })
+
+  test('the wheel moves between the first view and the whole universe and never leads back to her', () => {
+    const draw = made()
+    draw.press()
+    draw.asked()
     draw.aim(0.7)
-    turn(draw, 12, 14)
-    expect(draw.x).toBe(0.7)
-    turn(draw, 0, 30)
-    turn(draw, 2, 4)
-    expect(draw.x).toBeGreaterThan(0.8)
-    turn(draw, -12, 60)
+    run(draw, 1)
+    expect(draw.x).toBeCloseTo(0.7, 2)
+    run(draw, 1, 40)
+    expect(draw.x).toBeCloseTo(1, 2)
+    run(draw, 1, -40)
+    expect(draw.x).toBeCloseTo(0.5, 2)
+    expect(draw.leaves).toBe(false)
+  })
+
+  test('its key, its button and Escape lead back, each way in about half a second', () => {
+    for (const back of ['KeyM', 'Escape', null]) {
+      const draw = made()
+      draw.press()
+      draw.asked()
+      run(draw, 0.6)
+      expect(draw.x).toBeGreaterThan(0.485)
+      if (back === null) {
+        draw.press()
+      } else {
+        keys.add(back)
+      }
+      run(draw, 0.6)
+      expect(draw.done).toBe(true)
+    }
+  })
+
+  test('where nothing may move it is there at once, and one picture goes over into the other', () => {
+    let cuts = 0
+    const draw = made(() => cuts++)
+    draw.press()
+    draw.asked()
+    draw.step(1 / 60, true)
+    expect(draw.x).toBe(0.5)
+    keys.add('Escape')
+    draw.step(1 / 60, true)
     expect(draw.done).toBe(true)
+    expect(cuts).toBe(2)
   })
 })

@@ -28,7 +28,7 @@ export class SunLight {
   under(s: Screen, l: Lens, sunR: number): void {
     const x = l.x(0)
     const y = l.y(0)
-    const r = sunR * l.z
+    const r = sunR * l.sun * l.z
     if (r >= STAR_PX) {
       this.round.paint(s, x, y, r)
       return
@@ -44,8 +44,9 @@ export class SunLight {
   }
 
   over(s: Screen, l: Lens, sunR: number): void {
-    if (sunR * l.z >= STAR_PX) {
-      this.veil.paint(s, l.x(0), l.y(0), sunR * l.z)
+    const r = sunR * l.sun * l.z
+    if (r >= STAR_PX) {
+      this.veil.paint(s, l.x(0), l.y(0), r)
     }
   }
 }

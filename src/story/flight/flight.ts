@@ -1,14 +1,16 @@
-import { clamp, mix, turnTo } from '../base/math'
+import { clamp, mix, smooth, turnTo } from '../base/math'
 import { nearestOf } from '../system/anchor'
 import { moveRocks } from '../system/rocks'
 import { moveWorlds, rocksOf, type Rock, type StorySystem, type World } from '../system/storySystem'
 import { Camera } from '../view/camera'
 import { FarLights } from '../view/farLights'
 import { Lens } from '../view/lens'
+import { Whole } from '../view/whole'
+import { HER } from '../view/whole.constants'
 import { Needs } from './needs'
 import { Pilot, type Hands } from './pilot'
 import { Ship } from './ship'
-import { BESIDE, HIGH, LENGTH, REACH } from './ship.constants'
+import { BESIDE, HIGH, LENGTH, REACH, THRIFT } from './ship.constants'
 import { Trail } from '../trail/trail'
 import { Wake } from '../trail/wake'
 
@@ -34,7 +36,8 @@ export class Flight {
   t = 0
   readonly ship = new Ship()
   readonly camera = new Camera()
-  readonly lens = new Lens()
+  readonly lens: Lens
+  readonly whole: Whole
   readonly trail = new Trail()
   readonly rocks: Rock[]
   readonly far: FarLights
@@ -45,6 +48,8 @@ export class Flight {
 
   constructor(readonly system: StorySystem, readonly needs = new Needs()) {
     this.rocks = rocksOf(system)
+    this.lens = new Lens(system)
+    this.whole = new Whole(system)
     this.far = new FarLights(system)
     this.pilot = new Pilot(system, this.far)
     moveWorlds(system, this.t)
@@ -99,6 +104,9 @@ export class Flight {
   step(dt: number, input: Hands, w: number, h: number): void {
     const { ship: s, needs: n } = this
     const wish = this.pilot.step(dt, s, n, input, this.lens)
+    if (this.pilot.markAge === 0 && this.pilot.mark !== null) {
+      this.whole.home()
+    }
     this.t += dt
     moveWorlds(this.system, this.t)
     const was = s.vx
@@ -106,7 +114,7 @@ export class Flight {
     for (const a of this.system.anchors) {
       a.hold(s, dt)
     }
-    this.shove = (s.vx - was) / dt / 420
+    this.shove = (s.vx - was) / dt / 230
     this.live(dt)
     moveRocks(this.rocks, this.t, dt, s, REACH, this.hit)
     this.trail.step(dt)
@@ -114,9 +122,13 @@ export class Flight {
   }
 
   view(dt: number, w: number, h: number): void {
-    this.camera.step(this.ship, dt, w, h)
+    const { camera, ship, whole, lens } = this
+    camera.step(ship, dt, w, h)
+    whole.step(dt)
+    whole.aim(camera, w, h, ship)
     this.bend(w, h)
-    this.lens.set(this.camera, w, h, this.ship.x, this.ship.y)
+    lens.set(camera, w, h, ship.x, ship.y)
+    whole.place(lens, camera, ship)
     this.far.place(this.lens, this.system.sunR)
   }
 
@@ -146,10 +158,16 @@ export class Flight {
     }
   }
 
-  /* Her length in cells: a little less from afar, a little more close by. */
+  /* Her length in cells: a little less from afar, a little more close by; with the whole system in the picture she is a small mark in it. */
   get size(): number {
+    const { all } = this.lens
+    return all === 0 ? this.own : Math.exp(mix(Math.log(this.own), Math.log(HER), smooth(0, 1, all)))
+  }
+
+  /* The same as her own view has it. */
+  private get own(): number {
     const k = this.lens.h / HIGH
-    const z = this.lens.z / k
+    const z = this.camera.zoom / k
     const own = k * Math.max(z < 0.5 ? 11.5 : 0, LENGTH * Math.pow(z, z > 1 ? 0.12 : 0.4))
     const near = nearestOf(this.system.anchors)
     return near > 0 ? Math.exp(mix(Math.log(own), Math.log(BESIDE), near)) : own
@@ -161,14 +179,14 @@ export class Flight {
     const f = s.field
     const giant = f.world !== null && f.world.giant && f.over
     const sip = giant ? 0.018 + 0.05 * clamp(s.speed / 150) : f.heat > 0.05 ? 0.07 * f.heat : 0
-    n.step(dt, s.main.x * (1 + 1.5 * s.boost.x), f.near)
+    n.step(dt, s.main.x * (1 + 1.5 * s.boost.x) * THRIFT.burn, f.near, THRIFT.breath)
     n.drink(dt, sip)
     if (f.heat > 0.5) {
       const burnt = (f.heat - 0.5) * 0.12 * dt
       n.harm('engine', burnt)
       n.harm('window', burnt * 0.8)
     }
-    this.wake.step(dt, s, n, this.size / this.lens.z / LENGTH, sip)
+    this.wake.step(dt, s, n, this.own / this.camera.zoom / LENGTH, sip)
   }
 
   private readonly hit = (k: Rock, force: number): void => {

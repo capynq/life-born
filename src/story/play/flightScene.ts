@@ -20,6 +20,7 @@ import { newWear, readWear } from '../paint/shipWear'
 import { paintDust, paintFar } from '../paint/space'
 import { SunLight } from '../paint/sunPaint'
 import { TrailPaint } from '../paint/trailPaint'
+import { WholePaint } from '../paint/whole/wholePaint'
 import { WorldPaint } from '../paint/worldPaint'
 import type { Scout } from '../scan/space/scout'
 import { starInk } from '../sky/starInk'
@@ -59,6 +60,7 @@ export class FlightScene implements Scene {
   private readonly lamp = { x: 0, y: 0, a: 0 }
   private readonly worlds: WorldPaint
   private readonly light: SunLight
+  private readonly whole: WholePaint
   private readonly sunInk: RGB
   private readonly rise = new Soft(1, SILL_EAGER)
   /* The same sky on a sheet of any size, its middle so many cells under the picture's; none before she has arrived. */
@@ -73,6 +75,7 @@ export class FlightScene implements Scene {
     this.sunInk = starInk(flight.system.facts.mass / GAME_MASS_PER_SUN)
     this.worlds = new WorldPaint(globes, flight.system, gameTime)
     this.light = new SunLight(this.sunInk)
+    this.whole = new WholePaint(flight)
   }
 
   get dash(): Cabin['dash'] {
@@ -92,7 +95,7 @@ export class FlightScene implements Scene {
     f.far.sought = [this.glint?.sought ?? null, this.rift?.sought ?? null]
     f.step(dt, this.hands, this.w, this.h)
     this.dash.step(dt, f.shove)
-    this.scout?.step(dt, this.share >= 1, this.h)
+    this.scout?.step(dt, this.share >= 1 && !f.whole.open, this.h)
     this.marks?.step(dt)
     this.glint?.step()
     this.rift?.step()
@@ -134,10 +137,11 @@ export class FlightScene implements Scene {
     round?.(s)
     pose.night = 0
     pose.shade = this.shade.step(s, pose.x, pose.y, pose.len)
-    this.trail.paint(s, f.lens, f.trail)
+    this.wash(s)
     readWear(this.wear, f.needs)
     paintFlames(s, pose, this.wear, f.t)
     this.ship.paint(s, pose, this.wear, f.t)
+    this.whole.her(s, pose.x, pose.y, pose.heading)
     this.dust(s, true, 1)
     this.scout?.paint(s, pose)
   }
@@ -155,9 +159,18 @@ export class FlightScene implements Scene {
     this.dust(s, true, rush)
   }
 
+  /* Her trail, which gives way with her to a world that is shown larger than it is. */
+  private wash(s: Screen): void {
+    const { lens, ship, trail } = this.flight
+    const { x, y } = lens.aside(ship.x, ship.y)
+    lens.slide(x, y)
+    this.trail.paint(s, lens, trail)
+    lens.slide(-x, -y)
+  }
+
   private dust(s: Screen, front: boolean, rush: number): void {
     const { camera, lens, ship: { vx, vy, field } } = this.flight
-    paintDust(s, camera, lens, (vx - field.vx) * rush, (vy - field.vy) * rush, front)
+    paintDust(s, camera, lens, (vx - field.vx) * rush, (vy - field.vy) * rush, front, 1 - lens.all)
   }
 
   /* All that lies behind world `upTo`, or behind and with all of them. */
@@ -168,6 +181,7 @@ export class FlightScene implements Scene {
     this.light.under(s, lens, system.sunR)
     this.worlds.sun(s, lens, t, nowS)
     this.light.over(s, lens, system.sunR)
+    this.whole.rounds(s)
     this.worlds.paint(s, lens, t, nowS, 0, upTo)
   }
 
@@ -192,8 +206,12 @@ export class FlightScene implements Scene {
     this.stones.paint(s, lens, f.rocks, f.t, lamp)
     const { mark, markShare } = f.pilot
     if (mark !== null) {
-      paintMark(s, lens.x(goalX(mark)), lens.y(goalY(mark)), markShare)
+      const { world: w } = mark
+      const [x, y] = w === null ? [lens.x(goalX(mark)), lens.y(goalY(mark))] : [lens.wx(w) + mark.x * lens.z * lens.grow, lens.wy(w) + mark.y * lens.z * lens.grow]
+      paintMark(s, x, y, markShare)
     }
+    this.whole.signs(s, { ship: this.glint?.met ?? null, cleft: this.rift?.met ?? null })
+    this.whole.pointed(s, this.input.seen ? f.pilot.worldAt(this.input.mx, this.input.my, lens) : null)
   }
 
   /* Her sill sinks as he steps out of her, and comes up again when he is back. */
@@ -221,6 +239,7 @@ export class FlightScene implements Scene {
     if (this.share >= 1) {
       this.voice?.paint(s)
     }
+    this.dash.chart.paint(s)
     if (this.input.seen) {
       paintPointer(s, this.input.mx, this.input.my, this.input.held)
     }

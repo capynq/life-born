@@ -16,11 +16,12 @@ export class Berth implements Anchor {
   vx = 0
   vy = 0
   state: 'free' | 'drawn' | 'held' = 'free'
+  known = false
   /* She has just left, and it lets her go. */
   private left = false
   private readonly soft = new Soft(0, APPROACH.eager)
   private drawnS = 0
-  /* What is left of the view here while the map draws it back from her. */
+  /* What is left of the view here while it is drawn back from her. */
   private kept = 1
   private from = { x: 0, y: 0, heading: 0 }
 
@@ -99,8 +100,8 @@ export class Berth implements Anchor {
     this.left = true
   }
 
-  bend(view: { x: number; y: number; zoom: number; far: number }, w: number, h: number): void {
-    this.kept = smooth(OUTWARD, 1, view.far)
+  bend(view: { x: number; y: number; zoom: number; readonly out: number }, w: number, h: number): void {
+    this.kept = smooth(OUTWARD, 1, view.out)
     const k = this.near
     if (k <= 0) {
       return

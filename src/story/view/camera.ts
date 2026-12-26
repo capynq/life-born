@@ -11,14 +11,21 @@ export class Camera {
   zoom = 1
   /* 1 beside her; far below it the whole system is one point of light, for a ship that arrives. */
   far = 1
+  /* 1 beside her as well; less as the whole system comes into the picture. */
+  wide = 1
   private readonly ox = new Soft(0, 1.9)
   private readonly oy = new Soft(0, 1.9)
   private readonly lz = new Soft(0, 1.5)
 
+  /* How far the view is drawn back from her in all: what is only near her lets go by it. */
+  get out(): number {
+    return this.far * this.wide
+  }
+
   step(s: Ship, dt: number, w: number, h: number): void {
     const f = s.field
     const v = s.speed
-    const near = f.world === null ? 0 : f.near * (1 - smooth(230, 430, v))
+    const near = f.world === null ? 0 : f.near * (1 - smooth(110, 230, v))
     const base = h / HIGH
     const full = f.world === null ? 1 : (h * 0.4) / Math.max(MOON.nearest, f.world.r)
     const to = mix(Math.log(base * (1 - 0.24 * smooth(330, 760, v))), Math.log(Math.max(base, full)), near)

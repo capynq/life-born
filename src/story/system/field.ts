@@ -25,6 +25,9 @@ export interface Field {
 
 export const openField = (): Field => ({ vx: 0, vy: 0, ax: 0, ay: 0, air: 0, near: 0, world: null, over: false, heat: 0, still: 0, creep: 0, wx: 0, wy: 0 })
 
+/* The slower she passes the longer she is drawn, so the pull goes with the square of her pace: a passage bends as much at any. */
+const bends = (speed: number): number => Math.min(1, (speed / FIELD.passing) ** 2)
+
 /* 0 among the worlds, 1 in the emptiness beyond the last of them. */
 export const deepAt = (system: StorySystem, x: number, y: number): number => smooth(system.edge, system.deep, Math.hypot(x, y))
 
@@ -64,7 +67,7 @@ function world(out: Field, w: World, x: number, y: number, vx: number, vy: numbe
   out.vx = out.wx + (-dy / d) * ring + (dx / d) * keep
   out.vy = out.wy + (dx / d) * ring + (dy / d) * keep
   /* The pull bends a fast passage and leaves a slow visitor in peace. */
-  const pull = (FIELD.pull * Math.sqrt(w.r / 54) * smooth(0.85, 1.15, k) * (1 - smooth(5, 7, k)) * smooth(40, 170, speed)) / Math.max(1.1, k) ** 2
+  const pull = (FIELD.pull * Math.sqrt(w.r / 54) * smooth(0.85, 1.15, k) * (1 - smooth(5, 7, k)) * bends(speed)) / Math.max(1.1, k) ** 2
   out.ax -= (dx / d) * pull
   out.ay -= (dy / d) * pull
   out.air = 1 - smooth(0.95, 1.3, k)
@@ -88,7 +91,7 @@ export function fieldAt(system: StorySystem, x: number, y: number, vx: number, v
   const { sunR } = system
   const s = Math.hypot(x, y) || 1
   const push = clamp((sunR * 2.05 - s) / (sunR * 0.95)) ** 2 * FIELD.sunPush
-  const pull = s > sunR * 1.7 && s < sunR * 6 ? (FIELD.sunPull / (s / sunR) ** 2) * smooth(60, 200, Math.hypot(vx, vy)) : 0
+  const pull = s > sunR * 1.7 && s < sunR * 6 ? (FIELD.sunPull / (s / sunR) ** 2) * bends(Math.hypot(vx, vy)) : 0
   out.heat = clamp((sunR * 2.8 - s) / (sunR * 1.5))
   out.ax += (x / s) * (push - pull)
   out.ay += (y / s) * (push - pull)

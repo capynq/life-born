@@ -131,6 +131,24 @@ describe('a leap', () => {
     expect(cabin()).toBe(was)
   }, 60_000)
 
+  test('puts the button of the map away: it goes dark, sinks, answers nothing, and rises again at the new star', () => {
+    const r = begun()
+    const map = openMap(r)
+    const { chart } = (r.journey.stay as NonNullable<Journey['stay']>).scene.dash
+    const { up, lit } = chart as unknown as { up: { x: number }; lit: { x: number } }
+    expect(r.until(() => chart.open && up.x > 0.9 && lit.x > 0.9, 200)).toBe(true)
+    expect(leapTo(r, firstOpen(map))).toBe(true)
+    Object.assign(r.input, { mx: chart.at.x, my: chart.at.y })
+    for (let k = 0; k < 90; k++) {
+      r.tick()
+    }
+    expect(r.loop.now).toBeInstanceOf(Leap)
+    expect([chart.open, chart.over, up.x < 0.02, lit.x < 0.02]).toEqual([false, false, true, true])
+    expect(r.until(() => free(r), 3000)).toBe(true)
+    const now = (r.journey.stay as NonNullable<Journey['stay']>).scene.dash.chart as unknown as { up: { x: number } }
+    expect(r.until(() => now.up.x > 0.9, 300)).toBe(true)
+  }, 60_000)
+
   test('does not end before the years are over, however long they take', () => {
     const r = begun()
     const to = firstOpen(openMap(r))
@@ -193,6 +211,45 @@ describe('a leap', () => {
     r.until(() => false, 10)
     expect(r.loop.now).toBeInstanceOf(MapScene)
     expect(r.saves()).toBe(before + 1)
+  }, 60_000)
+
+  test('the wheel never opens it: from the ship it ends at her system, on a ground it does nothing', () => {
+    const r = begun()
+    const { landings, scene } = r.journey.stay ?? {}
+    for (let k = 0; k < 120; k++) {
+      r.wheel(3)
+      r.tick()
+    }
+    expect(free(r)).toBe(true)
+    expect(scene?.flight.whole.x).toBeCloseTo(1, 2)
+    r.press('Escape')
+    expect(r.until(() => scene?.flight.whole.x === 0, 90)).toBe(true)
+    Object.defineProperty(landings, 'down', { get: () => true })
+    for (let k = 0; k < 120; k++) {
+      r.wheel(3)
+      r.tick()
+    }
+    expect(mapOf(r)).toBeNull()
+    expect(scene?.flight.whole.x).toBe(0)
+  }, 60_000)
+
+  test('its button opens and shuts it, and she is where she was in the picture', () => {
+    const r = begun()
+    r.until(() => false, 60)
+    const press = (): void => {
+      Object.assign(r.input, { seen: true, clicked: true })
+      const { x, y } = r.journey.stay?.scene.dash.chart.at ?? { x: 0, y: 0 }
+      Object.assign(r.input, { mx: x, my: y })
+      r.tick()
+    }
+    const lens = r.journey.stay?.scene.flight.lens
+    const [x, y, z] = [lens?.px ?? 0, lens?.py ?? 0, lens?.z]
+    press()
+    expect(r.until(() => mapOf(r)?.open === true, 40)).toBe(true)
+    press()
+    expect(r.until(() => free(r), 40)).toBe(true)
+    expect(Math.hypot((lens?.px ?? 0) - x, (lens?.py ?? 0) - y)).toBeLessThan(3)
+    expect(lens?.z).toBeCloseTo(z ?? 0, 2)
   }, 60_000)
 
   test('home is open however far it is', () => {
@@ -476,6 +533,20 @@ describe('the map', () => {
     expect(bare).not.toEqual(unread)
     const sum = (px: number[]): number => px.reduce((all, v) => all + (v & 255) + ((v >> 8) & 255) + ((v >> 16) & 255), 0)
     expect(sum(bare)).toBeLessThan(sum(unread) * 0.9)
+  }, 60_000)
+
+  test('Escape pressed while there is nothing to shut does nothing later either', () => {
+    const r = begun()
+    const { flight } = (r.journey.stay as NonNullable<Journey['stay']>).scene
+    r.press('Escape')
+    r.tick()
+    r.wheel(10)
+    for (let k = 0; k < 120; k++) {
+      r.tick()
+    }
+    expect(flight.whole.x).toBeGreaterThan(0.9)
+    r.press('Escape')
+    expect(r.until(() => flight.whole.x === 0, 200)).toBe(true)
   }, 60_000)
 
   test('taken away while it is open does not open again by itself', () => {

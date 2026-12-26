@@ -7,7 +7,7 @@ export const OWN = 11.5
 export const FAMILY = { count: 6, least: 236, more: 74, apart: 96, aside: 58, spin: [0.07, 0.1], seams: 2 } as const
 
 /* Among them the view comes closer: so many cells to a step of space, within so far of one of them, for whoever goes no faster than that. */
-export const KIN = { zoom: 2.35, near: 120, far: 230, slow: 170, fast: 300, eager: 1.4, still: 0.6, creep: 62 } as const
+export const KIN = { zoom: 2.35, near: 120, far: 230, slow: 90, fast: 190, eager: 1.4, still: 0.6, creep: 62 } as const
 
 /* Close by one the view sinks to it: distances from its side in steps of space, paces in steps a second. */
 export const APPROACH = { far: 42, near: 7, fast: 34, past: 80, eager: 1.7 } as const

@@ -2,7 +2,7 @@ import { clamp, mix, smooth, turnTo } from '../base/math'
 import { Soft } from '../base/soft'
 import { deepAt, fieldAt, openField, type Field } from '../system/field'
 import type { StorySystem } from '../system/storySystem'
-import { PUSH, TURN } from './ship.constants'
+import { GAIT, PUSH, TURN } from './ship.constants'
 
 /* What the pilot wants this moment, however it was said, and what her hurts make of it. */
 export interface Wish {
@@ -17,6 +17,9 @@ export interface Wish {
   brake: number
   /* A long way to go: the burn reaches further. */
   far: boolean
+  /* Which share of the open pace fits here, and whether she keeps to it: led, she sees to that herself. */
+  gait: number
+  eased: boolean
   /* Of the engine and the turning, how much is there. */
   push: number
   swing: number
@@ -26,7 +29,7 @@ export interface Wish {
   side: number
 }
 
-export const restingWish = (): Wish => ({ px: 0, py: 0, nose: null, turn: 0, boost: 0, drift: false, brake: 0, far: false, push: 1, swing: 1, pull: 0, lame: 1, side: 0 })
+export const restingWish = (): Wish => ({ px: 0, py: 0, nose: null, turn: 0, boost: 0, drift: false, brake: 0, far: false, gait: 1, eased: false, push: 1, swing: 1, pull: 0, lame: 1, side: 0 })
 
 /* Her weight and way: the settled feel of the flight. */
 export class Ship {
@@ -61,7 +64,7 @@ export class Ship {
     const c = Math.cos(this.heading)
     const s = Math.sin(this.heading)
     /* Beside something to lie at she goes on her smallest jets. */
-    const main = mix(PUSH.main, f.creep * PUSH.still, f.still)
+    const main = mix(PUSH.main * w.gait, f.creep * PUSH.still, f.still)
     const fine = main / PUSH.main
     const push = Math.min(1, Math.hypot(w.px, w.py))
     const along = w.px * c + w.py * s
@@ -69,7 +72,8 @@ export class Ship {
     const burn = this.boost.step(w.boost * Math.max(0, along), dt)
     let rx = this.vx - f.vx
     let ry = this.vy - f.vy
-    const ahead = along > 0 ? along * main * (1 + burn * (w.far ? 2.2 : 1.35)) * w.push : along * PUSH.side * fine * w.push
+    const more = burn * (w.far ? 2.2 : 1.35 * mix(GAIT.burn, 1, w.gait))
+    const ahead = along > 0 ? along * main * (1 + more) * w.push : along * PUSH.side * fine * w.push
     let ax = c * ahead - s * across * PUSH.side * fine
     let ay = s * ahead + c * across * PUSH.side * fine
     /* Pushing against the way she goes brakes harder than pushing on. */
@@ -83,9 +87,13 @@ export class Ship {
     rx += s * slide * grip
     ry -= c * slide * grip
     /* Beyond the worlds there is little to hold her: what she has won she keeps for long. */
-    const wide = mix(1, mix(0.12, 0.42, push), deepAt(system, this.x, this.y))
+    const deep = deepAt(system, this.x, this.y)
+    const wide = mix(1, mix(0.12, 0.42, push), deep)
     const loose = w.drift ? 0.04 : mix(0.62, 0.58, push) + (1 - push) * 0.75 * (1 - smooth(10, 120, v))
-    const keep = Math.exp(-(loose * wide + w.brake * 2.6 + f.air * (0.9 + (1 - push) * 1.3) + f.still * PUSH.still) * dt)
+    /* What is too fast for the place dies away, so that she comes to a world slowly by herself. */
+    const fast = GAIT.engine * w.gait * (1 + more)
+    const eases = w.eased && !w.drift ? GAIT.eases * mix(1, 0.4, burn) * smooth(1, 1.5, v / fast) * (1 - deep) : 0
+    const keep = Math.exp(-(loose * wide + eases + w.brake * 2.6 + f.air * (0.9 + (1 - push) * 1.3) + f.still * PUSH.still) * dt)
     const calm = mix(1, 0.5, f.air)
     const drawn = w.brake > 0.5 ? 0.3 : 1
     this.vx = f.vx + rx * keep + (ax * calm + f.ax * drawn) * dt

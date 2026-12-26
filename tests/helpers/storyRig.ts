@@ -92,7 +92,7 @@ export function storyRig(calm = false, pictures: object = {}): Rig {
   const link = new Link(client as never, seed)
   const screen = new Screen()
   screen.size(720, 450)
-  const loop = { now: null as Scene | null, go(scene: Scene) { this.now = scene; scene.fit?.(screen) } }
+  const loop = { now: null as Scene | null, go(scene: Scene) { this.now = scene; scene.fit?.(screen) }, cut: () => undefined }
   const fresh = new Set<string>()
   const keys = new Set<string>()
   const input = {

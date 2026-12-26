@@ -18,13 +18,13 @@ import type { Link } from '../start/link'
 import { starFactsAt, type StarFacts } from '../system/starFacts'
 import type { StorySystem } from '../system/storySystem'
 import { Chart, type StarNote } from '../map/stars/chart'
-import { Draw } from '../map/draw'
+import { Draw, notchesOf } from '../map/draw'
 import { MapScene } from '../map/mapScene'
 import { MapSky } from '../map/mapSky'
 import { Reading } from '../map/stars/reading'
 import { chartedOf, noteOf, worldsOf } from '../map/stars/noted'
 import { lightsRound, yearsOf, type Knows, type Way } from '../map/stars/reach'
-import { OLD } from '../map/map.constants'
+import { KEYS, OLD } from '../map/map.constants'
 import type { Wheel } from '../map/wheel'
 import type { Coming } from './coming'
 import { fold } from './fold/fold'
@@ -99,7 +99,7 @@ export class Voyage {
   private reading: Reading | null = null
 
   constructor(private readonly ports: VoyagePorts) {
-    this.draw = new Draw(ports.wheel, ports.input, ports.calm)
+    this.draw = new Draw(ports.wheel, ports.input, ports.calm ? ports.loop.cut : null)
     this.mapSky = new MapSky(ports.sky)
     this.look = ports.calm ? still : fold
   }
@@ -116,17 +116,26 @@ export class Voyage {
     }
   }
 
-  /* Once a frame of the page. */
-  step(): void {
-    const { loop, wheel, needs } = this.ports
+  /* Once a frame of the page, before its scene. */
+  step(dt: number): void {
+    const { loop, needs, input } = this.ports
     this.grown.jump ||= needs.grown.has('jump')
     const here = this.ports.here()
     this.reading?.step()
     this.reading = this.reading?.done === true ? null : this.reading
-    if (here === null || loop.now !== here.landings || here.landings.asleep || here.landings.out) {
+    const free = here !== null && loop.now === here.landings && !here.landings.asleep && !here.landings.out
+    const map = loop.now instanceof MapScene
+    if (here !== null) {
+      const { chart } = here.scene.dash
+      chart.open = map
+      if (chart.step(dt, input, map || (free && (here.landings.down || here.scene.share >= 1)))) {
+        this.draw.press()
+      }
+    }
+    if (here === null || !free) {
       /* Without a star she drifts, and the wheel is the opening's. */
-      if (here !== null && !(loop.now instanceof MapScene)) {
-        wheel.take()
+      if (here !== null && !map) {
+        this.asked()
       }
       return
     }
@@ -134,9 +143,28 @@ export class Voyage {
       this.stood = here.landings.on
       this.note(here)
     }
+    this.draws(here)
     if (this.draw.asked()) {
       this.open(here)
     }
+  }
+
+  /* The wheel draws the view back from her to the whole of her system and no farther; on a ground it does nothing here. */
+  private draws({ landings, scene: { flight: { whole } } }: Here): void {
+    const { turned, home } = this.asked()
+    if (landings.down) {
+      return
+    }
+    whole.turn(turned)
+    if (home) {
+      whole.home()
+    }
+  }
+
+  /* Taken every frame she has a star: what was asked in vain does nothing later either. */
+  private asked(): { turned: number; home: boolean } {
+    const { wheel, input } = this.ports
+    return { turned: wheel.take() + notchesOf(input), home: input.took(KEYS.home) }
   }
 
   private get year(): number {

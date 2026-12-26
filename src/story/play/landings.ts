@@ -26,7 +26,7 @@ import type { Scene } from './scene'
 const REACH = { ship: 1.5, rim: 0.97 }
 
 /* Come down on at a dash she lands hard, and her legs take it: from this speed on, in cells a second, and as hard as it gets. A click that flies her there brings her slowly. */
-const DASH = { from: 260, most: 520 }
+const DASH = { from: 120, most: 230 }
 
 /* Seconds between two looks at whether the worlds have changed while she stands on one. */
 const RENEW_S = 1
@@ -96,12 +96,20 @@ export class Landings implements Scene {
   }
 
   get place(): Place {
-    return this.stop?.place ?? (this.down ? this.ground : this.sky).place
+    return this.whole ? this.sky.place : this.stop?.place ?? (this.down ? this.ground : this.sky).place
   }
 
   cues(): readonly Cue[] {
     const { stop } = this
+    if (this.whole) {
+      return this.sky.cues()
+    }
     return stop !== null && stop.place !== null ? stop.cues() : (this.down ? this.ground : this.sky).cues()
+  }
+
+  /* The whole system is in the picture. */
+  private get whole(): boolean {
+    return !this.down && !this.out && this.flight.whole.open
   }
 
   /* What she lies at or is drawn to. */
@@ -185,7 +193,7 @@ export class Landings implements Scene {
     const { flight, input, globes } = this.ports
     const { lens, ship } = flight
     const w = ship.field.world
-    if (w === null || !input.clicked || globes.turnOf(w.id) === null || Math.hypot(ship.x - w.x, ship.y - w.y) > w.r * REACH.ship || !canLand(rigPrepsOf(flight.system)[w.id].prep)) {
+    if (w === null || !input.clicked || flight.whole.open || globes.turnOf(w.id) === null || Math.hypot(ship.x - w.x, ship.y - w.y) > w.r * REACH.ship || !canLand(rigPrepsOf(flight.system)[w.id].prep)) {
       return false
     }
     const r = w.r * lens.z
@@ -217,6 +225,7 @@ export class Landings implements Scene {
       fast: smooth(DASH.from, DASH.most, ship.speed),
     }
     this.land.begin(fall)
+    flight.whole.rest()
   }
 
   /* Where she and the world are on the picture of the flight. */

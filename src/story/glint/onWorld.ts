@@ -30,18 +30,18 @@ export function hangNow({ flight, globes, since }: Pick<GlintPorts, 'flight' | '
 }
 
 /* Near enough that its places can be told apart. */
-export const isNear = ({ flight: { lens } }: GlintPorts, w: World): boolean => w.r * lens.z >= PLACED.from && lens.sees(w.x, w.y, 0)
+export const isNear = ({ flight: { lens } }: GlintPorts, w: World): boolean => lens.wr(w) >= PLACED.from && lens.has(w, 0)
 
 /* Null where one cannot see it. */
 export function shownAt(ports: GlintPorts, w: World, spot: number): Shown | null {
   const { lens, far } = ports.flight
   const light = far.of(w)
-  const r = w.r * lens.z
-  const [x, y] = [lens.x(w.x), lens.y(w.y)]
+  const r = lens.wr(w)
+  const [x, y] = [lens.wx(w), lens.wy(w)]
   if (r < PLACED.from) {
     return { x: light?.x ?? x, y: light?.y ?? y, r: 0, lit: 1 }
   }
-  if (spot < 0 || !lens.sees(w.x, w.y, w.r)) {
+  if (spot < 0 || !lens.has(w)) {
     return light === null ? null : { x: light.x, y: light.y, r: 0, lit: 1 }
   }
   const on = placeOf(hangNow(ports, w), spot)

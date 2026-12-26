@@ -19,7 +19,7 @@ export interface FarLight {
 }
 
 const EDGE_PX = 9
-const SILL = { high: 36, from: 90, to: 125 }
+const SILL = { high: 36, from: 116, to: 146 }
 /* The keys stand in the corner above. */
 const KEYS = { low: 32, from: 285, to: 325 }
 const HIT = 12
@@ -44,9 +44,9 @@ export class FarLights {
   place(l: Lens, sunR: number): void {
     for (const e of this.all) {
       const { world, by } = e
-      const wx = l.x(world?.x ?? 0)
-      const wy = l.y(world?.y ?? 0)
-      const q = (world?.r ?? sunR) * l.z
+      const wx = world === null ? l.x(0) : l.wx(world)
+      const wy = world === null ? l.y(0) : l.wy(world)
+      const q = world === null ? sunR * l.sun * l.z : l.wr(world)
       e.out = Math.max(-q - wx, -q - wy, wx - l.w - q, wy - l.h - q)
       e.a = e.out < 0 ? 0 : by === null || this.sought.includes(world) ? 1 : 1 - smooth(0, MOON.fades, by.out)
       e.shown = e.a > 0

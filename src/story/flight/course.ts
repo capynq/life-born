@@ -1,6 +1,7 @@
-import { clamp, smooth, turnTo } from '../base/math'
+import { clamp, mix, smooth, turnTo } from '../base/math'
 import { deepAt } from '../system/field'
 import type { StorySystem, World } from '../system/storySystem'
+import { paceAt } from './gait'
 import type { Ship, Wish } from './ship'
 import { COURSE } from './ship.constants'
 
@@ -72,7 +73,9 @@ export function flyTo(system: StorySystem, s: Ship, g: Goal, w: Wish): boolean {
   const toward = rx * dx + ry * dy
   const deep = deepAt(system, s.x, s.y)
   const open = Math.max(COURSE.fast + COURSE.far * smooth(600, 1400, far) + COURSE.deep * deep, toward * deep)
-  const top = round ? COURSE.fast : Math.min(open, Math.sqrt(2 * COURSE.slowing * (1 - s.field.air * 0.45) * Math.max(0, d - 2)) * 0.86)
+  const pace = paceAt(system, s.x, s.y, g.world, true)
+  w.gait = mix(COURSE.gently, 1, clamp(pace / COURSE.fast))
+  const top = Math.min(pace, round ? COURSE.fast : open, round ? Infinity :  Math.sqrt(2 * COURSE.slowing * (1 - s.field.air * 0.45) * Math.max(0, d - 2)) * 0.86)
   const lx = rx - dx * toward
   const ly = ry - dy * toward
   w.nose = Math.atan2(dy * Math.max(60, top) - ly * 0.9, dx * Math.max(60, top) - lx * 0.9)
