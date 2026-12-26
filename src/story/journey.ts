@@ -15,6 +15,7 @@ import type { StartEnv } from '../save/startup'
 import { Kind } from '../sim/bodies'
 import { Voice } from './dash/answer/voice'
 import { Deeds } from './deeds/deeds'
+import { RiverLog } from './river/keep/log'
 import { Gear } from './gear/gear'
 import { GLOVE, GLOVE_PLACE } from './glove/glove.constants'
 import type { Act } from './hints/cue'
@@ -118,6 +119,7 @@ export class Journey {
   /* What he wears and what he has done; both outlast a star. */
   private readonly gear = new Gear()
   private readonly deeds = new Deeds()
+  private readonly rivers = new RiverLog()
   private readonly belts = new BeltBook()
   private readonly near = new Near(NEAR.first)
   private readonly book: SavePersistence
@@ -245,6 +247,7 @@ export class Journey {
     }
     this.gear.restore(story.gear)
     this.deeds.restore(story.deeds)
+    this.rivers.restore(story.rivers)
     this.belts.restore(story.belts)
     this.voyage.restore(story)
     const index = frame === null ? -1 : indexIn(frame, cradle.hostId)
@@ -288,7 +291,7 @@ export class Journey {
     scene.rift = new Rift(signs)
     scene.voice = new Voice(scene.flight, input, finds, scene.dash.chart, this.ports.calm)
     const landings = new Landings({
-      scene, flight: scene.flight, globes, input, near: this.near, since, calm: this.ports.calm, finds, gear: this.gear, deeds: this.deeds, did: this.ports.did, leaps: () => this.voyage.grown.jump,
+      scene, flight: scene.flight, globes, input, near: this.near, since, calm: this.ports.calm, finds, gear: this.gear, deeds: this.deeds, rivers: this.rivers, did: this.ports.did, leaps: () => this.voyage.grown.jump,
       news: (slot, moon) => news.of(slot, moon),
       sow: (sysId, slot, cell) => link.client.command({ type: 'act', kind: 'seed', sysId, slot, cell, strength: 1 }),
       runTo: (year, world) => (year === null ? link.tempo.rest() : link.tempo.sleep(year, world)),
@@ -398,7 +401,7 @@ export class Journey {
     const { state, grown } = this.ports.needs
     const { plates, pieces } = landings.land.works.hands
     const needs = { ...state, hold: plates, grown: { ...grown.state, pieces } }
-    return { cradle, since, turn: turn(), flight: scene.flight.state, needs, finds: finds.state, lore: this.ports.lore.state, grown: { ...this.voyage.grown }, gear: this.gear.state, deeds: this.deeds.state, belts: this.belts.state }
+    return { cradle, since, turn: turn(), flight: scene.flight.state, needs, finds: finds.state, lore: this.ports.lore.state, grown: { ...this.voyage.grown }, gear: this.gear.state, deeds: this.deeds.state, rivers: this.rivers.state, belts: this.belts.state }
   }
 
   private kept(): Kept | null {

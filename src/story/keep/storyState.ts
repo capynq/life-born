@@ -7,6 +7,7 @@ import type { GearState } from '../gear/gear'
 import type { FindsState } from '../hands/finds'
 import type { VoyageState } from '../jump/voyage'
 import type { LoreState } from '../lore/lore'
+import type { Watered } from '../river/keep/log'
 
 /* What a save keeps of a Story besides the universe: her star, how she is and where she flies. */
 export interface StoryState {
@@ -27,6 +28,8 @@ export interface StoryState {
   /* What he wears, and what was done on which ground; absent while there is nothing to say. */
   gear?: GearState
   deeds?: Deed[]
+  /* The water he set free. */
+  rivers?: Watered[]
   /* Her ore, and what was done on the rocks of this star's belt. */
   belts?: BeltState
 }

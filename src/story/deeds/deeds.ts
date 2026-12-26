@@ -24,7 +24,7 @@ export class Deeds {
   private list: Deed[] = []
 
   add({ ground: { sysId, slot, moon, spot }, col, row, what, by, year, size }: Deed): void {
-    this.list.push({ ground: { sysId, slot, moon, spot }, col: Math.round(col), row: Math.round(row), what, by, year, size })
+    this.list.push( { ground: { sysId, slot, moon, spot }, col: Math.round(col), row: Math.round(row), what, by, year, size })
     if (this.list.length > DEEDS.most) {
       const least = this.list.reduce((a, b) => ((b.size - a.size || b.year - a.year) < 0 ? b : a))
       this.list.splice(this.list.indexOf(least), 1)
@@ -34,6 +34,11 @@ export class Deeds {
   /* What was done on this ground within `reach` cells of a place. */
   at(ground: GroundKey, place: Cell, reach: number): readonly Deed[] {
     return this.list.filter((k) => sameGround(k.ground, ground) && apart(k, place) <= reach)
+  }
+
+  /* What was done on any ground of a world. */
+  on({ sysId, slot, moon }: Pick<GroundKey, 'sysId' | 'slot' | 'moon'>): readonly Deed[] {
+    return this.list.filter(({ ground: g }) => g.sysId === sysId && g.slot === slot && g.moon === moon)
   }
 
   /* Undefined while nothing was done. */

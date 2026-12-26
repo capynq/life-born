@@ -2,6 +2,7 @@ import type { RigPrep } from '../../../../render/closeBodyRig'
 import type { Given } from '../../../village/gifts'
 import type { People, Rooted } from '../../../village/village'
 import type { Cell } from '../../here'
+import type { KeptRiver } from '../../../river/keep/course'
 import type { YonderAsk } from '../../../yonder/yonder'
 
 /* What is asked of the worker before a sleep: the same ground as under her, with where she stands and where life began on it. */
@@ -21,6 +22,8 @@ export interface AgesAsk {
   stood?: Cell | null
   from: Cell
   yonder?: YonderAsk
+  /* The rivers that were made on this world. */
+  rivers?: readonly KeptRiver[]
 }
 
 /* The land under her at every hour of a day and at every age of its wood or of the village on it, so that a sleep is only a mixing of pictures.

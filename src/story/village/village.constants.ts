@@ -3,8 +3,8 @@ import { M } from '../../render/closer/mats.constants'
 /* Houses by the size the sim gives a town: so many at the least, so many more each time it is twice `unit`, and at the most. */
 export const HOUSES = { least: 5, more: 1.7, unit: 0.004, most: 13, era: 3 } as const
 
-/* Where houses stand: not nearer to the hearth than `from`, `apart` between two, in so many tries each; and how large one is at the least beside its body, and by how much more. */
-export const STAND = { from: 38, spread: 17, apart: 8, tries: 60, even: 5, shore: 6, before: 52, turn: 0.9, south: 0.55, step: 9, loose: 26, first: 2, least: 0.9, grown: 0.22 } as const
+/* Where houses stand: not nearer to the hearth than `from`, `apart` between two, in so many tries each; and how large one is at the least beside its body, and by how much more; water may `lap` so far in under one he knew. */
+export const STAND = { from: 38, spread: 17, apart: 8, tries: 60, even: 5, shore: 6, before: 52, turn: 0.9, south: 0.55, step: 9, loose: 26, first: 2, least: 0.9, grown: 0.22, lap: 4 } as const
 
 /* The bodies a house can have: half its front, half its depth (0 round), its walls, its roof, and how high it stands on posts. */
 export const BODIES = {
@@ -28,11 +28,14 @@ export const OWNERS = 60
 export const WELL_OWNER = 46
 export const FORGE_OWNER = 51
 
-/* Tilled land: how many pieces, how far out, how large, how many tries; and how rough its edge is. */
-export const PLOTS = { least: 4, more: 0.4, from: 62, to: 168, long: 46, wide: 27, tries: 120, strip: 10, ragged: 0.2, even: 10, apart: 6, share: 0.86 } as const
+/* Tilled land: how many pieces, how far out, how large, how many tries; and how rough its edge is. `keeps`: they give one up when less of it than this is left. */
+export const PLOTS = { least: 4, more: 0.4, from: 62, to: 168, long: 46, wide: 27, tries: 120, strip: 10, ragged: 0.2, even: 10, apart: 6, share: 0.86, keeps: 0.7 } as const
 
-/* The fire is laid on the nearest even place, and not close to where she stood before them. */
-export const HEARTH_SEEK = { berth: 226, step: 7, most: 260, r: 34, even: 5, houses: 3 } as const
+/* A river draws them: how far from it new people lay their fire and how near her that may be, how far from its middle its bank is walked on, from how near and how strongly it draws a house, how far from its middle a field lies, how many of its cells lie between two places of its way, and how many fields those have by it who do not live by the land. */
+export const BANKS = { fire: 62, berth: 120, edge: 16, house: 110, pull: 0.35, field: 40, every: 10, fields: 2 } as const
+
+/* The fire is laid on the nearest even place, and not close to where she stood before them; one that burns there stays as long as so much about it is dry. */
+export const HEARTH_SEEK = { berth: 226, step: 7, most: 260, r: 34, even: 5, houses: 3, keeps: 10 } as const
 
 /* A village can be walked to where land lies so far from its fire in enough of the ways, and no deep water between. */
 export const REACHED = { far: 190, ways: 16, least: 3 } as const

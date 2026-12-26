@@ -8,6 +8,7 @@ import { inHomes, overHomes } from '../src/story/village/homes'
 import { NO_ID } from '../src/story/hands/things/load'
 import { housesOf } from '../src/story/village/lay/houses'
 import { apart } from '../src/story/village/lay/lie'
+import { rootedOf } from '../src/story/village/lay/stands'
 import { Rising } from '../src/story/village/rising'
 import { cellsApart } from '../src/story/village/sight'
 import type { People } from '../src/story/village/village'
@@ -355,7 +356,8 @@ describe('word of a new village while the ground is still being made', () => {
       go(3)
       const last = posted.filter((ask) => ask.kind === 'ages').at(-1)
       expect(last?.people).toBe(says.news.people)
-      expect(last?.known).toEqual([{ id: first.id, hearth: first.hearth }])
+      expect(last?.known).toEqual([rootedOf(first)])
+      expect(last?.known?.[0].hearth).toEqual(first.hearth)
       expect(scene.here.ground?.hamlets.find(({ id }) => id === old.id)?.hearth).toEqual(first.hearth)
     })
   })

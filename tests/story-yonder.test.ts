@@ -297,7 +297,7 @@ describe('the world of the cleft', () => {
       const [{ g, seed, south, pulls }] = CLEFTS
       const yonder = { south, pull: pulls }
       const sent = (ground: Ground): unknown[] => {
-        const lands = new Lands(new Here(), { landed: () => undefined, slept: () => undefined, dried: () => undefined })
+        const lands = new Lands(new Here(), { landed: () => undefined, slept: () => undefined, dried: () => undefined, rivers: () => [] })
         const prep = prepOf('barren', seed)
         lands.open({ prep, light: { x: 0.8, y: 0.6 }, time: 100, turn: 0 } as Fall, 1, { find: true, home: 1, marks: true, yonder }, { lived: false, people: null } as News)
         const worker = StillWorker.of('ground.worker')

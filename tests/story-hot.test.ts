@@ -86,38 +86,52 @@ describe('a living world that will grow too hot', () => {
     expect(heatOf(SLEEP.brink)).toBeGreaterThanOrEqual(0.5)
     const ground = green()
     const cool = laid(ground)
+    const before = ground.wet.slice()
     const parched = drawnBack(ground, heatOf(SLEEP.brink))
     const hot = laid(parched)
     let land = 0
     let bed = 0
     cool.forEach((ink, o) => {
       const u = ground.cell[o]
-      land += ground.wet[u] === 0 && hot[o] !== ink ? 1 : 0
-      bed += ground.wet[u] > 0 && parched.wet[u] === 0 && (hot[o] & 255) > ((hot[o] >> 16) & 255) && (ink & 255) < ((ink >> 16) & 255) ? 1 : 0
+      land += before[u] === 0 && hot[o] !== ink ? 1 : 0
+      bed += before[u] > 0 && parched.wet[u] === 0 && (hot[o] & 255) > ((hot[o] >> 16) & 255) && (ink & 255) < ((ink >> 16) & 255) ? 1 : 0
     })
     expect(land / cool.length).toBeGreaterThan(0.1)
     expect(bed).toBeGreaterThan(100)
   })
 
-  test('what looks dry is dry: the water is drawn back from the ground itself, and only ever back', () => {
+  test('what looks dry is dry: the sea is drawn back from the ground itself, and only ever back', () => {
     const ground = green()
+    const before = ground.wet.slice()
+    const water = (g: Ground): number => g.wet.reduce((n, deep) => n + (deep > 0 ? 1 : 0), 0)
+    const counts = [water(ground)]
     expect(drawnBack(ground, 0)).toBe(ground)
     const half = drawnBack(ground, 0.5)
+    counts.push(water(half))
     const all = drawnBack(half, 1)
+    counts.push(water(all))
     expect(drawnBack(all, 1)).toBe(all)
+    expect(drawnBack(all, 0)).toBe(all)
     expect(all.floor).toBe(ground.floor)
-    const water = (g: Ground): number => g.wet.reduce((n, deep) => n + (deep > 0 ? 1 : 0), 0)
-    expect(water(half)).toBeLessThan(water(ground))
-    expect(water(all)).toBeLessThan(water(half))
-    expect(all.wet.every((deep, u) => deep === 0 || deep === ground.wet[u])).toBe(true)
-    expect(drawnBack(all, 0).wet).toEqual(ground.wet)
+    expect(counts[1]).toBeLessThan(counts[0])
+    expect(counts[2]).toBeLessThan(counts[1])
+    expect(all.wet.every((deep, u) => deep === 0 || deep === before[u])).toBe(true)
+  })
+
+  test('a river that runs into the drying sea is not lost with it', () => {
+    const ground = green()
+    const inland = ground.wet.findIndex((deep, u) => deep === 0 && ground.shore[u] < 8)
+    const half = drawnBack(ground, 0.5)
+    ground.wet[inland] = 1
+    expect(half.wet[inland]).toBe(1)
+    expect(drawnBack(half, 1).wet[inland]).toBe(1)
   })
 
   test('at the loss itself, when no end is told any more, the water stays back until the ground is made anew', () => {
     const page = openPage()
     try {
       const here = new Here()
-      const lands = new Lands(here, { landed: () => undefined, slept: () => undefined, dried: () => undefined })
+      const lands = new Lands(here, { landed: () => undefined, slept: () => undefined, dried: () => undefined, rivers: () => [] })
       const fall = { prep: greenPrep, light: { x: 0.8, y: 0.6 }, time: 100, turn: 0 } as never as Fall
       lands.open(fall, 30 * 128 + 60, { find: true }, quietNews({ turn: SLEEP.brink }))
       answerGround()

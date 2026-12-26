@@ -4,10 +4,12 @@ import { PURPOSE } from '../../../systems/world/config'
 import { WET } from '../../land/ground/ground.constants'
 import type { Cell } from '../../land/here'
 import type { Hamlet, Hut, Plot, Rooted, Village } from '../village'
-import { HEARTH_SEEK, PLOTS, REACHED, STONE, WATER_REACH } from '../village.constants'
+import { BANKS, HEARTH_SEEK, PLOTS, REACHED, STONE, WATER_REACH } from '../village.constants'
+import { berthAt, drawnTo, fieldsBy, hasBank } from './banks'
 import { layHouses } from './houses'
 import { offField, onKeepsakes, stillGood } from './keepsakes'
 import { clearOf, onPlot } from './plot'
+import { isDry } from './stands'
 import { apart, cellOf, footway, isEven, offBy, ringSearch, type Lie } from './lie'
 
 /* The share of a piece of land that could be tilled. */
@@ -27,20 +29,24 @@ function tillable(lie: Lie, p: Plot): number {
 }
 
 /* The tilled land of a town that lives by it, outside its houses, each piece as the ground lets it. */
-function layPlots(lie: Lie, { hearth, keepsakes }: Omit<Rooted, 'id'>, huts: readonly Hut[], village: Village, draws: Draws): Plot[] {
-  const plots: Plot[] = []
-  if (village.purpose !== PURPOSE.farming) {
-    return []
+function layPlots(lie: Lie, { hearth, keepsakes, plots: kept = [] }: Omit<Rooted, 'id'>, huts: readonly Hut[], village: Village, draws: Draws): Plot[] {
+  const isFree = (plot: Plot): boolean => huts.every((h) => clearOf(plot, h, h.r + PLOTS.apart)) && offField(keepsakes, plot)
+  /* What they till already stays, unless water runs through it. */
+  const plots = kept.filter((p) => isFree(p) && tillable(lie, p) > PLOTS.keeps)
+  const shore = fieldsBy(lie, hearth)
+  const farming = village.purpose === PURPOSE.farming
+  if (!farming && shore.length === 0) {
+    return plots
   }
-  const wanted = PLOTS.least + (draws.next() < PLOTS.more ? 1 : 0)
+  const wanted = farming ? PLOTS.least + (draws.next() < PLOTS.more ? 1 : 0) : BANKS.fields
   const lean = draws.next() * Math.PI
   for (let k = 0; k < PLOTS.tries && plots.length < wanted; k++) {
     const a = draws.next() * Math.PI * 2
     const d = PLOTS.from + draws.next() * (PLOTS.to - PLOTS.from) * (0.4 + (0.6 * k) / PLOTS.tries)
     const small = 0.7 + draws.next() * 0.5
-    const plot: Plot = { ...offBy(hearth, Math.cos(a) * d, Math.sin(a) * d), long: PLOTS.long * small, wide: PLOTS.wide * (0.75 + draws.next() * 0.5), turn: lean + (draws.next() - 0.5) * 0.9, strip: PLOTS.strip * (0.8 + draws.next() * 0.5), seed: Math.floor(draws.next() * 0x7fffffff) }
-    const free = huts.every((h) => clearOf(plot, h, h.r + PLOTS.apart)) && clearOf(plot, hearth, PLOTS.from * 0.45) && offField(keepsakes, plot)
-    if (free && plots.every((p) => apart(p, plot) > (p.long + plot.long) * 0.62 + PLOTS.apart) && tillable(lie, plot) > PLOTS.share && footway((col, row) => lie.wet[cellOf(lie, col, row)], hearth, plot, WET.shallow)) {
+    const by = k % 2 === 0 || !farming ? shore[Math.floor((a / (Math.PI * 2)) * shore.length)] : undefined
+    const plot: Plot = { ...(by ?? offBy(hearth, Math.cos(a) * d, Math.sin(a) * d)), long: PLOTS.long * small, wide: PLOTS.wide * (0.75 + draws.next() * 0.5), turn: (by?.turn ?? lean) + (draws.next() - 0.5) * (by === undefined ? 0.9 : 0.2), strip: PLOTS.strip * (0.8 + draws.next() * 0.5), seed: Math.floor(draws.next() * 0x7fffffff) }
+    if (isFree(plot) && clearOf(plot, hearth, PLOTS.from * 0.45) && plots.every((p) => apart(p, plot) > (p.long + plot.long) * 0.62 + PLOTS.apart) && tillable(lie, plot) > PLOTS.share && footway((col, row) => lie.wet[cellOf(lie, col, row)], hearth, plot, WET.shallow)) {
       plots.push(plot)
     }
   }
@@ -77,27 +83,30 @@ function isReached(lie: Lie, at: Cell): boolean {
   return ways >= REACHED.least
 }
 
-/* A village of the sim laid out on the made ground about a place, always the same for the same town: about the fire it has kept, else not close to where she stood before it; null where there is no room for one. */
+/* A village of the sim laid out on the made ground about a place, always the same for the same town: about the fire it has kept as long as that is dry, else not close to where she stood before it; null where there is no room for one. */
 export function layHamlet(lie: Lie, { at, kept, stood }: { at: Cell; kept: Rooted | null; stood: Cell | null }, village: Village, family: number, seed: number): Hamlet | null {
   const draws = new Draws(hash32(seed, village.id))
   const isHearth = (c: Cell): boolean => isEven(lie, c, HEARTH_SEEK.r, HEARTH_SEEK.even)
-  const seek = (good: (c: Cell) => boolean): Cell | null => ringSearch(at, HEARTH_SEEK.step, HEARTH_SEEK.most, (c) => (stood === null || apart(c, stood) > HEARTH_SEEK.berth) && isHearth(c) && good(c))
-  const hearth = kept !== null && isHearth(kept.hearth) ? kept.hearth : (seek((c) => isReached(lie, c)) ?? seek(() => true))
+  const from = drawnTo(lie, at)
+  const seek = (good: (c: Cell) => boolean): Cell | null => ringSearch(from, HEARTH_SEEK.step, HEARTH_SEEK.most, (c) => isHearth(c) && (stood === null || apart(c, stood) > berthAt(lie, c)) && good(c))
+  const stays = kept !== null && isDry(lie, kept.hearth, HEARTH_SEEK.keeps) && apart(kept.hearth, at) < HEARTH_SEEK.most * 2
+  const hearth = stays ? kept.hearth : (seek((c) => hasBank(lie, c) && isReached(lie, c)) ?? seek((c) => isReached(lie, c)) ?? seek(() => true))
   if (hearth === null) {
     return null
   }
-  const about = { hearth, keepsakes: hearth === kept?.hearth ? stillGood(lie, kept.keepsakes) : undefined }
-  const huts = layHouses(lie, about, village, family, draws)
+  const about: Omit<Rooted, 'id'> = stays ? { ...kept, keepsakes: stillGood(lie, kept.keepsakes) } : { hearth }
+  const { huts, stands } = layHouses(lie, about, village, family, draws)
   if (huts.length < HEARTH_SEEK.houses) {
-    return null
+    return stays ? layHamlet(lie, { at, kept: null, stood }, village, family, seed) : null
   }
-  const water = ringSearch(hearth, 6, WATER_REACH, (c) => {
+  const nearest = (wet: Uint8Array): Cell | null => ringSearch(hearth, 6, WATER_REACH, (c) => {
     const o = cellOf(lie, c.col, c.row)
-    return o >= 0 && lie.wet[o] > 0
+    return o >= 0 && wet[o] > 0
   })
+  const water = nearest(lie.wet)
   const plots = layPlots(lie, about, huts, village, new Draws(hash32(seed, village.id + 13)))
   return {
-    id: village.id, seed: hash32(seed, village.id + 7), hearth, stone: stoneBy(lie, about, huts, plots), reach: huts.reduce((m, h) => Math.max(m, apart(h, hearth) + h.r), 0), huts,
-    plots, water, ...(about.keepsakes === undefined ? {} : { keepsakes: about.keepsakes }),
+    id: village.id, seed: hash32(seed, village.id + 7), hearth, stone: stoneBy(lie, about, huts, plots), reach: huts.reduce((m, h) => Math.max(m, apart(h, hearth) + h.r), 0), huts, stands,
+    plots, water, clearTo: lie.own === undefined ? water : nearest(lie.own), ...(about.keepsakes === undefined ? {} : { keepsakes: about.keepsakes }),
   }
 }

@@ -8,6 +8,7 @@ import { borne, flame, gap, gladness, ground, HATCH, hut, lander, ore, pool, rin
 import { seam } from './closeUp'
 import { BORNE, hero, person } from './figures'
 import { DANGER } from './dangerFilms'
+import { RIVER, type Turned } from '../../river/hints/films'
 import { looks } from './sky/looks'
 import { SKIM } from './sky/skim'
 import { CORD, FLAT, ROUNDS, STAR, STARS, WARM } from './film.constants'
@@ -15,8 +16,8 @@ import type { Stage } from './stage'
 import { STATION, type Moored } from './stationFilms'
 import { WAYS, type Led } from './ways'
 
-/* An act that looks another way where it is done elsewhere: from far off, by smoke, from the air, on a station. */
-export type Variant = 'smoke' | 'down' | 'sweep' | Led | Moored
+/* An act that looks another way where it is done elsewhere: from far off, by smoke, from the air, on a station, by fire. */
+export type Variant = 'smoke' | 'down' | 'sweep' | Led | Moored | Turned
 
 export interface Film {
   /* Seconds of one round. */
@@ -103,6 +104,7 @@ export const FILMS: Record<Act | Variant, Film> = {
   ...WAYS,
   ...DANGER,
   ...SKIM,
+  ...RIVER,
   ...STATION,
 
   take: { lasts: 3, down: [0.26, 0.38], still: [0.2, 0.75], play: (k) => {

@@ -1,6 +1,7 @@
 import type { RigPrep } from '../../render/closeBodyRig'
 import type { Ages } from './aboard/ages/ages'
 import { housesOf } from '../village/lay/houses'
+import { rootedOf } from '../village/lay/stands'
 import type { People, Rooted } from '../village/village'
 import { Giftbook, keyOf, NOTHING, type Given } from '../village/gifts'
 import { PATIENCE } from '../village/village.constants'
@@ -13,6 +14,7 @@ import type { Cell, Here } from './here'
 import { RENEW } from './land.constants'
 import type { Fall, News } from './ports'
 import { heatOf } from './view/layGround'
+import { stageOf, type KeptRiver } from '../river/keep/course'
 import type { YonderAsk } from '../yonder/yonder'
 
 /* What of a world changes its ground: its kind, whether green covers it, how warm it is, and which villages stand on it. */
@@ -33,6 +35,8 @@ interface Heirs {
   slept(ages: Ages): void
   /* The water has drawn back on the ground she stands on. */
   dried(ground: Ground): void
+  /* The rivers that were made on a world and are at rest; `all`: with those that still run, as far as they have come. */
+  rivers(world: Pick<Fall, 'sysId' | 'slot' | 'moon'>, all?: boolean): readonly KeptRiver[]
 }
 
 /* The ground under her, made once for a landing and made anew when the world itself has become another; while he is aboard its ages with it. */
@@ -66,6 +70,8 @@ export class Lands {
   private heat = 0
   /* Where life began, while he is aboard and the ages are wanted. */
   private from: Cell | null = null
+  /* So many rivers were at rest when they were asked for. */
+  private atRest = 0
   private readonly desk: GroundDesk
 
   constructor(private readonly here: Here, private readonly heirs: Heirs, readonly gifts = new Giftbook()) {
@@ -94,12 +100,22 @@ export class Lands {
     this.settle(0)
   }
 
+  /* As they are told to a worker. */
+  private rivers(all = false): KeptRiver[] {
+    return this.fall === null ? [] : this.heirs.rivers(this.fall, all).map(({ id, course, spot, years, homes }) => ({ id, course, spot, years, ...(homes === undefined ? {} : { homes }) }))
+  }
+
+  /* A river changes its ground as it grows older. */
+  private flows(spot: number): string {
+    return this.rivers().filter((k) => k.spot === spot && stageOf(k.years) > 0).map((k) => stageOf(k.years)).join()
+  }
+
   private looksAt(prep: RigPrep, spot: number, given = this.gifts.given): string {
     const { people, told } = this
     if (told.people !== people || told.spot !== spot || told.given !== given) {
       this.told = { people, spot, given, homes: homesOf(people, spot, given) }
     }
-    return looksOf(prep, this.told.homes)
+    return `${looksOf(prep, this.told.homes)}|${this.flows(spot)}`
   }
 
   private settle(dt: number): void {
@@ -122,7 +138,7 @@ export class Lands {
     this.gave = this.gifts.given
     this.looks = this.looksAt(prep, cell)
     this.busy = true
-    this.desk.ask({ prep, cell, ...how, people, light, time, turn, ship: clear, known, stood, given: this.gifts.given })
+    this.desk.ask({ prep, cell, ...how, people, light, time, turn, ship: clear, known, stood, given: this.gifts.given, rivers: this.rivers() })
   }
 
   /* He is aboard: the ages of this ground are made, for life that began at `from`, and again with every new ground. */
@@ -139,8 +155,9 @@ export class Lands {
   private askAges(): void {
     const { fall, prep, now, from, clear, known, stood, people, yonder } = this
     if (fall !== null && prep !== null && now !== null && from !== null) {
+      this.atRest = this.heirs.rivers(fall).length
       const { light, time, turn } = fall
-      this.desk.askAges({ prep, cell: now.spot, people, light, time, turn, ship: clear, known, stood, given: this.gifts.given, from, yonder })
+      this.desk.askAges({ prep, cell: now.spot, people, light, time, turn, ship: clear, known, stood, given: this.gifts.given, from, yonder, rivers: this.rivers(true) })
     }
   }
 
@@ -189,11 +206,14 @@ export class Lands {
     if (fall !== null && prep !== null && now !== null && !this.busy && this.was === null && this.looksAt(prep, now.spot) !== this.looks) {
       this.clear = cellOf(ship)
       this.stood = this.clear
-      this.known = [...now.hamlets, ...now.ruins].map(({ id, hearth, keepsakes }) => ({ id, hearth, keepsakes }))
+      this.known = [...now.hamlets, ...now.ruins].map(rootedOf)
       if (prep.cls !== this.prep?.cls) {
         this.heat = heatOf(turn)
       }
       this.ask(fall, prep, now.spot, { find: false, yonder: this.yonder })
+      this.askAges()
+    } else if (fall !== null && this.from !== null && this.heirs.rivers(fall).length !== this.atRest) {
+      /* One has come to rest while he is aboard. */
       this.askAges()
     }
   }

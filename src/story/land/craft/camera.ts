@@ -32,8 +32,8 @@ export class Camera {
     this.loose = 0
   }
 
-  /* The nearer the view, the closer it keeps to him. `lean`: the middle of the picture, where something else is to be seen as well; for so long, and a moment after, he may be nearer to its rim. */
-  follow(dt: number, on: Cell, ship: Cell, near: Near, lean: Cell | null = null): void {
+  /* The nearer the view, the closer it keeps to him. `lean`: the middle of the picture, where something else is to be seen as well; for so long, and a moment after, he may be nearer to its rim. `high`: how high he stands, which from near takes the view up a hill with him. */
+  follow(dt: number, on: Cell, ship: Cell, near: Near, lean: Cell | null = null, high = 0): void {
     const { cx, cy } = this
     this.on = on
     this.loose = lean === null ? this.loose * Math.exp(-dt * KEEPS.tightens) : 1
@@ -42,11 +42,11 @@ export class Camera {
     const above = mix(ABOVE, KEEPS.above, k)
     const pace = lean === null ? mix(1, KEEPS.pace, k) : 1
     cx.step(lean?.col ?? mix(on.col, ship.col, side), dt * pace)
-    cy.step(lean?.row ?? mix(on.row, ship.row, side) - above, dt * pace)
+    cy.step(lean?.row ?? mix(on.row, ship.row, side) - above - high * k, dt * pace)
     if (k > 0) {
       const { half } = near
       const far = mix(KEEPS.hold * 2, KEEPS.loose, this.loose) + (1 - k) * 2
-      const mid = on.row - above * (1 - this.loose)
+      const mid = on.row - high * k - above * (1 - this.loose)
       cx.x = clamp(cx.x, on.col - half.x * far, on.col + half.x * far)
       cy.x = clamp(cy.x, mid - half.y * far, mid + half.y * far)
     }

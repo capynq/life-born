@@ -27,6 +27,8 @@ export interface Blow {
   by: By
   /* Only on a blow that was sent, and none struck by hand: how often it has been passed on. */
   hop?: number
+  /* It is running water that pushes. */
+  flows?: boolean
   /* Only where someone holds the tool. */
   lead?: Lead
 }

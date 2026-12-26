@@ -46,6 +46,9 @@ export const SPRAY: readonly RGB[] = [[214, 238, 246], [226, 242, 250]]
 /* What comes off the boots in the water of a dead world. */
 export const SPORES: RGB = [150, 214, 130]
 
+/* Her engines held to the ground: how wide about her shadow a press is meant for it, after how long, how high she stands then and how fast she goes; below which height their heat is felt and over how much it grows to all of it, and how far it reaches. */
+export const FIRE = { under: 20, after: 0.25, high: 9, fast: 46, from: 20, over: 8, reach: 15 } as const
+
 /* When a ground is made anew: from this rung of life on it is green by itself, by so many kelvin, and in how long it shows. */
 export const RENEW = { rung: 6, warm: 8, fade: 1.6 } as const
 

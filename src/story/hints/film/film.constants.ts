@@ -28,6 +28,9 @@ export const STARS: readonly (readonly [number, number, number, RGB])[] = [[8, 9
 export const LAND: readonly RGB[] = [hex('#4b4354'), hex('#574c5a'), hex('#665862')]
 export const WARM: RGB = [255, 214, 130]
 export const WATER: readonly RGB[] = [[30, 84, 138], [58, 138, 190], [150, 212, 236]]
+/* Beside water in the films, and snow under her fire. */
+export const GREEN: RGB = hex('#5d7a4c')
+export const SNOW: readonly RGB[] = [hex('#a9b6cc'), hex('#c8d4e4')]
 export const BLUE: RGB = [130, 236, 232]
 export const CORD: RGB = [176, 186, 214]
 export const CLIFF: readonly RGB[] = [hex('#17131f'), hex('#2b2433')]

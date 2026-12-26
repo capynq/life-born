@@ -2,7 +2,7 @@ import { pullOf } from '../leap/gravity'
 import type { Hamlet } from '../village/village'
 import { even, nearestEven } from './footing'
 import type { Ground } from './ground/ground'
-import { MIDDLE } from './ground/ground.constants'
+import { FORE, MIDDLE } from './ground/ground.constants'
 import type { Cell } from './here'
 import { SHIP } from './land.constants'
 import type { LandScene } from './landScene'
@@ -11,7 +11,9 @@ import { hangOf, placeOf } from './spot'
 import { footSpots } from './view/ship/lander'
 
 /* Nothing of the ground she leaves comes with her. */
-export function leave({ works, villages, puffs, tracks, danger }: LandScene): void {
+export function leave({ works, villages, puffs, tracks, danger, rivers, shores }: LandScene): void {
+  rivers.leave()
+  shores.leave()
   works.leave()
   villages.leave()
   danger.leave()
@@ -32,11 +34,21 @@ export function take(scene: LandScene, ground: Ground, fresh: boolean): void {
   } else {
     arrive(scene, ground, fall)
     danger.arrive()
-    const { col, row } = beside(scene, ground.hamlets[0] ?? ground.ruins[0]) ?? MIDDLE
+    const { col, row } = beside(scene, ground.hamlets[0] ?? ground.ruins[0]) ?? middle(scene)
     scene.camera.put({ col, row })
     ship.col = col
     ship.row = row
   }
+  if (works.bench.yard.key !== null) {
+    scene.rivers.arrive(ground, works.bench.yard.key, fresh)
+  }
+}
+
+/* The middle of the ground, or the nearest place where all her feet stand dry. */
+function middle({ ship, here, works }: LandScene): Cell {
+  const feet = footSpots(ship.heading, SHIP.len)
+  const isWet = [{ x: 0, y: 0 }, ...feet].some((f) => here.wet(MIDDLE.col + f.x, MIDDLE.row + f.y * FORE) > 0)
+  return isWet ? nearestEven(here, MIDDLE, feet, works.full) : MIDDLE
 }
 
 export function beside({ ship, villages, here, works }: Pick<LandScene, 'ship' | 'villages' | 'here' | 'works'>, hamlet: Hamlet | undefined): Cell | null {

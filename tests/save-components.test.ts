@@ -4,7 +4,7 @@ import { SimHost, type SimHostOptions } from '../src/worker/simHost'
 
 const CHANGE_MESSAGE = 'Component names, body columns or feature state keys changed: bump RULES_VERSION in src/save/format.ts, then update this pin.'
 
-const PINNED_RULES_VERSION = 31
+const PINNED_RULES_VERSION = 32
 const BODY_COLUMNS = ['age', 'ax', 'ay', 'evalKind', 'evalMass', 'flags', 'heldX', 'heldY', 'id', 'kickVx', 'kickVy', 'kind', 'lastStep', 'mass', 'metal', 'nextStep', 'progenitor', 'radius', 'rot', 'rotAge', 'rung', 'seed', 'spin', 'tilt', 'touched', 'vx', 'vy', 'water', 'x', 'y']
 const COMPONENTS = ['binary', 'planetSystems', 'stellarFuel']
 const FEATURE_STATE = ['bang', 'civs', 'cosmos', 'cosmos.feed', 'dustCap', 'galaxyRecords', 'halos', 'holeFeed', 'metals', 'planetSystems', 'smbh', 'worlds']

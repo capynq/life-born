@@ -25,7 +25,7 @@ export interface People {
 }
 
 /* A village or a ruin that lies on a ground already, about its fire. */
-export type Rooted = Pick<Hamlet, 'id' | 'hearth' | 'keepsakes'>
+export type Rooted = Pick<Hamlet, 'id' | 'hearth' | 'keepsakes'> & Partial<Pick<Hamlet, 'stands' | 'plots'>>
 
 /* A house on the ground: round when `hd` is 0, else half as long as `hw` along (ux, uy) and half as deep as `hd`. */
 export interface Hut extends Cell {
@@ -81,9 +81,13 @@ export interface Hamlet {
   /* How far its houses reach from the hearth. */
   reach: number
   huts: Hut[]
+  /* Where each house was given its place, in the order they were built, also one that water or she has taken; null: there was no room. */
+  stands: readonly (Cell | null)[]
   plots: Plot[]
   /* Where they draw water, if there is any near. */
   water: Cell | null
+  /* Where the way from the fire is kept free of stones: to water that was there before any river. */
+  clearTo: Cell | null
   /* One tall bare stone by the fire, left for what they will paint on it. */
   stone: Cell | null
   keepsakes?: Keepsakes

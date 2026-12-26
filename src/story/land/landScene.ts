@@ -9,11 +9,12 @@ import type { Scene } from '../play/scene'
 import { Aboard } from './aboard/aboard'
 import { Afoot } from './afoot'
 import { Descent } from './craft/descent'
+import { Fire } from './craft/fire'
 import { hop } from './craft/hop'
 import { nearestEven } from './footing'
 import { MIDDLE } from './ground/ground.constants'
 import { Here, type Cell } from './here'
-import { DOOR_S, FALL, LADDER, LOST_S, LOW, SHIP } from './land.constants'
+import { DOOR_S, FALL, FIRE, LADDER, LOST_S, LOW, SHIP } from './land.constants'
 import { Lands } from './lands'
 import type { Fall, LandPorts, News } from './ports'
 import { Puffs } from './craft/puffs'
@@ -31,6 +32,12 @@ import { Villages } from '../village/villages'
 import { pullOf } from '../leap/gravity'
 import { Glass, type Holder } from '../scan/glass'
 import { noYard } from '../hands/yard/yard'
+import { besides, Lean } from '../river/answer/lean'
+import { RiverAnswers } from '../river/answer/riverAnswers'
+import { RiverBook } from '../river/keep/book'
+import { RiverLog } from '../river/keep/log'
+import { Shores } from '../river/folk/shores'
+import { Rivers } from '../river/rivers'
 import { Near } from './near/near'
 import { NEAREST, UNFITTED } from './near/near.constants'
 import { Camera } from './craft/camera'
@@ -66,6 +73,11 @@ export class LandScene implements Scene {
   readonly glass: Glass
   readonly deeds: Deeds
   readonly danger: Danger
+  readonly rivers: Rivers
+  private readonly book: RiverBook
+  private readonly lean = new Lean(this.here)
+  readonly fire: Fire
+  readonly shores: Shores
   fall: Fall | null = null
   readonly puffs = new Puffs()
   readonly tracks = new Tracks()
@@ -95,15 +107,20 @@ export class LandScene implements Scene {
     this.way = new Descent(ports.calm)
     this.board = new Aboard((year) => ports.runTo(year, this.spread.place), ports.calm)
     this.afoot = new Afoot(this.here, this.ship, this.puffs, this.tracks, (at) => this.spread.wade(at, this.news), ports.finds.lore.grown, ports.calm)
-    this.lands = new Lands(this.here, { landed: (g, fresh) => take(this, g, fresh), slept: (a) => this.board.dream.take(a), dried: (g) => this.villages.arrive(g) }, ports.finds.gifts)
+    this.lands = new Lands(this.here, { landed: (g, fresh) => take(this, g, fresh), slept: (a) => this.board.dream.take(a), dried: (g) => this.villages.arrive(g), rivers: (world, all) => this.rivers.asked(world, all) }, ports.finds.gifts)
     this.villages = new Villages(this.here, this.tracks, this.lands, () => ports.runTo(null), { calm: ports.calm, puffs: this.puffs })
     this.voyage = new Voyage(this.villages.afar, this.ship, this.afoot, (whose) => beside(this, whose?.hamlet ?? undefined))
     const { needs, finds, gear } = ports
     this.deeds = ports.deeds ?? new Deeds()
+    this.book = new RiverBook(ports.rivers ?? new RiverLog(), () => this.news.year)
+    this.rivers = new Rivers(this.here, this.puffs, this.book, () => this.afoot.look(), (blow) => this.works.hands.answerers.send(blow))
+    this.fire = new Fire(this.here, this.ship, ports.input)
     const { here, ship, puffs, tracks, spread } = this
     this.works = new Works({ here, ship, puffs, tracks, needs, finds, gear, pilot: this.afoot.pilot, yard: noYard(), water: (at) => waterAt(here, spread.patches, this.news, at), sow: (at) => spread.wade(at, this.news), worldOf: (limb) => ports.worldOf(limb), folk: this.villages.folk })
     this.table = new HandTable(this.works.bench, this.works.hands.loose)
     this.glass = new Glass(this.works, ports.input)
+    this.shores = new Shores(this.here, this.villages.folk, (who, by) => this.wrong(who, by, true))
+    this.works.hands.answerers.add(new RiverAnswers(this.here, this.rivers, this.lean))
     this.works.hands.answerers.add(new FolkAnswers(this.here, this.villages.folk, (who, by, careless) => this.wrong(who, by, careless)))
     this.danger = new Danger({ works: this.works, deeds: this.deeds, calm: ports.calm, year: () => this.news.year, folk: () => this.villages.folk.all })
     this.villages.folk.minds = (dt, who) => this.danger.minds(dt, who)
@@ -186,6 +203,8 @@ export class LandScene implements Scene {
     }
     this.lands.step(dt, this.news.prep, this.ship, this.news.turn)
     this.villages.step(dt, this.guests, this.board.dream, this.board.sleep.asleep)
+    this.rivers.step(dt, this.spread.shown(this.news), this.phase === 'foot' ? this.afoot.pilot : null)
+    this.shores.step(dt, this.rivers.live)
     this.starless.step(this.news.star === 'burns' ? 0 : 1, dt)
     this.dark = Math.max(0, this.dark - dt / DOOR_S)
     this.follow(dt, this.fall)
@@ -261,12 +280,13 @@ export class LandScene implements Scene {
     const smoke = will.click !== null && afar.hit(will.click.x, will.click.y)
     if ((smoke || afar.isPushed(dt, ship, will)) && this.voyage.follows()) {
       this.phase = 'hop'
-    } else if (will.click !== null && !smoke) {
-      if (ship.isAt(here, will.click.x, will.click.y)) {
-        this.phase = 'up'
-      } else {
-        ship.goal = this.even(here.under(will.click.x, will.click.y))
-      }
+    }
+    const lead = this.fire.step(dt, will, smoke ? null : will.click)
+    const { tap } = this.fire
+    if (tap !== null && ship.isAt(here, tap.x, tap.y)) {
+      this.phase = 'up'
+    } else if (tap !== null) {
+      ship.goal = this.even(here.under(tap.x, tap.y))
     }
     if (will.rise) {
       this.phase = 'up'
@@ -277,6 +297,13 @@ export class LandScene implements Scene {
       ship.goal = this.even(ship)
     }
     const { push } = this.ports.needs
+    if (lead !== null) {
+      this.fire.burn(dt, this.works.hands.answerers)
+      ship.goal = lead
+      ship.seek(dt, FIRE.fast, push, here)
+      ship.goal = null
+      return { high: FIRE.high, power: 1, legs: 1, door: 0 }
+    }
     if (ship.goal === null) {
       ship.fly(dt, will.x * LOW.push * push, will.y * LOW.push * push, !will.keys, here)
     } else if (ship.seek(dt, LOW.fast, push, here)) {
@@ -312,6 +339,10 @@ export class LandScene implements Scene {
 
   private foot(dt: number, told: Will): Trim {
     const will = this.voyage.seeks(told) ? { ...told, click: null } : told
+    if (this.works.hands.held.item === null && this.lean.step(dt, this.rivers.stone, will, this.ports.input, this.afoot.pilot, besides(this.works.hands.nearby.thing, this.villages.folk.all))) {
+      this.works.hands.drop()
+      return { ...STILL, door: 1 }
+    }
     if (this.afoot.step(dt, will, this.ports.input, this.works, (x, y) => this.ship.isAt(this.here, x, y))) {
       this.phase = 'in'
       this.wait = 0
@@ -387,7 +418,8 @@ export class LandScene implements Scene {
     near.step(dt, this.nearest, lean?.fits)
     this.w = near.w
     this.h = near.h
-    camera.follow(dt, this.phase === 'foot' ? this.afoot.springs.eye : this.board.eye(ship, this.villages.hearth ?? this.spread.patches[0]), ship, near, lean)
+    const on = this.phase === 'foot' ? this.afoot.springs.eye : this.board.eye(ship, this.villages.hearth ?? this.spread.patches[0])
+    camera.follow(dt, on, ship, near, lean, Math.max(0, here.height(on.col, on.row)))
     if (way.q < 1) {
       way.look(here, ship, fall, this.w, this.h, this.phase === 'down')
     } else {

@@ -78,6 +78,7 @@ function coldOf({ land }: Bed): (col: number, row: number, grain: number) => num
 /* When life, wood, tide and snow come to each cell of the picture, read from the wood at its full height. Before a house is there, snow lies on its place as all about it: `wild` has the cells seen then. */
 function placesOf(bed: Bed, f: Field, p: Picture, from: Cell, wild: Int32Array): Uint32Array {
   const out = new Uint32Array(CELLS)
+  const { sea } = bed
   const cold = coldOf(bed)
   const homesTo = FIRST_OWNER + bed.villages.hamlets.length * OWNERS
   for (let o = 0; o < CELLS; o++) {
@@ -90,8 +91,10 @@ function placesOf(bed: Bed, f: Field, p: Picture, from: Cell, wild: Int32Array):
     const chance = own > 0 ? hash(own, 5) : clamp(bed.land.noise.at(col / 7, row / 5) * 1.2 - 0.1)
     const order = Math.floor(clamp((far / ORDER.far) * ORDER.way + chance * ORDER.chance, 0, 0.999) * ORDERS)
     const reach = bed.soon[c] === 0 ? REACH.never : Math.min(REACH.never, Math.floor((far * 255) / bed.soon[c] / REACH.cells))
-    const way = Math.min(SHORE.most, Math.round(bed.far[c] * SHORE.steps) + 1)
-    const shore = own > 0 ? SHORE.most : WATERS.has(f.matTop[c]) ? -way : way - 1
+    const way = Math.min(SHORE.most, Math.round(sea.far[c] * SHORE.steps) + 1)
+    /* A lake and a river have no tide. */
+    const water = WATERS.has(f.matTop[c]) ? (sea.wet[c] > 0 ? -way : -SHORE.most) : way - 1
+    const shore = own > 0 ? SHORE.most : water
     const homes = own >= FIRST_OWNER && own < homesTo
     const x = homes ? wild[o] % f.w : col
     const y = homes ? Math.floor(wild[o] / f.w) : row

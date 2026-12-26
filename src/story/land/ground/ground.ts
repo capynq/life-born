@@ -4,6 +4,7 @@ import type { PlaceKind } from '../../grow/places'
 import type { Cell } from '../here'
 import type { Given } from '../../village/gifts'
 import type { Hamlet, People, Rooted } from '../../village/village'
+import type { KeptRiver, Held } from '../../river/keep/course'
 import type { Islet, Yonder, YonderAsk } from '../../yonder/yonder'
 
 /* A stone that lies about, in cells of the ground. */
@@ -66,6 +67,12 @@ export interface Ground {
   yonder?: Yonder
   /* Small islands off the shores. */
   isles?: Islet[]
+  /* A lake in its hills that a stone still holds back; its water is not laid. */
+  lake?: Held
+  /* The numbers of the rivers that were laid with it. */
+  laid?: number[]
+  /* Life covers its land by itself. */
+  bears?: boolean
   /* What the place itself is rich in, as the marks on the world's disc tell. */
   holds: PlaceKind | null
   /* How far the heat that will end its life shows, 0 to 1; set by the page as the years pass. */
@@ -100,6 +107,8 @@ export interface GroundAsk {
   /* Where she stands by now: whatever they build or sow they leave her that place, and no new village comes close. */
   stood?: Cell | null
   yonder?: YonderAsk
+  /* The rivers that were made on this world, each with its ground. */
+  rivers?: readonly KeptRiver[]
 }
 
 /* All that can be asked of the worker. */

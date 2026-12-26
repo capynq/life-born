@@ -57,6 +57,11 @@ export class Afoot {
     return { col: this.ship.col, row: this.ship.row + LADDER.row }
   }
 
+  /* The ground has become another: his way is looked for anew. */
+  look(): void {
+    this.floor.forget()
+  }
+
   out(to: Cell | null = null): void {
     const { door } = this
     this.next = to === null ? null : nearestShallow(this.here, to)
@@ -246,7 +251,7 @@ export class Afoot {
     const { pilot, puffs, tracks } = this
     if (this.here.wet(pilot.col, pilot.row) === 0) {
       tracks.print(pilot.col + (Math.floor(pilot.gait * 2) % 2 === 0 ? -1 : 1), pilot.row)
-      puffs.add({ x: pilot.col, y: pilot.row, z: 0, vx: 0, vy: 0, vz: 4, life: 0.5, r: 0.9, grow: 1.6, c: puffs.dust, a: 0.35 })
+      puffs.add({ x: pilot.col, y: pilot.row, z: 0, vx: 0, vy: 0, vz: 4, life: 0.5, r: 0.9, grow: 1.6, c: puffs.dust, a: 0.35, on: this.here.height(pilot.col, pilot.row) })
       return
     }
     tracks.ring(pilot.col, pilot.row)

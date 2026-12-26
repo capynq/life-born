@@ -35,17 +35,17 @@ export interface Laid {
 const FREE: Laid = { hamlets: [], ruins: [], taken: () => false, felled: () => false }
 
 function takenBy(h: Hamlet, col: number, row: number, r: number): boolean {
-  const { hearth, huts, plots, water } = h
+  const { hearth, huts, plots, clearTo } = h
   const at = { col, row }
   if (onKeepsakes(h.keepsakes, at, r + 4) || apart(at, hearth) < CLEAR.hearth + r || huts.some((k) => apart(at, k) < k.r + CLEAR.hut + r || apart(at, k.out) < CLEAR.out + r) || plots.some((p) => !clearOf(p, at, CLEAR.plot + r))) {
     return true
   }
   /* The way to the water. */
-  if (water === null) {
+  if (clearTo === null) {
     return false
   }
-  const x = water.col - hearth.col
-  const y = (water.row - hearth.row) / FORE
+  const x = clearTo.col - hearth.col
+  const y = (clearTo.row - hearth.row) / FORE
   const long = x * x + y * y || 1
   const k = Math.max(0, Math.min(1, ((col - hearth.col) * x + ((row - hearth.row) / FORE) * y) / long))
   return apart(at, { col: hearth.col + x * k, row: hearth.row + y * k * FORE }) < CLEAR.way + r

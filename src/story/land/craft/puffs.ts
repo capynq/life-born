@@ -22,6 +22,8 @@ export interface Puff {
   a: number
   /* How hard it is pulled down; 0 floats. */
   fall?: number
+  /* How high the ground lies that it came from. */
+  on?: number
 }
 
 interface Flying extends Required<Puff> {
@@ -41,7 +43,7 @@ export class Puffs {
 
   add(p: Puff): void {
     if (this.all.length < MOST) {
-      this.all.push({ fall: 0, ...p, age: 0 })
+      this.all.push({ fall: 0, on: 0, ...p, age: 0 })
     }
   }
 
@@ -50,19 +52,19 @@ export class Puffs {
     const fire = power.x * (q >= 1 ? 1 : smooth(0.8, 0.97, q))
     if (fire > 0.15 && here.ground !== null) {
       const low = Math.min(1, Math.max(0, 1 - (z.x - 4) / 60))
-      this.blow(col, row, fire * low, here.wet(col, row) > 0, dt)
+      this.blow(col, row, fire * low, here.wet(col, row) > 0, dt, here.height(col, row))
     }
   }
 
   /* The ring the engines blow outward: dust from dry ground, white water from wet. */
-  blow(x: number, y: number, power: number, wet: boolean, dt: number): void {
+  blow(x: number, y: number, power: number, wet: boolean, dt: number, on = 0): void {
     this.due += dt * 46 * power
     for (; this.due >= 1; this.due--) {
       const k = this.n++
       const a = hash(k, 51) * TAU
       const v = 34 + 46 * hash(k, 52)
       const q = 8 + 10 * hash(k, 53)
-      const out = { x: x + Math.cos(a) * q, y: y + Math.sin(a) * q * FORE, z: 1, vx: Math.cos(a) * v, vy: Math.sin(a) * v * FORE }
+      const out = { x: x + Math.cos(a) * q, y: y + Math.sin(a) * q * FORE, z: 1, vx: Math.cos(a) * v, vy: Math.sin(a) * v * FORE, on }
       this.add(
         wet
           ? { ...out, vz: 16 + 26 * hash(k, 54), life: 0.7 + 0.4 * hash(k, 55), r: 0.8, grow: 0.8, c: SPRAY[1], a: 0.75 * power, fall: 60 }
@@ -106,7 +108,7 @@ export class Puffs {
   paint(s: Screen, x: (col: number) => number, y: (row: number) => number, back: number, front: number): void {
     for (const p of this.all) {
       if (p.y >= back && p.y < front) {
-        paintPuff(s, p, Math.round(x(p.x)), Math.round(y(p.y) - p.z))
+        paintPuff(s, p, Math.round(x(p.x)), Math.round(y(p.y) - p.z - p.on))
       }
     }
   }

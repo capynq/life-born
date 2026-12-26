@@ -10,6 +10,7 @@ import type { Needs } from '../flight/needs'
 import type { Sheet } from '../globes/globeClient'
 import type { Limb } from '../grow/grown'
 import type { Finds } from '../hands/finds'
+import type { RiverLog } from '../river/keep/log'
 import type { People } from '../village/village'
 import type { Near } from './near/near'
 
@@ -78,6 +79,7 @@ export interface LandPorts {
   /* What he wears and what was done; without them, as at the beginning. */
   gear?: Gear
   deeds?: Deeds
+  rivers?: RiverLog
   calm: boolean
   /* The picture of the world she lands on, at radius `r`, as it stood when she began. */
   face(r: number, nowS: number): Sheet | null

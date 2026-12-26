@@ -7,6 +7,10 @@ export interface Lie {
   h: number
   top: Int16Array
   wet: Uint8Array
+  /* Where it stood before any river was made, if that is told. */
+  own?: Uint8Array
+  /* The ways of the rivers that were made here, from place to place. */
+  banks?: readonly Cell[]
 }
 
 export const cellOf = (lie: Pick<Lie, 'w' | 'h'>, col: number, row: number): number => {

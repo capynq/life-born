@@ -6,6 +6,7 @@ import { FlightScene } from './play/flightScene'
 import { Landings } from './play/landings'
 import type { Loop } from './play/loop'
 import type { Stage } from './play/stage'
+import { seekRivers } from './river/devRiver'
 import type { Stood } from './station/ofStar'
 import type { Kind } from './station/plans/plan'
 import { YARD as YEARS } from './station/yard/growth.constants'
@@ -55,6 +56,9 @@ const besideBelt: Journey['first'] = {
 /* `&rock` in the address: he wears the push glove, and a burning rock comes soon after he steps out. */
 const ROCK_PARAM = 'rock'
 
+/* `&river` in the address: she comes down by a lake, with `&river=ice` on snow. */
+const RIVER_PARAM = 'river'
+
 /* `window.__story`, for tests and tools in dev builds. */
 export function wireDevStory(ports: Ports): void {
   const { loop, link, journey } = ports
@@ -65,6 +69,10 @@ export function wireDevStory(ports: Ports): void {
   journey.stationFirst = params.has(STATION_PARAM) && params.get(STATION_PARAM) !== YARD
   journey.first = params.has(BELT_PARAM) ? besideBelt : null
   journey.rockFirst = params.has(ROCK_PARAM)
+  const river = params.get(RIVER_PARAM)
+  if (river !== null) {
+    seekRivers(river)
+  }
   if (params.get(STATION_PARAM) === YARD) {
     let risen = NaN
     journey.makersOf = () => {

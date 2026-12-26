@@ -14,6 +14,7 @@ import type { Cell } from '../land/here'
 import { LEAP } from '../leap/leap.constants'
 import { apart } from '../village/lay/lie'
 import { bodiesOf, nearestThing, takerOf, villagerBy } from './near/about'
+import { dam, lead } from '../river/hints/cues'
 import type { Act, Cue, Place, Toward } from './cue'
 import { isScan } from './echo/holds'
 import { GROUND_CUE } from './hints.constants'
@@ -45,6 +46,8 @@ export class GroundCues {
   private edge: Toward | null = null
   /* How often the rock that falls was pushed. */
   private pushed = 0
+  /* How many streams he has set free on this ground: while they are new, no hint for a ball of water lies over them. */
+  private streams = 0
 
   constructor(private readonly land: LandScene, private readonly input: Input, private readonly did: (act: Act) => void) {
     this.at = new Placing(land)
@@ -87,9 +90,19 @@ export class GroundCues {
     if (this.looked.told(land.glass.scan.ray)) {
       this.did('scan')
     }
+    this.turned()
     this.hands()
     this.walked()
     this.leaps()
+  }
+
+  /* One more was set free. */
+  private turned(): void {
+    const { live } = this.land.rivers
+    if (live.length > this.streams) {
+      this.did('turn')
+    }
+    this.streams = live.length
   }
 
   /* Up and down again, and over something he could not have walked. */
@@ -183,8 +196,11 @@ export class GroundCues {
   }
 
   private low(): (Cue | null)[] {
-    const { here, ship } = this.land
-    return [this.smoke(), this.scan(ship), { act: 'land', film: 'down', x: here.x(ship.col), y: here.y(ship.row, ship.col) - ship.z.x - GROUND_CUE.ship }]
+    const { here, ship, fire } = this.land
+    if (fire.on) {
+      return []
+    }
+    return [lead(this.land), this.smoke(), this.scan(ship), { act: 'land', film: 'down', x: here.x(ship.col), y: here.y(ship.row, ship.col) - ship.z.x - GROUND_CUE.ship }]
   }
 
   private aboard(): (Cue | null)[] {
@@ -222,7 +238,7 @@ export class GroundCues {
     }
     const walk = this.walks ? null : this.at.under(this.at.onGround('walk', pilot, -GROUND_CUE.under))
     const leap = afoot.springs.may(works) ? { ...this.at.overHim(this.edge === null ? 'spring' : 'over'), toward: this.edge ?? undefined } : null
-    return [walk, leap, this.take(), danger.passed ? null : this.scoop(), this.scan(pilot), this.smoke(), this.home()]
+    return [walk, leap, dam(this.land, this.at), this.take(), danger.passed ? null : this.scoop(), this.scan(pilot), this.smoke(), this.home()]
   }
 
   /* His flame burns where the seam is closed already: it has to go on along it. */
@@ -300,7 +316,7 @@ export class GroundCues {
   /* Not while any of those who live here are about him, or come to him with something, unless a house of theirs burns. */
   private scoop(burns = false): Cue | null {
     const { works, here, villages: { folk }, afoot: { pilot: him } } = this.land
-    if (!burns && folk.all.some((k) => !k.hidden && (k.bears !== null || apart(k, him) < GROUND_CUE.company))) {
+    if (!burns && (this.streams > 0 || folk.all.some((k) => !k.hidden && (k.bears !== null || apart(k, him) < GROUND_CUE.company)))) {
       return null
     }
     const at = this.pointed

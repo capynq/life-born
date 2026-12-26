@@ -3,6 +3,7 @@ import type { Screen } from '../../base/screen'
 import type { Input } from '../../flight/input'
 import { palmOf } from '../../glove/paintGlove'
 import type { Works } from '../../hands/works'
+import type { Rivers } from '../../river/rivers'
 import { paintKnobs } from '../../knob/paintKnobs'
 import type { Danger } from '../../danger/danger'
 import type { Villages } from '../../village/villages'
@@ -68,6 +69,7 @@ export interface Seen {
   readonly works: Works
   readonly villages: Villages
   readonly danger: Danger
+  readonly rivers: Rivers
   readonly glass: Glass
   readonly afoot: Afoot
   readonly near: Near
@@ -223,18 +225,19 @@ export class Picture {
 
   /* All that stands on the ground, from the furthest row to the nearest. */
   private standing(p: Screen, g: Ground, stand: Stand | null): void {
-    const { here, ship, puffs, way, phase, wait, tracks, works, afoot, glass, villages, danger, board, t } = this.scene
+    const { here, ship, puffs, way, phase, wait, tracks, works, afoot, glass, villages, danger, rivers, board, t } = this.scene
     if (p instanceof NearScreen && p.fine > 1) {
       paintPebbles(p, here, g)
     }
     if (way.q >= 1) {
       p.smoothly(() => paintPrints(p, here, g.yonder?.prints ?? []))
+      rivers.paint(p)
       tracks.paint(p, here)
       p.smoothly(() => afoot.springs.brink.paint(p, puffs.dust))
       danger.under(p)
     }
     const out = phase === 'foot' || (phase === 'in' && wait < LADDER.seen)
-    const things = [...(stand === null ? [] : [{ row: ship.row, paint: () => p.carry(stand.x, stand.y - stand.z, () => this.craft(p, stand)) }]), ...works.standing(p, g), ...villages.standing(p, t, board.dream), ...(board.dream.share > 0 ? [] : danger.standing(p)), ...(out ? afoot.things(p, t, this.holds(), () => this.borne(p)) : [])].sort((a, b) => a.row - b.row)
+    const things = [...(stand === null ? [] : [{ row: ship.row, paint: () => p.carry(stand.x, stand.y - stand.z, () => this.craft(p, stand)) }]), ...works.standing(p, g), ...rivers.standing(p), ...villages.standing(p, t, board.dream), ...(board.dream.share > 0 ? [] : danger.standing(p)), ...(out ? afoot.things(p, t, this.holds(), () => this.borne(p)) : [])].sort((a, b) => a.row - b.row)
     let from = -Infinity
     for (const k of things) {
       puffs.paint(p, (c) => here.x(c), (r) => here.flat(r), from, k.row)

@@ -21,6 +21,6 @@ Built and parked beside the game: gifts and villagers, the push glove and the bu
 
 ## Notes
 
-Landed: gifts, the push glove, the stations (watch post, relay, shipyard). Left on the stations: rooms and the dark state of an ended people, the glove's use there, far hints that point by left and right alone when the thing is on another level (`src/story/station/hullCues.ts`).
+Landed: gifts, the push glove, the stations (watch post, relay, shipyard), the rivers. Left: the hot world. Left on the stations: rooms and the dark state of an ended people, the glove's use there, far hints that point by left and right alone when the thing is on another level (`src/story/station/hullCues.ts`).
 
 Seventh in order: gifts, glove, stations, river, hot world. Later: building together, first peoples assured near the first star (seed 11 had none). Part of LB-153.

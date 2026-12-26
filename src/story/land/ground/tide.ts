@@ -66,13 +66,18 @@ export function layShelves(f: Field, land: WideLand, far: Float32Array, molten: 
   return wet
 }
 
-/* The ground with its water drawn back by the heat: what the water has left is dry for feet, boats and picture alike. The same ground while nothing has changed. */
+/* The ground with its sea drawn back by the heat: what the water has left is dry for feet, boats and picture alike, and only ever dries further. The same ground while nothing has changed; the new one keeps the map of its water, as a river may still be running into it. */
 export function drawnBack(g: Ground, heat: number): Ground {
   g.heat = heat
   const ebb = g.molten ? 0 : Math.round(heat * HEAT.ebb * 2)
-  if (ebb === (g.ebb ?? 0)) {
+  if (ebb <= (g.ebb ?? 0)) {
     return g
   }
-  const sea = g.sea ?? g.wet
-  return { ...g, sea, ebb, wet: sea.map((deep, u) => (g.shore[u] < ebb ? 0 : deep)) }
+  const sea = g.sea ?? g.wet.slice()
+  for (let u = 0; u < sea.length; u++) {
+    if (sea[u] !== 0 && g.shore[u] < ebb) {
+      g.wet[u] = 0
+    }
+  }
+  return { ...g, sea, ebb }
 }

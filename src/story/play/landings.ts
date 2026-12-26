@@ -45,6 +45,7 @@ export interface LandingPorts {
   finds: LandPorts['finds']
   gear: LandPorts['gear']
   deeds: LandPorts['deeds']
+  rivers: LandPorts['rivers']
   /* An act the hints show was done. */
   did(act: Act): void
   /* She can leap to other stars. */
@@ -67,9 +68,9 @@ export class Landings implements Scene {
   private nowS = 0
 
   constructor(private readonly ports: LandingPorts) {
-    const { input, flight, calm, sow, runTo, finds, gear, deeds } = ports
+    const { input, flight, calm, sow, runTo, finds, gear, deeds, rivers } = ports
     this.land = new LandScene({
-      dash: ports.scene.dash, input, near: ports.near, needs: flight.needs, finds, gear, deeds, calm, sow, runTo,
+      dash: ports.scene.dash, input, near: ports.near, needs: flight.needs, finds, gear, deeds, rivers, calm, sow, runTo,
       face: (r, nowS) => (this.world === null ? null : ports.globes.world(this.world.id, r, this.light, this.time, nowS)),
       behind: (s, x, y, r, nowS) => this.behind(s, x, y, r, nowS),
       before: (s, x, y, r, nowS) => this.before(s, x, y, r, nowS),

@@ -11,6 +11,7 @@ import { knobPlace } from '../knob/knobPlace'
 import { knobSeed } from '../knob/knobSpot'
 import { oldKnobSight } from '../knob/oldKnob'
 import { FORE } from '../land/ground/ground.constants'
+import { damSights } from '../river/hints/sight'
 import type { Look, Sight } from './pick'
 import { AGE_INK, GLASS, HURT, IRON, LIFE, OLD, OWN, OWN_ID, STUFF, WATER, WORDS } from './scan.constants'
 import type { Stuff } from './stuffs'
@@ -105,6 +106,6 @@ export function sightsOf(works: Works, growing: Growing, stuffs: readonly Stuff[
     return { id: `stone${n}`, x: k.col, y: seenAt(here, k) + k.r * 0.2, rx: Math.max(3, k.r), ry: Math.max(2.5, k.r * 0.85), model: 'stone', seed: n, c: STUFF[word], word }
   })
   const free = stones.filter((s) => yard.wreck === null || Math.hypot(s.x - yard.wreck.col, s.y - seenAt(here, yard.wreck)) > HULK.round * 0.7)
-  const all = [...free, ...yard.things.map((k) => thingSight(k, seenAt(here, k))), ...oldSights(works), ...ownSights(works), ...grownSight(works, growing), ...knobSights(works), ...poolSights(works, l), ...yonderSights(works, l), ...oldKnobSight(works)]
+  const all = [...free, ...yard.things.map((k) => thingSight(k, seenAt(here, k))), ...oldSights(works), ...ownSights(works), ...grownSight(works, growing), ...knobSights(works), ...poolSights(works, l), ...yonderSights(works, l), ...damSights(here, l), ...oldKnobSight(works)]
   return all.filter((s) => Math.abs(s.x - l.x) < l.reach + MARGIN && Math.hypot(s.x - l.x, s.y - l.y) - Math.max(s.rx, s.ry) < l.reach)
 }

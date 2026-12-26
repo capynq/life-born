@@ -23,6 +23,8 @@ import { layWoods } from './woods'
 import { layVillages, raiseVillages, type Laid, type Taken } from '../../village/lay/layVillages'
 import { openDoors } from '../../village/lay/raise'
 import { inkOfPeople } from '../../village/dyes'
+import { layWaters } from '../../river/keep/layWaters'
+import type { Held } from '../../river/keep/course'
 import { deepen } from '../../yonder/ground/deepen'
 import { layIslets } from '../../yonder/ground/islets'
 import { CleftPlan } from '../../yonder/ground/cleftPlan'
@@ -69,6 +71,12 @@ function isDry(world: GroundWorld): boolean {
   return wet < world.surface.terrain.length * DRY_SHARE
 }
 
+/* How deep one stands in the sea, and the way to its shoreline. */
+interface Sea {
+  wet: Uint8Array
+  far: Float32Array
+}
+
 /* A piece of a world before anything grows on it, with all that is known of it. */
 export interface Bed {
   world: GroundWorld
@@ -80,6 +88,8 @@ export interface Bed {
   far: Float32Array
   wet: Uint8Array
   soon: Uint8Array
+  /* The sea as it lay before any river and lake: only it has a tide. */
+  sea: Sea
   /* The villages that stand on it, and what they keep free. */
   villages: Laid
   stones: Stone[]
@@ -89,12 +99,13 @@ export interface Bed {
   yonder: Yonder | null
   plan: CleftPlan | null
   isles: Islet[]
+  lake: Held | null
   holds: PlaceKind | null
   side: number
   up: number
 }
 
-export function layBed({ prep, cell: asked, find, marks = false, home = null, people, light: way, time, turn, known = [], stood = null, given, yonder: ask }: Omit<GroundAsk, 'key' | 'ship'>): Bed {
+export function layBed({ prep, cell: asked, find, marks = false, home = null, people, light: way, time, turn, known = [], stood = null, given, yonder: ask, rivers = [], whole = true }: Omit<GroundAsk, 'key' | 'ship'> & { whole?: boolean }): Bed {
   const hang = hangOf(prep, way, time, turn)
   const world = groundWorldOf(prep, hang.season)
   const { cols } = world.surface
@@ -116,12 +127,18 @@ export function layBed({ prep, cell: asked, find, marks = false, home = null, pe
   const isles = molten || yonder !== undefined ? [] : layIslets(f, land.noise, open, site.key)
   const far = isles.length === 0 ? open : shoreDistances(f.matTop, f.w)
   const wet = layShelves(f, land, far, molten)
+  const sea = { wet: wet.slice(), far: far.slice() }
+  const dry = isDry(world)
+  const waters = layWaters({ f, far, wet, bears: world.rung > 0 }, { rivers: rivers.filter((k) => k.spot === cell), lakes: plan !== null || molten || isAirless(world.surface) ? 'none' : dry ? 'ice' : 'any', key: site.key, noise: land.noise, whole })
   const soon = soonOf(f, land, far, wet)
   const cleft = plan === null || inside === null ? null : layCleft(f, plan, inside, soon, wet)
-  const lie = { w: f.w, h: f.h, top: f.top, wet }
+  const lie = { w: f.w, h: f.h, top: f.top, wet: waters.wet, own: waters.own, banks: waters.banks }
+  /* Whoever comes back finds the villages by the water as he left them. */
+  const homes = known.length > 0 ? known : rivers.filter((k) => k.spot === cell).flatMap((k) => k.homes ?? [])
   /* No one settles where the ground is torn open. */
-  const villages = layVillages(f, lie, land.noise, world, { people: plan === null ? people : null, spot: cell, known, stood, given })
-  return { world, cell, site, land, f, far, wet, soon, villages, stones: layStones(f, land, site.key, villages.taken, plan), yonder: cleft, plan, isles, dry: isDry(world), molten, holds: placeBy(places, cell, cols, 0)?.kind ?? null, ...sunOver(hang, cell) }
+  const laid = layVillages(f, lie, land.noise, world, { people: plan === null ? people : null, spot: cell, known: homes, stood, given })
+  const villages = { ...laid, taken: (col: number, row: number, r: number) => laid.taken(col, row, r) || waters.taken(col, row, r) }
+  return { world, cell, site, land, f, far, wet, soon, sea, villages, stones: layStones(f, land, site.key, villages.taken, plan), yonder: cleft, plan, isles, dry, molten, lake: waters.lake, holds: placeBy(places, cell, cols, 0)?.kind ?? null, ...sunOver(hang, cell) }
 }
 
 /* What stays free of trees: what the villages need, and what they have felled. */
@@ -129,26 +146,29 @@ export const clearedBy = ({ taken, felled }: Laid): Taken => (col, row, r) => ta
 
 /* The ground about a cell of a world: the game's own near ground, larger, with stones, woods and the way into the water. */
 export function bakeGround(ask: Omit<GroundAsk, 'key'>): Ground {
-  const { world, cell, site, land, f, far, wet, soon, villages, stones, dry, molten, holds, yonder, plan, isles, side, up } = layBed(ask)
+  const { world, cell, site, land, f, far, wet, sea, soon, villages, stones, dry, molten, holds, yonder, plan, isles, lake, side, up } = layBed({ ...ask, whole: false })
   const { hamlets, ruins } = villages
   let trees: Tree[] = []
   raiseVillages(f, villages)
   const floor = f.top.slice()
+  const built = f.owner.slice()
   if (world.rung >= LAND_RUNG || hamlets.length > 0) {
     trees = layWoods(f, land, clearedBy(villages), ask.ship, 1, plan)
   }
+  /* A crown hides the sea and the shore; the water of a river or a lake is there under it still. */
   for (let o = 0; o < wet.length; o++) {
-    wet[o] = f.owner[o] === 0 ? wet[o] : 0
+    wet[o] = f.owner[o] === 0 || (built[o] === 0 && sea.wet[o] === 0) ? wet[o] : 0
   }
   const inks = mixInks(world, site, dry, side, up, inkOfPeople(ask.people))
   const { tones, cell: shown } = light(f, side, up)
   for (const h of hamlets) {
     openDoors(f, h, shown, (o, mat) => (tones[o] = (mat << MAT_AT) | DOOR_LIGHT))
   }
+  const laid = (ask.rivers ?? []).filter((k) => k.spot === cell).map((k) => k.id)
   const ground: Ground = {
     w: FRAME.w, h: FRAME.h, rows: f.h, tones, cell: shown, ink: new Uint32Array(tones.length), bare: inks.bare, green: inks.green, top: f.top, floor, wet,
     shore: Uint8Array.from(far, (d) => Math.min(255, Math.round(d * 2))), soon, spot: cell, sun: inks.way, dust: inks.dust,
-    dry, airless: isAirless(world.surface), molten, stones, trees, hamlets, ruins, holds, ...(yonder === null ? {} : { yonder }), ...(isles.length === 0 ? {} : { isles }),
+    dry, airless: isAirless(world.surface), molten, stones, trees, hamlets, ruins, holds, ...(yonder === null ? {} : { yonder }), ...(isles.length === 0 ? {} : { isles }), ...(lake === null ? {} : { lake }), ...(laid.length === 0 ? {} : { laid }), ...(world.rung < LAND_RUNG ? {} : { bears: true }),
   }
   for (let row = 0; row < FRAME.h; row++) {
     layRow(ground, row, 0, FRAME.w, 0, [])
