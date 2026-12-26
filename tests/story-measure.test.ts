@@ -15,6 +15,7 @@ import { Whole } from '../src/story/view/whole'
 import { FITS, GROWS } from '../src/story/view/whole.constants'
 import { ringSpecFor } from '../src/surface/rings'
 import { openAge600 } from './helpers/storyStar'
+import { asFirst } from './helpers/yardRig'
 
 const { frame, seed } = openAge600()
 const SEEDS = 24
@@ -100,7 +101,7 @@ describe('sizes that read right side by side', () => {
 
   test('a post is smaller than any moon and a yard than most; neither holds a size while the view closes in', () => {
     const { planet } = moons[0]
-    for (const plan of [...Object.values(PLANS), yardPlan(() => ({ ship: 0, grown: 0, bays: 0, on: new Set<number>() }))]) {
+    for (const plan of [...Object.values(PLANS), yardPlan(asFirst, () => ({ ship: 0, grown: 0, bays: 0, on: new Set<number>() }))]) {
       const berth = new Berth(planet, plan)
       const wide = (zoom: number): number => (berth.size(zoom) * plan.box.w) / zoom
       expect(wide(1)).toBeLessThan(2 * planet.r * (plan.rests === undefined ? MOON.least : MOON.most))

@@ -1,15 +1,14 @@
 import { mix, smooth } from '../../base/math'
-import { layShip, type ShipLook } from '../look/yard/ship'
 import { layNearSide } from '../look/yard/slip'
 import { LIT } from '../look/yard/house.constants'
 import type { Spot } from '../plans/plan'
-import { HULL, SHIP_BOX, SLIP } from '../plans/yard.constants'
+import type { ShipLook } from '../ships/make'
+import { SHIP_BOX, SHIP_MIDDLE as MIDDLE, SLIP } from '../plans/yard.constants'
 import { Faraway } from '../view/faraway'
 import { Piece } from './piece'
 import { LEAVES, WIDE } from './yard.constants'
 import { YardSheets } from './yardSheets'
 
-const MIDDLE = { x: (HULL.x0 + HULL.x1) / 2, y: HULL.y } as const
 /* Where she turns to, and where she is lost to sight. */
 const TURNS = { x: MIDDLE.x + LEAVES.out + 260, y: -760 } as const
 const GONE = { x: 40, y: -700 } as const
@@ -39,7 +38,7 @@ export class Leaving {
 
   private *make(from: YardSheets, sun: Spot): Generator<void> {
     const { ship, posts, bare, look } = this
-    yield* ship.make(sun, LIT, (p) => layShip(p, look))
+    yield* ship.make(sun, LIT, (p) => look.make.lay(p, look.hull))
     yield* this.shipFar.make()
     yield* posts.make(sun, LIT, function* near(p) { layNearSide(p) })
     yield* this.postsFar.make()

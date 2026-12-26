@@ -17,7 +17,7 @@ The owner about the shipyard: "looks incredible", and wants a lot of generated v
 
 ## Done when
 
-- [ ] Ships: hulls grown from the people's own family (the one Explore draws, `src/render/ships/family.ts`), by purpose: builder, freighter, colony ship, warship. Length, ribs, tanks, engines, bridge and skin differ, and each grows from keel to launch by the pilot's hands and by years.
+- [x] Ships: hulls grown from the people's own family (the one Explore draws, `src/render/ships/family.ts`), by purpose: builder, freighter, colony ship, warship. Length, ribs, tanks, engines, bridge and skin differ, and each grows from keel to launch by the pilot's hands and by years.
 - [ ] Yards: house, slips, cranes, bridges and ways laid out from the world's own seed and the people's nature, and one can always walk them (every deck, seat and way out is reached; a test over many seeds).
 - [ ] One people, one hand: its yards, ships in flight, towns and flag are seen to belong together; two peoples side by side are told apart at a glance.
 - [ ] Scenes: more than one ship at work, traffic that comes and goes, a launch with the folk watching, a yard at war, one left half built when its people ended.
@@ -29,3 +29,5 @@ The owner about the shipyard: "looks incredible", and wants a lot of generated v
 ## Notes
 
 In this order, each landed by itself: ships, yards, first steps, scenes, great works, meeting again. First steps are the owner's wish of 26 December too; what is seen from near is what Explore shows from above. Pictures of many seeds side by side first, judged before anything is wired. Starts after the rivers.
+
+Ships landed on 26 December: eight ways of building (`src/story/station/ships/`), the way from the people, purpose and shape from the ship's number (`ships/row.ts`). Next: yards laid out anew for each people, together with the rooms of LB-171; first steps in orbit go with the space age of LB-174.

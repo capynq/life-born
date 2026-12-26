@@ -4,14 +4,13 @@ import { COLD_BEAD, GAP } from '../../hands/things/inks.constants'
 import { LIT } from '../look/yard/house.constants'
 import { CRANE_BOX, layCrane } from '../look/yard/crane'
 import { Flag } from '../look/yard/flag'
-import { paintGlows, paintHerPanes } from '../look/yard/glows'
+import { paintGlows } from '../look/yard/glows'
 import { layAt, LoosePlates } from '../look/yard/loose'
 import { People } from '../look/yard/people'
-import { layLone } from '../look/yard/ship'
+import { Veil } from '../look/yard/veil'
 import type { Plate } from '../look/plate'
 import type { Spot } from '../plans/plan'
-import { HULL } from '../plans/yard.constants'
-import { seatBox } from '../yard/growth'
+import { paintHerPanes } from '../ships/panes'
 import { Leaving } from '../yard/leaving'
 import { painted, Piece } from '../yard/piece'
 import type { Yard } from '../yard/yard'
@@ -25,7 +24,6 @@ const SEAT: RGB = [255, 214, 150]
 const FLAME: RGB = [255, 250, 226]
 const HEAT: RGB = [255, 170, 80]
 const BLUE: RGB = [150, 205, 255]
-const BELLS = [-84, 0, 84] as const
 const FIRE: RGB = [176, 214, 255]
 
 /* From white over gold to silver, as a bead cools. */
@@ -38,6 +36,7 @@ export class YardView {
   private readonly crane = new Piece({ box: CRANE_BOX })
   private readonly craneFar = new Faraway(this.crane, true)
   private readonly loose = new LoosePlates()
+  private readonly veil = new Veil()
   private lone: { seat: number; p: Plate; cells: Uint32Array } | null = null
 
   constructor(private readonly yard: Yard, private readonly calm: boolean) {
@@ -73,11 +72,11 @@ export class YardView {
     if (z > 0.06) {
       paintHerPanes(s, leaving.look, rx, ry, z)
     }
-    const { burns } = leaving
-    for (const at of z > 0.05 ? BELLS : [0]) {
-      const [i, j] = [sx + (HULL.x1 + 96) * z, sy + (HULL.y + at) * z]
-      s.glow(i, j, 3 + 90 * z, FIRE, 0.75 * burns, 6)
-      s.glow(i, j, 1.5 + 34 * z, FLAME, 0.8 * burns, 4)
+    const { burns, look: { make: how } } = leaving
+    for (const at of z > 0.05 ? how.burns : how.burns.slice(0, 1)) {
+      const [i, j] = [sx + at.x * z, sy + at.y * z]
+      s.glow(i, j, 3 + 90 * z * at.k, FIRE, 0.75 * burns, 6)
+      s.glow(i, j, 1.5 + 34 * z * at.k, FLAME, 0.8 * burns, 4)
     }
     if (z < 0.05) {
       s.glow(cx, cy, 5, FIRE, 0.7 * burns, 4)
@@ -97,6 +96,7 @@ export class YardView {
       }
     }
     paintGlows(s, leaving?.loose === true ? { ...look, hull: yard.hull } : look, X, Y, g)
+    this.veil.take(s, yard.sheets.veil, X, Y, g)
     if (g > 0.25) {
       this.lift(s, X, Y, g)
       this.sits(s, X, Y, g)
@@ -112,6 +112,11 @@ export class YardView {
       })
     }
     this.flag.paint(s, X, Y, g, this.calm ? 0 : t)
+  }
+
+  /* What stands before all who are on her back, once more over them: the last call of each picture, after he is painted. */
+  before(s: Screen): void {
+    this.veil.put(s)
   }
 
   /* The crane, and what hangs in it. */
@@ -156,9 +161,9 @@ export class YardView {
 
   private alone(seat: number): { seat: number; p: Plate; cells: Uint32Array } {
     const { yard: { look, sun } } = this
-    const { x0, x1, top, foot } = seatBox(seat)
+    const { x0, x1, top, foot } = look.make.seat(seat)
     const from = Math.floor(Math.min(top(x0), top(x1 - 1)))
-    const steps = painted({ left: x0, top: from, w: x1 - x0, h: Math.ceil(Math.max(foot(x0), foot(x1 - 1))) - from + 1 }, sun, LIT, function* one(q) { layLone(q, look, seat) })
+    const steps = painted({ left: x0, top: from, w: x1 - x0, h: Math.ceil(Math.max(foot(x0), foot(x1 - 1))) - from + 1 }, sun, LIT, function* one(q) { look.make.lone(q, seat) })
     let step = steps.next()
     while (step.done !== true) {
       step = steps.next()
@@ -174,10 +179,10 @@ export class YardView {
     if (towed === null) {
       return
     }
-    const off = (k: number): number => Math.abs(seatBox(k).x0 + PLATE.wide - him.x)
+    const off = (k: number): number => Math.abs(yard.how.seat(k).x0 + PLATE.wide - him.x)
     const near = [...yard.seats].filter((k) => off(k) < SEATS.near).sort((a, b) => off(a) - off(b)).slice(0, SEATS.shown)
     near.forEach((k, n) => {
-      const { x0, x1, top, foot } = seatBox(k)
+      const { x0, x1, top, foot } = yard.how.seat(k)
       const a = (n === 0 ? 0.75 : 0.4) * (this.calm ? 1 : 0.8 + 0.2 * Math.sin(t * 1.6))
       const dot = (x: number, y: number): void => {
         if ((Math.round(x + y) & 3) < 2) {
@@ -212,6 +217,7 @@ export class YardView {
   /* What he has in hand, before him and all else: the gap he closes, the flame and its sparks. Cell for cell. */
   hand(s: Screen, X: number, Y: number, him: Spot): void {
     const { yard: { plates: { rim }, weld } } = this
+    this.before(s)
     if (rim !== null) {
       this.gap(s, X, Y)
     }

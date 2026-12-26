@@ -26,10 +26,11 @@ export function flatIn(p: Plate, { x0, y0, x1, y1 }: Box, skin: Skin, nx = 0, ny
 }
 
 /* Round bodies, along x and upright. */
-export function drumIn(p: Plate, x0: number, x1: number, y: number, r0: number, r1: number, skin: Skin): void {
+export function drumIn(p: Plate, x0: number, x1: number, at: number, r0: number, r1: number, skin: Skin): void {
+  const y = Math.floor(at)
   const { left, top, w, h } = p.box
   const slope = (r0 - r1) / (x1 - x0)
-  for (let x = Math.max(x0, left); x < Math.min(x1, left + w); x++) {
+  for (let x = Math.max(Math.ceil(x0), left); x < Math.min(x1, left + w); x++) {
     const r = r0 + ((r1 - r0) * (x - x0)) / (x1 - x0)
     for (let j = Math.max(-Math.floor(r), top - y); j < Math.min(r, top + h - y); j++) {
       const c = skin(x, y + j)
@@ -41,10 +42,11 @@ export function drumIn(p: Plate, x0: number, x1: number, y: number, r0: number, 
   }
 }
 
-export function towerIn(p: Plate, x: number, y0: number, y1: number, r: number, skin: Skin): void {
+export function towerIn(p: Plate, at: number, y0: number, y1: number, r: number, skin: Skin): void {
+  const x = Math.floor(at)
   const { left, top, w, h } = p.box
-  for (let y = Math.max(y0, top); y < Math.min(y1, top + h); y++) {
-    for (let i = Math.max(-r, left - x); i < Math.min(r, left + w - x); i++) {
+  for (let y = Math.max(Math.ceil(y0), top); y < Math.min(y1, top + h); y++) {
+    for (let i = Math.max(-Math.floor(r), left - x); i < Math.min(r, left + w - x); i++) {
       const c = skin(x + i, y)
       if (c !== null) {
         const u = clamp((i + 0.5) / r, -1, 1)

@@ -7,12 +7,14 @@ import { Landings } from './play/landings'
 import type { Loop } from './play/loop'
 import type { Stage } from './play/stage'
 import { seekRivers } from './river/devRiver'
+import { buildersOf } from './station/ofPeople'
 import type { Stood } from './station/ofStar'
 import type { Kind } from './station/plans/plan'
 import { YARD as YEARS } from './station/yard/growth.constants'
 import { newYard, workOf } from './station/yard/growth'
-import { dyeOf } from './village/dyes'
-import { chargeRowsOf } from '../ui/shieldPixels'
+import { PURPOSES } from './station/ships/people'
+import type { Asked, Builders } from './station/ships/row'
+import { WAYS, type WayName } from './station/ships/shipwright'
 
 interface Ports {
   loop: Loop
@@ -30,10 +32,26 @@ const JUMP_PARAM = 'jump'
 const STATION_PARAM = 'station'
 const RELAY: Kind = 'relay'
 const YARD: Kind = 'yard'
-const MADE_UP = { civ: 3, slot: -1, hue: 7, charge: 'whale', grown: 0.6 } as const
+const MADE_UP = { civ: 3, slot: -1, grown: 0.6 } as const
 const SHIP_YEARS = YEARS.ship / workOf(newYard(MADE_UP.civ, 0), YEARS.after + YEARS.ship)
 /* `&grown=0.9`: how far that ship is. */
 const GROWN_PARAM = 'grown'
+/* `&made=7&way=whale&purpose=colony`: the people of that number builds there, all its ships in that way and for that purpose. */
+const WAY_PARAM = 'way'
+const PURPOSE_PARAM = 'purpose'
+const MADE_PARAM = 'made'
+const isWay = (way: string | null): way is WayName => way !== null && way in WAYS
+const NATURES = ['land', 'sea', 'ice', 'desert'] as const
+
+function madeUp(params: URLSearchParams, seed: number): { by: Builders; asked: Asked } {
+  const made = Number(params.get(MADE_PARAM) ?? 1)
+  const way = params.get(WAY_PARAM)
+  return {
+    by: buildersOf(seed, made, NATURES[made % 4]),
+    asked: { way: isWay(way) ? way : undefined, purpose: PURPOSES.find((k) => k === params.get(PURPOSE_PARAM)) },
+  }
+}
+
 /* The post is long behind her. */
 const BEHIND: Stood = { star: -1, sys: -1, taken: true }
 
@@ -75,9 +93,10 @@ export function wireDevStory(ports: Ports): void {
   }
   if (params.get(STATION_PARAM) === YARD) {
     let risen = NaN
+    const made = madeUp(params, link.seed)
     journey.makersOf = () => {
       risen = Number.isNaN(risen) ? (link.frame?.worldYear ?? 0) - YEARS.after - SHIP_YEARS * Number(params.get(GROWN_PARAM) ?? MADE_UP.grown) : risen
-      return { ...MADE_UP, dye: dyeOf(MADE_UP), sign: chargeRowsOf(MADE_UP.charge, true), risen }
+      return { civ: MADE_UP.civ, slot: MADE_UP.slot, risen, ...made }
     }
   }
   if (params.get(STATION_PARAM) === RELAY) {

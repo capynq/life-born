@@ -1,6 +1,6 @@
 import { hash } from '../../../base/math'
-import { HULL, SLIP } from '../../plans/yard.constants'
-import { girth } from '../../yard/growth'
+import { SLIP } from '../../plans/yard.constants'
+import type { Make } from '../../ships/make'
 import { PILE } from '../../yard/yard.constants'
 import { FRAME, PLATE, RAIL } from '../look.constants'
 import type { Plate } from '../plate'
@@ -34,11 +34,14 @@ export function layNearSide(p: Plate): void {
   }
 }
 
-/* What she lies on. */
-export function layFeet(p: Plate): void {
-  for (const x of [640, 920, 1200, 1480]) {
-    const y = Math.floor(HULL.y + girth(x))
+/* What she lies on: posts that end behind her, and the shoes that hold her. */
+export function layPosts(p: Plate, { feet }: Make): void {
+  for (const { x, y } of feet) {
     barIn(p, x, SLIP.down - SLIP.half, x, y + 4, 5, FRAME[1])
+  }
+}
+export function layShoes(p: Plate, { feet }: Make): void {
+  for (const { x, y } of feet) {
     flatIn(p, { x0: x - 22, y0: y - 1, x1: x + 22, y1: y + 6 }, (i) => (hash(i, 3) > 0.9 ? FRAME[1] : RAIL), 0, -0.5)
   }
 }

@@ -12,6 +12,8 @@ const LEAPS: readonly { s: Spring; push: number }[] = [
   ...LEANS.flatMap((lean) => POWERS.flatMap((p) => (lean === 0 ? [-1, 0, 1] : [0, Math.sign(lean)]).map((push) => ({ s: springOf(p, lean), push })))),
   ...[-1, 1].flatMap((side) => POWERS.map((power) => ({ s: pulledOff({ x: side, y: -0.4, power }), push: 0 }))),
 ]
+/* What the keys alone can do: straight up or aslant, and either way in the air. */
+export const BY_KEYS: typeof LEAPS = [-1, 0, 1].flatMap((side) => [0.1, 0.4, 0.7, 1].flatMap((p) => [-1, 0, 1].map((push) => ({ s: springOf(p, side), push }))))
 /* So far apart are the places along a floor he is tried to leap from. */
 const APART = 5
 
@@ -61,7 +63,7 @@ function strolls(on: Solid, from: Stand, way: number): Stand | null {
 }
 
 /* The places from which there is no way to his ship, by walking and by leaping. */
-export function withoutWay(on: Solid): Stand[] {
+export function withoutWay(on: Solid, by = LEAPS): Stand[] {
   const { dock } = on.plan
   const all = stands(on)
   const known = new Map(all.map((p) => [keyOf(p.x, p.y), p]))
@@ -93,7 +95,7 @@ export function withoutWay(on: Solid): Stand[] {
       return was.some((q) => home.has(q))
     }
     const ends = new Set<Stand>()
-    for (const { s, push } of LEAPS) {
+    for (const { s, push } of by) {
       const q = placeAt(comes(on, body(p, { mode: 'air', ...s }), push))
       if (q !== undefined && home.has(q)) {
         return true

@@ -4,13 +4,13 @@ import { yardPlan } from '../src/story/station/plans/yard'
 import { DOCK, SLIP, STEPS } from '../src/story/station/plans/yard.constants'
 import { Solid } from '../src/story/station/walk/solid'
 import { BODY } from '../src/story/station/walk/walk.constants'
-import { hullOf, newYard, ridgeAt, type Hull } from '../src/story/station/yard/growth'
+import { hullOf, newYard, type Hull } from '../src/story/station/yard/growth'
 import { YARD } from '../src/story/station/yard/growth.constants'
 import { LEAVES } from '../src/story/station/yard/yard.constants'
 import { onFoot, type OnFoot } from './helpers/stationRig'
 import { standInPage } from './helpers/storyRig'
 import { canBeLost, withoutWay } from './helpers/wayHome'
-import { onYard, TAKES, type OnYard } from './helpers/yardRig'
+import { asFirst, FIRST, onYard, TAKES, type OnYard } from './helpers/yardRig'
 
 let leavePage = (): void => undefined
 beforeAll(() => {
@@ -20,7 +20,7 @@ afterAll(() => leavePage())
 
 const FLOOR = SLIP.down - SLIP.half - 3
 const BARE: Hull = { ship: 0, grown: 0, bays: 0, on: new Set() }
-const yardAt = (grown: number): Solid => Solid.of(yardPlan(() => (grown === 0 ? BARE : hullOf(newYard(3, 0), YARD.after + TAKES * grown))))
+const yardAt = (grown: number): Solid => Solid.of(yardPlan(asFirst, () => (grown === 0 ? BARE : hullOf(newYard(3, 0), YARD.after + TAKES * grown, asFirst))))
 
 /* One click on his ship, and nothing else. */
 function sentHome(r: OnFoot, s = 90): number {
@@ -78,7 +78,7 @@ describe('she leaves with him on her back', () => {
   test.each([[640, -2], [640, 0.2], [820, -0.6], [1010, -0.6], [1010, 3], [1240, 0.05], [1460, -0.6], [1460, 1.5]])('from her back at %i, %f s from when she lets go, he gets home whatever he does', (x, from) => {
     const r = onYard(0.9999)
     for (const g = r.yard.make({ x: 0.4, y: -0.7 }); g.next().done !== true;);
-    r.scene.walker.put(x, Math.floor(ridgeAt(x)))
+    r.scene.walker.put(x, Math.floor(FIRST.ridge(x)))
     r.go(0.4)
     leaves(r)
     expect(r.yard.leaving).not.toBeNull()

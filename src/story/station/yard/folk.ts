@@ -1,7 +1,6 @@
 import { clamp, hash } from '../../base/math'
 import type { Spot } from '../plans/plan'
 import { CRANE, FOLK } from './yard.constants'
-import { ridgeAt } from './growth'
 
 /* One of the people at work there. */
 export interface Person extends Spot {
@@ -43,7 +42,7 @@ export class Folk {
   private t = 0
   private n = 0
 
-  constructor(private readonly calm: boolean, reach: Reach, crane: Spot) {
+  constructor(private readonly ridge: (x: number) => number, private readonly calm: boolean, reach: Reach, crane: Spot) {
     this.all = POSTS.map((p, k) => ({ x: start(p) + (p.at === 'walk' ? hash(k, 5) * (p.to - p.from) : 0), y: 0, how: 'stand', left: hash(k, 6) > 0.5, gait: 0, arc: false, bears: false, cord: null, glad: Infinity, hop: 0 }))
     this.minds = POSTS.map((_, k) => ({ to: NaN, rests: hash(k, 7) * FOLK.rests, met: false }))
     this.step(0, reach, crane, null)
@@ -93,7 +92,7 @@ export class Folk {
       Object.assign(one, { y: p.y - 44 + sway, how: 'float', left: p.by < 0, arc: true, cord: { x: one.x + (p.by < 0 ? -26 : 26), y: p.y - 44 - p.up } })
     } else {
       this.walks(p, one, mind, dt, edge)
-      one.y = p.at === 'ridge' ? ridgeAt(one.x) : p.y
+      one.y = p.at === 'ridge' ? this.ridge(one.x) : p.y
       one.arc = p.at === 'ridge' && p.arc && one.how === 'stand'
       one.bears = p.at === 'walk' && p.bears === true
     }

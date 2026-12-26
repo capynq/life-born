@@ -32,7 +32,7 @@ export function paintFore(s: Screen, X: number, Y: number, v: Fore): void {
   towed(s, X, Y, v)
   fetch(s, X, Y, v)
   string(s, X, Y, v)
-  paintPilot(s, v.walker, X, Y, 1)
+  paintPilot(s, v.walker, X, Y)
 }
 
 /* The chart shines a little of itself. */

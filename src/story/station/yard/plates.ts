@@ -2,12 +2,12 @@ import { mix, smooth } from '../../base/math'
 import { tow, type Hung } from '../loads/tow'
 import type { Spot } from '../plans/plan'
 import type { Solid } from '../walk/solid'
-import { seatBox } from './growth'
+import type { Make } from '../ships/make'
 import { Rim } from './rim'
 import { PLATE } from './yard.constants'
 
-export const middleOf = (seat: number): Spot => {
-  const { x0, x1, top, foot } = seatBox(seat)
+export const middleOf = (make: Make, seat: number): Spot => {
+  const { x0, x1, top, foot } = make.seat(seat)
   const x = (x0 + x1) / 2
   return { x, y: (top(x) + foot(x)) / 2 }
 }
@@ -17,6 +17,8 @@ export class Plates {
   towed: Hung | null = null
   going: (Hung & { f: number; ax: number; ay: number; seat: number }) | null = null
   rim: Rim | null = null
+
+  constructor(private readonly make: () => Make) {}
 
   /* He has none, and can take one. */
   get free(): boolean {
@@ -51,7 +53,7 @@ export class Plates {
     }
     g.f += dt / PLATE.sets
     const f = smooth(0, 1, g.f)
-    const to = middleOf(g.seat)
+    const to = middleOf(this.make(), g.seat)
     g.x = mix(g.ax, to.x, f)
     g.y = mix(g.ay, to.y, f) - Math.sin(f * Math.PI) * 12
     g.turn *= Math.exp(-dt * 6)
@@ -59,7 +61,7 @@ export class Plates {
       return false
     }
     this.going = null
-    this.rim = new Rim(g.seat)
+    this.rim = new Rim(this.make(), g.seat)
     return true
   }
 }

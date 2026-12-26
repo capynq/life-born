@@ -1,12 +1,12 @@
 import { hash, type RGB } from '../../../base/math'
 import type { Screen } from '../../../base/screen'
 import { BODY, LEGS } from '../../../land/pilot/pilot.constants'
-import { HULL, UPWARD } from '../../plans/yard.constants'
-import { WITHIN } from '../../yard/growth.constants'
+import { UPWARD } from '../../plans/yard.constants'
 import { GARDEN, HALL, LAMPS, PANES, WARMTH } from './house.constants'
 import { LAMP } from '../look.constants'
 import type { Dyes } from './inks'
-import { panesOf, type ShipLook } from './ship'
+import type { ShipLook } from '../../ships/make'
+import { pane, paintHerPanes } from '../../ships/panes'
 
 const BULB: RGB = [255, 240, 200]
 const WOOD: RGB = [88, 62, 48]
@@ -18,20 +18,6 @@ const DINERS = [[84, false], [118, true], [150, false]] as const
 const STAND = [...BODY.side, ...LEGS.side[0]]
 
 type At = (x: number, y: number) => readonly [number, number]
-
-/* One lit window. */
-function pane(s: Screen, [i, j]: readonly [number, number], r: number, g: number, salt: number): void {
-  const q = Math.max(0, Math.round((r - 2) * g))
-  const more = hash(salt, 3) > 0.7 ? 60 : 0
-  for (let v = -q; v <= q; v++) {
-    for (let u = -q; u <= q; u++) {
-      if (u * u + v * v <= q * q + 1) {
-        s.set(i + u, j + v, 255, v > 0 ? 180 : 206, (v > 0 ? 98 : 122) + more)
-      }
-    }
-  }
-  s.glow(i, j, 3 + r * 2.4 * g, WARMTH, 0.4, 5)
-}
 
 /* The hall behind its glass, and who sits at the table there. */
 function hall(s: Screen, at: At, g: number, dyes: Dyes): void {
@@ -131,17 +117,4 @@ export function paintGlows(s: Screen, look: ShipLook, X: number, Y: number, g: n
   }
   const [i, j] = at(-75, -24)
   s.glow(i, j, 6 + 22 * g, WARMTH, 0.6, 6)
-}
-
-/* The windows of the ship: they go with her. */
-export function paintHerPanes(s: Screen, { hull }: ShipLook, X: number, Y: number, g: number): void {
-  panesOf(hull).forEach(({ x, y }, n) => {
-    const [i, j] = [Math.round(X + x * g), Math.round(Y + y * g)]
-    if (i > -20 && j > -20 && i < s.w + 20 && j < s.h + 20) {
-      pane(s, [i, j], 4, g, n)
-    }
-  })
-  if (hull.grown > WITHIN.eye) {
-    pane(s, [Math.round(X + (HULL.x0 + 150) * g), Math.round(Y + (HULL.y - 30) * g)], 21, g, 3)
-  }
 }

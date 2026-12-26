@@ -1,13 +1,17 @@
-import { dyeOf } from '../../src/story/village/dyes'
-import { chargeRowsOf } from '../../src/ui/shieldPixels'
+import { inRow } from '../../src/story/station/ships/row'
 import type { StationKept } from '../../src/story/station/kept'
 import { newYard, workOf } from '../../src/story/station/yard/growth'
 import { YARD } from '../../src/story/station/yard/growth.constants'
 import { Yard, type Makers } from '../../src/story/station/yard/yard'
+import { peopleOf } from './shipRig'
 import { onFoot, type OnFoot } from './stationRig'
 
 const CIV = 3
-export const MAKERS: Makers = { civ: CIV, slot: 0, dye: dyeOf({ hue: 7 }), sign: chargeRowsOf('whale', true), risen: 0 }
+export const MAKERS: Makers = { civ: CIV, slot: 0, by: peopleOf(CIV), risen: 0 }
+/* The first ship of their row. */
+export const FIRST = inRow(MAKERS.by, 0)
+/* A yard whose ships are all like that one. */
+export const asFirst = (): typeof FIRST => FIRST
 /* How many years this people takes for a ship. */
 export const TAKES = YARD.ship / workOf(newYard(CIV, 0), YARD.after + YARD.ship)
 

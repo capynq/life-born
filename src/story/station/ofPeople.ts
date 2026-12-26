@@ -1,6 +1,8 @@
 import { homeKindAt } from '../../app/homeKind'
 import { CIV_FLAG, CIV_ROW_COLUMNS } from '../../features/civs/frame'
 import { hueOf } from '../../render/closer/fromWorld'
+import { familyOf } from '../../render/ships/family'
+import { hash32 } from '../../sim/rng'
 import { STAGE } from '../../systems/civ/config'
 import { ChargeBook } from '../../ui/shieldCharge'
 import { chargeRowsOf } from '../../ui/shieldPixels'
@@ -8,6 +10,7 @@ import type { FrameData } from '../../worker/protocol'
 import type { StorySystem } from '../system/storySystem'
 import { dyeOf } from '../village/dyes'
 import type { StationKept } from './kept'
+import type { Builders } from './ships/row'
 import { newYard } from './yard/growth'
 import type { Makers } from './yard/yard'
 import { stationSlot } from './where'
@@ -16,8 +19,22 @@ import { stationSlot } from './where'
 const AT = { id: 0, parent: 1, slot: 3, stage: 6, since: 7, born: 8, flags: 12, home: 25 } as const
 /* Whoever is far on by now left its world somewhere between its birth and that. */
 const LONG_AGO = 0.5
+/* One people in so many is armed; the dice for it, and for all that is their own in how they build, come from here. */
+const ARMED = 3
+const SALT = 165
+const SEEDS = 1e6
 
 type Rows = Pick<FrameData, 'civRows'>
+
+/* How a people builds: from its number in this universe and its first world alone, so it is the same whenever one comes. */
+export function buildersOf(seed: number, civ: number, home: ReturnType<typeof homeKindAt> | null): Builders {
+  const hue = hueOf(seed, civ)
+  const own = hash32(hash32(seed, SALT), civ)
+  return {
+    seed: own % SEEDS, family: familyOf(seed, civ, hue), nature: home ?? 'land', dye: dyeOf({ hue }),
+    sign: chargeRowsOf(new ChargeBook(seed).of(civ, home), true), warlike: hash32(own, 1) % ARMED === 0,
+  }
+}
 
 /* The living people whose first world is at this star, if it has reached the stars. */
 export function makersAt({ civRows: rows }: Rows, seed: number, sysId: number): Makers | null {
@@ -28,8 +45,7 @@ export function makersAt({ civRows: rows }: Rows, seed: number, sysId: number): 
       const [civ, slot, since, born] = [of(AT.id), of(AT.slot), of(AT.since), of(AT.born)]
       const home = of(AT.parent) >= 0 ? null : homeKindAt(seed, sysId, slot, (of(AT.flags) & CIV_FLAG.ice) !== 0)
       return {
-        civ, slot, dye: dyeOf({ hue: hueOf(seed, civ) }),
-        sign: chargeRowsOf(new ChargeBook(seed).of(civ, home), true),
+        civ, slot, by: buildersOf(seed, civ, home),
         risen: stage === STAGE.spacefaring ? since : born + (since - born) * LONG_AGO,
       }
     }

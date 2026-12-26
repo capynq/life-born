@@ -1,7 +1,5 @@
 import { clamp } from '../../base/math'
 import type { Spot } from '../plans/plan'
-import { girth } from './growth'
-import { HULL } from '../plans/yard.constants'
 import { CRANE } from './yard.constants'
 
 /* The crane that brings one plate after another to where they are at work. */
@@ -13,14 +11,14 @@ export class Crane {
   private drop: number
   private waits = 0
 
-  constructor(edge: number) {
+  constructor(private readonly ridge: (x: number) => number, edge: number) {
     this.x = edge - CRANE.reach
     this.drop = this.low
   }
 
   private get low(): number {
     const x = this.x + CRANE.reach
-    return HULL.y - girth(x) - CRANE.over - CRANE.cord
+    return this.ridge(x) - CRANE.over - CRANE.cord
   }
 
   get hook(): Spot {

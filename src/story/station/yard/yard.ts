@@ -1,15 +1,15 @@
-import type { RGB } from '../../base/math'
 import type { Input } from '../../flight/input'
 import { dyesOf } from '../look/yard/inks'
-import type { ShipLook } from '../look/yard/ship'
 import type { Plan, Spot } from '../plans/plan'
-import { HULL, SHIP_BOX } from '../plans/yard.constants'
+import { SHIP_BOX, SLIP } from '../plans/yard.constants'
 import { yardPlan } from '../plans/yard'
+import type { Make, ShipLook } from '../ships/make'
+import { inRow, type Asked, type Builders } from '../ships/row'
 import { Faraway } from '../view/faraway'
 import type { Walker } from '../walk/walker'
 import { Crane } from './crane'
 import { Folk, type Reach } from './folk'
-import { changed, edgeOf, hullOf, openSeats, ORDER, ridgeAt, type Hull, type YardKept } from './growth'
+import { changed, grownTo, hullOf, openSeats, type Hull, type YardKept } from './growth'
 import { SLEEPS, WORTH } from './growth.constants'
 import { Leaving } from './leaving'
 import { middleOf, Plates } from './plates'
@@ -17,8 +17,8 @@ import { PILE, PLATE, RIM, SEATS } from './yard.constants'
 import { Weld } from './weld'
 import { YardSheets } from './yardSheets'
 
-/* What is known of the people whose yard it is: their first world by its slot, their colour, their sign, and when they reached the stars. */
-export interface Makers { civ: number; slot: number; dye: RGB; sign: readonly string[]; risen: number }
+/* What is known of the people whose yard it is: their first world by its slot, when they reached the stars, how they build, and what one asked to see of it. */
+export interface Makers { civ: number; slot: number; risen: number; by: Builders; asked?: Asked }
 
 /* What there is to do with one's hands: take a plate from the hook or from the stack, set it on its seat, weld it fast. */
 export type Job = 'hook' | 'pile' | 'seat' | 'gap'
@@ -34,7 +34,9 @@ export class Yard {
   readonly plan: Plan
   readonly sheets: YardSheets
   readonly far: Faraway
-  readonly plates = new Plates()
+  readonly plates: Plates
+  /* How they build the ship that lies there. */
+  how: Make
   readonly weld = new Weld()
   readonly crane: Crane
   readonly folk: Folk
@@ -51,16 +53,28 @@ export class Yard {
   private aimed: number | null = null
   /* The button went down on the gap and is held since: he goes there, and welds as soon as he can. */
   private pressed = false
+  private made: { ship: number; how: Make } | null = null
 
-  constructor(private readonly kept: YardKept, makers: Pick<Makers, 'dye' | 'sign'>, private readonly year: () => number, calm: boolean) {
+  constructor(private readonly kept: YardKept, private readonly makers: Pick<Makers, 'by' | 'asked'>, private readonly year: () => number, calm: boolean) {
     this.seenYear = year()
-    this.hull = hullOf(kept, this.seenYear)
-    this.look = { hull: this.hull, dyes: dyesOf(makers.dye), sign: makers.sign }
-    this.plan = yardPlan(() => this.hull)
+    this.hull = hullOf(kept, this.seenYear, this.makeOf)
+    this.how = this.makeOf(this.hull.ship)
+    this.plates = new Plates(() => this.how)
+    this.look = { make: this.how, hull: this.hull, dyes: dyesOf(makers.by.dye), sign: makers.by.sign }
+    this.plan = yardPlan(() => this.how, () => this.hull)
     this.sheets = new YardSheets(this.plan, () => this.look)
     this.far = new Faraway(this.sheets)
-    this.crane = new Crane(this.edge)
-    this.folk = new Folk(calm, this.reach, this.crane.hook)
+    const ridge = (x: number): number => this.how.ridge(x)
+    this.crane = new Crane(ridge, this.edge)
+    this.folk = new Folk(ridge, calm, this.reach, this.crane.hook)
+  }
+
+  /* The ship of this number in their row; the last one is remembered. */
+  private readonly makeOf = (ship: number): Make => {
+    if (this.made?.ship !== ship) {
+      this.made = { ship, how: inRow(this.makers.by, ship, this.makers.asked) }
+    }
+    return this.made.how
   }
 
   *make(sun: Spot): Generator<void> {
@@ -75,11 +89,11 @@ export class Yard {
   }
 
   get edge(): number {
-    return edgeOf(this.hull)
+    return this.how.edge(this.hull)
   }
 
   private get reach(): Reach {
-    return { edge: this.edge, tail: this.hull.bays === 0 ? -Infinity : HULL.x0 + this.hull.bays * HULL.rib + 4 }
+    return { edge: this.edge, tail: this.hull.bays === 0 ? -Infinity : this.how.tail(this.hull.bays) + 4 }
   }
 
   /* So many milliseconds of painting: the ship that is to leave, and what has changed. */
@@ -108,18 +122,20 @@ export class Yard {
 
   private see(): void {
     this.seenYear = this.year()
-    this.becomes(hullOf(this.kept, this.seenYear))
+    this.becomes(hullOf(this.kept, this.seenYear, this.makeOf))
   }
 
   private becomes(next: Hull): void {
     const was = this.hull
-    const at = changed(was, next)
+    const other = was.ship !== next.ship
+    const at = changed(this.how, was, next)
     this.hull = next
-    this.look = { ...this.look, hull: next }
-    this.gone(was.ship !== next.ship)
+    this.how = other ? this.makeOf(next.ship) : this.how
+    this.look = { ...this.look, make: this.how, hull: next }
+    this.gone(other)
     if (at !== null) {
-      this.sheets.renew({ ...SHIP_BOX, left: at.x0 - 4, w: at.x1 - at.x0 + 8 })
-      if (was.bays !== next.bays || was.ship !== next.ship || was.grown !== next.grown) {
+      this.sheets.renew({ ...SHIP_BOX, left: at.x0 - 4, w: at.x1 - at.x0 + 8, h: other ? SLIP.down - SHIP_BOX.top : SHIP_BOX.h })
+      if (was.bays !== next.bays || other || was.grown !== next.grown) {
         this.walker?.renew(at.x0, at.x1)
       }
     }
@@ -165,24 +181,24 @@ export class Yard {
 
   /* It is hers now, and the folk set the next ones beside it. */
   private fast(seat: number): void {
-    const { kept, plates, folk, hull } = this
-    folk.cheer(middleOf(seat))
+    const { kept, plates, folk, hull, how } = this
+    folk.cheer(middleOf(how, seat))
     plates.rim = null
     this.fresh = seat
     kept.own++
     kept.set.push(seat)
-    const next = hullOf(kept, this.year())
+    const next = hullOf(kept, this.year(), this.makeOf)
     if (next.ship === hull.ship) {
       this.becomes(next)
       return
     }
-    this.becomes(whole(hull.ship))
+    this.becomes(grownTo(how, hull.ship, 1))
     this.leaving ??= this.farewell()
     this.leaving.t = 0
   }
 
   private farewell(): Leaving {
-    return new Leaving(this.sheets, { ...this.look, hull: whole(this.hull.ship) }, this.sun)
+    return new Leaving(this.sheets, { ...this.look, hull: grownTo(this.how, this.hull.ship, 1) }, this.sun)
   }
 
   private leaves(dt: number): void {
@@ -200,7 +216,7 @@ export class Yard {
       this.far.become(leaving.bareFar)
       this.hull = { ...hull, grown: 0, bays: 0, on: new Set() }
       this.walker?.renew(SHIP_BOX.left, SHIP_BOX.left + SHIP_BOX.w)
-      this.folk.cheer({ x: HULL.x0, y: HULL.y }, 1e4)
+      this.folk.cheer({ x: this.how.x0, y: this.how.mid }, 1e4)
     }
     if (leaving.over) {
       this.leaving = null
@@ -218,14 +234,14 @@ export class Yard {
       return [{ job: 'gap', ...plates.rim.middle }]
     }
     if (plates.towed !== null) {
-      return this.seats.map((s) => ({ job: 'seat', ...middleOf(s) }))
+      return this.seats.map((s) => ({ job: 'seat', ...middleOf(this.how, s) }))
     }
     return plates.free ? [...(plate === null ? [] : [{ job: 'hook' as const, ...plate }]), { job: 'pile', x: PILE.x, y: PILE.y - 8 }] : []
   }
 
   /* The open seats of a plate, those next to where they are at work first. */
   get seats(): readonly number[] {
-    return openSeats(this.hull, SEATS.most)
+    return openSeats(this.how, this.hull, SEATS.most)
   }
 
   /* The nearest thing to do for one who is there. */
@@ -237,13 +253,13 @@ export class Yard {
   /* What he points at, and where he goes for it. */
   pointed(at: Spot): { job: Job; stand: Spot } | null {
     const k = this.jobs.find((q) => Math.abs(q.x - at.x) < PLATE.wide + 5 && Math.abs(q.y - at.y) < (q.job === 'pile' ? 16 : PLATE.high + 12))
-    this.aimed = k?.job === 'seat' ? (this.seats.find((s) => far(middleOf(s), k) < 1) ?? null) : null
-    return k === undefined ? null : { job: k.job, stand: k.job === 'pile' ? { x: k.x, y: PILE.y } : { x: k.x, y: ridgeAt(k.x) } }
+    this.aimed = k?.job === 'seat' ? (this.seats.find((s) => far(middleOf(this.how, s), k) < 1) ?? null) : null
+    return k === undefined ? null : { job: k.job, stand: k.job === 'pile' ? { x: k.x, y: PILE.y } : { x: k.x, y: this.how.ridge(k.x) } }
   }
 
   /* He is where he was sent for it. */
   there(job: Job, him: Spot): boolean {
-    return this.aimed !== null && job === 'seat' ? far(middleOf(this.aimed), him) < PLATE.seat : this.near(him)?.job === job
+    return this.aimed !== null && job === 'seat' ? far(middleOf(this.how, this.aimed), him) < PLATE.seat : this.near(him)?.job === job
   }
 
   does(job: Job, walker: Walker): boolean {
@@ -253,7 +269,7 @@ export class Yard {
       return false
     }
     if (job === 'seat') {
-      const s = this.aimed !== null && this.there(job, walker.middle) ? this.aimed : this.seats.find((q) => far(middleOf(q), k) < 1)
+      const s = this.aimed !== null && this.there(job, walker.middle) ? this.aimed : this.seats.find((q) => far(middleOf(this.how, q), k) < 1)
       this.aimed = null
       if (s !== undefined) {
         plates.set(s)
@@ -271,5 +287,3 @@ export class Yard {
     return true
   }
 }
-
-const whole = (ship: number): Hull => ({ ship, grown: 1, bays: HULL.bays, on: new Set(ORDER) })

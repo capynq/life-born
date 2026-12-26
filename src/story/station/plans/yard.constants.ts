@@ -19,10 +19,9 @@ export const STEPS = [{ x0: 512, x1: 548, y: 94 }, { x0: 512, x1: 544, y: -128 }
 /* The lamps of that way, each on a small stand. */
 export const UPWARD = [{ x: 545, y: 82 }, { x: 480, y: -29 }, { x: 541, y: -140 }, { x: 511, y: -251 }] as const
 
-/* The ship on the slip: from her nose at the left to her tail, as thick as `r` at most, with a rib every so many cells. */
-export const HULL = { x0: 560, x1: 1500, y: -44, r: 168, rib: 47, bays: 20 } as const
-/* All that is hers lies in there. */
+/* All that is hers, the ship on the slip, lies in there; and her middle. */
 export const SHIP_BOX = { left: 548, top: -222, w: 1074, h: 356 } as const
+export const SHIP_MIDDLE = { x: 1030, y: -44 } as const
 
 export const MAST = { x0: 208, y0: -346, x1: 236, y1: -632 } as const
 /* Their sign: on a flag at the mast, and by the door. */

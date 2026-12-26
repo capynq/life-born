@@ -5,9 +5,10 @@ import { yardPlan } from '../src/story/station/plans/yard'
 import { Eyes } from '../src/story/station/view/eyes'
 import { StationZoom } from '../src/story/station/zoom/stationZoom'
 import type { World } from '../src/story/system/storySystem'
+import { asFirst } from './helpers/yardRig'
 
 const world = { x: 100, y: 50, vx: 0, vy: 0, r: 40 } as World
-const PLAN = { ...PLANS, yard: yardPlan(() => ({ ship: 0, grown: 0, bays: 0, on: new Set<number>() })) }
+const PLAN = { ...PLANS, yard: yardPlan(asFirst, () => ({ ship: 0, grown: 0, bays: 0, on: new Set<number>() })) }
 
 /* The cell the station's middle stands on, seen from the ship and by him out there. */
 test.each(['watch', 'relay', 'yard'] as const)('%s: he steps out and comes back without a jump, in a picture of any size', (kind) => {

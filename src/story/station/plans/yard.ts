@@ -1,7 +1,7 @@
-import { edgeOf, girth, type Hull } from '../yard/growth'
-import { WITHIN } from '../yard/growth.constants'
+import type { Make } from '../ships/make'
+import type { Hull } from '../yard/growth'
 import { block, cone, type Hard, type Plan } from './plan'
-import { BOX, BRIDGE, DECKS, DOCK, DOORS, HOLD, HULL, LOADS, MAST, NOSE, SHAFT, SLIP, STEPS, TUBE, UNDER, VIEW } from './yard.constants'
+import { BOX, BRIDGE, DECKS, DOCK, DOORS, HOLD, LOADS, MAST, NOSE, SHAFT, SLIP, STEPS, TUBE, UNDER, VIEW } from './yard.constants'
 
 const decks = DECKS.flatMap(({ y, r, x0, x1 }, n): Hard[] => [
   block(x0, y - r, x1, y + r), cone(x1, x1 + NOSE.len, y, r, r * NOSE.share), ...(n === 2 ? [] : [cone(x0 - NOSE.len, x0, y, r * NOSE.share, r)]),
@@ -17,23 +17,9 @@ const YARD_HARD: readonly Hard[] = [
   ...STEPS.map(({ x0, x1, y }) => block(x0, y, x1, y + 5)),
 ]
 
-/* What of the ship one can stand on: a ridge along the heads of her ribs as far as they go, her keel, and her tanks once they are in. */
-const shipHard = (hull: () => Hull): readonly Hard[] => {
-  const ridge = (x: number): number => HULL.y - girth(x)
-  const there = (x: number): boolean => x < HULL.x0 + hull().bays * HULL.rib
-  return [
-    { x0: HULL.x0 + 56, x1: HULL.x1, top: ridge, foot: (x) => ridge(x) + (there(x) ? 8 : 0) },
-    { x0: HULL.x0 + 60, x1: HULL.x1 + 26, top: () => HULL.y - 8, foot: () => HULL.y + (hull().bays > 0 ? 8 : -9) },
-    ...WITHIN.tanks.map((from, n): Hard => ({ x0: 860 + n * 150, x1: 964 + n * 150, top: () => HULL.y - (n === 0 ? 74 : 86), foot: () => HULL.y + (hull().grown > from ? 86 : -90) })),
-  ]
-}
-
-/* Her upper half as far as she is clad: whoever points at it means her back. */
-const backOf = (hull: Hull, x: number, y: number): number | null => (y < HULL.y - 20 && y >= HULL.y - girth(x) && x > HULL.x0 + 56 && x < edgeOf(hull) ? Math.floor(HULL.y - girth(x)) : null)
-
 /* The yard of a people that has left its world, by the star it rose at. */
-export const yardPlan = (hull: () => Hull): Plan => ({
+export const yardPlan = (make: () => Make, hull: () => Hull): Plan => ({
   kind: 'yard', box: BOX, dock: DOCK, rooms: [], doors: DOORS, mast: MAST, loads: LOADS, adrift: [], hold: HOLD, rests: 1 / 3, ...VIEW,
-  hard: [...YARD_HARD, ...shipHard(hull)],
-  dark: () => 1, back: (x, y) => backOf(hull(), x, y),
+  get hard() { return [...YARD_HARD, ...make().hard(hull)] },
+  dark: () => 1, back: (x, y) => make().back(hull(), x, y),
 })

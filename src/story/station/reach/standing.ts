@@ -64,6 +64,7 @@ export class Standing {
       far.paint(s, x, y, g, 1)
     }
     view.over(s, x, y, g, null)
+    view.before(s)
     fade.over(s, 1 - shows)
   }
 }

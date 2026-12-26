@@ -20,15 +20,15 @@ function doubled(rows: readonly string[]): string[] {
 
 const BIG = new WeakMap<readonly string[], string[]>()
 
-/* A figure of letters about its own middle, turned by `turn`; `left` looks the other way. */
-export function paintFigure(s: Screen, rows: readonly string[], x: number, y: number, turn: number, left: boolean, shade = 1): void {
+/* A figure of letters about its own middle, turned by `turn`; `left` looks the other way, `g` is how large it is. */
+export function paintFigure(s: Screen, rows: readonly string[], x: number, y: number, turn: number, left: boolean, g = 1): void {
   const big = BIG.get(rows) ?? doubled(doubled(rows))
   BIG.set(rows, big)
   const [w, h] = [rows[0].length, rows.length]
   const [c, n] = [Math.cos(turn), Math.sin(turn)]
   const at = (i: number, j: number): string => {
-    const u = i * c + j * n
-    const v = -i * n + j * c
+    const u = (i * c + j * n) / g
+    const v = (-i * n + j * c) / g
     return big[Math.floor((v + h / 2) * 4)]?.[Math.floor(((left ? -u : u) + w / 2) * 4)] ?? '.'
   }
   const out = Math.ceil(Math.hypot(w, h) / 2) + 1
@@ -38,7 +38,7 @@ export function paintFigure(s: Screen, rows: readonly string[], x: number, y: nu
       const q = at(i + 0.01, j + 0.01)
       if (q !== '.') {
         const k: RGB = INKS[q]
-        s.set(X + i, Y + j, k[0] * shade, k[1] * shade, k[2] * shade)
+        s.set(X + i, Y + j, k[0], k[1], k[2])
       } else if (at(i - 0.99, j) !== '.' || at(i + 1.01, j) !== '.' || at(i, j - 0.99) !== '.' || at(i, j + 1.01) !== '.') {
         s.ink(X + i, Y + j, OUTLINE, 0.62)
       }

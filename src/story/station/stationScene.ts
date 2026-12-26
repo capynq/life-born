@@ -324,6 +324,7 @@ export class StationScene implements Scene {
       this.lights(s, X, Y)
     }
     view?.over(s, X, Y, 1, null)
+    view?.before(s)
     ship(s, X, Y, 1)
   }
 
@@ -345,6 +346,7 @@ export class StationScene implements Scene {
     ports.ship(s, X, Y, z)
     view?.over(s, X, Y, z, null)
     this.him(s, X, Y, z)
+    view?.before(s)
   }
 
   /* He himself, as small as all of it. */

@@ -24,8 +24,10 @@ export function drum(p: Plate, x0: number, x1: number, y: number, r0: number, r1
 }
 
 export function ball(p: Plate, x: number, y: number, r: number, skin: Skin): void {
-  for (let j = -Math.ceil(r); j <= r; j++) {
-    for (let i = -Math.ceil(r); i <= r; i++) {
+  const { left, top, w, h } = p.box
+  const [j1, i1] = [Math.min(r, top + h - y), Math.min(r, left + w - x)]
+  for (let j = Math.max(-Math.ceil(r), Math.floor(top - y)); j <= j1; j++) {
+    for (let i = Math.max(-Math.ceil(r), Math.floor(left - x)); i <= i1; i++) {
       const d = (i * i + j * j) / (r * r)
       const c = d <= 1 ? skin(x + i, y + j) : null
       if (c !== null) {

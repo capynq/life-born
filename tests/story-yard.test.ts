@@ -6,10 +6,10 @@ import { HullCues } from '../src/story/station/hullCues'
 import { copyOf } from '../src/story/station/kept'
 import { makersAt, standsAt } from '../src/story/station/ofPeople'
 import { yardPlan } from '../src/story/station/plans/yard'
-import { HULL, SHIP_BOX } from '../src/story/station/plans/yard.constants'
+import { SHIP_BOX } from '../src/story/station/plans/yard.constants'
 import { Roads } from '../src/story/station/walk/roads'
 import { Solid } from '../src/story/station/walk/solid'
-import { changed, hullOf, newYard, openSeats, ORDER, ridgeAt, workOf, type Hull } from '../src/story/station/yard/growth'
+import { changed, hullOf, newYard, openSeats, workOf, type Hull } from '../src/story/station/yard/growth'
 import { WORTH, YARD } from '../src/story/station/yard/growth.constants'
 import { middleOf } from '../src/story/station/yard/plates'
 import { answerOf, Rim } from '../src/story/station/yard/rim'
@@ -19,7 +19,7 @@ import { STAGE } from '../src/systems/civ/config'
 import type { StorySystem } from '../src/story/system/storySystem'
 import { beside, free, inside, postOf, stayOf } from './helpers/postRig'
 import { keptAt, standInPage, storyRig, type Rig } from './helpers/storyRig'
-import { MAKERS, onYard, TAKES, yardOf, type OnYard } from './helpers/yardRig'
+import { asFirst, FIRST, MAKERS, onYard, TAKES, yardOf, type OnYard } from './helpers/yardRig'
 
 let leavePage = (): void => undefined
 beforeAll(() => {
@@ -57,47 +57,47 @@ describe('the ship in the slip', () => {
   test('grows with the years, by his plates too, and the next one is begun when she is done', () => {
     const kept = newYard(MAKERS.civ, 5e8)
     expect(workOf(kept, 5e8)).toBe(0)
-    let last: Hull = hullOf(kept, 5e8)
+    let last: Hull = hullOf(kept, 5e8, asFirst)
     for (let k = 1; k <= 60; k++) {
-      const now = hullOf(kept, 5e8 + at(k / 50))
+      const now = hullOf(kept, 5e8 + at(k / 50), asFirst)
       expect(now.ship + now.grown).toBeGreaterThan(last.ship + last.grown)
       expect(now.ship > last.ship || (now.bays >= last.bays && now.on.size >= last.on.size)).toBe(true)
       last = now
     }
     expect(last.ship).toBe(1)
     const own = newYard(MAKERS.civ, 0)
-    const before = hullOf(own, at(0.5))
-    const [seat] = openSeats(before, 8)
+    const before = hullOf(own, at(0.5), asFirst)
+    const [seat] = openSeats(FIRST, before, 8)
     own.own++
     own.set.push(seat)
-    const after = hullOf(own, at(0.5))
+    const after = hullOf(own, at(0.5), asFirst)
     expect(after.grown - before.grown).toBeCloseTo(WORTH, 9)
     expect(after.on.has(seat)).toBe(true)
-    expect(openSeats(after, 99)).not.toContain(seat)
-    hullOf(own, at(0.97))
+    expect(openSeats(FIRST, after, 99)).not.toContain(seat)
+    hullOf(own, at(0.97), asFirst)
     expect(own.set).toEqual([])
   })
 
   test('always has a seat open for him until she is done, and only between ribs that stand', () => {
     for (let k = 0; k < 100; k++) {
-      const hull = hullOf(newYard(MAKERS.civ, 0), at(k / 100))
-      const open = openSeats(hull, 8)
+      const hull = hullOf(newYard(MAKERS.civ, 0), at(k / 100), asFirst)
+      const open = openSeats(FIRST, hull, 8)
       expect(open.length).toBeGreaterThan(0)
-      open.forEach((s) => { expect(s >> 4).toBeLessThan(hull.bays); expect(hull.on.has(s)).toBe(false) })
+      open.forEach((s) => { expect(FIRST.bayOf(s)).toBeLessThan(hull.bays); expect(hull.on.has(s)).toBe(false) })
     }
-    expect(new Set(ORDER).size).toBe(ORDER.length)
+    expect(new Set(FIRST.order).size).toBe(FIRST.order.length)
   })
 
   test('is painted, stood on and walked over the same whether she grew there or was always so', () => {
-    const steps = [0.1, 0.17, 0.4, 0.44, 0.58, 0.99].map((g) => hullOf(newYard(MAKERS.civ, 0), at(g)))
+    const steps = [0.1, 0.17, 0.4, 0.44, 0.58, 0.99].map((g) => hullOf(newYard(MAKERS.civ, 0), at(g), asFirst))
     let hull = steps[0]
     const look = { ...yardOf(0.1).yard.look }
-    const plan = yardPlan(() => hull)
+    const plan = yardPlan(asFirst, () => hull)
     const grew = { sheets: new YardSheets(plan, () => ({ ...look, hull })), solid: Solid.of(plan) }
     const roads = new Roads(grew.solid)
     run(grew.sheets.make(SUN))
     for (const next of steps.slice(1)) {
-      const where = changed(hull, next)!
+      const where = changed(FIRST, hull, next)!
       hull = next
       grew.sheets.renew({ ...SHIP_BOX, left: where.x0 - 4, w: where.x1 - where.x0 + 8 })
       while (grew.sheets.due) {
@@ -109,11 +109,11 @@ describe('the ship in the slip', () => {
     const fresh = new YardSheets(plan, () => ({ ...look, hull }))
     run(fresh.make(SUN))
     expect(Buffer.compare(Buffer.from(grew.sheets.closed.buffer), Buffer.from(fresh.closed.buffer))).toBe(0)
-    const solid = Solid.of(yardPlan(() => hull))
+    const solid = Solid.of(yardPlan(asFirst, () => hull))
     const others = new Roads(solid)
     roads.toward(470, -239)
     others.toward(470, -239)
-    for (let x = HULL.x0 - 40; x < HULL.x1 + 60; x += 3) {
+    for (let x = SHIP_BOX.left - 40; x < SHIP_BOX.left + SHIP_BOX.w; x += 3) {
       for (let y = -300; y < 200; y += 3) {
         if (grew.solid.hard(x, y) !== solid.hard(x, y) || roads.farFrom(x, y) !== others.farFrom(x, y)) {
           throw new Error(`other at ${x}, ${y}`)
@@ -155,31 +155,31 @@ describe('a pilot at the yard', () => {
   test('climbs to her back when her side is pointed at, from her nose too', () => {
     const r = onYard(0.6)
     const { walker } = r.scene
-    walker.put(613, -136)
+    walker.put(613, Math.floor(FIRST.ridge(613)))
     r.go(0.5)
-    r.click(900, -140)
+    r.click(900, FIRST.ridge(900) + 20)
     expect(walker.bound).toBe(true)
     r.go(14)
     expect(Math.abs(walker.body.x - 900)).toBeLessThan(8)
-    expect(Math.abs(walker.body.y - ridgeAt(900))).toBeLessThan(4)
+    expect(Math.abs(walker.body.y - FIRST.ridge(900))).toBeLessThan(4)
   })
 
   test('comes to an open gap from afar and welds at once if the button is still held', () => {
     const r = onYard(0.6)
     const { yard, scene: { walker } } = r
     const [seat] = yard.seats
-    const { x } = middleOf(seat)
-    walker.put(x - 150, ridgeAt(x - 150))
+    const { x } = middleOf(FIRST, seat)
+    walker.put(x - 150, FIRST.ridge(x - 150))
     r.go(0.5)
-    yard.plates.rim = new Rim(seat)
+    yard.plates.rim = new Rim(FIRST, seat)
     const left = yard.plates.rim.left
-    r.lead(() => ({ x: x - 23, y: middleOf(seat).y }), 12, () => yard.weld.flame !== null)
+    r.lead(() => ({ x: x - 23, y: middleOf(FIRST, seat).y }), 12, () => yard.weld.flame !== null)
     expect(yard.weld.busy).toBe(true)
     expect(left).toBeGreaterThan(yard.plates.rim?.left ?? 0)
   })
 
   test('closes a gap with heat and with nothing else, only where the heat is', () => {
-    const rim = new Rim(openSeats(hullOf(newYard(MAKERS.civ, 0), at(0.6)), 1)[0])
+    const rim = new Rim(FIRST, openSeats(FIRST, hullOf(newYard(MAKERS.civ, 0), at(0.6), asFirst), 1)[0])
     const [first] = rim.way
     for (const force of ['cut', 'push', 'pull', 'water', 'grow', 'shock', 'ward'] as const) {
       expect(answerOf(rim, force, first)).toBe(false)
@@ -210,14 +210,14 @@ describe('a pilot at the yard', () => {
       expect(yard.weld.busy || walker.on.free(walker.body.x, walker.body.y)).toBe(true)
     }
     expect(yard.leaving).toBeNull()
-    expect(away).toBeGreaterThan(HULL.x1)
+    expect(away).toBeGreaterThan(FIRST.x1)
     expect(yard.hull.ship).toBe(1)
     expect(yard.hull.grown).toBeLessThan(0.1)
     expect(r.kept.yard).toMatchObject({ ship: 1, set: [] })
     settle(r)
     expect(walker.body.mode).toBe('stand')
     expect(walker.on.floorUnder(walker.body.x, walker.body.y - 1, 3)).not.toBeNull()
-    const tail = HULL.x0 + yard.hull.bays * HULL.rib + 4
+    const tail = yard.how.tail(yard.hull.bays) + 4
     const beyond = yard.folk.all.filter((one) => one.cord !== null || one.arc).filter((one) => one.x > tail)
     expect(beyond).toEqual([])
     expect(yard.jobs.length).toBeGreaterThan(0)
@@ -272,7 +272,7 @@ describe('she comes to a yard', () => {
     const r = there(0.6)
     const post = beside(r, 0.02)
     const { scene: { flight } } = stayOf(r)
-    const { dock } = yardPlan(() => post.yard!.hull)
+    const { dock } = yardPlan(asFirst, () => post.yard!.hull)
     /* Where the clamp stands in the picture, and how large all of it is. */
     const seen = (): number[] => {
       if (post.out) {
