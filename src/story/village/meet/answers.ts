@@ -14,7 +14,7 @@ const answered = (force: Force): boolean => force === 'push' || force === 'heat'
 export class FolkAnswers implements Answerer {
   constructor(private readonly here: Here, private readonly folk: Pick<Folk, 'places'>, private readonly wronged: (who: Person, by: By, careless: boolean) => void) {}
 
-  aim(force: Force, x: number, y: number): Target | null {
+  aim(force: Force, x: number, y: number, reach = 0): Target | null {
     if (!answered(force)) {
       return null
     }
@@ -31,7 +31,7 @@ export class FolkAnswers implements Answerer {
         }
       }
     }
-    return out === null ? null : this.target(out, best)
+    return out === null ? null : this.target(out, best, reach)
   }
 
   around(force: Force, at: Cell, reach: number): Target[] {
@@ -48,8 +48,8 @@ export class FolkAnswers implements Answerer {
     }
   }
 
-  private target(who: Person, off: number): Target {
-    return { at: who, off, stand: who, near: (from) => apart(who, from) < ARM.reach, harms: true, hit: (blow, dt) => this.strike(who, blow, dt), over: () => who.hidden }
+  private target(who: Person, off: number, reach = 0): Target {
+    return { at: who, off, stand: who, near: (from) => apart(who, from) < Math.max(ARM.reach, reach), harms: true, hit: (blow, dt) => this.strike(who, blow, dt), over: () => who.hidden }
   }
 
   /* Noted once for what is done to him, once more where the stranger adds to what the world did, and once more where his hand follows what was only careless. */

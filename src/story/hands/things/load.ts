@@ -1,6 +1,7 @@
 import { bayer, hash, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { Cell } from '../../land/here'
+import { paintLyingGlove } from '../../glove/paintLyingGlove'
 import { paintHoops } from '../../yonder/paint/paintHoops'
 import { isPiece, type Piece } from '../../grow/grown'
 import { paintPiece } from '../../grow/paintPiece'
@@ -9,7 +10,7 @@ import { paintWare, type Ware } from './wares'
 
 /* What a pilot can take: most of it is carried in two hands, one at a time; the hoops go on his boots at once. */
 export type Ball = 'water' | 'green'
-export type Load = 'iron' | Ball | Piece | Ware | 'hoops'
+export type Load = 'iron' | Ball | Piece | Ware | 'hoops' | 'glove'
 
 /* A ball of glass, which bursts where it is thrown. */
 export const isBall = (kind: Load): kind is Ball => kind === 'water' || kind === 'green'
@@ -122,6 +123,8 @@ export function paintLoad(p: Screen, { kind, shape }: Pick<Item, 'kind' | 'shape
     glint(p, X, Y, t, shape, shine)
   } else if (kind === 'hoops') {
     paintHoops(p, X, Y, t, shine)
+  } else if (kind === 'glove') {
+    paintLyingGlove(p, X, Y, t, shine)
   } else if (isBall(kind)) {
     paintBall(p, kind, X, Y, t)
   } else if (isPiece(kind)) {

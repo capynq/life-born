@@ -11,6 +11,11 @@ const TO_SHIP = 0.3
 
 const within = (x: number, half: number, all: number): number => Math.round(Math.max(half, Math.min(Math.max(half, all - half), x)))
 
+/* A jolt never shows what lies beyond the edge either. */
+function steady(s: number, c: number, side: number, all = 0): number {
+  return Math.round(all < side ? s : Math.max(side - all + c, Math.min(c, s)))
+}
+
 /* What of the ground is on the screen: it follows whoever one is, and never looks past the edge. */
 export class Camera {
   private readonly cx = new Soft(MIDDLE.col, EAGER)
@@ -21,7 +26,13 @@ export class Camera {
     this.cy.put(at.row)
   }
 
-  follow(dt: number, on: Cell, ship: Cell): void {
+  /* `lean`: the middle of the picture, where something else is to be seen as well. */
+  follow(dt: number, on: Cell, ship: Cell, lean: Cell | null = null): void {
+    if (lean !== null) {
+      this.cx.step(lean.col, dt)
+      this.cy.step(lean.row, dt)
+      return
+    }
     this.cx.step(mix(on.col, ship.col, TO_SHIP), dt)
     this.cy.step(mix(on.row, ship.row, TO_SHIP) - ABOVE, dt)
   }
@@ -31,8 +42,8 @@ export class Camera {
     const j = jolt(shake, t)
     view.cx = ground === null ? Math.round(this.cx.x) : within(this.cx.x, w / 2, ground.w)
     view.cy = ground === null ? Math.round(this.cy.x) : within(this.cy.x, h / 2, ground.h)
-    view.sx = Math.round(w / 2 + j.x)
-    view.sy = Math.round(h / 2 + j.y)
+    view.sx = steady(w / 2 + j.x, view.cx, w, ground?.w)
+    view.sy = steady(h / 2 + j.y, view.cy, h, ground?.h)
     view.z = 1
   }
 }

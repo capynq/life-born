@@ -11,6 +11,19 @@ export interface Meeting {
   what: 'give' | 'ask'
   to: Met
   sent: Cell | null
+  /* That one was knocked over, and he stands before him until he is up again. */
+  waits?: boolean
+}
+
+/* Whether he has to wait yet before the one he came to; when that one is up, a moment more, so that he has seen what is held out to him. */
+export function waitsFor(k: Meeting): boolean {
+  const lies = (k.to.at.fallen ?? 0) > 0
+  const waits = lies || k.waits === true
+  k.waits = lies
+  if (waits) {
+    k.sent = null
+  }
+  return waits
 }
 
 /* He goes after one who may walk on: true once he stands before him, null when he comes no nearer, and then he shakes his head. */

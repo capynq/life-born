@@ -1,3 +1,4 @@
+import type { Cell } from '../land/here'
 import type { Answerer, Blow, Force, Target } from './force'
 import { BLOWS } from './force.constants'
 
@@ -20,6 +21,22 @@ export class Answerers {
       }
     }
     return best
+  }
+
+  /* What is to be done from a place whatever one looks at. */
+  ahead(force: Force, from: Cell): Target | null {
+    for (const k of this.list) {
+      const t = k.ahead?.(force, from) ?? null
+      if (t !== null) {
+        return t
+      }
+    }
+    return null
+  }
+
+  /* All that answers a force about a place. */
+  around(force: Force, at: Cell, reach: number): Target[] {
+    return this.list.flatMap((k) => k.around?.(force, at, reach) ?? [])
   }
 
   /* Taken up in the next step. One passed on is weaker, and after a few hops it ends; where too many wait, the weakest gives way. */
@@ -63,10 +80,8 @@ export class Answerers {
   }
 
   private strike(blow: Blow): void {
-    for (const k of this.list) {
-      for (const t of k.around?.(blow.force, blow.at, blow.reach) ?? []) {
-        t.hit(blow, BLOWS.moment)
-      }
+    for (const t of this.around(blow.force, blow.at, blow.reach)) {
+      t.hit(blow, BLOWS.moment)
     }
   }
 }

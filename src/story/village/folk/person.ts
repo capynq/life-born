@@ -53,6 +53,9 @@ export class Person implements Cell {
   bright = false
   readonly hop = new Hop()
   waves = false
+  /* What he points at in the ground's picture, and whether he lies there though no blow hurt him. */
+  points: { x: number; y: number } | null = null
+  down = false
   hidden = false
   /* What a blow left on him. */
   hurt?: Hurt

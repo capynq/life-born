@@ -42,6 +42,11 @@ export class Gear {
     return this.worn[place] ?? null
   }
 
+  /* Whether it is on him or on her. */
+  wears(piece: string): boolean {
+    return Object.values(this.worn).includes(piece)
+  }
+
   stageOf(piece: string): number {
     return this.stages[piece] ?? 1
   }

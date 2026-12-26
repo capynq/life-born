@@ -42,6 +42,10 @@ export interface Target {
   harms?: boolean
   /* A press on it has always meant this: it is not waited for whether the press is held. */
   atOnce?: boolean
+  /* Where it is seen in the ground's picture, for what does not stand on the ground. */
+  seen?(): { x: number; y: number }
+  /* Where a blow would send it. */
+  goes?(blow: Blow): Cell
   begin?(blow: Blow): void
   hit(blow: Blow, dt: number): void
   /* Nothing is left to do with it. */
@@ -53,6 +57,8 @@ export interface Answerer {
   aim(force: Force, x: number, y: number, reach: number): Target | null
   /* All of its own that a blow of the world reaches, `reach` cells about a place. */
   around?(force: Force, at: Cell, reach: number): Target[]
+  /* What of its own one would turn this force on from a place, wherever it is seen. */
+  ahead?(force: Force, from: Cell): Target | null
   /* What goes on in them by itself, whether anybody is there or not. */
   rest?(dt: number): void
 }

@@ -24,7 +24,7 @@ export class Hold {
     this.glad = 1
     if (kind === 'iron' || isPiece(kind)) {
       this.lay(kind, shape)
-    } else if (kind !== 'hoops') {
+    } else if (kind !== 'hoops' && kind !== 'glove') {
       needs.give(GIVES[kind])
     }
   }

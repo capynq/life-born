@@ -1,9 +1,11 @@
+import { DOUSE } from '../fire/fire.constants'
 import type { Goal } from '../hands/hullSpots'
 import { seenAt } from '../hands/bench'
 import type { Cell } from '../land/here'
 import { LADDER } from '../land/land.constants'
 import type { LandScene } from '../land/landScene'
 import { apart } from '../village/lay/lie'
+import type { Hut } from '../village/village'
 import type { Act, Cue } from './cue'
 import { GROUND_CUE } from './hints.constants'
 import { Guide } from './guide'
@@ -50,6 +52,12 @@ export class Placing {
   led(cue: Cue, to: Cell, near: number): Cue | null {
     const toward = this.guide.toward(cue.act, to, near)
     return toward === null ? null : { ...cue, far: true, toward }
+  }
+
+  /* As near to a burning house as the water flies. */
+  toFire(cue: Cue, hut: Hut): Cue | null {
+    const near = hut.r + DOUSE.near
+    return apart(this.land.afoot.pilot, hut) < near ? cue : this.led({ ...cue, way: 'quench' }, hut, near)
   }
 
   /* To the foot of her ladder, and up it. */

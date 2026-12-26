@@ -7,7 +7,8 @@ The core every tool and weapon stands on. A `Blow` (`force.ts`) is one of the fo
 A class in a file of its own, beside what it speaks for, added with `hands.answerers.add` (examples: `hands/weld/torch.ts`, `hands/things/pushed.ts`, `village/meet/answers.ts`).
 
 - `aim(force, x, y, reach)`: the `Target` under a place of the picture, or null; `reach` is of the piece that asks. `off` says how near; the nearest of all wins (a piece that `spares` passes the living by). Asked on a press and on `E` only; a glint before the press must ask at most every few frames.
-- `Target`: `at`; `stand` and `near(from)` (where he walks to first); `hit(blow, dt)`, each step while the button or key is down; `over()` ends it; `begin(blow)` once; `atOnce` if a press on it has always meant this.
+- `Target`: `at`; `stand` and `near(from)` (where he walks to first); `hit(blow, dt)`, each step while the button or key is down; `over()` ends it; `begin(blow)` once; `atOnce` if a press on it has always meant this; `seen()` where it is in the picture if it is not on the ground; `goes(blow)` where a blow would send it.
+- `ahead(force, from)`: what `E` turns the force on from there, wherever it is seen.
 - `around(force, at, reach)`: who a sent blow reaches. Without it, sent blows pass the thing by.
 - `rest(dt)`: what goes on by itself, healing for one.
 
@@ -27,4 +28,4 @@ A target with `harms: true` is struck by hand only after a wind-up that letting 
 
 ## A new piece
 
-One row in `gear/pieces.constants.ts`: its forces, reach and strength (for a push, cells a second); `load` if it is borne and thrown (its code reads the row), `always` if never taken off, `spares` if it is not turned on the living. `Gear.wear` puts it on. It acts wherever something answers its force: the press and the `E` key go through `Hands.pickAt`, and `hands/errands.ts` walks him there. Keys 1 to 4 only say which worn piece wins. Her places (`SHIP_PLACES`) are used through `gear/aboard.ts`: `fromShip` turns a piece of hers on a thing with no hand and no press, never on the living, and `strokeOf` gives its blow to who holds it. Her `always` rows are not written into a save.
+One row in `gear/pieces.constants.ts`: its forces, reach and strength (for a push, cells a second); `charge`, seconds until it is thrown at full strength; `load` if it is borne and thrown (its code reads the row), `always` if never taken off, `spares` if it is not turned on the living. `Gear.wear` puts it on. It acts wherever something answers its force: the press and the `E` key go through `Hands.pickAt`, and `hands/errands.ts` walks him there. Keys 1 to 4 only say which worn piece wins. Her places (`SHIP_PLACES`) are used through `gear/aboard.ts`: `fromShip` turns a piece of hers on a thing with no hand and no press, never on the living, and `strokeOf` gives its blow to who holds it. Her `always` rows are not written into a save.

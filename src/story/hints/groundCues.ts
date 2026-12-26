@@ -1,3 +1,4 @@
+import { blaze, douse, fling } from '../danger/cues'
 import type { Input } from '../flight/input'
 import { OVER } from '../grow/grow.constants'
 import { isPiece } from '../grow/grown'
@@ -28,7 +29,7 @@ export class GroundCues {
   private readonly looked = new Looked()
   private readonly at: Placing
   private phase: Phase = 'none'
-  private bore: string | null = null
+  private bore: Load | null = null
   private sent = 0
   private slept = false
   private flew = false
@@ -40,6 +41,8 @@ export class GroundCues {
   private due = 0
   /* He stands where only a leap goes on, and that way it goes. */
   private edge: Toward | null = null
+  /* How often the rock that falls was pushed. */
+  private pushed = 0
 
   constructor(private readonly land: LandScene, private readonly input: Input, private readonly did: (act: Act) => void) {
     this.at = new Placing(land)
@@ -60,6 +63,11 @@ export class GroundCues {
 
   step(dt: number): void {
     const { land, phase, slept } = this
+    const pushed = land.danger.rock?.pushed ?? 0
+    if (pushed > this.pushed) {
+      this.did('fling')
+    }
+    this.pushed = pushed
     this.seek(dt)
     this.at.guide.step(dt)
     const step = STEPS[`${phase}>${land.phase}`] as Act | undefined
@@ -99,10 +107,14 @@ export class GroundCues {
     if (this.phase === 'foot' && bears !== null && this.bore === null) {
       this.did(isBall(bears) ? 'scoop' : 'take')
     }
+    const poured = this.poured(bears)
+    if (poured) {
+      this.did('douse')
+    }
     if (loose.sent.length > this.sent && this.bore !== null && bears === null) {
       this.did(loose.sent.at(-1)?.to === 'hatch' ? 'stow' : 'set')
     }
-    if (this.bore !== null && bears === null && loose.sent.length === this.sent && this.phase === 'foot' && this.villager() !== null) {
+    if (!poured && this.bore !== null && bears === null && loose.sent.length === this.sent && this.phase === 'foot' && this.villager() !== null) {
       this.did('give')
     }
     /* Or it went up the ladder with him. */
@@ -116,6 +128,11 @@ export class GroundCues {
       this.hot = null
     }
     this.hot = torch.flame?.seam ?? this.hot
+  }
+
+  /* The water left his hands where a house burns. */
+  private poured(bears: Load | null): boolean {
+    return this.bore !== null && isBall(this.bore) && bears === null && this.phase === 'foot' && blaze(this.land) !== null
   }
 
   private walked(): void {
@@ -132,9 +149,12 @@ export class GroundCues {
   }
 
   cues(): readonly Cue[] {
-    const { phase, glass } = this.land
+    const { phase, glass, danger } = this.land
     if (this.asleep || glass.scan.up.x > 0.1) {
       return []
+    }
+    if (phase === 'foot' && danger.alarm) {
+      return fling(this.land).map((k) => ({ ...k, clear: this.bodies() }))
     }
     const all = phase === 'foot' ? this.foot() : phase === 'aboard' ? this.aboard() : phase === 'low' ? this.low() : []
     const clear = phase === 'foot' ? this.bodies() : undefined
@@ -154,12 +174,16 @@ export class GroundCues {
   }
 
   private foot(): (Cue | null)[] {
-    const { works, afoot, here, ship } = this.land
+    const { works, afoot, here, ship, danger } = this.land
     const { held, spots } = works.hands
+    const fire = blaze(this.land)
     const { pilot } = afoot
     /* He is on his way to do it, or at it, or in the air. */
     if (pilot.goal !== null || pilot.aloft || works.hands.busy) {
       return []
+    }
+    if (fire !== null) {
+      return held.item === null ? [this.scoop(true)] : isBall(held.item.kind) ? [this.at.toFire(douse(this.land, fire, held.item.kind), fire)] : []
     }
     if (held.item !== null) {
       const { fits } = works.hands
@@ -178,7 +202,7 @@ export class GroundCues {
     const walk = this.walks ? null : this.at.under(this.at.onGround('walk', pilot, -GROUND_CUE.under))
     const home: Cue | null = apart(pilot, ship) < GROUND_CUE.home ? this.at.home({ act: 'aboard', way: 'home', x: here.x(ship.col), y: here.y(ship.row, ship.col) - GROUND_CUE.ship }) : null
     const leap = afoot.springs.may(works) ? { ...this.at.overHim(this.edge === null ? 'spring' : 'over'), toward: this.edge ?? undefined } : null
-    return [walk, leap, this.take(), this.scoop(), this.scan(pilot), this.smoke(), home]
+    return [walk, leap, this.take(), danger.passed ? null : this.scoop(), this.scan(pilot), this.smoke(), home]
   }
 
   /* He himself, and the one of the others he has to do with. */
@@ -246,14 +270,14 @@ export class GroundCues {
       const { springs, pilot } = afoot
       const over = phase === 'foot' && pilot.springs ? overEdge(this.land.here, pilot, LEAP.stand * springs.leap.lasts(true)) : null
       this.edge = over === null ? null : alongOf(Math.cos(over), Math.sin(over))
-      this.shore = phase === 'foot' && ports.needs.air < GROUND_CUE.thirst ? nearestOf(afoot.pilot, GROUND_CUE.water, (c) => works.bench.water(c) !== null) : null
+      this.shore = phase === 'foot' && (ports.needs.air < GROUND_CUE.thirst || blaze(this.land) !== null) ? nearestOf(afoot.pilot, GROUND_CUE.water, (c) => works.bench.water(c) !== null) : null
     }
   }
 
-  /* Not while any of those who live here are about him, or come to him with something. */
-  private scoop(): Cue | null {
+  /* Not while any of those who live here are about him, or come to him with something, unless a house of theirs burns. */
+  private scoop(burns = false): Cue | null {
     const { works, here, villages: { folk }, afoot: { pilot: him } } = this.land
-    if (folk.all.some((k) => !k.hidden && (k.bears !== null || apart(k, him) < GROUND_CUE.company))) {
+    if (!burns && folk.all.some((k) => !k.hidden && (k.bears !== null || apart(k, him) < GROUND_CUE.company))) {
       return null
     }
     const at = this.pointed

@@ -13,23 +13,29 @@ export interface Guests extends Comer {
   aloft: boolean
 }
 
+/* What takes his mind off all else and leads him, true while it does. */
+export type Minds = ((dt: number, who: Person) => boolean) | null
+
 /* The day of each of them: on with what he set out to do, till something takes his mind off it. */
 export class Day {
   constructor(private readonly here: Here) {}
 
   /* `offered`: something is held out to him. */
-  step(dt: number, who: Person, place: Place, guests: Guests, offered: boolean): void {
-    if (!this.heeds(dt, who, place, guests, offered)) {
+  step(dt: number, who: Person, place: Place, guests: Guests, offered: boolean, minds: Minds): void {
+    if (!this.heeds(dt, who, place, guests, offered, minds)) {
       this.live(dt, who, place, guests)
     }
   }
 
   /* Whether she or he takes his mind off what he is at: he stands and looks, or comes nearer. */
-  private heeds(dt: number, who: Person, place: Place, { ship, aloft, pilot }: Guests, offered: boolean): boolean {
+  private heeds(dt: number, who: Person, place: Place, { ship, aloft, pilot }: Guests, offered: boolean, minds: Minds): boolean {
     const { draws, looks } = who
     const off = apart(who, ship)
     if (aloft && off < ROOM.under) {
       this.flee(dt, who, ship)
+      return true
+    }
+    if (minds?.(dt, who) === true) {
       return true
     }
     /* Knocked over he lies there, then goes on where he was. */

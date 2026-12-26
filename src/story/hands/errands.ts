@@ -1,3 +1,5 @@
+import { douses } from '../fire/douse'
+import type { Target } from '../force/force'
 import type { Picked } from '../gear/gear'
 import { isPiece } from '../grow/grown'
 import type { Cell } from '../land/here'
@@ -6,7 +8,7 @@ import { apart } from '../village/lay/lie'
 import type { Hands } from './hands'
 import { ARM } from './hands.constants'
 import type { Goal } from './hullSpots'
-import { goesTo, type Meeting } from './meeting'
+import { goesTo, waitsFor, type Meeting } from './meeting'
 import type { Thing } from './things/load'
 import type { Reach } from './weld/seam'
 
@@ -14,7 +16,7 @@ import type { Reach } from './weld/seam'
 type Using = { what: 'use'; ship: boolean; seen: Cell } & Picked
 
 /* What he was asked to do, once he is there. */
-export type Errand = { what: 'take'; thing: Thing } | { what: 'put'; to: Goal } | Meeting | Using | { what: 'scoop'; at: Cell }
+export type Errand = { what: 'take'; thing: Thing } | { what: 'put'; to: Goal } | Meeting | Using | { what: 'scoop'; at: Cell } | { what: 'douse'; target: Target }
 
 /* What was asked for is done when he is there. */
 export function run(h: Hands, r: Reach): void {
@@ -35,6 +37,8 @@ export function run(h: Hands, r: Reach): void {
         h.scoop(apart(k.at, pilot) < ARM.pool ? k.at : (h.nearby.water() ?? pilot))
       }
     }
+  } else if (k.what === 'douse') {
+    runDouse(h, k.target)
   } else if (k.what === 'put') {
     const at = h.spots.at(k.to)
     if (apart(h.spots.stand(k.to), pilot) < 7 || Math.hypot(at.x - pilot.col, at.y - h.held.feet + ARM.breast) < 26) {
@@ -45,8 +49,9 @@ export function run(h: Hands, r: Reach): void {
     }
   } else if ('sent' in k) {
     const there = goesTo(k, pilot)
-    h.errand = there === false ? k : null
-    if (there === true) {
+    const waits = there === true && waitsFor(k)
+    h.errand = there === false || waits ? k : null
+    if (there === true && !waits) {
       meet(h, k)
     }
   } else if (k.target.near(pilot)) {
@@ -79,6 +84,18 @@ function meet(h: Hands, { what, to: { at } }: Meeting): void {
     folk.refuse(at)
   } else {
     h.hand(true)
+  }
+}
+
+/* On his way to a fire with water. */
+function runDouse(h: Hands, target: Target): void {
+  const { pilot } = h.bench
+  if (h.held.item === null || target.over?.() === true) {
+    h.errand = null
+  } else if (target.near(pilot)) {
+    douses(h, target)
+  } else if (pilot.goal === null) {
+    h.errand = null
   }
 }
 

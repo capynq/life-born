@@ -8,6 +8,7 @@ import { COMES, type Key } from '../hints.constants'
 import { borne, flame, gap, gladness, ground, HATCH, hut, lander, ore, pool, ring, round, ship, sign, space, star, stone, thing, world, WOUND } from './cast'
 import { seam } from './closeUp'
 import { BORNE, hero, person } from './figures'
+import { DANGER } from './dangerFilms'
 import { BLUE, CORD, FLAT, ROUNDS, STAR, STARS, WARM } from './film.constants'
 import type { Stage } from './stage'
 import { WAYS, type Led } from './ways'
@@ -98,6 +99,7 @@ export const FILMS: Record<Act | Variant, Film> = {
   } },
 
   ...WAYS,
+  ...DANGER,
 
   take: { lasts: 3, down: [0.26, 0.38], still: [0.2, 0.75], play: (k) => {
     const f = k.at(0.34, 0.6)

@@ -13,6 +13,11 @@ export function pressEmpty(h: Hands, x: number, y: number, ship: boolean): boole
   if (got === null) {
     return pressBare(h, x, y, ship)
   }
+  /* What falls out of the sky is not on her, and does not wait. */
+  if (got.target.seen !== undefined && got.target.near(h.bench.pilot)) {
+    h.wield(got, { x, y })
+    return true
+  }
   if (got.target.atOnce === true || !answeredBare(h, x, y, ship)) {
     goUse(h, got, ship)
     return true
@@ -74,6 +79,9 @@ function pressBare(h: Hands, x: number, y: number, ship: boolean): boolean {
   h.held.grip = true
   return true
 }
+
+/* The gear for what is to be done where he stands, wherever he looks. */
+export const pickNow = (h: Hands): Picked | null => h.gear.pick((force) => h.answerers.ahead(force, h.bench.pilot))
 
 /* The gear that answers what he looks at, from near to farther. */
 function pickAhead(h: Hands): Picked | null {

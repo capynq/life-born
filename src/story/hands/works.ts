@@ -2,6 +2,7 @@ import type { RigPrep } from '../../render/closeBodyRig'
 import type { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
 import { PICK_KEYS } from '../gear/pieces.constants'
+import { paintGlove } from '../glove/paintGlove'
 import { paintOldKnob } from '../knob/oldKnob'
 import type { Ground } from '../land/ground/ground'
 import { nearestOf } from '../land/footing'
@@ -17,7 +18,7 @@ import { Hands } from './hands'
 import { lying, paintBorne, paintOver } from './paintHands'
 import type { Reach } from './weld/seam'
 import { Hulk } from './yard/hulk'
-import { furnish, inWreck, noYard } from './yard/yard'
+import { furnish, gloveOf, inWreck, noYard } from './yard/yard'
 
 /* She sets down this far from the old ship and from what lies about, beyond her own feet; and so far one looks for a free place. */
 const CLEAR = { wreck: 36, thing: 32, seek: 170 } as const
@@ -43,6 +44,9 @@ export class Works {
     for (const k of things.filter((q) => overHouse(homes, q))) {
       Object.assign(k, nearestOf(k, CLEAR.seek, (at) => here.at(at.col, at.row) >= 0 && here.wet(at.col, at.row) === 0 && !overHouse(homes, at) && !inWreck(wreck, at.col, at.row)))
     }
+    if (here.ground !== null && !things.some((k) => k.kind === 'glove')) {
+      things.push(...gloveOf(here.ground, wreck, things, this.bench.gear))
+    }
   }
 
   leave(): void {
@@ -52,7 +56,7 @@ export class Works {
   }
 
   arrive(g: Ground, prep: RigPrep, key: GroundKey): void {
-    this.bench.yard = furnish(g, prep, key, this.bench.finds, this.bench.needs.grown)
+    this.bench.yard = furnish(g, prep, key, this.bench.finds, this.bench.needs.grown, this.bench.gear)
     this.homes = g.hamlets
     const { wreck } = this.bench.yard
     if (wreck !== null) {
@@ -85,6 +89,7 @@ export class Works {
 
   borne(p: Screen): void {
     paintBorne(p, this.hands, this.bench)
+    paintGlove(p, this.hands.palm, this.bench)
   }
 
   over(p: Screen, afoot: boolean): void {

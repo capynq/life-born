@@ -4,7 +4,8 @@ import type { Cell } from '../land/here'
 import { apart } from '../village/lay/lie'
 import { DEEDS } from './deeds.constants'
 
-export type DeedKind = 'hurt'
+/* `met`: he was with them before; `scar`, `burnt`: where a rock came down, and a house it took; `saved`: he turned one from them. */
+export type DeedKind = 'hurt' | 'met' | 'scar' | 'burnt' | 'saved'
 
 /* Something done on a ground that no sleep wipes. A place is kept by its cell. */
 export interface Deed extends Cell {

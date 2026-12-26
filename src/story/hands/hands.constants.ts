@@ -10,7 +10,7 @@ export const ARM = { reach: 32, breast: 12, over: 24, brief: 0.28, still: 7, own
 export const EAGER = 13
 
 /* How high a shoved thing hops, so that it tumbles, and how far ahead of him, in cells, the key looks for what answers. */
-export const SHOVE = { hop: 34 } as const
+export const SHOVE = { hop: 34, rolls: 1.2 } as const
 export const AHEAD = [10, 20, 30] as const
 
 /* Cells a second a second, how a thing springs up from the ground, and how fast the deep sea gives iron back. */

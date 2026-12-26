@@ -64,7 +64,7 @@ describe('the key that is lit', () => {
     const all = ['w', 'a', 's', 'd'] as const
     expect(new Set(all.map((k) => paint(k, false))).size).toBe(4)
     expect(new Set(all.map((k) => paint(k, true))).size).toBe(1)
-    for (const name of ['near', 'beside', 'bear', 'bring', 'over'] as const) {
+    for (const name of ['near', 'beside', 'bear', 'bring', 'quench', 'over'] as const) {
       expect(all.map((k) => FILMS[name].only?.(0.3, k))).toEqual([...all])
     }
     expect(all.map((k) => FILMS.home.only?.(0.3, k))).toEqual([...all])

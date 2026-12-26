@@ -12,7 +12,8 @@ import type { Item } from './things/load'
 import type { Yard } from './yard/yard'
 
 export interface Met {
-  at: Cell
+  /* `fallen`: above 0 while he lies knocked over. */
+  at: Cell & { readonly fallen?: number }
   near: number
 }
 

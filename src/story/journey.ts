@@ -16,6 +16,7 @@ import { Kind } from '../sim/bodies'
 import { Voice } from './dash/answer/voice'
 import { Deeds } from './deeds/deeds'
 import { Gear } from './gear/gear'
+import { GLOVE, GLOVE_PLACE } from './glove/glove.constants'
 import type { Act } from './hints/cue'
 import type { Input } from './flight/input'
 import { Flight } from './flight/flight'
@@ -118,6 +119,8 @@ export class Journey {
   stationFirst = false
   /* What her stars are taken for, and where she is put at the first, for tests and tools. */
   first: { facts(is: StarFacts): StarFacts; put(flight: Flight, w: number, h: number): void } | null = null
+  /* He wears the glove from the start, and a burning rock comes soon after he steps out. */
+  rockFirst = false
   readonly voyage: Voyage
   private readonly cabin = new Cabin()
   /* What he wears and what he has done; both outlast a star. */
@@ -299,6 +302,10 @@ export class Journey {
       post: finds.station === undefined ? null : Post.at({ scene, globes, input, since, calm: this.ports.calm, did: this.ports.did, kept: finds.station, gives: this.setIn(cradle), renew: () => this.refresh() }),
       belt: BeltPost.at({ scene, input, calm: this.ports.calm, gear: this.gear, book: this.belts, did: this.ports.did }),
     })
+    if (this.rockFirst) {
+      this.gear.wear(GLOVE, GLOVE_PLACE)
+      landings.land.danger.soon = true
+    }
     const wet = wetWorldOf(system, cradle.wet)
     this.stay = { cradle, since, turn: () => (wet === undefined ? null : globes.turnOf(wet.id)), scene, landings, watch, finds, news, backdrop: new Backdrop() }
     return this.stay

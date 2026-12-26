@@ -119,6 +119,7 @@ export function paintPerson(p: Screen, q: Person, here: Here, t: number): void {
     paintRole(p, q, { cx: x + BODY.mid, y, way: q.left ? -1 : 1 })
     paintBurden(p, q, x, y, up, bend)
     paintWave(p, q, x, y, t)
+    paintPoint(p, q, here, x, y)
     paintBorne(p, q, x, y, t)
     paintNo(p, q, x, y)
   }
@@ -247,4 +248,20 @@ function paintWave(p: Screen, q: Person, x: number, y: number, t: number): void 
   p.ink(x + BODY.mid + way * 5, y + low - 1, c)
   p.ink(x + BODY.mid + way * 5 + (sway > 0 ? 1 : 0), y + low - 2, s)
   p.ink(x + BODY.mid + way * 5 + sway, y + low - 3, s)
+}
+
+/* An arm stretched out to what he shows, with the hand at its end. */
+function paintPoint(p: Screen, q: Person, here: Here, x: number, y: number): void {
+  if (q.points === null || q.bears !== null) {
+    return
+  }
+  const { s, c } = q.looks.inks
+  const way = here.x(q.points.x) < x + BODY.mid ? -1 : 1
+  const fx = x + BODY.mid + way * 2
+  const fy = y + (q.looks.child ? 3 : 5)
+  const a = Math.atan2(here.flat(q.points.y) - fy, here.x(q.points.x) - fx)
+  const long = q.looks.child ? 5 : 7
+  for (let k = 0; k <= long; k++) {
+    p.ink(fx + Math.cos(a) * k, fy + Math.sin(a) * k, k > long - 2 ? s : c)
+  }
 }

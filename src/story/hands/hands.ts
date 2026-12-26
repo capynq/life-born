@@ -3,6 +3,9 @@ import { Answerers } from '../force/answerers'
 import { Either } from '../force/either'
 import { Use } from '../force/use'
 import { Gear, type Picked } from '../gear/gear'
+import { douseAt, douses } from '../fire/douse'
+import { don } from '../glove/gloveFind'
+import { isGlove, Palm } from '../glove/palm'
 import { isPiece, type Piece } from '../grow/grown'
 import type { Cell } from '../land/here'
 import { groundAt, seenAt, type Bench } from './bench'
@@ -16,7 +19,7 @@ import { HullSpots, type Goal } from './hullSpots'
 import { GIVEN, isBall, NO_ID, type Item, type Thing } from './things/load'
 import { Loose } from './things/loose'
 import { Nearby } from './things/nearby'
-import { keyEmpty, pressEmpty } from './press/empty'
+import { keyEmpty, pickNow, pressEmpty } from './press/empty'
 import { keyLaden, pressLaden } from './press/laden'
 import { Pushed } from './things/pushed'
 import { Seam, type Reach } from './weld/seam'
@@ -39,6 +42,7 @@ export class Hands {
   readonly use: Use
   /* A press on what has an answer without gear too: not yet known to be short or held. */
   readonly either = new Either()
+  readonly palm: Palm
   errand: Errand | null = null
   pressed = 0
   private moved = 0
@@ -56,6 +60,7 @@ export class Hands {
       bench.pilot.stop()
       bench.pilot.goal = null
     })
+    this.palm = new Palm(bench, this.gear, this.answerers)
     this.torch = new Torch(bench, this.spots, (seam) => this.hold.closed(seam), this.use, this.gear.table)
     this.answerers.add(this.torch)
     this.answerers.add(new Pushed(bench, this.loose))
@@ -94,6 +99,8 @@ export class Hands {
       this.hold.keep(item)
     }
     this.errand = null
+    this.halt()
+    this.palm.clear()
     this.answerers.clear()
     this.gear.putAway()
     this.nearby.clear()
@@ -110,6 +117,7 @@ export class Hands {
   halt(): void {
     this.use.end()
     this.either.clear()
+    this.palm.drop()
   }
 
   lift(k: Thing): void {
@@ -120,6 +128,10 @@ export class Hands {
     }
     if (k.kind === 'hoops') {
       clasp(this.bench, this.loose, k)
+      return
+    }
+    if (k.kind === 'glove') {
+      don(this.gear, this.bench, this.loose, { x: k.col, y: seenAt(here, k) - 2 })
       return
     }
     this.held.raise({ kind: k.kind, shape: k.shape, id: k.id }, k.col, seenAt(here, k) - (k.air?.z ?? 0))
@@ -143,8 +155,12 @@ export class Hands {
   /* `at`: the pointer, where it is used by hand, and then he goes after what gets away; null by the key. */
   wield(picked: Picked, at: { x: number; y: number } | null): void {
     const { use: { piece, force }, target } = picked
+    const held = isGlove(piece) ? this.palm.takes(target, at !== null) : target
+    if (held === null) {
+      return
+    }
     const { reach, strength } = this.gear.table[piece]
-    this.use.begin(target, { force, reach, strength, by: 'pilot' }, this.bench.pilot, at, () => goUse(this, picked, false))
+    this.use.begin(held, { force, reach, strength, by: 'pilot' }, this.bench.pilot, at, () => goUse(this, picked, false))
   }
 
   /* The button goes down at a place of the picture, over the ship or not. True when the hands have it. */
@@ -264,7 +280,14 @@ export class Hands {
   private key(): void {
     this.errand = null
     this.either.clear()
-    if (this.held.item === null) {
+    const now = pickNow(this)
+    const fire = now === null ? douseAt(this, null) : null
+    if (now !== null) {
+      this.lay()
+      this.wield(now, null)
+    } else if (fire !== null) {
+      douses(this, fire)
+    } else if (this.held.item === null) {
       keyEmpty(this)
     } else {
       keyLaden(this)
@@ -290,6 +313,8 @@ export class Hands {
       this.key()
     }
     this.use.step(dt, r)
+    this.palm.step(dt, r, this.use.target)
+    this.palm.looks(dt, this.held.item === null && !this.busy ? () => this.pickAt(r.x, r.y) : null)
     if (keys) {
       this.errand = null
     }
@@ -309,6 +334,7 @@ export class Hands {
     this.hold.step(dt)
     this.loose.step(dt)
     this.answerers.step(dt)
+    this.palm.rest(dt)
     this.spots.step(dt)
   }
 }

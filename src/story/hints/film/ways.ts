@@ -1,11 +1,12 @@
 import type { Toward } from '../cue'
 import { HATCH, borne, ground, hut, lander, ring, thing } from './cast'
+import { blaze } from './dangerFilms'
 import { BORNE, hero, person } from './figures'
 import type { Film } from './films'
 import type { Stage } from './stage'
 
-/* The ways the keys lead him: to a thing, to the side of his ship, up her ladder; and with a load to her or to someone. */
-export type Led = 'near' | 'beside' | 'home' | 'bear' | 'bring'
+/* The ways the keys lead him: to a thing, to the side of his ship, up her ladder; and with a load to her, to someone or to a fire. */
+export type Led = 'near' | 'beside' | 'home' | 'bear' | 'bring' | 'quench'
 
 interface Spot {
   x: number
@@ -35,6 +36,12 @@ const SOMEONE: Courses = {
   d: { at: { x: 45, y: 35 }, from: { x: 8, y: 35 }, to: { x: 27, y: 35 } },
   w: { at: { x: 40, y: 17 }, from: { x: 24, y: 39 }, to: { x: 24, y: 29 } },
   s: { at: { x: 40, y: 38 }, from: { x: 24, y: 27 }, to: { x: 24, y: 37 } },
+}
+
+const FIRE: Courses = {
+  d: { at: { x: 46, y: 34 }, from: { x: 8, y: 36 }, to: { x: 26, y: 36 } },
+  w: { at: { x: 42, y: 20 }, from: { x: 20, y: 39 }, to: { x: 20, y: 29 } },
+  s: { at: { x: 42, y: 37 }, from: { x: 20, y: 27 }, to: { x: 20, y: 37 } },
 }
 
 const FACE = { d: 'side', w: 'back', s: 'front' } as const
@@ -99,5 +106,12 @@ export const WAYS: Record<Led, Film> = {
     hut(k, at.x + 10, at.y - 9)
     person(k, at.x, at.y, true)
     goes(k, SOMEONE[way], f, true)
+  }),
+
+  quench: led((k, f, way) => {
+    const { at } = FIRE[way]
+    hut(k, at.x, at.y)
+    blaze(k, at, 1)
+    goes(k, FIRE[way], f, true)
   }),
 }

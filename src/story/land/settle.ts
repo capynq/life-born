@@ -11,24 +11,27 @@ import { hangOf, placeOf } from './spot'
 import { footSpots } from './view/ship/lander'
 
 /* Nothing of the ground she leaves comes with her. */
-export function leave({ works, villages, puffs, tracks }: LandScene): void {
+export function leave({ works, villages, puffs, tracks, danger }: LandScene): void {
   works.leave()
   villages.leave()
+  danger.leave()
   puffs.clear()
   tracks.clear()
 }
 
 /* On a ground she has just come to she is put beside its village; where she stands already, nothing moves her. */
 export function take(scene: LandScene, ground: Ground, fresh: boolean): void {
-  const { fall, ship, villages, works } = scene
+  const { fall, ship, villages, works, danger } = scene
   if (fall === null) {
     return
   }
   villages.arrive(ground)
   if (!fresh) {
     works.rebuilt(ground.hamlets)
+    danger.rebuilt()
   } else {
     arrive(scene, ground, fall)
+    danger.arrive()
     const { col, row } = beside(scene, ground.hamlets[0] ?? ground.ruins[0]) ?? MIDDLE
     scene.camera.put({ col, row })
     ship.col = col

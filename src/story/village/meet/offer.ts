@@ -21,7 +21,7 @@ export interface Taker {
 /* How near one goes to one who does not come nearer himself. */
 export const nearTo = ({ manner }: Pick<Place, 'manner'>): number => Math.max(GIFT.beside + GIFT.before, manner.near * GIFT.from)
 
-/* Within `far` of him the nearest it could make someone of. */
+/* Within `far` of him the nearest it could make someone of, but nobody who lies knocked over. */
 export function takerOf(places: readonly Place[], item: Pick<Item, 'kind'>, from: Cell, far: number): Taker | null {
   let best: Taker | null = null
   let least = far
@@ -29,7 +29,7 @@ export function takerOf(places: readonly Place[], item: Pick<Item, 'kind'>, from
     const role = place.giving.makes(item)
     for (const at of role === null ? [] : place.folk) {
       const off = apart(at, from)
-      if (off < least && at.role === null && !at.looks.child && !at.hidden && !at.called) {
+      if (off < least && at.role === null && !at.looks.child && !at.hidden && at.fallen === 0 && !at.called) {
         best = { at, role, near: isShy(place) ? nearTo(place) : HAND.reach }
         least = off
       }
@@ -38,7 +38,7 @@ export function takerOf(places: readonly Place[], item: Pick<Item, 'kind'>, from
   return best
 }
 
-/* Which of those who live here turns to him and waits, when he comes with something in his arms: the one he goes to, else the nearest it could make someone of. That one stays it until another is clearly nearer. */
+/* Which of those who live here turns to him and waits, when he comes with something in his arms: the one he goes to, else the nearest it could make someone of. That one stays it until another is clearly nearer. Who lies knocked over is given nothing. */
 export function offeredTo(places: readonly Place[], { pilot, bears, aims }: Comer, was: Person | null): Person | null {
   if (pilot === null || bears === null || !isGift(bears)) {
     return null
@@ -49,10 +49,10 @@ export function offeredTo(places: readonly Place[], { pilot, bears, aims }: Come
     const some = place.giving.makes(bears) !== null
     for (const k of place.folk) {
       if (k === aims && !k.hidden) {
-        return k
+        return k.fallen > 0 ? null : k
       }
       const off = apart(k, pilot) - (k === was ? HAND.stays : 0)
-      if (off < least && !k.looks.child && !k.hidden && !k.called && (!some || k.role === null)) {
+      if (off < least && !k.looks.child && !k.hidden && k.fallen === 0 && !k.called && (!some || k.role === null)) {
         best = k
         least = off
       }

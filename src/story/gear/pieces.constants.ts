@@ -16,12 +16,15 @@ export interface GearRow {
   /* Cells a blow of it reaches about its place, and how strong it is; for a push, cells a second. */
   reach: number
   strength: number
+  /* It gathers while the press lasts, so many seconds until it is full, and strikes once. */
+  charge?: number
 }
 
 /* A new piece is one row here. The torch spares the living: it is never aimed at people. The ship's hooks reach in steps of space. */
 export const PIECES = {
   torch: { forces: ['heat'], always: 'hand', spares: true, reach: 4, strength: 1 },
   hooks: { forces: ['pull'], always: 'belly', reach: 6.4, strength: 1 },
+  glove: { forces: ['push'], reach: 120, strength: 165, charge: 0.3 },
   ball: { forces: ['water'], load: true, reach: 20, strength: 1 },
 } as const satisfies Record<string, GearRow>
 

@@ -1,6 +1,7 @@
 import type { Screen } from '../base/screen'
 import { mix, smooth } from '../base/math'
 import { Soft } from '../base/soft'
+import { Danger } from '../danger/danger'
 import { Deeds } from '../deeds/deeds'
 import { DEEDS } from '../deeds/deeds.constants'
 import type { By } from '../force/force'
@@ -59,6 +60,7 @@ export class LandScene implements Scene {
   readonly works: Works
   readonly glass: Glass
   readonly deeds: Deeds
+  readonly danger: Danger
   fall: Fall | null = null
   readonly puffs = new Puffs()
   readonly tracks = new Tracks()
@@ -96,6 +98,8 @@ export class LandScene implements Scene {
     this.table = new HandTable(this.works.bench, this.works.hands.loose)
     this.glass = new Glass(this.works, ports.input)
     this.works.hands.answerers.add(new FolkAnswers(this.here, this.villages.folk, (who, by, careless) => this.wrong(who, by, careless)))
+    this.danger = new Danger({ works: this.works, deeds: this.deeds, calm: ports.calm, year: () => this.news.year, folk: () => this.villages.folk.all })
+    this.villages.folk.minds = (dt, who) => this.danger.minds(dt, who)
   }
 
   /* Harm to one who lives here is the village's to remember, by its fire. */
@@ -136,10 +140,11 @@ export class LandScene implements Scene {
     this.ports.input.forget()
   }
 
-  step(dt: number): void {
+  step(s: number): void {
     if (this.fall === null || this.phase === 'none') {
       return
     }
+    const dt = this.danger.slowed(s)
     this.t += dt
     this.news = this.ports.news()
     const will = readWill(this.ports.input)
@@ -164,6 +169,7 @@ export class LandScene implements Scene {
     this.tracks.step(dt)
     this.afoot.springs.brink.step(dt, this.phase === 'foot' && !this.afoot.pilot.aloft)
     this.works.hands.rest(dt)
+    this.danger.step(dt, this.phase === 'foot', this)
     this.glass.step(dt, HOLDERS[this.phase] ?? null)
   }
 
@@ -340,11 +346,11 @@ export class LandScene implements Scene {
 
   private follow(dt: number, fall: Fall): void {
     const { here, ship, way, camera } = this
-    camera.follow(dt, this.phase === 'foot' ? this.afoot.springs.eye : this.board.eye(ship, this.villages.hearth ?? this.spread.patches[0]), ship)
+    camera.follow(dt, this.phase === 'foot' ? this.afoot.springs.eye : this.board.eye(ship, this.villages.hearth ?? this.spread.patches[0]), ship, this.danger.lean)
     if (way.q < 1) {
       way.look(here, ship, fall, this.w, this.h, this.phase === 'down')
     } else {
-      camera.look(here, this, this.ports.calm ? 0 : ship.shake, this.t)
+      camera.look(here, this, this.ports.calm ? 0 : Math.max(ship.shake, this.danger.shake, this.works.hands.palm.jolt), this.t)
     }
   }
 

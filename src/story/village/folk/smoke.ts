@@ -1,4 +1,4 @@
-import { bayer } from '../../base/math'
+import { bayer, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { Here } from '../../land/here'
 import { CURL, SMOKE } from './folk.constants'
@@ -14,10 +14,13 @@ export interface Plume {
   seed: number
   /* The row of the ground it stands on: what is before that hides it. */
   row: number
+  /* Smoke of its own colour, and how much of it there is. */
+  ink?: RGB
+  much?: number
 }
 
 /* A column of smoke: thin and dense at its foot, wider, slower and thinner the higher it is, bending with the air and never the same twice. */
-export function paintPlume(p: Screen, { x, y, high, from, to, seed, row }: Plume, t: number, here: Here): void {
+export function paintPlume(p: Screen, { x, y, high, from, to, seed, row, ink = SMOKE.ink, much = 1 }: Plume, t: number, here: Here): void {
   if (x < -high || x > p.w + 20 || y < 0 || y - high > p.h) {
     return
   }
@@ -30,14 +33,14 @@ export function paintPlume(p: Screen, { x, y, high, from, to, seed, row }: Plume
     const half = from + (to - from) * f ** CURL.widens
     const v = Math.round(y) - j
     const climbs = j / (CURL.rows[0] + f * CURL.rows[1]) - t * (CURL.climbs[0] - f * CURL.climbs[1])
-    const thin = SMOKE.dense * (1 - f) ** CURL.thins * Math.min(1, j / 4 + 0.4)
+    const thin = SMOKE.dense * much * (1 - f) ** CURL.thins * Math.min(1, j / 4 + 0.4)
     for (let i = Math.floor(mid - half); i <= mid + half; i++) {
       const d = (i - mid) / half
       const curl = 0.5 + 0.3 * Math.sin(climbs + d * 1.5 + s) + 0.2 * Math.sin(climbs * 0.47 - d * 2.3 + s * 3)
       const a = (1 - d * d) * thin * (CURL.base + curl * CURL.deep)
       const q = Math.floor(a * SMOKE.shades + bayer(i & 15, v & 15)) / SMOKE.shades
       if (q > 0 && !here.hides(i, v, row)) {
-        p.ink(i, v, SMOKE.ink, q)
+        p.ink(i, v, ink, q)
       }
     }
   }

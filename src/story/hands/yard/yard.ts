@@ -7,6 +7,8 @@ import type { Cell } from '../../land/here'
 import { isPiece, type Grown } from '../../grow/grown'
 import { overHomes } from '../../village/homes'
 import { apart } from '../../village/lay/lie'
+import { gloveThing } from '../../glove/gloveFind'
+import type { Gear } from '../../gear/gear'
 import type { Finds, GroundKey } from '../finds'
 import { LUMPS, PLATES } from '../things/inks.constants'
 import type { Thing } from '../things/load'
@@ -125,9 +127,15 @@ function lensOf(g: Ground, wreck: Wreck, plates: readonly Cell[]): Thing {
 }
 
 /* All that lies on a ground, less what was taken from it. A piece of her that was taken and is hers no more lies where it was found. */
-export function furnish(g: Ground, prep: Pick<RigPrep, 'look'>, key: GroundKey, finds: Finds, grown: Grown): Yard {
+export function furnish(g: Ground, prep: Pick<RigPrep, 'look'>, key: GroundKey, finds: Finds, grown: Grown, gear?: Gear): Yard {
   const wreck = finds.hasWreck(key) ? layWreck(g) : null
   const iron = wreck === null ? scatter(g, MIDDLE, lumpsOf(prep, g.airless) + (g.holds === 'iron' ? RICH : 0), key.spot, null) : scatter(g, wreck, HULK.plates, key.spot, wreck)
   const things = wreck === null ? iron : [...iron, lensOf(g, wreck, iron)]
-  return { key, wreck, things: [...things, ...yonderThings(g, key.spot, finds.lore.grown), ...scrapsOf(g, key.spot, (at) => isOpen(g, at.col, at.row) && !inWreck(wreck, at.col, at.row, 8) && things.every((k) => apart(k, at) > NEAR.apart))].filter((k) => (isPiece(k.kind) ? !grown.owns(k.kind) : !finds.gone(key, k.id))) }
+  const left = [...things, ...yonderThings(g, key.spot, finds.lore.grown), ...scrapsOf(g, key.spot, (at) => isOpen(g, at.col, at.row) && !inWreck(wreck, at.col, at.row, 8) && things.every((k) => apart(k, at) > NEAR.apart))].filter((k) => (isPiece(k.kind) ? !grown.owns(k.kind) : !finds.gone(key, k.id)))
+  return { key, wreck, things: [...left, ...gloveOf(g, wreck, left, gear)] }
 }
+
+/* The glove, on open ground before the first village, clear of all else that lies there. */
+export const gloveOf = (g: Ground, wreck: Wreck | null, lying: readonly Cell[], gear?: Gear): Thing[] =>
+  gloveThing(g.hamlets[0], gear, ({ col, row }) => isOpen(g, col, row) && !inWreck(wreck, col, row, 8) && !overHomes(g.hamlets, { col, row }) && lying.every((q) => Math.hypot(q.col - col, q.row - row) > NEAR.apart))
+

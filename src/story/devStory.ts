@@ -38,6 +38,9 @@ const besideBelt: Journey['first'] = {
   },
 }
 
+/* `&rock` in the address: he wears the push glove, and a burning rock comes soon after he steps out. */
+const ROCK_PARAM = 'rock'
+
 /* `window.__story`, for tests and tools in dev builds. */
 export function wireDevStory(ports: Ports): void {
   const { loop, link, journey } = ports
@@ -46,6 +49,7 @@ export function wireDevStory(ports: Ports): void {
   }
   journey.stationFirst = new URLSearchParams(location.search).has(STATION_PARAM)
   journey.first = new URLSearchParams(location.search).has(BELT_PARAM) ? besideBelt : null
+  journey.rockFirst = new URLSearchParams(location.search).has(ROCK_PARAM)
   Object.assign(window, {
     __story: {
       ...ports,

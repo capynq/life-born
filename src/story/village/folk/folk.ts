@@ -16,7 +16,7 @@ import { madeIn } from '../roles/paintMade'
 import { HAND } from '../roles/roles.constants'
 import { Sparks } from '../roles/sparks'
 import { afloat } from './boats'
-import { Day, type Guests } from './day/day'
+import { Day, type Guests, type Minds } from './day/day'
 import { DAWN, FAR, HEED, NO } from './folk.constants'
 import { Figures } from './figures'
 import type { Person } from './person'
@@ -25,6 +25,8 @@ import { renew, settle, type Place } from './place'
 /* The people of the villages on a ground, each about his own day. */
 export class Folk {
   readonly places: Place[] = []
+  /* Something takes this one's mind off all else, and leads him. */
+  minds: Minds = null
   private known: Ground | null = null
   /* Their nature: drive less caution. */
   private lean = 0
@@ -142,7 +144,7 @@ export class Folk {
     }
     for (const who of folk) {
       who.hop.step(dt)
-      this.day.step(dt, who, place, guests, who === this.offered)
+      this.day.step(dt, who, place, guests, who === this.offered, this.minds)
     }
   }
 

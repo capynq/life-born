@@ -25,7 +25,7 @@ export class Figures {
     }
     const figure: Standing = { row: who.row, paint: () => {
       if (this.p !== null) {
-        const paint = who.fallen > FALLEN.rises ? paintFallen : paintPerson
+        const paint = who.down || who.fallen > FALLEN.rises ? paintFallen : paintPerson
         paint(this.p, who, this.here, this.t)
       }
     } }
