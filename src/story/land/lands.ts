@@ -2,6 +2,7 @@ import type { RigPrep } from '../../render/closeBodyRig'
 import type { Ages } from './aboard/ages/ages'
 import { housesOf } from '../village/lay/houses'
 import type { People, Rooted } from '../village/village'
+import { Giftbook, keyOf, NOTHING, type Given } from '../village/gifts'
 import { PATIENCE } from '../village/village.constants'
 import { inSight, villageBy } from '../village/sight'
 import type { Ground, GroundAsk } from './ground/ground'
@@ -15,8 +16,8 @@ import type { YonderAsk } from '../yonder/yonder'
 /* What of a world changes its ground: its kind, whether green covers it, how warm it is, and which villages stand on it. */
 const looksOf = ({ cls, look, tempK }: RigPrep, homes: string): string => `${cls}|${(look?.life ?? 0) >= RENEW.rung}|${Math.round(tempK / RENEW.warm)}|${homes}`
 
-/* The villages about a place as far as they change its ground: their age and how many houses each has. */
-const homesOf = (people: People | null, spot: number): string => (people === null ? '' : [people.villages, people.ruins].map((all) => inSight(all, spot).map((v) => `${v.id}:${v.era}:${housesOf(v.size)}`).join()).join('|'))
+/* The villages about a place as far as they change its ground: their age, how many houses each has and what they were given. */
+const homesOf = (people: People | null, spot: number, given: Given): string => (people === null ? '' : [people.villages, people.ruins].map((all) => inSight(all, spot).map((v) => `${v.id}:${v.era}:${housesOf(v.size)}:${Object.values(given[keyOf(people, v)] ?? {}).join('.')}`).join()).join('|'))
 
 const cellOf = ({ col, row }: Cell): Cell => ({ col, row })
 
@@ -43,10 +44,11 @@ export class Lands {
   /* The world the ground was last asked for, and where she stood then: no tree comes up there. */
   private prep: RigPrep | null = null
   private looks = ''
-  /* Who lived there when it was asked for. */
+  /* Who lived there when it was asked for, and what they had been given: what comes since is for the next ground. */
   private folk: People | null = null
+  private gave: Given = NOTHING
   /* What was last asked of the villages: word of them comes far more seldom than a frame. */
-  private told: { people: People | null; spot: number; homes: string } = { people: null, spot: -1, homes: '' }
+  private told: { people: People | null; spot: number; given: Given; homes: string } = { people: null, spot: -1, given: NOTHING, homes: '' }
   private clear: Cell = MIDDLE
   /* The villages that lay here when it was last asked for: each stays about its own fire. */
   private known: readonly Rooted[] = []
@@ -60,7 +62,7 @@ export class Lands {
   private from: Cell | null = null
   private readonly desk: GroundDesk
 
-  constructor(private readonly here: Here, private readonly heirs: Heirs) {
+  constructor(private readonly here: Here, private readonly heirs: Heirs, readonly gifts = new Giftbook()) {
     this.desk = new GroundDesk((g) => this.take(g), (a) => heirs.slept(a))
   }
 
@@ -85,10 +87,10 @@ export class Lands {
     this.settle(0)
   }
 
-  private looksAt(prep: RigPrep, spot: number): string {
+  private looksAt(prep: RigPrep, spot: number, given = this.gifts.given): string {
     const { people, told } = this
-    if (told.people !== people || told.spot !== spot) {
-      this.told = { people, spot, homes: homesOf(people, spot) }
+    if (told.people !== people || told.spot !== spot || told.given !== given) {
+      this.told = { people, spot, given, homes: homesOf(people, spot, given) }
     }
     return looksOf(prep, this.told.homes)
   }
@@ -110,9 +112,10 @@ export class Lands {
     const { people, clear, known, stood } = this
     this.prep = prep
     this.folk = people
+    this.gave = this.gifts.given
     this.looks = this.looksAt(prep, cell)
     this.busy = true
-    this.desk.ask({ prep, cell, ...how, people, light, time, turn, ship: clear, known, stood })
+    this.desk.ask({ prep, cell, ...how, people, light, time, turn, ship: clear, known, stood, given: this.gifts.given })
   }
 
   /* He is aboard: the ages of this ground are made, for life that began at `from`, and again with every new ground. */
@@ -130,7 +133,7 @@ export class Lands {
     const { fall, prep, now, from, clear, known, stood, people, yonder } = this
     if (fall !== null && prep !== null && now !== null && from !== null) {
       const { light, time, turn } = fall
-      this.desk.askAges({ prep, cell: now.spot, people, light, time, turn, ship: clear, known, stood, from, yonder })
+      this.desk.askAges({ prep, cell: now.spot, people, light, time, turn, ship: clear, known, stood, given: this.gifts.given, from, yonder })
     }
   }
 
@@ -145,7 +148,7 @@ export class Lands {
     here.ground = ground
     this.yonder = ground.yonder === undefined ? undefined : this.yonder
     if (this.prep !== null) {
-      this.looks = this.looksAt(this.prep, ground.spot)
+      this.looks = this.looksAt(this.prep, ground.spot, this.gave)
     }
     this.heirs.landed(ground, old?.spot !== ground.spot)
   }
@@ -161,7 +164,7 @@ export class Lands {
     if (fall !== null && prep !== null && now !== null && !this.busy && this.was === null && this.looksAt(prep, now.spot) !== this.looks) {
       this.clear = cellOf(ship)
       this.stood = this.clear
-      this.known = [...now.hamlets, ...now.ruins].map(({ id, hearth }) => ({ id, hearth }))
+      this.known = [...now.hamlets, ...now.ruins].map(({ id, hearth, keepsakes }) => ({ id, hearth, keepsakes }))
       this.ask(fall, prep, now.spot, { find: false, yonder: this.yonder })
       this.askAges()
     }

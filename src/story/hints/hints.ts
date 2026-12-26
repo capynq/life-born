@@ -3,7 +3,7 @@ import type { Screen } from '../base/screen'
 import { Soft } from '../base/soft'
 import type { Lore } from '../lore/lore'
 import type { Act, Cue, Place, Tells } from './cue'
-import { AFTER, MANNERS, PAIR, RESTS, THERE, TIMES } from './hints.constants'
+import { AFTER, BACK, MANNERS, PAIR, RESTS, THERE, TIMES } from './hints.constants'
 import { paintHint, paintLine } from './paintHints'
 
 /* One drawn hint at a time beside the thing it is about, until one has done that act a few times; it comes back beside someone who hesitates. The line of keys stands above all the while. */
@@ -37,7 +37,7 @@ export class Hints {
   /* Whether it is time to show it. */
   private due(cue: Cue): boolean {
     const { act } = cue
-    const waits = !this.learned(cue) ? (AFTER[act] ?? TIMES.after) : TIMES.back
+    const waits = !this.learned(cue) ? (AFTER[act] ?? TIMES.after) : (BACK[act] ?? TIMES.back)
     return (this.idle.get(act) ?? 0) >= waits && (this.shown.get(act) ?? 0) < TIMES.stays
   }
 
@@ -94,6 +94,6 @@ export class Hints {
 
   private one(s: Screen, cue: Cue): void {
     const { mouse, keys, sign } = MANNERS[cue.act]
-    paintHint(s, cue, this.hand.byMouse ? mouse : cue.far === true ? THERE : keys, sign, clamp(this.share.x), this.t)
+    paintHint(s, cue, this.hand.byMouse ? mouse : cue.far === true ? THERE : keys, cue.sign ?? sign, clamp(this.share.x), this.t)
   }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { Needs } from '../src/story/flight/needs'
 import { Finds, noFinds } from '../src/story/hands/finds'
-import { NO_ID, type Item, type Thing } from '../src/story/hands/things/load'
+import { NO_ID, type Thing } from '../src/story/hands/things/load'
 import { Works } from '../src/story/hands/works'
 import { furnish, noYard } from '../src/story/hands/yard/yard'
 import { Screen } from '../src/story/base/screen'
@@ -20,12 +20,14 @@ import { Pilot } from '../src/story/land/pilot/pilot'
 import { MAP } from '../src/story/land/spot'
 import { Tracks } from '../src/story/land/view/tracks'
 import { flameAt } from '../src/story/village/folk/fires'
-import { Folk, type Guests } from '../src/story/village/folk/folk'
-import { GIFT } from '../src/story/village/meet/meet.constants'
+import type { Guests } from '../src/story/village/folk/day/day'
+import { Folk } from '../src/story/village/folk/folk'
+import { Giftbook } from '../src/story/village/gifts'
 import { overHomes } from '../src/story/village/homes'
 import type { Hamlet, Hut } from '../src/story/village/village'
 import { Villages } from '../src/story/village/villages'
 import { farming, greenPrep, peopleWith } from './helpers/storyGround'
+import { guestsOf, keptOf, noFolk, tableOf } from './helpers/storyFolk'
 
 const SPOT = 30 * MAP.cols + 60
 const PEOPLE = peopleWith([farming(SPOT)])
@@ -37,21 +39,17 @@ const KEY = { sysId: 1, slot: 1, moon: -1, spot: SPOT }
 const again = (): Ground => ({ ...GROUND, hamlets: structuredClone(GROUND.hamlets) })
 const AWAY = { col: HOME.hearth.col, row: HOME.hearth.row + 900 }
 
-/* What lies between him and them, and what they gave him. */
-function tableOf(laid: Thing[] = []) {
-  const given: Item[] = []
-  const table: Guests['table'] = { laid, take: (k) => laid.splice(laid.indexOf(k), 1)[0], give: (item) => void given.push(item), forget: () => laid.splice(0) }
-  return { given, table }
-}
+/* A people who keep away from strangers. */
+const SHY = { ...PEOPLE, lean: -0.7 }
 
-function living() {
+function living(people = PEOPLE) {
   const here = new Here()
   here.ground = GROUND
   const folk = new Folk(here, new Tracks())
-  folk.arrive(GROUND, PEOPLE)
+  folk.arrive(GROUND, people)
   const go = (seconds: number, given: Partial<Guests> = {}, until: () => boolean = () => false): void => {
     for (let t = 0; t < seconds && !until(); t += 0.05) {
-      folk.step(0.05, { ship: AWAY, aloft: false, pilot: null, table: tableOf().table, ...given })
+      folk.step(0.05, guestsOf(AWAY, given))
     }
   }
   return { here, folk, go }
@@ -59,21 +57,21 @@ function living() {
 
 /* All there is to do with one's hands on that ground. */
 function worksOn(here: Here): Works {
-  return new Works({ here, ship: new Shuttle(), pilot: new Pilot(), needs: new Needs(), finds: new Finds(noFinds(null)), puffs: new Puffs(), tracks: new Tracks(), yard: noYard(), water: () => null, sow: () => undefined, worldOf: () => null, folk: { at: () => null, owed: () => null, ask: () => undefined, refuse: () => undefined, among: () => false } })
+  return new Works({ here, ship: new Shuttle(), pilot: new Pilot(), needs: new Needs(), finds: new Finds(noFinds(null)), puffs: new Puffs(), tracks: new Tracks(), yard: noYard(), water: () => null, sow: () => undefined, worldOf: () => null, folk: noFolk() })
 }
 
 describe('a land that is made anew before his eyes', () => {
   const pilot = { col: HOME.hearth.col + 4, row: HOME.hearth.row + 60 * FORE }
 
   test('leaves everyone where he is, and a gift on its way comes to him', () => {
-    const { here, folk, go } = living()
+    const { here, folk, go } = living(SHY)
     const { given, table } = tableOf([{ col: pilot.col + 20, row: pilot.row, kind: 'water', shape: 0, id: NO_ID, air: null, laid: true }])
     const guests = { pilot, table }
     const next = (): void => {
       here.ground = again()
       const were = folk.all.map(({ col, row, hidden, does }) => ({ col, row, hidden, does }))
       const [{ folk: who, boats }] = folk.places
-      folk.arrive(here.ground, PEOPLE)
+      folk.arrive(here.ground, SHY)
       expect(folk.places[0].folk).toEqual(who)
       expect(folk.places[0].boats).toBe(boats)
       expect(folk.places[0].hamlet).toBe(here.ground.hamlets[0])
@@ -85,7 +83,7 @@ describe('a land that is made anew before his eyes', () => {
     go(60, guests, () => folk.all.some((k) => k.bears !== null && k.bears.kind !== 'water'))
     next()
     go(40, guests)
-    expect(folk.places[0].memory.kept.map((k) => k.kind)).toEqual(['water'])
+    expect(folk.places[0].memory.kept.map((k) => k.role)).toEqual(['carrier'])
     expect(given).toHaveLength(1)
   })
 
@@ -99,27 +97,13 @@ describe('a land that is made anew before his eyes', () => {
     expect(folk.places[0].memory.trust).toBe(0.4)
   })
 
-  test('their fire has room for so many gifts, and the oldest goes', () => {
-    const { folk, go } = living()
-    const { kept } = folk.places[0].memory
-    for (let id = 0; id < GIFT.kept; id++) {
-      kept.push({ kind: 'iron', shape: 1, id, given: true })
-    }
-    go(90, { pilot, table: tableOf([{ col: pilot.col + 20, row: pilot.row, kind: 'water', shape: 0, id: NO_ID, air: null, laid: true }]).table }, () => kept[0].id !== 0)
-    expect(kept).toHaveLength(GIFT.kept)
-    expect(kept.at(-1)?.kind).toBe('water')
-  })
-
-  test('what he asks back they give once', () => {
-    const { folk, go } = living()
-    const { given, table } = tableOf()
-    folk.places[0].memory.kept.push({ kind: 'iron', shape: 1, id: 4, given: true })
-    for (let k = 0; k < 3; k++) {
-      folk.ask(folk.all[0])
-      go(40, { pilot, table })
-    }
-    expect(given.map((k) => k.kind)).toEqual(['iron'])
-    expect(folk.places[0].memory.kept).toEqual([])
+  test('leaves those he made someone what they are', () => {
+    const { here, folk } = living()
+    const who = folk.all.filter((k) => !k.looks.child).slice(0, 2)
+    folk.places[0].memory.kept.push(keptOf('smith', who[0].id), keptOf('gardener', who[1].id))
+    here.ground = again()
+    folk.arrive(here.ground, PEOPLE)
+    expect(folk.all.filter((k) => k.role !== null).map((k) => [k.id, k.role])).toEqual([[who[0].id, 'smith'], [who[1].id, 'gardener']])
   })
 })
 
@@ -157,7 +141,7 @@ describe('a sleep beside a village', () => {
   here.ground = GROUND
   Object.assign(here.view, { cx: HOME.hearth.col, cy: HOME.hearth.row, sx: 160, sy: 100, z: 1 })
   const villagesOf = (calm: boolean): Villages => {
-    const all = new Villages(here, new Tracks(), { people: PEOPLE } as unknown as Lands, () => undefined, calm)
+    const all = new Villages(here, new Tracks(), { people: PEOPLE, gifts: new Giftbook() } as unknown as Lands, () => undefined, { calm })
     all.arrive(GROUND)
     return all
   }
@@ -165,8 +149,8 @@ describe('a sleep beside a village', () => {
   test('takes what lay there for him, and all come out of their doors when he wakes', () => {
     const all = villagesOf(false)
     const laid = tableOf([{ col: 1, row: 1, kind: 'water', shape: 0, id: NO_ID, air: null }])
-    const guests: Guests = { ship: AWAY, aloft: false, pilot: null, table: laid.table }
-    const step = (share: number): void => all.step(0.05, guests, { share } as Dream)
+    const guests: Guests = guestsOf(AWAY, { table: laid.table })
+    const step = (share: number): void => all.step(0.05, guests, { share } as Dream, share > 0)
     step(0)
     step(0.5)
     expect(laid.table.laid).toHaveLength(1)

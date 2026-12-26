@@ -25,7 +25,7 @@ export interface People {
 }
 
 /* A village or a ruin that lies on a ground already, about its fire. */
-export type Rooted = Pick<Hamlet, 'id' | 'hearth'>
+export type Rooted = Pick<Hamlet, 'id' | 'hearth' | 'keepsakes'>
 
 /* A house on the ground: round when `hd` is 0, else half as long as `hw` along (ux, uy) and half as deep as `hd`. */
 export interface Hut extends Cell {
@@ -58,6 +58,21 @@ export interface Plot extends Cell {
   seed: number
 }
 
+/* A ring of stones with water in it. */
+export interface Well extends Cell {
+  r: number
+}
+
+/* Where those whom he once gave something do their work. */
+export interface Keepsakes {
+  well: Well | null
+  garden: Plot | null
+  /* A small open workshop, its mouth toward the viewer. */
+  forge: Cell | null
+  /* So many smiths have put iron on the doors and tools of the others. */
+  iron: number
+}
+
 /* A village as it stands on the ground, in the ground's columns and rows. */
 export interface Hamlet {
   id: number
@@ -71,4 +86,5 @@ export interface Hamlet {
   water: Cell | null
   /* One tall bare stone by the fire, left for what they will paint on it. */
   stone: Cell | null
+  keepsakes?: Keepsakes
 }

@@ -3,7 +3,7 @@ import { FORE } from '../../land/ground/ground.constants'
 import type { Cell } from '../../land/here'
 import type { Hamlet, Hut } from '../village'
 import { COMES, FELLED } from '../village.constants'
-import { clearOf } from './hamlet'
+import { clearOf } from './plot'
 import { apart } from './lie'
 
 /* How near a place is to the straight way between two others, and how far along it, 0 to 1. */

@@ -1,21 +1,22 @@
 import type { Item } from '../../hands/things/load'
-import type { Cell } from '../../land/here'
-import type { Hamlet } from '../village'
-import { offBy } from '../lay/lie'
-import { GIFT, SHELF } from './meet.constants'
+import type { Tally } from '../gifts'
+import type { Kept } from '../roles/role'
+import { WARMTH } from './meet.constants'
 
-/* What a village keeps of him: how far it trusts him, and what he gave, by its fire. */
+/* What a village keeps of him: how far it trusts him, and what he gave to whom since he last slept. */
 export interface Memory {
   trust: number
   /* What standing quietly by has won of that. */
   calm: number
-  kept: Item[]
+  readonly kept: Kept[]
+  /* How often they have thanked him since then: once for each thing they have of him, however often it goes to and fro. */
+  readonly thanks: Tally
+  /* What one of them has fetched for him and not laid before him yet. */
+  jar: Item | null
 }
 
-export const noMemory = (): Memory => ({ trust: 0, calm: 0, kept: [] })
+/* One of whom some have something is not a stranger. */
+export const memoryOf = (kept: Kept[], thanks: Tally): Memory => ({ trust: Math.min(1, kept.length * WARMTH.gift), calm: 0, kept, thanks, jar: null })
 
-/* Where the nth thing lies by the fire. */
-export function shelfOf({ hearth }: Hamlet, n: number): Cell {
-  const a = SHELF.from + (n % GIFT.kept) * SHELF.step
-  return offBy(hearth, Math.cos(a) * SHELF.off, Math.sin(a) * SHELF.off)
-}
+/* Whether they still have something to bring him in return. */
+export const owesThanks = ({ kept, thanks, jar }: Memory): boolean => jar !== null || kept.length > thanks.brought

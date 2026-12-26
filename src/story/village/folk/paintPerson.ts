@@ -1,15 +1,21 @@
-import type { RGB } from '../../base/math'
+import { mix, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { paintLoad } from '../../hands/things/load'
 import { FORE } from '../../land/ground/ground.constants'
 import type { Here } from '../../land/here'
-import { BLADE, BODY, CHILD, CLAY, EDGE, GROWN, HAFT, HAT, LEGS, LONG, NO, SHADE, SHEAF, STROKE, WOOD } from './folk.constants'
+import { BLADE, BODY, CHILD, CLAY, EDGE, FALLEN, GROWN, HAFT, HAT, IRON, LEGS, LONG, NO, NO_SIGN, SHADE, SHEAF, STROKE, WOOD } from './folk.constants'
 import type { Person } from './person'
+import { blowOf, paintRole } from '../roles/paintRole'
+import { SHINE } from '../roles/roles.constants'
 
 /* How far one is bent over what he does, 0 to 1, and how far his arms are up. A stroke is a slow lift and a quick fall, and after some strokes one stops for breath. */
 export function strokeOf({ does, since, id }: Pick<Person, 'does' | 'since' | 'id'>): { bend: number; up: number } {
-  if (does === 'draw' || does === 'lay') {
+  if (does === 'draw' || does === 'lay' || does === 'plant') {
     return { bend: 1, up: 0 }
+  }
+  if (does === 'strike') {
+    const up = blowOf({ since })
+    return { bend: up > 0 ? 0.1 : 0.4, up }
   }
   if (does !== 'hoe' && does !== 'chop') {
     return { bend: 0, up: 0 }
@@ -41,26 +47,37 @@ function upperOf(q: Person): readonly string[] {
   return way === 0 ? rows : [...all.side.slice(0, head).map((r) => (way > 0 ? r : [...r].reverse().join(''))), ...rows.slice(head)]
 }
 
+/* One knocked over sits up before he stands. */
+const sits = ({ does, fallen }: Person): boolean => does === 'sit' || fallen > 0
+
 function bodyOf(q: Person): readonly string[] {
-  const { looks, does, gait, face } = q
+  const { looks, gait, face } = q
   const side = face === 'side' ? 'side' : 'front'
   const body = upperOf(q)
   const legs = (looks.long ? LONG : LEGS)[side][Math.floor(gait * 4) % 4]
-  const rows = looks.hat ? [...HAT, ...body.slice(2)] : body
-  return does === 'sit' ? [...rows, side === 'side' ? '..llf..' : '..f.f..'] : [...rows, ...(looks.child ? legs.slice(1) : legs)]
+  const rows = looks.hat && q.role === null ? [...HAT, ...body.slice(2)] : body
+  return sits(q) ? [...rows, side === 'side' ? '..llf..' : '..f.f..'] : [...rows, ...(looks.child ? legs.slice(1) : legs)]
 }
 
 type Ink = (i: number, j: number) => RGB | undefined
+
+const blend = (a: RGB, b: RGB, f: number): RGB => [mix(a[0], b[0], f), mix(a[1], b[1], f), mix(a[2], b[2], f)]
 
 /* The sprite, its upper part leaning over by so much. */
 function inkOf(q: Person, rows: readonly string[], bend: number): Ink {
   const flip = q.face === 'side' && q.left && shakeOf(q) === 0
   const low = Math.round(bend * 2)
+  const coat: Readonly<Record<string, RGB>> = q.role === null ? {} : q.looks.dye
+  const shine = q.role === null || q.hop.lit <= 0 ? null : SHINE[q.role][0]
   return (i, j) => {
     const row = j < BODY.waist ? j - low : j
     const lean = j < BODY.waist ? Math.round((BODY.waist - j) * bend * 0.55) : 0
     const at = (flip ? BODY.wide - 1 - i : i) - lean
-    return row < 0 || row >= rows.length || at < 0 || at >= BODY.wide ? undefined : q.looks.inks[rows[row][at]]
+    if (row < 0 || row >= rows.length || at < 0 || at >= BODY.wide) {
+      return undefined
+    }
+    const c = coat[rows[row][at]] ?? q.looks.inks[rows[row][at]]
+    return shine === null || c === undefined ? c : blend(c, shine, q.hop.lit)
   }
 }
 
@@ -76,7 +93,7 @@ export function paintPerson(p: Screen, q: Person, here: Here, t: number): void {
   const wet = q.gait >= 0 && here.wet(q.col, q.row) > 0 ? 2 : 0
   const bob = Math.floor(q.gait * 4) % 2
   const x = Math.round(X) - BODY.mid
-  const y = Math.round(Y) - rows.length + 1 - bob + wet - (q.does === 'sit' ? 2 : 0)
+  const y = Math.round(Y - q.hop.up) - rows.length + 1 - bob + wet - (sits(q) ? 2 : 0)
   const end = rows.length - wet
   const at = Math.round(q.row)
   for (let k = 1; k < rows.length; k++) {
@@ -99,10 +116,45 @@ export function paintPerson(p: Screen, q: Person, here: Here, t: number): void {
     }
   }
   if (!here.hides(x + BODY.mid, y + 4, at)) {
+    paintRole(p, q, { cx: x + BODY.mid, y, way: q.left ? -1 : 1 })
     paintBurden(p, q, x, y, up, bend)
     paintWave(p, q, x, y, t)
     paintBorne(p, q, x, y, t)
+    paintNo(p, q, x, y)
   }
+}
+
+/* On his back, his head the way he looked, till he sits up. */
+export function paintFallen(p: Screen, q: Person, here: Here): void {
+  const X = here.x(q.col)
+  const Y = here.y(q.row, q.col)
+  const rows = bodyOf(q)
+  const ink = inkOf(q, rows, 0)
+  const way = q.left ? -1 : 1
+  const at = Math.round(q.row)
+  for (let j = 0; j < rows.length; j++) {
+    const x = Math.round(X + way * (rows.length / 2 - j))
+    p.ink(x, Y + 1, SHADE, 0.32)
+    for (let i = 0; i < BODY.wide; i++) {
+      const c = ink(i, j)
+      const y = Math.round(Y - (BODY.wide - 1 - i) * FALLEN.flat)
+      if (c !== undefined && !here.hides(x, y, at)) {
+        p.ink(x, y, c)
+      }
+    }
+  }
+}
+
+/* Not for us. */
+function paintNo(p: Screen, q: Person, x: number, y: number): void {
+  if (q.refuses <= 0 || q.refuses > NO.lasts - NO.looks) {
+    return
+  }
+  NO_SIGN.rows.forEach((row, j) => [...row].forEach((k, i) => {
+    if (k === 'w' || k === 'r') {
+      p.ink(x + BODY.mid - 4 + i, y - NO_SIGN.up + j, NO_SIGN.inks[k])
+    }
+  }))
 }
 
 /* Something of the stranger's, or for him, held high in both hands; bent down it is on the ground before him. */
@@ -175,9 +227,10 @@ function hoe(p: Screen, q: Person, cx: number, y: number, way: number, up: numbe
   }
   const ex = hx + way * Math.cos(a) * long
   const ey = hy + Math.sin(a) * long
-  p.ink(ex, ey, BLADE)
-  p.ink(ex - way * Math.sin(a) * -1, ey + Math.cos(a), BLADE)
-  p.ink(ex - way * Math.sin(a) * -2, ey + Math.cos(a) * 2, BLADE)
+  const blade = q.bright || q.id < (q.home.hamlet.keepsakes?.iron ?? 0) * IRON.each ? IRON.blade : BLADE
+  p.ink(ex, ey, blade)
+  p.ink(ex - way * Math.sin(a) * -1, ey + Math.cos(a), blade)
+  p.ink(ex - way * Math.sin(a) * -2, ey + Math.cos(a) * 2, blade)
   p.ink(hx, hy, q.looks.inks.s)
 }
 

@@ -4,9 +4,10 @@ import { hash32 } from '../../../sim/rng'
 import { FORE } from '../../land/ground/ground.constants'
 import { cloud } from '../../land/view/puff'
 import type { Hamlet, Hut } from '../village'
-import { FIRST_OWNER, OWNERS, RUINS } from '../village.constants'
-import { apart, cellOf, offBy } from './lie'
-import { raiseHearth, xOf, yOf } from './raise'
+import { FIRST_OWNER, OWNERS, RUINS, WELL_OWNER } from '../village.constants'
+import { raiseKeepsakes } from './keepsakes'
+import { apart, cellOf, offBy, xOf, yOf } from './lie'
+import { raiseHearth } from './raise'
 
 /* A share from 0 to 1, always the same for the same piece of the same house. */
 const drawn = (seed: number, k: number): number => hash32(seed, k) / 4294967296
@@ -101,4 +102,5 @@ export function raiseRuin(f: Field, h: Hamlet, nth: number): void {
     raiseFrame(f, hut, owner + k)
   })
   raiseHearth(f, h, owner + h.huts.length)
+  raiseKeepsakes(f, h, owner + WELL_OWNER, false)
 }

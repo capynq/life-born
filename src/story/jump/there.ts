@@ -1,7 +1,7 @@
 import type { Cradle } from '../../features/acts/cradle'
 import { Kind } from '../../sim/bodies'
 import type { FrameData } from '../../worker/protocol'
-import { noFinds, type FindsState } from '../hands/finds'
+import { aged, noFinds, type FindsState } from '../hands/finds'
 import { starFactsAt, type StarFacts } from '../system/starFacts'
 
 /* What makes a star hers again. */
@@ -40,5 +40,5 @@ export function thereAt(frame: FrameData, seed: number, id: number, was: Partial
   const facts = starFactsAt(frame, seed, index, since)
   const cradle = was?.cradle ?? { hostId: id, sysId: facts.sysId, wet: -1, dead: -1, giant: -1, belt: false, stage: 0 }
   const left = leftAt(facts.sysId, { cradle, since, turn: was?.turn ?? null, finds: was?.finds ?? null })
-  return { ...left, facts, finds: left.finds ?? noFinds(null) }
+  return { ...left, facts, finds: aged(left.finds ?? noFinds(null)) }
 }

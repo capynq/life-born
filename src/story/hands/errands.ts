@@ -31,7 +31,8 @@ export function run(h: Hands, r: Reach): void {
     if (led || pilot.goal === null) {
       h.errand = null
       if (!led) {
-        h.scoop(apart(k.at, pilot) < ARM.pool ? k.at : pilot)
+        /* Asked for out in the deep, he lifts it where the dry land ends. */
+        h.scoop(apart(k.at, pilot) < ARM.pool ? k.at : (h.nearby.water() ?? pilot))
       }
     }
   } else if (k.what === 'put') {
@@ -77,7 +78,7 @@ function meet(h: Hands, { what, to: { at } }: Meeting): void {
   } else if (h.held.item !== null && isPiece(h.held.item.kind)) {
     folk.refuse(at)
   } else {
-    h.lay(true)
+    h.hand(true)
   }
 }
 

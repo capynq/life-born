@@ -24,6 +24,7 @@ import type { FrameData } from '../src/worker/protocol'
 import type { Fall } from '../src/story/land/ports'
 import { pullOf } from '../src/story/leap/gravity'
 import { PULL } from '../src/story/leap/leap.constants'
+import type { Person } from '../src/story/village/folk/person'
 import { answerGround, openPage, StillWorker, storyAt, wakeStory } from './helpers/storyPage'
 import { firstStar, openAge600 } from './helpers/storyStar'
 
@@ -510,6 +511,16 @@ test('on foot the nearest water is shown from afar once her air is low, and only
   expect(cue?.far).toBe(true)
   const { here } = s.land
   expect(Math.hypot((cue?.x ?? 0) - here.x(pilot.col), (cue?.y ?? 0) - here.y(pilot.row, pilot.col))).toBeGreaterThan(10)
+  const { folk } = s.land.villages
+  const one = { hidden: false, bears: null, col: pilot.col + 40, row: pilot.row, looks: { child: false } } as unknown as Person
+  Object.defineProperty(folk, 'all', { configurable: true, get: () => [one] })
+  expect(seen(0.3)).toBeUndefined()
+  Object.assign(one, { col: pilot.col + 300 })
+  expect(seen(0.3)).toBeDefined()
+  Object.assign(one, { bears: { kind: 'jar', shape: 0, id: 990 } })
+  expect(seen(0.3)).toBeUndefined()
+  Reflect.deleteProperty(folk, 'all')
+  expect(seen(0.3)?.clear?.length).toBeGreaterThan(0)
   s.land.works.bench.water = () => null
   expect(seen(0.3)).toBeUndefined()
 })

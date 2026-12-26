@@ -64,7 +64,8 @@ export class Nearby {
     return out
   }
 
-  private water(): Cell | null {
+  /* The nearest water he can lift from where he stands. */
+  water(): Cell | null {
     const { pilot, here } = this.bench
     let best = Infinity
     let out: Cell | null = null

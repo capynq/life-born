@@ -7,7 +7,7 @@ import { isPiece, type Piece } from '../grow/grown'
 import type { Cell } from '../land/here'
 import { groundAt, seenAt, type Bench } from './bench'
 import { goUse, run, type Errand } from './errands'
-import { ARM, TORCH } from './hands.constants'
+import { ARM } from './hands.constants'
 import { GLAD, WATERY } from './things/inks.constants'
 import { clasp } from '../yonder/clasp'
 import { Held } from './held'
@@ -17,6 +17,7 @@ import { GIVEN, isBall, NO_ID, type Item, type Thing } from './things/load'
 import { Loose } from './things/loose'
 import { Nearby } from './things/nearby'
 import { keyEmpty, pressEmpty } from './press/empty'
+import { keyLaden, pressLaden } from './press/laden'
 import { Pushed } from './things/pushed'
 import { Seam, type Reach } from './weld/seam'
 import { Torch } from './weld/torch'
@@ -64,10 +65,10 @@ export class Hands {
     return this.use.target !== null
   }
 
-  /* What is hers and not in her hold: in his hands, in the air, lying about, or in an open seam. */
+  /* What is hers and not in her hold: in his hands, in the air, lying about, in an open seam, or on its way to one who has not got it yet. */
   private get out(): Item[] {
-    const { spots, loose, held } = this
-    return [...loose.astray, ...spots.seams.filter((k) => k.left > 0).map((k) => k.item), ...loose.sent.map((k) => k.item), ...(held.item === null ? [] : [held.item])]
+    const { spots, loose, held, bench: { folk } } = this
+    return [...folk.flying(), ...loose.astray, ...spots.seams.filter((k) => k.left > 0).map((k) => k.item), ...loose.sent.map((k) => k.item), ...(held.item === null ? [] : [held.item])]
   }
 
   /* Every plate that is hers, wherever it is now. */
@@ -154,29 +155,7 @@ export class Hands {
     this.errand = null
     this.homeward = false
     this.either.clear()
-    return this.held.item === null ? pressEmpty(this, x, y, ship) : this.pressLaden(this.held.item, x, y, ship)
-  }
-
-  private pressLaden({ kind }: Item, x: number, y: number, ship: boolean): boolean {
-    if (Math.hypot(x - this.held.at.x, y - this.held.at.y) < ARM.own) {
-      this.held.grip = true
-      this.fromArms = true
-      return true
-    }
-    if (isBall(kind) && this.nearby.at(x, y) !== null) {
-      this.lay()
-      return pressEmpty(this, x, y, ship)
-    }
-    const to = this.spots.takes(kind, x, y, ARM.part)
-    if (to === null || to === 'hatch') {
-      const who = to === null ? this.bench.folk.at(x, y) : null
-      this.homeward = who === null && (ship || to !== null)
-      this.errand = who === null ? null : { what: 'give', to: who, sent: null }
-      return this.homeward || who !== null
-    }
-    this.errand = { what: 'put', to }
-    this.bench.pilot.goal = this.spots.stand(to)
-    return true
+    return this.held.item === null ? pressEmpty(this, x, y, ship) : pressLaden(this, this.held.item, x, y, ship)
   }
 
   /* The button comes up: a short press leaves the thing in his arms, or sets it down if it was there; a longer one lets it go as it moves. */
@@ -193,7 +172,21 @@ export class Hands {
     if (!brief) {
       this.letGo(this.held.way.x, this.held.way.y)
     } else if (this.fromArms) {
-      this.lay()
+      this.hand()
+    }
+  }
+
+  /* Into the arms of the one who stands there for it, or down before him. */
+  hand(given = false): void {
+    const { held: { item, at }, bench: { folk, pilot, yard, finds } } = this
+    const taken = item === null ? null : folk.take(item, pilot, at)
+    if (taken === null) {
+      this.lay(given)
+    } else if (taken && item !== null) {
+      this.held.empty()
+      if (yard.key !== null) {
+        finds.take(yard.key, item.id)
+      }
     }
   }
 
@@ -257,22 +250,13 @@ export class Hands {
 
   /* The one key for everything: weld, put, throw, take. */
   private key(): void {
-    const { bench, spots } = this
-    const { item, feet } = this.held
+    const { item } = this.held
     this.errand = null
     this.either.clear()
-    if (item !== null) {
-      const { pilot } = bench
-      const h = spots.at('hatch')
-      const beside = Math.hypot(h.x - pilot.col, h.y - feet + 8) < TORCH.key
-      const to = beside ? spots.takes(item.kind, pilot.col, feet - ARM.near, 60) : null
-      if (to === null) {
-        this.lay()
-      } else {
-        this.send(to)
-      }
-    } else {
+    if (item === null) {
       keyEmpty(this)
+    } else {
+      keyLaden(this, item)
     }
   }
 

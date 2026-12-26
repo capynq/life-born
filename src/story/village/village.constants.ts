@@ -3,8 +3,8 @@ import { M } from '../../render/closer/mats.constants'
 /* Houses by the size the sim gives a town: so many at the least, so many more each time it is twice `unit`, and at the most. */
 export const HOUSES = { least: 5, more: 1.7, unit: 0.004, most: 13, era: 3 } as const
 
-/* Where houses stand: not nearer to the hearth than `from`, `apart` between two, in so many tries each. */
-export const STAND = { from: 38, spread: 17, apart: 8, tries: 60, even: 5, shore: 6, before: 52, turn: 0.9, south: 0.55, step: 9, loose: 26, first: 2 } as const
+/* Where houses stand: not nearer to the hearth than `from`, `apart` between two, in so many tries each; and how large one is at the least beside its body, and by how much more. */
+export const STAND = { from: 38, spread: 17, apart: 8, tries: 60, even: 5, shore: 6, before: 52, turn: 0.9, south: 0.55, step: 9, loose: 26, first: 2, least: 0.9, grown: 0.22 } as const
 
 /* The bodies a house can have: half its front, half its depth (0 round), its walls, its roof, and how high it stands on posts. */
 export const BODIES = {
@@ -24,6 +24,9 @@ export const DOOR = { half: 2, high: 8, seen: 0.2 } as const
 export const FIRST_OWNER = 2600
 /* So many each village may use. */
 export const OWNERS = 60
+/* The well's own among them, and that of the stakes after it. */
+export const WELL_OWNER = 46
+export const FORGE_OWNER = 51
 
 /* Tilled land: how many pieces, how far out, how large, how many tries; and how rough its edge is. */
 export const PLOTS = { least: 4, more: 0.4, from: 62, to: 168, long: 46, wide: 27, tries: 120, strip: 10, ragged: 0.2, even: 10, apart: 6, share: 0.86 } as const
@@ -36,6 +39,21 @@ export const REACHED = { far: 190, ways: 16, least: 3 } as const
 
 /* How far they go for water. */
 export const WATER_REACH = 250
+
+/* The well that water given to them has become: how wide it is and how much wider for each gift more, its rim, how high, how far from the fire, first on the side toward the viewer; it keeps so far from where she stands. So many can draw at it, and so often they rather go there than to the shore. */
+export const WELL = { r: 5.5, more: 0.8, most: 4, rim: 2, wall: 4, from: 27, to: 74, turn: 0.55, berth: 60, places: 7, drawn: 0.75 } as const
+
+/* The room well and garden keep: to a house, to a field and to each other; and how level their ground is. */
+export const KEEPSAKES = { hut: 2, plot: 2, apart: 4, even: 4 } as const
+
+/* The garden that green has become: half its length and width, how much longer for each gift more, what grows there and the stakes about it. */
+export const BED = { long: 13, wide: 8, more: 4, most: 4, strip: 4, blooms: 0.6, from: 24, to: 110, turn: 2.5, stake: 3, apart: 7, flowers: [M.blossom, M.gold, M.canvas, M.peopleA], leaves: [M.leafA, M.garden] } as const
+
+/* The workshop of a smith: half its length and depth, walls, roof and chimney, the room about it, how far from his own door it may stand; its mouth and where the anvil stands before it. */
+export const FORGE = { hw: 8, hd: 4, wall: 9, rise: 4, r: 10, clear: 3, flue: { r: 1.7, off: 5, over: 9 }, from: 14, to: 70, turn: 1.2, mouth: { half: 4, high: 7, off: -1 }, before: 8 } as const
+
+/* The leaf of a door that iron went into, and its bands. */
+export const SHOD = { leaf: M.steelA, band: M.tileA, bands: [1, 5], to: 0 } as const
 
 /* The bare stone near the fire: how far from it, how wide, thick and high it is, and the room about it. */
 export const STONE = { from: 24, to: 40, half: 5.5, deep: 1.6, high: 17, rise: 2, r: 7, clear: 5, ways: 24, owner: 50 } as const

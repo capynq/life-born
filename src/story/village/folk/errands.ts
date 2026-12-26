@@ -2,11 +2,12 @@ import type { Draws } from '../../../render/closer/draws'
 import type { Cell, Here } from '../../land/here'
 import { WET } from '../../land/ground/ground.constants'
 import type { Tree } from '../../land/ground/ground'
-import { onPlot } from '../lay/hamlet'
+import { inHomes } from '../homes'
+import { onPlot } from '../lay/plot'
 import { apart, footway, offBy } from '../lay/lie'
 import { logsOf } from '../lay/raise'
 import type { Hamlet } from '../village'
-import { HEARTH } from '../village.constants'
+import { HEARTH, WELL } from '../village.constants'
 import { DEEDS, LASTS, WOOD_REACH, type Deed } from './folk.constants'
 import type { Person, Stop } from './person'
 
@@ -18,6 +19,8 @@ export interface Spot {
   woods: readonly Tree[]
   /* Shallow places by the shore where they fill their jars. */
   shore: Cell[]
+  /* Places about the well, if they have one. */
+  well: Cell[]
   folk: Person[]
 }
 
@@ -32,7 +35,9 @@ export function placeOf(hamlet: Hamlet, trees: readonly Tree[], here: Here): Spo
       shore.push(at)
     }
   }
-  return { hamlet, seats, woods, shore, folk: [] }
+  const ring = hamlet.keepsakes?.well ?? null
+  const well = ring === null ? [] : Array.from({ length: WELL.places }, (_, k) => offBy(ring, Math.cos(k * 0.9) * (ring.r + 3), Math.sin(k * 0.9) * (ring.r + 3))).filter((at) => !inHomes([hamlet], at) && here.wet(at.col, at.row) === 0)
+  return { hamlet, seats, woods, shore, well, folk: [] }
 }
 
 const some = <T>(all: readonly T[], draws: Draws): T => all[Math.floor(draws.next() * all.length)]
@@ -71,9 +76,14 @@ function bring(who: Person, { hamlet }: Spot, takes: Stop['takes']): Stop {
   return { at, does: 'lay', lasts: draws.within(LASTS.lay), to: fire ? hamlet.hearth : home.hut, takes }
 }
 
+/* From the well they were given, now and then still from the shore. */
 function water(who: Person, place: Spot): Stop[] {
   const { draws } = who
-  const at = some(place.shore, draws)
+  const { shore, well, hamlet } = place
+  if (well.length > 0 && (shore.length === 0 || draws.next() < WELL.drawn)) {
+    return [{ at: some(well, draws), does: 'draw', lasts: draws.within(LASTS.draw), to: hamlet.keepsakes?.well ?? hamlet.hearth, takes: 'jar' }, bring(who, place, 'jar')]
+  }
+  const at = some(shore, draws)
   return [{ at, does: 'draw', lasts: draws.within(LASTS.draw), to: { col: at.col * 2 - place.hamlet.hearth.col, row: at.row * 2 - place.hamlet.hearth.row }, takes: 'jar' }, bring(who, place, 'jar')]
 }
 
@@ -126,13 +136,13 @@ function play(who: Person, { hamlet, folk }: Spot): Stop[] {
   })
 }
 
-const can: Record<Deed, (p: Spot) => boolean> = { field: (p) => p.hamlet.plots.length > 0, water: (p) => p.shore.length > 0, wood: (p) => p.woods.length > 0, fire: () => true, home: () => true, talk: (p) => p.folk.length > 1, play: () => true }
+const can: Record<Deed, (p: Spot) => boolean> = { field: (p) => p.hamlet.plots.length > 0, water: (p) => p.shore.length + p.well.length > 0, wood: (p) => p.woods.length > 0, fire: () => true, home: () => true, talk: (p) => p.folk.length > 1, play: () => true }
 const DO: Record<Deed, (who: Person, p: Spot) => Stop[]> = { field, water, wood, fire, home: inside, talk, play }
 
 /* What one does next: each has things he does more often than others do. */
 export function errand(who: Person, place: Spot): Stop[] {
-  const { draws, looks, id } = who
-  const weights = looks.child ? DEEDS.child : DEEDS.day
+  const { draws, looks, id, role } = who
+  const weights = looks.child ? DEEDS.child : role === null ? DEEDS.day : DEEDS.craft
   const deeds = (Object.keys(weights) as Deed[]).filter((d) => can[d](place))
   const worth = deeds.map((d, k) => weights[d] * (0.35 + ((id * 7 + k * 5) % 11) / 6))
   let at = draws.next() * worth.reduce((a, b) => a + b, 0)

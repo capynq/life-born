@@ -1,15 +1,13 @@
 import { CAP, cellAt, ROOF, stampPole, stampPrism, stampRound, type Field } from '../../../render/closer/land/field'
 import { M } from '../../../render/closer/mats.constants'
 import { hash32 } from '../../../sim/rng'
-import { FORE, FRAME } from '../../land/ground/ground.constants'
+import { FORE } from '../../land/ground/ground.constants'
 import type { Cell } from '../../land/here'
 import type { Hamlet, Hut } from '../village'
-import { DOOR, FIRST_OWNER, HEARTH, OWNERS, RACK, STACK, STONE, WOODPILE } from '../village.constants'
-import { onPlot } from './hamlet'
-import { cellOf, offBy } from './lie'
-
-export const xOf = (at: Cell): number => at.col - FRAME.ox
-export const yOf = (at: Cell): number => (at.row - FRAME.oy) / FORE
+import { DOOR, FIRST_OWNER, FORGE, FORGE_OWNER, HEARTH, OWNERS, RACK, STACK, SHOD, STONE, WELL_OWNER, WOODPILE } from '../village.constants'
+import { onPlot } from './plot'
+import { raiseForge, raiseKeepsakes } from './keepsakes'
+import { apart, cellOf, offBy, xOf, yOf } from './lie'
 
 const NO_CROWN = new Set<number>([M.adobeA, M.adobeB, M.plasterB])
 
@@ -105,10 +103,39 @@ export function raiseHamlet(f: Field, h: Hamlet, nth: number): void {
   raiseHearth(f, h, owner + 14)
   raiseStone(f, h, owner + STONE.owner)
   raiseThings(f, h, owner + 16)
+  raiseKeepsakes(f, h, owner + WELL_OWNER)
+  raiseForge(f, h, owner + FORGE_OWNER)
+}
+
+/* The houses whose door has his iron on it: those nearest to the fire that show their front. */
+const shodBy = (h: Hamlet): Set<Hut> => new Set(h.huts.filter((k) => k.way.y >= DOOR.seen).sort((a, b) => apart(a, h.hearth) - apart(b, h.hearth)).slice(0, h.keepsakes?.iron ?? 0))
+
+/* A leaf of iron with bands across it, the way in dark beside it. */
+const leafOf = (e: number, k: number): number => (e > SHOD.to && e < DOOR.half && k < DOOR.high - 1 ? M.dark : SHOD.bands.some((b) => b === k) ? SHOD.band : SHOD.leaf)
+
+/* The mouth of the workshop: dark, with its fire at the back. */
+function openForge(f: Field, { keepsakes }: Hamlet, cell: Int32Array, put: (o: number, mat: number) => void): void {
+  const forge = keepsakes?.forge ?? null
+  if (forge === null) {
+    return
+  }
+  const { mouth: { half, high, off } } = FORGE
+  const c = cellOf(f, forge.col, forge.row)
+  const foot = Math.round(forge.row + FORGE.hd * FORE) - Math.round(f.ground[c])
+  for (let i = -half; i <= half; i++) {
+    for (let k = 0; k < high; k++) {
+      const o = (foot - k) * f.w + Math.round(forge.col) + off + i
+      if (o >= 0 && o < cell.length && f.owner[cell[o]] === f.owner[c]) {
+        put(o, Math.abs(i) === half || k === high - 1 ? M.timberDark : k < 2 && Math.abs(i) < 2 ? M.char : M.dark)
+      }
+    }
+  }
 }
 
 /* The dark of a way in, on the picture itself: the house's front is one piece to the field. `put` lays a material on a cell of it. */
 export function openDoors(f: Field, h: Hamlet, cell: Int32Array, put: (o: number, mat: number) => void): void {
+  openForge(f, h, cell, put)
+  const shod = shodBy(h)
   for (const hut of h.huts) {
     if (hut.way.y < DOOR.seen) {
       continue
@@ -120,7 +147,7 @@ export function openDoors(f: Field, h: Hamlet, cell: Int32Array, put: (o: number
       for (let k = -1; k < DOOR.high; k++) {
         const o = (foot - k) * f.w + col
         if (o >= 0 && o < cell.length && f.owner[cell[o]] === owner) {
-          put(o, Math.abs(e) === DOOR.half || k === DOOR.high - 1 ? M.timberDark : M.dark)
+          put(o, shod.has(hut) ? leafOf(e, k) : Math.abs(e) === DOOR.half || k === DOOR.high - 1 ? M.timberDark : M.dark)
         }
       }
     }

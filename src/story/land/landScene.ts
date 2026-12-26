@@ -23,7 +23,7 @@ import { cellOn, hangOf } from './spot'
 import { Spread } from './spread'
 import { HandTable } from '../hands/table'
 import { Works } from '../hands/works'
-import type { Guests } from '../village/folk/folk'
+import type { Guests } from '../village/folk/day/day'
 import type { Person } from '../village/folk/person'
 import { FolkAnswers } from '../village/meet/answers'
 import { Villages } from '../village/villages'
@@ -62,7 +62,7 @@ export class LandScene implements Scene {
   fall: Fall | null = null
   readonly puffs = new Puffs()
   readonly tracks = new Tracks()
-  readonly lands = new Lands(this.here, { landed: (g, fresh) => take(this, g, fresh), slept: (a) => this.board.dream.take(a) })
+  readonly lands: Lands
   readonly villages: Villages
   readonly voyage: Voyage
   private readonly table: HandTable
@@ -86,7 +86,8 @@ export class LandScene implements Scene {
     this.way = new Descent(ports.calm)
     this.board = new Aboard((year) => ports.runTo(year, this.spread.place), ports.calm)
     this.afoot = new Afoot(this.here, this.ship, this.puffs, this.tracks, (at) => this.spread.wade(at, this.news), ports.finds.lore.grown, ports.calm)
-    this.villages = new Villages(this.here, this.tracks, this.lands, () => ports.runTo(null), ports.calm)
+    this.lands = new Lands(this.here, { landed: (g, fresh) => take(this, g, fresh), slept: (a) => this.board.dream.take(a) }, ports.finds.gifts)
+    this.villages = new Villages(this.here, this.tracks, this.lands, () => ports.runTo(null), { calm: ports.calm, puffs: this.puffs })
     this.voyage = new Voyage(this.villages.afar, this.ship, this.afoot, (whose) => beside(this, whose?.hamlet ?? undefined))
     const { needs, finds, gear } = ports
     this.deeds = ports.deeds ?? new Deeds()
@@ -153,7 +154,7 @@ export class LandScene implements Scene {
       this.lands.people = this.news.people
     }
     this.lands.step(dt, this.news.prep, this.ship)
-    this.villages.step(dt, this.guests, this.board.dream)
+    this.villages.step(dt, this.guests, this.board.dream, this.board.sleep.asleep)
     this.starless.step(this.news.star === 'burns' ? 0 : 1, dt)
     this.dark = Math.max(0, this.dark - dt / DOOR_S)
     this.follow(dt, this.fall)
@@ -169,7 +170,8 @@ export class LandScene implements Scene {
   private get guests(): Guests {
     const { phase, ship } = this
     const aloft = phase === 'low' || (phase === 'set' && ship.z.x > 1) || ((phase === 'down' || phase === 'up') && this.way.q > 0.72)
-    return { ship, aloft, pilot: phase === 'foot' ? this.afoot.pilot : null, table: this.table }
+    const { held, errand } = this.works.hands
+    return { ship, aloft, pilot: phase === 'foot' ? this.afoot.pilot : null, table: this.table, bears: phase === 'foot' ? held.item : null, aims: errand?.what === 'give' ? errand.to.at : null }
   }
 
   private down(dt: number, will: Will): Trim {

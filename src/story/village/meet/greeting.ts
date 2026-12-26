@@ -24,6 +24,8 @@ export class Greeting {
   private readonly rests = new Map<Person, number>()
   private readonly late = new Map<Person, number>()
   private due = 0
+  /* Those with a craft: nobody stands in their light. */
+  private busy: readonly Person[] = []
 
   constructor(private readonly place: { readonly hamlet: Hamlet }, private readonly here: Here) {}
 
@@ -34,6 +36,7 @@ export class Greeting {
 
   /* Once a step, for the whole village. */
   step(dt: number, folk: readonly Person[], him: Cell | null, { greets, near, warmth }: Manner): void {
+    this.busy = folk.filter((k) => k.role !== null && !k.hidden)
     for (const [who, left] of this.rests) {
       if (left > dt) {
         this.rests.set(who, left - dt)
@@ -79,11 +82,11 @@ export class Greeting {
     const base = Math.atan2((hearth.row - him.row) / FORE, hearth.col - him.col)
     let best: Cell = who
     let least = Infinity
-    for (let k = -4; k <= 4; k++) {
+    for (let k = -GREET.ways; k <= GREET.ways; k++) {
       const a = base + k * GREET.fan * 0.5 + (who.draws.next() - 0.5) * 0.25
       const d = near + 3 + who.draws.next() * GREET.deep
       const at = offBy(him, Math.cos(a) * d, Math.sin(a) * d)
-      const bad = this.here.at(at.col, at.row) < 0 || this.here.wet(at.col, at.row) > WET.land || inHomes([this.place.hamlet], at) || taken.some((q) => apart(q, at) < 11)
+      const bad = this.here.at(at.col, at.row) < 0 || this.here.wet(at.col, at.row) > WET.land || inHomes([this.place.hamlet], at) || taken.some((q) => apart(q, at) < GREET.apart) || this.busy.some((q) => apart(q, at) < GREET.busy)
       const way = apart(who, at) + Math.abs(k) * 5
       if (!bad && way < least) {
         least = way

@@ -7,12 +7,15 @@ import { FORE } from '../../land/ground/ground.constants'
 import type { Cell } from '../../land/here'
 import type { GroundWorld } from '../../land/ground/groundWorld'
 import { placeOnGround } from '../../land/spread'
+import { keyOf, NOTHING, type Given } from '../gifts'
 import { overHut, overPlot } from '../homes'
 import { inSight } from '../sight'
 import type { Hamlet, People, Rooted, Village } from '../village'
 import { CLEAR, FELLED, RUINS } from '../village.constants'
-import { clearOf, layHamlet } from './hamlet'
+import { layHamlet } from './hamlet'
+import { clearOf } from './plot'
 import { apart, type Lie } from './lie'
+import { plantGarden, onKeepsakes, withKeepsakes } from './keepsakes'
 import { raiseHamlet } from './raise'
 import { raiseRuin } from './ruins'
 import { tillLand } from './till'
@@ -31,9 +34,10 @@ export interface Laid {
 
 const FREE: Laid = { hamlets: [], ruins: [], taken: () => false, felled: () => false }
 
-function takenBy({ hearth, huts, plots, water }: Hamlet, col: number, row: number, r: number): boolean {
+function takenBy(h: Hamlet, col: number, row: number, r: number): boolean {
+  const { hearth, huts, plots, water } = h
   const at = { col, row }
-  if (apart(at, hearth) < CLEAR.hearth + r || huts.some((h) => apart(at, h) < h.r + CLEAR.hut + r || apart(at, h.out) < CLEAR.out + r) || plots.some((p) => !clearOf(p, at, CLEAR.plot + r))) {
+  if (onKeepsakes(h.keepsakes, at, r + 4) || apart(at, hearth) < CLEAR.hearth + r || huts.some((k) => apart(at, k) < k.r + CLEAR.hut + r || apart(at, k.out) < CLEAR.out + r) || plots.some((p) => !clearOf(p, at, CLEAR.plot + r))) {
     return true
   }
   /* The way to the water. */
@@ -54,19 +58,21 @@ interface Settled {
   known: readonly Rooted[]
   /* Where she stands by now: nobody builds over her, and no new village settles close to her. */
   stood: Cell | null
+  /* What was given to each before this age. */
+  given?: Given
 }
 
 /* One that is to be laid out, and where its fire is if it has one here. */
 interface Due {
   v: Village
   to: Hamlet[]
-  kept: Cell | null
+  kept: Rooted | null
 }
 
 /* Each fire is one's alone: a town and a ruin can bear the same number. */
-function fireOf(fires: Rooted[], { id }: Village): Cell | null {
+function fireOf(fires: Rooted[], { id }: Village): Rooted | null {
   const k = fires.findIndex((q) => q.id === id)
-  return k < 0 ? null : fires.splice(k, 1)[0].hearth
+  return k < 0 ? null : fires.splice(k, 1)[0]
 }
 
 /* Those that lie here already have their place before any new one. */
@@ -76,7 +82,7 @@ const oldFirst = (all: readonly Due[]): Due[] => [...all.filter((k) => k.kept !=
 const leaving = (h: Hamlet, at: Cell): Hamlet => ({ ...h, huts: h.huts.filter((k) => !overHut(k, at)), plots: h.plots.filter((p) => !overPlot(p, at)) })
 
 /* Lays out the villages that stand on this ground and works their land, before stones and trees come. */
-export function layVillages(f: Field, lie: Lie, noise: TableNoise, world: GroundWorld, { people, spot, known, stood }: Settled): Laid {
+export function layVillages(f: Field, lie: Lie, noise: TableNoise, world: GroundWorld, { people, spot, known, stood, given = NOTHING }: Settled): Laid {
   if (people === null) {
     return FREE
   }
@@ -84,18 +90,24 @@ export function layVillages(f: Field, lie: Lie, noise: TableNoise, world: Ground
   const family = familyOf({ surface: world.surface, climate: world.climate, land: people.land } as WorldLook)
   const hamlets: Hamlet[] = []
   const ruins: Hamlet[] = []
-  const lay = ({ v, to, kept }: Due): void => {
+  const lay = (due: Due): void => {
+    const { v, to, kept } = due
     const laid = layHamlet(lie, { at: placeOnGround(spot, v.cell), kept, stood }, v, family, people.seed)
     if (laid !== null && [...hamlets, ...ruins].every((h) => apart(h.hearth, laid.hearth) > h.reach + laid.reach)) {
-      to.push(stood === null ? laid : leaving(laid, stood))
+      const whole = withKeepsakes(lie, laid, heirs.get(v.id) === due ? given[keyOf(people, v)] : undefined, stood)
+      to.push(stood === null ? whole : leaving(whole, stood))
     }
   }
   const fires = [...known]
   const alive = oldFirst(inSight(people.villages, spot).map((v) => ({ v, to: hamlets, kept: fireOf(fires, v) })))
   const fallen = oldFirst(inSight(people.ruins, spot).map((v) => ({ v: { ...v, purpose: PURPOSE.capital }, to: ruins, kept: fireOf(fires, v) }))).slice(0, RUINS.most)
+  /* What was given to a place belongs to those who live there, and to what is left of a town only where nobody does. */
+  const heirs = new Map([...alive, ...fallen].reverse().map((k) => [k.v.id, k]))
   oldFirst([...alive, ...fallen]).forEach(lay)
   hamlets.forEach((h) => tillLand(f, lie, noise, h))
   ruins.forEach((h) => tillLand(f, lie, noise, h, RUINS.left))
+  hamlets.forEach((h) => plantGarden(f, lie.wet, h, 1))
+  ruins.forEach((h) => plantGarden(f, lie.wet, h, RUINS.left))
   return {
     hamlets, ruins, taken: (col, row, r) => hamlets.some((h) => takenBy(h, col, row, r)) || ruins.some((h) => takenBy(h, col, row, r)),
     felled: (col, row) => hamlets.some((h) => apart({ col, row }, h.hearth) < h.reach + FELLED.out && (hash32(col * 8191 + row, h.seed) & 255) / 256 > FELLED.left),

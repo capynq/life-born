@@ -2,6 +2,7 @@ import type { RigPrep } from '../../../render/closeBodyRig'
 import type { AgesAsk } from '../aboard/ages/ages'
 import type { PlaceKind } from '../../grow/places'
 import type { Cell } from '../here'
+import type { Given } from '../../village/gifts'
 import type { Hamlet, People, Rooted } from '../../village/village'
 import type { Islet, Yonder, YonderAsk } from '../../yonder/yonder'
 
@@ -87,6 +88,8 @@ export interface GroundAsk {
   turn: number
   /* Where she stands by now: no tree comes up there. */
   ship?: Cell
+  /* What was given to the villages of old. */
+  given?: Given
   /* The villages and ruins that lie here already: they stay where they are. */
   known?: readonly Rooted[]
   /* Where she stands by now: whatever they build or sow they leave her that place, and no new village comes close. */

@@ -1,6 +1,7 @@
 import type { Screen } from '../../base/screen'
 import type { Here, Standing } from '../../land/here'
-import { paintPerson } from './paintPerson'
+import { FALLEN } from './folk.constants'
+import { paintFallen, paintPerson } from './paintPerson'
 import type { Person } from './person'
 
 /* Each of them as something that stands among the rows: made once, and only told where he is by now. */
@@ -24,7 +25,8 @@ export class Figures {
     }
     const figure: Standing = { row: who.row, paint: () => {
       if (this.p !== null) {
-        paintPerson(this.p, who, this.here, this.t)
+        const paint = who.fallen > FALLEN.rises ? paintFallen : paintPerson
+        paint(this.p, who, this.here, this.t)
       }
     } }
     this.made.set(who, figure)

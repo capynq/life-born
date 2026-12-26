@@ -1,4 +1,5 @@
 import type { RigPrep } from '../../../../render/closeBodyRig'
+import type { Given } from '../../../village/gifts'
 import type { People, Rooted } from '../../../village/village'
 import type { Cell } from '../../here'
 import type { YonderAsk } from '../../../yonder/yonder'
@@ -10,6 +11,8 @@ export interface AgesAsk {
   cell: number
   /* Who lives on this world, if anyone does. */
   people: People | null
+  /* What was given to the villages of old. */
+  given?: Given
   light: { x: number; y: number }
   time: number
   turn: number

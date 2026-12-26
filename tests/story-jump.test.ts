@@ -173,6 +173,15 @@ describe('a star she comes back to', () => {
     expect(there?.facts.planets.map((p) => [p.slot, p.angle])).toEqual(found.facts.planets.map((p) => [p.slot, p.angle]))
   })
 
+  test('has made of the place what lay by their fires when she left', () => {
+    const { chart } = left(home)
+    const was = chart.of(home)
+    const finds = { ...(was?.finds ?? noFinds(null)), fresh: { 'a:1': [{ item: { kind: 'water' as const, shape: 0, id: -1 }, by: 3, role: 'carrier' as const }] } }
+    const there = thereAt(host.snapshot(0).frame, seed, home, { ...was, finds })
+    expect(there?.finds.given).toEqual({ 'a:1': { 3: 'carrier' } })
+    expect(there?.finds.fresh).toBeUndefined()
+  })
+
   test('so is every other she was at, and a new one holds nothing of the first', () => {
     const first = thereAt(frame, seed, other, undefined)
     expect(first?.finds).toEqual(noFinds(null))

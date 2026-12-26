@@ -1,6 +1,6 @@
 import { pullOf } from '../leap/gravity'
 import type { Hamlet } from '../village/village'
-import { even } from './footing'
+import { even, nearestEven } from './footing'
 import type { Ground } from './ground/ground'
 import { MIDDLE } from './ground/ground.constants'
 import type { Cell } from './here'
@@ -36,9 +36,10 @@ export function take(scene: LandScene, ground: Ground, fresh: boolean): void {
   }
 }
 
-export function beside({ ship, villages, here, works }: LandScene, hamlet: Hamlet | undefined): Cell | null {
+export function beside({ ship, villages, here, works }: Pick<LandScene, 'ship' | 'villages' | 'here' | 'works'>, hamlet: Hamlet | undefined): Cell | null {
   const feet = footSpots(ship.heading, SHIP.len)
-  return villages.beside(hamlet, (c) => even(here, c, feet, works.full))
+  const roomy = villages.beside(hamlet, (c) => even(here, c, feet, works.full))
+  return roomy ?? (hamlet === undefined ? null : nearestEven(here, hamlet.hearth, feet, works.full))
 }
 
 function arrive({ puffs, spread, way, works, glass, news, afoot }: LandScene, ground: Ground, fall: Fall): void {

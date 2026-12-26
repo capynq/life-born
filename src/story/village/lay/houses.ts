@@ -3,8 +3,9 @@ import { SHAPE } from '../../../render/closer/build/shapes.constants'
 import type { Draws } from '../../../render/closer/draws'
 import { FORE } from '../../land/ground/ground.constants'
 import type { Cell } from '../../land/here'
-import type { Hut, Village } from '../village'
-import { BODIES, HOUSES, STAND } from '../village.constants'
+import type { Hut, Rooted, Village } from '../village'
+import { BODIES, HOUSES, KEEPSAKES, STAND } from '../village.constants'
+import { onKeepsakes } from './keepsakes'
 import { apart, cellOf, isEven, offBy, type Lie } from './lie'
 
 type Body = (typeof BODIES)[keyof typeof BODIES]
@@ -26,7 +27,7 @@ function houseAt(lie: Lie, at: Cell, hearth: Cell, body: Body, draws: Draws): Om
   const y = (hearth.row - at.row) / FORE / all + STAND.south + (draws.next() - 0.5) * STAND.turn
   const long = Math.hypot(x, y) || 1
   const way = { x: x / long, y: y / long }
-  const grown = 0.9 + draws.next() * 0.22
+  const grown = STAND.least + draws.next() * STAND.grown
   const hw = body.hw * grown
   const hd = body.hd * grown
   const deep = hd === 0 ? hw : hd
@@ -37,7 +38,7 @@ function houseAt(lie: Lie, at: Cell, hearth: Cell, body: Body, draws: Draws): Om
 }
 
 /* Houses about a fire as people put them: near each other, never in a ring or a row, and none before the fire. The first ones stand the nearest; one more leaves the others where they are. */
-export function layHouses(lie: Lie, hearth: Cell, village: Village, family: number, draws: Draws): Hut[] {
+export function layHouses(lie: Lie, { hearth, keepsakes }: Omit<Rooted, 'id'>, village: Village, family: number, draws: Draws): Hut[] {
   const fashion = fashionOf(family, Math.min(village.era, HOUSES.era))
   const huts: Hut[] = []
   const wanted = housesOf(village.size)
@@ -53,7 +54,7 @@ export function layHouses(lie: Lie, hearth: Cell, village: Village, family: numb
       const at = offBy(hearth, Math.cos(a) * d, Math.sin(a) * d)
       const gap = huts.reduce((m, h) => Math.min(m, apart(h, at) - h.r - wide), Infinity)
       const off = d * 0.5 + (gap === Infinity ? 0 : Math.abs(gap - STAND.apart * (1 + draws.next() * 2))) + draws.next() * STAND.loose
-      if (gap >= STAND.apart && off < least && !hidesHearth(at, hearth) && isEven(lie, at, wide + STAND.shore, STAND.even)) {
+      if (gap >= STAND.apart && off < least && !onKeepsakes(keepsakes, at, wide + KEEPSAKES.hut) && !hidesHearth(at, hearth) && isEven(lie, at, wide + STAND.shore, STAND.even)) {
         best = at
         least = off
       }

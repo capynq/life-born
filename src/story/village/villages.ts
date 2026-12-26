@@ -6,7 +6,10 @@ import type { Lands } from '../land/lands'
 import type { Tracks } from '../land/view/tracks'
 import { FIRE } from './folk/folk.constants'
 import { Fires } from './folk/fires'
-import { Folk, type Guests } from './folk/folk'
+import type { Puffs } from '../land/craft/puffs'
+import { Sparks } from './roles/sparks'
+import type { Guests } from './folk/day/day'
+import { Folk } from './folk/folk'
 import { Afar } from './afar'
 import { asideOf } from './homes'
 import { Rising } from './rising'
@@ -19,12 +22,14 @@ export class Villages {
   readonly afar: Afar
   private readonly fires: Fires
   private slept = false
+  /* Years ran that they have not lived yet. */
+  private owed = false
   /* How fast fire and smoke go. */
   private readonly pace: number
 
-  constructor(private readonly here: Here, tracks: Tracks, private readonly lands: Lands, rest: () => void, calm = false) {
+  constructor(private readonly here: Here, tracks: Tracks, private readonly lands: Lands, rest: () => void, { calm = false, puffs = null }: { calm?: boolean; puffs?: Pick<Puffs, 'add'> | null } = {}) {
     this.pace = calm ? FIRE.still : 1
-    this.folk = new Folk(here, tracks)
+    this.folk = new Folk(here, tracks, lands.gifts, new Sparks(puffs, calm))
     this.fires = new Fires(here)
     this.rising = new Rising(lands, rest)
     this.afar = new Afar(here)
@@ -55,14 +60,16 @@ export class Villages {
     return this.here.ground?.hamlets ?? []
   }
 
-  /* While he sleeps the days run too fast for anyone to be seen; only smoke tells of them. When he wakes they come out of their doors. */
-  step(dt: number, guests: Guests, dream: Dream): void {
+  /* While he sleeps the days run too fast for anyone to be seen; only smoke tells of them. When he wakes they come out of their doors. `years`: they run, and count for the village even where he slept too shortly to dream. */
+  step(dt: number, guests: Guests, dream: Dream, years: boolean): void {
     const sleeps = dream.share >= 1
+    this.owed ||= years && !this.slept
     if (this.slept && !sleeps) {
       this.folk.dawn()
     }
-    if (sleeps && !this.slept) {
-      guests.table.forget()
+    if (this.owed && (sleeps || !years)) {
+      this.folk.forget(guests.table)
+      this.owed = false
     }
     this.slept = sleeps
     if (!sleeps) {

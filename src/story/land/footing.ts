@@ -5,6 +5,9 @@ import { FORE, MIDDLE, WET } from './ground/ground.constants'
 const RIM = { side: 40, top: 60 }
 const EVEN = 3
 const FARTHEST = 170
+
+/* On an islet that a village fills she makes do with less and less of the room she would like. */
+const SHARES = [1, 0.8, 0.6, 0.4] as const
 const DEEPEST = 240
 
 /* A little wide of the way that would just touch it. */
@@ -41,8 +44,19 @@ function search(at: Cell, step: number, most: number, good: (c: Cell) => boolean
   return null
 }
 
+/* Whether anything there needs its place, when she keeps a `share` of the room she would like from it. */
+type Full = (col: number, row: number, share: number) => boolean
+
 /* The nearest place she can stand on. */
-export const nearestEven = (here: Here, at: Cell, feet: readonly { x: number; y: number }[], blocked: Blocked): Cell => search(at, 3, FARTHEST, (c) => even(here, c, feet, blocked)) ?? { ...MIDDLE }
+export function nearestEven(here: Here, at: Cell, feet: readonly { x: number; y: number }[], full: Full): Cell {
+  for (const share of SHARES) {
+    const place = search(at, 3, FARTHEST, (c) => even(here, c, feet, (col, row) => full(col, row, share)))
+    if (place !== null) {
+      return place
+    }
+  }
+  return { ...MIDDLE }
+}
 
 /* So far in from an edge a thing comes to lie. */
 const EDGE_IN = 10

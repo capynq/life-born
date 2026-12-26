@@ -15,8 +15,9 @@ export const SHADE: RGB = [26, 14, 26]
 const RUST = ramp('#2a1a22', '#5a3230', '#9a5a40', '#d08e5c', '#ffd9a0')
 const STEEL = ramp('#1e2234', '#454d68', '#7d88a6', '#b9c3d6', '#f4f6fa')
 
-/* Torn plates of an old hull, each with a bent edge, a rib and rivets; after them lumps of iron as they fall from the sky, rust with a bright break. */
+/* Torn plates of an old hull, each with a bent edge, a rib and rivets; after them lumps of iron as they fall from the sky, rust with a bright break; last what is left of a probe that came down: its dish on a bent arm, and a wing of blue cells. */
 export const PLATES = 3
+export const LUMPS = 3
 export const SHAPES: readonly (readonly string[])[] = [
   ['....sssssss....', '..sSSSSSSSSss..', '.sSoSSSSSSoSSd.', 'sSSSSrrSSSSSSdd', 'dSoSSrrrSSoSddd', '.ddddddddddddd.', '..eeeeeeeeeee..'],
   ['..iiiiii.......', '.iIIIIIIiii....', 'iIoIIIIIIIIiii.', 'iIIIrrIIIIoIIid', '.dIIIrrIIIIIddd', '..ddddIIoIddd..', '.....dddddee...'],
@@ -24,8 +25,10 @@ export const SHAPES: readonly (readonly string[])[] = [
   ['.....iiii......', '...iiIIIIrr....', '..iIIsSIIrrrk..', '.iIIsSSIrrrkrk.', '.rIIIsIrrkkrrk.', '.krrIrrrkrrskk.', '..kkrrkkrrskk..', '....kkkkkkk....'],
   ['.......iii.....', '....iiiIIIr....', '...iIIrrIISsr..', '..iIIrkrIIssrk.', '..rIIrrkrIIrrk.', '...krrIIrrrkk..', '....kkkkkkk....'],
   ['...iiiii.......', '..iIIIIIrrr....', '.iIrkrIIIIrrk..', '.rIIrIIsSIrrrk.', '.krIIIsSsrrkkk.', '..kkrrrrrkkk...', '....kkkkk......'],
+  ['..........ss...', '.ss.....ssSd...', '..sSss.sSSSd...', '..dSSSoSSSSd...', '...dSSSSSSd.rr.', '....dddSdd.r...', '......eoerrr...'],
+  ['...ssssssss....', '..sbBbdbBbds...', '..sBbbdBbb.....', '.sddddddds.r...', '.sbbBdbbBdsr...', 'sbBbbdBbds.....', 'sssssssss......'],
 ]
-export const SHAPE_INKS: Readonly<Record<string, RGB>> = { s: STEEL[4], S: STEEL[3], d: STEEL[1], e: STEEL[0], o: STEEL[1], r: RUST[2], i: RUST[4], I: RUST[3], k: RUST[1] }
+export const SHAPE_INKS: Readonly<Record<string, RGB>> = { s: STEEL[4], S: STEEL[3], d: STEEL[1], e: STEEL[0], o: STEEL[1], b: hex('#2f5fb0'), B: hex('#7fc0f2'), r: RUST[2], i: RUST[4], I: RUST[3], k: RUST[1] }
 
 /* A glass ball from deep to light, of plain water and with life in it. */
 export const BALLS: Record<'water' | 'green', readonly RGB[]> = {

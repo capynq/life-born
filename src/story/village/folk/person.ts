@@ -9,8 +9,10 @@ import type { Item } from '../../hands/things/load'
 import type { Hamlet, Hut } from '../village'
 import { PACE, ROOM, WAY, type Side } from './folk.constants'
 import type { Looks } from './looks'
+import { Hop } from '../roles/hop'
+import type { Role } from '../roles/role'
 
-export type Does = 'stand' | 'hoe' | 'draw' | 'chop' | 'sit' | 'inside' | 'lay'
+export type Does = 'stand' | 'hoe' | 'draw' | 'chop' | 'sit' | 'inside' | 'lay' | 'strike' | 'pour' | 'plant'
 export type Load = 'jar' | 'wood' | 'sheaf' | 'hoe' | null
 
 /* One thing to do at one place: where, what, for how long, which way one looks at it, and what one goes on with in one's hands. */
@@ -21,6 +23,8 @@ export interface Stop {
   to?: Cell
   takes?: Load
   run?: boolean
+  /* What comes of it when he begins. */
+  begins?: () => void
   /* What comes of it when it is done. */
   then?: () => void
 }
@@ -43,6 +47,11 @@ export class Person implements Cell {
   bears: Item | null = null
   /* He is on an errand that no stranger takes his mind off. */
   called = false
+  /* What a gift made of him, or of one of his family long ago. */
+  role: Role | null = null
+  /* His tool has been on the anvil. */
+  bright = false
+  readonly hop = new Hop()
   waves = false
   hidden = false
   /* What a blow left on him. */
@@ -66,6 +75,11 @@ export class Person implements Cell {
   put(at: Cell): void {
     this.col = at.col
     this.row = at.row
+  }
+
+  /* Seconds before he is on his feet again after a blow. */
+  get fallen(): number {
+    return this.hurt?.down ?? 0
   }
 
   get stop(): Stop | undefined {

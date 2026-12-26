@@ -12,7 +12,7 @@ export interface Way {
   and?: Key
 }
 
-export type Sign = 'drop' | 'spark' | 'moon' | 'up' | 'down' | 'eye' | 'ship' | 'flame' | 'arc' | 'rounds' | 'stars' | 'leap'
+export type Sign = 'drop' | 'spark' | 'moon' | 'up' | 'down' | 'eye' | 'ship' | 'flame' | 'arc' | 'rounds' | 'stars' | 'leap' | 'hammer' | 'flower'
 
 export interface Manner {
   mouse: Way
@@ -58,7 +58,9 @@ export const THERE: Way = { key: 'wasd', how: 'press' }
 /* Seconds a hint waits, by itself and for some acts; how often one does a thing until it rests; when it comes back beside someone who hesitates; and how long it stays before another may have its turn. */
 export const TIMES = { after: 0.45, rests: 3, back: 14, stays: 7, away: 5, fades: 9 } as const
 export const AFTER: Partial<Record<Act, number>> = { go: 3, walk: 1.2, aboard: 8, rise: 2, out: 2.5, over: 0.2, lay: 0, cling: 0, whole: 5, map: 6, leap: 1.2 }
-export const RESTS: Partial<Record<Act, number>> = { light: 1, walk: 1, go: 2, land: 2, aboard: 2, sleep: 1, rise: 2, out: 1, whole: 2, map: 2, leap: 2, read: 2, cling: 4 }
+export const RESTS: Partial<Record<Act, number>> = { light: 1, walk: 1, scoop: 1, go: 2, land: 2, aboard: 2, sleep: 1, rise: 2, out: 1, whole: 2, map: 2, leap: 2, read: 2, cling: 4 }
+/* Once they are known these come no more, or only so late. */
+export const BACK: Partial<Record<Act, number>> = { scoop: Infinity }
 
 /* The quiet line above: the keys of the place one is in, one word each. */
 export const LINES: Record<Place, readonly { key: Key; word: string }[]> = {
@@ -86,7 +88,7 @@ export const LINE = { x: 9, y: 8, gap: 11, word: 4, a: 0.62, back: 5 } as const
 /* While she flies: how near a world is under her, in its radii; how high over her a hint may stand, as a share of the picture; how clear of her; how far over herself one stands that is about neither, and over the star map's button; and how much fire still counts as idle. */
 export const SKY_CUE = { over: 1.5, high: 0.3, clear: 48, self: 26, button: 14, idle: 0.1 } as const
 /* On a ground: how far over things a hint stands, how far one has walked when one can, and how near a thing, water or the ship is to be offered; water is so while her air is below `thirst`, and it is looked for every so many seconds. */
-export const GROUND_CUE = { ship: 40, pilot: 32, beside: 50, out: 34, walked: 30, near: 110, home: 190, water: 200, thirst: 0.6, looks: 0.5, under: 36, folk: 17, smoke: 70 } as const
+export const GROUND_CUE = { ship: 40, pilot: 32, beside: 50, out: 34, walked: 30, near: 110, home: 190, water: 200, thirst: 0.6, looks: 0.5, under: 36, folk: 17, smoke: 70, company: 75, body: { half: 8, high: 27, laden: 40 }, other: { half: 6, high: 17 } } as const
 
 /* On the map: a hint takes a star with so much room about it, and stands under one that is so near the top. */
 export const MAP_CUE = { room: 30, over: 9, high: 74, under: 44 } as const
@@ -113,6 +115,8 @@ export const SIGNS: Record<Sign, { rows: readonly string[]; c: RGB }> = {
   arc: { rows: ['.....###.....', '...##...##...', '..#.......#..', '.#.......#.#.', '..........#..', '.............', '###.......###', '###.......###', '.##.......##.'], c: [150, 236, 246] },
   rounds: { rows: ['...#####...', '..#.....#..', '.#...#...#.', '#...###...#', '#..#####..#', '#...###...#', '.#...#..##.', '..#....####', '...#####.##'], c: [255, 226, 150] },
   stars: { rows: ['..#......', '.###...#.', '..#......', '......#..', '.....###.', '#...#####', '.....###.', '.#....#..'], c: [226, 232, 255] },
+  hammer: { rows: ['.######..', '.#######.', '.######..', '...##....', '...##....', '...##....', '...##....', '...##....'], c: [226, 232, 240] },
+  flower: { rows: ['..##.##..', '.###.###.', '..#####..', '.###.###.', '..##.##..', '....#....', '.##.#.##.', '..#####..', '....#....'], c: [170, 232, 120] },
   leap: { rows: ['........#..', '........#..', '###...#####', '.......###.', '####...###.', '......##.##', '.###.......'], c: [255, 232, 170] },
 }
 

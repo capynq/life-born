@@ -1,5 +1,6 @@
 import { clamp } from '../base/math'
 import type { Screen } from '../base/screen'
+import { clearOfAll } from './clear'
 import type { Cue, Place } from './cue'
 import { INK, LINE, LINES, SIGNS, SMALL, type Sign, type Way } from './hints.constants'
 import { paintKey, roomOf, rowsAt } from './keycap'
@@ -10,6 +11,8 @@ const GAP = 6
 const RIM = 5
 const RING = { r: 4, dots: 24 } as const
 const OVER = 7
+/* How far the soft dark reaches beyond what stands on it. */
+const BACK = { x: 9, y: 8 } as const
 
 const wideOf = (word: string): number => [...word].reduce((n, c) => n + SMALL[c][0].length + 1, 0)
 
@@ -76,18 +79,19 @@ function pulled(p: Screen, x: number, y: number, dx: number, down: boolean, a: n
 }
 
 /* The key, how it is used, and a little picture of what comes of it, over the thing it is about. */
-export function paintHint(p: Screen, { x, y, to }: Cue, { key, how, and }: Way, sign: Sign | undefined, a: number, t: number): void {
+export function paintHint(p: Screen, { x, y, to, clear = [] }: Cue, { key, how, and }: Way, sign: Sign | undefined, a: number, t: number): void {
   const room = roomOf(key, 'large')
   const mark = sign === undefined ? null : SIGNS[sign]
   const lead = and === undefined ? null : roomOf(and, 'small')
   const wide = room.w + (lead === null ? 0 : GAP + lead.w) + (mark === null ? 0 : GAP + mark.rows[0].length)
-  const x0 = Math.round(clamp(x - wide / 2, RIM + BEAT.far, p.w - wide - RIM - BEAT.far))
-  const y0 = Math.round(clamp(y - OVER - room.h, RIM + 30, p.h - room.h - RIM))
+  const own = { x: Math.round(clamp(x - wide / 2, RIM + BEAT.far, p.w - wide - RIM - BEAT.far)) - BACK.x, y: Math.round(clamp(y - OVER - room.h, RIM + 30, p.h - room.h - RIM)) - BACK.y }
+  const at = clearOfAll(p, { ...own, w: wide + BACK.x * 2, h: room.h + BACK.y * 2 }, clear)
+  const [x0, y0] = [at.x + BACK.x, at.y + BACK.y]
   const { down, full, dx } = beat(how, t)
   if (to !== undefined) {
     tether(p, Math.round(x), y0 + room.h + RIM, to, a)
   }
-  paintBack(p, x0 + wide / 2, y0 + room.h / 2, wide / 2 + 9, room.h / 2 + 8, a)
+  paintBack(p, x0 + wide / 2, y0 + room.h / 2, wide / 2 + BACK.x, room.h / 2 + BACK.y, a)
   if (how === 'move') {
     for (let i = -BEAT.far; i <= BEAT.far; i += 3) {
       p.ink(x0 + Math.floor(room.w / 2) + i, y0 + room.h + 3, i <= dx && down ? INK.lit : INK.edge, a * (i <= dx && down ? 1 : 0.4))

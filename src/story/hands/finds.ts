@@ -1,4 +1,5 @@
 import { Lore } from '../lore/lore'
+import { Giftbook, type Fresh, type Given } from '../village/gifts'
 import type { CleftPlace } from '../yonder/yonder'
 import { copyOf, type StationKept } from '../station/kept'
 
@@ -37,6 +38,11 @@ export interface FindsState {
   station?: StationKept
   /* Where the ground is broken open. */
   cleft?: CleftPlace
+  /* What villages were given before he slept, and what since. */
+  given?: Given
+  fresh?: Fresh
+  /* How often each has thanked him since. */
+  thanked?: Readonly<Record<string, number>>
 }
 
 export const noFinds = (wreck: WreckPlace | null): FindsState => ({ taken: [], wreck, told: [], known: false })
@@ -52,12 +58,14 @@ export class Finds {
   private readonly cleft: CleftPlace | undefined
   known: boolean
   readonly station: StationKept | undefined
+  readonly gifts: Giftbook
 
   constructor(kept: FindsState, readonly lore = new Lore()) {
     this.taken = kept.taken.map((k) => ({ ...k, ids: new Set(k.ids) }))
     this.wreck = kept.wreck === null ? null : { ...kept.wreck }
     this.parts = new Set(kept.told)
     this.known = kept.known
+    this.gifts = new Giftbook(kept.given, kept.fresh, kept.thanked)
     this.cleft = kept.cleft === undefined ? undefined : { ...kept.cleft }
     this.seen = (kept.seen ?? []).map((k) => ({ ...k }))
     this.station = kept.station === undefined ? undefined : copyOf(kept.station)
@@ -71,6 +79,7 @@ export class Finds {
       known: this.known,
       seen: this.seen.map((k) => ({ ...k })),
       ...(this.station === undefined ? {} : { station: copyOf(this.station) }),
+      ...this.gifts.state,
       ...(this.cleft === undefined ? {} : { cleft: { ...this.cleft } }),
     }
   }
@@ -157,4 +166,15 @@ export class Finds {
   back(key: GroundKey, id: number): void {
     this.taken.find((k) => same(k, key))?.ids.delete(id)
   }
+}
+
+/* The same after years in which nobody was there. */
+export function aged(kept: FindsState): FindsState {
+  const { given, fresh, thanked, ...rest } = kept
+  if (fresh === undefined && thanked === undefined) {
+    return kept
+  }
+  const gifts = new Giftbook(given, fresh)
+  gifts.age()
+  return { ...rest, ...gifts.state }
 }

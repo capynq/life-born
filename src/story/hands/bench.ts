@@ -8,6 +8,7 @@ import type { Pilot } from '../land/pilot/pilot'
 import type { Tracks } from '../land/view/tracks'
 import type { Limb } from '../grow/grown'
 import type { Finds } from './finds'
+import type { Item } from './things/load'
 import type { Yard } from './yard/yard'
 
 export interface Met {
@@ -22,6 +23,12 @@ export interface Neighbours {
   /* The same, if he handed them something they still keep; and he asks for it. */
   owed(x: number, y: number): Met | null
   ask(at: Cell): void
+  /* The one who waits for what he holds. */
+  waiting(): Met | null
+  /* He holds it out to the one who waits for it. Whether it was taken; null when there is no one to take or refuse it. */
+  take(item: Item, pilot: Cell, from: { x: number; y: number }): boolean | null
+  /* What is on its way from his hands to theirs. */
+  flying(): Item[]
   /* What he holds out to one of them is not for them. */
   refuse(at: Cell): void
   /* Whether a place lies where they live. */

@@ -1,4 +1,4 @@
-import { FORE } from '../../land/ground/ground.constants'
+import { FORE, FRAME } from '../../land/ground/ground.constants'
 import type { Cell } from '../../land/here'
 
 /* The bare ground a village is laid on: how high each cell is, and where water stands. */
@@ -20,6 +20,10 @@ export const lengthOf = (cols: number, rows: number): number => Math.hypot(cols,
 export const apart = (a: Cell, b: Cell): number => lengthOf(a.col - b.col, a.row - b.row)
 
 export const offBy = (at: Cell, x: number, y: number): Cell => ({ col: at.col + x, row: at.row + y * FORE })
+
+/* The same place as the ground's field counts it. */
+export const xOf = (at: Cell): number => at.col - FRAME.ox
+export const yOf = (at: Cell): number => (at.row - FRAME.oy) / FORE
 
 /* Whether one can go straight from a place to another through water no deeper than `most`. */
 export function footway(wetAt: (col: number, row: number) => number, a: Cell, b: Cell, most: number): boolean {

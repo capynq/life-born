@@ -15,6 +15,7 @@ import { Tracks } from '../../src/story/land/view/tracks'
 import type { Will } from '../../src/story/land/will'
 import { samplePlanet } from '../../src/surface'
 import { NEUTRAL_LOOK } from '../../src/surface/look'
+import { noFolk } from './storyFolk'
 
 export const DT = 1 / 60
 const PREP: RigPrep = { planet: samplePlanet('barren', 77), cls: 'barren', starSeed: 77, seedIndex: 1, tempK: 300, look: { ...NEUTRAL_LOOK } }
@@ -42,7 +43,7 @@ export function afootOn(ground: Ground, at: { col: number; row: number }, spring
   const tracks = new Tracks()
   const afoot = new Afoot(here, ship, puffs, tracks, () => false, { springs }, calm)
   const { pilot } = afoot
-  const works = new Works({ here, ship, pilot, needs: new Needs(), finds: new Finds(noFinds(null)), puffs, tracks, yard: noYard(), worldOf: () => null, folk: { at: () => null, owed: () => null, ask: () => undefined, refuse: () => undefined, among: () => false }, water: () => null, sow: () => undefined })
+  const works = new Works({ here, ship, pilot, needs: new Needs(), finds: new Finds(noFinds(null)), puffs, tracks, yard: noYard(), worldOf: () => null, folk: noFolk(), water: () => null, sow: () => undefined })
   pilot.put(at, null)
   const input: Input = Object.assign(Object.create(Input.prototype), { mx: -999, my: -999, held: false, down: () => 0, took: () => false })
   /* Whether the pointer is on his ship. */

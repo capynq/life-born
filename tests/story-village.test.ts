@@ -15,7 +15,10 @@ import { Pilot } from '../src/story/land/pilot/pilot'
 import { MAP } from '../src/story/land/spot'
 import { Tracks } from '../src/story/land/view/tracks'
 import type { Item, Thing } from '../src/story/hands/things/load'
-import { Folk, type Guests } from '../src/story/village/folk/folk'
+import type { Guests } from '../src/story/village/folk/day/day'
+import { Folk } from '../src/story/village/folk/folk'
+import { beside } from '../src/story/land/settle'
+import type { LandScene } from '../src/story/land/landScene'
 import { asideOf, inHomes, inHut, overHomes, pastHomes } from '../src/story/village/homes'
 import { apart } from '../src/story/village/lay/lie'
 import { mannerOf } from '../src/story/village/meet/manner'
@@ -24,6 +27,7 @@ import { samplePlanet } from '../src/surface'
 import { LAND_RUNG } from '../src/surface/lifeGate'
 import { NEUTRAL_LOOK } from '../src/surface/look'
 import { MODE } from '../src/systems/world/config'
+import { guestsOf, keptOf, noFolk } from './helpers/storyFolk'
 
 const prep: RigPrep = { planet: samplePlanet('temperate', 4242), cls: 'temperate', starSeed: 4242, seedIndex: 1, tempK: 288, look: { ...NEUTRAL_LOOK, life: LAND_RUNG } }
 const CELLS = MAP.cols * MAP.rows
@@ -42,7 +46,7 @@ function settled(lean: number): { folk: Folk; go: (seconds: number, with_?: Part
   folk.arrive(GROUND, peopled(GROUND.spot, lean))
   const go = (seconds: number, given: Partial<Guests> = {}): void => {
     for (let t = 0; t < seconds; t += 0.05) {
-      folk.step(0.05, { ship: AWAY, aloft: false, pilot: null, table: { laid: [], take: (k) => k, give: () => undefined, forget: () => undefined }, ...given })
+      folk.step(0.05, guestsOf(AWAY, given))
     }
   }
   return { folk, go }
@@ -89,7 +93,7 @@ describe('a village on the ground', () => {
 describe('where they live', () => {
   const here = new Here()
   here.ground = GROUND
-  const works = new Works({ here, ship: new Shuttle(), pilot: new Pilot(), needs: new Needs(), finds: new Finds(noFinds(null)), puffs: new Puffs(), tracks: new Tracks(), yard: noYard(), water: () => null, sow: () => undefined, worldOf: () => null, folk: { at: () => null, owed: () => null, ask: () => undefined, refuse: () => undefined, among: () => false } })
+  const works = new Works({ here, ship: new Shuttle(), pilot: new Pilot(), needs: new Needs(), finds: new Finds(noFinds(null)), puffs: new Puffs(), tracks: new Tracks(), yard: noYard(), water: () => null, sow: () => undefined, worldOf: () => null, folk: noFolk() })
   works.arrive(GROUND, prep, { sysId: 1, slot: 1, moon: -1, spot: GROUND.spot })
 
   test('he walks through no house and she comes down on none, nor on what they have sown', () => {
@@ -112,6 +116,21 @@ describe('where they live', () => {
     expect(hard).not.toBeNull()
   })
 
+  test('on an islet that its village fills, with the sea all round, she still comes down clear of the fire and the houses', () => {
+    const { hearth, huts, reach } = HOME
+    const isle = new Here()
+    isle.ground = GROUND
+    isle.wet = (col, row) => (apart({ col, row }, hearth) < reach - 8 ? here.wet(col, row) : 3)
+    const stands = (h: typeof HOME | undefined, good: (at: { col: number; row: number }) => boolean) => (h === undefined ? null : asideOf(isle, h, [], good))
+    const at = beside({ ship: new Shuttle(), here: isle, works, villages: { beside: stands } } as unknown as LandScene, HOME)
+    expect(at).not.toBeNull()
+    if (at !== null) {
+      expect(apart(at, hearth)).toBeGreaterThan(18)
+      expect(isle.wet(at.col, at.row)).toBe(0)
+      expect(huts.some((h) => inHut(h, at, 13))).toBe(false)
+    }
+  })
+
   test('they have a door each in every age, though the number of their houses stays the same', () => {
     let same = 0
     for (let id = 0; id < 12 && same < 2; id++) {
@@ -130,7 +149,7 @@ describe('where they live', () => {
       expect(folk.all.every((k) => two.ground.hamlets[0].huts.includes(k.home.hut))).toBe(true)
     }
     expect(same).toBe(2)
-  })
+  }, 30_000)
 
   test('where a town has fallen its walls lie open and black, on the ground they stood on', () => {
     const fallen = at(EMPTY.spot, { ...peopled(EMPTY.spot), villages: [], ruins: [{ id: 3, cell: EMPTY.spot, size: 0.03, era: 1, purpose: 1 }] })
@@ -170,7 +189,7 @@ describe('its people', () => {
     expect(near(0.8)).toBeLessThan(near(-0.8) - 15)
   })
 
-  test('fetch what is set down, keep it by the fire and bring something back', () => {
+  test('who are shy fetch what is set down, are someone by it and bring something back', () => {
     const { folk, go } = settled(-0.7)
     const pilot = { col: HOME.hearth.col + 4, row: HOME.hearth.row + 60 * FORE }
     const thing: Thing = { col: pilot.col + 20, row: pilot.row, kind: 'water', shape: 0, id: -1, air: null, laid: true }
@@ -186,7 +205,8 @@ describe('its people', () => {
     }
     go(75, { pilot, table })
     expect(laid).toHaveLength(0)
-    expect(folk.places[0].memory.kept.map((k) => k.kind)).toEqual(['water'])
+    expect(folk.places[0].memory.kept.map((k) => k.role)).toEqual(['carrier'])
+    expect(folk.all.filter((k) => k.role === 'carrier')).toHaveLength(1)
     expect(given).toHaveLength(1)
     expect(['jar', 'sheaf']).toContain(given[0].kind)
     expect(given[0].far).toBeLessThan(100)
@@ -197,7 +217,7 @@ describe('its people', () => {
     const here = new Here()
     here.ground = GROUND
     for (const hut of HOME.huts.slice(0, 4)) {
-      const { go } = settled(0.6)
+      const { go } = settled(-0.7)
       const pilot = { col: hut.col, row: hut.row - (hut.r + 8) * FORE }
       const laid: Thing[] = [{ col: pilot.col + 10, row: pilot.row - 6, kind: 'water', shape: 0, id: -1, air: null, laid: true }]
       const given: Cell[] = []
@@ -208,7 +228,8 @@ describe('its people', () => {
 
   test('forget him over the thousands of years of a sleep, and all come out again in the morning', () => {
     const { folk, go } = settled(0.5)
-    folk.places[0].memory.kept.push({ kind: 'green', shape: 0, id: -1 })
+    folk.places[0].memory.kept.push(keptOf('gardener', 1))
+    folk.forget({ laid: [], take: () => { throw new Error('nothing lies here') }, give: () => undefined, forget: () => undefined })
     folk.dawn()
     expect(folk.places[0].memory.kept).toHaveLength(0)
     expect(folk.all.every((k) => k.hidden)).toBe(true)

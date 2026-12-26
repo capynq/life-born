@@ -64,9 +64,9 @@ export class Works {
   readonly blocked = (col: number, row: number): boolean => inWreck(this.bench.yard.wreck, col, row) || inHomes(this.homes, { col, row })
 
   /* Nor does the new one come down on her, on anything that lies there, or where people live. */
-  readonly full = (col: number, row: number): boolean => {
+  readonly full = (col: number, row: number, share = 1): boolean => {
     const { wreck, things } = this.bench.yard
-    return inWreck(wreck, col, row, CLEAR.wreck) || things.some((k) => Math.hypot(k.col - col, k.row - row) < CLEAR.thing) || overHomes(this.homes, { col, row })
+    return inWreck(wreck, col, row, CLEAR.wreck) || things.some((k) => Math.hypot(k.col - col, k.row - row) < CLEAR.thing * share) || overHomes(this.homes, { col, row }, share)
   }
 
   reach(input: Input, wx: number, wy: number): Reach {

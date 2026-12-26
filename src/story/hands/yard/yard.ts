@@ -6,10 +6,12 @@ import { FORE, MIDDLE } from '../../land/ground/ground.constants'
 import type { Cell } from '../../land/here'
 import { isPiece, type Grown } from '../../grow/grown'
 import { overHomes } from '../../village/homes'
+import { apart } from '../../village/lay/lie'
 import type { Finds, GroundKey } from '../finds'
-import { PLATES, SHAPES } from '../things/inks.constants'
+import { LUMPS, PLATES } from '../things/inks.constants'
 import type { Thing } from '../things/load'
 import { lumpsOf } from './lumps'
+import { scrapsOf } from './scraps'
 import { HULK, LENS_AT } from './wreck.constants'
 import { TRAIL_FREE } from '../../yonder/yonder.constants'
 import { yonderThings } from '../../yonder/yonderThings'
@@ -100,7 +102,7 @@ function scatter(g: Ground, about: Cell, n: number, seed: number, wreck: Wreck |
     const row = Math.round(about.row + Math.sin(a) * d * FORE)
     if (isOpen(g, col, row) && !inWreck(wreck, col, row, 8) && !overHomes(g.hamlets, { col, row }) && out.every((q) => Math.hypot(q.col - col, q.row - row) > NEAR.apart)) {
       const id = out.length
-      out.push({ kind: 'iron', col, row, id, shape: from + ((id + seed) % (from === 0 ? PLATES : SHAPES.length - PLATES)), air: null })
+      out.push({ kind: 'iron', col, row, id, shape: from + ((id + seed) % (from === 0 ? PLATES : LUMPS)), air: null })
     }
   }
   return out
@@ -127,5 +129,5 @@ export function furnish(g: Ground, prep: Pick<RigPrep, 'look'>, key: GroundKey, 
   const wreck = finds.hasWreck(key) ? layWreck(g) : null
   const iron = wreck === null ? scatter(g, MIDDLE, lumpsOf(prep, g.airless) + (g.holds === 'iron' ? RICH : 0), key.spot, null) : scatter(g, wreck, HULK.plates, key.spot, wreck)
   const things = wreck === null ? iron : [...iron, lensOf(g, wreck, iron)]
-  return { key, wreck, things: [...things, ...yonderThings(g, key.spot, finds.lore.grown)].filter((k) => (isPiece(k.kind) ? !grown.owns(k.kind) : !finds.gone(key, k.id))) }
+  return { key, wreck, things: [...things, ...yonderThings(g, key.spot, finds.lore.grown), ...scrapsOf(g, key.spot, (at) => isOpen(g, at.col, at.row) && !inWreck(wreck, at.col, at.row, 8) && things.every((k) => apart(k, at) > NEAR.apart))].filter((k) => (isPiece(k.kind) ? !grown.owns(k.kind) : !finds.gone(key, k.id))) }
 }

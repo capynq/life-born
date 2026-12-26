@@ -1,10 +1,10 @@
 import { pastRound } from '../land/footing'
 import { FORE, WET } from '../land/ground/ground.constants'
 import type { Cell, Here } from '../land/here'
-import { clearOf } from './lay/hamlet'
+import { clearOf } from './lay/plot'
 import { apart, footway, offBy, ringSearch } from './lay/lie'
-import type { Hamlet, Hut, Plot } from './village'
-import { ASIDE, BEYOND, HEARTH, STONE } from './village.constants'
+import type { Hamlet, Hut, Keepsakes, Plot } from './village'
+import { ASIDE, BEYOND, FORGE, HEARTH, STONE } from './village.constants'
 
 type Homes = readonly Hamlet[]
 
@@ -19,27 +19,36 @@ export function inHut({ col, row, hw, hd, ux, uy }: Hut, at: Cell, more = 0): bo
   return hd === 0 ? Math.hypot(x, y) < hw + more : Math.abs(x * ux + y * uy) < hw + more && Math.abs(y * ux - x * uy) < hd + more
 }
 
+export const overWell = (k: Keepsakes | undefined, at: Cell, more: number): boolean => k !== undefined && k.well !== null && apart(at, k.well) < k.well.r + more
+
+/* Whether a place lies in the workshop, or within `more` of its walls. */
+export const overForge = (k: Keepsakes | undefined, at: Cell, more: number): boolean => k !== undefined && k.forge !== null && Math.abs(at.col - k.forge.col) < FORGE.hw + more && Math.abs(at.row - k.forge.row) / FORE < FORGE.hd + more
+
 /* One walks neither through a house nor through its fire. Asked for whole grounds, so the houses are looked at only from close by. */
 export const inHomes = (homes: Homes, at: Cell): boolean => homes.some((h) => {
   const far = apart(at, h.hearth)
-  return far < HEARTH.r + 1 || (h.stone !== null && apart(at, h.stone) < STONE.half) || (far < h.reach + WALL + CORNER && h.huts.some((k) => inHut(k, at, WALL)))
+  return far < HEARTH.r + 1 || (h.stone !== null && apart(at, h.stone) < STONE.half) || overWell(h.keepsakes, at, 1) || overForge(h.keepsakes, at, WALL) || (far < h.reach + WALL + CORNER && h.huts.some((k) => inHut(k, at, WALL)))
 })
 
 export const overHut = (k: Hut, at: Cell): boolean => inHut(k, at, ASIDE.hut)
 export const overPlot = (p: Plot, at: Cell): boolean => !clearOf(p, at, ASIDE.field)
 
 /* What lies there cannot be got at, or hardly: it is in a house, by its wall or in the fire. */
-export const overHouse = (homes: Homes, at: Cell): boolean => homes.some((h) => apart(at, h.hearth) < HEARTH.r + ASIDE.thing || (h.stone !== null && apart(at, h.stone) < STONE.half + ASIDE.thing) || h.huts.some((k) => inHut(k, at, ASIDE.thing)))
+export const overHouse = (homes: Homes, at: Cell): boolean => homes.some((h) => apart(at, h.hearth) < HEARTH.r + ASIDE.thing || (h.stone !== null && apart(at, h.stone) < STONE.half + ASIDE.thing) || overWell(h.keepsakes, at, ASIDE.thing) || overForge(h.keepsakes, at, ASIDE.thing) || h.huts.some((k) => inHut(k, at, ASIDE.thing)))
 
-/* Where she may not come down: by a house, by the fire, on what they have sown. */
-export const overHomes = (homes: Homes, at: Cell): boolean => homes.some((h) => apart(at, h.hearth) < ASIDE.hearth || h.huts.some((k) => overHut(k, at)) || h.plots.some((p) => overPlot(p, at)))
+/* Where she may not come down: by a house, by the fire, on what they have sown. Where land is scarce she makes do with a `share` of that room. */
+export function overHomes(homes: Homes, at: Cell, share = 1): boolean {
+  const hut = ASIDE.hut * share
+  const sown = (p: Plot): boolean => !clearOf(p, at, ASIDE.field * share)
+  return homes.some(({ hearth, huts, plots, keepsakes: k }) => apart(at, hearth) < ASIDE.hearth * share || huts.some((h) => inHut(h, at, hut)) || plots.some(sown) || overWell(k, at, hut) || overForge(k, at, hut) || (k?.garden != null && sown(k.garden)))
+}
 
 /* Where to walk now on the way to a place so as to pass the houses between. */
 export function pastHomes(homes: Homes, at: Cell, to: Cell): Cell {
   let best = to
   let least = Infinity
-  for (const { huts, hearth, stone } of homes) {
-    for (const k of [...huts, { ...hearth, r: HEARTH.r + 2 }, ...(stone === null ? [] : [{ ...stone, r: STONE.r }])]) {
+  for (const { huts, hearth, stone, keepsakes } of homes) {
+    for (const k of [...huts, { ...hearth, r: HEARTH.r + 2 }, ...(stone === null ? [] : [{ ...stone, r: STONE.r }]), ...(keepsakes?.well == null ? [] : [{ ...keepsakes.well, r: keepsakes.well.r + 2 }]), ...(keepsakes?.forge == null ? [] : [{ ...keepsakes.forge, r: FORGE.r }])]) {
       const far = apart(at, k)
       const way = far < least ? pastRound(at, to, k, k.r) : to
       if (way !== to) {

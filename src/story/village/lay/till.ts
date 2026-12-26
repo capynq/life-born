@@ -6,7 +6,7 @@ import { FORE } from '../../land/ground/ground.constants'
 import type { Cell } from '../../land/here'
 import type { Hamlet, Plot } from '../village'
 import { HEARTH, PATHS, PLOTS, SOWN } from '../village.constants'
-import { edgeOf } from './hamlet'
+import { edgeOf } from './plot'
 import { apart, cellOf, type Lie } from './lie'
 
 /* Strips of what they grow, each turned as the ground lay, its edge as ragged as a plough leaves it. */

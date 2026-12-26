@@ -4,6 +4,9 @@ import { PICTURES } from '../src/story/dash/answer/answer.constants'
 import { PLACES, SILL } from '../src/story/dash/dash.constants'
 import { Needs } from '../src/story/flight/needs'
 import { PARTS } from '../src/story/flight/ship.constants'
+import { Screen } from '../src/story/base/screen'
+import { clearOfAll, type Body } from '../src/story/hints/clear'
+import { paintHint } from '../src/story/hints/paintHints'
 import type { Act, Cue } from '../src/story/hints/cue'
 import { LINES, MANNERS, RESTS, SIGNS, SMALL, TIMES } from '../src/story/hints/hints.constants'
 import { Hints } from '../src/story/hints/hints'
@@ -136,5 +139,52 @@ describe('a gauge', () => {
     for (const { rows } of Object.values(PICTURES)) {
       expect(new Set(rows.map((r) => r.length)).size).toBe(1)
     }
+  })
+})
+
+describe('a hint near someone', () => {
+  const room = { w: 720, h: 450 }
+  const box = { w: 60, h: 36 }
+  const him: Body = { x: 300, y: 200, half: 8, high: 27 }
+  const other: Body = { x: 316, y: 200, half: 6, high: 17 }
+  const hides = (at: { x: number; y: number }, k: Body): boolean => at.x < k.x + k.half && at.x + box.w > k.x - k.half && at.y < k.y && at.y + box.h > k.y - k.high
+
+  test('covers neither him nor the one he deals with, wherever it is about to stand, at the edges of the picture too', () => {
+    for (const [dx, dy] of [[0, 0], [380, 0], [-290, 0], [0, -170], [0, 240], [-290, -170], [395, 240]]) {
+      const bodies = [him, other].map((k) => ({ ...k, x: k.x + dx, y: k.y + dy }))
+      for (let x = 0; x <= room.w - box.w; x += 7) {
+        for (let y = 0; y <= room.h - box.h; y += 7) {
+          const at = clearOfAll(room, { x, y, ...box }, bodies)
+          expect(bodies.some((k) => hides(at, k))).toBe(false)
+          expect(at.x >= 0 && at.y >= 0 && at.x + box.w <= room.w && at.y + box.h <= room.h).toBe(true)
+        }
+      }
+    }
+  })
+
+  test('is drawn beside him', () => {
+    const p = new Screen()
+    p.size(720, 450, false)
+    const seen = (clear: Body[]): number => {
+      p.px.fill(0)
+      paintHint(p, { act: 'take', x: him.x, y: 40, clear }, MANNERS.give.mouse, 'hammer', 1, 0)
+      let n = 0
+      for (let y = 20; y < 47; y++) {
+        for (let x = him.x - 8; x < him.x + 8; x++) {
+          n += p.px[(y * 720 + x) * 4] > 0 ? 1 : 0
+        }
+      }
+      return n
+    }
+    expect(seen([])).toBeGreaterThan(50)
+    expect(seen([{ ...him, y: 47 }])).toBe(0)
+  })
+
+  test('about water rests for good once he has lifted some', () => {
+    const { hints, run } = kept()
+    expect(run(1.5, 'scoop')).toBe('scoop')
+    hints.did('scoop')
+    const seen = Array.from({ length: 60 }, () => run(1, 'scoop')).filter((k) => k !== null)
+    expect(seen).toEqual([])
   })
 })

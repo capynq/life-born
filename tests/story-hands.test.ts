@@ -27,7 +27,10 @@ import { FORE, MIDDLE, WET } from '../src/story/land/ground/ground.constants'
 import { samplePlanet } from '../src/surface'
 import { NEUTRAL_LOOK } from '../src/surface/look'
 import { METAL_POOR_Z, METAL_RICH_Z } from '../src/systems/metallicity'
+import { apart } from '../src/story/village/lay/lie'
+import { HAND } from '../src/story/village/roles/roles.constants'
 import { afootOn, madeGround } from './helpers/storyAfoot'
+import { noFolk } from './helpers/storyFolk'
 
 const DT = 1 / 60
 const PREP: RigPrep = { planet: samplePlanet('barren', 77), cls: 'barren', starSeed: 77, seedIndex: 1, tempK: 300, look: { ...NEUTRAL_LOOK } }
@@ -43,7 +46,7 @@ function scene(kept: FindsState = noFinds({ slot: 2, moon: -1, spot: -1 }), key 
   pilot.put({ col: ship.col, row: ship.row + 16 }, null)
   const needs = new Needs()
   const finds = new Finds(kept)
-  const works = new Works({ here, ship, pilot, needs, finds, puffs: new Puffs(), tracks: new Tracks(), yard: noYard(), water: () => null, sow: () => undefined, worldOf: () => null, folk: { at: () => null, owed: () => null, ask: () => undefined, refuse: () => undefined, among: () => false } })
+  const works = new Works({ here, ship, pilot, needs, finds, puffs: new Puffs(), tracks: new Tracks(), yard: noYard(), water: () => null, sow: () => undefined, worldOf: () => null, folk: noFolk() })
   works.arrive(GROUND, PREP, key)
   const still: Reach = { x: -999, y: -999, held: false, key: false, pressed: false, wx: 0, wy: 0 }
   const run = (s: number, r: Partial<Reach> = {}): void => {
@@ -165,8 +168,8 @@ describe('taking and putting', () => {
     expect(s.hands.plates).toEqual([2])
   })
 
-  /* Water begins `far` cells to the right of him, and he clicks into it and holds the button so long. */
-  function bathe(far: number, held: number) {
+  /* Water begins `far` cells to the right of him, and he clicks into it, `out` from the shore, and holds the button so long. */
+  function bathe(far: number, held: number, out = 6, deep = false) {
     const { here, ship, works: { bench } } = scene()
     const afoot = new Afoot(here, ship, bench.puffs, bench.tracks, () => false)
     const { pilot } = afoot
@@ -174,7 +177,11 @@ describe('taking and putting', () => {
     const edge = pilot.col + far
     const works = new Works({ ...bench, water: ({ col }) => (col > edge ? 'water' : null), pilot })
     bench.yard.things.length = 0
-    const [mx, my] = [here.x(edge + 6), here.y(pilot.row, edge + 6)]
+    const g = here.ground
+    if (deep && g !== null) {
+      here.ground = { ...g, wet: g.wet.map((w, o) => (o % g.w > edge ? WET.deep : w)) }
+    }
+    const [mx, my] = [here.x(edge + out), here.y(pilot.row, edge + out)]
     const input: Input = Object.assign(Object.create(Input.prototype), { mx, my, held: true, down: () => 0, took: () => false })
     for (let k = 0; k < 6 / DT; k++) {
       input.held = k * DT < held
@@ -189,6 +196,12 @@ describe('taking and putting', () => {
     expect(one.walked).toBeGreaterThan(50)
     expect(bathe(70, 5).holds).toBeNull()
   })
+
+  test('one click far out on deep water lifts some where the dry land ends', () => {
+    const one = bathe(70, 0.05, 60, true)
+    expect(one.holds).toBe('water')
+    expect(one.walked).toBeLessThan(71)
+  })
 })
 
 describe('those who live here', () => {
@@ -199,9 +212,14 @@ describe('those who live here', () => {
     const { bench } = s.works
     const table = new HandTable(bench, s.hands.loose)
     const far = { col: s.ship.col + 200, row: s.ship.row }
-    const folk = { at: { ...far, col: far.col + 30 }, asked: 0, refused: 0, owes: false }
+    const folk = { at: { ...far, col: far.col + 30 }, asked: 0, refused: 0, owes: false, takes: null as boolean | null, got: [] as string[] }
     const near = (x: number): { at: typeof folk.at; near: number } | null => (Math.abs(x - folk.at.col) < 8 ? { at: folk.at, near: 26 } : null)
-    bench.folk = { at: near, owed: (x) => (folk.owes ? near(x) : null), ask: () => void folk.asked++, refuse: () => void folk.refused++, among: () => true }
+    bench.folk = { at: near, owed: (x) => (folk.owes ? near(x) : null), ask: () => void folk.asked++, refuse: () => void folk.refused++, among: () => true, waiting: () => null, take: ({ kind }, at) => {
+      if (folk.takes === true && apart(at, folk.at) < HAND.reach) {
+        folk.got.push(kind)
+      }
+      return folk.takes
+    }, flying: () => [] }
     s.yard.things.length = 0
     s.pilot.put(far, null)
     return { ...s, table, far, folk, bench }
@@ -214,7 +232,7 @@ describe('those who live here', () => {
     expect(table.laid).toEqual([water])
   })
 
-  test('get what he gives to one of them by a click, iron too, and a click asks for it again', () => {
+  test('who are shy get what he gives them by a click, iron too, and a click asks for it again', () => {
     const { table, yard, hands, run, folk, far, needs } = met()
     hands.held.raise({ kind: 'iron', shape: 2, id: NO_ID }, far.col, far.row)
     expect(hands.press(folk.at.col, seenAt(scene().here, folk.at) - 7, false)).toBe(true)
@@ -232,6 +250,35 @@ describe('those who live here', () => {
     hands.press(folk.at.col, far.row, false)
     run(1)
     expect(folk.asked).toBe(1)
+  })
+
+  test('have it from his arms at once, by one key or one click, and nothing lies on the ground', () => {
+    for (const how of ['key', 'click', 'click from afar'] as const) {
+      const { yard, hands, run, folk, far, pilot } = met()
+      folk.takes = true
+      pilot.put({ col: folk.at.col - (how === 'click from afar' ? 120 : 24), row: far.row }, null)
+      hands.held.raise({ kind: 'iron', shape: 2, id: 4 }, pilot.col, pilot.row - 24)
+      if (how === 'key') {
+        run(0.02, { pressed: true })
+      } else {
+        hands.press(folk.at.col, seenAt(scene().here, folk.at) - 7, false)
+      }
+      run(how === 'click from afar' ? 3 : 0.05)
+      expect([how, ...folk.got]).toEqual([how, 'iron'])
+      expect(hands.held.item).toBeNull()
+      expect(yard.things).toEqual([])
+      expect(hands.errand).toBeNull()
+    }
+  })
+
+  test('who will not have it leave it in his arms', () => {
+    const { yard, hands, run, folk, far, pilot } = met()
+    folk.takes = false
+    pilot.put({ col: folk.at.col - 24, row: far.row }, null)
+    hands.held.raise({ kind: 'iron', shape: 2, id: 4 }, pilot.col, pilot.row - 24)
+    run(0.5, { pressed: true })
+    expect(hands.held.item?.kind).toBe('iron')
+    expect(yard.things).toEqual([])
   })
 
   test('take none of the pieces she grows by, not even as a gift: he keeps it in his arms', () => {
@@ -337,6 +384,44 @@ describe('one who lives here', () => {
     expect([s.hands.held.item, s.shook()]).toEqual([null, 0])
     expect(s.who.row).toBeGreaterThan(MIDDLE.row + 50)
     expect(far).toBeLessThan(28)
+  })
+
+  test('and waits for it a little way off is gone to at one press of the key', () => {
+    const s = visit(false)
+    let taken: number | null = null
+    Object.assign(s.works.bench.folk, { waiting: () => ({ at: s.who, near: 26 }), take: (_: unknown, pilot: { col: number }) => {
+      taken = s.who.col - pilot.col
+      return true
+    } })
+    s.hands.held.raise({ kind: 'jar', shape: 0, id: 990 }, s.pilot.col, s.pilot.row - 24)
+    s.home(0.8)
+    expect(s.who.col - s.pilot.col).toBeGreaterThan(40)
+    s.input.took = (key) => key === 'KeyE'
+    s.step()
+    s.input.took = () => false
+    expect(s.hands.held.item).not.toBeNull()
+    s.home(5)
+    expect(s.hands.held.item).toBeNull()
+    expect(taken).toBeLessThan(27)
+  })
+
+  test('and waits for it takes it though the thing hangs before him, and also by a click on the thing', () => {
+    for (const away of [16, 0]) {
+      const s = visit(false)
+      let taken = 0
+      Object.assign(s.who, { col: s.pilot.col + 16, row: s.pilot.row })
+      const at = { at: s.who, near: 26 }
+      Object.assign(s.works.bench.folk, { at: () => (away > 0 ? at : null), waiting: () => at, take: () => (taken += 1) > 0 })
+      s.hands.held.raise({ kind: 'jar', shape: 0, id: 990 }, s.pilot.col, s.pilot.row - 24)
+      s.home(0.8)
+      const things = s.works.bench.yard.things.length
+      const [x, y] = [s.here.x(s.hands.held.at.x), s.here.flat(s.hands.held.at.y)]
+      Object.assign(s.input, { mx: x, my: y, held: true })
+      s.step({ click: { x, y } })
+      s.input.held = false
+      s.home(1)
+      expect([s.hands.held.item, taken, s.works.bench.yard.things.length]).toEqual([null, 1, things])
+    }
   })
 
   test('beyond deep water is given up on the shore with one shake of the head, standing or walking about', () => {

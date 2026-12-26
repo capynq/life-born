@@ -94,7 +94,7 @@ export interface Bed {
   up: number
 }
 
-export function layBed({ prep, cell: asked, find, marks = false, home = null, people, light: way, time, turn, known = [], stood = null, yonder: ask }: Omit<GroundAsk, 'key' | 'ship'>): Bed {
+export function layBed({ prep, cell: asked, find, marks = false, home = null, people, light: way, time, turn, known = [], stood = null, given, yonder: ask }: Omit<GroundAsk, 'key' | 'ship'>): Bed {
   const hang = hangOf(prep, way, time, turn)
   const world = groundWorldOf(prep, hang.season)
   const { cols } = world.surface
@@ -120,7 +120,7 @@ export function layBed({ prep, cell: asked, find, marks = false, home = null, pe
   const cleft = plan === null || inside === null ? null : layCleft(f, plan, inside, soon, wet)
   const lie = { w: f.w, h: f.h, top: f.top, wet }
   /* No one settles where the ground is torn open. */
-  const villages = layVillages(f, lie, land.noise, world, { people: plan === null ? people : null, spot: cell, known, stood })
+  const villages = layVillages(f, lie, land.noise, world, { people: plan === null ? people : null, spot: cell, known, stood, given })
   return { world, cell, site, land, f, far, wet, soon, villages, stones: layStones(f, land, site.key, villages.taken, plan), yonder: cleft, plan, isles, dry: isDry(world), molten, holds: placeBy(places, cell, cols, 0)?.kind ?? null, ...sunOver(hang, cell) }
 }
 
