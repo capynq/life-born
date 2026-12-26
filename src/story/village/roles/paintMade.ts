@@ -1,16 +1,22 @@
-import { mix } from '../../base/math'
+import { mix, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { paintLoad } from '../../hands/things/load'
 import { FORE } from '../../land/ground/ground.constants'
 import type { Cell, Here, Standing } from '../../land/here'
+import { NearScreen } from '../../land/near/nearScreen'
 import type { Place } from '../folk/place'
 import { FORGE } from '../village.constants'
 import type { Plant } from './crafts'
+import { nearAnvil, nearEmbers, nearPlant } from './nearMade'
 import { ANVIL, EMBERS, HAFT, HAND, HEART, LEAF, PETALS, PLANT, STEEL, WORK } from './roles.constants'
 
 const ANVIL_INKS = { s: STEEL[0], S: STEEL[1], d: STEEL[2], w: HAFT } as const
 
 function paintAnvil(p: Screen, at: Cell, here: Here): void {
+  if (p instanceof NearScreen && p.fine > 1) {
+    nearAnvil(p, at, here)
+    return
+  }
   const [x, y] = [Math.round(here.x(at.col)), Math.round(here.y(at.row, at.col))]
   ANVIL.forEach((row, j) => [...row].forEach((k, i) => {
     const c = ANVIL_INKS[k as keyof typeof ANVIL_INKS]
@@ -21,8 +27,13 @@ function paintAnvil(p: Screen, at: Cell, here: Here): void {
 }
 
 /* It comes up out of the worked ground, first the stem, then its leaves, then it opens. */
-function paintPlant(p: Screen, k: Plant, here: Here, dye: readonly number[]): void {
+function paintPlant(p: Screen, k: Plant, here: Here, dye: RGB): void {
   const f = Math.min(1, k.since / WORK.plant.grows)
+  const c = [dye, ...PETALS][k.n % (PETALS.length + 1)]
+  if (p instanceof NearScreen && p.fine > 1) {
+    nearPlant(p, k, here, f, c)
+    return
+  }
   const [x, y] = [Math.round(here.x(k.col)), Math.round(here.y(k.row, k.col))]
   if (here.hides(x, y - 2, k.row)) {
     return
@@ -40,7 +51,6 @@ function paintPlant(p: Screen, k: Plant, here: Here, dye: readonly number[]): vo
     }
   }
   if (f > 0.7) {
-    const c = [[dye[0], dye[1], dye[2]] as const, ...PETALS][k.n % (PETALS.length + 1)]
     const wide = f > 0.9 ? 2 : 1
     for (let j = -wide; j <= wide; j++) {
       for (let i = -wide; i <= wide; i++) {
@@ -57,6 +67,12 @@ function paintEmbers(p: Screen, forge: Cell, here: Here, t: number): void {
   const x = Math.round(here.x(forge.col)) + FORGE.mouth.off
   const y = Math.round(here.y(forge.row + FORGE.hd * FORE, forge.col))
   const a = 0.75 + 0.2 * Math.sin(t * 2.1)
+  if (p instanceof NearScreen && p.fine > 1) {
+    if (!here.hides(x, y - 2, forge.row + FORGE.hd * FORE)) {
+      nearEmbers(p, x, y, a)
+    }
+    return
+  }
   for (const [i, j] of [[-1, 0], [0, 0], [1, 0], [0, 1], [-1, 1]]) {
     if (!here.hides(x + i, y - 2 - j, forge.row + FORGE.hd * FORE)) {
       p.ink(x + i, y - 2 - j, EMBERS[j], a)
@@ -79,7 +95,9 @@ export function madeIn(p: Screen, { crafts, giving, hamlet, folk }: Place, here:
   if (flight !== null) {
     const { from, to, item } = flight
     const f = Math.min(1, flight.t)
-    out.push({ row: to.row + 1, paint: () => paintLoad(p, item, mix(here.x(from.x), here.x(to.col), f), mix(here.flat(from.y), here.y(to.row, to.col) - HAND.from, f) - Math.sin(f * Math.PI) * HAND.arc, t) })
+    const x = mix(here.x(from.x), here.x(to.col), f)
+    const y = mix(here.flat(from.y), here.y(to.row, to.col) - HAND.from, f) - Math.sin(f * Math.PI) * HAND.arc
+    out.push({ row: to.row + 1, paint: () => p.carry(x, y, () => paintLoad(p, item, x, y, t)) })
   }
   return out
 }

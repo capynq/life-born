@@ -65,7 +65,7 @@ export const RESTS: Partial<Record<Act, number>> = { light: 1, walk: 1, scoop: 1
 /* Once they are known these come no more, or only so late, and the key alone has no time of its own. */
 export const BACK: Partial<Record<Act, number>> = { scoop: Infinity }
 
-/* The quiet line above: the keys of the place one is in, one word each. */
+/* The quiet line above: the keys of the place one is in, one word each; the wheel alone needs none. */
 export const LINES: Record<Place, readonly { key: Key; word: string }[]> = {
   none: [],
   waits: [{ key: 'wheel', word: 'look' }],
@@ -74,10 +74,10 @@ export const LINES: Record<Place, readonly { key: Key; word: string }[]> = {
   fly: [{ key: 'wasd', word: 'fly' }, { key: 'shift', word: 'burn' }, { key: 'space', word: 'drift' }, { key: 'left', word: 'go' }, { key: 'q', word: 'scan' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: 'system' }, { key: 'm', word: 'stars' }],
   over: [{ key: 'wasd', word: 'fly' }, { key: 'shift', word: 'burn' }, { key: 'space', word: 'drift' }, { key: 'left', word: 'land' }, { key: 'q', word: 'scan' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: 'system' }, { key: 'm', word: 'stars' }],
   down: [{ key: 'shift', word: 'up' }],
-  low: [{ key: 'wasd', word: 'fly' }, { key: 'space', word: 'land' }, { key: 'shift', word: 'up' }, { key: 'q', word: 'scan' }],
-  foot: [{ key: 'wasd', word: 'walk' }, { key: 'e', word: 'hand' }, { key: 'left', word: 'go' }, { key: 'q', word: 'scan' }, { key: 'i', word: 'ship' }],
-  sprung: [{ key: 'wasd', word: 'walk' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'hand' }, { key: 'left', word: 'go' }, { key: 'q', word: 'scan' }, { key: 'i', word: 'ship' }],
-  aboard: [{ key: 'space', word: 'sleep' }, { key: 'w', word: 'up' }, { key: 's', word: 'out' }],
+  low: [{ key: 'wasd', word: 'fly' }, { key: 'space', word: 'land' }, { key: 'shift', word: 'up' }, { key: 'q', word: 'scan' }, { key: 'wheel', word: '' }],
+  foot: [{ key: 'wasd', word: 'walk' }, { key: 'e', word: 'hand' }, { key: 'left', word: 'go' }, { key: 'q', word: 'scan' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: '' }],
+  sprung: [{ key: 'wasd', word: 'walk' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'hand' }, { key: 'left', word: 'go' }, { key: 'q', word: 'scan' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: '' }],
+  aboard: [{ key: 'space', word: 'sleep' }, { key: 'w', word: 'up' }, { key: 's', word: 'out' }, { key: 'wheel', word: '' }],
   asleep: [],
   whole: [{ key: 'left', word: 'go' }, { key: 'wheel', word: 'back' }, { key: 'm', word: 'stars' }],
   map: [{ key: 'left', word: 'leap' }, { key: 'q', word: 'read' }, { key: 'm', word: 'back' }],

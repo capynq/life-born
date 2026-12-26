@@ -52,8 +52,8 @@ export const OMEN: RGB = [255, 150, 74]
 export const STEAM: RGB = [236, 244, 250]
 export const CHAR: readonly RGB[] = [[34, 24, 32], [62, 42, 46], [98, 64, 56]]
 
-/* He is always so far within the picture as it leans to the rock, and it stays there so long after. */
-export const LEAN = { edge: 74, stays: 1.4 } as const
+/* He is always so far within the picture as it leans to the rock, and it stays there so long after; so much of the last of its way is seen from near too. */
+export const LEAN = { edge: 74, stays: 1.4, last: 95 } as const
 
 /* A door that is shut on him: its boards, the seam in their middle, and bars across at these heights. */
 export const BOARDS = { wood: [150, 104, 70], seam: [112, 74, 54], bar: [196, 146, 98], bars: [1, 5] } as const satisfies Record<string, RGB | readonly number[]>

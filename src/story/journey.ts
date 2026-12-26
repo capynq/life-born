@@ -38,6 +38,8 @@ import { newPose, type Pose } from './paint/shipPaint'
 import { Backdrop } from './play/backdrop'
 import { Cabin } from './play/cabin'
 import { FlightScene } from './play/flightScene'
+import { Near } from './land/near/near'
+import { NEAR } from './land/near/near.constants'
 import { Landings } from './play/landings'
 import type { Loop } from './play/loop'
 import { WATCH } from './play/play.constants'
@@ -127,6 +129,7 @@ export class Journey {
   private readonly gear = new Gear()
   private readonly deeds = new Deeds()
   private readonly belts = new BeltBook()
+  private readonly near = new Near(NEAR.first)
   private readonly book: SavePersistence
   private readonly key: string
   private readonly storage = localIndexStorage()
@@ -294,7 +297,7 @@ export class Journey {
     scene.rift = new Rift(signs)
     scene.voice = new Voice(scene.flight, input, finds, scene.dash.chart, this.ports.calm)
     const landings = new Landings({
-      scene, flight: scene.flight, globes, input, since, calm: this.ports.calm, finds, gear: this.gear, deeds: this.deeds, did: this.ports.did, leaps: () => this.voyage.grown.jump,
+      scene, flight: scene.flight, globes, input, near: this.near, since, calm: this.ports.calm, finds, gear: this.gear, deeds: this.deeds, did: this.ports.did, leaps: () => this.voyage.grown.jump,
       news: (slot, moon) => news.of(slot, moon),
       sow: (sysId, slot, cell) => link.client.command({ type: 'act', kind: 'seed', sysId, slot, cell, strength: 1 }),
       runTo: (year, world) => (year === null ? link.tempo.rest() : link.tempo.sleep(year, world)),

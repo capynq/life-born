@@ -137,14 +137,14 @@ export class GroundCard {
   }
 
   paint(s: Screen): void {
-    const { card, land: { here } } = this
+    const { card, at, land: { here, near } } = this
     const a = clamp(card.open)
     if (a < 0.03) {
       return
     }
     for (const k of this.lit) {
-      ring({ s, t: this.t }, here.x(k.col), here.flat(seenAt(here, k)), 9)
+      ring({ s, t: this.t }, near.across(here.x(k.col)), near.down(here.flat(seenAt(here, k))), GROUND_CARD.ring * near.z)
     }
-    card.paint(s, this.at)
+    card.paint(s, { x: near.across(at.x), y: Math.max(0, near.down(at.y)) })
   }
 }

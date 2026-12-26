@@ -6,6 +6,7 @@ import { DARK, EDGE, EYE } from '../../../paint/ship.constants'
 import type { Wear } from '../../../paint/shipWear'
 import { FORE } from '../../ground/ground.constants'
 import { SHIP } from '../../land.constants'
+import { paintHatch } from '../../near/fineHatch'
 import { BEACON, BENT, FEET, GLOW_IN, LAMP, PANE, SCORCH, SPREAD, THICK } from './lander.constants'
 import { Hull, slip, type Frame, type Stand } from './hull'
 import { pool } from '../pool'
@@ -79,6 +80,11 @@ function hatch(p: Screen, f: Frame): void {
   }
   const y0 = f.y + Math.round(f.half * 0.26)
   const long = Math.round(door * (z + f.half * 0.05))
+  if (p.fine > 1) {
+    paintHatch(p, f.x, y0, door, long)
+    pool(p, f.x, y0 + long, 16, LAMP, 0.35 * door, 4)
+    return
+  }
   for (let j = -3; j <= 1; j++) {
     for (let i = -2; i <= 2; i++) {
       p.set(f.x + i, y0 + j, 255, 214 - Math.abs(i) * 18, 140, door)

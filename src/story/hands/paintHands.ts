@@ -2,6 +2,7 @@ import { smooth, TAU } from '../base/math'
 import type { Screen } from '../base/screen'
 import type { Ground } from '../land/ground/ground'
 import type { Here, Standing } from '../land/here'
+import { ringOf } from '../land/near/rings'
 import { apart } from '../village/lay/lie'
 import { seenAt, type Bench } from './bench'
 import { ARM } from './hands.constants'
@@ -18,11 +19,8 @@ const down = (here: Here, y: number): number => here.flat(y)
 function paintThing(p: Screen, k: Thing, h: Hands, { here, pilot }: Bench, g: Ground): void {
   const x = right(here, k.col)
   const y = down(here, seenAt(here, k))
-  for (let i = -6; i <= 6; i++) {
-    for (let j = 0; j < 3; j++) {
-      p.ink(x + i - g.sun.x * 4, y + j, SHADE, 0.3)
-    }
-  }
+  const dark = x - g.sun.x * 4
+  p.spread(dark - 6, y, dark + 6, y + 2, 0.3, (X, Y) => (p.fine > 1 && ((X - dark) / 6.6) ** 2 + ((Y - y - 1) / 1.7) ** 2 > 1 ? null : SHADE))
   const up = (k.air?.z ?? 0) + (k === h.nearby.thing ? 1 + Math.sin(h.t * 3.4) : 0)
   paintLoad(p, k, x, y - up, h.t, h.held.item === null && apart(k, pilot) < ARM.reach ? 1 : 0.6)
 }
@@ -50,6 +48,10 @@ function paintWarm(p: Screen, h: Hands, { here }: Bench): void {
     const x = right(here, at.x)
     const y = down(here, at.y)
     p.glow(x, y, 14, WARM, 0.34 + 0.22 * breath, 5)
+    if (p.fine > 1) {
+      ringOf(p, { x, y, rx: r, ry: r * 0.8, dashes: 4, much: 0.33, turned: h.t * 0.4 }, WARM, 0.9)
+      continue
+    }
     for (let a = 0; a < 36; a++) {
       if (a % 9 > 2) {
         const b = (a / 36) * TAU + h.t * 0.4
@@ -68,6 +70,10 @@ function paintPool(p: Screen, h: Hands, { here }: Bench): void {
   const r = 2 + f * 7
   const x = right(here, h.nearby.pool.col)
   const y = down(here, seenAt(here, h.nearby.pool))
+  if (p.fine > 1) {
+    ringOf(p, { x, y, rx: r, ry: r * 0.6 }, [214, 244, 255], (1 - f) * smooth(0, 0.2, f) * 0.75)
+    return
+  }
   for (let a = 0; a < 40; a++) {
     const b = (a / 40) * TAU
     p.add(x + Math.cos(b) * r, y + Math.sin(b) * r * 0.6, 214, 244, 255, (1 - f) * smooth(0, 0.2, f) * 0.75)
@@ -84,10 +90,16 @@ interface Line {
 /* The glove's pull: a slack thread of light. */
 function paintThread(p: Screen, { x0, y0, x1, y1 }: Line, t: number): void {
   const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)) || 1
+  const at = (f: number): [number, number] => [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f + Math.sin(f * Math.PI) * (3 + Math.sin(t * 5 + f * 6))]
   for (let k = 0; k <= n; k++) {
     const f = k / n
-    const slack = Math.sin(f * Math.PI) * (3 + Math.sin(t * 5 + f * 6))
-    p.add(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f + slack, ...PULL, 0.3 + 0.3 * Math.sin(f * 9 - t * 9) ** 2)
+    const a = 0.3 + 0.3 * Math.sin(f * 9 - t * 9) ** 2
+    if (p.fine > 1) {
+      const [x, y] = at(f)
+      p.shed(x - 1, y - 1, x + 1, y + 1, PULL, (X, Y) => (Math.hypot(X - x, Y - y) < 0.62 ? a : 0))
+    } else {
+      p.add(...at(f), ...PULL, a)
+    }
   }
   p.glow(x0, y0, 6, PULL, 0.6, 4)
 }

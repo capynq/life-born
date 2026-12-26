@@ -167,14 +167,14 @@ describe('the star map\'s button', () => {
     const chart = new ChartButton()
     const screen = new Screen()
     screen.size(W, H, false)
-    const input = { mx: 0, my: 0, seen: true, clicked: true, click: () => true } as unknown as Input
+    const input = { px: 0, py: 0, seen: true, clicked: true, click: () => true } as unknown as Input
     chart.step(DT, input, true)
     chart.paint(screen)
     const { x, y } = chart.at
-    Object.assign(input, { mx: x, my: y })
+    Object.assign(input, { px: x, py: y })
     expect(chart.step(DT, input, true)).toBe(true)
     expect(chart.step(DT, input, false)).toBe(false)
-    Object.assign(input, { mx: x - 60 })
+    Object.assign(input, { px: x - 60 })
     expect(chart.step(DT, input, true)).toBe(false)
   })
 })

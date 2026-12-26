@@ -1,10 +1,11 @@
-import { bayer } from '../../base/math'
+import type { RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { FORE } from '../../land/ground/ground.constants'
 import type { Cell, Here } from '../../land/here'
 import { BURST, FIRE_INK, GUST } from '../danger.constants'
 
 const RING = { from: 14, thick: 20, far: 190 } as const
+const PALE: RGB = [255, 224, 176]
 
 /* The blast as it runs out over the ground, a pale rim with grass laid flat behind it. */
 export function paintRing(p: Screen, here: Here, at: Cell, age: number): void {
@@ -15,17 +16,22 @@ export function paintRing(p: Screen, here: Here, at: Cell, age: number): void {
   if (much <= 0) {
     return
   }
-  for (let j = Math.max(0, Math.ceil(y - r * FORE)); j <= Math.min(p.h - 1, y + r * FORE); j++) {
-    const v = (j - y) / FORE
-    const out = Math.sqrt(Math.max(0, r * r - v * v))
-    const inner = Math.sqrt(Math.max(0, (r - RING.thick) ** 2 - v * v)) * (Math.abs(v) < r - RING.thick ? 1 : 0)
-    for (const side of [-1, 1]) {
-      for (let q = Math.floor(inner); q <= out; q++) {
-        const f = (Math.hypot(q, v) - r + RING.thick) / RING.thick
-        if (f * f * much * 1.3 > bayer(q, j)) {
-          p.add(x + side * q, j, 255, 224, 176, 0.5 * much + 0.1)
-        }
-      }
+  const fades = 0.5 * much + 0.1
+  const lit = (X: number, Y: number, grain: number): number => {
+    const f = (Math.hypot(X - x, (Y - y) / FORE) - r + RING.thick) / RING.thick
+    return f > 0 && f <= 1 && f * f * much * 1.3 > grain ? fades : 0
+  }
+  /* Row by row only where the rim is. */
+  for (let j = Math.max(0, Math.floor(y - r * FORE)); j <= Math.min(p.h - 1, y + r * FORE + 1); j++) {
+    const v = Math.max(0, Math.abs(j - y) - 0.5) / FORE
+    const far = (Math.abs(j - y) + 0.5) / FORE
+    const out = Math.sqrt(Math.max(0, r * r - v * v)) + 1
+    const inner = Math.sqrt(Math.max(0, (r - RING.thick) ** 2 - far * far)) * (far < r - RING.thick ? 1 : 0)
+    if (inner < 1) {
+      p.shed(x - out, j, x + out, j, PALE, lit)
+    } else {
+      p.shed(x - out, j, x - inner, j, PALE, lit)
+      p.shed(Math.floor(x + inner), j, x + out, j, PALE, lit)
     }
   }
 }

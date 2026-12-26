@@ -96,7 +96,7 @@ export function storyRig(calm = false, pictures: object = {}): Rig {
   const fresh = new Set<string>()
   const keys = new Set<string>()
   const input = {
-    mx: 0, my: 0, seen: false, held: false, aim: false, clicked: false,
+    mx: 0, my: 0, px: 0, py: 0, seen: false, held: false, aim: false, clicked: false, see: () => undefined,
     down: (a: string, b = a) => (keys.has(a) || keys.has(b) ? 1 : 0), took: (code: string) => fresh.delete(code),
     click() { const was = this.clicked; this.clicked = false; return was }, forget: () => fresh.clear(),
   }

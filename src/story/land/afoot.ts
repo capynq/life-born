@@ -10,6 +10,7 @@ import { Springs } from '../leap/springs'
 import { nearestShallow } from './footing'
 import { FORE, WET } from './ground/ground.constants'
 import type { Cell, Here, Standing } from './here'
+import type { Hold } from './near/figure/pose'
 import { BODY_AT, LADDER, LEAD_S, ROUND, SPORES, SPRAY } from './land.constants'
 import { paintPilot } from './pilot/paintPilot'
 import { Pilot } from './pilot/pilot'
@@ -232,11 +233,14 @@ export class Afoot {
     this.pilot.gait += dt * 2
   }
 
-  /* `borne` paints what he has in his hands. */
-  things(p: Screen, borne: () => void): Standing[] {
+  /* `borne` paints what he has in his hands; `hold`: what one is stretched out to. */
+  things(p: Screen, t: number, hold: Hold | null, borne: () => void): Standing[] {
     const paint = (): void => {
-      paintPilot(p, this.pilot, this.here)
-      borne()
+      const { pilot, here } = this
+      p.carry(here.x(pilot.col), here.y(pilot.row, pilot.col) - pilot.climb, () => {
+        paintPilot(p, pilot, here, t, hold)
+        borne()
+      })
     }
     return [{ row: this.pilot.row, paint }]
   }

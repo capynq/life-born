@@ -122,11 +122,15 @@ export class Aboard {
     }
   }
 
-  /* The mark over her, and her sill when he sits at it. */
-  over(p: Screen, { dash, needs }: { dash: Dash; needs: Needs }, at: { x: number; y: number }, stands: boolean): void {
+  /* The mark over her. */
+  mark(p: Screen, at: { x: number; y: number }, stands: boolean): void {
     if (stands && this.next === null && this.sill.x > 0.5 && !this.sleep.held && this.dream.share <= 0) {
       paintWay(p, at.x, at.y - MARK.up, 1, this.calm ? 0 : this.t)
     }
+  }
+
+  /* Her sill when he sits at it. */
+  over(p: Screen, { dash, needs }: { dash: Dash; needs: Needs }): void {
     if (this.sill.x > 0.02) {
       dash.paint(p, needs, this.sill.x)
     }

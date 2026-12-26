@@ -4,11 +4,30 @@ import { seenAt } from '../hands/bench'
 import type { Cell } from '../land/here'
 import { LADDER } from '../land/land.constants'
 import type { LandScene } from '../land/landScene'
+import type { Near } from '../land/near/near'
 import { apart } from '../village/lay/lie'
 import type { Hut } from '../village/village'
 import type { Act, Cue } from './cue'
 import { GROUND_CUE } from './hints.constants'
 import { Guide } from './guide'
+
+interface Spot {
+  x: number
+  y: number
+}
+
+/* A hint is no larger from near, but stays at the thing it is about, and beside those it must not hide: they have grown. */
+export function seenFrom(near: Near, cue: Cue): Cue {
+  const { x, y, to, clear, hang } = cue
+  const at = (k: Spot): Spot => ({ x: near.across(k.x), y: near.down(k.y) })
+  return {
+    ...cue,
+    ...at({ x, y }),
+    ...(to === undefined ? {} : { to: at(to) }),
+    ...(hang === undefined ? {} : { hang: near.down(hang) }),
+    ...(clear === undefined ? {} : { clear: clear.map((k) => ({ ...at(k), half: k.half * near.z, high: k.high * near.z })) }),
+  }
+}
 
 /* Where a hint stands on a ground, and which key leads to what it is about. */
 export class Placing {
@@ -37,10 +56,11 @@ export class Placing {
 
   /* A thing on the ground, its moving picture clear of her and of him. */
   byThing(act: Act, at: Cell, over: number): Cue {
-    const { here, ship, afoot } = this.land
+    const { here, ship, afoot, near } = this.land
     const { sheet } = GROUND_CUE
+    const [aside, high] = [sheet.x / near.z, sheet.y / near.z]
     const cue = this.onGround(act, at, over)
-    const covers = [ship, afoot.pilot].some((k) => k !== at && Math.abs(here.x(k.col) - cue.x) < sheet.x && cue.y - here.y(k.row, k.col) > 0 && cue.y - here.y(k.row, k.col) < sheet.y)
+    const covers = [ship, afoot.pilot].some((k) => k !== at && Math.abs(here.x(k.col) - cue.x) < aside && cue.y - here.y(k.row, k.col) > 0 && cue.y - here.y(k.row, k.col) < high)
     return covers ? { ...cue, hang: cue.y + over + sheet.hang - GROUND_CUE.under / 2 } : cue
   }
 

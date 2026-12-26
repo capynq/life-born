@@ -138,7 +138,7 @@ describe('a leap', () => {
     const { up, lit } = chart as unknown as { up: { x: number }; lit: { x: number } }
     expect(r.until(() => chart.open && up.x > 0.9 && lit.x > 0.9, 200)).toBe(true)
     expect(leapTo(r, firstOpen(map))).toBe(true)
-    Object.assign(r.input, { mx: chart.at.x, my: chart.at.y })
+    Object.assign(r.input, { px: chart.at.x, py: chart.at.y })
     for (let k = 0; k < 90; k++) {
       r.tick()
     }
@@ -239,7 +239,7 @@ describe('a leap', () => {
     const press = (): void => {
       Object.assign(r.input, { seen: true, clicked: true })
       const { x, y } = r.journey.stay?.scene.dash.chart.at ?? { x: 0, y: 0 }
-      Object.assign(r.input, { mx: x, my: y })
+      Object.assign(r.input, { px: x, py: y })
       r.tick()
     }
     const lens = r.journey.stay?.scene.flight.lens

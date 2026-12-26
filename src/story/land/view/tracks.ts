@@ -48,13 +48,16 @@ export class Tracks {
         const a = (1 - k.age / LASTS.print) * 0.4
         const x = Math.round(here.x(k.col))
         const y = Math.round(here.y(k.row, k.col))
-        p.ink(x, y, PRINT, a)
-        p.ink(x + 1, y, PRINT, a)
+        p.spread(x, y, x + 1, y, a, (X, Y) => ((X - x - 0.5) ** 2 + ((Y - y) / 0.5) ** 2 < 1 ? PRINT : null))
       }
     }
     for (const k of this.rings) {
       const f = k.age / LASTS.ring
       const r = 3 + f * 13
+      if (p.fine > 1) {
+        fineRing(p, here, k, r, (1 - f) * 0.5)
+        continue
+      }
       for (let a = 0; a < TURNS; a++) {
         const col = k.col + Math.cos(a / 7) * r
         const row = k.row + Math.sin(a / 7) * r * 0.6
@@ -64,6 +67,16 @@ export class Tracks {
       }
     }
   }
+}
+
+/* The same ring without gaps, a line that thins out as it runs. */
+function fineRing(p: Screen, here: Here, { col, row }: Cell, r: number, a: number): void {
+  const x = here.x(col)
+  const y = here.y(row, col)
+  p.spread(x - r - 1, y - r * 0.6 - 1, x + r + 1, y + r * 0.6 + 1, a, (X, Y) => {
+    const off = Math.abs(Math.hypot(X - x, (Y - y) / 0.6) - r)
+    return off < 0.42 && here.wet(col + X - x, row + Y - y) > 0 ? RING : null
+  })
 }
 
 function age(list: Track[], most: number, dt: number): void {

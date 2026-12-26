@@ -7,13 +7,18 @@ import type { Bench } from '../hands/bench'
 import { PLATES, SHAPES } from '../hands/things/inks.constants'
 import { FORE } from '../land/ground/ground.constants'
 import type { Cell, Standing } from '../land/here'
+import { NearScreen } from '../land/near/nearScreen'
+import { spark } from '../land/near/rings'
 import { pool } from '../land/view/pool'
 import { CHAR, FIRE_INK, ROCK_INK, SCAR } from './danger.constants'
+import { NearScar, nearStone } from './view/near/nearScar'
 
 interface Scar extends Cell {
   /* Seconds the stone still glows, and the embers about it. */
   hot: number
   embers: number
+  /* As it is seen from near. */
+  readonly near: NearScar
 }
 
 const idOf = ({ col, row }: Cell): number => SCAR.id + row * 2048 + col
@@ -27,7 +32,7 @@ export class Scars {
   /* Those of the ground he comes to. */
   arrive(): void {
     const { yard: { key }, here: { ground } } = this.bench
-    this.list = key === null || ground === null ? [] : this.deeds.at(key, { col: ground.w / 2, row: ground.h / 2 }, ground.w * 2).filter((k) => k.what === 'scar').map(({ col, row }) => ({ col, row, hot: 0, embers: 0 }))
+    this.list = key === null || ground === null ? [] : this.deeds.at(key, { col: ground.w / 2, row: ground.h / 2 }, ground.w * 2).filter((k) => k.what === 'scar').map(({ col, row }) => ({ col, row, hot: 0, embers: 0, near: new NearScar(col + row) }))
     this.list.forEach((k) => this.lay(k))
   }
 
@@ -37,9 +42,10 @@ export class Scars {
 
   add(at: Cell, by: By, year: number): void {
     const { yard: { key } } = this.bench
-    const scar = { col: Math.round(at.col), row: Math.round(at.row), hot: SCAR.hot, embers: SCAR.embers }
+    const [col, row] = [Math.round(at.col), Math.round(at.row)]
+    const scar = { col, row, hot: SCAR.hot, embers: SCAR.embers, near: new NearScar(col + row) }
     if (key !== null) {
-      this.deeds.add({ ground: key, ...scar, what: 'scar', by, year, size: DEEDS.scar })
+      this.deeds.add({ ground: key, col, row, what: 'scar', by, year, size: DEEDS.scar })
     }
     this.list.push(scar)
     this.lay(scar)
@@ -67,7 +73,11 @@ export class Scars {
 
   /* On the ground, under all that stands there: a dark hollow, its far rim in shade and its near one lit, and streaks of soot thrown out of it. */
   paint(p: Screen): void {
-    for (const { x, y, col, row, embers } of this.seen(p)) {
+    for (const { x, y, col, row, embers, near } of this.seen(p)) {
+      if (p instanceof NearScreen && p.fine > 1) {
+        near.paint(p, x, y, embers / SCAR.embers)
+        continue
+      }
       const { r } = SCAR
       const most = r * 1.9
       for (let j = Math.ceil(-most * FORE); j <= most * FORE; j++) {
@@ -111,7 +121,7 @@ export class Scars {
           p.glow(x, y - 5, 19, FIRE_INK[1], 0.5 * f * breath, 5)
           for (let q = 0; q < 4; q++) {
             const up = (t * 0.32 + q / 4) % 1
-            p.add(x + Math.sin(t * 1.7 + q * 2) * 5, y - 8 - up * 26, FIRE_INK[1][0], FIRE_INK[1][1], FIRE_INK[1][2], (1 - up) * f)
+            spark(p, x + Math.sin(t * 1.7 + q * 2) * 5, y - 8 - up * 26, FIRE_INK[1], (1 - up) * f)
           }
         }
       }
@@ -122,6 +132,10 @@ export class Scars {
 const LUMP = { w: 6, h: 5 } as const
 
 function stone(p: Screen, x: number, y: number, f: number, t: number): void {
+  if (p instanceof NearScreen && p.fine > 1) {
+    nearStone(p, x, y, f, t)
+    return
+  }
   for (let j = -LUMP.h; j <= 2; j++) {
     for (let i = -LUMP.w; i <= LUMP.w; i++) {
       const d = Math.hypot(i / LUMP.w, (j + 1.5) / (LUMP.h - 0.5)) + (hash(i + 20, j + 20) - 0.5) * 0.14

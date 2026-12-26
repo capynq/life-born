@@ -4,6 +4,7 @@ import type { Input } from '../flight/input'
 import { seenAt } from '../hands/bench'
 import type { Works } from '../hands/works'
 import { SHIP } from '../land/land.constants'
+import type { Near } from '../land/near/near'
 import { paintDevice } from './paintScan'
 import type { Look } from './pick'
 import { Scan } from './scan'
@@ -89,7 +90,7 @@ export class Glass {
   }
 
   /* Where the light begins, on the screen. */
-  private get hand(): { x: number; y: number } {
+  private get tip(): { x: number; y: number } {
     const { here } = this.works.bench
     const { by, scan, dir } = this
     const at = this.from(by)
@@ -97,17 +98,29 @@ export class Glass {
     return { x: here.x(at.x) + Math.cos(dir.x) * far, y: here.flat(at.y) + Math.sin(dir.x) * far * FLAT[by] }
   }
 
+  /* Where his hand is with it, null while it is put away. */
+  get hand(): { x: number; y: number } | null {
+    return this.scan.up.x > 0.03 && this.by === 'foot' ? this.tip : null
+  }
+
   /* In his hand, painted with him. */
   borne(p: Screen): void {
     if (this.scan.up.x > 0.03 && this.by === 'foot') {
       const { here } = this.works.bench
       const at = this.from('foot')
-      const { x, y } = this.hand
+      const { x, y } = this.tip
       paintDevice(p, here.x(at.x), here.flat(at.y), x, y, this.scan.ink)
     }
   }
 
   over(p: Screen): void {
-    this.scan.paint(p, this.hand)
+    this.scan.paint(p, this.tip)
+  }
+
+  /* Over the picture itself. */
+  told(p: Screen, near: Near): void {
+    const { here } = this.works.bench
+    const { x, y } = this.tip
+    this.scan.show(p, { x: near.across(x), y: near.down(y) }, { x: (v) => near.across(here.x(v)), y: (v) => near.down(here.flat(v)), z: near.z })
   }
 }

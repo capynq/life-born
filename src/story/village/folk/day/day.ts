@@ -128,7 +128,7 @@ export class Day {
       if (apart(who, stop.at) > 2.4 && !who.go(dt, stop.at, top, this.here, ship)) {
         who.does = 'stand'
         who.since = 0
-        who.load = stop.does === 'hoe' || stop.does === 'chop' ? 'hoe' : stop.does === 'draw' ? 'jar' : who.load
+        who.load = stop.does === 'hoe' || stop.does === 'chop' ? 'hoe' : stop.does === 'draw' ? (stop.takes ?? who.load) : who.load
         return
       }
     }

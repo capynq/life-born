@@ -31,6 +31,8 @@ import { Villages } from '../village/villages'
 import { pullOf } from '../leap/gravity'
 import { Glass, type Holder } from '../scan/glass'
 import { noYard } from '../hands/yard/yard'
+import { Near } from './near/near'
+import { NEAREST, UNFITTED } from './near/near.constants'
 import { Camera } from './craft/camera'
 import { Voyage } from './craft/voyage'
 import { footSpots } from './view/ship/lander'
@@ -45,6 +47,9 @@ const HOLDERS: Partial<Record<Phase, Holder>> = { foot: 'foot', low: 'low' }
 
 /* When he is in her, and her sill is before him. */
 const ABOARD: ReadonlySet<Phase> = new Set(['down', 'low', 'aboard', 'hop', 'up'])
+
+/* How near one may look at him, or at her. */
+const NEARS: Partial<Record<Phase, number>> = { foot: NEAREST.foot, in: NEAREST.ship, aboard: NEAREST.ship, set: NEAREST.ship, low: NEAREST.ship }
 
 const STILL: Trim = { high: 0, power: 0, legs: 1, door: 0 }
 
@@ -69,6 +74,7 @@ export class LandScene implements Scene {
   readonly voyage: Voyage
   private readonly table: HandTable
   readonly camera = new Camera()
+  readonly near: Near
   private readonly picture = new Picture(this)
   t = 0
   wait = 0
@@ -78,12 +84,13 @@ export class LandScene implements Scene {
   dark = 0
   /* How far the light of a dead sun is gone, 0 to 1. */
   readonly starless = new Soft(0, 1.1)
-  w = 720
-  h = 450
+  w: number = UNFITTED.w
+  h: number = UNFITTED.h
   news: News
 
   constructor(readonly ports: LandPorts) {
     this.news = ports.news()
+    this.near = ports.near ?? new Near()
     this.spread = new Spread(ports.sow)
     this.way = new Descent(ports.calm)
     this.board = new Aboard((year) => ports.runTo(year, this.spread.place), ports.calm)
@@ -110,9 +117,28 @@ export class LandScene implements Scene {
     }
   }
 
-  fit(s: Screen): void {
-    this.w = s.w
-    this.h = s.h
+  /* What is painted is the whole picture, or from near a smaller sheet. */
+  fit({ w, h }: Pick<Screen, 'w' | 'h'>): void {
+    const { near } = this
+    near.fit(w, h)
+    this.w = near.w
+    this.h = near.h
+  }
+
+  /* How near the view may come: not on her way through the air, and not while he sleeps the years away. */
+  private get nearest(): number {
+    const { board: { sleep, dream }, way, here } = this
+    return way.q < 1 || here.ground === null || sleep.asleep || dream.share > 0 ? NEAREST.far : (NEARS[this.phase] ?? NEAREST.far)
+  }
+
+  /* She waits a little over the ground until the view is drawn back, and only then leaves it. */
+  private get waits(): boolean {
+    return this.way.q >= 1 && this.near.z > 1
+  }
+
+  private hover(dt: number): Trim {
+    this.ship.still(dt, 2)
+    return { high: SHIP.hover, power: 1, legs: 1, door: 0 }
   }
 
   begin(fall: Fall): void {
@@ -163,13 +189,13 @@ export class LandScene implements Scene {
     this.starless.step(this.news.star === 'burns' ? 0 : 1, dt)
     this.dark = Math.max(0, this.dark - dt / DOOR_S)
     this.follow(dt, this.fall)
-    this.villages.afar.step(dt, this.way.q < 1 ? null : this.news.people, this, this.board.sillUp)
+    this.villages.afar.step(dt, this.way.q < 1 ? null : this.news.people, this.near, this.board.sillUp)
     this.puffs.under(dt, this.ship, this.way.q, this.here)
     this.puffs.step(dt)
     this.tracks.step(dt)
     this.afoot.springs.brink.step(dt, this.phase === 'foot' && !this.afoot.pilot.aloft)
     this.works.hands.rest(dt)
-    this.danger.step(dt, this.phase === 'foot', this)
+    this.danger.step(dt, this.phase === 'foot', this.near)
     this.glass.step(dt, HOLDERS[this.phase] ?? null)
   }
 
@@ -212,20 +238,22 @@ export class LandScene implements Scene {
 
   up(dt: number): Trim {
     const { way, ship } = this
+    if (this.waits) {
+      return this.hover(dt)
+    }
     if (way.q >= 1) {
       way.lift(this.here, ship)
     }
     ship.still(dt, 2)
     const { q } = way
     if (way.rise(dt)) {
-      this.phase = 'none'
-      this.ports.done(this.news.prep === null ? null : way.over)
+      this.end(this.news.prep === null ? null : way.over)
     }
     return { high: SHIP.hover, power: mix(0.4, 1, smooth(0.5, 0.95, q)), legs: smooth(0.86, 0.98, q), door: 0 }
   }
 
   private hop(dt: number, will: Will): Trim {
-    return hop(this, dt, will)
+    return this.waits ? this.hover(dt) : hop(this, dt, will)
   }
 
   private low(dt: number, will: Will): Trim {
@@ -337,21 +365,35 @@ export class LandScene implements Scene {
     this.wait += dt
     this.dark = Math.min(1, this.wait / LOST_S)
     if (this.dark >= 1) {
-      this.phase = 'none'
       this.lands.shut()
-      this.ports.done(null)
+      this.end(null)
     }
     return STILL
   }
 
+  /* Space has the whole picture again, whatever one looked at from near. */
+  private end(over: { u: number; v: number } | null): void {
+    this.phase = 'none'
+    this.near.leave()
+    this.fit(this.near.picture)
+    this.ports.done(over)
+  }
+
   private follow(dt: number, fall: Fall): void {
-    const { here, ship, way, camera } = this
-    camera.follow(dt, this.phase === 'foot' ? this.afoot.springs.eye : this.board.eye(ship, this.villages.hearth ?? this.spread.patches[0]), ship, this.danger.lean)
+    const { here, ship, way, camera, near, danger: { lean, shake } } = this
+    if (this.phase === 'none') {
+      return
+    }
+    near.step(dt, this.nearest, lean?.fits)
+    this.w = near.w
+    this.h = near.h
+    camera.follow(dt, this.phase === 'foot' ? this.afoot.springs.eye : this.board.eye(ship, this.villages.hearth ?? this.spread.patches[0]), ship, near, lean)
     if (way.q < 1) {
       way.look(here, ship, fall, this.w, this.h, this.phase === 'down')
     } else {
-      camera.look(here, this, this.ports.calm ? 0 : Math.max(ship.shake, this.danger.shake, this.works.hands.palm.jolt), this.t)
+      camera.look(here, near, this.ports.calm ? 0 : Math.max(ship.shake, shake, this.works.hands.palm.jolt), this.t)
     }
+    this.ports.input.see(near.z, near.fx, near.fy)
   }
 
   paint(p: Screen, nowS: number): void {
@@ -362,6 +404,7 @@ export class LandScene implements Scene {
 
   /* She leaves this star: no years run on, and what is hers comes with her. */
   close(): void {
+    this.ports.input.see(1, 0, 0)
     this.board.sleep.wake()
     this.works.leave()
     this.lands.close()

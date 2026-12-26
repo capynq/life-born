@@ -19,7 +19,7 @@ import type { Hamlet } from '../village/village'
 import { BLINK, COMES, JOLT, LEAN, RUN, WHEN } from './danger.constants'
 import { Minds } from './fear/minds'
 import { chips, strike } from './impact'
-import { leanOf } from './lean'
+import { leanOf, type Lean, type Sight } from './lean'
 import { Regard } from './regard'
 import { Rock } from './rock'
 import { RockAnswers } from './rockAnswers'
@@ -57,7 +57,7 @@ export class Danger {
   /* Where it came down last and how long ago. */
   fell: { at: Cell; ago: number } | null = null
   /* Where the picture leans to, and for how long after there is nothing more to see. */
-  private leans: { to: Cell; s: number } | null = null
+  private leans: { to: Lean; s: number } | null = null
 
   constructor(private readonly ports: DangerPorts) {
     const { works: { bench, hands: { answerers } }, deeds, year, calm } = ports
@@ -149,7 +149,7 @@ export class Danger {
   }
 
   /* What the picture leans to; null: to him alone. */
-  get lean(): Cell | null {
+  get lean(): Lean | null {
     return this.leans?.to ?? null
   }
 
@@ -170,7 +170,7 @@ export class Danger {
     this.blink = this.ports.calm ? 0 : BLINK.s * (ripe ? 1 : 0.4)
   }
 
-  step(dt: number, onFoot: boolean, picture = { w: 720, h: 450 }): void {
+  step(dt: number, onFoot: boolean, sight: Sight = { half: { x: 360, y: 225 }, z: 1 }): void {
     const { rock } = this
     const { palm } = this.ports.works.hands
     this.t += dt
@@ -183,7 +183,7 @@ export class Danger {
     }
     if (rock !== null) {
       this.falls(rock, dt * (palm.waves.some((w) => !w.struck && w.target.at === rock.to) ? BLINK.waits : 1))
-      this.leansTo(onFoot, picture)
+      this.leansTo(onFoot, sight)
     } else if (onFoot) {
       this.wait(dt)
     }
@@ -205,12 +205,12 @@ export class Danger {
     }
   }
 
-  private leansTo(onFoot: boolean, picture: { w: number; h: number }): void {
+  private leansTo(onFoot: boolean, sight: Sight): void {
     const { pilot, here } = this.bench
     if (!onFoot) {
       this.leans = null
     } else if (this.rock !== null) {
-      this.leans = { to: leanOf({ x: pilot.col, y: seenAt(here, pilot) }, this.rock, picture), s: LEAN.stays }
+      this.leans = { to: leanOf({ x: pilot.col, y: seenAt(here, pilot) }, this.rock, sight), s: LEAN.stays }
     }
   }
 

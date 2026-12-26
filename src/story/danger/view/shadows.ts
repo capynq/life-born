@@ -1,4 +1,4 @@
-import { bayer, blended, clamp, packed } from '../../base/math'
+import { BAYER, blended, clamp, packed } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { maskOf } from '../../fire/hutMask'
 import type { Ground } from '../../land/ground/ground'
@@ -29,7 +29,7 @@ const LIT = packed(255, 188, 104)
 const STEP = 3
 /* The light on a wall goes over into shade in so many steps. */
 const TONES = 5
-const ROWS = 900
+const ROWS = 2048
 const from = new Int16Array(ROWS)
 const to = new Int16Array(ROWS)
 
@@ -56,10 +56,11 @@ export class Shadows {
     if (g === null || much < 0.03) {
       return
     }
-    if (this.done.length !== p.w * p.h) {
-      this.done = new Uint8Array(p.w * p.h)
+    const all = p.w * p.h * p.fine ** 2
+    if (this.done.length < all) {
+      this.done = new Uint8Array(Math.ceil(all * 1.25))
     }
-    this.done.fill(0)
+    this.done.fill(0, 0, all)
     const way = rock.flung ? 1 : wayOf(rock.near)
     const light = { col: rock.col, row: rock.row - COMES.behind * (1 - way), z: Math.max(8, rock.z), low: DAWN.long * Math.max(0, 1 - rock.age / 4.5) }
     for (const k of this.still) {
@@ -88,18 +89,21 @@ export class Shadows {
     const long = k.high * clamp(d / light.z, light.low, DAWN.long)
     const ux = (dx / d) * long
     const uy = (dy / d) * long * FORE
-    const n = Math.max(1, Math.ceil(long / STEP))
-    const most = Math.ceil(Math.max(1, k.crown) * k.deep * FORE)
-    const top = Math.max(0, Math.floor(Math.min(y, y + uy) - most))
-    const end = Math.min(p.h - 1, ROWS - 1, Math.ceil(Math.max(y, y + uy) + most))
+    const { fine } = p
+    const thick = k.deep * FORE
+    /* From near no gap may be seen between two of its ovals. */
+    const n = Math.max(1, Math.ceil(long / (fine > 1 ? clamp(thick, 1, STEP) : STEP)))
+    const most = Math.ceil(Math.max(1, k.crown) * thick)
+    const top = Math.max(0, Math.floor(Math.min(y, y + uy) - most) * fine)
+    const end = Math.min(p.h * fine - 1, ROWS - 1, Math.ceil(Math.max(y, y + uy) + most) * fine)
     from.fill(32000, top, end + 1)
     to.fill(-32000, top, end + 1)
     for (let q = 0; q <= n; q++) {
       const f = q / n
-      const wide = k.wide * (1 + (k.crown - 1) * f)
-      const deep = Math.max(1, k.deep * FORE * (1 + (k.crown - 1) * f))
-      const cx = x + ux * f
-      const cy = Math.round(y + uy * f)
+      const wide = k.wide * (1 + (k.crown - 1) * f) * fine
+      const deep = Math.max(1, thick * (1 + (k.crown - 1) * f)) * fine
+      const cx = (x + ux * f) * fine
+      const cy = Math.round((y + uy * f) * fine)
       for (let j = Math.ceil(-deep); j <= deep; j++) {
         const row = cy + j
         if (row >= top && row <= end) {
@@ -112,38 +116,52 @@ export class Shadows {
     this.fill(p, here, g, { x, y, ux, uy, top, end, high: k.high + here.height(k.col, k.row) }, much)
   }
 
+  /* `top` to `end` are rows of points, the rest is in cells. */
   private fill(p: Screen, here: Here, g: Ground, { x, y, ux, uy, top, end, high }: { x: number; y: number; ux: number; uy: number; top: number; end: number; high: number }, much: number): void {
-    const { w, px32 } = p
+    const { fine, px32 } = p
     const { done } = this
+    const wide = p.w * fine
     const c = Math.round(here.x(0))
     const r = Math.round(here.flat(0))
     const ll = ux * ux + uy * uy || 1
     const foot = high * 0.18
+    const share = Math.round(256 * DAWN.dark * much)
     for (let j = top; j <= end; j++) {
-      const row = j - r
+      const row = Math.floor(j / fine) - r
       if (row < 0 || row >= g.h) {
         continue
       }
-      for (let i = Math.max(0, from[j], c); i <= Math.min(w - 1, to[j], c + g.w - 1); i++) {
-        const o = j * w + i
+      const down = ((j + 0.5) / fine - 0.5 - y) * uy
+      const dither = (j & 3) << 2
+      const last = Math.min(wide - 1, to[j], (c + g.w) * fine - 1)
+      let was = -1
+      let free = false
+      for (let i = Math.max(0, from[j], c * fine); i <= last; i++) {
+        const o = j * wide + i
         if (done[o] === 1) {
           continue
         }
-        const f = ((i - x) * ux + (j - y) * uy) / ll
-        if (1.35 - f * 0.95 < bayer(i, j)) {
+        const f = (((i + 0.5) / fine - 0.5 - x) * ux + down) / ll
+        if (1.35 - f * 0.95 < BAYER[dither | (i & 3)]) {
           continue
         }
-        const cell = g.cell[row * g.w + i - c]
-        /* What stands there itself, and its own wall, is not in its shadow. */
-        if (g.top[cell] - g.floor[cell] > 2 || (f < 0.25 && g.floor[cell] > foot && Math.floor(cell / g.w) - row > high * 0.45)) {
-          continue
+        const col = ((i / fine) | 0) - c
+        if (col !== was) {
+          was = col
+          free = lies(g, row, g.cell[row * g.w + col], f < 0.25, { foot, high })
         }
-        done[o] = 1
-        px32[o] = blended(px32[o], SHADE, Math.round(256 * DAWN.dark * much))
+        if (free) {
+          done[o] = 1
+          px32[o] = blended(px32[o], SHADE, share)
+        }
       }
     }
   }
 }
+
+/* What stands there itself, and its own wall, is not in its shadow. */
+const lies = (g: Ground, row: number, cell: number, close: boolean, { foot, high }: { foot: number; high: number }): boolean =>
+  g.top[cell] - g.floor[cell] <= 2 && !(close && g.floor[cell] > foot && Math.floor(cell / g.w) - row > high * 0.45)
 
 /* The side of a house that looks to the light. */
 function warm(p: Screen, here: Here, g: Ground, hut: Hut, light: Light, much: number): void {
@@ -152,16 +170,20 @@ function warm(p: Screen, here: Here, g: Ground, hut: Hut, light: Light, much: nu
   const r = Math.round(here.flat(0))
   const way = clamp((light.col - hut.col) / 60, -1, 1)
   const wide = hut.hw + 4
-  const { w, h, px32 } = p
+  const { fine, w, h, px32 } = p
   for (let k = 0; k < n; k++) {
     const x = c + i[k]
     const y = r + j[k]
     if (x < 0 || y < 0 || x >= w || y >= h) {
       continue
     }
-    const f = 0.2 + 0.75 * way * ((i[k] - hut.col) / wide)
-    const o = y * w + x
-    const q = Math.floor(Math.abs(f) * TONES + bayer(i[k], j[k]) * 0.7) / TONES
-    px32[o] = blended(px32[o], f > 0 ? LIT : SHADE, Math.round((f > 0 ? 170 : 210) * Math.min(1, q) * much))
+    for (let q = 0; q < fine * fine; q++) {
+      const u = q % fine
+      const v = Math.floor(q / fine)
+      const f = 0.2 + 0.75 * way * ((i[k] + (u + 0.5) / fine - 0.5 - hut.col) / wide)
+      const o = (y * fine + v) * w * fine + x * fine + u
+      const tone = Math.floor(Math.abs(f) * TONES + BAYER[(((j[k] * fine + v) & 3) << 2) | ((i[k] * fine + u) & 3)] * 0.7) / TONES
+      px32[o] = blended(px32[o], f > 0 ? LIT : SHADE, Math.round((f > 0 ? 170 : 210) * Math.min(1, tone) * much))
+    }
   }
 }

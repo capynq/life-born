@@ -1,15 +1,17 @@
-import { mix } from '../../base/math'
+import { clamp, mix, smooth } from '../../base/math'
 import { Soft } from '../../base/soft'
 import { jolt } from './descent'
 import { MIDDLE } from '../ground/ground.constants'
 import type { Cell, Here } from '../here'
+import type { Near } from '../near/near'
+import { KEEPS } from '../near/near.constants'
 
 const EAGER = 2.2
 /* He is seen with a little more of what lies before him, and leans toward his ship. */
 const ABOVE = 14
 const TO_SHIP = 0.3
 
-const within = (x: number, half: number, all: number): number => Math.round(Math.max(half, Math.min(Math.max(half, all - half), x)))
+const within = (x: number, half: number, all: number): number => Math.max(half, Math.min(Math.max(half, all - half), x))
 
 /* A jolt never shows what lies beyond the edge either. */
 function steady(s: number, c: number, side: number, all = 0): number {
@@ -20,30 +22,52 @@ function steady(s: number, c: number, side: number, all = 0): number {
 export class Camera {
   private readonly cx = new Soft(MIDDLE.col, EAGER)
   private readonly cy = new Soft(MIDDLE.row, EAGER)
+  private on: Cell = MIDDLE
+  /* 1 while the view leans to something else, then less. */
+  private loose = 0
 
   put(at: Cell): void {
     this.cx.put(at.col)
     this.cy.put(at.row)
+    this.loose = 0
   }
 
-  /* `lean`: the middle of the picture, where something else is to be seen as well. */
-  follow(dt: number, on: Cell, ship: Cell, lean: Cell | null = null): void {
-    if (lean !== null) {
-      this.cx.step(lean.col, dt)
-      this.cy.step(lean.row, dt)
-      return
+  /* The nearer the view, the closer it keeps to him. `lean`: the middle of the picture, where something else is to be seen as well; for so long, and a moment after, he may be nearer to its rim. */
+  follow(dt: number, on: Cell, ship: Cell, near: Near, lean: Cell | null = null): void {
+    const { cx, cy } = this
+    this.on = on
+    this.loose = lean === null ? this.loose * Math.exp(-dt * KEEPS.tightens) : 1
+    const k = smooth(KEEPS.from, KEEPS.at, near.z)
+    const side = TO_SHIP * (1 - k)
+    const above = mix(ABOVE, KEEPS.above, k)
+    const pace = lean === null ? mix(1, KEEPS.pace, k) : 1
+    cx.step(lean?.col ?? mix(on.col, ship.col, side), dt * pace)
+    cy.step(lean?.row ?? mix(on.row, ship.row, side) - above, dt * pace)
+    if (k > 0) {
+      const { half } = near
+      const far = mix(KEEPS.hold * 2, KEEPS.loose, this.loose) + (1 - k) * 2
+      const mid = on.row - above * (1 - this.loose)
+      cx.x = clamp(cx.x, on.col - half.x * far, on.col + half.x * far)
+      cy.x = clamp(cy.x, mid - half.y * far, mid + half.y * far)
     }
-    this.cx.step(mix(on.col, ship.col, TO_SHIP), dt)
-    this.cy.step(mix(on.row, ship.row, TO_SHIP) - ABOVE, dt)
   }
 
-  /* `shake` 0 to 1, for a picture of `w` by `h` cells. */
-  look({ view, ground }: Here, { w, h }: { w: number; h: number }, shake: number, t: number): void {
+  /* `shake` 0 to 1. The ground lies on whole cells of the sheet; from near the picture lies between them, so that it glides. */
+  look({ view, ground }: Here, near: Near, shake: number, t: number): void {
+    const { w, h, half, between } = near
     const j = jolt(shake, t)
-    view.cx = ground === null ? Math.round(this.cx.x) : within(this.cx.x, w / 2, ground.w)
-    view.cy = ground === null ? Math.round(this.cy.x) : within(this.cy.x, h / 2, ground.h)
-    view.sx = steady(w / 2 + j.x, view.cx, w, ground?.w)
-    view.sy = steady(h / 2 + j.y, view.cy, h, ground?.h)
+    const x = ground === null ? this.cx.x : within(this.cx.x, half.x, ground.w)
+    const y = ground === null ? this.cy.x : within(this.cy.x, half.y, ground.h)
+    const far = near.z === 1
+    view.cx = Math.round(x)
+    view.cy = Math.round(y)
+    view.sx = far ? steady(w / 2 + j.x, view.cx, w, ground?.w) : Math.round(w / 2)
+    view.sy = far ? steady(h / 2 + j.y, view.cy, h, ground?.h) : Math.round(h / 2)
     view.z = 1
+    if (!far) {
+      const dx = ground === null ? j.x * KEEPS.jolts : x - within(x - j.x * KEEPS.jolts, half.x, ground.w)
+      const dy = ground === null ? j.y * KEEPS.jolts : y - within(y - j.y * KEEPS.jolts, half.y, ground.h)
+      near.middle(view.sx + (x - view.cx) * between - dx, view.sy + (y - view.cy) * between - dy, { x: view.sx + this.on.col - view.cx, y: view.sy + this.on.row - view.cy })
+    }
   }
 }

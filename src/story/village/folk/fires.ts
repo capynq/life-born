@@ -1,10 +1,13 @@
 import { hash, smooth, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { Here, Standing } from '../../land/here'
+import { NearScreen } from '../../land/near/nearScreen'
+import { spark } from '../../land/near/rings'
 import { hasRoof } from '../lay/coming'
 import type { Hamlet, Hut } from '../village'
 import { AIR, COMES, DOOR } from '../village.constants'
 import { EMBER, FIRE, FLAME, SMOKE, SWAY } from './folk.constants'
+import { fineFlame } from './near/fineFlame'
 import { paintPlume } from './smoke'
 
 /* How high the flame stands at a place across it, in shares: tongues that come and go. */
@@ -55,13 +58,18 @@ export class Fires {
       const x = Math.round(here.x(hearth.col))
       const y = Math.round(here.y(hearth.row, hearth.col))
       p.glow(x, y - 3, FIRE.glow, FLAME[1], FIRE.strong * swayOf(t, seed))
-      paintFlame(x, y, FIRE.half, FIRE.high, t, seed, (i, j, c) => {
-        if (!here.hides(i, j, hearth.row + 4)) {
-          p.ink(i, j, c)
-        }
-      })
+      const hides = (i: number, j: number): boolean => here.hides(i, j, hearth.row + 4)
+      if (p instanceof NearScreen && p.fine > 1) {
+        fineFlame(p, { x, y, half: FIRE.half, high: FIRE.high }, t, seed, hides)
+      } else {
+        paintFlame(x, y, FIRE.half, FIRE.high, t, seed, (i, j, c) => {
+          if (!hides(i, j)) {
+            p.ink(i, j, c)
+          }
+        })
+      }
       const up = (t * FIRE.spark + hash(seed, 1)) % 1
-      p.add(x + Math.sin(t * 2 + seed) * 3 + up * 5, y - 8 - up * 22, EMBER[0], EMBER[1], EMBER[2], (1 - up) * 0.9)
+      spark(p, x + Math.sin(t * 2 + seed) * 3 + up * 5, y - 8 - up * 22, EMBER, (1 - up) * 0.9)
     } }))
   }
 

@@ -1,11 +1,13 @@
 import { bayer, hash, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
+import { NearScreen } from '../../land/near/nearScreen'
 import type { Cell } from '../../land/here'
 import { paintLyingGlove } from '../../glove/paintLyingGlove'
 import { paintHoops } from '../../yonder/paint/paintHoops'
 import { isPiece, type Piece } from '../../grow/grown'
 import { paintPiece } from '../../grow/paintPiece'
 import { BALL_GLOW, BALLS, CORK, LINE, SHAPE_INKS, SHAPES } from './inks.constants'
+import { nearBall, nearGlint, nearIron } from './nearLoad'
 import { paintWare, type Ware } from './wares'
 
 /* What a pilot can take: most of it is carried in two hands, one at a time; the hoops go on his boots at once. */
@@ -54,6 +56,10 @@ const WIDE = 15
 const GLINT: RGB = [255, 240, 210]
 
 function paintIron(p: Screen, X: number, Y: number, shape: number): void {
+  if (p instanceof NearScreen && p.fine > 1) {
+    nearIron(p, X, Y, shape)
+    return
+  }
   const rows = SHAPES[shape % SHAPES.length]
   const flip = shape % 2 === 1
   const at = (i: number, j: number): string => rows[j]?.[flip ? WIDE - 1 - i : i] ?? '.'
@@ -75,8 +81,12 @@ function glint(p: Screen, X: number, Y: number, t: number, shape: number, shine:
   if (shine <= 0 || g >= 0.16) {
     return
   }
-  const q = Math.round((g / 0.16) * 12) - 6
   const a = Math.sin((g / 0.16) * Math.PI) * shine
+  if (p instanceof NearScreen && p.fine > 1) {
+    nearGlint(p, X + (g / 0.16) * 12 - 6, Y - 4, GLINT, a)
+    return
+  }
+  const q = Math.round((g / 0.16) * 12) - 6
   for (let k = -3; k <= 3; k++) {
     const b = a * (1 - Math.abs(k) / 4)
     p.add(X + q + k, Y - 4, ...GLINT, b)
@@ -89,6 +99,10 @@ function paintBall(p: Screen, kind: Ball, X: number, Y: number, t: number): void
   const inks = BALLS[kind]
   const { r, c, a } = BALL_GLOW[kind]
   p.glow(X, Y, r, c, a, 5)
+  if (p instanceof NearScreen && p.fine > 1) {
+    nearBall(p, kind, X, Y, t)
+    return
+  }
   for (let j = -5; j <= 5; j++) {
     for (let i = -5; i <= 5; i++) {
       const d = i * i + j * j

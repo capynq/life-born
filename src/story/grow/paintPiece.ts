@@ -2,6 +2,7 @@ import { bayer, type RGB } from '../base/math'
 import type { Screen } from '../base/screen'
 import { GLEAM_R, paintGleam } from '../yonder/paint/paintGleam'
 import type { Piece } from './grown'
+import { nearLens } from './nearLens'
 
 const BRASS: readonly RGB[] = [[92, 58, 40], [188, 132, 70], [255, 220, 140]]
 const DEEP: readonly RGB[] = [[22, 52, 92], [44, 120, 158], [116, 214, 222], [224, 255, 250]]
@@ -12,6 +13,10 @@ const R = 6
 /* The old ship's lens: a brass ring with two lugs, and thick glass that still holds light. */
 function lens(p: Screen, x: number, y: number, t: number): void {
   p.glow(x, y, 15, SHINE, 0.38 + 0.14 * Math.sin(t * 2.2), 5)
+  if (p.fine > 1) {
+    nearLens(p, x, y, R, { brass: BRASS, deep: DEEP, rim: RIM })
+    return
+  }
   for (let j = -R - 1; j <= R + 1; j++) {
     for (let i = -R - 2; i <= R + 2; i++) {
       const d = Math.hypot(i, j)

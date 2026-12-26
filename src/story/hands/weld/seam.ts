@@ -4,6 +4,7 @@ import { SEAM, SEAM_WAY } from '../hands.constants'
 import type { Place } from '../hullSpots'
 import { COLD_BEAD, GAP, PLATES } from '../things/inks.constants'
 import type { Item } from '../things/load'
+import { nearSeam } from './nearSeam'
 import { paintLoad } from '../things/load'
 
 export interface Spot {
@@ -151,6 +152,10 @@ export class Seam {
     const show = clamp((SEAM.gone - this.gone) / SEAM.fades)
     if (show > 0.99) {
       paintLoad(p, this.item, x, y + 2, t)
+    }
+    if (p.fine > 1) {
+      nearSeam(p, this.way, this.bead, { x, y, t, show }, beadInk)
+      return
     }
     this.way.forEach((k, q) => {
       const X = Math.round(x + k.x)

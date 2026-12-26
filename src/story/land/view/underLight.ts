@@ -7,15 +7,15 @@ const LEAST = 0.03
 /* The picture as it was before what stands on it was painted; one for the page. */
 const behind = { px: new Uint32Array(0) }
 
-/* Paints what stands on the ground, and dims it to the light of the hour: whatever has changed is taken down by `tint`. */
-export function underLight(p: Screen, tint: RGB, paint: () => void): void {
+/* Paints what stands on the ground, and dims it to the light of the hour: whatever has changed is taken down by `tint`. `rows`: where that is, if not all over. */
+export function underLight(p: Screen, tint: RGB, paint: () => void, rows = { from: 0, to: Infinity }): void {
   if (Math.max(...tint.map((v) => Math.abs(v - 1))) < LEAST) {
     paint()
     return
   }
-  const { px32 } = p
-  if (behind.px.length !== px32.length) {
-    behind.px = new Uint32Array(px32.length)
+  const px32 = part(p, rows)
+  if (behind.px.length < px32.length) {
+    behind.px = new Uint32Array(Math.ceil(px32.length * 1.25))
   }
   const { px } = behind
   px.set(px32)
@@ -27,4 +27,9 @@ export function underLight(p: Screen, tint: RGB, paint: () => void): void {
       px32[o] = (0xff000000 | ((((c >>> 16) & 255) * b >> 8) << 16) | ((((c >>> 8) & 255) * g >> 8) << 8) | ((c & 255) * r >> 8)) >>> 0
     }
   }
+}
+
+function part({ px32, h }: Screen, { from, to }: { from: number; to: number }): Uint32Array {
+  const wide = px32.length / h
+  return from <= 0 && to >= h ? px32 : px32.subarray(Math.max(0, from) * wide, Math.max(0, Math.min(h, to)) * wide)
 }

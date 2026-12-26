@@ -3,23 +3,65 @@ import { deck, hit } from '../../../paint/shipDeck'
 import { DARK, GLASS } from '../../../paint/ship.constants'
 import { RISE, TABLE } from './lander.constants'
 
-const { u: TU, v: TV, along, across } = TABLE
+const { along, across } = TABLE
 
-/* What of her stands at each place of the table: how high, which way it leans, its inks; `up` below 0 is nothing. */
-export const up = new Float32Array(TU * TV).fill(-1)
-export const nu = new Float32Array(TU * TV)
-export const nv = new Float32Array(TU * TV)
-export const nz = new Float32Array(TU * TV)
-export const inks: (readonly RGB[])[] = new Array<readonly RGB[]>(TU * TV).fill(DARK)
+/* What of her stands at each place of a table: how high, which way it leans, its inks; `up` below 0 is nothing. `scale` times as many places as she needs from afar; it is filled row by row. */
+export class LanderTable {
+  readonly wide: number
+  readonly high: number
+  readonly up: Float32Array
+  readonly nu: Float32Array
+  readonly nv: Float32Array
+  readonly nz: Float32Array
+  readonly inks: (readonly RGB[])[]
+  private filled = 0
 
-export const uOf = (a: number): number => (((a + 0.5) / TU) * 2 - 1) * along
-export const vOf = (b: number): number => (((b + 0.5) / TV) * 2 - 1) * across
+  constructor(readonly scale: number) {
+    this.wide = TABLE.u * scale
+    this.high = TABLE.v * scale
+    const all = this.wide * this.high
+    this.up = new Float32Array(all).fill(-1)
+    this.nu = new Float32Array(all)
+    this.nv = new Float32Array(all)
+    this.nz = new Float32Array(all)
+    this.inks = new Array<readonly RGB[]>(all).fill(DARK)
+  }
 
-/* The place of the table under one of her own, or -1. */
-export function placeAt(u: number, v: number): number {
-  const a = Math.floor((u / along + 1) * 0.5 * TU)
-  const b = Math.floor((v / across + 1) * 0.5 * TV)
-  return a < 0 || b < 0 || a >= TU || b >= TV ? -1 : b * TU + a
+  uOf(a: number): number {
+    return (((a + 0.5) / this.wide) * 2 - 1) * along
+  }
+
+  vOf(b: number): number {
+    return (((b + 0.5) / this.high) * 2 - 1) * across
+  }
+
+  /* The place of the table under one of her own, or -1. */
+  placeAt(u: number, v: number): number {
+    const a = Math.floor((u / along + 1) * 0.5 * this.wide)
+    const b = Math.floor((v / across + 1) * 0.5 * this.high)
+    return a < 0 || b < 0 || a >= this.wide || b >= this.high ? -1 : b * this.wide + a
+  }
+
+  /* So many rows more; true once all are there. */
+  fill(rows: number): boolean {
+    const to = Math.min(this.high, this.filled + rows)
+    for (let b = this.filled; b < to; b++) {
+      const v = this.vOf(b)
+      for (let a = 0; a < this.wide; a++) {
+        const u = this.uOf(a)
+        if (deck(u, v)) {
+          const o = b * this.wide + a
+          this.up[o] = rise(u, v)
+          this.nu[o] = hit.nu
+          this.nv[o] = hit.nv
+          this.nz[o] = hit.nz
+          this.inks[o] = hit.ramp
+        }
+      }
+    }
+    this.filled = to
+    return to === this.high
+  }
 }
 
 /* Her deck knows how each place leans; how high it stands follows from that and from what it is. */
@@ -37,17 +79,6 @@ function rise(u: number, v: number): number {
   return Math.max(0.02, hit.nz - RISE.back) * (u < -0.74 ? 0.9 : 1)
 }
 
-for (let b = 0; b < TV; b++) {
-  for (let a = 0; a < TU; a++) {
-    const u = uOf(a)
-    const v = vOf(b)
-    if (deck(u, v)) {
-      const o = b * TU + a
-      up[o] = rise(u, v)
-      nu[o] = hit.nu
-      nv[o] = hit.nv
-      nz[o] = hit.nz
-      inks[o] = hit.ramp
-    }
-  }
-}
+/* Her body as she is seen from afar. */
+export const coarse = new LanderTable(1)
+coarse.fill(Infinity)

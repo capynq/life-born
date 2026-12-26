@@ -31,6 +31,9 @@ export class Pilot implements Cell {
   heave = 0
   /* Hoops under his boots, and whether they have him in the air now, `climb` over the ground. */
   springs = false
+  /* The push glove is on his right hand; 0 to 1, how much light is in it. */
+  gloved = false
+  lit = 0
   aloft = false
   /* How fast he goes up or, below 0, down; 1 is as he left the ground. */
   lift = 0

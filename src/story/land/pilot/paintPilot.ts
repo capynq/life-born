@@ -5,6 +5,9 @@ import { airLegs, leanOf } from '../../leap/airPose'
 import { paintDrop, springRows } from '../../leap/paintSprings'
 import { FORE } from '../ground/ground.constants'
 import type { Here } from '../here'
+import { paintHero, taken } from '../near/figure/fineHero'
+import type { Hold } from '../near/figure/pose'
+import { NearScreen } from '../near/nearScreen'
 import { pool } from '../view/pool'
 import type { Pilot } from './pilot'
 import { BODY, GLASS_LIGHT, INKS, LANTERN, LEGS, NAY, OUTLINE, SHADOW, SUNK, TURNED } from './pilot.constants'
@@ -75,7 +78,7 @@ function shadow(p: Screen, x: number, y: number, sun: SunWay): void {
 const isLost = (here: Here, x: number, y: number, row: number): boolean => here.hides(x, y, row) && (((x + y) & 1) === 0 || !here.leafy(x, y))
 
 /* The pilot where he stands: his shadow, his lamp, himself in an outline, cut off by whatever is nearer. */
-export function paintPilot(p: Screen, q: Pilot, here: Here): void {
+export function paintPilot(p: Screen, q: Pilot, here: Here, t: number, hold: Hold | null): void {
   const g = here.ground
   if (g === null) {
     return
@@ -94,12 +97,28 @@ export function paintPilot(p: Screen, q: Pilot, here: Here): void {
   const bob = q.gait > 0 && Math.floor(q.gait * 4) % 2 === 1 ? 1 : 0
   const x = Math.round(X) - 5
   const y = Math.round(Y) - rows.length + 1 - tucked - bob + sunk + (bent ? 1 : 0)
+  const share = p instanceof NearScreen && p.fine > 1 ? taken(p.close) : 0
   if (q.climb === 0) {
-    shadow(p, X, Y, g.sun)
+    if (share < 1) {
+      shadow(p, X, Y, g.sun)
+    }
     pool(p, x + 5, y + rows.length - sunk - 2, 24, LANTERN, 0.3)
   } else if (q.aloft) {
     paintDrop(p, q, here)
   }
+  if (share < 1) {
+    paintSmall(p, q, here, rows, { x, y, row, sunk })
+  }
+  if (p instanceof NearScreen && share > 0) {
+    paintHero(p, q, here, g.sun, { x: Math.round(X), y: Math.round(Y), sunk, share, t, hold })
+  }
+  if (q.face !== 'back') {
+    p.glow(x + 5 + (q.face === 'side' ? (q.left ? -3 : 3) : 0), y + 4, 9, GLASS_LIGHT, 0.42 * (1 - 0.6 * q.fog) * (1 - 0.6 * share), 4)
+  }
+}
+
+/* The small drawing of him, an ink a cell. */
+function paintSmall(p: Screen, q: Pilot, here: Here, rows: readonly string[], { x, y, row, sunk }: { x: number; y: number; row: number; sunk: number }): void {
   const ink = inkOf(q, rows, sunk)
   for (let j = -4; j <= rows.length; j++) {
     for (let i = -1; i <= WIDE; i++) {
@@ -113,8 +132,5 @@ export function paintPilot(p: Screen, q: Pilot, here: Here): void {
         p.ink(x + i, y + j, OUTLINE, 0.62)
       }
     }
-  }
-  if (q.face !== 'back') {
-    p.glow(x + 5 + (q.face === 'side' ? (q.left ? -3 : 3) : 0), y + 4, 9, GLASS_LIGHT, 0.42 * (1 - 0.6 * q.fog), 4)
   }
 }

@@ -1,9 +1,11 @@
 import { bayer, hash, smooth, TAU } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { Here } from '../../land/here'
+import { NearScreen } from '../../land/near/nearScreen'
 import { LIGHT, WHITE } from '../../glove/glove.constants'
 import { FIRE_INK, FLASH, OMEN, ROCK_INK } from '../danger.constants'
 import type { Rock } from '../rock'
+import { nearBall, nearLump, type Ball } from './near/nearRock'
 
 /* Its flame: how long against its size and its pace, and in how many tongues. */
 const FLAME = { least: 3.2, most: 8.5, by: 0.022, steps: 22 } as const
@@ -43,7 +45,11 @@ export function paintRock(p: Screen, here: Here, rock: Rock, t: number): void {
 /* The lump itself, and its flame behind it. */
 export function paintLump(p: Screen, to: Tongue, t: number): void {
   flame(p, to, t)
-  body(p, Math.round(to.x), Math.round(to.y), to.r, t)
+  if (p instanceof NearScreen && p.fine > 1) {
+    nearLump(p, to.x, to.y, to.r, t)
+  } else {
+    body(p, Math.round(to.x), Math.round(to.y), to.r, t)
+  }
 }
 
 /* At first it is a star that is too bright: long rays that slowly grow and shrink. */
@@ -58,12 +64,20 @@ function shine(p: Screen, x: number, y: number, star: number, t: number): void {
 
 /* Ball behind ball, each smaller and cooler, whipping about in the wind of its fall. */
 function flame(p: Screen, { x, y, ux, uy, r, long }: Tongue, t: number): void {
+  const ball = (k: number): Ball => {
+    const f = k / FLAME.steps
+    const sway = (Math.sin(t * 17 + k * 1.3) + 0.6 * Math.sin(t * 29 + k * 2.3)) * f * r * 0.3
+    return { x: x + ux * f * r * long - uy * sway, y: y + uy * f * r * long + ux * sway, r: r * (1.12 - f) + 0.6 }
+  }
   for (let k = FLAME.steps; k >= 0; k--) {
     const f = k / FLAME.steps
-    const q = r * (1.12 - f) + 0.6
-    const sway = (Math.sin(t * 17 + k * 1.3) + 0.6 * Math.sin(t * 29 + k * 2.3)) * f * r * 0.3
-    const cx = Math.round(x + ux * f * r * long - uy * sway)
-    const cy = Math.round(y + uy * f * r * long + ux * sway)
+    const { x: X, y: Y, r: q } = ball(k)
+    if (p instanceof NearScreen && p.fine > 1) {
+      nearBall(p, { x: X, y: Y, r: q }, k < 1 ? null : ball(k - 1), f, t)
+      continue
+    }
+    const cx = Math.round(X)
+    const cy = Math.round(Y)
     const n = Math.ceil(q)
     const qq = q * q
     for (let j = -n; j <= n; j++) {
@@ -115,19 +129,11 @@ function flash(p: Screen, x: number, y: number, r: number, struck: number): void
   const out = r * 0.9 + FLASH.opens * (1 - struck ** 2.6)
   const thick = 1.5 + FLASH.thick * struck
   const a = FLASH.a * struck ** 1.3
-  for (let j = Math.ceil(-out); j <= out; j++) {
-    const to = Math.sqrt(out * out - j * j)
-    const from = out - thick > Math.abs(j) ? Math.sqrt((out - thick) ** 2 - j * j) : 0
-    for (let q = Math.floor(from); q <= to; q++) {
-      const v = (Math.hypot(q, j) - out + thick) / thick
-      if (v > 0 && v <= 1) {
-        const c = v > 0.6 ? WHITE : LIGHT
-        p.add(x + q, y + j, c[0], c[1], c[2], a * v * v)
-        if (q > 0) {
-          p.add(x - q, y + j, c[0], c[1], c[2], a * v * v)
-        }
-      }
-    }
+  for (const [c, from, to] of [[LIGHT, 0, 0.6], [WHITE, 0.6, 1]] as const) {
+    p.shed(x - out, y - out, x + out, y + out, c, (X, Y) => {
+      const v = (Math.hypot(X - x, Y - y) - out + thick) / thick
+      return v > from && v <= to ? a * v * v : 0
+    })
   }
   for (let k = 0; k < FLASH.rays; k++) {
     const b = (k / FLASH.rays) * TAU + hash(k, 91)

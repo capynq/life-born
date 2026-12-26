@@ -1,6 +1,7 @@
 import { blended, clamp } from '../../../base/math'
 import type { Screen } from '../../../base/screen'
 import { FRAME } from '../../ground/ground.constants'
+import { NearScreen } from '../../near/nearScreen'
 import type { View } from '../../view/groundView'
 
 /* What of the ground is laid now: a little more than one sees, since the camera moves on before the next. */
@@ -49,6 +50,10 @@ export class Page {
     const from = Math.max(0, -left)
     const to = Math.min(p.w, W - left)
     const part = Math.round(share * 256)
+    if (p instanceof NearScreen && p.fine > 1) {
+      this.within(p, { left, top: Math.floor(v.cy - v.sy), from, to }, part)
+      return
+    }
     for (let j = 0; j < p.h; j++) {
       const row = Math.floor(v.cy + j - v.sy)
       if (row < 0 || row >= H || to <= from) {
@@ -61,6 +66,18 @@ export class Page {
       }
       for (let i = from; i < to; i++) {
         p.px32[j * p.w + i] = blended(p.px32[j * p.w + i], px[at + i], part)
+      }
+    }
+  }
+
+  /* The same on a sheet whose cells have more points. */
+  private within({ px32, fine, wide, h }: NearScreen, { left, top, from, to }: { left: number; top: number; from: number; to: number }, part: number): void {
+    const { px } = this
+    for (let y = Math.max(0, -top) * fine; y < Math.min(h, H - top) * fine; y++) {
+      const at = (top + Math.floor(y / fine)) * W + left
+      for (let x = from * fine; x < to * fine; x++) {
+        const o = y * wide + x
+        px32[o] = blended(px32[o], px[at + Math.floor(x / fine)], part)
       }
     }
   }

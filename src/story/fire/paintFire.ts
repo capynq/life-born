@@ -1,19 +1,24 @@
-import { bayer, hash } from '../base/math'
+import { BAYER, blended, hash, packed } from '../base/math'
 import type { Screen } from '../base/screen'
 import { CHAR, STEAM } from '../danger/danger.constants'
 import { FORE } from '../land/ground/ground.constants'
 import type { Here, Standing } from '../land/here'
+import { NearScreen } from '../land/near/nearScreen'
+import { spark } from '../land/near/rings'
 import { pool } from '../land/view/pool'
 import { paintFlame, swayOf, topOf } from '../village/folk/fires'
 import { EMBER, FLAME } from '../village/folk/folk.constants'
+import { fineFlame } from '../village/folk/near/fineFlame'
 import { paintPlume } from '../village/folk/smoke'
 import type { Hut } from '../village/village'
+import { burnOf } from './burn'
 import { BLAZE, BURNS, DARK_SMOKE, SMOULDER } from './fire.constants'
 import type { Blaze, Fire } from './fire'
 import { maskOf } from './hutMask'
 
 /* Seconds in which a burnt roof falls in. */
 const FALLS = 1.2
+const BURNT = CHAR.map((c) => packed(c[0], c[1], c[2]))
 
 /* How strongly it burns, 0 to 1. */
 const fierce = ({ age, out }: Blaze): number => (out !== null ? 0 : Math.min(1, 0.35 + age / 4) * Math.min(1, (BURNS.s - age) / 6 + 0.35))
@@ -26,24 +31,32 @@ function char(p: Screen, here: Here, hut: Hut, share: number, falls: number): vo
   if (g === null) {
     return
   }
-  const { i, j, top, keeps, n } = maskOf(g, hut)
+  const mask = maskOf(g, hut)
+  const { i, j, top, keeps, n } = mask
+  const { fine, px32 } = p
+  const { when, ink } = burnOf(mask, fine)
   const dx = Math.round(here.x(0))
   const dy = Math.round(here.flat(0))
+  const wide = p.w * fine
+  const gone = share * 255
   for (let k = 0; k < n; k++) {
     const x = dx + i[k]
     const y = dy + j[k]
     if (x < 0 || y < 0 || x >= p.w || y >= p.h) {
       continue
     }
-    if (keeps[k] === 0 && falls > bayer(i[k], j[k])) {
-      /* What lies behind it, from just above. */
-      const up = dy + 2 * top[k] - j[k] - 1
-      if (up >= 0) {
-        const o = (up * p.w + x) * 4
-        p.set(x, y, p.px[o], p.px[o + 1], p.px[o + 2])
+    const falling = keeps[k] === 0 && falls > 0
+    for (let q = 0, at = k * fine * fine; q < fine * fine; q++, at++) {
+      const u = q % fine
+      const v = (q / fine) | 0
+      const o = (y * fine + v) * wide + x * fine + u
+      if (falling && falls > BAYER[(((j[k] * fine + v) & 3) << 2) | ((i[k] * fine + u) & 3)]) {
+        /* What lies behind it, from just above. */
+        const up = (dy + 2 * top[k] - j[k]) * fine - v - 1
+        px32[o] = up < 0 ? px32[o] : px32[up * wide + x * fine + u]
+      } else if (gone > when[at]) {
+        px32[o] = blended(px32[o], BURNT[ink[at]], 200)
       }
-    } else if (share > bayer(i[k], j[k]) * 0.9) {
-      p.ink(x, y, CHAR[hash(i[k], j[k]) > 0.86 ? 2 : (i[k] + j[k]) % 5 === 0 ? 1 : 0], 0.78)
     }
   }
 }
@@ -68,12 +81,17 @@ function flames(p: Screen, here: Here, k: Blaze, t: number): void {
     const fx = x + f * 2 * long * along.x
     const fy = y + f * 2 * long * along.y + (low ? (round ? hut.hw * (1 - 2 * f * f) : hut.hd * 0.8) * FORE : 0) - lift
     if (size > 0.12) {
-      paintFlame(Math.round(fx), Math.round(fy), BLAZE.half * (0.5 + 0.7 * size), BLAZE.high * size * (0.8 + 0.25 * Math.sin(t * 2.3 + seed)), t + q * 1.7, seed, (i, j, c) => p.ink(i, j, c))
+      const to = { x: fx, y: fy, half: BLAZE.half * (0.5 + 0.7 * size), high: BLAZE.high * size * (0.8 + 0.25 * Math.sin(t * 2.3 + seed)) }
+      if (p instanceof NearScreen && p.fine > 1) {
+        fineFlame(p, to, t + q * 1.7, seed)
+      } else {
+        paintFlame(Math.round(fx), Math.round(fy), to.half, to.high, t + q * 1.7, seed, (i, j, c) => p.ink(i, j, c))
+      }
     }
   }
   for (let q = 0; q < BLAZE.sparks; q++) {
     const up = (t * (0.45 + 0.2 * hash(q, 5)) + hash(q, hut.seed)) % 1
-    p.add(x + (hash(q, 8) - 0.5) * hut.hw * 1.6 + Math.sin(t * 2.4 + q * 2) * 4 + up * 14, y - high * 0.6 - up * 56, EMBER[0], EMBER[1], EMBER[2], (1 - up) * much)
+    spark(p, x + (hash(q, 8) - 0.5) * hut.hw * 1.6 + Math.sin(t * 2.4 + q * 2) * 4 + up * 14, y - high * 0.6 - up * 56, EMBER, (1 - up) * much)
   }
 }
 

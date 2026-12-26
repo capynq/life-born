@@ -7,7 +7,7 @@ import { pastHomes } from '../homes'
 import { apart } from '../lay/lie'
 import type { Item } from '../../hands/things/load'
 import type { Hamlet, Hut } from '../village'
-import { PACE, ROOM, WAY, type Side } from './folk.constants'
+import { FALLEN, PACE, ROOM, WAY, type Side } from './folk.constants'
 import type { Looks } from './looks'
 import { Hop } from '../roles/hop'
 import type { Role } from '../roles/role'
@@ -83,6 +83,11 @@ export class Person implements Cell {
   /* Seconds before he is on his feet again after a blow. */
   get fallen(): number {
     return this.hurt?.down ?? 0
+  }
+
+  /* He is on his back, hurt or not. */
+  get lies(): boolean {
+    return this.down || this.fallen > FALLEN.rises
   }
 
   get stop(): Stop | undefined {

@@ -84,11 +84,14 @@ export class Villages {
   /* What glows by itself, whatever the hour. */
   glow(p: Screen, t: number, dream: Dream): void {
     this.fires.glow(p, this.homes, t * this.pace, { grown: dream.homes, night: dream.night })
-    this.afar.glow(p, t * this.pace, dream.night)
   }
 
   /* The smoke of those one does not see from here. */
   paintAfar(p: Screen, t: number): void {
     this.afar.paint(p, t * this.pace)
+  }
+
+  glowAfar(p: Screen, t: number, night: number): void {
+    this.afar.glow(p, t * this.pace, night)
   }
 }

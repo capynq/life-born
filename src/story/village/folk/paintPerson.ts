@@ -3,39 +3,16 @@ import type { Screen } from '../../base/screen'
 import { paintLoad } from '../../hands/things/load'
 import { FORE } from '../../land/ground/ground.constants'
 import type { Here } from '../../land/here'
-import { BLADE, BODY, CHILD, CLAY, EDGE, FALLEN, GROWN, HAFT, HAT, IRON, LEGS, LONG, NO, NO_SIGN, SHADE, SHEAF, STROKE, WOOD } from './folk.constants'
-import type { Person } from './person'
-import { blowOf, paintRole } from '../roles/paintRole'
+import { taken } from '../../land/near/figure/fineHero'
+import { paintCut } from '../../land/near/fineCut'
+import { NearScreen } from '../../land/near/nearScreen'
 import { SHINE } from '../roles/roles.constants'
-
-/* How far one is bent over what he does, 0 to 1, and how far his arms are up. A stroke is a slow lift and a quick fall, and after some strokes one stops for breath. */
-export function strokeOf({ does, since, id }: Pick<Person, 'does' | 'since' | 'id'>): { bend: number; up: number } {
-  if (does === 'draw' || does === 'lay' || does === 'plant') {
-    return { bend: 1, up: 0 }
-  }
-  if (does === 'strike') {
-    const up = blowOf({ since })
-    return { bend: up > 0 ? 0.1 : 0.4, up }
-  }
-  if (does !== 'hoe' && does !== 'chop') {
-    return { bend: 0, up: 0 }
-  }
-  const beat = STROKE.beat + ((id * 13) % 7) * STROKE.more
-  const strokes = STROKE.strokes + (id % 3)
-  const k = since / beat
-  if (Math.floor(k) % (strokes + 1) === strokes) {
-    return { bend: 0, up: 0 }
-  }
-  const f = k % 1
-  return f < STROKE.up ? { bend: 0.5 - f * 0.8, up: f / STROKE.up } : f < STROKE.falls ? { bend: 0.6, up: 0.4 } : { bend: does === 'chop' ? 0.5 : 1, up: 0 }
-}
-
-/* Which way the head is turned of one who says no: -1 left, 1 right. */
-export function shakeOf({ refuses }: Pick<Person, 'refuses'>): number {
-  const t = NO.lasts - refuses - NO.looks
-  const sway = refuses <= 0 || t < 0 ? 0 : Math.sin(t * NO.sways * Math.PI * 2)
-  return Math.abs(sway) < NO.turned ? 0 : Math.sign(sway)
-}
+import { paintRole } from '../roles/paintRole'
+import { isBright } from '../roles/blade'
+import { BLADE, BODY, CHILD, CLAY, EDGE, FALLEN, GROWN, HAFT, HAT, IRON, LEGS, LONG, NO, NO_SIGN, SHADE, SHEAF, WOOD } from './folk.constants'
+import { paintFine } from './near/finePerson'
+import { shakeOf, strokeOf } from './near/strokes'
+import type { Person } from './person'
 
 /* The upper part, its head turned aside if he shakes it. */
 function upperOf(q: Person): readonly string[] {
@@ -59,6 +36,12 @@ function bodyOf(q: Person): readonly string[] {
   return sits(q) ? [...rows, side === 'side' ? '..llf..' : '..f.f..'] : [...rows, ...(looks.child ? legs.slice(1) : legs)]
 }
 
+/* From so many points a cell on the limbs of the near drawing do this. */
+const OWN_ARMS = 2
+
+/* So far beyond the picture's rim nothing of one, nor of the shadow, is on it. */
+const AWAY = { side: 15, over: 9, under: 20 }
+
 type Ink = (i: number, j: number) => RGB | undefined
 
 const blend = (a: RGB, b: RGB, f: number): RGB => [mix(a[0], b[0], f), mix(a[1], b[1], f), mix(a[2], b[2], f)]
@@ -81,11 +64,36 @@ function inkOf(q: Person, rows: readonly string[], bend: number): Ink {
   }
 }
 
+/* One of them where he stands, or lies: small from afar, and from near limb by limb. */
 export function paintPerson(p: Screen, q: Person, here: Here, t: number): void {
+  const X = here.x(q.col)
+  const Y = here.y(q.row, q.col)
+  if (here.ground === null || X < -AWAY.side || Y < -AWAY.over || X > p.w + AWAY.side || Y > p.h + AWAY.under) {
+    return
+  }
+  const { sun } = here.ground
+  const much = p instanceof NearScreen ? taken(p.close) : 0
+  p.carry(X, Y, () => {
+    if (much < 1) {
+      p.smoothly(() => (q.lies ? paintFallen(p, q, here) : paintSmall(p, q, here, t)))
+    }
+    if (much > 0 && p instanceof NearScreen) {
+      const [x, y] = [Math.round(X), Math.round(Y)]
+      paintFine(p, q, here, sun, { x, y, sunk: q.gait >= 0 && here.wet(q.col, q.row) > 0 ? 2 : 0, share: much, t })
+      const top = y - (q.looks.child ? 8 : 12) - Math.round(q.hop.up)
+      if (q.fallen === 0 && !q.down && !here.hides(x, top + 4, Math.round(q.row))) {
+        p.smoothly(() => paintBorne(p, q, x - BODY.mid, top, t))
+        paintNo(p, q, x - BODY.mid, top)
+      }
+    }
+  })
+}
+
+function paintSmall(p: Screen, q: Person, here: Here, t: number): void {
   const g = here.ground
   const X = here.x(q.col)
   const Y = here.y(q.row, q.col)
-  if (g === null || X < -20 || Y < -10 || X > p.w + 20 || Y > p.h + 30) {
+  if (g === null) {
     return
   }
   const { bend, up } = strokeOf(q)
@@ -126,7 +134,7 @@ export function paintPerson(p: Screen, q: Person, here: Here, t: number): void {
 }
 
 /* On his back, his head the way he looked, till he sits up. */
-export function paintFallen(p: Screen, q: Person, here: Here): void {
+function paintFallen(p: Screen, q: Person, here: Here): void {
   const X = here.x(q.col)
   const Y = here.y(q.row, q.col)
   const rows = bodyOf(q)
@@ -151,6 +159,10 @@ function paintNo(p: Screen, q: Person, x: number, y: number): void {
   if (q.refuses <= 0 || q.refuses > NO.lasts - NO.looks) {
     return
   }
+  if (p instanceof NearScreen && p.fine > 1) {
+    paintCut(p, 'no', { ...NO_SIGN, grain: 0, ragged: 0 }, x + BODY.mid - 4, y - NO_SIGN.up)
+    return
+  }
   NO_SIGN.rows.forEach((row, j) => [...row].forEach((k, i) => {
     if (k === 'w' || k === 'r') {
       p.ink(x + BODY.mid - 4 + i, y - NO_SIGN.up + j, NO_SIGN.inks[k])
@@ -169,7 +181,7 @@ function paintBorne(p: Screen, q: Person, x: number, y: number, t: number): void
     return
   }
   const { s, c } = q.looks.inks
-  for (const side of [-4, 4]) {
+  for (const side of p.fine > OWN_ARMS ? [] : [-4, 4]) {
     p.ink(cx + side, y + 3, c)
     p.ink(cx + side, y + 2, c)
     p.ink(cx + side, y + 1, s)
@@ -228,7 +240,7 @@ function hoe(p: Screen, q: Person, cx: number, y: number, way: number, up: numbe
   }
   const ex = hx + way * Math.cos(a) * long
   const ey = hy + Math.sin(a) * long
-  const blade = q.bright || q.id < (q.home.hamlet.keepsakes?.iron ?? 0) * IRON.each ? IRON.blade : BLADE
+  const blade = isBright(q) ? IRON.blade : BLADE
   p.ink(ex, ey, blade)
   p.ink(ex - way * Math.sin(a) * -1, ey + Math.cos(a), blade)
   p.ink(ex - way * Math.sin(a) * -2, ey + Math.cos(a) * 2, blade)

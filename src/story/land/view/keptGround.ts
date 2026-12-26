@@ -15,6 +15,14 @@ interface Page {
   due: number
 }
 
+/* The rows that were laid anew last: so many from `first` on, and from `r1` over again at `r0`. */
+export interface Swept {
+  first: number
+  many: number
+  r0: number
+  r1: number
+}
+
 /* The part of the ground one looks at, in its own cells. */
 interface Part {
   c0: number
@@ -27,10 +35,11 @@ interface Part {
 export class KeptGround {
   private readonly pages = new WeakMap<Ground, Page>()
   private cols = new Int32Array(0)
+  private readonly swept: Swept = { first: 0, many: 0, r0: 0, r1: 1 }
 
   /* `show` below 1 lets it come through what is behind it; `slow` is how much less often what moves on it is laid anew. */
   paint(p: Screen, g: Ground, v: View, t: number, patches: readonly Patch[], show = 1, slow = 1): void {
-    this.renew(g, partOf(p, g, v), t, patches.filter((k) => k.r > 1), slow)
+    this.renew(p, g, v, t, patches, slow)
     if (v.z === 1 && show >= 1) {
       copy(p, g, v)
     } else {
@@ -38,7 +47,10 @@ export class KeptGround {
     }
   }
 
-  private renew(g: Ground, { c0, c1, r0, r1 }: Part, t: number, life: readonly Patch[], slow: number): void {
+  /* What moves on it, a few rows further. */
+  renew(p: Screen, g: Ground, v: View, t: number, patches: readonly Patch[], slow = 1): Swept {
+    const { c0, c1, r0, r1 } = partOf(p, g, v)
+    const life = patches.filter((k) => k.r > 1)
     const page = this.pages.get(g) ?? { t, seen: r0, all: 0, due: 1 }
     this.pages.set(g, page)
     const gone = Math.max(0, t - page.t)
@@ -47,6 +59,7 @@ export class KeptGround {
     const high = r1 - r0
     const rows = Math.ceil(Math.min(page.due, KEEP.most / slow) * high)
     page.due -= rows / Math.max(1, high)
+    Object.assign(this.swept, { first: page.seen >= r0 && page.seen < r1 - 1 ? page.seen + 1 : r0, many: rows, r0, r1 })
     for (let k = 0; k < rows; k++) {
       page.seen = page.seen >= r0 && page.seen < r1 - 1 ? page.seen + 1 : r0
       layRow(g, page.seen, c0, c1, t, life)
@@ -56,6 +69,7 @@ export class KeptGround {
       page.all = (page.all + 1) % g.h
       layRow(g, page.all, 0, g.w, t, life)
     }
+    return this.swept
   }
 
   /* Larger or smaller than it is, or half seen. */

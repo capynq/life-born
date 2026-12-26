@@ -2,11 +2,12 @@ import { bayer, clamp, hash, type RGB } from '../../base/math'
 import { DARK, GLASS } from '../../paint/ship.constants'
 import type { Ground } from '../../land/ground/ground'
 import { FORE } from '../../land/ground/ground.constants'
-import { inks, nu, nv, nz, placeAt, uOf, up, vOf } from '../../land/view/ship/landerTable'
+import { coarse } from '../../land/view/ship/landerTable'
 import { TABLE } from '../../land/view/ship/lander.constants'
 import { GREY, INSIDE, PALE, RED, RIM, SAND_LIGHT, SHARD, SHEET } from './wreck.constants'
 
 const { n: N, half: HALF, thick: THICK, lean: LEAN } = SHEET
+const { inks, nu, nv, nz, up } = coarse
 const MID = N / 2
 
 /* A picture of N by N cells: colours, and how solid each is. */
@@ -49,12 +50,12 @@ function skin(u: number, v: number, ramp: readonly RGB[], rib: boolean): readonl
 function cellAt(i: number, j: number, z: number, light: Light): RGB | null {
   const { c, n, sun, sand } = light
   const y = (j + z) / FORE
-  const at = placeAt((i * c + y * n) / HALF, (-i * n + y * c) / HALF)
+  const at = coarse.placeAt((i * c + y * n) / HALF, (-i * n + y * c) / HALF)
   if (at < 0 || up[at] < 0) {
     return null
   }
-  const u = uOf(at % TABLE.u)
-  const v = vOf(Math.floor(at / TABLE.u))
+  const u = coarse.uOf(at % TABLE.u)
+  const v = coarse.vOf(Math.floor(at / TABLE.u))
   /* Her nose stands up out of the sand, her tail and one side lie deep in it. */
   const lift = u * 6 - v * 7 - 1
   const high = up[at] * THICK + lift

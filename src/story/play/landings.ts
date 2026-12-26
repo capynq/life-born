@@ -9,7 +9,9 @@ import { RESTING } from '../flight/pilot'
 import type { Act, Cue, Place } from '../hints/cue'
 import { GroundCard } from '../dash/card/groundCard'
 import { GroundCues } from '../hints/groundCues'
+import { seenFrom } from '../hints/placing'
 import { SkyCues } from '../hints/skyCues'
+import type { Near } from '../land/near/near'
 import { LandScene } from '../land/landScene'
 import type { Fall, LandPorts, News } from '../land/ports'
 import { VEIL } from '../land/view/sky/clouds.constants'
@@ -37,6 +39,7 @@ export interface LandingPorts {
   flight: Flight
   globes: GlobeClient
   input: Input
+  near: Near
   /* The game's own time when she came to this star. */
   since: number
   calm: boolean
@@ -73,7 +76,7 @@ export class Landings implements Scene {
   constructor(private readonly ports: LandingPorts) {
     const { input, flight, calm, sow, runTo, finds, gear, deeds } = ports
     this.land = new LandScene({
-      dash: ports.scene.dash, input, needs: flight.needs, finds, gear, deeds, calm, sow, runTo,
+      dash: ports.scene.dash, input, near: ports.near, needs: flight.needs, finds, gear, deeds, calm, sow, runTo,
       face: (r, nowS) => (this.world === null ? null : ports.globes.world(this.world.id, r, this.light, this.time, nowS)),
       behind: (s, x, y, r, nowS) => this.behind(s, x, y, r, nowS),
       before: (s, x, y, r, nowS) => this.before(s, x, y, r, nowS),
@@ -111,7 +114,7 @@ export class Landings implements Scene {
     if (stop === null && (this.down ? this.card.asked : (this.ports.scene.voice?.answers.of ?? null)) !== null) {
       return []
     }
-    return stop !== null && stop.place !== null ? stop.cues() : (this.down ? this.ground : this.sky).cues()
+    return stop !== null && stop.place !== null ? stop.cues() : this.down ? this.ground.cues().map((cue) => seenFrom(this.land.near, cue)) : this.sky.cues()
   }
 
   /* The whole system is in the picture. */
@@ -289,6 +292,7 @@ export class Landings implements Scene {
     const { flight, renew, input } = this.ports
     const w = this.world
     this.world = null
+    input.see(1, 0, 0)
     this.ports.news(-1, -1)
     if (w !== null) {
       flight.put(w, over ?? { u: 0, v: 0 }, this.land.ship.heading)

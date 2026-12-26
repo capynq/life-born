@@ -149,10 +149,11 @@ export class Voyage {
     }
   }
 
-  /* The wheel draws the view back from her to the whole of her system and no farther; on a ground it does nothing here. */
+  /* The wheel draws the view back from her to the whole of her system and no farther; on a ground it brings the view to him and back, and never leads away from the world. */
   private draws({ landings, scene: { flight: { whole } } }: Here): void {
     const { turned, home } = this.asked()
     if (landings.down) {
+      landings.land.near.turn(turned)
       return
     }
     whole.turn(turned)
@@ -183,6 +184,9 @@ export class Voyage {
     const { landings, scene, cradle, backdrop } = here
     link.look()
     this.note(here)
+    if (landings.down) {
+      input.see(1, 0, 0)
+    }
     did('map')
     loop.go(new MapScene({
       landings, scene, input, calm, sky: this.mapSky, behind: backdrop.seen, matter: link.matter, starId: cradle.hostId,

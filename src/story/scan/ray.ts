@@ -24,6 +24,8 @@ export interface Spot {
 export interface Onto {
   x(v: number): number
   y(v: number): number
+  /* How many cells of the picture one of theirs is. */
+  z?: number
 }
 
 /* The scanner's light, on the ground and in space: held up it takes the one thing looked at and shows it as a drawing. */
@@ -116,17 +118,17 @@ export class Ray {
   }
 
   /* Over the thing, or beside it where the picture ends, and never before the one who looks. */
-  private place(p: Screen, s: Sight, hand: Spot): Spot {
-    const { onto } = this
+  private place(p: Screen, s: Sight, hand: Spot, onto: Onto): Spot {
+    const z = onto.z ?? 1
     const x = onto.x(this.x.x)
     const y = onto.y(this.y.x)
     const inside = (v: number): number => clamp(v, EDGE.side, p.w - EDGE.side)
-    const at = { x: inside(x), y: Math.min(y - s.ry, s.top === undefined ? Infinity : onto.y(s.top)) - SIZE.thing - 15 }
+    const at = { x: inside(x), y: Math.min(y - s.ry * z, s.top === undefined ? Infinity : onto.y(s.top)) - SIZE.thing - 15 }
     if (at.y < EDGE.top && s.top !== undefined) {
-      at.y = y - s.ry - SIZE.thing - 15
+      at.y = y - s.ry * z - SIZE.thing - 15
     }
     if (at.y < EDGE.top) {
-      at.x = inside(x + (x > p.w / 2 ? -1 : 1) * (s.rx + 40))
+      at.x = inside(x + (x > p.w / 2 ? -1 : 1) * (s.rx * z + 40))
       at.y = Math.max(EDGE.top, y)
     }
     if (Math.abs(at.x - hand.x) < 34 && Math.abs(at.y - hand.y) < 40 && y > hand.y) {
@@ -136,15 +138,15 @@ export class Ray {
     return at
   }
 
-  /* The drawing, the gauge the thing would fill and its word. */
-  show(p: Screen, hand: Spot): void {
-    const { letters, t, age, sight: s, onto, look } = this
+  /* The drawing, the gauge the thing would fill and its word; `onto`: the picture they are shown in. */
+  show(p: Screen, hand: Spot, onto: Onto = this.onto): void {
+    const { letters, t, age, sight: s, look } = this
     if (s === null || look === null) {
       return
     }
     const show = smooth(0.12, 0.62, age) * this.up.x
-    const { x, y } = this.place(p, s, hand)
-    paintBeam(p, { x0: onto.x(this.x.x), y0: onto.y(this.y.x) - s.ry * 0.4, x1: x, y1: y + SIZE.thing * 0.8, wide: 9 }, s.c, show)
+    const { x, y } = this.place(p, s, hand, onto)
+    paintBeam(p, { x0: onto.x(this.x.x), y0: onto.y(this.y.x) - s.ry * 0.4 * (onto.z ?? 1), x1: x, y1: y + SIZE.thing * 0.8, wide: 9 }, s.c, show)
     paintHolo(p, this.models.of(s.model, s.seed), s.c, { x, y, size: SIZE.thing, turn: t * 0.85, tilt: s.model === 'plate' ? 0.62 : 0.34, show, t })
     const say = clamp((age - 0.5) / 0.28)
     if (s.sockets !== undefined && say > 0) {

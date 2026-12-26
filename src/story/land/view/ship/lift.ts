@@ -1,4 +1,4 @@
-import { bayer, clamp, hash, mix, smooth, TAU } from '../../../base/math'
+import { clamp, hash, mix, smooth, TAU } from '../../../base/math'
 import type { Screen } from '../../../base/screen'
 import { NOZZLES } from '../../../paint/ship.constants'
 import type { SunWay } from '../../ground/ground'
@@ -47,14 +47,7 @@ export function paintShade(p: Screen, s: Stand, z: number, sun: SunWay, a: numbe
   const ry = s.len * 0.3
   const soft = clamp(1 - z / 170)
   const dark = 0.42 * a * (0.5 + 0.5 * soft)
-  for (let j = Math.floor(-ry); j <= ry; j++) {
-    for (let i = Math.floor(-rx); i <= rx; i++) {
-      const d = (i * i) / (rx * rx) + (j * j) / (ry * ry)
-      if (d < 1 && (d < 0.6 + 0.2 * soft || (1 - d) * 2.4 > bayer(cx + i, cy + j))) {
-        p.ink(cx + i, cy + j, SHADE, dark)
-      }
-    }
-  }
+  p.oval(cx, cy, rx, ry, 0.6 + 0.2 * soft, SHADE, dark)
 }
 
 /* The air glows round her on the way in. */

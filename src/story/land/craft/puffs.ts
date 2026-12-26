@@ -1,4 +1,4 @@
-import { bayer, hash, smooth, TAU, type RGB } from '../../base/math'
+import { hash, smooth, TAU, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { SPRAY } from '../land.constants'
 import { FORE } from '../ground/ground.constants'
@@ -117,16 +117,12 @@ function paintPuff(s: Screen, p: Pick<Flying, 'age' | 'life' | 'r' | 'grow' | 'a
   const r = p.r + p.grow * f
   const a = p.a * (1 - f * f)
   if (r < 1.2) {
-    s.ink(x, y, p.c, a)
+    s.spread(x, y, x, y, a, (X, Y) => (Math.hypot(X - x, Y - y) < 0.5 ? p.c : null))
     return
   }
   const n = Math.ceil(r)
-  for (let j = -n; j <= n; j++) {
-    for (let i = -n; i <= n; i++) {
-      const d = (i * i + j * j * 1.5) / (r * r)
-      if (d < 1 && (1 - d) * 1.5 * (1 - f * 0.7) > bayer(x + i, y + j)) {
-        s.ink(x + i, y + j, p.c, a)
-      }
-    }
-  }
+  s.spread(x - n, y - n, x + n, y + n, a, (X, Y, grain) => {
+    const d = ((X - x) ** 2 + (Y - y) ** 2 * 1.5) / (r * r)
+    return d < 1 && (1 - d) * 1.5 * (1 - f * 0.7) > grain ? p.c : null
+  })
 }

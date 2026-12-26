@@ -234,7 +234,7 @@ export class GroundCues {
   /* Smoke far off, where someone lives. */
   private smoke(): Cue | null {
     const { afar } = this.land.villages
-    return afar.share < 1 ? null : { act: 'go', film: 'smoke', x: afar.foot.x, y: afar.foot.y - GROUND_CUE.smoke }
+    return afar.share < 1 ? null : { act: 'go', film: 'smoke', x: afar.foot.x, y: afar.foot.y - GROUND_CUE.smoke / this.land.near.z }
   }
 
   /* The nearest of those who live here, if one is near. */

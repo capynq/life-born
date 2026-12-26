@@ -1,8 +1,10 @@
 import type { Screen } from '../../base/screen'
 import { FORE } from '../../land/ground/ground.constants'
 import type { Here } from '../../land/here'
+import { NearScreen } from '../../land/near/nearScreen'
 import type { Boat } from './boats'
 import { BOAT, EDGE, HAFT, HULL, PADDLE, RIDE, ROD, ROWER, SHADE } from './folk.constants'
+import { paintFineBoat } from './near/fineBoat'
 
 /* Where a place `k` along the boat and `e` across it is seen from its middle. */
 const spot = (way: number, k: number, e: number): { i: number; j: number } => ({ i: Math.cos(way) * k - Math.sin(way) * e, j: (Math.sin(way) * k + Math.cos(way) * e) * FORE })
@@ -55,8 +57,13 @@ function paintGear(p: Screen, { fishes, pace, t, way }: Boat, x: number, y: numb
 
 export function paintBoat(p: Screen, k: Boat, here: Here): void {
   const x = Math.round(here.x(k.col))
-  const y = Math.round(here.y(k.row, k.col) + Math.sin(k.t * RIDE.bobs) * RIDE.bob)
+  const rides = here.y(k.row, k.col) + Math.sin(k.t * RIDE.bobs) * RIDE.bob
+  const y = Math.round(rides)
   if (x < -20 || y < -10 || x > p.w + 20 || y > p.h + 20) {
+    return
+  }
+  if (p instanceof NearScreen && p.fine > 1) {
+    paintFineBoat(p, k, here.x(k.col), rides)
     return
   }
   paintHull(p, x, y, k.way)

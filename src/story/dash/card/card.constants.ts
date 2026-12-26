@@ -24,5 +24,5 @@ export const BREATH_INK: RGB = [196, 232, 240]
 export const GOOD: RGB = [150, 236, 190]
 export const MOON: RGB = [214, 216, 228]
 
-/* On a ground: seconds the pointer rests on a part before its card opens, how near it has to be, and how far off what helps is lit. */
-export const GROUND_CARD = { rests: 0.3, near: 9, lit: 190, looks: 0.5, over: 40 } as const
+/* On a ground: seconds the pointer rests on a part before its card opens, how near it has to be, how far off what helps is lit, and the ring round that. */
+export const GROUND_CARD = { rests: 0.3, near: 9, lit: 190, looks: 0.5, over: 40, ring: 9 } as const

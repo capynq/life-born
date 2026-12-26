@@ -2,7 +2,10 @@ import { TAU } from '../base/math'
 import type { Screen } from '../base/screen'
 import { seenAt, type Bench } from '../hands/bench'
 import type { Cell, Here } from '../land/here'
+import { NearScreen } from '../land/near/nearScreen'
+import { ringOf, spark } from '../land/near/rings'
 import { LIGHT, WAVE, WHITE } from './glove.constants'
+import { nearWave } from './near/nearWave'
 import type { Palm } from './palm'
 import { sightOf, type Wave } from './wave'
 
@@ -26,6 +29,10 @@ export function paintWave(p: Screen, w: Wave, here: Here): void {
   const fades = w.gone <= w.far ? 1 : Math.max(0, 1 - (w.gone - w.far) / WAVE.past)
   const half = (WAVE.half + WAVE.more * w.share) * Math.min(1, 0.45 + w.gone / 70)
   p.glow(x - w.ux * 4, y - w.uy * 4, half * 1.5, LIGHT, 0.34 * fades, 5)
+  if (p instanceof NearScreen && p.fine > 1) {
+    nearWave(p, w, { x, y, half, fades })
+    return
+  }
   const nx = -w.uy
   const ny = w.ux
   const n = Math.ceil(half * 2.4)
@@ -74,6 +81,10 @@ function paintAhead(p: Screen, palm: Palm, bench: Bench): void {
     const f = (k + ((palm.t * 1.6) % 1) - 0.5) / DOTS
     const x = here.x(from.x + (end.x - from.x) * f)
     const y = here.flat(from.y + (end.y - from.y) * f - 4 * high * f * (1 - f))
+    if (p.fine > 1) {
+      spark(p, x, y, WHITE, clear)
+      continue
+    }
     p.add(x, y, ...WHITE, clear * 0.9)
     p.add(x + 1, y, ...LIGHT, clear * 0.5)
   }
@@ -83,6 +94,10 @@ function paintAhead(p: Screen, palm: Palm, bench: Bench): void {
 function ring(p: Screen, here: Here, at: Cell, r: number, a: number, t: number): void {
   const x = here.x(at.col)
   const y = here.y(at.row, at.col)
+  if (p.fine > 1) {
+    ringOf(p, { x, y, rx: r, ry: r * 0.6, dashes: 4, much: 0.7, turned: t * 0.8 }, WHITE, a * 0.9)
+    return
+  }
   for (let k = 0; k < 40; k++) {
     if (k % 10 < 7) {
       const b = (k / 40) * TAU + t * 0.8

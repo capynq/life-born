@@ -1,4 +1,4 @@
-import { blended, hash, packed, smooth, TAU } from '../../base/math'
+import { BAYER, blended, hash, packed, smooth, TAU } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { Here } from '../../land/here'
 import { BURST, SMOKE_INK, TRAIL } from '../danger.constants'
@@ -17,8 +17,9 @@ interface Ball {
 const INKS = SMOKE_INK.map((c) => packed(...(c as [number, number, number])))
 /* What thins a ball of smoke, its own and not the picture's: soft lumps a few cells wide with a fine grain on them, so that it wears into rags. */
 const RAGS = 64
-const rags = new Float32Array(RAGS * RAGS)
-for (let o = 0; o < rags.length; o++) {
+const lumps = new Float32Array(RAGS * RAGS)
+const grains = new Float32Array(RAGS * RAGS)
+for (let o = 0; o < lumps.length; o++) {
   let v = 0
   for (const [wide, share] of [[8, 0.65], [4, 0.35]]) {
     const i = (o % RAGS) / wide
@@ -29,7 +30,8 @@ for (let o = 0; o < rags.length; o++) {
     const [u, w] = [smooth(0, 1, i - i0), smooth(0, 1, j - j0)]
     v += share * ((at(i0, j0) * (1 - u) + at(i0 + 1, j0) * u) * (1 - w) + (at(i0, j0 + 1) * (1 - u) + at(i0 + 1, j0 + 1) * u) * w)
   }
-  rags[o] = Math.min(0.999, Math.max(0.02, (v - 0.5) * 1.3 + 0.5)) * TRAIL.lumps + hash(o, 372) * (1 - TRAIL.lumps)
+  lumps[o] = Math.min(0.999, Math.max(0.02, (v - 0.5) * 1.3 + 0.5)) * TRAIL.lumps
+  grains[o] = hash(o, 372) * (1 - TRAIL.lumps)
 }
 
 const AIR = { rises: 5, drifts: 4, slows: 1.8 } as const
@@ -116,11 +118,13 @@ export class Trail {
   paint(p: Screen, here: Here): void {
     const dx = here.x(0)
     const dy = here.flat(0)
+    const { fine } = p
+    const at = (v: number): number => Math.round(v * fine) / fine
     for (const k of this.balls) {
-      paintBall(p, k, Math.round(k.x + dx), Math.round(k.y + dy), false)
+      paintBall(p, k, at(k.x + dx), at(k.y + dy), false)
     }
     for (const k of this.balls) {
-      paintBall(p, k, Math.round(k.x + dx), Math.round(k.y + dy), true)
+      paintBall(p, k, at(k.x + dx), at(k.y + dy), true)
     }
   }
 }
@@ -132,13 +136,13 @@ function paintBall(p: Screen, { age, r, n }: Ball, cx: number, cy: number, crown
   }
   const f = Math.max(0, age / TRAIL.s)
   const whole = Math.min(TRAIL.wide, r + TRAIL.grows * Math.max(0, age))
-  const wide = crown ? whole * 0.62 : whole
-  const x = cx - (crown ? Math.round(whole * 0.2) : 0)
-  const y = cy - (crown ? Math.round(whole * 0.35) : 0)
-  if (x < -wide || y < -wide || x > p.w + wide || y > p.h + wide) {
+  const half = crown ? whole * 0.62 : whole
+  const x = cx - (crown ? whole * 0.2 : 0)
+  const y = cy - (crown ? whole * 0.35 : 0)
+  if (x < -half || y < -half || x > p.w + half || y > p.h + half) {
     return
   }
-  const { w, h, px32 } = p
+  const { fine, px32 } = p
   const aged = age * (0.75 + 0.5 * hash(n, 370))
   const heat = aged < 0.28 ? 0 : aged < 0.8 ? 1 : aged < 1.9 ? 2 : 3
   const ink = INKS[!crown ? heat : heat < 2 ? Math.max(0, heat - 1) : 4]
@@ -147,21 +151,27 @@ function paintBall(p: Screen, { age, r, n }: Ball, cx: number, cy: number, crown
   const share = Math.round(256 * 0.9 * smooth(1, 0.25, f) * (crown ? 0.5 : 1))
   const across = Math.floor(hash(n, 373) * RAGS) + RAGS * 4
   const down = Math.floor(hash(n, 374) * RAGS) + RAGS * 4
-  const rr = wide * wide
-  const top = Math.max(0, Math.ceil(y - wide))
-  const end = Math.min(h - 1, Math.floor(y + wide))
-  for (let j = top; j <= end; j++) {
-    const v = j - y
-    const row = ((v + down) & (RAGS - 1)) * RAGS
-    const half = Math.sqrt(rr - v * v)
-    const to = Math.min(w - 1, Math.floor(x + half))
-    for (let i = Math.max(0, Math.ceil(x - half)); i <= to; i++) {
-      const u = i - x
-      if ((1 - (u * u + v * v) / rr) * thin > rags[row + ((u + across) & (RAGS - 1))]) {
-        const o = j * w + i
+  /* All in points from here on; from near a lump runs into the next one point by point. */
+  const wide = p.w * fine
+  const X = Math.round(x * fine)
+  const Y = Math.round(y * fine)
+  const r2 = (half * fine) ** 2
+  const by = 1 / fine
+  const blur = fine > 1 ? 1 : 0
+  const end = Math.min(p.h * fine - 1, Math.floor(Y + half * fine))
+  for (let j = Math.max(0, Math.ceil(Y - half * fine)); j <= end; j++) {
+    const v = j - Y
+    const reach = Math.sqrt(r2 - v * v)
+    const to = Math.min(wide - 1, Math.floor(X + reach))
+    const dither = (j & 3) << 2
+    for (let i = Math.max(0, Math.ceil(X - reach)); i <= to; i++) {
+      const u = i - X
+      const g = BAYER[dither | (i & 3)] * blur
+      const rag = lumps[((((v * by + g + down) | 0) & (RAGS - 1)) * RAGS) + (((u * by + g + across) | 0) & (RAGS - 1))] + grains[((v & (RAGS - 1)) * RAGS) + (u & (RAGS - 1))]
+      if ((1 - (u * u + v * v) / r2) * thin > rag) {
+        const o = j * wide + i
         px32[o] = blended(px32[o], ink, share)
       }
     }
   }
 }
-

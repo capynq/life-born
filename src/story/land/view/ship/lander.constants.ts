@@ -14,6 +14,9 @@ export const FEET = [[0.42, 0.34], [0.42, -0.34], [-0.5, 0.52], [-0.5, -0.52]] a
 export const SPREAD = { u: 1.28, v: 1.34 } as const
 export const BENT = 3
 
+/* The lines between her plates: so many plates along her and across, and how wide and how dark a line is. */
+export const SEAM = { along: 6, across: 7, wide: 0.009, dark: 0.2 } as const
+
 export const SCORCH: RGB = [200, 112, 72]
 export const LAMP: RGB = [255, 200, 120]
 /* Her window with a light in it, from low to full. */

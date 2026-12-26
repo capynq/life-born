@@ -1,6 +1,8 @@
 import type { RGB } from '../../base/math'
-import { inks, placeAt, up } from '../../land/view/ship/landerTable'
+import { coarse } from '../../land/view/ship/landerTable'
 import type { Line, P } from './lines'
+
+const { inks, up } = coarse
 
 /* Slices from her tail to her nose, and points across each. */
 const SLICE = { from: -0.86, to: 0.96, step: 0.091, wide: 0.84, fine: 0.035 } as const
@@ -28,7 +30,7 @@ function slice(u: number): Line[] {
   const all: Piece[] = []
   let now: Piece | undefined
   for (let v = -SLICE.wide; v <= SLICE.wide; v += SLICE.fine) {
-    const o = placeAt(u, v)
+    const o = coarse.placeAt(u, v)
     if (o < 0 || up[o] < 0) {
       now = undefined
       continue
@@ -50,7 +52,7 @@ const BODY = 0.46
 function edges(at: readonly number[]): Line[] {
   const side = (s: number): P[] => at.flatMap((u): P[] => {
     for (let v = BODY; v > 0; v -= SLICE.fine / 2) {
-      const o = placeAt(u, v * s)
+      const o = coarse.placeAt(u, v * s)
       if (o >= 0 && up[o] > EDGE_UP) {
         return [[u, 0, v * s]]
       }
@@ -58,7 +60,7 @@ function edges(at: readonly number[]): Line[] {
     return []
   })
   const back = at.flatMap((u): P[] => {
-    const o = placeAt(u, 0)
+    const o = coarse.placeAt(u, 0)
     return o < 0 || up[o] < 0 ? [] : [[u, up[o] * HIGH.top, 0]]
   })
   const [left, right] = [side(-1), side(1)]

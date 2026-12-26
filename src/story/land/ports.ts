@@ -11,6 +11,7 @@ import type { Sheet } from '../globes/globeClient'
 import type { Limb } from '../grow/grown'
 import type { Finds } from '../hands/finds'
 import type { People } from '../village/village'
+import type { Near } from './near/near'
 
 /* Where she comes from: her place on the screen, the world under her and how it is lit. */
 export interface Fall {
@@ -63,6 +64,8 @@ export interface News {
 /* What a landing asks of the page about it. */
 export interface LandPorts {
   input: Input
+  /* How near one looks, the same on every world of a session; without it the view stays from afar. */
+  near?: Near
   needs: Needs
   /* The sill of her cockpit, the same as in flight. */
   dash: Dash

@@ -2,8 +2,13 @@ const STEERS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Ar
 
 /* Keys and mouse as they are now; nothing is decided here. There is one for the page, and the scene that runs reads it. */
 export class Input {
+  /* The pointer in the cells of what is painted: from near that is a smaller sheet than the picture. */
   mx = 0
   my = 0
+  /* The same in the picture itself. */
+  px = 0
+  py = 0
+  private readonly lens = { z: 1, x: 0, y: 0 }
   seen = false
   /* Steered with the mouse last, and not with the keys. */
   byMouse = true
@@ -79,10 +84,28 @@ export class Input {
   private readonly at = (e: MouseEvent): void => {
     const x = e.clientX / this.cell()
     const y = e.clientY / this.cell()
-    this.byMouse ||= Math.abs(x - this.mx) + Math.abs(y - this.my) > 1
-    this.mx = x
-    this.my = y
+    this.byMouse ||= Math.abs(x - this.px) + Math.abs(y - this.py) > 1
+    this.px = x
+    this.py = y
     this.seen = true
+    this.aimed()
+  }
+
+  /* From now on one looks at a sheet whose cells are `z` cells of the picture wide, with its place (x, y) in the corner. */
+  see(z: number, x: number, y: number): void {
+    const { lens } = this
+    if (lens !== undefined && (z !== lens.z || x !== lens.x || y !== lens.y)) {
+      Object.assign(lens, { z, x, y })
+      this.aimed()
+    }
+  }
+
+  /* Rounded, it is the very cell that is seen under the pointer. */
+  private aimed(): void {
+    const { z, x, y } = this.lens
+    const half = (1 - 1 / z) / 2
+    this.mx = this.px / z + x - half
+    this.my = this.py / z + y - half
   }
 
   private readonly press = (e: KeyboardEvent): void => {

@@ -5,6 +5,12 @@ const FALL_STEPS = 1024
 const FALL: Float32Array = Float32Array.from({ length: FALL_STEPS + 1 }, (_, k) => (1 - Math.sqrt(k / FALL_STEPS)) ** 2)
 const MOST_STEPS = 16
 
+/* How much of something is at a place, 0 to 1, told its dither. */
+export type Much = (x: number, y: number, grain: number) => number
+
+/* How steeply an oval's rim thins out. */
+export const OVAL_RIM = 2.4
+
 /* The picture in its own small cells; the page only enlarges it. */
 export class Screen {
   w = 0
@@ -12,6 +18,8 @@ export class Screen {
   px = new Uint8ClampedArray(0)
   px32 = new Uint32Array(0)
   image: ImageData | null = null
+  /* How many points of the buffer one cell is wide: more than 1 only on the sheet a hero is seen on from near. */
+  readonly fine: number = 1
   /* How much of the dark each step of a light leaves, by channel. */
   private readonly keepR = new Int32Array(MOST_STEPS + 2)
   private readonly keepG = new Int32Array(MOST_STEPS + 2)
@@ -52,6 +60,56 @@ export class Screen {
 
   ink(x: number, y: number, c: RGB, a = 1): void {
     this.set(x, y, c[0], c[1], c[2], a)
+  }
+
+  /* Whatever `paint` puts at whole cells about a place belongs at that very place; a picture of whole cells takes it as it comes. */
+  carry(_x: number, _y: number, paint: () => void): void {
+    paint()
+  }
+
+  /* What `paint` puts down in whole cells may be rounded off where a cell has more points than one. */
+  smoothly(paint: () => void): void {
+    paint()
+  }
+
+  /* A dark oval, whole as far as `core` and dithered from there to its rim. */
+  oval(cx: number, cy: number, rx: number, ry: number, core: number, c: RGB, a: number): void {
+    this.spread(cx - rx, cy - ry, cx + rx, cy + ry, a, (x, y, grain) => {
+      const d = (x - cx) ** 2 / (rx * rx) + (y - cy) ** 2 / (ry * ry)
+      return d < 1 && (d < core || (1 - d) * OVAL_RIM > grain) ? c : null
+    })
+  }
+
+  /* Every cell from (x0, y0) to (x1, y1) takes the ink it is given for its place and its dither; from near every point does. */
+  spread(x0: number, y0: number, x1: number, y1: number, a: number, ink: (x: number, y: number, grain: number) => RGB | null): void {
+    for (let y = Math.max(0, Math.floor(y0)); y <= Math.min(this.h - 1, y1); y++) {
+      for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(this.w - 1, x1); x++) {
+        const c = ink(x, y, BAYER[((y & 3) << 2) | (x & 3)])
+        if (c !== null) {
+          this.set(x, y, c[0], c[1], c[2], a)
+        }
+      }
+    }
+  }
+
+  /* Every cell from (x0, y0) to (x1, y1) is covered by `c`, or with `shed` lit by it, as much as it is told; from near every point is. */
+  veil(x0: number, y0: number, x1: number, y1: number, c: RGB, much: Much): void {
+    this.each(x0, y0, x1, y1, much, (x, y, a) => this.set(x, y, c[0], c[1], c[2], a))
+  }
+
+  shed(x0: number, y0: number, x1: number, y1: number, c: RGB, much: Much): void {
+    this.each(x0, y0, x1, y1, much, (x, y, a) => this.add(x, y, c[0], c[1], c[2], a))
+  }
+
+  private each(x0: number, y0: number, x1: number, y1: number, much: Much, put: (x: number, y: number, a: number) => void): void {
+    for (let y = Math.max(0, Math.floor(y0)); y <= Math.min(this.h - 1, y1); y++) {
+      for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(this.w - 1, x1); x++) {
+        const a = much(x, y, BAYER[((y & 3) << 2) | (x & 3)])
+        if (a > 0) {
+          put(x, y, a)
+        }
+      }
+    }
   }
 
   /* Light laid over what is there. */

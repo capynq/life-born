@@ -2,6 +2,7 @@ import { bayer, clamp, smooth } from '../base/math'
 import type { Screen } from '../base/screen'
 import { SILL } from '../dash/dash.constants'
 import type { Cell, Here } from '../land/here'
+import type { Near } from '../land/near/near'
 import { LOW } from '../land/land.constants'
 import { placeOnGround } from '../land/spread'
 import { cloud } from '../land/view/puff'
@@ -23,24 +24,27 @@ interface Whose {
   many: number
 }
 
-/* The smoke of the nearest people one does not see from here: it stands at the edge of the picture, on the side they live on. */
+/* The smoke of the nearest people one does not see from here: it stands at the edge of the picture, on the side they live on, and is no larger from near: it is a sign. */
 export class Afar {
   whose: Whose | null = null
-  /* Its foot on the screen, and how much of it is seen. */
+  /* Its foot on the sheet and in the picture, and how much of it is seen. */
   readonly foot = { x: 0, y: 0 }
+  readonly on = { x: 0, y: 0 }
   share = 0
+  /* How large a cell of the sheet is in the picture. */
+  private z = 1
   private up = 0
   private pushed = 0
   private known: { people: People; spot: number; whose: Whose | null } | null = null
 
   constructor(private readonly here: Here) {}
 
-  /* `size` is the picture, `sill` how far her sill stands in it; `people` those the world has now. */
-  step(dt: number, people: People | null, size: { w: number; h: number }, sill: number): void {
+  /* `near` is how one looks, `sill` how far her sill stands in the picture; `people` those the world has now. */
+  step(dt: number, people: People | null, near: Near, sill: number): void {
     const next = this.find(people)
     this.up = next === null ? 0 : clamp(this.up + dt / AFAR.rises)
     this.whose = next
-    this.share = next === null ? 0 : this.up * this.place(next, size, sill)
+    this.share = next === null ? 0 : this.up * this.place(next, near, sill)
   }
 
   leave(): void {
@@ -73,21 +77,26 @@ export class Afar {
   }
 
   /* Puts its foot where the way to them leaves the picture; how plainly it is seen from here comes back. */
-  private place({ at, hamlet }: Whose, { w, h }: { w: number; h: number }, sill: number): number {
-    const { here, foot } = this
-    const dx = here.x(at.col) - w / 2
-    const dy = here.flat(at.row) - h / 2
+  private place({ at, hamlet }: Whose, near: Near, sill: number): number {
+    const { here, foot, on } = this
+    const { z, fx, fy, picture: { w, h } } = near
+    const dx = near.across(here.x(at.col)) - w / 2
+    const dy = near.down(here.flat(at.row)) - h / 2
     const low = h / 2 - AFAR.foot - SILL.high * sill
     const s = Math.min((w / 2 - AFAR.side) / Math.max(1, Math.abs(dx)), (dy < 0 ? h / 2 - AFAR.top : low) / Math.max(1, Math.abs(dy)))
-    foot.x = Math.round(w / 2 + dx * s)
-    foot.y = Math.round(h / 2 + dy * s)
-    return hamlet === null ? 1 : smooth(0, AFAR.near, Math.hypot(dx, dy) * (1 - s))
+    on.x = Math.round(w / 2 + dx * s)
+    on.y = Math.round(h / 2 + dy * s)
+    this.z = z
+    foot.x = fx + on.x / z
+    foot.y = fy + on.y / z
+    return hamlet === null ? 1 : smooth(0, AFAR.near, (Math.hypot(dx, dy) * (1 - s)) / z)
   }
 
-  /* On the smoke, in cells of the screen. */
+  /* On the smoke, in cells of the sheet. */
   hit(x: number, y: number): boolean {
-    const { foot, share } = this
-    return share > AFAR.seen && Math.abs(x - foot.x) < AFAR.half && y < foot.y + AFAR.foot && y > foot.y - AFAR.high - 6
+    const { foot, share, z } = this
+    const up = (foot.y - y) * z
+    return share > AFAR.seen && Math.abs(x - foot.x) * z < AFAR.half && up > -AFAR.foot && up < AFAR.high + 6
   }
 
   /* She is flown on against the edge of the ground, toward them. */
@@ -105,8 +114,14 @@ export class Afar {
     return this.pushed > AFAR.push
   }
 
+  /* The rows of the picture it takes. */
+  get rows(): { from: number; to: number } {
+    return { from: this.on.y - AFAR.high - AFAR.foot, to: this.on.y + AFAR.foot }
+  }
+
+  /* Straight onto the picture, as its light. */
   paint(p: Screen, t: number): void {
-    const { share, foot: { x, y }, whose, here } = this
+    const { share, on: { x, y }, whose, here } = this
     if (whose === null || share <= 0.02) {
       return
     }
@@ -120,7 +135,7 @@ export class Afar {
   /* By night their fire is a spark at its foot. */
   glow(p: Screen, t: number, night: number): void {
     if (night > 0.05 && this.share > 0.3) {
-      p.glow(this.foot.x, this.foot.y - 2, AFAR.ember, EMBER, AFAR.lit * night * this.share * swayOf(t, 3), 5)
+      p.glow(this.on.x, this.on.y - 2, AFAR.ember, EMBER, AFAR.lit * night * this.share * swayOf(t, 3), 5)
     }
   }
 }

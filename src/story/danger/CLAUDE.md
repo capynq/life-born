@@ -10,6 +10,9 @@ A burning rock now and then over a village he knows, and the glove that answers 
 - `impact.ts` sends HEAT and PUSH by whoever sent the rock there. A house it hits unpushed is nobody's deed; one he pushed it on is his.
 - The light of a hit (`FLASH`) runs in real time, for all else holds its breath then (`slowed`). Its bright core lasts three frames, then only the ring is left.
 - `view/trail.ts`: smoke is thinned by a pattern each ball owns and carries along. Never by the picture's own dither: old smoke then breaks up in rows.
+- From near `view/near/` draws the rock and the scars in points, `glove/near/` the wave, `village/folk/near/fineFlame.ts` the flames. Each lies on the same cells as its drawing from afar, so what a push or the water hits is what one sees (`tests/story-near-danger.test.ts`).
+- While a rock falls the near view eases back until he and the spot fit, and returns after; a turn of the wheel by hand wins. Jolts are smaller from near (`KEEPS.jolts`), inside the sheet's margin.
+- Speed: with a rock over a burning village about twice a calm frame; its light over the whole picture (`view/dawn.ts`) is the largest part.
 - `cues.ts` tells the hints what to say of rock and fire; their films are `hints/film/dangerFilms.ts`.
 
 ## Folk

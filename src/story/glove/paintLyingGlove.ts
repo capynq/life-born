@@ -1,4 +1,6 @@
 import type { Screen } from '../base/screen'
+import { paintCut } from '../land/near/fineCut'
+import { NearScreen } from '../land/near/nearScreen'
 import { COPPER, DARK, LIGHT } from './glove.constants'
 
 /* A glove of copper lying on its back, a lamp in its palm and the fingers half open. */
@@ -9,6 +11,11 @@ export function paintLyingGlove(p: Screen, X: number, Y: number, t: number, shin
   const at = (i: number, j: number): string => ROWS[j]?.[i] ?? '.'
   const breath = 0.5 + 0.5 * Math.sin(t * 2.1)
   p.glow(X, Y - 3, 20, LIGHT, 0.24 + 0.16 * shine * breath, 5)
+  if (p instanceof NearScreen && p.fine > 1) {
+    paintCut(p, 'glove', { rows: ROWS, inks: COPPER, grain: 0.14, ragged: 0.2 }, X - 7, Y - 9)
+    p.glow(X - 1, Y - 4, 7, LIGHT, 0.35 + 0.3 * breath, 4)
+    return
+  }
   for (let j = -1; j <= ROWS.length; j++) {
     for (let i = -1; i <= ROWS[0].length; i++) {
       const c = at(i, j)

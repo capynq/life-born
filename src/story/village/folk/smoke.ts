@@ -1,7 +1,9 @@
 import { bayer, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { Here } from '../../land/here'
+import { NearScreen } from '../../land/near/nearScreen'
 import { CURL, SMOKE } from './folk.constants'
+import { finePlume } from './near/finePlume'
 
 export interface Plume {
   /* Its foot on the screen. */
@@ -26,6 +28,10 @@ export function paintPlume(p: Screen, { x, y, high, from, to, seed, row, ink = S
   }
   const s = seed % 97
   const end = Math.min(high, Math.round(y) + 1)
+  if (p instanceof NearScreen && p.fine > 1) {
+    p.smoothly(() => finePlume(p, { x, y, high, from, to, seed, row, ink, much }, t, here, { from: Math.max(0, Math.round(y) - p.h + 1), end }))
+    return
+  }
   for (let j = Math.max(0, Math.round(y) - p.h + 1); j < end; j++) {
     const f = j / high
     const sway = Math.sin(t * CURL.fast - f * 4.6 + s) * f * CURL.wide + Math.sin(t * CURL.slow + f * 8 + s * 2) * f * CURL.more

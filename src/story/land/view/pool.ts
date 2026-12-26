@@ -1,11 +1,16 @@
 import { bayer, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
+import { NearScreen } from '../near/nearScreen'
 
 const FLAT = 0.62
 
 /* Light that lies on the ground: a round one seen aslant, in a few dithered steps. */
 export function pool(s: Screen, x: number, y: number, r: number, c: RGB, strength: number, steps = 5): void {
   if (strength <= 0.01) {
+    return
+  }
+  if (s instanceof NearScreen && s.fine > 1) {
+    s.glow(x, y, r, c, strength, steps, FLAT)
     return
   }
   const high = r * FLAT

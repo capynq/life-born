@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import type { WorldPlace } from '../src/app/worldWatch'
 import { WORLD_CITY_NAMES, WORLD_CLASS_CODES, WORLD_REGION_COLUMNS, WORLD_ROW_NAMES } from '../src/features/worlds/frame'
 import { planetOf } from '../src/features/worlds/script'
+import { Near } from '../src/story/land/near/near'
 import { Afar } from '../src/story/village/afar'
 import { inHomes, overHomes } from '../src/story/village/homes'
 import { NO_ID } from '../src/story/hands/things/load'
@@ -369,7 +370,7 @@ describe('smoke beyond the picture', () => {
     Object.assign(here.view, { cx: MIDDLE.col, cy: MIDDLE.row, sx: 360, sy: 225, z: 1 })
     const afar = new Afar(here)
     for (let k = 0; k < 60; k++) {
-      afar.step(0.1, people, SIZE, 0)
+      afar.step(0.1, people, new Near(), 0)
     }
     return { here, afar }
   }

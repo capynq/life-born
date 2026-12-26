@@ -10,7 +10,7 @@ import { paintDusk } from './dusk'
 import { paintHolo } from './holo/paintHolo'
 import { paintBeam, paintGleam } from './paintScan'
 import type { Look, Sight } from './pick'
-import { Ray, type Spot } from './ray'
+import { Ray, type Onto, type Spot } from './ray'
 import { AGE_INK, DUSK, GLASS, OWN_ID, SIZE, TELLS, WORDS } from './scan.constants'
 import { sightsOf } from './sights'
 import { stuffsOf, type Stuff } from './stuffs'
@@ -120,10 +120,14 @@ export class Scan {
     this.growing.paint(p, this.shows)
     ray.shine(p, hand)
     this.gleam(p, ray.sight)
+  }
+
+  /* What it tells of them, in a drawing and a word, that are no larger from near. */
+  show(p: Screen, hand: Spot, onto: Onto): void {
     if (this.whole > 0) {
-      this.showWhole(p)
+      this.showWhole(p, onto)
     } else {
-      ray.show(p, hand)
+      this.ray.show(p, hand, onto)
     }
   }
 
@@ -141,7 +145,7 @@ export class Scan {
   }
 
   /* She rises out of the wreck as she once was, and her age is written over her. */
-  private showWhole(p: Screen): void {
+  private showWhole(p: Screen, onto: Onto): void {
     const { here, yard } = this.works.bench
     const { wreck } = yard
     if (wreck === null) {
@@ -149,8 +153,8 @@ export class Scan {
     }
     const { models, letters, t } = this.ray
     const f = smooth(0, TELLS.grows, this.whole)
-    const x0 = here.x(wreck.col)
-    const y0 = here.y(wreck.row, wreck.col) - 6
+    const x0 = onto.x(wreck.col)
+    const y0 = onto.y(wreck.row - here.height(wreck.col, wreck.row) - 6)
     const x = clamp(x0, SIZE.ship + 22, p.w - SIZE.ship - 22)
     const y = clamp(y0 - SIZE.over + 6, SIZE.ship + 18, p.h - 90)
     paintBeam(p, { x0, y0, x1: x, y1: y + 14, wide: 40 }, GLASS, f)

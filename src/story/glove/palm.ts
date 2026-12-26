@@ -165,6 +165,8 @@ export class Palm {
   /* What goes on after the press, once he has made his step. */
   rest(dt: number): void {
     this.t += dt
+    this.bench.pilot.gloved = this.worn
+    this.bench.pilot.lit = Math.max(this.share, this.recoil)
     this.recoil = Math.max(0, this.recoil - dt / KICK.poses)
     this.jolt = Math.max(0, this.jolt - dt * KICK.calms * KICK.jolt)
     if (this.share > 0 || this.recoil > 0) {
