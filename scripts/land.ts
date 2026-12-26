@@ -2,6 +2,8 @@ import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { listGrowth, withTightList } from './checks/rules'
 import { LIST_FILE } from './checks/rules/limits.constants'
+import { EXIT } from './guard/guard.constants'
+import { nested } from './guard/run'
 import { commit, type Landed } from './land/commit'
 import { assertUnmoved, COPY_ENV, freeze, headMoved, makeTemp, refreeze, removeTemp, type Frozen } from './land/freeze'
 import { gitAt, Refusal, type Git } from './land/git'
@@ -16,6 +18,8 @@ import { onExit, run } from './lib/run'
    When HEAD moved meanwhile past commits that share no file, the files are frozen again over it and the tests both can move are run.
    Exit 1: nothing was committed. Exit 3: committed, but the index needs the repair it prints. */
 
+/* A guard kills, and could part the branch's move from the index's refresh. Its verify books its own place, after the files are frozen. */
+const INSIDE = 'refused: land runs by itself, with no guard before it: its verify books a place of its own'
 const USAGE = 'usage: bun run land -- [--quick] [--dry] [--accept-new] -F <message file> <file>...'
 const MOVES = 3
 
@@ -54,7 +58,7 @@ function readMessage(file: string): string {
 
 async function verify(frozen: Frozen, args: string[]): Promise<void> {
   const ran = await run([process.execPath, 'run', 'verify', ...(args.length > 0 ? ['--', ...args] : [])], { cwd: frozen.copy, show: true, env: COPY_ENV })
-  if (ran.code !== 0) throw new Refusal('not landed: verify failed')
+  if (ran.code !== 0) throw new Refusal(ran.code === EXIT.refused ? 'not landed: verify got no place, see the line above' : 'not landed: verify failed')
 }
 
 function listFile(frozen: Frozen, name: string, files: string[]): string {
@@ -134,6 +138,7 @@ async function settle(git: Git, first: Frozen, asked: Asked): Promise<Landed | n
 }
 
 async function land(cwd: string): Promise<void> {
+  if (nested() && process.env.NODE_ENV !== 'test') throw new Refusal(INSIDE)
   const asked = parse(process.argv.slice(2))
   const top = await run(['git', 'rev-parse', '--show-toplevel'], { cwd })
   if (top.code !== 0) throw new Refusal('refused: not in a git repository')

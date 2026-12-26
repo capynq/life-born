@@ -1,7 +1,8 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { availableParallelism, loadavg, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { elapsed, lastLines, run } from '../lib/run'
+import { GIB, TEST_PROCESS_GB, gbText } from '../guard/guard.constants'
+import { elapsed, lastLines, run, type Ran } from '../lib/run'
 import { OPTIONAL_TESTS } from './optional'
 
 /* One bun test process over named files, read back from its text output and its junit report. It is trusted only when both say every file ran a test. */
@@ -21,6 +22,8 @@ export interface TestRun {
   failures: Failure[]
   seconds: number
   ok: boolean
+  /* The most the process was seen to hold. */
+  gb?: number
 }
 
 export interface Output {
@@ -117,23 +120,30 @@ const MOST_STRETCH = 6
 
 export const perTestMs = (load = loadavg()[0], cores = availableParallelism()): number => Math.round(PER_TEST_MS * Math.min(MOST_STRETCH, Math.max(1, load / cores)))
 
+/* Why a run was killed from outside, or null when it ended by itself. */
+function cutShort(ran: Ran, timeout: number | undefined): string | null {
+  if (ran.overMemory !== undefined) return `held ${gbText(ran.overMemory)}, over ${TEST_PROCESS_GB} GB, and was killed`
+  return ran.timedOut ? `did not finish within ${elapsed(timeout ?? 0)} and was killed` : null
+}
+
 export async function bunTest(root: string, files: string[], env: Record<string, string> = {}, timeout?: number, testMs = SHARD_TEST_MS): Promise<TestRun> {
   const dir = mkdtempSync(join(tmpdir(), 'verify-'))
   const report = join(dir, 'junit.xml')
   try {
     /* Told that an agent is reading, bun names only what failed, and a killed run would not say which file it was in. */
     const plain = { CLAUDECODE: undefined, AGENT: undefined, ...env }
-    const ran = await run([process.execPath, 'test', ...files.map((f) => `./${f}`), `--timeout=${testMs}`, '--reporter=junit', `--reporter-outfile=${report}`], { cwd: root, env: plain, timeout })
+    const ran = await run([process.execPath, 'test', ...files.map((f) => `./${f}`), `--timeout=${testMs}`, '--reporter=junit', `--reporter-outfile=${report}`], { cwd: root, env: plain, timeout, maxBytes: TEST_PROCESS_GB * GIB })
     const read = readOutput(ran.output)
     let perFile = new Map<string, FileTests>()
     try {
       perFile = testsPerFile(readFileSync(report, 'utf8'))
     } catch {}
-    const short = ran.timedOut
-      ? [whole(read.last || files.join(' '), `did not finish within ${elapsed(timeout ?? 0)} and was killed${read.last ? `, ${files.length} files in the run, this one last started` : ''}\n${lastLines(ran.output, 15).join('\n')}`)]
+    const cut = cutShort(ran, timeout)
+    const short = cut
+      ? [whole(read.last || files.join(' '), `${cut}${read.last ? `, ${files.length} files in the run, this one last started` : ''}\n${lastLines(ran.output, 15).join('\n')}`)]
       : shortfalls(files, ran.code, read, perFile, ran.output, env.LONG_GOLDEN ? {} : OPTIONAL_TESTS)
     const failures = [...read.failures, ...short]
-    return { pass: read.pass, fail: read.fail, skip: read.skip, failures, seconds: ran.seconds, ok: ran.code === 0 && failures.length === 0 }
+    return { pass: read.pass, fail: read.fail, skip: read.skip, failures, seconds: ran.seconds, ok: ran.code === 0 && failures.length === 0, gb: (ran.peakBytes ?? 0) / GIB }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

@@ -17,10 +17,10 @@ description: Check that a sim change in Life-Born keeps its speed - run scripts/
 Two steps, both at `nice -n 19`, in the foreground or as one background command, never with a waiter.
 
 1. Track, each arm on its own universe, 6 gravity helpers by default:
-   `MODE=track ARMS=base=<dir>,new=$PWD,base2=<dir2> SEEDS=1,2,3 OUT=<scratch dir> bun scripts/speedLock.ts`
+   `MODE=track ARMS=base=<dir>,new=$PWD,base2=<dir2> SEEDS=1,2,3 OUT=<scratch dir> bun run guard -- --gb 8 --time 3600 bun scripts/speedLock.ts`
    It runs to the last mark (`MARKS`, default 1800,3600,5400,7200 game-s), reports every `WINDOW` (600) game-s and saves each arm at each mark. This is long: lower `MARKS` or `SEEDS` for a first look.
 2. Marks, each arm resumes its own save and takes `STEPS` (600) steps in `CHUNK` (300) turns after `WARM` steps, 0 helpers by default:
-   `MODE=marks ARMS=... FROM=base2=base OUT=<same dir> bun scripts/speedLock.ts`
+   `MODE=marks ARMS=... FROM=base2=base OUT=<same dir> bun run guard -- --gb 8 --time 3600 bun scripts/speedLock.ts`
 
 A bit-identical performance change only needs equal states: the mark hashes of `base` and `new` must be equal in track, and `FROM=new=base,base2=base` times all arms on the same save. A result-changing change is timed on each arm's own trajectory and saves.
 

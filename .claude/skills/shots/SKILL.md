@@ -5,7 +5,7 @@ description: In-game screenshots, zoom sweeps and gifs of Life-Born from a plan 
 
 # Screenshots from a plan
 
-1. `bun scripts/shots.ts <plan.json> [--before <commit or folder>] --out <dir>`. Put the plan and the output in your scratch folder.
+1. `bun run guard -- --time 1800 bun scripts/shots.ts <plan.json> [--before <commit or folder>] --out <dir>`. Put the plan and the output in your scratch folder.
 2. It freezes a copy of the working tree and runs its own Vite on a 52xx port; `--before` adds a second copy. Edit on while it shoots.
 3. It takes the browser lock itself, in turns under 2 minutes. `SHOTS_LOCK` names another lock folder; `SHOTS_WAIT_MS` bounds the wait (10 minutes).
 4. Out, in `<dir>`: `sheet.png` (before beside after), each single picture (`<name>.png`), and a `<name>.gif` for each film, whose frames are in `<dir>/frames`. A run first removes the files its plan writes. Any failed picture: exit 1 with the reason. A shot cannot be named `sheet`.

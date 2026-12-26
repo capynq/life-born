@@ -12,14 +12,16 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 - `bun run check`: types, comments, file size, unused code, import direction and loops, task board; about 2 s. A new hand-run script needs an entry in `scripts/checks/unused.list.ts`.
 - `bun run verify`: check, all tests, timing tests alone, long goldens, build; 6 to 13 minutes. `-- --head` does it for the last commit in a clean copy, in the background. `--changed` runs only the tests a change can move. A timing test that passes on its one rerun is reported as `FLAKY`; a new wall-clock test goes in `scripts/verify/timing.ts`.
 - `bun run land -- [--quick] [--dry] -F <message file> <files...>`: verifies HEAD plus exactly those files in a clean copy, then commits them. `--quick` runs check, the tests the change can move and the build, and owes a full run. Files only, no folders. It never pushes.
-- `bun test tests/galaxy-outline.test.ts`: one file; `-t "name"` filters.
-- `bun run typecheck`, `bun run build`
+- `bun run guard -- bun test tests/galaxy-outline.test.ts`: one file; `-t "name"` filters.
+- `bun run typecheck`, `bun run guard -- bun run build`
 - `bun run board`: regenerates `tasks/BOARD.md`; `bun run board check` verifies it.
 
 ## Ports and processes
 
 - **Ports 5173 and 5174 are the owner's.** Never start or stop anything there. 5173 serves the working tree, so uncommitted edits are live for them.
 - Your own Vite uses a port in 52xx: `VPORT=5250 VCACHE=<dir outside the repo> node_modules/.bin/vite --config scripts/vite.fonts.mjs`.
+- Probes and tests go through the guard: `bun run guard -- [--gb 4] [--time 600] [--wait <s>] <command>`. It books memory from one budget for the machine (20 GB, 3 runs), kills a run over what it booked, its time or 40 processes (verify: 200), and runs it at nice 19; a hook refuses a heavy command without it. `verify` and `land` book their own, 10 GB (`--quick`, `--changed`: 8), so one full run at a time.
+- A probe is one copy, and its script sets an end to its own loops.
 - Kill only processes you started. Heavy commands run at `nice -n 19` while the owner is at the computer, 10 when they are out.
 - A command refused after a hook rewrote it is reissued once, exactly. Refused again: stop and report; never work around a refusal.
 

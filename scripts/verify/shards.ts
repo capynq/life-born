@@ -7,17 +7,19 @@ export type Durations = Record<string, number>
 
 export const DURATIONS_FILE = 'scripts/verify/durations.json'
 
-export function loadDurations(root: string): Durations {
-  const file = join(root, DURATIONS_FILE)
+/* A number a test file, kept as JSON: its seconds here, its memory in limits.ts. */
+export function loadDurations(root: string, kept = DURATIONS_FILE): Durations {
+  const file = join(root, kept)
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Durations) : {}
 }
 
-export function saveDurations(root: string, durations: Durations): void {
+export function saveDurations(root: string, durations: Durations, kept = DURATIONS_FILE, places = 1): void {
+  const scale = 10 ** places
   const lines = Object.keys(durations)
     .filter((file) => existsSync(join(root, file)))
     .sort()
-    .map((file) => `  ${JSON.stringify(file)}: ${Math.round(durations[file] * 10) / 10}`)
-  writeFileSync(join(root, DURATIONS_FILE), `{\n${lines.join(',\n')}\n}\n`)
+    .map((file) => `  ${JSON.stringify(file)}: ${Math.round(durations[file] * scale) / scale}`)
+  writeFileSync(join(root, kept), `{\n${lines.join(',\n')}\n}\n`)
 }
 
 export function medianOf(files: string[], durations: Durations): number {

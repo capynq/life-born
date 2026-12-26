@@ -1,12 +1,14 @@
 import { readdirSync } from 'node:fs'
 import { getPriority, setPriority } from 'node:os'
+import { GB_ENV, SMALL_VERIFY_GB, VERIFY_LIMITS } from './guard/guard.constants'
+import { underGuard } from './guard/under'
 import { Refusal } from './land/git'
 import { elapsed, lastLines, onExit, run, type Ran } from './lib/run'
 import { changedFiles } from './verify/affected'
 import { bunTest, perTestMs, type TestRun } from './verify/bunTest'
 import { verifyHead } from './verify/head'
 import { company, jobCount, readMachine } from './verify/jobs'
-import { BUILD_LIMIT, CHECK_LIMIT, LONG_LIMIT, testLimit } from './verify/limits'
+import { batches, BUILD_LIMIT, CHECK_LIMIT, LIGHT_GB, LONG_LIMIT, shareCount, testLimit, WEIGHTS_FILE, type Weights } from './verify/limits'
 import { parseOptions, USAGE } from './verify/options'
 import { writeReport } from './verify/report'
 import { afterSecondLook, onceOrTwice, starved } from './verify/rerun'
@@ -18,7 +20,7 @@ import { TIMING } from './verify/timing'
    --changed   only the test files a change can move; no long goldens, no build
    --quick     those files and the build; a sim change keeps its goldens (--files <list> in place of git, --beside <list> takes only the tests both lists move)
    --head      the full run over HEAD in a clean copy, then settles the list of commits landed without one
-   --record    one process a file, and write how long each took to scripts/verify/durations.json
+   --record    one process a file, and write how long each took to scripts/verify/durations.json and how much it held to memory.json
    --nice <n>  priority (default 19; 0 keeps the shell's) */
 
 const RECORD_SHARES = 4
@@ -30,6 +32,8 @@ if (!options) {
   process.exit(2)
 }
 const { mode, record, nice, report } = options
+const limits = mode === 'quick' || mode === 'changed' ? { ...VERIFY_LIMITS, gb: SMALL_VERIFY_GB } : VERIFY_LIMITS
+await underGuard(limits, nice)
 /* Only ever nicer: a shell may have started this above 19 already, and going back down is refused. */
 if (nice > getPriority()) setPriority(0, nice)
 
@@ -69,19 +73,25 @@ function finish(noTests = false): never {
   process.exit(failedParts.length === 0 ? 0 : 1)
 }
 
-async function shardedTests(files: string[], durations: Durations, shares: number): Promise<TestRun[]> {
-  if (!record) return Promise.all(split(files, durations, shares).map((list) => bunTest(root, list, {}, testLimit(list, durations))))
-  const queue = split(files, durations, 1)[0] ?? []
+/* `shares` processes at a time, each on the next list until none is left. */
+async function shardedTests(lists: string[][], durations: Durations, shares: number): Promise<TestRun[]> {
+  const queue = [...lists]
   const runs: TestRun[] = []
   const worker = async (): Promise<void> => {
-    for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
-      const result = await bunTest(root, [file], {}, testLimit([file], durations))
-      if (result.ok) durations[file] = result.seconds
+    for (let list = queue.shift(); list !== undefined; list = queue.shift()) {
+      const result = await bunTest(root, list, {}, testLimit(list, durations))
+      if (record && result.ok) keep(list[0], result, durations)
       runs.push(result)
     }
   }
   await Promise.all(Array.from({ length: shares }, worker))
   return runs
+}
+
+function keep(file: string, result: TestRun, durations: Durations): void {
+  durations[file] = result.seconds
+  if ((result.gb ?? 0) > LIGHT_GB) weights[file] = result.gb ?? 0
+  else delete weights[file]
 }
 
 async function timingTests(files: string[], durations: Durations): Promise<{ runs: TestRun[]; passedAlone: string[] }> {
@@ -128,25 +138,29 @@ const changed = mode === 'full' ? [] : options.files ? listIn(options.files) : a
 const beside = options.beside ? listIn(options.beside) : undefined
 const { tests: chosen, long } = selection(root, all, mode, { files: changed, beside })
 const durations = loadDurations(root)
+const weights: Weights = loadDurations(root, WEIGHTS_FILE)
 const timed = chosen.filter((f) => f in TIMING)
 /* A long file holds its short cases too. A recording times every file, so there it stays. */
 const rest = chosen.filter((f) => !(f in TIMING) && (record || !long.includes(f)))
 
-/* The long goldens take one of the places beside the shards. */
-const jobs = record ? RECORD_SHARES : jobCount(readMachine(), machine.taken())
-machine.hold(jobs)
-const shares = Math.max(1, jobs - (long.length > 0 && !record ? 1 : 0))
+/* The long goldens take one of the places beside the shards, and of the booked memory. */
+const longBeside = long.length > 0 && !record
+const booked = Number(process.env[GB_ENV]) || limits.gb
+const shares = record ? RECORD_SHARES : shareCount(booked, jobCount(readMachine(), machine.taken()), longBeside)
+machine.hold(shares + (longBeside ? 1 : 0))
+const lists = record ? (split(rest, durations, 1)[0] ?? []).map((file) => [file]) : batches(rest, durations, weights)
 
 async function shardPart(): Promise<{ runs: TestRun[]; took: string }> {
   const from = performance.now()
-  const runs = rest.length === 0 ? [] : await shardedTests(rest, durations, shares)
+  const runs = await shardedTests(lists, durations, shares)
   return { runs, took: since(from) }
 }
 
 /* Said after the long goldens have ended, so that a file tried again has the machine to itself. */
 async function reportShards({ runs, took }: { runs: TestRun[]; took: string }): Promise<void> {
   if (rest.length === 0) return part('tests', null, `0 of ${all.length} files selected, nothing run`)
-  const detail = `${rest.length} of ${all.length} files over ${Math.min(shares, rest.length)} processes, ${counts(runs)} (${took})`
+  const most = Math.max(...runs.map((r) => r.gb ?? 0))
+  const detail = `${rest.length} of ${all.length} files in ${lists.length} processes, ${Math.min(shares, lists.length)} at once, at most ${most.toFixed(1)} GB in one, ${counts(runs)} (${took})`
   const again = starved(runs)
   if (again.length === 0) return part('tests', runs.every((r) => r.ok), detail, failureNotes(runs))
   await machine.untilAlone()
@@ -184,7 +198,8 @@ if (timed.length === 0) {
 
 if (record) {
   saveDurations(root, durations)
-  console.log(`durations written to ${DURATIONS_FILE}`)
+  saveDurations(root, weights, WEIGHTS_FILE, 2)
+  console.log(`durations written to ${DURATIONS_FILE}, memory to ${WEIGHTS_FILE}`)
 }
 
 if (mode === 'changed') {

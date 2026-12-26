@@ -25,6 +25,7 @@ Processes
 - Never touch ports 5173 or 5174. Your own Vite: a port in 52xx, `VPORT=<52xx> VCACHE=<scratch dir> node_modules/.bin/vite --config scripts/vite.fonts.mjs`. Stop it when done. Kill only processes you started, after checking their parent pid and cwd.
 - One headless Chrome at a time: `mkdir -p out && mkdir out/browser.lock` (or the lock your brief names), `rmdir` on every exit path, turns of about 2 minutes. Stale: older than 90 s and `pgrep -f 'MacOS/Google Chrome .*--headless'` finds nothing twice, 15 s apart; then you may remove it. If you cannot get it, say so instead of running without it.
 - `nice -n 19` on heavy commands, or 10 only if the brief says the owner is out.
+- Probes and tests go through `bun run guard -- <command>` (`--gb 4 --time 600` by default); a probe is one copy, and its script sets an end to its own loops.
 - No background waiters: no background `sleep`, `tail -f` or second waiter. Wait with one bounded foreground command.
 - A refused command (a hook may rewrite it) is reissued once, exactly. Refused again: stop and report. Never work around a refusal.
 

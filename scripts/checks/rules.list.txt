@@ -119,10 +119,9 @@ double-cast src/worker/gravityHelper.worker.ts - 1 1810t4bfudt1e
 double-cast src/worker/sim.worker.ts - 1 zmmbvd12nidw
 empty-catch scripts/guideScenes.ts - 1 1pb5kc559lwwy
 empty-catch scripts/land/freeze.ts - 1 wyzhjpxag8g0
-empty-catch scripts/lib/run.ts - 1 2w55njnck2t6s
 empty-catch scripts/shots/aim.ts - 1 dqs3nlovpm52
 empty-catch scripts/shots/turn.ts - 1 2fkpy38j7gnzx
-empty-catch scripts/verify/bunTest.ts - 1 3oyfqz5w4l5tf
+empty-catch scripts/verify/bunTest.ts - 1 fuw4ekadvmsa
 empty-catch scripts/wheelDriftProbe.ts - 2 ax5sjgf2t6hg
 empty-catch src/save/startup.ts - 1 26wo3wx9eltlu
 file-classes src/app/fateCountdown.ts - 2 1cvd44ahk3q6e

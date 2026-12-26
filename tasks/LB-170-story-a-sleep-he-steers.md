@@ -1,0 +1,28 @@
+---
+id: LB-170
+title: Story: a sleep he steers
+kind: task
+status: next
+priority: P0
+size: M
+area: [ui]
+depends: [LB-167]
+owner:
+created: 2026-12-26
+done:
+---
+## Why
+
+The owner, playing (2026-12-26): "about sleep, I think it shouldn't be such non-controllable... we should indicate how many years passed, so we can survive and wake up until civilization became like not just village but some city and so on. And we should wake up when something coming, and the speed itself should be regulated. We should have more control on it."
+
+Today a sleep lasts as long as the button or key is held, at a pace he does not choose, and no years are shown.
+
+## Done when
+
+- [ ] One press lies him down, one press wakes him at once; nothing has to be held.
+- [ ] The years that have passed are read plainly while he sleeps, and stay a moment after he wakes.
+- [ ] He sets the pace as he sleeps, slower and faster, from years to ages, and sees which pace it is; it starts gently.
+- [ ] He sees what the place is growing to: village, town, city, and may choose to sleep until the next of them.
+- [ ] He is woken when something comes, and sees at once what: a new stage of the people, strangers or ships, war, fire, a falling rock, life rising or dying, the star growing hot. The same thing does not wake him again and again.
+- [ ] At a slow pace the land and the village are seen to change without jumps; the pace never costs frames.
+- [ ] Keys and signs follow the one table (LB-169).
