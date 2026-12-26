@@ -6,6 +6,7 @@ import { WorldNews } from '../src/story/play/worldNews'
 import { rigPrepsOf } from '../src/story/globes/rigPreps'
 import { Sleep } from '../src/story/land/aboard/sleep'
 import { SLEEP } from '../src/story/land/aboard/aboard.constants'
+import { AGE, HERE } from '../src/story/land/aboard/steer/night'
 import { bakeGround } from '../src/story/land/ground/bakeGround'
 import { canLand, groundWorldOf, isOpenWater } from '../src/story/land/ground/groundWorld'
 import type { Ground } from '../src/story/land/ground/ground'
@@ -20,7 +21,8 @@ import { wreckWorldOf } from '../src/story/play/wreckWorld'
 import { tellOf } from '../src/story/scan/space/tells'
 import { TELL } from '../src/story/scan/space/space.constants'
 import { starFactsAt } from '../src/story/system/starFacts'
-import { yearsToTurn } from '../src/story/system/turn'
+import { Kind } from '../src/sim/bodies'
+import { yearsToEnd, yearsToTurn } from '../src/story/system/turn'
 import { modeOfState } from '../src/systems/habitability'
 import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 import { flownSystem, firstStar, openAge600 } from './helpers/storyStar'
@@ -56,12 +58,23 @@ describe('a living world that will grow too hot', () => {
     expect(modeOfState(later(turn + 2e6).state)).toBe(0)
   })
 
+  test('the star itself burns for a while longer, and each year that passes is one less', () => {
+    const end = yearsToEnd(frame, seed, index)!
+    expect(end).toBeGreaterThan(turn)
+    const age = Float32Array.from(frame.age)
+    age[index] += 1e9 / YEARS_PER_GAME_SECOND
+    expect(Math.abs(end - 1e9 - yearsToEnd({ ...frame, age }, seed, index)!)).toBeLessThan(1e4)
+    const kind = frame.kind.slice()
+    kind[index] = Kind.WhiteDwarf
+    expect(yearsToEnd({ ...frame, kind }, seed, index)).toBeNull()
+  })
+
   test('he sleeps only to the brink of it, and past it when he lies down again', () => {
     const asked: (number | null)[] = []
     const lieDown = (...turns: number[]): number => {
       const sleep = new Sleep((year) => asked.push(year))
       for (let k = 0; k < 90; k++) {
-        sleep.step(1 / 30, { act: k === 0, rest: true, held: false } as never, false, quietNews({ turns }))
+        sleep.step(1 / 30, { act: k === 0, rest: true, held: false, click: null } as never, false, quietNews({ turns }))
       }
       return asked.at(-1)! - quietNews().year
     }
@@ -229,11 +242,22 @@ describe('who wakes him', () => {
         pump()
       }
       const { keys, fresh } = s.input as never as { keys: Set<string>; fresh: Set<string> }
-      keys.add('Space')
-      fresh.add('Space')
-      until(() => landings.asleep)
-      fresh.clear()
-      until(() => !landings.asleep)
+      const sleepOn = (): void => {
+        keys.add('Space')
+        fresh.add('Space')
+        until(() => landings.asleep)
+        keys.clear()
+        fresh.clear()
+        until(() => !landings.asleep)
+      }
+      sleepOn()
+      expect(land.board.sleep.woke).toMatchObject({ what: 'age', age: AGE.life })
+      expect(land.news.turn).toBeGreaterThan(SLEEP.brink + SLEEP.slack)
+      for (let k = 0; k < 120; k++) {
+        pump()
+      }
+      sleepOn()
+      expect(land.board.sleep.woke).toMatchObject({ what: 'sun', slot: HERE })
       expect([land.news.prep?.cls, land.news.mode]).toEqual(['temperate', 1])
       expect(land.news.turn).toBeGreaterThan(0)
       expect(land.news.turn).toBeLessThanOrEqual(SLEEP.brink + SLEEP.slack)
@@ -250,7 +274,7 @@ describe('who wakes him', () => {
     const newsOf = (lights: Float64Array) => {
       const told = { ...frame, civLights: lights, civRows: new Float64Array(0), lifeRows: new Float64Array(0) }
       const watch = new StarWatch(() => told, seed, found.facts, found.since)
-      return new WorldNews(() => told, watch, { look: () => null, isKnown: () => false } as never).of(bare.slot, -1)
+      return new WorldNews(() => told, watch, { look: () => null, isKnown: () => false, rowOf: () => null } as never).of(bare.slot, -1)
     }
     const settled = newsOf(civLights)
     expect([settled.mode, settled.rung]).toEqual([0, 0])

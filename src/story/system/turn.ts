@@ -7,6 +7,13 @@ import { lifetimeOfMass, YEARS_PER_GAME_SECOND } from '../../systems/star'
 import type { FrameData } from '../../worker/protocol'
 import { AHEAD, BURNT } from './turn.constants'
 
+/* How many years from this frame the star still burns, of two the one that keeps the worlds; null for what is no star. */
+export function yearsToEnd(frame: FrameData, seed: number, index: number): number | null {
+  const { kind, ageSeconds } = hostTimeOf(frame, index)
+  const span = lifetimeOfMass(turningMassOf(frame.mass[index], pairAt(seed, frame, index, frame.id[index])))
+  return kind === Kind.Star ? Math.max(0, span - ageSeconds) * YEARS_PER_GAME_SECOND : null
+}
+
 /* How many years from this frame the star's own brightening leaves a living world as it is: 0 once it can carry no life, null if not within reach. A `bare` one has no life of its own, only people: it is lost when it is burnt, and null once it is. Read ahead from the star's light curve on the world's present path; the sim is not run. */
 export function yearsToTurn(frame: FrameData, seed: number, index: number, planet: PlanetSpec, bare = false): number | null {
   const mass = frame.mass[index]

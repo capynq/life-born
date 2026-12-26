@@ -6,6 +6,7 @@ import type { Ages } from '../src/story/land/aboard/ages/ages'
 import { ORDERS } from '../src/story/land/aboard/ages/ages.constants'
 import { bakeAges } from '../src/story/land/aboard/ages/bakeAges'
 import { Dream } from '../src/story/land/aboard/dream'
+import { QUIET } from '../src/story/land/aboard/steer/night'
 import { bakeGround } from '../src/story/land/ground/bakeGround'
 import { MAT_LEAST, MIDDLE } from '../src/story/land/ground/ground.constants'
 import type { Ground } from '../src/story/land/ground/ground'
@@ -143,7 +144,7 @@ describe('a sleep', () => {
 test('asleep the ground has the green it has awake, the shores own and a patch far from her, until life there dies', () => {
   const living: RigPrep = { ...prep, look: { ...NEUTRAL_LOOK, life: 1 } }
   const g = bake(1)
-  const news = (extra: Partial<News>): News => ({ year: 100, turn: null, turns: [], prep: living, mode: 1, rung: 1, peopled: false, lived: false, people: null, acts: [], star: 'burns', arrived: false, sun: [255, 240, 200], ...extra })
+  const news = (extra: Partial<News>): News => ({ year: 100, turn: null, turns: [], prep: living, mode: 1, rung: 1, peopled: false, lived: false, people: null, acts: [], star: 'burns', arrived: false, night: QUIET, sun: [255, 240, 200], ...extra })
   const greenOf = (why: 'took' | 'replaced', people: People | null = null): { shown: readonly Patch[]; ages: Ages } => {
     const spread = new Spread(() => undefined)
     spread.begin(7, 1)
@@ -176,7 +177,7 @@ test('asleep the ground has the green it has awake, the shores own and a patch f
     board.dream.take(ages)
     const still = { x: 0, y: 0, keys: false, click: null, held: false, act: false, rest: false, rise: false }
     for (let k = 0; k < 110; k++) {
-      board.step(0.05, { ...still, act: k > 0, rest: k > 0 }, { ship: false, mark: false, smoke: false }, news({}))
+      board.step(0.05, { ...still, act: k === 1, rest: k > 0 && k < 20 }, { ship: false, mark: false, smoke: false }, news({}))
       const late = then !== undefined && k >= 110 - lasts
       board.live(0.05, true, false, late ? then.green : green, late ? then.news : news({}), { step: () => undefined } as never)
     }

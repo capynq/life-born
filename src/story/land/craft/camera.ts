@@ -4,7 +4,7 @@ import { jolt } from './descent'
 import { MIDDLE } from '../ground/ground.constants'
 import type { Cell, Here } from '../here'
 import type { Near } from '../near/near'
-import { KEEPS } from '../near/near.constants'
+import { BACK, GLANCES, KEEPS, NEAREST } from '../near/near.constants'
 
 const EAGER = 2.2
 /* He is seen with a little more of what lies before him, and leans toward his ship. */
@@ -25,11 +25,28 @@ export class Camera {
   private on: Cell = MIDDLE
   /* 1 while the view leans to something else, then less. */
   private loose = 0
+  /* It comes back from what woke him, and may only come as near as she stays in the picture. */
+  private back = false
 
   put(at: Cell): void {
     this.cx.put(at.col)
     this.cy.put(at.row)
     this.loose = 0
+    this.back = false
+  }
+
+  /* How near it may be now, `high` as she stands: while it goes to a `glance` at what woke him, and until it is with her again, never so near that she is out of the picture. It never draws back for that. */
+  room(near: Near, on: Cell, high: number, glance: Cell | null): number {
+    const { cx: { x: col }, cy: { x: row } } = this
+    if (!this.back && glance === null) {
+      return Infinity
+    }
+    const { picture: { w, h } } = near
+    const { x, y } = glance === null ? BACK : GLANCES
+    const off = (at: number, now: number, then = now): number => Math.max(Math.abs(at - now), Math.abs(at - then))
+    const most = Math.min((w * x) / off(on.col, col, glance?.col), (h * y) / off(on.row - high, row, glance?.row))
+    this.back = glance !== null || most < NEAREST.foot
+    return Math.max(near.z, most)
   }
 
   /* The nearer the view, the closer it keeps to him. `lean`: the middle of the picture, where something else is to be seen as well; for so long, and a moment after, he may be nearer to its rim. `high`: how high he stands, which from near takes the view up a hill with him. */

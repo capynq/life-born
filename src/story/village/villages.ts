@@ -27,11 +27,11 @@ export class Villages {
   /* How fast fire and smoke go. */
   private readonly pace: number
 
-  constructor(private readonly here: Here, tracks: Tracks, private readonly lands: Lands, rest: () => void, { calm = false, puffs = null }: { calm?: boolean; puffs?: Pick<Puffs, 'add'> | null } = {}) {
+  constructor(private readonly here: Here, tracks: Tracks, private readonly lands: Lands, { calm = false, puffs = null }: { calm?: boolean; puffs?: Pick<Puffs, 'add'> | null } = {}) {
     this.pace = calm ? FIRE.still : 1
     this.folk = new Folk(here, tracks, lands.gifts, new Sparks(puffs, calm))
     this.fires = new Fires(here)
-    this.rising = new Rising(lands, rest)
+    this.rising = new Rising(lands)
     this.afar = new Afar(here)
   }
 

@@ -159,7 +159,7 @@ describe('the cleft', () => {
 function asleep() {
   const s = landed()
   const { sleep } = s.land.board
-  const lie = { act: true, rest: true, held: false } as never
+  const lie = { act: true, rest: true, held: false, click: null } as never
   s.land.phase = 'aboard'
   s.land.board.enter()
   for (let k = 0; k < 600 && !sleep.asleep; k++) {

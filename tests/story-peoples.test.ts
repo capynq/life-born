@@ -115,8 +115,8 @@ describe('a sleep in which a people rises', () => {
   function night() {
     const lands = { now: { hamlets: [] as unknown[] }, busy: false, was: null, people: null as People | null }
     const calls: string[] = []
-    const rising = new Rising(lands as never, () => void calls.push('rest'))
-    const board = { sleep: { asleep: true }, dream: { settled: false } }
+    const rising = new Rising(lands as never)
+    const board = { sleep: { asleep: true, rest: () => void calls.push('rest') }, dream: { settled: false } }
     const hear = (seconds: number, over: Parameters<typeof quietNews>[0]): number | null => {
       for (let t = 0; t < seconds; t += 0.1) {
         if (rising.hear(0.1, quietNews(over), board as never).arrived) {
@@ -294,6 +294,9 @@ describe('the ground she stands on', () => {
       expect(says.ran).toEqual([says.ran[0], null])
       expect(scene.board.sleep.asleep).toBe(true)
       keys.keys.clear()
+      go(0.1)
+      expect(scene.board.sleep.asleep).toBe(true)
+      keys.fresh.add('Space')
       go(4)
       expect(scene.board.sleep.asleep).toBe(false)
       expect(says.ran.at(-1)).toBeNull()

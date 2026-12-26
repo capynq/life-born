@@ -12,9 +12,9 @@ export class Tempo {
     this.client.setPace(1, false, true)
   }
 
-  /* The years go by as fast as the machine makes them, on to `year`; a people that rises on `world` ends the run at its first villages. */
-  sleep(year: number, world?: { sysId: number; slot: number }): void {
-    this.client.runTo(year, undefined, world)
+  /* The years go by on to `year`, `rate` of them a second or as fast as the machine makes them; a people that rises on `world` ends the run at its first villages. */
+  sleep(year: number, world?: { sysId: number; slot: number }, rate = Infinity): void {
+    this.client.runTo(year, Number.isFinite(rate) ? rate : undefined, world)
   }
 
   /* Near a star it goes almost as fast as hers: a year in a second. */

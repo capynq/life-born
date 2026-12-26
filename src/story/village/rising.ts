@@ -8,8 +8,7 @@ export class Rising {
   private left = 0
   private phase: 'idle' | 'waits' | 'comes' | 'afar' | 'over' = 'idle'
 
-  /* `rest` lets the sim's clock go on at its own pace: at the end of a run it stands still. */
-  constructor(private readonly lands: Lands, private readonly rest: () => void) {}
+  constructor(private readonly lands: Lands) {}
 
   /* What he is told of the world, he being aboard. */
   hear(dt: number, news: News, { sleep, dream }: Pick<Aboard, 'sleep' | 'dream'>): News {
@@ -20,7 +19,7 @@ export class Rising {
     if (this.phase === 'idle' && news.arrived && news.peopled) {
       this.phase = 'waits'
       this.left = PATIENCE.waking
-      this.rest()
+      sleep.rest()
     }
     if (this.phase === 'idle') {
       return news

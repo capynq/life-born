@@ -7,7 +7,9 @@ import { MODE } from '../../systems/world/config'
 import type { Land } from '../../systems/world/land'
 import type { WorldDetail } from '../../worker/worldTables'
 import type { People, Village } from './village'
+import { WORLD_WAR_COLUMNS, WORLD_WAR_NAMES } from '../../features/worlds/frame'
 import { WORLD } from '../../systems/world/config'
+import { NEARS } from '../land/aboard/steer/steer.constants'
 import { WATCH_MS } from './village.constants'
 
 /* The year in which a people rose; null where nothing tells. */
@@ -70,6 +72,11 @@ export class VillageWatch {
     return this.watch.rowOf(sysId, slot) !== null
   }
 
+  /* The newest word of any world. */
+  rowOf(sysId: number, slot: number): WorldRow | null {
+    return this.watch.rowOf(sysId, slot)
+  }
+
   private read({ sysId, slot }: WorldPlace, nowMs: number, { year, bornIn = () => null }: When): void {
     const row = this.watch.rowOf(sysId, slot)
     const detail = this.watch.detailOf(sysId, slot)
@@ -84,6 +91,19 @@ export class VillageWatch {
   }
 }
 
+const WAR = { end: WORLD_WAR_NAMES.indexOf('end'), push: WORLD_WAR_NAMES.indexOf('push'), pushAt: WORLD_WAR_NAMES.indexOf('pushAt') } as const
+
+/* Where the wars that go on have lately taken a town. */
+function strifeOf(wars: Float64Array, year: number): ReadonlySet<number> {
+  const all = new Set<number>()
+  for (let o = 0; o < wars.length; o += WORLD_WAR_COLUMNS) {
+    if (wars[o + WAR.end] < 0 && wars[o + WAR.push] >= 0 && year - wars[o + WAR.pushAt] < NEARS.war) {
+      all.add(wars[o + WAR.push])
+    }
+  }
+  return all
+}
+
 /* The towns that stand, and the ruins until they have weathered away. Those of a people under the sea are not on this ground, and no town of one that is gone for ever still stands. `fades`: the year the next ruin is gone. */
 export function peopleOf(row: WorldRow, detail: WorldDetail, land: Land, year: number): Omit<People, 'lean'> & { fades: number } {
   const { towns }: WorldMap = buildWorldMap({ civ: row.civ, rec: row.rec, seed: land.seed, era: row.era, stage: row.stage, regions: detail.regions, countries: detail.countries, cities: detail.cities, wars: detail.wars }, land)
@@ -93,6 +113,7 @@ export function peopleOf(row: WorldRow, detail: WorldDetail, land: Land, year: n
   return {
     seed: land.seed, hue: hueOf(land.seed, row.civ), land: { mode, habList, temp, area, hab, habCells },
     villages: row.ended >= 0 ? [] : dry.filter((t) => !t.ruin).map((t) => villageOf(t, row.era)), ruins: fallen.map((t) => villageOf(t, t.era)),
+    strife: strifeOf(detail.wars, year),
     fades: fallen.reduce((first, t) => Math.min(first, t.diedAt + WORLD.ruinFadeYears), Infinity),
   }
 }

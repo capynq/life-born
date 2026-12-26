@@ -55,8 +55,8 @@ export const RENEW = { rung: 6, warm: 8, fade: 1.6 } as const
 /* How long the dark of a fall takes to clear, in seconds. */
 export const DOOR_S = 0.45
 
-/* A world that is no more grows dark in so many seconds. */
-export const LOST_S = 1.4
+/* A world that is no more grows dark in so many seconds, and for so many he sees what became of it. */
+export const LOST = { dark: 1.4, stays: 1.6 } as const
 
 /* The signs of a world growing too hot show so many years before life there ends: patches dry out where life would be slowest to take them (of `SOON`'s 255), and the water draws back by so many cells at the very end. */
 export const HEAT = { years: 6e8, patch: 300, ebb: 16, red: 1.28, green: 1.04, blue: 0.72 } as const

@@ -12,6 +12,7 @@ import type { Limb } from '../grow/grown'
 import type { Finds } from '../hands/finds'
 import type { RiverLog } from '../river/keep/log'
 import type { People } from '../village/village'
+import type { Night } from './aboard/steer/night'
 import type { Near } from './near/near'
 
 /* Where she comes from: her place on the screen, the world under her and how it is lit. */
@@ -64,6 +65,8 @@ export interface News {
   /* The run of years asked for has ended, at its year or earlier because a people has its first villages. */
   arrived: boolean
   sun: RGB
+  /* What a sleeper can know of it. */
+  night: Night
 }
 
 /* What a landing asks of the page about it. */
@@ -92,8 +95,10 @@ export interface LandPorts {
   /* The world where the piece for a part lies, tiny, once it was seen from near. */
   worldOf(limb: Limb): Sheet | null
   sow(sysId: number, slot: number, cell: number): void
-  /* The sim's clock to a year, or called off; a people that rises on `world` ends the run at its first villages. */
-  runTo(year: number | null, world?: { sysId: number; slot: number }): void
+  /* The sim's clock to a year, or called off; a people that rises on `world` ends the run at its first villages. `rate` is years a second, as fast as the machine goes without it; the same year and world again is the same run at another rate. */
+  runTo(year: number | null, world?: { sysId: number; slot: number }, rate?: number): void
+  /* A world of this star by its slot, `r` cells large, where it can be drawn. */
+  world?(slot: number, r: number, nowS: number): Sheet | null
   news(): News
   /* She is out in space again: over this place of the disc, or where the world was. */
   done(over: { u: number; v: number } | null): void

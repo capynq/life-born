@@ -294,7 +294,7 @@ export class Journey {
       scene, flight: scene.flight, globes, input, near: this.near, since, calm: this.ports.calm, finds, gear: this.gear, deeds: this.deeds, rivers: this.rivers, did: this.ports.did, leaps: () => this.voyage.grown.jump,
       news: (slot, moon) => news.of(slot, moon),
       sow: (sysId, slot, cell) => link.client.command({ type: 'act', kind: 'seed', sysId, slot, cell, strength: 1 }),
-      runTo: (year, world) => (year === null ? link.tempo.rest() : link.tempo.sleep(year, world)),
+      runTo: (year, world, rate) => (year === null ? link.tempo.rest() : link.tempo.sleep(year, world, rate)),
       renew: () => this.refresh(),
       post: this.postAt(scene, finds, cradle, since),
       belt: BeltPost.at({ scene, input, calm: this.ports.calm, gear: this.gear, book: this.belts, did: this.ports.did }),

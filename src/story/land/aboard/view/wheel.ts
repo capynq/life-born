@@ -40,22 +40,22 @@ export class Wheel {
     return this.hour === home && this.soft < 0.02
   }
 
-  /* `slows`: there is something to see, and the days pass one by one. */
-  step(dt: number, asleep: boolean, home: number, slows = false): void {
+  /* `slows`: there is something to see, and the days pass one by one, `haste` times as fast as at first. */
+  step(dt: number, asleep: boolean, home: number, slows = false, haste = 1): void {
     this.since = asleep ? this.since + dt : 0
     if (this.calm) {
       this.soft = clamp(this.soft + (asleep ? dt : -dt) / 1.6)
     } else if (asleep) {
-      this.roll(dt, slows)
+      this.roll(dt, slows, haste)
     } else {
       this.settle(dt, home)
     }
     this.weigh()
   }
 
-  private roll(dt: number, slows: boolean): void {
+  private roll(dt: number, slows: boolean, haste: number): void {
     if (slows) {
-      this.rate += (DAYS.slow - this.rate) * Math.min(1, dt * 1.4)
+      this.rate += (DAYS.slow * haste - this.rate) * Math.min(1, dt * 1.4)
       this.hour = wrap(this.hour + this.rate * ALL * dt, ALL)
       this.soft = Math.max(0, this.soft - dt / DAYS.clears)
       return

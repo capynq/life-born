@@ -43,6 +43,8 @@ export class Dream {
   private readonly snow = new Soft(64, SNOW.eager)
   private readonly tide = { col: new Int16Array(FRAME.w), row: new Int16Array(FRAME.h) }
   private readonly much = new Soft(0, 0.8)
+  /* How much faster than at first the days pass beside a people. */
+  haste = 1
   private t = 0
   private light: Sun | null = null
 
@@ -113,7 +115,7 @@ export class Dream {
       this.page.blot()
       return
     }
-    wheel.step(dt, asleep && this.share >= 1, home, kind === 'homes' && this.show >= 1)
+    wheel.step(dt, asleep && this.share >= 1, home, kind === 'homes' && this.show >= 1, this.haste)
     if (kind !== 'homes' || this.show >= 1) {
       growth.step(dt, asleep, this.calm ? 0 : wheel.soft)
     }

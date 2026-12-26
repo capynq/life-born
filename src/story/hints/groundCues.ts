@@ -62,7 +62,7 @@ export class GroundCues {
     if (phase === 'foot' && this.land.afoot.pilot.springs) {
       return 'sprung'
     }
-    return this.asleep ? 'asleep' : (PLACES[this.land.phase] ?? 'none')
+    return this.asleep ? (this.land.board.sleep.held ? 'asleep' : 'none') : (PLACES[this.land.phase] ?? 'none')
   }
 
   private get asleep(): boolean {
@@ -168,8 +168,8 @@ export class GroundCues {
   }
 
   cues(): readonly Cue[] {
-    const { phase, glass, danger } = this.land
-    if (this.asleep || glass.scan.up.x > 0.1) {
+    const { phase, glass, danger, board } = this.land
+    if (this.asleep || glass.scan.up.x > 0.1 || (phase === 'aboard' && board.steering.sign.left)) {
       return []
     }
     if (phase === 'foot' && danger.alarm) {

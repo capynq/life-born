@@ -4,11 +4,13 @@ import { actRowsOf, type ActRow } from '../../systems/acts'
 import { GAME_MASS_PER_SUN } from '../../systems/star'
 import type { FrameData } from '../../worker/protocol'
 import { rigPrepsOf } from '../globes/rigPreps'
+import { QUIET, type Night } from '../land/aboard/steer/night'
 import type { News } from '../land/ports'
 import { starInk } from '../sky/starInk'
 import type { VillageWatch } from '../village/villageWatch'
 import type { StorySystem } from '../system/storySystem'
 import { BORN_AT, COLONY_AT, PEOPLE_AT } from './play.constants'
+import { NightNews, type Sky } from './night/nightNews'
 import { systemOf, type StarWatch } from './starWatch'
 
 /* A people was born here, sits here or has settled here. */
@@ -46,6 +48,8 @@ export class WorldNews {
   private acts: readonly ActRow[] = []
   private readonly held = new Map<number, boolean>()
   private readonly turns = new Map<number, number | null>()
+  private end: number | null = null
+  private readonly night = new NightNews()
 
   constructor(private readonly latest: () => FrameData | null, private readonly watch: StarWatch, private readonly villages: VillageWatch) {
     this.system = systemOf(watch.facts)
@@ -66,10 +70,12 @@ export class WorldNews {
     const alive = new Set(this.life.filter((k) => k.mode > 0).map((k) => k.slot))
     const cared = new Set([...alive, ...facts.planets.map((p) => p.slot).filter((k) => this.hasPeople(k)), ...(people === null ? [] : [slot])])
     const turnOf = (at: number): number | null => this.turnOf(at, !alive.has(at))
-    const turns = [...cared].map(turnOf).filter((t) => t !== null)
+    const all = new Map([...cared].map((at) => [at, turnOf(at)] as const).filter((k): k is [number, number] => k[1] !== null))
+    const turns = [...all.values()]
     return {
       year: this.at, turn: moon < 0 && cared.has(slot) ? turnOf(slot) : null, turns, prep: id < 0 ? null : rigPrepsOf(system)[id].prep, mode: row?.mode ?? 0, rung: row?.rung ?? 0,
       peopled, lived: peopled || (place !== null && this.villages.isKnown(place)), people, acts: this.acts, star: watch.star, arrived: this.arrived, sun: starInk(facts.mass / GAME_MASS_PER_SUN),
+      night: this.nightOf(place === null ? -1 : slot, all),
     }
   }
 
@@ -99,6 +105,17 @@ export class WorldNews {
     return null
   }
 
+  private nightOf(slot: number, turns: ReadonlyMap<number, number>): Night {
+    const sky = this.sky()
+    return sky === null ? QUIET : this.night.of(slot, sky, turns, this.end)
+  }
+
+  private sky(): Sky | null {
+    const frame = this.latest()
+    const { facts: { starId, sysId, planets } } = this.watch
+    return frame === null ? null : { frame, starId, sysId, slots: planets.map((p) => p.slot), life: this.life, rowOf: (slot) => this.villages.rowOf(sysId, slot) }
+  }
+
   private get arrived(): boolean {
     const frame = this.latest()
     return frame !== null && frame.runTo >= 0 && frame.worldYear >= frame.runTo
@@ -118,8 +135,13 @@ export class WorldNews {
     this.acts = actRowsOf(frame.acts)
     this.held.clear()
     this.turns.clear()
+    this.end = watch.end
     for (const { slot } of facts.planets) {
       this.held.set(slot, peopled(frame, facts.starId, slot))
+    }
+    const sky = this.sky()
+    if (sky !== null) {
+      this.night.look(sky)
     }
   }
 }

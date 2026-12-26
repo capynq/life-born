@@ -104,7 +104,7 @@ export const LINES: Record<Place, readonly Told[]> = {
   foot: [{ key: 'wasd', word: 'walk', mouse: 'left' }, { key: 'e', word: 'hand', mouse: 'left' }, { key: 'f', word: '' }, { key: 'q', word: 'scan', mouse: 'right' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: '' }],
   sprung: [{ key: 'wasd', word: 'walk', mouse: 'left' }, { key: 'space', word: 'leap', mouse: 'left' }, { key: 'e', word: 'hand', mouse: 'left' }, { key: 'f', word: '' }, { key: 'q', word: 'scan', mouse: 'right' }, { key: 'i', word: 'ship' }, { key: 'wheel', word: '' }],
   aboard: [{ key: 'wasd', word: 'lift' }, { key: 'space', word: 'sleep', mouse: 'left' }, { key: 'shift', word: 'up', mouse: 'left' }, { key: 'e', word: 'out', mouse: 'left' }, { key: 'wheel', word: '' }],
-  asleep: [],
+  asleep: [{ key: 'space', word: '' }, { key: 'e', word: 'wake' }],
   whole: [{ key: 'wasd', word: 'fly', mouse: 'left' }, { key: 'wheel', word: 'back' }, { key: 'm', word: 'stars' }],
   map: [{ key: 'ad', word: 'turn' }, { key: 'space', word: 'leap', mouse: 'left' }, { key: 'q', word: 'read', mouse: 'right' }, { key: 'm', word: 'back' }],
   stars: [{ key: 'q', word: 'read', mouse: 'right' }, { key: 'm', word: 'back' }],

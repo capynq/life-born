@@ -14,7 +14,7 @@ import { hop } from './craft/hop'
 import { nearestEven } from './footing'
 import { MIDDLE } from './ground/ground.constants'
 import { Here, type Cell } from './here'
-import { DOOR_S, FALL, FIRE, LADDER, LOST_S, LOW, SHIP } from './land.constants'
+import { DOOR_S, FALL, FIRE, LADDER, LOST, LOW, SHIP } from './land.constants'
 import { Lands } from './lands'
 import type { Fall, LandPorts, News } from './ports'
 import { Puffs } from './craft/puffs'
@@ -48,6 +48,9 @@ import { Tracks } from './view/tracks'
 import { readWill, type Will } from './will'
 import { KEYS } from '../flight/keys.constants'
 import { Leave } from '../flight/leave'
+import { NO_HAND, readHand, type Hand } from './aboard/steer/hand'
+import { glanceAt } from './aboard/steer/glance'
+import { NearOmens } from './aboard/steer/nearOmens'
 
 export type Phase = 'none' | 'down' | 'low' | 'set' | 'foot' | 'in' | 'aboard' | 'hop' | 'up'
 
@@ -89,6 +92,7 @@ export class LandScene implements Scene {
   readonly villages: Villages
   readonly voyage: Voyage
   private readonly table: HandTable
+  private readonly omens = new NearOmens()
   readonly camera = new Camera()
   readonly near: Near
   private readonly picture = new Picture(this)
@@ -110,10 +114,10 @@ export class LandScene implements Scene {
     this.near = ports.near ?? new Near()
     this.spread = new Spread(ports.sow)
     this.way = new Descent(ports.calm)
-    this.board = new Aboard((year) => ports.runTo(year, this.spread.place), ports.calm)
+    this.board = new Aboard((year, rate) => ports.runTo(year, this.spread.place, rate), ports.calm)
     this.afoot = new Afoot(this.here, this.ship, this.puffs, this.tracks, (at) => this.spread.wade(at, this.news), ports.finds.lore.grown, ports.calm)
     this.lands = new Lands(this.here, { landed: (g, fresh) => take(this, g, fresh), slept: (a) => this.board.dream.take(a), dried: (g) => this.villages.arrive(g), rivers: (world, all) => this.rivers.asked(world, all) }, ports.finds.gifts)
-    this.villages = new Villages(this.here, this.tracks, this.lands, () => ports.runTo(null), { calm: ports.calm, puffs: this.puffs })
+    this.villages = new Villages(this.here, this.tracks, this.lands, { calm: ports.calm, puffs: this.puffs })
     this.voyage = new Voyage(this.villages.afar, this.ship, this.afoot, (whose) => beside(this, whose?.hamlet ?? undefined))
     const { needs, finds, gear } = ports
     this.deeds = ports.deeds ?? new Deeds()
@@ -194,14 +198,15 @@ export class LandScene implements Scene {
     }
     const dt = this.danger.slowed(s)
     this.t += dt
-    this.news = this.ports.news()
+    this.news = this.phase === 'aboard' ? this.omens.heard(this.ports.news(), this.danger, this.here.ground, this.ship) : this.ports.news()
+    const hand = this.board.sleep.held ? readHand(this.ports.input) : NO_HAND
     const will = readWill(this.ports.input)
-    if (LEAVES.has(this.phase)) {
+    if (LEAVES.has(this.phase) && !this.board.sleep.held) {
       will.rise = this.leave.step(dt, this.ports.input)
     } else {
       this.leave.away()
     }
-    const trim = this[this.phase](dt, will)
+    const trim = this[this.phase](dt, will, hand)
     const { needs, dash } = this.ports
     const inside = ABOARD.has(this.phase)
     needs.step(dt, trim.power * 0.4, this.board.near)
@@ -379,14 +384,14 @@ export class LandScene implements Scene {
   }
 
   /* Aboard, and she stands where she stood: he sleeps, climbs out again or takes off. Where the world is gone, only space is left to him. */
-  private aboard(dt: number, will: Will): Trim {
+  private aboard(dt: number, will: Will, hand: Hand): Trim {
     const { board, ship, ports, here, villages: { afar, rising } } = this
     const { mx, my } = ports.input
     if (this.news.prep === null) {
       return this.lose(dt)
     }
     const { chosen } = board
-    const next = board.step(dt, will, { ship: ship.isAt(here, mx, my), mark: ship.isMark(here, mx, my), smoke: afar.hit(mx, my) && afar.whose?.village != null, out: ports.input.took(KEYS.hand[0]) }, rising.hear(dt, this.news, board))
+    const next = board.step(dt, will, { ship: ship.isAt(here, mx, my), mark: ship.isMark(here, mx, my), smoke: afar.hit(mx, my) && afar.whose?.village != null, out: ports.input.took(KEYS.hand[0]) }, rising.hear(dt, this.news, board), hand)
     if (board.chosen !== chosen) {
       const what = board.chosen
       this.toward = this.voyage.chose(what === 'away' || what === 'out' ? what : null, will.click, (x, y) => here.under(x, y))
@@ -402,10 +407,10 @@ export class LandScene implements Scene {
 
   /* The world is no more: it grows dark, and then there is only space. */
   private lose(dt: number): Trim {
-    this.board.sleep.wake()
+    this.board.lose(dt, this.news)
     this.wait += dt
-    this.dark = Math.min(1, this.wait / LOST_S)
-    if (this.dark >= 1) {
+    this.dark = Math.min(1, this.wait / LOST.dark)
+    if (this.wait >= LOST.dark + LOST.stays) {
       this.lands.shut()
       this.end(null)
     }
@@ -421,15 +426,18 @@ export class LandScene implements Scene {
   }
 
   private follow(dt: number, fall: Fall): void {
-    const { here, ship, way, camera, near, danger: { lean, shake } } = this
+    const { here, ship, way, camera, near, danger: { shake } } = this
     if (this.phase === 'none') {
       return
     }
-    near.step(dt, this.nearest, lean?.fits)
+    const on = this.phase === 'foot' ? this.afoot.springs.eye : this.board.eye(ship, this.villages.hearth ?? this.spread.patches[0])
+    const high = Math.max(0, here.height(on.col, on.row))
+    const glance = this.phase === 'aboard' ? glanceAt(here, ship, this.board.steering.sign.at, near) : null
+    const lean = this.danger.lean ?? glance
+    near.step(dt, this.danger.lean === null ? Math.min(this.nearest, camera.room(near, on, high, glance)) : this.nearest, lean?.fits)
     this.w = near.w
     this.h = near.h
-    const on = this.phase === 'foot' ? this.afoot.springs.eye : this.board.eye(ship, this.villages.hearth ?? this.spread.patches[0])
-    camera.follow(dt, on, ship, near, lean, Math.max(0, here.height(on.col, on.row)))
+    camera.follow(dt, on, ship, near, lean, high)
     if (way.q < 1) {
       way.look(here, ship, fall, this.w, this.h, this.phase === 'down')
     } else {

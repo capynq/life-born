@@ -28,15 +28,27 @@ export class Still {
     this.lay(s)
   }
 
-  private make({ w, h }: Screen, top: number, end: number, draw: (p: Screen) => void): void {
+  /* The same, coming or going: painted once in full and laid on by its share, so that a slow fade makes nothing anew. */
+  fade(s: Screen, state: string, [top, end, left, right]: readonly [number, number, number, number], share: number, draw: (p: Screen) => void): void {
+    const now = `${state}|${s.w}|${s.h}`
+    if (now !== this.made) {
+      this.make(s, Math.max(0, top), Math.min(s.h, end), draw, Math.max(0, left), Math.min(s.w, right))
+      this.made = now
+    }
+    this.layBy(s, Math.round(share * FULL))
+  }
+
+  private make({ w, h }: Screen, top: number, end: number, draw: (p: Screen) => void, left = 0, right = w): void {
     for (const [p, c] of [[BLACK, 0xff000000], [WHITE, 0xffffffff]] as const) {
       p.size(w, h, false)
-      p.px32.fill(c, top * w, end * w)
+      for (let y = top; y < end; y++) {
+        p.px32.fill(c, y * w + left, y * w + right)
+      }
       draw(p)
     }
     const at: number[] = []
     const ink: number[] = []
-    for (let o = top * w; o < end * w; o++) {
+    for (let o = top * w + left; o < end * w; o += o % w === right - 1 ? w - right + left + 1 : 1) {
       if (BLACK.px32[o] !== 0xff000000 || WHITE.px32[o] !== 0xffffffff) {
         const [r, g, b] = BLACK.px.subarray(o * 4, o * 4 + 3)
         at.push(o * 4)
@@ -55,6 +67,17 @@ export class Still {
       px[o] = ink[q] + ((px[o] * keep) >> 8)
       px[o + 1] = ink[q + 1] + ((px[o + 1] * keep) >> 8)
       px[o + 2] = ink[q + 2] + ((px[o + 2] * keep) >> 8)
+    }
+  }
+
+  private layBy({ px }: Screen, by: number): void {
+    const { at, ink } = this
+    for (let k = 0, q = 0; k < at.length; k++, q += 4) {
+      const o = at[k]
+      const keep = FULL - (((FULL - ink[q + 3]) * by) >> 8)
+      px[o] = (ink[q] * by + px[o] * keep) >> 8
+      px[o + 1] = (ink[q + 1] * by + px[o + 1] * keep) >> 8
+      px[o + 2] = (ink[q + 2] * by + px[o + 2] * keep) >> 8
     }
   }
 }

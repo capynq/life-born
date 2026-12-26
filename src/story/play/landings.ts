@@ -20,6 +20,7 @@ import { smooth } from '../base/math'
 import type { Screen } from '../base/screen'
 import type { FlightScene } from './flightScene'
 import type { Scene } from './scene'
+import { sideWorld } from './night/sideWorld'
 import { Telling } from './telling'
 
 /* Come down on at a dash she lands hard, and her legs take it: from this speed on, in cells a second, and as hard as it gets. A click that flies her there brings her slowly. */
@@ -75,6 +76,7 @@ export class Landings implements Scene {
     this.gear = gear
     this.land = new LandScene({
       dash: ports.scene.dash, input, near: ports.near, needs: flight.needs, finds, gear, deeds, rivers, calm, sow, runTo,
+      world: (slot, r, nowS) => sideWorld(ports.globes, ports.flight, slot, r, this.time, nowS),
       face: (r, nowS) => (this.world === null ? null : ports.globes.world(this.world.id, r, this.light, this.time, nowS)),
       behind: (s, x, y, r, nowS) => this.behind(s, x, y, r, nowS),
       before: (s, x, y, r, nowS) => this.before(s, x, y, r, nowS),

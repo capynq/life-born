@@ -141,7 +141,7 @@ describe('a sleep beside a village', () => {
   here.ground = GROUND
   Object.assign(here.view, { cx: HOME.hearth.col, cy: HOME.hearth.row, sx: 160, sy: 100, z: 1 })
   const villagesOf = (calm: boolean): Villages => {
-    const all = new Villages(here, new Tracks(), { people: PEOPLE, gifts: new Giftbook() } as unknown as Lands, () => undefined, { calm })
+    const all = new Villages(here, new Tracks(), { people: PEOPLE, gifts: new Giftbook() } as unknown as Lands, { calm })
     all.arrive(GROUND)
     return all
   }

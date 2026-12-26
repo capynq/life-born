@@ -3,6 +3,9 @@ import { GlobeDesk } from '../src/story/globes/globeDesk'
 import { Aboard, type Aim, type Next } from '../src/story/land/aboard/aboard'
 import { SLEEP } from '../src/story/land/aboard/aboard.constants'
 import { Sleep } from '../src/story/land/aboard/sleep'
+import { NO_HAND, type Hand } from '../src/story/land/aboard/steer/hand'
+import { LIE } from '../src/story/land/aboard/steer/steer.constants'
+import { QUIET } from '../src/story/land/aboard/steer/night'
 import { bakeGround } from '../src/story/land/ground/bakeGround'
 import { MIDDLE } from '../src/story/land/ground/ground.constants'
 import { canLand, groundWorldOf, isPool } from '../src/story/land/ground/groundWorld'
@@ -26,7 +29,7 @@ const prepOf = (cls: RigPrep['cls'], seed: number, tempK: number, life = 0): Rig
 const WET = prepOf('temperate', 4242, 288)
 const LIGHTS = [0.4, 2.6].map((a) => ({ x: Math.cos(a), y: Math.sin(a) }))
 
-const news = (extra: Partial<News> = {}): News => ({ year: 100, turn: null, turns: [], prep: WET, mode: 1, rung: 0, peopled: false, lived: false, people: null, acts: [], star: 'burns', arrived: false, sun: [255, 240, 200], ...extra })
+const news = (extra: Partial<News> = {}): News => ({ year: 100, turn: null, turns: [], prep: WET, mode: 1, rung: 0, peopled: false, lived: false, people: null, acts: [], star: 'burns', arrived: false, night: QUIET, sun: [255, 240, 200], ...extra })
 const will = (extra: Partial<Will> = {}): Will => ({ x: 0, y: 0, keys: false, click: null, held: false, act: false, rest: false, rise: false, ...extra })
 
 describe('the ground is the globe one saw', () => {
@@ -175,7 +178,7 @@ describe('the boots', () => {
 })
 
 describe('the sleep', () => {
-  const lie = (): { calls: (number | null)[]; sleep: Sleep; go: (s: number, w: Will, n?: News) => void } => {
+  const lie = (): { calls: (number | null)[]; sleep: Sleep; go: (s: number, w: Will, n?: News) => void; hand: (extra: Partial<Hand>) => void } => {
     const calls: (number | null)[] = []
     const sleep = new Sleep((y) => calls.push(y))
     const go = (s: number, w: Will, n = news()): void => {
@@ -183,17 +186,24 @@ describe('the sleep', () => {
         sleep.step(0.05, w, true, n)
       }
     }
+    const hand = (extra: Partial<Hand>): void => sleep.step(0.05, will(), false, news(), { ...NO_HAND, ...extra })
     go(0.05, will({ act: true, rest: true }))
-    return { calls, sleep, go }
+    return { calls, sleep, go, hand }
   }
 
-  test('the years run once while he is held, and stop the moment he lets go', () => {
-    const { calls, sleep, go } = lie()
+  test('the ring fills, then he sleeps on with nothing held, until a fresh press wakes him at once', () => {
+    const { calls, sleep, go, hand } = lie()
+    go(LIE.s - 0.15, will({ rest: true }))
+    expect([sleep.lying, sleep.held]).toEqual([true, false])
+    go(0.15, will({ rest: true }))
+    expect(sleep.held).toBe(true)
     go(4, will({ rest: true }))
+    go(4, will())
     expect(calls).toEqual([100 + SLEEP.years])
     expect(sleep.asleep).toBe(true)
-    go(0.05, will())
+    hand({ wake: true })
     expect(calls).toEqual([100 + SLEEP.years, null])
+    expect(sleep.held).toBe(false)
   })
 
   test('let go before he sleeps, and no year has passed', () => {
@@ -216,18 +226,17 @@ describe('the sleep', () => {
     expect(second.calls.at(-1)).toBeNull()
   })
 
-  test('a button still held when he wakes lays him down no second time; pressed anew it does', () => {
+  test('a key still held when he wakes lays him down no second time; pressed anew it does', () => {
     const { calls, sleep, go } = lie()
-    go(1, will())
-    go(6, will({ held: true }))
+    go(6, will({ rest: true }))
     expect(sleep.asleep).toBe(true)
-    go(0.05, will({ held: true }), news({ arrived: true }))
+    go(0.05, will({ rest: true }), news({ arrived: true }))
     expect(sleep.asleep).toBe(false)
-    go(9, will({ held: true }))
+    go(9, will({ rest: true }))
     expect(sleep.held).toBe(false)
     expect(calls).toEqual([100 + SLEEP.years, null])
-    go(0.05, will())
-    go(6, will({ held: true }))
+    go(0.05, will({ act: true, rest: true }))
+    go(6, will({ rest: true }))
     expect(sleep.asleep).toBe(true)
   })
 

@@ -16,6 +16,10 @@ export const MARGIN = 5
 /* From near the view keeps to him: by `at` it no longer leans to his ship, has him `above` cells over the middle, goes `pace` times as fast, and never lets him further out than `hold` of the picture; while it leans to something else as far as `loose` of the half, and `tightens` is how soon that is over. A jolt is `jolts` of what it is from afar, in cells: so it stays within the sheet's margin. */
 export const KEEPS = { from: 1, at: 2.6, above: 6, pace: 3, hold: 0.3, loose: 0.9, tightens: 1.6, jolts: 0.3 } as const
 
+/* While the view is at something else he cannot bring it so near that she is further from its middle than this share of it; and on the way back to her first it goes to her, and as it does it comes nearer. */
+export const GLANCES = { x: 0.42, y: 0.42 } as const
+export const BACK = { x: 0.28, y: 0.38 } as const
+
 /* Where the view begins to lie between two cells of the ground. */
 export const BETWEEN = { from: 1, to: 1.15 } as const
 

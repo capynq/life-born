@@ -22,7 +22,15 @@ export const ORDER = { everyS: 0.7, aheadS: 2.5 }
 /* Columns of the sim's tables of peoples (`features/civs/frame.ts`), each a star and a slot: a people's birth world and its seat in the rows, a colony in the lights. */
 export const PEOPLE_AT = [{ host: 2, slot: 3 }, { host: 19, slot: 20 }] as const
 export const BORN_AT = 8
-export const COLONY_AT = { host: 1, slot: 11 } as const
+export const COLONY_AT = { host: 1, civ: 2, slot: 11 } as const
+export const CIV_AT = { homeHost: 2, stageYear: 7, seatHost: 19, seatSlot: 20, lostHost: 21, lostSlot: 22, lostAt: 23 } as const
+export const SHIP_AT = { civ: 0, to: 2, arrive: 4 } as const
+
+/* The last strike on a world as the frame packs it (`sysHit`): its slot, and whether it was one of the greatest. */
+export const HIT = { slot: 7, great: 8 } as const
+
+/* So many lost peoples of a star are kept for a sleeper. */
+export const LOSSES = 4
 
 /* How long one picture goes over into the next where nothing may move. */
 export const CUT_S = 0.25

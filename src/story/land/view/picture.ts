@@ -119,7 +119,7 @@ export class Picture {
     if (ports.input.seen) {
       this.beckons(p, ports.input)
     }
-    this.over(p)
+    this.over(p, nowS)
   }
 
   private grounds(): Grounds | null {
@@ -285,8 +285,8 @@ export class Picture {
   }
 
   /* Last of all the dark of the doorway, her sill and the pointer, as large from near as from afar. */
-  private over(p: Screen): void {
-    const { way, board, ports, dark } = this.scene
+  private over(p: Screen, nowS: number): void {
+    const { way, board, ports, dark, here, ship, near } = this.scene
     const night = Math.max(dark, way.dusk)
     if (night > 0) {
       paintDark(p, night)
@@ -294,6 +294,8 @@ export class Picture {
     ports.dash.narrow.paint(p, ports.needs.breath.want)
     ports.pane(p, (1 - smooth(0, 0.3, way.q)) * (1 - way.dusk))
     board.over(p, ports)
+    const hull = { x: here.x(ship.col), y: here.y(ship.row, ship.col) - ship.z.x }
+    board.told(p, { x: (hull.x - near.fx) * near.z, y: (hull.y - near.fy) * near.z }, (slot, r) => ports.world?.(slot, r, nowS) ?? null)
     ports.dash.chart.paint(p)
     if (ports.input.seen) {
       const { px, py, held } = ports.input

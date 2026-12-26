@@ -22,6 +22,8 @@ export interface People {
   land: Pick<Land, 'mode' | 'habList' | 'temp' | 'area' | 'hab' | 'habCells'>
   villages: readonly Village[]
   ruins: readonly Village[]
+  /* The villages, by their id, that a war has come to. */
+  strife?: ReadonlySet<number>
 }
 
 /* A village or a ruin that lies on a ground already, about its fire. */
