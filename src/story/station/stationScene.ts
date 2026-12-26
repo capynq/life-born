@@ -173,8 +173,8 @@ export class StationScene implements Scene {
     return Math.abs(m.x - DOCK.x) < ARM.ship + 14 && Math.abs(m.y - DOCK.y) < 60 && this.walker.body.mode !== 'lost'
   }
 
-  /* He is where he was sent for something: at that thing itself, whatever else lies nearer to him. */
-  private there(what: Load | 'ship'): boolean {
+  /* His arm reaches that thing itself, whatever else lies nearer to him. */
+  there(what: Load | 'ship'): boolean {
     return what === 'ship' ? this.byShip : this.lying.all.some((k) => k.load === what && near(k, this.walker.middle, ARM.reach))
   }
 

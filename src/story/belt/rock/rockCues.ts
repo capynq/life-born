@@ -24,14 +24,14 @@ export function rockCues(at: RockScene): readonly Cue[] {
     out.push(cue('spring', m.x, m.y - CUES.him))
   }
   if (carry.behind.length > 0) {
-    out.push({ ...cue('stow', hatch.x, hatch.y - STAND.up - 10), far: !at.byShip })
+    out.push({ ...cue('stow', hatch.x, hatch.y - STAND.up - 10), far: !at.byShip, way: 'beside' })
   }
   const thing = at.slips ?? at.nearest(CUES.near)
   if (thing !== null) {
     out.push({ ...cue('melt', thing.at.col, thing.at.row - CUES.over), far: !working.near(thing) })
   }
   if (at.slips === null && carry.behind.length === 0 && Math.abs(m.x - hatch.x) < CUES.ship) {
-    out.push(cue('aboard', hatch.x, hatch.y - STAND.up - 10))
+    out.push({ ...cue('aboard', hatch.x, hatch.y - STAND.up - 10), far: !at.byShip, way: 'beside' })
   }
   return out
 }

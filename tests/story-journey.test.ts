@@ -83,6 +83,40 @@ function landed(speed = 0) {
   return { ...s, landings, land: landings.land, fast, ground }
 }
 
+describe('what her gauges tell in flight', () => {
+  const told = (s: ReturnType<typeof awake>) => {
+    const { voice } = s.stay.scene
+    if (voice === null) {
+      throw new Error('she has no voice')
+    }
+    voice.answers.next({ mx: 0, my: 0, seen: false })
+    s.step(0.4)
+    expect([voice.answers.of, voice.card.open > 0.5]).toEqual(['fuel', true])
+    return voice
+  }
+
+  test('is over once she lands, and does not come back when she rises', () => {
+    const s = awake()
+    const voice = told(s)
+    const { landings, scene } = s.stay
+    const world = scene.flight.system.worlds.find((w) => w.moon < 0 && scene.flight.system.facts.planets[w.planet].slot === wet)
+    landings.begin(world as NonNullable<typeof world>, 0, 0)
+    answerGround()
+    s.step(0.1)
+    expect([voice.answers.of, voice.answers.answer, voice.card.open]).toEqual([null, null, 0])
+  })
+
+  test('is over once he walks outside', () => {
+    const s = awake()
+    const voice = told(s)
+    const { landings } = s.stay
+    const ports = Reflect.get(landings, 'ports') as object
+    Reflect.set(landings, 'ports', { ...ports, post: { busy: true, out: true, step: () => undefined } })
+    landings.step(1 / 60)
+    expect([voice.answers.of, voice.card.open]).toEqual([null, 0])
+  })
+})
+
 describe('the cleft', () => {
   test('is there for a story kept before it was, on a world where she can come down, with its place', () => {
     const { finds, scene } = awake().stay

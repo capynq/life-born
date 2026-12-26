@@ -86,7 +86,7 @@ function* pieces(plan: BootPlan, env: StartEnv, touch: Touch | null, sought: Sou
   if (import.meta.env.DEV) {
     lore.grown.springs = new URLSearchParams(location.search).has('springs')
   }
-  const hints = new Hints(lore, input)
+  const hints = new Hints(lore, input, calm)
   const maker = new Maker()
   const loop = new Loop(stage, (dt) => {
     link.step(dt)

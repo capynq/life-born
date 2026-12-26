@@ -2,7 +2,7 @@ import { clamp } from '../base/math'
 import type { Screen } from '../base/screen'
 import { clearOfAll } from './clear'
 import type { Cue, Place } from './cue'
-import { INK, LINE, LINES, SIGNS, SMALL, type Sign, type Way } from './hints.constants'
+import { INK, LINE, LINES, SIGNS, SMALL, type Key, type Sign, type Way } from './hints.constants'
 import { paintKey, roomOf, rowsAt } from './keycap'
 
 /* Seconds of one press, one hold and one stroke, and how far the hand goes in it. */
@@ -13,11 +13,12 @@ const RING = { r: 4, dots: 24 } as const
 const OVER = 7
 /* How far the soft dark reaches beyond what stands on it. */
 const BACK = { x: 9, y: 8 } as const
+const NONE: ReadonlySet<Key> = new Set()
 
-const wideOf = (word: string): number => [...word].reduce((n, c) => n + SMALL[c][0].length + 1, 0)
+export const wideOf = (word: string): number => [...word].reduce((n, c) => n + SMALL[c][0].length + 1, 0)
 
-/* A small word; how wide it is comes back. */
-function smallWord(p: Screen, word: string, x: number, y: number, a: number): number {
+/* A small word. */
+export function smallWord(p: Screen, word: string, x: number, y: number, a: number): void {
   let at = x
   for (const c of word) {
     const rows = SMALL[c]
@@ -25,21 +26,24 @@ function smallWord(p: Screen, word: string, x: number, y: number, a: number): nu
     rowsAt(p, rows, at, y, INK.letter, a)
     at += rows[0].length + 1
   }
-  return at - x
 }
 
-/* The keys of a place, small and quiet, on one line; on snow as on the dark. */
-export function paintLine(p: Screen, place: Place, share: number): void {
-  const a = LINE.a * share
+/* The keys of a place, small and quiet, on one line; on snow as on the dark. Those the moving picture shows make room by `gone`. */
+export function paintLine(p: Screen, place: Place, share: number, shown: ReadonlySet<Key> = NONE, gone = 0): void {
   const low = LINE.y + roomOf('wasd', 'small').h
   let x: number = LINE.x
   for (const { key, word } of LINES[place]) {
     const { w, h } = roomOf(key, 'small')
-    const half = (w + LINE.word + wideOf(word)) / 2
-    paintBack(p, x + half, low - h / 2, half + LINE.back, h / 2 + LINE.back, share)
-    paintKey(p, key, 'small', { x, y: low - h, a, down: false })
-    x += w + LINE.word
-    x += smallWord(p, word, x, low - 9, a) + LINE.gap
+    const wide = w + LINE.word + wideOf(word)
+    const left = shown.has(key) ? 1 - gone : 1
+    const a = LINE.a * share * left ** 2
+    const at = Math.round(x)
+    if (left > 0.03) {
+      paintBack(p, at + wide / 2, low - h / 2, wide / 2 + LINE.back, h / 2 + LINE.back, share * left)
+      paintKey(p, key, 'small', { x: at, y: low - h, a, down: false })
+      smallWord(p, word, at + w + LINE.word, low - 9, a)
+    }
+    x += (wide + LINE.gap) * left
   }
 }
 

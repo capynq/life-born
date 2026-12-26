@@ -27,5 +27,5 @@ export const SHOWS_S = 1.2
 /* So many milliseconds of a frame are given to painting it beforehand. */
 export const MAKES_MS = 2
 
-/* How near a thing or his ship is to be offered, and how far over them and over him a hint stands. */
-export const CUE = { near: 80, ship: 60, over: 14, him: 24 } as const
+/* How near a thing or his ship is to be offered, and how far over them and over him a hint stands. So near his ship its moving picture would cover her, and hangs so far under what he stands on. */
+export const CUE = { near: 80, ship: 60, over: 14, him: 24, hang: 16 } as const

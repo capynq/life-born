@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { inDoor } from '../src/story/station/look/rooms'
+import type { Cue } from '../src/story/hints/cue'
 import { HullCues } from '../src/story/station/hullCues'
 import { newStation } from '../src/story/station/kept'
 import { DRIFT } from '../src/story/station/view/loose.constants'
@@ -81,6 +82,29 @@ describe('the hint for his legs', () => {
     expect(at(-120, -13)).toEqual(['spring'])
     expect(at(100, -58)).toEqual(['spring'])
     expect(at(20, 54)).toEqual([])
+  })
+
+  test('hangs under him beside his ship, so that its picture leaves her free', () => {
+    const { scene } = onFoot()
+    const leap = (x: number): Cue | undefined => {
+      scene.walker.put(x, -13)
+      return new HullCues(scene).all().find((k) => k.act === 'spring')
+    }
+    const by = leap(-240)
+    expect(by?.hang).toBeGreaterThan(by?.y ?? Infinity)
+    expect(leap(-120)).toBeDefined()
+    expect(leap(-120)?.hang).toBeUndefined()
+  })
+
+  test('offers the hand only what his arm reaches, and the way there before', () => {
+    const r = onFoot()
+    const far = (x: number): boolean | undefined => {
+      r.scene.walker.put(x, 54)
+      r.go(3)
+      return new HullCues(r.scene).all().find((k) => k.act === 'take')?.far
+    }
+    expect(far(232)).toBe(true)
+    expect(far(201)).toBe(false)
   })
 
   test('makes room while the hand draws him', () => {

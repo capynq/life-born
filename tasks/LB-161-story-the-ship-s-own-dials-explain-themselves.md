@@ -2,7 +2,7 @@
 id: LB-161
 title: Story: the ship's own dials explain themselves
 kind: task
-status: next
+status: review
 priority: P0
 size: M
 area: [ui]
@@ -17,8 +17,8 @@ The owner: "consider adding some tips we can get from ship UI we draw, so if we 
 
 ## Done when
 
-- [ ] Hover or click on each dial, lamp and damaged part of the ship shows a small picture of what it is, how full it is and what helps: two or three words at most.
-- [ ] Where something can be done about it now, the thing itself is lit in the scene.
+- [x] Hover or click on each dial, lamp and damaged part of the ship shows a small picture of what it is, how full it is and what helps: two or three words at most.
+- [x] Where something can be done about it now, the thing itself is lit in the scene.
 
 ## Notes
 

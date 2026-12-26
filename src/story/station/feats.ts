@@ -4,9 +4,9 @@ import { GAP, WALK } from './walk/walk.constants'
 
 const open = (g: Solid, x: number, y: number): boolean => g.floorUnder(x, y - 1, WALK.drop) === null
 
-/* He stands at a gap that a leap can cross, on one side of him or the other. */
-export function atGap({ ground, body: { x, y } }: Walker): boolean {
-  return [-1, 1].some((side) => {
+/* On which side of him a gap lies that a leap can cross, first where he looks; 0 for none. */
+export function gapSide({ ground, left, body: { x, y } }: Walker): number {
+  return (left ? [-1, 1] : [1, -1]).find((side) => {
     let far: number = GAP.brink
     if (!open(ground, x + side * far, y)) {
       return false
@@ -15,7 +15,7 @@ export function atGap({ ground, body: { x, y } }: Walker): boolean {
       far += GAP.step
     }
     return far < GAP.most
-  })
+  }) ?? 0
 }
 
 /* What he has done with his legs: a leap when he leaves the ground, a long one when he comes down beyond a gap. */

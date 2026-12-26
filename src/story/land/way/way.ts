@@ -29,6 +29,8 @@ export class Way {
   private least = Infinity
   private idle = 0
   private tries = 0
+  /* The way must come so near; one who is led goes as near as he can. */
+  private within = Infinity
 
   constructor(private readonly floor: Floor) {
     this.search = new Search(floor)
@@ -54,6 +56,28 @@ export class Way {
     this.think(who)
     this.head(dt, who, goal)
     return false
+  }
+
+  /* Looks for the way from one place to within `near` of another, for someone it does not lead. */
+  scout(from: Cell, to: Cell, near: number): void {
+    this.drop()
+    this.within = near
+    this.ask({ ...from, goal: to, via: null }, to)
+  }
+
+  /* The corners of that way, the last where it ends, or none if there is no way; null while it is still looked for. He who walks there gets to know the ground, it only waits for that. */
+  corners(from: Cell): readonly Cell[] | null {
+    if (this.looks !== 'no') {
+      this.think(from, 0, WORK.scout)
+      return null
+    }
+    const { spots, corner } = this
+    const out = spots.slice(corner, corner + 1)
+    for (let k = corner; k < spots.length - 1; ) {
+      k = this.pull(spots[k], k)
+      out.push(spots[k])
+    }
+    return out
   }
 
   private drop(): void {
@@ -120,12 +144,17 @@ export class Way {
   }
 
   /* A frame's share of the looking. */
-  private think(who: Cell): void {
-    if (this.looks === 'floor' && this.floor.spread(this.from, WORK.ground)) {
-      this.search.begin(this.from, this.choose(who))
+  private think(who: Cell, ground: number = WORK.ground, squares: number = WORK.search): void {
+    if (this.looks === 'floor' && this.floor.spread(this.from, ground)) {
+      const to = this.choose(who)
+      if (to < 0) {
+        this.drop()
+        return
+      }
+      this.search.begin(this.from, to)
       this.looks = 'search'
     }
-    if (this.looks === 'search' && this.search.work(WORK.search)) {
+    if (this.looks === 'search' && this.search.work(squares)) {
       const { spots, sums } = this.search.way()
       const last = spots[spots.length - 1]
       this.end = this.floor.toward(last, this.found)
@@ -136,7 +165,7 @@ export class Way {
     }
   }
 
-  /* The square to look for a way to: the one he was sent to, or the nearest to it that can be reached. */
+  /* The square to look for a way to: the one he was sent to, or the nearest to it that can be reached; -1 for none. */
   private choose(who: Cell): number {
     const { floor, from } = this
     const asked = this.asked ?? who
@@ -148,7 +177,7 @@ export class Way {
       this.barred = false
       return o
     }
-    const near = floor.nearest(part, to, who)
+    const near = floor.nearest(part, this.within < Infinity ? asked : to, who, this.within)
     this.barred = floor.free(asked.col, asked.row) && apart(floor.spot(near), to) > ASIDE.far
     return near
   }

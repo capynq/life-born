@@ -173,6 +173,19 @@ describe('with something in his arms', () => {
     go(20, () => waits(IRON) !== null)
     expect(folk.waits(IRON)?.role).toBe('smith')
   })
+
+  test('from farther off, and among shy ones, it is for the nearest it makes someone of, and for no one where they have enough', () => {
+    const { folk, home, place } = visit(null)
+    const from = { col: home.hearth.col, row: home.hearth.row + 60 }
+    const far = folk.wouldTake(IRON, from, 400)
+    const free = place.folk.filter((k) => !k.looks.child && !k.hidden)
+    expect(far?.role).toBe('smith')
+    expect(apart(far?.at ?? from, from)).toBe(Math.min(...free.map((k) => apart(k, from))))
+    expect(folk.wouldTake({ kind: 'jar' }, from, 400)).toBeNull()
+    expect(folk.wouldTake(IRON, from, 1)).toBeNull()
+    expect(visit(IRON, { lean: -0.7 }).folk.wouldTake(IRON, from, 400)?.near).toBeGreaterThan(HAND.reach)
+    expect(visit(IRON, { book: bookOf('smith', roomFor(home.huts.length)) }).folk.wouldTake(IRON, from, 400)).toBeNull()
+  })
 })
 
 describe('he goes to work before one looks away', () => {

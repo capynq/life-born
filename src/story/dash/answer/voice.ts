@@ -1,55 +1,69 @@
 import type { Screen } from '../../base/screen'
-import { Soft } from '../../base/soft'
 import type { Flight } from '../../flight/flight'
 import type { Input } from '../../flight/input'
 import type { Finds } from '../../hands/finds'
-import { Letters } from '../../scan/letters'
-import { ANSWER } from './answer.constants'
-import { Answers, type Answer } from './answers'
+import { Card } from '../card/card'
+import { PLACES, SILL } from '../dash.constants'
+import { ASK } from './answer.constants'
+import { Answers, gaugeAt, type Told } from './answers'
 import { Marks } from './marks'
-import { paintAnswer, paintMarks, paintStir } from './paintAnswer'
+import { paintLit, paintMarks, paintStir } from './paintAnswer'
 
 /* All that her gauges tell while she flies. */
 export class Voice {
   readonly answers: Answers
   readonly marks: Marks
-  private readonly letters = new Letters()
-  private readonly share = new Soft(0, ANSWER.eager)
-  private said: Answer | null = null
+  readonly card: Card
+  private of: Told = 'fuel'
+  private t = 0
 
-  constructor(private readonly flight: Flight, private readonly input: Input, finds: Finds) {
+  constructor(private readonly flight: Flight, private readonly input: Input, finds: Finds, private readonly chart: { readonly over: boolean }, calm = false) {
     this.answers = new Answers(flight.needs, finds.lore)
     this.marks = new Marks(flight.system, flight.needs, finds)
+    this.card = new Card(flight.needs, calm)
   }
 
   /* A press on a gauge is not a place to fly to. */
   press(): void {
-    if (this.answers.over !== null) {
-      this.input.click()
+    const { input, flight: { lens } } = this
+    if (gaugeAt(input, lens.w, lens.h) !== null) {
+      input.click()
     }
+  }
+
+  /* She is not before him now, and comes back silent. */
+  rest(): void {
+    this.answers.rest()
+    this.card.rest()
   }
 
   step(dt: number, w: number, h: number): void {
-    const { answers } = this
-    answers.step(dt, this.input, w, h)
-    const now = answers.answer
-    const share = this.share.step(now !== null && (this.said === null || now.of === this.said.of) ? 1 : 0, dt)
-    if (now !== null && (now.of === this.said?.of || share < 0.06)) {
-      this.said = now
-    } else if (share < 0.06) {
-      this.said = null
+    const { answers, card, input } = this
+    this.t += dt
+    if (input.took(ASK)) {
+      answers.next(input)
     }
+    /* The button beside her gauges tells its key where a card would stand. */
+    if (this.chart.over) {
+      answers.hush()
+    }
+    answers.step(dt, input, w, h)
+    card.step(dt, answers.answer)
+    this.of = card.of ?? this.of
   }
 
   paint(p: Screen): void {
-    const { said, answers, flight } = this
+    const { answers, flight, card, of } = this
     const { over, calls } = answers
-    paintMarks(p, this.marks.all(flight.lens, flight.far, over === 'clock' ? null : over))
-    if (said !== null && this.share.x > 0.03) {
-      if (calls !== null) {
-        paintStir(p, calls, this.share.x)
-      }
-      paintAnswer(p, this.letters, said, this.share.x)
+    const asked = over === 'clock' ? null : over
+    const marks = this.marks.all(flight.lens, flight.far, asked)
+    if (asked !== null) {
+      paintLit(p, marks.filter((k) => k.need === asked), this.t, card.open)
     }
+    paintMarks(p, marks)
+    if (calls !== null) {
+      paintStir(p, calls, card.open)
+    }
+    card.paint(p, { x: Math.round(p.w / 2) + PLACES[of], y: p.h - SILL.high })
   }
 }

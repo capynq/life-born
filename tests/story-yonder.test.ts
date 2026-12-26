@@ -21,7 +21,7 @@ import { CleftPlan } from '../src/story/yonder/ground/cleftPlan'
 import { reachOf } from '../src/story/yonder/ground/reach'
 import { wreckWorldOf } from '../src/story/play/wreckWorld'
 import { cleftWorldOf, withCleft } from '../src/story/yonder/cleftWorld'
-import { atEdge } from '../src/story/yonder/edge'
+import { overEdge } from '../src/story/yonder/edge'
 import { CAUGHT, HOOPS_ID, TRAIL_FREE } from '../src/story/yonder/yonder.constants'
 import { afootOn, DT } from './helpers/storyAfoot'
 import { farOf, groundOf, prepOf, pull } from './helpers/storyCleft'
@@ -211,10 +211,10 @@ describe('the cleft', () => {
       const s = sprung(g, yonderOf(g).prints.at(-1) as Cell, pulls)
       s.run(4, { x: 0.3, y: south ? 1 : -1 })
       expect(s.here.lost(s.pilot.col, s.pilot.row)).toBe(false)
-      expect(atEdge(s.here, s.pilot, reachOf(pulls))).toBe(true)
+      expect(overEdge(s.here, s.pilot, reachOf(pulls))).not.toBeNull()
     }
     const { g, pulls } = CLEFTS[0]
-    expect(atEdge(hereOn(g), MIDDLE, reachOf(pulls))).toBe(false)
+    expect(overEdge(hereOn(g), MIDDLE, reachOf(pulls))).toBeNull()
   })
 })
 

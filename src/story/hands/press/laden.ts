@@ -1,6 +1,6 @@
 import { apart } from '../../village/lay/lie'
 import type { Hands } from '../hands'
-import { ARM, TORCH } from '../hands.constants'
+import { ARM } from '../hands.constants'
 import { isBall, type Item } from '../things/load'
 import { pressEmpty } from './empty'
 
@@ -36,11 +36,8 @@ export function pressLaden(h: Hands, { kind }: Item, x: number, y: number, ship:
 }
 
 /* What the key means then: into her where he stands beside her, to the one who waits for it, else down. */
-export function keyLaden(h: Hands, { kind }: Item): void {
-  const { bench: { folk, pilot }, spots, held: { feet } } = h
-  const hatch = spots.at('hatch')
-  const beside = Math.hypot(hatch.x - pilot.col, hatch.y - feet + 8) < TORCH.key
-  const to = beside ? spots.takes(kind, pilot.col, feet - ARM.near, 60) : null
+export function keyLaden(h: Hands): void {
+  const { bench: { folk, pilot }, fits: to } = h
   const who = to === null ? folk.waiting() : null
   if (to !== null) {
     h.send(to)

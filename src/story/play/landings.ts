@@ -7,6 +7,7 @@ import { canLand } from '../land/ground/groundWorld'
 import type { Input } from '../flight/input'
 import { RESTING } from '../flight/pilot'
 import type { Act, Cue, Place } from '../hints/cue'
+import { GroundCard } from '../dash/card/groundCard'
 import { GroundCues } from '../hints/groundCues'
 import { SkyCues } from '../hints/skyCues'
 import { LandScene } from '../land/landScene'
@@ -62,6 +63,7 @@ export class Landings implements Scene {
   readonly land: LandScene
   private readonly sky: SkyCues
   private readonly ground: GroundCues
+  private readonly card: GroundCard
   private world: World | null = null
   private time = 0
   private light = 0
@@ -89,6 +91,7 @@ export class Landings implements Scene {
     })
     this.sky = new SkyCues(ports.scene, finds, ports)
     this.ground = new GroundCues(this.land, input, ports.did)
+    this.card = new GroundCard(this.land, input, finds.lore, calm)
   }
 
   get flight(): Flight {
@@ -103,6 +106,10 @@ export class Landings implements Scene {
     const { stop } = this
     if (this.whole) {
       return this.sky.cues()
+    }
+    /* One thing is told at a time. */
+    if (stop === null && (this.down ? this.card.asked : (this.ports.scene.voice?.answers.of ?? null)) !== null) {
+      return []
     }
     return stop !== null && stop.place !== null ? stop.cues() : (this.down ? this.ground : this.sky).cues()
   }
@@ -156,10 +163,18 @@ export class Landings implements Scene {
     this.ports.belt?.fit(s)
   }
 
+  /* What she told of herself before is over: nothing of it comes back later. */
+  hush(): void {
+    this.ports.scene.voice?.rest()
+    this.card.rest()
+  }
+
   step(dt: number): void {
     if (this.world !== null) {
+      this.ports.scene.voice?.rest()
       this.land.step(dt)
       this.ground.step(dt)
+      this.card.step(dt)
       this.flight.fade(dt)
       this.renewed += dt
       if (this.renewed > RENEW_S && !this.asleep) {
@@ -170,6 +185,7 @@ export class Landings implements Scene {
     }
     const { stop, ports: { scene, input, post, belt } } = this
     if (stop?.out === true) {
+      scene.voice?.rest()
       stop.step(dt)
       return
     }
@@ -289,5 +305,8 @@ export class Landings implements Scene {
     const on = this.world === null ? flown : this.land
     this.nowS = nowS
     on.paint(s, nowS)
+    if (on === this.land) {
+      this.card.paint(s)
+    }
   }
 }

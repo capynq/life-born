@@ -1,8 +1,13 @@
+import type { Load } from '../hands/things/load'
+import type { Role } from '../village/roles/role'
 import type { Body } from './clear'
-import type { Sign } from './hints.constants'
+import type { Variant } from './film/films'
 
 /* What a hint can show, each an act of the pilot's own hand. */
 export type Act = 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'give' | 'stow' | 'aboard' | 'sleep' | 'rise' | 'out' | 'scan' | 'spring' | 'over' | 'lay' | 'whole' | 'map' | 'leap' | 'read' | 'melt' | 'haul' | 'cling'
+
+/* The one of the four keys that leads there. */
+export type Toward = 'w' | 'a' | 's' | 'd'
 
 /* An act that can be done right now, and in cells of the picture the top of the thing it is about. */
 export interface Cue {
@@ -11,14 +16,24 @@ export interface Cue {
   y: number
   /* Too far off for his arms: the keys take him there first. */
   far?: boolean
+  /* The moving picture of that way, where it does not lead to a thing. */
+  way?: Variant
+  /* The key that takes him there, or over; without one it is `d`. */
+  toward?: Toward
   /* Of two such at one thing both are shown side by side, until they are learned. */
   pair?: boolean
   /* The very spot, where the hint itself has to stand off from it. */
   to?: { x: number; y: number }
   /* Those it never hides. */
   clear?: readonly Body[]
-  /* What comes of it here, where that is not what mostly comes of it. */
-  sign?: Sign
+  /* What his gift makes of the one it is about. */
+  makes?: Role
+  /* What he bears, or could take. */
+  load?: Load
+  /* It looks another way here than elsewhere. */
+  film?: Variant
+  /* The moving picture hangs under this, where over the thing it would cover him. */
+  hang?: number
 }
 
 /* Where one is, as far as the keys are concerned; `none` has no keys to show. `whole` is the view of her whole system, `map` the stars with a leap in hand, `stars` without one, `gaze` from the ground. `held`: she lies at a dark station; `hull`: he is out on it. */

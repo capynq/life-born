@@ -30,6 +30,8 @@ export class Floor {
   /* The place in each square where one stands: the nearest to its middle that will do. */
   col = new Int16Array(0)
   row = new Int16Array(0)
+  /* How often it began anew: what was found on it before counts no more. */
+  turns = 0
   /* How low and how high the ground lies in a square; where one cannot stand all over it, it counts as very high. */
   private low = new Int16Array(0)
   private high = new Int16Array(0)
@@ -83,6 +85,7 @@ export class Floor {
     this.head = 0
     this.tail = 0
     this.parts = 0
+    this.turns++
   }
 
   /* Whether one can stand there. */
@@ -252,21 +255,23 @@ export class Floor {
     this.turned[o] = 1
   }
 
-  /* The square of a part that is nearest to a place, rather on the side of one who comes. */
-  nearest(part: number, to: Cell, from: Cell): number {
+  /* The square of a part that is nearest to a place, rather on the side of one who comes; -1 where none is `within` so many cells of it. */
+  nearest(part: number, to: Cell, from: Cell, within = Infinity): number {
     let best = NONE
     let least = Infinity
     /* What lies farther off in whole cells is passed over first: a ground has some eighty thousand squares. */
-    let reach = this.cols * SQUARE.col + this.rows * SQUARE.row
+    let reach = Math.min(within, this.cols * SQUARE.col + this.rows * SQUARE.row)
     const { col, row } = this
     const toCol = Math.round(to.col)
     const toRow = Math.round(to.row)
-    for (let o = 0; o < this.part.length; o++) {
+    const first = Math.max(0, Math.floor((toRow - reach) / SQUARE.row)) * this.cols
+    const last = Math.min(this.rows, Math.ceil((toRow + reach) / SQUARE.row) + 1) * this.cols
+    for (let o = first; o < last; o++) {
       if (this.part[o] !== part || Math.abs(toCol - col[o]) > reach || Math.abs(toRow - row[o]) > reach) {
         continue
       }
       const d = lengthOf(to.col - col[o], to.row - row[o])
-      const all = d < least ? d + lengthOf(from.col - col[o], from.row - row[o]) * OWN_SIDE : Infinity
+      const all = d < least && d <= within ? d + lengthOf(from.col - col[o], from.row - row[o]) * OWN_SIDE : Infinity
       if (all < least) {
         least = all
         best = o

@@ -167,11 +167,13 @@ export class MapScene implements Scene {
   }
 
   step(dt: number): void {
-    const { draw, scene, input } = this.ports
+    const { draw, scene, input, landings } = this.ports
     this.t += dt
     this.look()
     draw.step(dt, this.filling.charge.share === 0, this.filling.bound !== null)
-    if (!this.foot) {
+    if (this.foot) {
+      landings.hush()
+    } else {
       this.drift(dt)
       this.lie(dt)
       this.steer(dt)
@@ -197,6 +199,8 @@ export class MapScene implements Scene {
     Object.assign(scene, slow > 0 ? this.aboard : { voice: null, scout: null })
     if (slow > 0) {
       scene.step(dt * slow)
+    } else {
+      this.aboard.voice?.rest()
     }
   }
 

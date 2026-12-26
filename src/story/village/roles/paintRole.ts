@@ -10,6 +10,9 @@ export interface Stand {
   way: number
 }
 
+/* So much of one is needed to draw his craft. */
+export type Crafty = Pick<Person, 'role' | 'load' | 'bears' | 'does' | 'since' | 'face' | 'gait'> & { looks: { dye: { c: RGB } } }
+
 const box = (p: Screen, x: number, y: number, w: number, h: number, c: RGB): void => {
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
@@ -25,7 +28,7 @@ export function blowOf({ since }: Pick<Person, 'since'>): number {
 }
 
 /* A leather apron, and a hammer as long as his arm: upright beside him, or up and down on the anvil. */
-function smith(p: Screen, q: Person, { cx, y, way }: Stand): void {
+function smith(p: Screen, q: Crafty, { cx, y, way }: Stand): void {
   if (q.face !== 'back') {
     const x = q.face === 'side' ? cx + (way > 0 ? 0 : -2) : cx - 1
     box(p, x, y + 5, 3, 7, LEATHER[0])
@@ -54,7 +57,7 @@ function pail(p: Screen, x: number, y: number, tips = false): void {
 }
 
 /* A yoke across both shoulders with a full bucket at each end. */
-function carrier(p: Screen, q: Person, { cx, y, way }: Stand): void {
+function carrier(p: Screen, q: Crafty, { cx, y, way }: Stand): void {
   const pours = q.does === 'pour'
   const sway = q.gait > 0 && Math.floor(q.gait * 2) % 2 === 1 ? 1 : 0
   for (let i = -7; i <= 7; i++) {
@@ -69,7 +72,7 @@ function carrier(p: Screen, q: Person, { cx, y, way }: Stand): void {
 }
 
 /* A wide straw hat with a flower on it, and a basket full of green. */
-function gardener(p: Screen, q: Person, { cx, y, way }: Stand, dye: RGB): void {
+function gardener(p: Screen, q: Crafty, { cx, y, way }: Stand, dye: RGB): void {
   const low = q.does === 'plant' ? 2 : 0
   const x = cx + (q.does === 'plant' ? way : 0)
   box(p, x - 5, y + 1 + low, 11, 1, STRAWS[1])
@@ -91,7 +94,7 @@ function gardener(p: Screen, q: Person, { cx, y, way }: Stand, dye: RGB): void {
 }
 
 /* The tools of his craft, whenever he has nothing else in his hands. */
-export function paintRole(p: Screen, q: Person, at: Stand): void {
+export function paintRole(p: Screen, q: Crafty, at: Stand): void {
   if (q.load !== null) {
     return
   }

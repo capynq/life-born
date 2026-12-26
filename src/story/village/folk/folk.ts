@@ -8,12 +8,11 @@ import { apart } from '../lay/lie'
 import { Giftbook, keyOf } from '../gifts'
 import type { Hamlet, People } from '../village'
 import type { Comer, Table } from '../meet/giving'
-import { isShy, offeredTo } from '../meet/offer'
+import { isShy, nearTo, offeredTo, takerOf, type Taker } from '../meet/offer'
 import { mannerOf } from '../meet/manner'
 import { memoryOf, type Memory } from '../meet/memory'
 import { GIFT, GREET, WARMTH, WHO } from '../meet/meet.constants'
 import { madeIn } from '../roles/paintMade'
-import type { Role } from '../roles/role'
 import { HAND } from '../roles/roles.constants'
 import { Sparks } from '../roles/sparks'
 import { afloat } from './boats'
@@ -178,10 +177,15 @@ export class Folk {
     for (const place of this.places) {
       const who = place.folk.find((k) => which(place, k) && !k.hidden && Math.abs(k.col - x) < WHO.half && Math.abs(seenAt(this.here, k) - WHO.up - y) < WHO.high)
       if (who !== undefined) {
-        return { at: who, near: isShy(place) || place.giving.owes(who) ? Math.max(GIFT.beside + GIFT.before, place.manner.near * GIFT.from) : HAND.reach }
+        return { at: who, near: isShy(place) || place.giving.owes(who) ? nearTo(place) : HAND.reach }
       }
     }
     return null
+  }
+
+  /* From farther off, or among shy ones: the nearest it could make someone of. */
+  wouldTake(item: Pick<Item, 'kind'>, from: Cell, far: number): Taker | null {
+    return takerOf(this.places, item, from, far)
   }
 
   /* He asks one of them for what he gave. */
@@ -198,10 +202,10 @@ export class Folk {
   }
 
   /* Who waits for what he holds, and what it would make of that one: null when it would nothing. */
-  waits(item: Pick<Item, 'kind'>): { at: Cell; role: Role | null } | null {
+  waits(item: Pick<Item, 'kind'>): Taker | null {
     const { offered: at } = this
     const place = at === null ? undefined : this.places.find(({ folk }) => folk.includes(at))
-    return at === null || place === undefined ? null : { at, role: place.giving.makes(item) }
+    return at === null || place === undefined ? null : { at, near: HAND.sees + HAND.stays, role: place.giving.makes(item) }
   }
 
   /* He holds it out to the one who waits for it, seen at `from`. Whether it was taken; null when no one is there to take or refuse it. */

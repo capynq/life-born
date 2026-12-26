@@ -61,7 +61,7 @@ export class Seam {
   /* Which plate it was before it was beaten flat, and where along the seam its last gap closed, 0 to 1. */
   readonly cut: number
   end = 0
-  private readonly way: Spot[]
+  readonly way: readonly Spot[]
   /* 0 open, else how hot the bead still is, never quite 0. */
   private readonly bead: Float32Array
   private gone = 0

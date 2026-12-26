@@ -27,6 +27,7 @@ export const TIMING: Readonly<Record<string, TimingFile>> = {
   'tests/map-pulsar.test.ts': { wallClock: ['a neutron star moves calmly > the largest of them draws in under 3 ms median at the close-up size'] },
   'tests/relief-ground.test.ts': { wallClock: ['the ground a globe shows > one turn of work stays inside the shared budget'] },
   'tests/relief-shade.test.ts': { wallClock: ['the materials > a card waiting for a finer ground stops waiting once the deck it turned to is made'] },
+  'tests/story-hints-guide.test.ts': { wallClock: ['costs a tenth of a millisecond a frame, and never more than two'] },
   'tests/surface.test.ts': { wallClock: ['surface generation > generation time per surface is printed and stays under the target', 'globe renderer > 96 px globe draws in under 2 ms median'] },
   'tests/sys-trips.test.ts': { wallClock: ['cost > a refresh stays under a step (0.02 ms target) at a typical seat, at a clock a year a frame and at one far faster'] },
   'tests/system-traffic-trips.test.ts': { wallClock: ['drawing the rows > budget: a full table (192 rows) draws in well under a millisecond'] },

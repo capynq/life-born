@@ -11,6 +11,7 @@ import { seenAt, type Bench } from './bench'
 import { ANCHOR } from './hands.constants'
 import type { Load } from './things/load'
 import type { Seam, Spot } from './weld/seam'
+import { apart } from '../village/lay/lie'
 
 /* Where a thing can be put into her or on her. */
 export type Place = Part | Limb
@@ -19,7 +20,7 @@ export type Goal = 'hatch' | Place
 const HALF = SHIP.len / 2
 /* A part drawn so far up in the picture lies behind her middle: one stands at her side then. */
 const BEHIND = 4
-const STAND = { hatch: 15, front: 16, back: 4, side: 32, wide: 34 } as const
+const STAND = { hatch: 15, front: 16, back: 4, side: 32, wide: 34, reached: 10 } as const
 /* What fits nowhere on her goes to the hatch from further off, and all else to its place rather. */
 const LIKES = { hatch: 8, part: 3 } as const
 
@@ -74,6 +75,13 @@ export class HullSpots {
       return this.wanting
     }
     return isPiece(kind) ? [limbOf(kind)].filter((k) => this.wants(k)) : []
+  }
+
+  /* The nearest of them at whose foot he stands, however near the hatch that is. */
+  reached(kind: Load, pilot: Cell): Place | null {
+    const off = (k: Place): number => apart(this.stand(k), pilot)
+    const near = this.open(kind).filter((k) => off(k) < STAND.reached)
+    return near.sort((a, b) => off(a) - off(b)).at(0) ?? null
   }
 
   /* What would take a thing held or falling at a place of the picture. */

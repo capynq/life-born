@@ -1,0 +1,143 @@
+import { clamp } from '../../base/math'
+import type { Screen } from '../../base/screen'
+import { clearOfAll } from '../clear'
+import type { Cue } from '../cue'
+import { INK, type Way } from '../hints.constants'
+import { paintKey, roomOf } from '../keycap'
+import { CALM_S, FRAME, SHEET, TOWARD } from './film.constants'
+import { FILMS, type Film } from './films'
+import { Sheet } from './sheet'
+import { Stage } from './stage'
+
+const GAP = 4
+const LEAD = 2
+
+/* Beside a thing, small and going round: the key going down to the left, and what comes of it to the right. */
+export class Reel {
+  private readonly sheet = new Sheet()
+  private readonly stage = new Stage()
+  private film: Film | null = null
+  /* How many times a film has come to its end. */
+  rounds = 0
+  private t = 0
+  private due = 0
+
+  /* `calm`: two still pictures instead of a film. */
+  constructor(private readonly calm = false) {}
+
+  step(dt: number): void {
+    const { film, t } = this
+    this.t += dt
+    this.due -= dt
+    if (film !== null && Math.floor(this.t / film.lasts) > Math.floor(t / film.lasts)) {
+      this.rounds++
+    }
+  }
+
+  private get share(): number {
+    const { film, t } = this
+    if (film === null) {
+      return 0
+    }
+    return this.calm ? film.still[Math.floor(t / CALM_S) % 2] : (t / film.lasts) % 1
+  }
+
+  private redraw(film: Film, way: Way, { load = 'iron', toward = 'd', makes }: Cue): void {
+    const { sheet, stage } = this
+    const f = this.share
+    stage.mouse = way.key === 'left' || way.key === 'right'
+    stage.load = load
+    stage.makes = makes ?? null
+    stage.toward = way.key === 'wasd' || way.and === 'wasd' ? toward : 'd'
+    stage.set(f, this.calm ? 1 : this.t, film.down)
+    film.play(stage)
+    if (stage.toward === 'a') {
+      stage.mirror()
+    }
+    sheet.clear()
+    sheet.stage(stage.s)
+    this.key(film, way, f)
+  }
+
+  /* The key in the middle of its place, lit while it is down; one that leads stands under it, and a bar tells how long one holds on. */
+  private key({ only: way }: Film, { key, and, how }: Way, f: number): void {
+    const { s } = this.sheet
+    const { down, held, toward } = this.stage
+    const only = way?.(f, toward)
+    const room = roomOf(key, key === 'wasd' ? 'small' : 'film')
+    const lead = and === undefined ? null : roomOf(and, 'small')
+    const wheel = key === 'wheel'
+    const bar = wheel ? TOWARD.high : how === 'hold' && and === undefined ? GAP + 2 : 0
+    const high = room.h + (lead === null ? bar : lead.h + LEAD)
+    const x = SHEET.pad + Math.floor((SHEET.key - room.w) / 2)
+    const y = Math.floor((s.h - high) / 2)
+    paintKey(s, key, key === 'wasd' ? 'small' : 'film', { x, y, a: 1, down, only, roll: down ? Math.floor(held * TOWARD.rows) : 0 })
+    if (and !== undefined && lead !== null) {
+      paintKey(s, and, 'small', { x: SHEET.pad + Math.floor((SHEET.key - lead.w) / 2), y: y + room.h + LEAD, a: 1, down, only })
+    }
+    for (let i = 0; i < room.w && bar > 0 && !wheel; i++) {
+      const c = down && i < held * room.w ? INK.lit : INK.side
+      s.ink(x + i, y + room.h + GAP, c)
+      s.ink(x + i, y + room.h + GAP + 1, c)
+    }
+    if (wheel) {
+      this.toward(x + (room.w - 1) / 2, y + room.h + GAP - 1, down)
+    }
+  }
+
+  /* The wheel is rolled toward the hand: two tips under it, one lit after the other. */
+  private toward(x: number, y: number, down: boolean): void {
+    const now = down ? Math.floor(this.stage.held * TOWARD.beats) % 2 : -1
+    for (const n of [0, 1]) {
+      for (let i = -TOWARD.half; i <= TOWARD.half; i++) {
+        const c = n === now ? INK.lit : INK.edge
+        const j = y + n * TOWARD.apart + TOWARD.half - Math.abs(i)
+        this.sheet.s.ink(x + i, j, c)
+        this.sheet.s.ink(x + i, j + 1, c)
+      }
+    }
+  }
+
+  /* Over its thing, or under one that leaves no room above; clear of the line of keys and of her sill. */
+  paint(p: Screen, cue: Cue, way: Way, a: number): void {
+    const film = FILMS[cue.film ?? cue.act]
+    if (film !== this.film) {
+      this.film = film
+      this.t = 0
+      this.due = 0
+    }
+    if (this.due <= 0) {
+      this.due = 1 / SHEET.hz
+      this.redraw(film, way, cue)
+    }
+    const at = placeOf(p, cue)
+    this.sheet.lay(p, at.x, at.y, cue.to ?? (cue.hang === undefined ? cue : { x: cue.x, y: cue.hang - 1 }), a)
+  }
+}
+
+type Where = Pick<Cue, 'x' | 'y' | 'hang' | 'clear'>
+
+/* Where the sheet's upper left corner goes: where it would stand, or the nearest place where it and its point hide nobody. */
+export function placeOf(p: Pick<Screen, 'w' | 'h'>, cue: Where): { x: number; y: number } {
+  const { rim, top, foot, tail } = FRAME
+  const own = ownPlace(p, cue)
+  const [dx, dy] = [rim - tail, top + rim - tail]
+  const at = clearOfAll({ w: p.w - dx * 2, h: p.h - foot + tail - dy }, { x: own.x - tail - dx, y: own.y - tail - dy, w: SHEET.w + tail * 2, h: SHEET.h + tail * 2 }, (cue.clear ?? []).map((k) => ({ ...k, x: k.x - dx, y: k.y - dy })))
+  return { x: at.x + tail + dx, y: at.y + tail + dy }
+}
+
+function ownPlace(p: Pick<Screen, 'w' | 'h'>, { x, y, hang }: Where): { x: number; y: number } {
+  const { over, rim, top, foot } = FRAME
+  const least = top + rim
+  const most = p.h - foot - SHEET.h
+  const left = Math.round(clamp(x - SHEET.w / 2, rim, p.w - SHEET.w - rim))
+  if (hang !== undefined) {
+    return { x: left, y: Math.round(clamp(hang + over, least, most)) }
+  }
+  const above = Math.round(y - over - SHEET.h)
+  if (above >= least) {
+    return { x: left, y: Math.min(above, most) }
+  }
+  const aside = x > p.w / 2 ? x - SHEET.w - over * 2 : x + over * 2
+  return { x: Math.round(clamp(aside, rim, p.w - SHEET.w - rim)), y: Math.round(clamp(y - SHEET.h / 2, least, most)) }
+}

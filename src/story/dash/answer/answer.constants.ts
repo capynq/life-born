@@ -27,5 +27,8 @@ export const NAMES = { air: 'air', fuel: 'fuel', hull: 'hull', engine: 'engine',
 /* Where the parts are on the little ship, from the middle of its window. */
 export const ON_HULL = { engine: [0, 6], fins: [6, 3], window: [0, -4], legs: [-7, 10] } as const
 
-/* Below `low` a gauge asks for help; it speaks up by itself for so many seconds, and again once one has found what helps; so far over the sill it answers; and so strong is a mark in the picture. */
-export const ANSWER = { low: 0.3, speaks: 6, waits: 2.5, over: 40, gap: 5, mark: 0.85, eager: 9, near: 0.6 } as const
+/* The key that goes from one gauge to the next. */
+export const ASK = 'KeyI'
+
+/* Below `low` a gauge asks for help; it speaks up by itself for so many seconds, leaves so many for other things before the next does, and again once one has found what helps; asked by the keys it stays so long; and so strong is a mark in the picture. */
+export const ANSWER = { low: 0.3, speaks: 6, asked: 8, waits: 2.5, rests: 14, mark: 0.85, eager: 9, near: 0.6 } as const

@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test'
+import { Screen } from '../src/story/base/screen'
 import { Answers, helpsOf } from '../src/story/dash/answer/answers'
 import { PICTURES } from '../src/story/dash/answer/answer.constants'
 import { PLACES, SILL } from '../src/story/dash/dash.constants'
 import { Needs } from '../src/story/flight/needs'
 import { PARTS } from '../src/story/flight/ship.constants'
-import { Screen } from '../src/story/base/screen'
 import { clearOfAll, type Body } from '../src/story/hints/clear'
 import { paintHint } from '../src/story/hints/paintHints'
 import type { Act, Cue } from '../src/story/hints/cue'
@@ -39,8 +39,33 @@ describe('a hint', () => {
       hints.did('take')
       run(1)
     }
+    expect(hints.film).toBeNull()
+    for (let i = 0; i < TIMES.rests * (TIMES.keys - 1); i++) {
+      expect(run(1, 'take')).toBe('take')
+      expect(hints.film).toBeNull()
+      hints.did('take')
+      run(1)
+    }
     expect(run(TIMES.back - 1, 'take')).toBeNull()
     expect(run(2, 'take')).toBe('take')
+    expect(hints.film?.act).toBe('take')
+  })
+  test('moves until the act was done a few times; then the key alone is left, and moves again beside one who hesitates', () => {
+    const { lore, hints, run } = kept()
+    run(1, 'take')
+    expect(hints.film?.act).toBe('take')
+    lore.restore({ kinds: [], acts: { take: TIMES.rests } })
+    expect(run(1, 'take')).toBe('take')
+    expect(hints.film).toBeNull()
+    const { hints: again, lore: known, run: wait } = kept()
+    known.restore({ kinds: [], acts: { take: TIMES.rests * TIMES.keys } })
+    wait(TIMES.back + 1, 'take')
+    expect(again.film?.act).toBe('take')
+  })
+  test('what is new to him goes before what he has done already', () => {
+    const { lore, run } = kept()
+    lore.restore({ kinds: [], acts: { take: TIMES.rests } })
+    expect(run(1, 'take', 'scan')).toBe('scan')
   })
   test('gives way to the next when it is not followed, and comes round again', () => {
     const { run } = kept()
@@ -50,7 +75,7 @@ describe('a hint', () => {
   })
   test('is learned for good: a kept lore shows it no more', () => {
     const { lore, run } = kept()
-    lore.restore({ kinds: [], acts: { land: RESTS.land ?? TIMES.rests } })
+    lore.restore({ kinds: [], acts: { land: (RESTS.land ?? TIMES.rests) * TIMES.keys } })
     expect(run(3, 'land')).toBeNull()
   })
   test('of two for one thing both stand there at once, until each is learned; two for two things never', () => {
@@ -64,14 +89,30 @@ describe('a hint', () => {
     }
     expect(show(pair)).toEqual(['read', 'leap'])
     expect(show([])).toEqual([undefined, undefined])
-    lore.restore({ kinds: [], acts: { read: RESTS.read ?? 0 } })
+    lore.restore({ kinds: [], acts: { read: (RESTS.read ?? 0) * TIMES.keys } })
     expect(show(pair)).toEqual(['leap', undefined])
-    lore.restore({ kinds: [], acts: { leap: RESTS.leap ?? 0 } })
+    lore.restore({ kinds: [], acts: { leap: (RESTS.leap ?? 0) * TIMES.keys } })
     show([])
     expect(show(pair)).toEqual(['read', undefined])
     const single = kept()
     expect(single.run(3, 'read', 'leap')).toBe('read')
     expect(single.hints.other).toBeNull()
+  })
+  test('into his ship the keys have a way of their own: to her, and there the hand', () => {
+    const drawn = (far: boolean, byMouse = false): number => {
+      const hints = new Hints(new Lore(), { byMouse })
+      const by: Cue = { ...cue('aboard'), far, way: 'home' }
+      for (let t = 0; t < 10; t += 1 / 60) {
+        hints.step(1 / 60, { cues: () => [by] })
+      }
+      const s = new Screen()
+      s.size(720, 450, false)
+      hints.paint(s)
+      return Bun.hash.crc32(new Uint8Array(s.px32.buffer))
+    }
+    expect(MANNERS.aboard.keys.key).toBe('e')
+    expect(drawn(true)).not.toBe(drawn(false))
+    expect(drawn(true, true)).toBe(drawn(false, true))
   })
   test('every act has a key, a button and a picture, and every word of the line can be drawn', () => {
     for (const { sign } of Object.values(MANNERS)) {

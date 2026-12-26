@@ -9,13 +9,22 @@ export interface Drawn {
   a: number
   /* Pressed down, and lit. */
   down: boolean
+  /* Of several keys only this one goes down. */
+  only?: Key
+  /* So many rows a wheel has rolled toward the hand. */
+  roll?: number
 }
 
-type Size = 'small' | 'large'
-const KEY = { small: { w: 9, h: 9 }, large: { w: 13, h: 13 } } as const
-const WIDE: Record<Size, Partial<Record<Key, number>>> = { small: { shift: 13, space: 17 }, large: { shift: 17, space: 27 } }
-export const MOUSE = { w: 11, h: 15 } as const
+export type Size = 'small' | 'large' | 'film'
+const KEY = { small: { w: 9, h: 9 }, large: { w: 13, h: 13 }, film: { w: 17, h: 16 } } as const
+const WIDE: Record<Size, Partial<Record<Key, number>>> = { small: { shift: 13, space: 17 }, large: { shift: 17, space: 27 }, film: { shift: 21, space: 29 } }
+/* The mouse: how wide and high, how far down its buttons go, and how many cells its rounded rows lack at each side. */
+const SMALL_MOUSE = { w: 11, h: 15, split: 6, cuts: [3, 1] } as const
+const FILM_MOUSE = { w: 17, h: 24, split: 10, cuts: [5, 3, 2, 1, 1] } as const
+const mouseOf = (size: Size): typeof SMALL_MOUSE | typeof FILM_MOUSE => (size === 'film' ? FILM_MOUSE : SMALL_MOUSE)
 const GAP = 1
+/* The button it is about, not pressed. */
+const DULL: RGB = [150, 124, 66]
 
 export function rowsAt(p: Screen, rows: readonly string[], x: number, y: number, c: RGB, a: number): void {
   rows.forEach((row, j) => {
@@ -54,26 +63,29 @@ const BUTTONS: ReadonlySet<Key> = new Set<Button>(['left', 'right', 'wheel'])
 const isButton = (key: Key): key is Button => BUTTONS.has(key)
 
 /* The wheel between the buttons; it rolls a row on when it is turned. */
-function wheel(p: Screen, { x, y, a, down }: Drawn): void {
-  const mid = (MOUSE.w - 1) / 2
-  for (let j = 2; j < 9; j++) {
+function wheel(p: Screen, size: Size, { x, y, a, down, roll = down ? -1 : 0 }: Drawn): void {
+  const { w, split } = mouseOf(size)
+  const mid = (w - 1) / 2
+  for (let j = 2; j < split + 3; j++) {
     for (let i = mid - 1; i <= mid + 1; i++) {
-      p.ink(x + i, y + j, (j + (down ? 1 : 0)) % 3 === 0 ? INK.side : INK.lit, a)
+      p.ink(x + i, y + j, (((j - roll) % 3) + 3) % 3 === 0 ? INK.side : down || size !== 'film' ? INK.lit : DULL, a)
     }
   }
 }
 
 /* The mouse from above, one of its buttons lit. */
-function mouse(p: Screen, button: Button, { x, y, a, down }: Drawn): void {
-  const { w, h } = MOUSE
+function mouse(p: Screen, button: Button, size: Size, { x, y, a, down }: Drawn): void {
+  const { w, h, split, cuts } = mouseOf(size)
   const mid = (w - 1) / 2
+  const cutOf = (j: number): number => (j < 0 || j >= h ? w : (cuts[Math.min(j, h - 1 - j)] ?? 0))
   for (let j = 0; j < h; j++) {
-    const cut = j === 0 || j === h - 1 ? 3 : j === 1 || j === h - 2 ? 1 : 0
+    const cut = cutOf(j)
     for (let i = cut; i < w - cut; i++) {
-      const rim = i === cut || i === w - 1 - cut || j === 0 || j === h - 1 || (cut === 1 && (i < 3 || i > w - 4))
-      const split = j === 6 || (i === mid && j < 6)
-      const mine = j < 6 && (button === 'right' ? i > mid : button === 'left' && i < mid)
-      p.ink(x + i, y + j, rim || split ? INK.edge : mine ? (down ? INK.lit : [150, 124, 66]) : INK.face, a)
+      const aside = Math.min(i, w - 1 - i)
+      const rim = aside === cut || aside < cutOf(j - 1) || aside < cutOf(j + 1)
+      const parts = j === split || (i === mid && j < split)
+      const mine = j < split && (button === 'right' ? i > mid : button === 'left' && i < mid)
+      p.ink(x + i, y + j, rim || parts ? INK.edge : mine ? (down ? INK.lit : DULL) : INK.face, a)
     }
   }
 }
@@ -82,7 +94,7 @@ function mouse(p: Screen, button: Button, { x, y, a, down }: Drawn): void {
 export function roomOf(key: Key, size: Size): { w: number; h: number } {
   const { w, h } = KEY[size]
   if (isButton(key)) {
-    return MOUSE
+    return mouseOf(size)
   }
   if (key === 'wasd') {
     return { w: w * 3 + GAP * 2, h: h * 2 + 4 }
@@ -92,17 +104,18 @@ export function roomOf(key: Key, size: Size): { w: number; h: number } {
 
 export function paintKey(p: Screen, key: Key, size: Size, at: Drawn): void {
   const { w, h } = KEY[size]
+  const one = (k: Key, x: number, y: number): void => cap(p, k, size, { ...at, x, y, down: at.down && (at.only ?? k) === k })
   if (isButton(key)) {
-    mouse(p, key, at)
+    mouse(p, key, size, at)
     if (key === 'wheel') {
-      wheel(p, at)
+      wheel(p, size, at)
     }
   } else if (key === 'ad') {
-    cap(p, 'a', size, at)
-    cap(p, 'd', size, { ...at, x: at.x + w + GAP })
+    one('a', at.x, at.y)
+    one('d', at.x + w + GAP, at.y)
   } else if (key === 'wasd') {
-    cap(p, 'w', size, { ...at, x: at.x + w + GAP })
-    ;(['a', 's', 'd'] as const).forEach((k, n) => cap(p, k, size, { ...at, x: at.x + n * (w + GAP), y: at.y + h + 2 }))
+    one('w', at.x + w + GAP, at.y)
+    ;(['a', 's', 'd'] as const).forEach((k, n) => one(k, at.x + n * (w + GAP), at.y + h + 2))
   } else {
     cap(p, key, size, at)
   }

@@ -10,8 +10,8 @@ export const AROUND = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -
 export const SLOW: readonly number[] = [1, PACE.land / PACE.shallow, PACE.land / PACE.knee, Infinity]
 export const BESIDE = 1.25
 
-/* So many squares are looked at in one frame: when a ground is new (`first`: in the very first frame, then twice as many in each), and on each search. */
-export const WORK = { ground: 2000, first: 200, search: 2500 } as const
+/* So many squares are looked at in one frame: when a ground is new (`first`: in the very first frame, then twice as many in each), and on each search, or on one that leads nobody (`scout`). */
+export const WORK = { ground: 2000, first: 200, search: 2500, scout: 1000 } as const
 
 /* How near a corner he turns to the next, how wide of an edge he cuts, and how much dearer than the way found a straight line may be. */
 export const TURN = { near: 4, wide: 2, dearer: 1.02, more: 2 } as const

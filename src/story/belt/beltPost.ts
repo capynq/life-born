@@ -98,7 +98,7 @@ export class BeltPost {
       return rockCues(rock)
     }
     const { hatch } = rock.ground.plan
-    return [{ act: 'out', x: rock.at.x + hatch.x + STAND.out, y: rock.at.y + hatch.y + 24 }]
+    return [{ act: 'out', x: rock.at.x + hatch.x + STAND.out, y: rock.at.y + hatch.y + 24, hang: rock.at.y + hatch.y + 24 }]
   }
 
   /* Whatever she does, before she is stepped. */

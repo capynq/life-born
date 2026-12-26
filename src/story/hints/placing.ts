@@ -1,0 +1,60 @@
+import type { Goal } from '../hands/hullSpots'
+import { seenAt } from '../hands/bench'
+import type { Cell } from '../land/here'
+import { LADDER } from '../land/land.constants'
+import type { LandScene } from '../land/landScene'
+import { apart } from '../village/lay/lie'
+import type { Act, Cue } from './cue'
+import { GROUND_CUE } from './hints.constants'
+import { Guide } from './guide'
+
+/* Where a hint stands on a ground, and which key leads to what it is about. */
+export class Placing {
+  readonly guide: Guide
+
+  constructor(private readonly land: LandScene) {
+    this.guide = new Guide(land.afoot)
+  }
+
+  overHim(act: Act): Cue {
+    return this.onGround(act, this.land.afoot.pilot, GROUND_CUE.pilot)
+  }
+
+  /* Over the place it is about, but clear of the ship herself, and `aside` of the sockets that are seen there. */
+  onHull(act: Act, goal: Goal, aside = 0): Cue {
+    const { here, works, ship } = this.land
+    const at = works.hands.spots.at(goal)
+    const to = { x: here.x(at.x), y: here.flat(at.y) }
+    return { act, x: to.x + aside, y: Math.min(to.y - 6, here.y(ship.row, ship.col) - GROUND_CUE.ship), to }
+  }
+
+  onGround(act: Act, at: Cell, over: number): Cue {
+    const { here } = this.land
+    return { act, x: here.x(at.col), y: here.flat(seenAt(here, at)) - over }
+  }
+
+  /* A thing on the ground, its moving picture clear of her and of him. */
+  byThing(act: Act, at: Cell, over: number): Cue {
+    const { here, ship, afoot } = this.land
+    const { sheet } = GROUND_CUE
+    const cue = this.onGround(act, at, over)
+    const covers = [ship, afoot.pilot].some((k) => k !== at && Math.abs(here.x(k.col) - cue.x) < sheet.x && cue.y - here.y(k.row, k.col) > 0 && cue.y - here.y(k.row, k.col) < sheet.y)
+    return covers ? { ...cue, hang: cue.y + over + sheet.hang - GROUND_CUE.under / 2 } : cue
+  }
+
+  under(cue: Cue): Cue {
+    return { ...cue, hang: cue.y - GROUND_CUE.under / 2 }
+  }
+
+  /* The same hint while the thing is too far off, with the key that leads to within `near` of it; none where no way does. */
+  led(cue: Cue, to: Cell, near: number): Cue | null {
+    const toward = this.guide.toward(cue.act, to, near)
+    return toward === null ? null : { ...cue, far: true, toward }
+  }
+
+  /* To the foot of her ladder, and up it. */
+  home(cue: Cue): Cue | null {
+    const { pilot, door } = this.land.afoot
+    return apart(pilot, door) < LADDER.draws ? { ...cue, far: true, toward: 'w' } : this.led(cue, door, LADDER.draws)
+  }
+}

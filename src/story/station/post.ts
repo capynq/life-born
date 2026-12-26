@@ -97,7 +97,7 @@ export class Post {
       return []
     }
     const { lens } = this.ports.scene.flight
-    return [{ act: 'out', x: lens.px + DOCK.out - DOCK.x, y: lens.py + 24 }]
+    return [{ act: 'out', x: lens.px + DOCK.out - DOCK.x, y: lens.py + 24, hang: lens.py + 24 }]
   }
 
   /* She lies at it, or is drawn to it: then her keys mean other things. */

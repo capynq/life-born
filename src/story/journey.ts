@@ -289,7 +289,7 @@ export class Journey {
     const signs = { flight: scene.flight, globes, finds, since, calm: this.ports.calm }
     scene.glint = new Glint(signs)
     scene.rift = new Rift(signs)
-    scene.voice = new Voice(scene.flight, input, finds)
+    scene.voice = new Voice(scene.flight, input, finds, scene.dash.chart, this.ports.calm)
     const landings = new Landings({
       scene, flight: scene.flight, globes, input, since, calm: this.ports.calm, finds, gear: this.gear, deeds: this.deeds, did: this.ports.did, leaps: () => this.voyage.grown.jump,
       news: (slot, moon) => news.of(slot, moon),

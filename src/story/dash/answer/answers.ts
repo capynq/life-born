@@ -4,6 +4,7 @@ import { PARTS } from '../../flight/ship.constants'
 import type { Lore } from '../../lore/lore'
 import { PLACES, SILL } from '../dash.constants'
 import { ANSWER, NAMES, ON_HULL, type Picture } from './answer.constants'
+import { Resting } from './resting'
 
 export type Told = Need | 'clock'
 
@@ -12,6 +13,14 @@ export interface Answer {
   of: Told
   word: string
   pictures: readonly Picture[]
+  /* The part of her it is about. */
+  part?: Part
+}
+
+/* What is asked about: a gauge, and of her hull one part. */
+export interface Asked {
+  of: Told
+  part: Part | null
 }
 
 /* What helps a need, each with what one must have found out for it: a thing looked at, or an act done. */
@@ -43,6 +52,46 @@ function partAt(n: Needs, dx: number, dy: number): Part | null {
   return out
 }
 
+/* What a gauge says, or a part of her that is hurt. */
+export function answerOf(needs: Needs, lore: Lore, of: Told, asked: Part | null): Answer {
+  if (of === 'clock') {
+    const near = needs.pace < ANSWER.near
+    return { of, word: near ? NAMES.slow : NAMES.time, pictures: near ? ['globe'] : [] }
+  }
+  const helps = helpsOf(lore, of)
+  const wants = wantsOf(needs, of)
+  const from: Picture[] = !wants && needs[of === 'hull' ? 'air' : of] > 0.95 && of !== 'hull' ? [] : ['from', ...(helps.length === 0 ? (['ask'] as const) : helps)]
+  if (of === 'hull') {
+    const part = asked ?? PARTS.find((k) => needs.hurt(k))
+    return part === undefined ? { of, word: NAMES.hull, pictures: ['well'] } : { of, word: NAMES[part], pictures: [WORSE[part], ...from], part }
+  }
+  return { of, word: NAMES[of], pictures: [of === 'fuel' ? 'flask' : wants ? 'wilted' : 'green', ...from] }
+}
+
+/* All one can ask her about, one after the other: her gauges, and each part that is hurt. */
+const asksOf = (n: Needs): Asked[] => {
+  const hurt = PARTS.filter((k) => n.hurt(k))
+  return [{ of: 'fuel', part: null }, ...(hurt.length === 0 ? [null] : hurt).map((part) => ({ of: 'hull' as const, part })), { of: 'air', part: null }, { of: 'clock', part: null }]
+}
+
+/* The next to ask about after `now`; after the last there is none. */
+export function nextOf(n: Needs, now: Asked | null): Asked | null {
+  const all = asksOf(n)
+  const at = now === null ? -1 : all.findIndex((k) => k.of === now.of && k.part === now.part)
+  return all.at(at + 1) ?? null
+}
+
+type Pointer = Pick<Input, 'mx' | 'my' | 'seen'>
+
+/* Where the pointer is on her sill, from the middle of the picture and of the row of gauges. */
+const onSill = ({ mx, my }: Pointer, w: number, h: number): { x: number; y: number } => ({ x: mx - Math.round(w / 2), y: my - (h - SILL.high + SILL.row) })
+
+/* The gauge the pointer is on. */
+export function gaugeAt(input: Pointer, w: number, h: number): Told | null {
+  const { x, y } = onSill(input, w, h)
+  return input.seen ? ((Object.keys(PLACES) as Told[]).find((k) => Math.hypot(x - PLACES[k], y) < SILL.r + 2) ?? null) : null
+}
+
 /* The gauges tell what they are when they are pointed at, and the first time one of them runs low; what helps they tell only once it was found out. */
 export class Answers {
   over: Told | null = null
@@ -51,11 +100,33 @@ export class Answers {
   private told: Need | null = null
   private left = 0
   private quiet: number = ANSWER.waits
+  /* Asked by the keys, and for how much longer. */
+  private asked: Asked | null = null
+  private stays = 0
+  private readonly resting = new Resting()
 
   constructor(private readonly needs: Needs, private readonly lore: Lore) {}
 
   get of(): Told | null {
     return this.over ?? this.told
+  }
+
+  /* The keys go from one gauge to the next, whatever the pointer rests on. */
+  next(input: Pointer): void {
+    this.resting.hold(input)
+    this.asked = nextOf(this.needs, this.asked)
+    this.stays = ANSWER.asked
+  }
+
+  /* The keys ask for nothing any more. */
+  hush(): void {
+    this.asked = null
+  }
+
+  /* Nothing is asked and nothing told: another scene is before him. */
+  rest(): void {
+    this.asked = this.over = this.told = this.part = null
+    this.left = 0
   }
 
   /* The one that calls by itself stirs a little. */
@@ -64,11 +135,13 @@ export class Answers {
   }
 
   /* `w`, `h`: the picture she is seen in. */
-  step(dt: number, input: Pick<Input, 'mx' | 'my' | 'seen'>, w: number, h: number): void {
-    const x = input.mx - Math.round(w / 2)
-    const y = input.my - (h - SILL.high + SILL.row)
-    this.over = input.seen ? ((Object.keys(PLACES) as Told[]).find((k) => Math.hypot(x - PLACES[k], y) < SILL.r + 2) ?? null) : null
-    this.part = this.over === 'hull' ? partAt(this.needs, x - PLACES.hull, y) : null
+  step(dt: number, input: Pointer, w: number, h: number): void {
+    this.stays -= dt
+    const at = this.resting.rests(input) ? null : gaugeAt(input, w, h)
+    const { x, y } = onSill(input, w, h)
+    this.asked = at !== null || this.stays <= 0 ? null : this.asked
+    this.over = at ?? this.asked?.of ?? null
+    this.part = at === 'hull' ? partAt(this.needs, x - PLACES.hull, y) : (this.asked?.part ?? null)
     this.left -= dt
     this.quiet -= dt
     if (this.left <= 0) {
@@ -88,7 +161,7 @@ export class Answers {
         lore.did(says)
         this.told = need
         this.left = ANSWER.speaks
-        this.quiet = ANSWER.speaks + ANSWER.waits
+        this.quiet = ANSWER.speaks + ANSWER.rests
         return
       }
     }
@@ -96,20 +169,6 @@ export class Answers {
 
   get answer(): Answer | null {
     const { of, needs, lore } = this
-    if (of === null) {
-      return null
-    }
-    if (of === 'clock') {
-      const near = needs.pace < ANSWER.near
-      return { of, word: near ? NAMES.slow : NAMES.time, pictures: near ? ['globe'] : [] }
-    }
-    const helps = helpsOf(lore, of)
-    const wants = wantsOf(needs, of)
-    const from: Picture[] = !wants && needs[of === 'hull' ? 'air' : of] > 0.95 && of !== 'hull' ? [] : ['from', ...(helps.length === 0 ? (['ask'] as const) : helps)]
-    if (of === 'hull') {
-      const part = this.part ?? PARTS.find((k) => needs.hurt(k))
-      return part === undefined ? { of, word: NAMES.hull, pictures: ['well'] } : { of, word: NAMES[part], pictures: [WORSE[part], ...from] }
-    }
-    return { of, word: NAMES[of], pictures: [of === 'fuel' ? 'flask' : wants ? 'wilted' : 'green', ...from] }
+    return of === null ? null : answerOf(needs, lore, of, this.part)
   }
 }

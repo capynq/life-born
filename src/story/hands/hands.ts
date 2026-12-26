@@ -7,7 +7,7 @@ import { isPiece, type Piece } from '../grow/grown'
 import type { Cell } from '../land/here'
 import { groundAt, seenAt, type Bench } from './bench'
 import { goUse, run, type Errand } from './errands'
-import { ARM } from './hands.constants'
+import { ARM, TORCH } from './hands.constants'
 import { GLAD, WATERY } from './things/inks.constants'
 import { clasp } from '../yonder/clasp'
 import { Held } from './held'
@@ -248,15 +248,26 @@ export class Hands {
     }
   }
 
+  /* What the key would put into her now, and where; null where it would only lay it down. */
+  get fits(): Goal | null {
+    const { bench: { pilot }, spots, held: { item, feet } } = this
+    const h = spots.at('hatch')
+    const beside = Math.hypot(h.x - pilot.col, h.y - feet + 8) < TORCH.key
+    if (item === null) {
+      return null
+    }
+    const to = beside ? spots.takes(item.kind, pilot.col, feet - ARM.near, 60) : null
+    return to === null || to === 'hatch' ? (spots.reached(item.kind, pilot) ?? to) : to
+  }
+
   /* The one key for everything: weld, put, throw, take. */
   private key(): void {
-    const { item } = this.held
     this.errand = null
     this.either.clear()
-    if (item === null) {
+    if (this.held.item === null) {
       keyEmpty(this)
     } else {
-      keyLaden(this, item)
+      keyLaden(this)
     }
   }
 

@@ -4,6 +4,8 @@ import type { Finds } from '../hands/finds'
 import { canLand } from '../land/ground/groundWorld'
 import type { World } from '../system/storySystem'
 import type { Act, Cue, Place } from './cue'
+import { SHEET } from './film/film.constants'
+import { placeOf } from './film/reel'
 import { SKY_CUE } from './hints.constants'
 import { Looked } from './looked'
 
@@ -54,7 +56,21 @@ export class SkyCues {
     if (share < 1 || flight.whole.open || scout === null || scout.ray.up.x > 0.1) {
       return []
     }
-    return [this.scan(), this.land(), this.go(), this.whole(), this.map()].filter((k) => k !== null)
+    return [this.scan(), this.land(), this.go(), this.whole(), this.map()].filter((k) => k !== null).map((k) => this.clear(k))
+  }
+
+  /* Its moving picture leaves her free: over the place it is about, else under it, else beside her. */
+  private clear(cue: Cue): Cue {
+    const { lens, size } = this.scene.flight
+    const { px, py } = lens
+    const r = size / 2 + SKY_CUE.free
+    const covers = (k: Cue): boolean => {
+      const at = placeOf(lens, k)
+      return at.x < px + r && at.x + SHEET.w > px - r && at.y < py + r && at.y + SHEET.h > py - r
+    }
+    const side = cue.x < px ? -1 : 1
+    const beside = (way: number): Cue => ({ ...cue, x: px + way * (SHEET.w / 2 + r + 1), to: { x: cue.x, y: cue.y } })
+    return [cue, { ...cue, hang: cue.y }, beside(side), beside(-side)].find((k) => !covers(k)) ?? cue
   }
 
   /* Over herself: it is about all that is round her. */
@@ -63,10 +79,10 @@ export class SkyCues {
     return ship.main.x < SKY_CUE.idle ? { act: 'whole', x: lens.px, y: lens.py - SKY_CUE.self } : null
   }
 
-  /* Over the star map's button. */
+  /* Over the star map's button, which tells its own key while it is pointed at. */
   private map(): Cue | null {
-    const { flight: { ship }, dash } = this.scene
-    return this.ports.leaps() && ship.main.x < SKY_CUE.idle ? { act: 'map', x: dash.chart.at.x, y: dash.chart.at.y - SKY_CUE.button } : null
+    const { flight: { ship }, dash: { chart } } = this.scene
+    return this.ports.leaps() && ship.main.x < SKY_CUE.idle && !chart.over ? { act: 'map', x: chart.at.x, y: chart.at.y - SKY_CUE.button } : null
   }
 
   /* The nearest world in reach that nothing is known of. */
@@ -82,7 +98,7 @@ export class SkyCues {
         out = w
       }
     }
-    return out === null ? null : { act: 'scan', ...this.top(out) }
+    return out === null ? null : { act: 'scan', film: 'sweep', ...this.top(out) }
   }
 
   /* The top of a world, or as high on it as the picture lets one read. */

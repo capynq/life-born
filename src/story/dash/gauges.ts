@@ -41,7 +41,7 @@ const WHOLE_BELOW = 0.06
 const AMBER_BELOW = 0.34
 
 /* She herself, nose up, on her four legs. What is hurt glows, from amber to red; what is whole stays cool. */
-export function hullGauge(p: Screen, x: number, y: number, n: Needs, t: number): void {
+export function hullGauge(p: Screen, x: number, y: number, n: { shown: Record<Part, { x: number }>; side: Needs['side'] }, t: number): void {
   const tall = 10
   const slow = 0.75 + 0.25 * Math.sin(t * 1.9)
   const bad = (k: Part | null): number => (k === null ? 0 : clamp(1 - n.shown[k].x))

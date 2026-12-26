@@ -29,7 +29,8 @@ type Wish = { x: number; y: number } | { to: Cell | null }
 export class Afoot {
   readonly pilot = new Pilot()
   readonly springs: Springs
-  private readonly floor: Floor
+  /* The ground as he can walk it. */
+  readonly floor: Floor
   private readonly way: Way
   private readonly winded: Winded
   private homing = false
@@ -49,7 +50,8 @@ export class Afoot {
     this.winded = new Winded(puffs)
   }
 
-  private get door(): Cell {
+  /* The foot of her ladder. */
+  get door(): Cell {
     return { col: this.ship.col, row: this.ship.row + LADDER.row }
   }
 

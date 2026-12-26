@@ -2,7 +2,7 @@
 id: LB-159
 title: Story: hints that show the act in a small moving picture
 kind: task
-status: next
+status: review
 priority: P0
 size: M
 area: [ui]
@@ -17,10 +17,10 @@ The owner: "make more obvious steps to do something, now we have abstract key pr
 
 ## Done when
 
-- [ ] Each act one can do has a short looping picture: he, the thing, the key or mouse button going down, and what comes of it.
-- [ ] It stands beside the thing, large enough to read at a glance, and goes once the act was done.
-- [ ] No sentences; two or three words at most.
-- [ ] The first steps follow each other: always the next useful one is shown.
+- [x] Each act one can do has a short looping picture: he, the thing, the key or mouse button going down, and what comes of it.
+- [x] It stands beside the thing, large enough to read at a glance, and goes once the act was done.
+- [x] No sentences; two or three words at most.
+- [x] The first steps follow each other: always the next useful one is shown.
 
 ## Notes
 

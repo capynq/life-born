@@ -157,3 +157,18 @@ describe('a map of 2,000 stars and 80 she has read', () => {
     expect(cost.spots).toBeLessThan(30 * 400)
   }, 60_000)
 })
+
+test('what her gauges told in flight is over once the map is open', () => {
+  const r = storyRig()
+  expect((r.journey as unknown as { resume(story: object, lastsS: number): boolean }).resume(keptAt(r), 0)).toBe(true)
+  expect(r.until(() => r.loop.now === r.journey.stay?.landings)).toBe(true)
+  const voice = r.journey.stay?.scene.voice
+  expect(r.until(() => (r.journey.stay?.scene.share ?? 0) >= 1, 600)).toBe(true)
+  voice?.answers.next({ mx: 0, my: 0, seen: false })
+  r.tick()
+  expect(voice?.answers.of).toBe('fuel')
+  r.press('KeyM')
+  expect(r.until(() => r.loop.now instanceof MapScene && r.loop.now.open, 300)).toBe(true)
+  r.until(() => false, 60)
+  expect([voice?.answers.of, voice?.card.open]).toEqual([null, 0])
+})
