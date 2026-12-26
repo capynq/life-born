@@ -206,7 +206,7 @@ export const FILMS: Record<Act | Variant, Film> = {
     ground(k)
     lander(k, 36, 22, k.f < 0.78 ? 'open' : 'home')
     if (k.f < 0.7) {
-      hero(k, 8 + f * 28, 37 - k.at(0.6, 0.7) * 6, { face: k.f > 0.58 ? 'back' : 'side', gait: f > 0 && f < 1 ? f * 5 : 0 })
+      hero(k, 24 + f * 12, 37 - k.at(0.6, 0.7) * 6, { face: k.f > 0.58 ? 'back' : 'side', gait: f > 0 && f < 1 ? f * 2.2 : 0 })
     }
     k.hand(37, 18)
   } },

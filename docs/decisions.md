@@ -2,6 +2,10 @@
 
 The owner's decisions, newest first, one bullet each. The reason is given when a source states it. Task status lives in [tasks/BOARD.md](../tasks/BOARD.md); advisory reports live in [docs/design/](design/). A later change is recorded as a new bullet under its own date, not by editing the old one.
 
+## 2026-12-27
+
+- **`E` takes the hero aboard only at the foot of the ladder** (owner: "it constantly makes hero going to ship, while I don't want it to"; LB-169). Beside or behind the ship it does nothing with her.
+
 ## 2026-12-26
 
 - **In Story the hero comes first: abilities, tools, weapons and things to do** (owner: "accent on gameplay now ... unique for each play ... engageable, entertaining, and not so boring ... concentrate on the main hero itself. Its abilities, its tools, weapons ... less treat it as a relaxed game, but more like a sandbox game"; LB-175). It replaces "a game to rest in" and "no loop of fights" for Story; Explore stays calm.

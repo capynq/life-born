@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { boards } from '../src/story/hands/press/reach'
 import { Seam } from '../src/story/hands/weld/seam'
 import type { Place } from '../src/story/hands/hullSpots'
 import { afootOn, madeGround } from './helpers/storyAfoot'
@@ -6,6 +7,8 @@ import { afootOn, madeGround } from './helpers/storyAfoot'
 const LAND = madeGround(() => ({}))
 /* All round her, in cells from her middle. */
 const ROUND: readonly (readonly [string, number, number])[] = [['behind', 0, -20], ['behind left', -20, -16], ['behind right', 20, -16], ['left', -34, 2], ['right', 34, 2], ['before', 0, 40], ['far behind', 6, -60]]
+/* Where he stands when he has just stepped out, and a few steps to either side of it. */
+const LADDER_FOOT: readonly (readonly [string, number, number])[] = [['stepped out', 2, 22], ['left of it', -14, 17], ['right of it', 14, 17]]
 const PARTS: readonly Place[] = ['fins', 'engine', 'window', 'legs']
 
 function by(at: readonly [string, number, number], open: Place | null) {
@@ -60,7 +63,12 @@ describe('the way back into her', () => {
     test(`from ${at[0]}: walking at her, with and without an open seam`, () => {
       expect([null, ...PARTS].map((k) => [k, walksAt(by(at, k))])).toEqual([null, ...PARTS].map((k) => [k, true]))
     })
-    test(`from ${at[0]}: a tap of the key`, () => {
+    test(`from ${at[0]}: a tap of the key leaves him where he is`, () => {
+      expect([null, ...PARTS].map((k) => [k, press(by(at, k), 0.05)])).toEqual([null, ...PARTS].map((k) => [k, false]))
+    })
+  }
+  for (const at of LADDER_FOOT) {
+    test(`by the ladder, ${at[0]}: a tap of the key`, () => {
       expect([null, ...PARTS].map((k) => [k, press(by(at, k), 0.05)])).toEqual([null, ...PARTS].map((k) => [k, true]))
     })
   }
@@ -94,7 +102,7 @@ describe('the key held with a part set and not welded', () => {
     expect(s.pilot.nay).toBeGreaterThan(0)
   })
   test('another key on the way home leads him elsewhere', () => {
-    const s = by(['before', 0, 40], 'engine')
+    const s = by(['before', 0, 26], 'engine')
     Object.assign(s.input, { took: (code: string) => code === 'KeyE' })
     s.step()
     Object.assign(s.input, { took: () => false })
@@ -160,9 +168,9 @@ const tap = (s: ReturnType<typeof by>, will: { x: number; y: number }): void => 
 }
 
 describe('the key tapped while he walks', () => {
-  test('takes him home from beside an open seam too', () => {
+  test('by her ladder takes him home from beside an open seam too', () => {
     for (const will of [{ x: 0, y: 0 }, { x: -1, y: 0 }]) {
-      const s = by(['left', -30, 30], 'engine')
+      const s = by(['left', -10, 24], 'engine')
       Object.assign(s.input, { took: (code: string) => code === 'KeyE', down: (code: string) => (code === 'KeyE' ? 1 : 0) })
       s.step(will)
       Object.assign(s.input, { took: () => false })
@@ -175,7 +183,7 @@ describe('the key tapped while he walks', () => {
   })
 
   test('takes him home, and the walk key still held does not stop that', () => {
-    const at = [[0, 60, { x: 0, y: -1 }], [70, 30, { x: 1, y: 0 }], [-20, -40, { x: -1, y: 0 }]] as const
+    const at = [[0, 27, { x: 0, y: -1 }], [12, 20, { x: 1, y: 0 }], [-12, 20, { x: -1, y: 0 }]] as const
     expect(
       at.map(([x, y, will]) => {
         const s = by(['', x, y], null)
@@ -185,7 +193,7 @@ describe('the key tapped while he walks', () => {
     ).toEqual([true, true, true])
   })
   test('the walk key pressed anew leads him elsewhere', () => {
-    const s = by(['', 70, 30], null)
+    const s = by(['', 12, 20], null)
     tap(s, { x: 1, y: 0 })
     s.run(0.2)
     const from = s.pilot.col
@@ -196,14 +204,22 @@ describe('the key tapped while he walks', () => {
 
 describe('the hand\'s key by her hatch', () => {
   test('beside one who lives here nothing of hers is ringed, and he stays', () => {
-    const s = by(['before', 0, 40], null)
+    const s = by(['before', 0, 26], null)
     s.works.bench.folk.beside = () => true
     tap(s, { x: 0, y: 0 })
     expect(s.works.hands.ringed).toBeNull()
+    expect(boards(s.works.hands)).toBe(false)
     expect(s.run(9)).toBe(false)
   })
+  test('is told of just where it takes him aboard, and with a load in his arms nowhere', () => {
+    const told = (at: readonly [string, number, number]): boolean => boards(by(at, null).works.hands)
+    expect([...LADDER_FOOT, ...ROUND].map(told)).toEqual([...LADDER_FOOT.map(() => true), ...ROUND.map(() => false)])
+    const s = by(['', 2, 22], null)
+    s.works.hands.held.raise({ kind: 'gleam', shape: 2, id: -1 }, s.pilot.col, s.pilot.row - 12)
+    expect(boards(s.works.hands)).toBe(false)
+  })
   test('what only gear answers is the tool\'s business: he goes in', () => {
-    const s = by(['before', 0, 40], null)
+    const s = by(['before', 0, 26], null)
     s.works.hands.pickAt = () => ({ target: { near: () => false }, use: { piece: 'glove' } }) as never
     tap(s, { x: 0, y: 0 })
     expect(s.run(9)).toBe(true)

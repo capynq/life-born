@@ -2,20 +2,25 @@ import { douseAt, douses } from '../../fire/douse'
 import { apart } from '../../village/lay/lie'
 import { seenAt } from '../bench'
 import type { Hands } from '../hands'
-import { ARM, HOME } from '../hands.constants'
+import { ARM, BOARDS } from '../hands.constants'
 
 /* What E would do now: one thing, at its place on the picture, and that is the one ringed. */
 export interface Deed {
   x: number
   y: number
+  /* It takes him aboard. */
+  aboard?: true
   run(): void
 }
 
 export const reachOf = (h: Hands): Deed | null => (h.held.item === null ? empty(h) : laden(h))
 
-/* With nothing in his arms: what lies by him, one who has something of his, the water, else her. */
+/* Whether E would take him aboard now: by the foot of her ladder, with nothing else meant. */
+export const boards = (h: Hands): boolean => reachOf(h)?.aboard === true
+
+/* With nothing in his arms: what lies by him, one who has something of his, the water, else her ladder when he stands by it. */
 function empty(h: Hands): Deed | null {
-  const { nearby: { thing, pool }, bench: { pilot, ship, folk, here } } = h
+  const { nearby: { thing, pool }, bench: { pilot, folk, here } } = h
   if (thing !== null) {
     return { x: thing.col, y: seenAt(here, thing) - (thing.air?.z ?? 0), run: () => h.lift(thing) }
   }
@@ -26,7 +31,7 @@ function empty(h: Hands): Deed | null {
   if (pool !== null) {
     return { x: pool.col, y: seenAt(here, pool), run: () => h.scoop(pool) }
   }
-  return apart(pilot, ship) > HOME || folk.beside(pilot) ? null : { ...h.spots.at('hatch'), run: () => (h.homeward = true) }
+  return apart(pilot, h.spots.stand('hatch')) > BOARDS || folk.beside(pilot) ? null : { ...h.spots.at('hatch'), aboard: true, run: () => (h.homeward = true) }
 }
 
 /* With something: onto a fire, into her, to the one who waits for it, else down before him. */

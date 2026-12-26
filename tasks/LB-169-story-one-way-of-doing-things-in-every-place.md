@@ -56,3 +56,4 @@ Pictures and keys, two or three words at most. The table above was looked at ind
 Order: station and rock clicks and the wheel there (with LB-168); the sleep (LB-167, LB-170); one file of keys, which the hints are tested against, with no change of behaviour; the ring and the mark to leave by, S no longer leaves; then LB-166.
 
 Known and small, to mend with the next change there: opening the map in the half second of stepping out still lets him out behind it (`station/post.ts`); at a yard nothing is ringed for a few seconds after he steps out, though E at the hatch boards (`station/hullCues.ts`).
+- 2026-12-27, the owner: "when I going around the ship and just pressing E ... it constantly makes hero going to ship". `E` boards only within `BOARDS` (18 cells) of the foot of her ladder; it was 90 from her middle, on any side. Walking into her hull boards as before.

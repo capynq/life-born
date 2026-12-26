@@ -4,7 +4,8 @@ import { KEYS } from '../flight/keys.constants'
 import { OVER } from '../grow/grow.constants'
 import { isPiece } from '../grow/grown'
 import { groundAt } from '../hands/bench'
-import { ARM, HOME } from '../hands/hands.constants'
+import { ARM } from '../hands/hands.constants'
+import { boards } from '../hands/press/reach'
 import { isBall, type Item, type Load } from '../hands/things/load'
 import type { Seam } from '../hands/weld/seam'
 import { MARK } from '../land/aboard/aboard.constants'
@@ -259,12 +260,11 @@ export class GroundCues {
     return [open === torch.within ? weld : this.at.led({ ...weld, way: 'seam' }, spots.stand(open.part), GROUND_CUE.stand), by]
   }
 
-  /* So near to her the hand's key is enough, where nothing else lies for it. */
+  /* The hand's key, where it takes him aboard; else he is led to her ladder and up it. */
   private home(): Cue | null {
-    const { works: { hands: { nearby } }, afoot: { pilot }, here, ship } = this.land
-    const far = apart(pilot, ship)
+    const { works: { hands }, afoot: { pilot }, here, ship } = this.land
     const cue: Cue = { act: 'aboard', way: 'home', far: false, x: here.x(ship.col), y: here.y(ship.row, ship.col) - GROUND_CUE.ship }
-    return far < HOME && nearby.thing === null && nearby.pool === null ? cue : far < GROUND_CUE.home ? this.at.home(cue) : null
+    return boards(hands) ? cue : apart(pilot, ship) < GROUND_CUE.home ? this.at.home(cue) : null
   }
 
   /* Over his head, and what would come of it. One who waits is gone to by the key itself. */

@@ -210,8 +210,11 @@ function there(f: Frame, table: LanderTable, x: number, y: number, z: number, st
   const solid = f.thick >= 1
   const deep = (y + (solid ? z : 0)) / f.fore
   const o = table.placeAt((x * f.c + deep * f.n) / f.half, ((-x * f.n + deep * f.c) / f.half + f.lean * 0.05) / f.thin)
-  const high = o < 0 ? -1 : table.up[o] * f.thick
-  return high < 0 || (solid && (z >= 0 ? high < z - step / 2 : high * 0.5 < -z)) ? -1 : o
+  if (o < 0 || table.up[o] < 0) {
+    return -1
+  }
+  const high = table.up[o] * f.thick
+  return (solid && (z >= 0 ? high < z - step / 2 : high * 0.5 < -z)) ? -1 : o
 }
 
 const topOf = (f: Frame): number => Math.ceil(Math.max(1, Math.ceil(f.thick)) * HIGHEST)

@@ -189,8 +189,8 @@ describe('a press of E on what is ringed', () => {
       const keys = new Set<string>()
       const fresh = new Set<string>()
       Object.assign(input, { down: (a: string, b = a) => (keys.has(a) || keys.has(b) ? 1 : 0), took: (c: string) => fresh.delete(c) })
-      /* Home: she stands a few steps to his side. */
-      Object.assign(ship, { col: what === 'home' ? 1040 : 1400, row: 600 })
+      /* Home: he is by the foot of her ladder. */
+      Object.assign(ship, what === 'home' ? { col: 1004, row: 585 } : { col: 1400, row: 600 })
       let asked = 0
       if (what === 'ask') {
         const who = { at: { col: 1006, row: 600 }, near: 24 }
@@ -234,7 +234,7 @@ describe('a press of E on what is ringed', () => {
     const keys = new Set<string>()
     const fresh = new Set<string>()
     Object.assign(input, { down: (a: string, b = a) => (keys.has(a) || keys.has(b) ? 1 : 0), took: (c: string) => fresh.delete(c) })
-    Object.assign(ship, { col: 1040, row: 600 })
+    Object.assign(ship, { col: 1004, row: 585 })
     keys.add('KeyA')
     rig.run(0.1, { x: -1 })
     fresh.add('KeyE')
