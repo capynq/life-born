@@ -9,7 +9,7 @@ import { paintSmall } from '../look/small'
 import { CHART_GLOW, CHART_LIGHTS } from '../look/things'
 import type { Walker } from '../walk/walker'
 import { paintPilot } from './pilotPose'
-import { spriteOf } from './sprites'
+import { laySprite, spriteOf } from './sprites'
 
 const CORD: RGB = [150, 160, 190]
 const CABLE: RGB = [96, 104, 132]
@@ -61,7 +61,7 @@ function carried(s: Screen, X: number, Y: number, { load, x, y, turn }: Carry['b
   }
   const p = spriteOf(load, load === 'chart' ? 0 : turn)
   if (a > 0.3) {
-    layPlate(s, p, cx, cy)
+    laySprite(s, p, cx, cy)
     shine(s, p, cx, cy, { x: 0, y: -10, z: 16, r: 44, c: BEAM.c, a: 1.1 })
   }
   if (load === 'chart') {
@@ -71,9 +71,9 @@ function carried(s: Screen, X: number, Y: number, { load, x, y, turn }: Carry['b
 
 function fetch(s: Screen, X: number, Y: number, { fetcher: f, walker: w }: Fore): void {
   const { x, y } = w.middle
-  const { hatch } = w.ground.plan
+  const { dock } = w.on.plan
   if (f.hook && f.state !== 'waits') {
-    s.stroke(X + hatch.x, Y + hatch.y - 20, X + f.x, Y + f.y, CABLE, 0.8)
+    s.stroke(X + dock.x, Y + dock.y - 20, X + f.x, Y + f.y, CABLE, 0.8)
   }
   if (f.has) {
     s.stroke(X + f.x, Y + f.y + 3, X + x, Y + y, CORD, 0.8)
@@ -102,22 +102,5 @@ function string(s: Screen, X: number, Y: number, { hands, walker }: Fore): void 
   const n = Math.max(1, Math.round(Math.hypot(px - x, py - y) / 4))
   for (let k = 2; k <= n; k++) {
     s.ink(X + x + ((px - x) * k) / n, Y + y + ((py - y) * k) / n, STRING, 0.25 + 0.7 * power)
-  }
-}
-
-export function layPlate(s: Screen, p: ReturnType<typeof spriteOf>, X: number, Y: number): void {
-  const { left, top, w, h } = p.box
-  for (let j = 0; j < h; j++) {
-    const y = Y + top + j
-    if (y < 0 || y >= s.h) {
-      continue
-    }
-    for (let i = 0; i < w; i++) {
-      const x = X + left + i
-      const c = p.lit[j * w + i]
-      if (c !== 0 && x >= 0 && x < s.w) {
-        s.px32[y * s.w + x] = c
-      }
-    }
   }
 }

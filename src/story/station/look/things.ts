@@ -74,6 +74,14 @@ export const layCan = (p: Plate, x: number, y: number): void => {
   bar(p, x - 3, y + 1, x + 3, y + 1, 1, CAN[2])
 }
 
+/* The tip of a rod that called home: a brass foot, a collar, and a bead of glass. */
+export const layTip = (p: Plate, x: number, y: number): void => {
+  bar(p, x - 8, y, x + 2, y, 3, BRASS[2])
+  bar(p, x - 4, y - 3, x - 4, y + 3, 2, FRAME[3])
+  bar(p, x + 1, y - 2, x + 1, y + 2, 2, BRASS[3])
+  ball(p, x + 6, y, 3.4, () => CAN[2])
+}
+
 /* A plate of iron like those she carries: riveted, one corner burnt. */
 export const layPlate = (p: Plate, x: number, y: number): void => {
   flat(p, { x0: x - 8, y0: y - 6, x1: x + 8, y1: y + 6 }, (i, j) => {

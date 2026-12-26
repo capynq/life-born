@@ -220,17 +220,17 @@ describe('a star that has lost all its worlds', () => {
 })
 
 describe('where one stands', () => {
-  test('the first star she leaps to has one, she comes to rest beside its world, and the next star has none', () => {
+  test('the first star she leaps to has the post, she comes to rest beside its world, the next one has the relay, and the one after that none', () => {
     const r = storyRig()
     expect(inside(r.journey).resume(keptAt(r), 0)).toBe(true)
     expect(r.until(() => free(r))).toBe(true)
     expect(postOf(r)).toBeNull()
-    for (const want of [true, false]) {
+    for (const want of ['watch', 'relay', undefined]) {
       const from = r.journey.stay?.cradle.hostId
       r.press('KeyM')
       expect(r.until(() => r.loop.now instanceof MapScene && r.loop.now.open, 300)).toBe(true)
       const map = r.loop.now as MapScene
-      const light = map.lights.find((l) => l.open && l.id !== r.found.cradle.hostId)
+      const light = map.lights.find((l) => l.open && !r.journey.voyage.chart.been(l.id))
       expect(light).toBeDefined()
       r.input.seen = true
       for (let k = 0; k < 40; k++) {
@@ -243,8 +243,8 @@ describe('where one stands', () => {
       r.input.held = false
       r.needs.give({ air: 1, fuel: 1 })
       expect(r.until(() => free(r) && r.journey.stay?.cradle.hostId !== from, 3000)).toBe(true)
-      expect(postOf(r) !== null).toBe(want)
-      if (want) {
+      expect(postOf(r)?.station.plan.kind).toBe(want as 'watch')
+      if (want !== undefined) {
         const { flight } = stayOf(r).scene
         const { world } = (postOf(r) as Post).berth
         expect(Math.hypot(flight.ship.x - world.x, flight.ship.y - world.y)).toBeLessThan(world.r * 6)

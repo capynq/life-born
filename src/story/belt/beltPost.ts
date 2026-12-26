@@ -97,8 +97,8 @@ export class BeltPost {
     if (rock.out) {
       return rockCues(rock)
     }
-    const { hatch } = rock.ground.plan
-    return [{ act: 'out', x: rock.at.x + hatch.x + STAND.out, y: rock.at.y + hatch.y + 24, hang: rock.at.y + hatch.y + 24 }]
+    const { dock } = rock.ground.plan
+    return [{ act: 'out', x: rock.at.x + dock.x + STAND.out, y: rock.at.y + dock.y + 24, hang: rock.at.y + dock.y + 24 }]
   }
 
   /* Whatever she does, before she is stepped. */
@@ -193,7 +193,7 @@ export class BeltPost {
       small: (g) => greats.small(g),
       ship: (s, x, y, light, night, lean) => {
         paintWon(s, x, y, book.ore)
-        scene.lying(s, x, y, light, night, lean)
+        scene.lying(s, x, y, { light, night, lean })
       },
       freed: (g, l) => greats.turned(g, l),
       bared: (g) => {
@@ -213,9 +213,9 @@ export class BeltPost {
     }, by, Math.atan2(-by.y, -by.x))
   }
 
-  private pointed({ at, ground: { plan: { hatch } } }: RockScene): boolean {
+  private pointed({ at, ground: { plan: { dock } } }: RockScene): boolean {
     const { mx, my } = this.ports.input
-    return Math.hypot(mx - at.x - hatch.x, my - at.y - hatch.y) < BESIDE / 2
+    return Math.hypot(mx - at.x - dock.x, my - at.y - dock.y) < BESIDE / 2
   }
 
   private gather(dt: number): void {

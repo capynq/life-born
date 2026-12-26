@@ -8,7 +8,7 @@ export function rockCues(at: RockScene): readonly Cue[] {
   const { walker, carry, fetcher, hands, working, pieces, perils, cord } = at
   const { x: X, y: Y } = at.at
   const m = walker.middle
-  const { hatch } = at.ground.plan
+  const { dock } = at.ground.plan
   const cue = (act: Act, x: number, y: number): Cue => ({ act, x: X + x, y: Y + y })
   if (perils.warns && !fetcher.has && !cord.aloft) {
     return [cue('cling', m.x, m.y - CUES.him)]
@@ -17,21 +17,21 @@ export function rockCues(at: RockScene): readonly Cue[] {
     return []
   }
   if (cord.aloft) {
-    return Math.hypot(m.x - cord.tied.x, m.y - cord.tied.y) > CUES.hauls ? [cue('haul', hatch.x, hatch.y - STAND.up - 10)] : []
+    return Math.hypot(m.x - cord.tied.x, m.y - cord.tied.y) > CUES.hauls ? [cue('haul', dock.x, dock.y - STAND.up - 10)] : []
   }
   const out: Cue[] = []
   if (pieces.all.some((p) => Math.abs(p.x - m.x) < CUES.near)) {
     out.push(cue('spring', m.x, m.y - CUES.him))
   }
   if (carry.behind.length > 0) {
-    out.push({ ...cue('stow', hatch.x, hatch.y - STAND.up - 10), far: !at.byShip, way: 'beside' })
+    out.push({ ...cue('stow', dock.x, dock.y - STAND.up - 10), far: !at.byShip, way: 'beside' })
   }
   const thing = at.slips ?? at.nearest(CUES.near)
   if (thing !== null) {
     out.push({ ...cue('melt', thing.at.col, thing.at.row - CUES.over), far: !working.near(thing) })
   }
-  if (at.slips === null && carry.behind.length === 0 && Math.abs(m.x - hatch.x) < CUES.ship) {
-    out.push({ ...cue('aboard', hatch.x, hatch.y - STAND.up - 10), far: !at.byShip, way: 'beside' })
+  if (at.slips === null && carry.behind.length === 0 && Math.abs(m.x - dock.x) < CUES.ship) {
+    out.push({ ...cue('aboard', dock.x, dock.y - STAND.up - 10), far: !at.byShip, way: 'beside' })
   }
   return out
 }

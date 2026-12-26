@@ -14,6 +14,7 @@ type View = Parameters<Anchor['bend']>[0]
 /* Among the great rocks of a belt: how the view comes closer, how hard they are, and how one answers a pull: it is she who is drawn to it. */
 export class Mooring implements Anchor, Answerer {
   readonly world = null
+  readonly scale = 1
   x = 0
   y = 0
   vx = 0

@@ -8,8 +8,7 @@ import type { Stand } from '../../land/view/ship/hull'
 import { newPose, paintFlames, ShipPaint } from '../../paint/shipPaint'
 import { newWear, type Wear } from '../../paint/shipWear'
 import { shine } from '../../station/look/lights'
-import { layPlate } from '../../station/view/fore'
-import { spriteOf, type Drawn } from '../../station/view/sprites'
+import { laySprite, spriteOf, type Drawn } from '../../station/view/sprites'
 import { INK, SIGNS, type Sign } from '../hints.constants'
 import { rowsAt } from '../keycap'
 import { bake, lay, type Sprite } from './bake'
@@ -136,7 +135,7 @@ export const borne = ({ s, t }: Stage, kind: Load, x: number, y: number): void =
 export function ore({ s }: Stage, is: Drawn, x: number, y: number, turn = 0): void {
   const plate = spriteOf(is, turn)
   const [X, Y] = [Math.round(x), Math.round(y)]
-  layPlate(s, plate, X, Y)
+  laySprite(s, plate, X, Y)
   shine(s, plate, X, Y, { x: -8, y: -14, z: 22, r: 60, c: [255, 236, 214], a: 1.9 })
 }
 

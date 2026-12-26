@@ -6,6 +6,12 @@ import { FlightScene } from './play/flightScene'
 import { Landings } from './play/landings'
 import type { Loop } from './play/loop'
 import type { Stage } from './play/stage'
+import type { Stood } from './station/ofStar'
+import type { Kind } from './station/plans/plan'
+import { YARD as YEARS } from './station/yard/growth.constants'
+import { newYard, workOf } from './station/yard/growth'
+import { dyeOf } from './village/dyes'
+import { chargeRowsOf } from '../ui/shieldPixels'
 
 interface Ports {
   loop: Loop
@@ -19,8 +25,16 @@ interface Ports {
 /* `&jump` in the address: she can leap from the start, until her growth gives it to her. */
 const JUMP_PARAM = 'jump'
 
-/* `&station` in the address: the first star has the dark station. */
+/* `&station` in the address: the first star has the dark station; `&station=relay`: it has the relay; `&station=yard`: the yard of a people of its own, with a ship half made. */
 const STATION_PARAM = 'station'
+const RELAY: Kind = 'relay'
+const YARD: Kind = 'yard'
+const MADE_UP = { civ: 3, slot: -1, hue: 7, charge: 'whale', grown: 0.6 } as const
+const SHIP_YEARS = YEARS.ship / workOf(newYard(MADE_UP.civ, 0), YEARS.after + YEARS.ship)
+/* `&grown=0.9`: how far that ship is. */
+const GROWN_PARAM = 'grown'
+/* The post is long behind her. */
+const BEHIND: Stood = { star: -1, sys: -1, taken: true }
 
 /* `&belt` in the address: each star has a belt between its worlds, and she comes to the first by one of the great rocks there. */
 const BELT_PARAM = 'belt'
@@ -44,12 +58,23 @@ const ROCK_PARAM = 'rock'
 /* `window.__story`, for tests and tools in dev builds. */
 export function wireDevStory(ports: Ports): void {
   const { loop, link, journey } = ports
-  if (new URLSearchParams(location.search).has(JUMP_PARAM)) {
+  const params = new URLSearchParams(location.search)
+  if (params.has(JUMP_PARAM)) {
     journey.voyage.grown.jump = true
   }
-  journey.stationFirst = new URLSearchParams(location.search).has(STATION_PARAM)
-  journey.first = new URLSearchParams(location.search).has(BELT_PARAM) ? besideBelt : null
-  journey.rockFirst = new URLSearchParams(location.search).has(ROCK_PARAM)
+  journey.stationFirst = params.has(STATION_PARAM) && params.get(STATION_PARAM) !== YARD
+  journey.first = params.has(BELT_PARAM) ? besideBelt : null
+  journey.rockFirst = params.has(ROCK_PARAM)
+  if (params.get(STATION_PARAM) === YARD) {
+    let risen = NaN
+    journey.makersOf = () => {
+      risen = Number.isNaN(risen) ? (link.frame?.worldYear ?? 0) - YEARS.after - SHIP_YEARS * Number(params.get(GROWN_PARAM) ?? MADE_UP.grown) : risen
+      return { ...MADE_UP, dye: dyeOf(MADE_UP), sign: chargeRowsOf(MADE_UP.charge, true), risen }
+    }
+  }
+  if (params.get(STATION_PARAM) === RELAY) {
+    journey.voyage.grown.station = BEHIND
+  }
   Object.assign(window, {
     __story: {
       ...ports,

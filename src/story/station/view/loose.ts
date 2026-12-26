@@ -1,7 +1,7 @@
 import { clamp, hash } from '../../base/math'
-import { inDoor } from '../look/rooms'
-import { HULL } from '../walk/solid'
-import { ADRIFT, DRIFT } from './loose.constants'
+import type { Plan } from '../plans/plan'
+import type { Solid } from '../walk/solid'
+import { DRIFT } from './loose.constants'
 import type { Drawn } from './sprites'
 
 export interface Adrift {
@@ -27,7 +27,11 @@ export function adrift(is: Drawn, x: number, y: number, r: number, k: number): A
 
 /* What floats in the rooms: it drifts, it turns, and it gives way to whoever comes by. */
 export class Loose {
-  readonly all: Adrift[] = ADRIFT.map(({ is, x, y, r }, k) => adrift(is, x, y, r, k))
+  readonly all: Adrift[]
+
+  constructor(private readonly on: Solid, { adrift: all }: Pick<Plan, 'adrift'>) {
+    this.all = all.map(({ is, x, y, r }, k) => adrift(is, x, y, r, k))
+  }
 
   step(dt: number, by: Mover): void {
     for (const k of this.all) {
@@ -61,9 +65,10 @@ export class Loose {
 
   /* Everything stays in its own room. */
   private go(k: Adrift, dx: number, dy: number): void {
+    const { on } = this
     const x = k.x + dx + Math.sign(dx) * k.r
     const y = k.y + dy + Math.sign(dy) * k.r
-    if (!HULL.hard(x, y) && !HULL.hard(k.x + dx, k.y + dy) && !inDoor(x, y)) {
+    if (!on.hard(x, y) && !on.hard(k.x + dx, k.y + dy) && !on.inDoor(x, y)) {
       k.x += dx
       k.y += dy
       return

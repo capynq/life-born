@@ -1,5 +1,5 @@
 import { WALK } from './walk.constants'
-import { fly, free, gone, hold, walk, type Body } from './body'
+import { fly, gone, hold, walk, type Body } from './body'
 import type { Solid } from './solid'
 import { springOf, type Spring } from './leap'
 
@@ -7,6 +7,8 @@ const SIDE = 4
 const FAR = 1e6
 const DT = 0.03
 const LONGEST = 300
+/* From so deep under him he can come up at one leap. */
+const DEEP = 140
 const POWERS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7] as const
 const WAYS = [0, 0.25, 0.5, 0.75, 1, 1.25].flatMap((k) => (k === 0 ? [0] : [-k, k]))
 /* What a leap costs against going there on foot, in cells, and what one costs that strikes a wall or a frame on its way. */
@@ -33,6 +35,8 @@ export class Roads {
   private readonly far: Float32Array
   private readonly queue: Int32Array
   private readonly open: Uint8Array
+  /* Whether there is ground not too deep under it. */
+  private readonly over: Uint8Array
   /* The leap tried last struck something. */
   private struck = false
   private readonly try: Body = { mode: 'air', x: 0, y: 0, vx: 0, vy: 0, edge: NaN, side: 1 }
@@ -40,33 +44,46 @@ export class Roads {
   x = 0
   y = 0
 
-  constructor(private readonly ground: Solid) {
-    const { box } = ground.plan
-    this.w = Math.ceil(box.w / SIDE)
-    this.h = Math.ceil(box.h / SIDE)
+  constructor(private readonly on: Solid) {
+    const { left, w, h } = on.plan.box
+    this.w = Math.ceil(w / SIDE)
+    this.h = Math.ceil(h / SIDE)
     const n = this.w * this.h
     this.far = new Float32Array(n).fill(FAR)
     this.queue = new Int32Array(n)
     this.open = new Uint8Array(n)
-    for (let k = 0; k < n; k++) {
-      const x = (k % this.w) * SIDE + box.left
-      const y = Math.floor(k / this.w) * SIDE + box.top
-      this.open[k] = ground.hard(x + 2, y + 2) || ground.hard(x + 2, y) || ground.hard(x, y + 2) ? 0 : 1
+    this.over = new Uint8Array(n)
+    this.renew(left, left + w)
+  }
+
+  /* What stands otherwise between two columns. */
+  renew(x0: number, x1: number): void {
+    const { on, on: { plan: { box: { left, top } } } } = this
+    const to = Math.min(this.w, Math.ceil((x1 - left) / SIDE) + 1)
+    for (let i = Math.max(0, Math.floor((x0 - left) / SIDE) - 1); i < to; i++) {
+      let deep = Infinity
+      for (let j = this.h - 1; j >= 0; j--) {
+        const [x, y] = [i * SIDE + left, j * SIDE + top]
+        const full = on.hard(x + 2, y + 2) || on.hard(x + 2, y) || on.hard(x, y + 2)
+        deep = full ? 0 : deep + SIDE
+        this.open[j * this.w + i] = full ? 0 : 1
+        this.over[j * this.w + i] = deep <= DEEP ? 1 : 0
+      }
     }
   }
 
   private cellOf(x: number, y: number): number {
-    const { left, top } = this.ground.plan.box
+    const { left, top } = this.on.plan.box
     const i = Math.floor((x - left) / SIDE)
     const j = Math.floor((y - top) / SIDE)
     return i < 0 || j < 0 || i >= this.w || j >= this.h ? -1 : j * this.w + i
   }
 
-  /* Goes over from cell to cell, nearest first. */
-  toward(x: number, y: number): void {
+  /* Goes over from cell to cell, nearest first; `grounded`: only where a leap would find ground again. */
+  toward(x: number, y: number, grounded = false): void {
     this.x = x
     this.y = y
-    const { far, queue, open, w } = this
+    const { far, queue, open, over, w, h } = this
     far.fill(FAR)
     const at = this.cellOf(x, y - 8)
     if (at < 0) {
@@ -79,12 +96,18 @@ export class Roads {
       const k = queue[first]
       const i = k % w
       for (const q of [i > 0 ? k - 1 : -1, i < w - 1 ? k + 1 : -1, k - w, k + w]) {
-        if (q >= 0 && q < open.length && open[q] === 1 && far[q] === FAR) {
+        if (q >= 0 && q < w * h && open[q] === 1 && far[q] === FAR && (!grounded || over[q] === 1)) {
           far[q] = far[k] + SIDE
           queue[last++] = q
         }
       }
     }
+  }
+
+  /* Whether one gets there from here at all, as `toward` went. */
+  meets({ x, y }: { x: number; y: number }): boolean {
+    const k = this.cellOf(x, y - 8)
+    return k >= 0 && this.far[k] < FAR
   }
 
   farFrom(x: number, y: number): number {
@@ -107,11 +130,11 @@ export class Roads {
       const was = t.x
       if (t.mode === 'stand') {
         t.vx = way * WALK.pace
-        walk(this.ground, t, way, DT)
+        walk(this.on, t, way, DT)
         if (t.x === was) {
           break
         }
-      } else if (fly(this.ground, t, 0, DT) !== null || t.mode !== 'air') {
+      } else if (fly(this.on, t, 0, DT) !== null || t.mode !== 'air') {
         out.push({ x: t.x, y: t.y, fell: true })
         break
       }
@@ -133,12 +156,12 @@ export class Roads {
     this.struck = false
     for (let k = 0; k < LONGEST; k++) {
       const { vx } = t
-      if (t.mode === 'mast' || gone(this.ground, t)) {
-        return null
+      if (t.mode === 'mast' || gone(this.on, t)) {
+        return t.mode === 'mast' && this.on.byMast(this.x, this.y) ? t : null
       }
       if (t.mode === 'hold') {
-        hold(this.ground, t, 1, DT)
-      } else if (t.mode === 'stand' || fly(this.ground, t, push, DT) !== null) {
+        hold(this.on, t, 1, DT)
+      } else if (t.mode === 'stand' || fly(this.on, t, push, DT) !== null) {
         return t
       }
       this.struck ||= t.mode === 'air' && t.vx * vx < 0 && push === 0
@@ -195,22 +218,22 @@ export class Roads {
 }
 
 /* Where he would stand if one points at a place: the floor under it, in a room, or the hull's upper side when that is what one sees there. */
-export function standAt(g: Solid, x: number, y: number, isIn: boolean): { x: number; y: number } | null {
-  let from = y
-  if (g.hard(x, y) || (g.within(x, y) && !isIn && x > -56)) {
-    while (from > g.plan.box.top && (g.hard(x, from) || g.within(x, from))) {
+export function standAt(on: Solid, x: number, y: number, isIn: boolean): { x: number; y: number } | null {
+  let from = on.plan.back?.(x, y) ?? y
+  if (on.hard(x, y) || (on.within(x, y) && !isIn && !on.atMouth(x, y))) {
+    while (from > on.plan.box.top && (on.hard(x, from) || on.within(x, from))) {
       from--
     }
   }
-  const floor = g.floorUnder(x, from, 400)
-  return floor === null || !free(g, x, floor) ? near(g, x, floor) : { x, y: floor }
+  const floor = on.floorUnder(x, from, 400)
+  return floor === null || !on.free(x, floor) ? near(on, x, floor) : { x, y: floor }
 }
 
-function near(g: Solid, x: number, floor: number | null): { x: number; y: number } | null {
+function near(on: Solid, x: number, floor: number | null): { x: number; y: number } | null {
   for (let k = 1; floor !== null && k < 12; k++) {
     for (const side of [-k, k]) {
-      const f = g.floorUnder(x + side, floor - 6, 12)
-      if (f !== null && free(g, x + side, f)) {
+      const f = on.floorUnder(x + side, floor - 6, 12)
+      if (f !== null && on.free(x + side, f)) {
         return { x: x + side, y: f }
       }
     }

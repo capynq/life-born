@@ -62,8 +62,8 @@ export class Hints {
 
   /* Whether it is time to show it. */
   private due(cue: Cue): boolean {
-    const { act } = cue
-    const waits = this.known(cue) ? backOf(act) : (AFTER[act] ?? TIMES.after)
+    const { act, soon } = cue
+    const waits = this.known(cue) ? backOf(act) : soon === true ? TIMES.after : (AFTER[act] ?? TIMES.after)
     return (this.idle.get(act) ?? 0) >= waits && (this.shown.get(act) ?? 0) < TIMES.stays
   }
 

@@ -32,6 +32,8 @@ export const BLUE: RGB = [130, 236, 232]
 export const CORD: RGB = [176, 186, 214]
 export const CLIFF: readonly RGB[] = [hex('#17131f'), hex('#2b2433')]
 export const SMOKE_INK: RGB = [226, 222, 230]
+/* A station in the films: how high its hull stands, its plates, its lit edge, its rust, and what is behind a gap in it. */
+export const DECK = { top: 35, plates: [hex('#262c42'), hex('#454e6b'), hex('#566080')], edge: hex('#93a0c4'), rust: hex('#8a4f30'), hollow: hex('#0a0c18') } as const
 export const HUT: readonly RGB[] = [hex('#c9a05a'), hex('#7d5a3a')]
 
 /* What one wears who was made someone. */

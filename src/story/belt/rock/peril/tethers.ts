@@ -28,12 +28,12 @@ export class Tethers implements Answerer {
   private t = 0
 
   constructor(private readonly ground: Solid, seed: number, set: boolean, private readonly torch: Torchlight, private readonly grit: Grit, private readonly done: () => void) {
-    const { hatch } = ground.plan
-    const at = (side: -1 | 1): Hold => ({ side, x: hatch.x + side * STAND.hooks, set: 0, heat: 0 })
+    const { dock } = ground.plan
+    const at = (side: -1 | 1): Hold => ({ side, x: dock.x + side * STAND.hooks, set: 0, heat: 0 })
     this.holds = [at(-1), at(1)]
     this.bad = this.holds[hash(seed, 78) < 0.5 ? 0 : 1]
     this.bad.set = set ? 1 : 0
-    this.rests = hatch.y
+    this.rests = dock.y
   }
 
   /* How far she is tipped while only one holds her. */
@@ -90,7 +90,7 @@ export class Tethers implements Answerer {
   }
 
   rest(dt: number): void {
-    const { bad, ground: { plan: { hatch } }, holds, free } = this
+    const { bad, ground: { plan: { dock } }, holds, free } = this
     this.t += dt
     for (const h of holds) {
       h.heat = Math.max(0, h.heat - dt * HOOK.cools)
@@ -100,16 +100,16 @@ export class Tethers implements Answerer {
       for (this.due += dt * HOOK.dust; this.due >= 1; this.due--) {
         this.grit.puff(this.tip(bad), -Math.PI / 2 + bad.side * 0.7, 0.7)
       }
-      if (Math.abs(bad.x - hatch.x) < HOOK.least) {
+      if (Math.abs(bad.x - dock.x) < HOOK.least) {
         this.state = 'off'
       }
     }
     free.step(this.state === 'off' ? 1 : 0, dt)
-    hatch.y = this.rests - HOOK.lift * free.x
+    dock.y = this.rests - HOOK.lift * free.x
   }
 
   paint(s: Screen, X: number, Y: number, calm: boolean): void {
-    const { hatch } = this.ground.plan
+    const { dock } = this.ground.plan
     for (const h of this.holds) {
       const slides = h === this.bad && this.state === 'slides'
       const slack = h === this.bad ? this.free.x : 0
@@ -117,7 +117,7 @@ export class Tethers implements Answerer {
       if (h === this.bad) {
         this.scratch(s, X, Y, h)
       }
-      const [ax, ay] = [X + hatch.x + h.side * 13, Y + hatch.y + 14 - h.side * 13 * Math.sin(this.lean)]
+      const [ax, ay] = [X + dock.x + h.side * 13, Y + dock.y + 14 - h.side * 13 * Math.sin(this.lean)]
       const shiver = slides && !calm ? Math.sin(this.t * 17) * 0.9 : 0
       this.cable(s, ax, ay, X + x, Y + y - 2, shiver - slack * 9)
       this.hook(s, X + x, Y + y, h, h === this.bad && h.set < 1)
@@ -151,7 +151,7 @@ export class Tethers implements Answerer {
   }
 
   private scratch(s: Screen, X: number, Y: number, h: Hold): void {
-    const from = this.ground.plan.hatch.x + h.side * STAND.hooks
+    const from = this.ground.plan.dock.x + h.side * STAND.hooks
     for (let x = Math.min(from, h.x); x < Math.max(from, h.x); x++) {
       const y = this.ground.roofAt(x)
       s.ink(X + x, Y + y, DARK.scar)

@@ -8,7 +8,6 @@ import { Hints } from '../src/story/hints/hints'
 import { FORE } from '../src/story/land/ground/ground.constants'
 import { Lore } from '../src/story/lore/lore'
 import { HullCues } from '../src/story/station/hullCues'
-import { DOCK } from '../src/story/station/walk/walk.constants'
 import { landed } from './helpers/hintsRig'
 import { onFoot } from './helpers/stationRig'
 
@@ -44,7 +43,7 @@ describe('the key that is lit', () => {
   test('leads to a thing and to his ship on a station', () => {
     const { scene } = onFoot()
     for (const side of [-1, 1]) {
-      scene.walker.put(DOCK.x + side * 50, -13)
+      scene.walker.put(scene.plan.dock.x + side * 50, -13)
       const cue = new HullCues(scene).all().find((k) => k.act === 'aboard')
       expect([cue?.far, cue?.toward]).toEqual([true, side < 0 ? 'd' : 'a'])
     }

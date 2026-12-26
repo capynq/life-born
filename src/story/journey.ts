@@ -21,7 +21,7 @@ import type { Act } from './hints/cue'
 import type { Input } from './flight/input'
 import { Flight } from './flight/flight'
 import type { Needs } from './flight/needs'
-import type { Facing } from './globes/messages'
+import { facingOf, wetWorldOf } from './globes/facing'
 import { WorldMarks } from './grow/worldMarks'
 import type { GlobeClient } from './globes/globeClient'
 import { Glint } from './glint/glint'
@@ -61,8 +61,9 @@ import { Opening, type Left } from './start/opening'
 import { ARRIVE, VIEW, WAKE } from './start/start.constants'
 import type { Load } from './station/loads/carry.constants'
 import { Post } from './station/post'
+import { makersAt, standsAt } from './station/ofPeople'
 import { setInto } from './station/ofStar'
-import { globeTime, moveWorlds, type StorySystem, type World } from './system/storySystem'
+import type { Makers } from './station/yard/yard'
 import { starFactsAt, type StarFacts } from './system/starFacts'
 import { withCleft } from './yonder/cleftWorld'
 
@@ -101,19 +102,6 @@ interface Stay {
   backdrop: Backdrop
 }
 
-const wetWorldOf = ({ worlds, facts }: StorySystem, slot: number): World | undefined => worlds.find((w) => w.moon < 0 && facts.planets[w.planet].slot === slot)
-
-/* Her first world in the light it has when she comes to rest there. */
-function facingOf(system: StorySystem, slot: number, since: number, turn: number | null): Facing | null {
-  const world = wetWorldOf(system, slot)
-  if (world === undefined) {
-    return null
-  }
-  moveWorlds(system, ARRIVE.lastsS)
-  const far = Math.hypot(world.x, world.y)
-  return { id: world.id, lx: -world.x / far, ly: -world.y / far, time: globeTime(since, ARRIVE.lastsS), turn }
-}
-
 /* One Story from star to star: from the opening or a save to her worlds, what is kept of it, and what becomes of the worlds meanwhile. */
 export class Journey {
   stay: Stay | null = null
@@ -123,6 +111,8 @@ export class Journey {
   first: { facts(is: StarFacts): StarFacts; put(flight: Flight, w: number, h: number): void } | null = null
   /* He wears the glove from the start, and a burning rock comes soon after he steps out. */
   rockFirst = false
+  /* The people of a star that has a yard. */
+  makersOf: (sysId: number) => Makers | null
   readonly voyage: Voyage
   private readonly cabin = new Cabin()
   /* What he wears and what he has done; both outlast a star. */
@@ -141,6 +131,7 @@ export class Journey {
 
   constructor(private readonly ports: JourneyPorts) {
     const { universe, env, link } = ports
+    this.makersOf = (sysId) => (link.frame === null ? null : makersAt(link.frame, link.seed, sysId))
     this.voyage = new Voyage({
       ...ports,
       here: () => this.stay,
@@ -302,7 +293,7 @@ export class Journey {
       sow: (sysId, slot, cell) => link.client.command({ type: 'act', kind: 'seed', sysId, slot, cell, strength: 1 }),
       runTo: (year, world) => (year === null ? link.tempo.rest() : link.tempo.sleep(year, world)),
       renew: () => this.refresh(),
-      post: finds.station === undefined ? null : Post.at({ scene, globes, input, since, calm: this.ports.calm, did: this.ports.did, kept: finds.station, gives: this.setIn(cradle), renew: () => this.refresh() }),
+      post: this.postAt(scene, finds, cradle, since),
       belt: BeltPost.at({ scene, input, calm: this.ports.calm, gear: this.gear, book: this.belts, did: this.ports.did }),
     })
     if (this.rockFirst) {
@@ -314,9 +305,20 @@ export class Journey {
     return this.stay
   }
 
+  /* What stands here: what is kept of it, or the yard of a people that has reached the stars by now. */
+  private postAt(scene: FlightScene, finds: Finds, cradle: Cradle, since: number): Post | null {
+    const { globes, input, calm, did, link } = this.ports
+    const makers = this.makersOf(scene.flight.system.facts.sysId)
+    finds.station = standsAt(finds.station, makers, scene.flight.system)
+    return finds.station === undefined ? null : Post.at({
+      scene, globes, input, since, calm, did, makers, kept: finds.station, gives: this.setIn(cradle), year: () => link.frame?.worldYear ?? 0,
+      around: () => this.voyage.around(cradle.hostId), renew: () => this.refresh(),
+    })
+  }
+
   private setIn(cradle: Cradle): (load: Load) => void {
     return (load) => {
-      setInto(load, this.ports.needs, () => this.voyage.learn(cradle.hostId, cradle.sysId))
+      setInto(load, this.ports.needs, { learn: () => this.voyage.learn(cradle.hostId, cradle.sysId), hear: () => this.voyage.hear(cradle.hostId) })
       this.keep()
     }
   }
@@ -356,7 +358,10 @@ export class Journey {
     if (stay === null || stay.landings.asleep) {
       return
     }
-    const { watch, scene, landings } = stay
+    const { watch, scene, landings, cradle, since, finds } = stay
+    if (!landings.founded && !landings.down) {
+      landings.founds(this.postAt(scene, finds, cradle, since), this.ports.stage.screen)
+    }
     const { system } = scene.flight
     watch.look()
     const how = watch.against(system.facts)

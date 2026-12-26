@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { Kind } from '../src/sim/bodies'
 import { Screen } from '../src/story/base/screen'
+import type { Cabin } from '../src/story/play/cabin'
 import { WANT } from '../src/story/flight/breath.constants'
 import { Needs } from '../src/story/flight/needs'
 import { noFinds } from '../src/story/hands/finds'
@@ -16,14 +17,15 @@ import { spaceSights, worldOf } from '../src/story/scan/space/spaceSights'
 import { PLACE } from '../src/story/station/berth.constants'
 import { GIVES } from '../src/story/station/loads/carry.constants'
 import { setInto } from '../src/story/station/ofStar'
+import { PLANS } from '../src/story/station/plans/plans'
 import type { Post } from '../src/story/station/post'
 import { Faraway } from '../src/story/station/view/faraway'
 import { Sheets } from '../src/story/station/view/sheets'
 import { SHOWS_S } from '../src/story/station/view/view.constants'
-import { DOCK } from '../src/story/station/walk/walk.constants'
 import { stationSlot } from '../src/story/station/where'
 import type { StorySystem, World } from '../src/story/system/storySystem'
 import { alongside, begun, beside, inside, outside, postOf, stayOf, storyOf } from './helpers/postRig'
+import { DOCK } from './helpers/stationRig'
 import { standInPage, type Rig } from './helpers/storyRig'
 
 let leavePage = (): void => undefined
@@ -102,6 +104,31 @@ describe('thin air beside a station', () => {
     expect(needs.breath.want).toBe(0)
   }, 30_000)
 
+  test('her frozen and broken window fades as he goes out, laid out once and not at each step', () => {
+    const { scene } = stayOf(outside().r)
+    const { needs } = scene.flight
+    const { glass } = (scene as unknown as { cabin: Cabin }).cabin
+    needs.air = 0.05
+    needs.shown.window.put(0.2)
+    const laid = { frost: 0, broken: 0 }
+    const spied = glass as unknown as { layMist(...a: number[]): void; broken: { lay(...a: unknown[]): void } }
+    const [frost, broken] = [spied.layMist.bind(glass), spied.broken.lay.bind(spied.broken)]
+    spied.layMist = (...a) => (laid.frost++, frost(...a))
+    spied.broken.lay = (...a) => (laid.broken++, broken(...a))
+    const sums = [0, 0.1, 0.3, 0.5, 0.7, 0.9, 1].map((share) => {
+      const s = new Screen()
+      s.size(320, 200, false)
+      s.px32.fill(0xff201008)
+      scene.share = share
+      scene.sill(s)
+      return s.px32.reduce((sum, c) => sum + (c & 255) + ((c >>> 8) & 255), 0)
+    })
+    expect(laid).toEqual({ frost: 1, broken: 1 })
+    expect(sums).toEqual([...sums].sort((a, b) => a - b))
+    expect(sums[6]).toBeGreaterThan(sums[0] * 1.1)
+    expect(sums[3] - sums[0]).toBeGreaterThan((sums[6] - sums[0]) * 0.3)
+  })
+
   test('it closes in about him though her sill is down', () => {
     const { r, post } = outside()
     for (let k = 0; k < 120; k++) {
@@ -174,9 +201,9 @@ describe('one station in a Story', () => {
     r.tick()
   }
 
-  test('no other star has one while the first shines on', () => {
+  test('no other star has a post while the first shines on: the next one has the relay', () => {
     const r = begun()
-    expect(r.journey.voyage.placed(other(r), noFinds(null)).station).toBeUndefined()
+    expect(r.journey.voyage.placed(other(r), noFinds(null)).station?.kind).toBe('relay')
   }, 30000)
 
   test('lost with its chart, the next star has it, chart and all; without it, it is gone', () => {
@@ -187,9 +214,9 @@ describe('one station in a Story', () => {
       burntOut(r)
     }
     const next = other(lost)
-    expect(lost.journey.voyage.placed(next, noFinds(null)).station?.got).toEqual([])
+    expect(lost.journey.voyage.placed(next, noFinds(null)).station).toMatchObject({ kind: 'watch', got: [] })
     expect(lost.journey.voyage.grown.station).toEqual({ star: next.facts.starId, sys: next.facts.sysId, taken: false })
-    expect(voyage.placed(other(read), noFinds(null)).station).toBeUndefined()
+    expect(voyage.placed(other(read), noFinds(null)).station?.kind).toBe('relay')
   }, 30000)
 
   test('a star that shines on with the worlds of another has lost it', () => {
@@ -223,7 +250,8 @@ describe('what is set into her', () => {
     const needs = new Needs()
     needs.fuel = 0.1
     let learned = 0
-    const set = (load: Parameters<typeof setInto>[0]): void => setInto(load, needs, () => { learned++ })
+    let heard = 0
+    const set = (load: Parameters<typeof setInto>[0]): void => setInto(load, needs, { learn: () => { learned++ }, hear: () => { heard++ } })
     set('fuel')
     expect(needs.fuel).toBeCloseTo(0.1 + GIVES.fuel, 6)
     const hold = [...needs.hold]
@@ -233,7 +261,9 @@ describe('what is set into her', () => {
     expect(needs.hold).toEqual([...hold, GIVES.shape])
     expect(needs.lit.hull).toBe(1)
     set('chart')
-    expect(learned).toBe(1)
+    expect([learned, heard]).toEqual([1, 0])
+    set('tip')
+    expect([learned, heard]).toEqual([1, 1])
   })
 })
 
@@ -320,11 +350,11 @@ describe('from afar', () => {
   }, 30000)
 
   test('its lamp breathes, and is still for calm eyes', () => {
-    const far = new Faraway(new Sheets())
+    const far = new Faraway(new Sheets(PLANS.watch))
     const lamps = (calm: boolean): Set<number> => new Set([0, 0.4, 0.9, 1.7, 2.6].map((t) => {
       const s = new Screen()
       s.size(200, 120, false)
-      far.lamp(s, 100, 60, 0.1, 1, t, calm)
+      far.lamp(s, 100, 60, 0.1, 1, { t, calm, at: PLANS.watch.lamp })
       return s.px32.reduce((sum, px) => sum + (px & 255), 0)
     }))
     expect(lamps(true).size).toBe(1)

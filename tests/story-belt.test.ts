@@ -72,14 +72,14 @@ function caught(r: Rig, { walker: { body }, pieces, carry }: RockScene): void {
 }
 
 /* What he tows goes into her. */
-function stowed(r: Rig, { walker, ground: { plan: { start } } }: RockScene, ore: number): void {
-  walker.put(start.x, start.y)
+function stowed(r: Rig, { walker }: RockScene, ore: number): void {
+  walker.start()
   r.press('KeyE')
   expect(r.until(() => bookOf(r).ore === ore, 200)).toBe(true)
 }
 
 function letGo(r: Rig, rock: RockScene): void {
-  rock.walker.put(rock.ground.plan.start.x, rock.ground.plan.start.y)
+  rock.walker.put(rock.ground.plan.dock.out, rock.ground.plan.dock.sole)
   r.press('KeyE')
   expect(r.until(() => !rock.out, 60)).toBe(true)
   r.press('KeyW')
@@ -168,7 +168,7 @@ test('out on the cord the torch frees a lump, his hand takes it, and she has it'
   expect(pieces.all.length).toBe(1)
   Object.assign(pieces.all[0], { x: walker.body.x, y: walker.body.y - 8, vx: 0, vy: 0 })
   expect(r.until(() => carry.behind.length === 1, 200)).toBe(true)
-  walker.put(ground.plan.start.x, ground.plan.start.y)
+  walker.put(ground.plan.dock.out, ground.plan.dock.sole)
   r.press('KeyE')
   expect(r.until(() => bookOf(r).ore === 3, 200)).toBe(true)
   r.press('KeyE')
@@ -199,7 +199,7 @@ test('he finds his way to every place on every rock, however steep', () => {
   for (const g of atBelt().belt.mooring.family) {
     const ground = groundOf(g.line)
     for (const to of [-200, -100, 44, 153, 200]) {
-      const w = new Walker(false, ground)
+      const w = new Walker(ground, false)
       const goal = standOn(g, to)
       w.go(goal.x, goal.y)
       for (let k = 0; k < 900; k++) {
@@ -304,13 +304,13 @@ test('the first knock starts the loose hook, a flame sets it for good; the next 
 test('a hook that slips off lets her rise on the other one, and even so he gets in', () => {
   const { r, rock } = afoot()
   const { tethers } = rock.perils
-  const y = rock.ground.plan.hatch.y
+  const y = rock.ground.plan.dock.y
   tethers.knock()
   expect(r.until(() => tethers.state === 'off', 900)).toBe(true)
   wait(r, 3)
-  expect(rock.ground.plan.hatch.y).toBeLessThan(y - 20)
+  expect(rock.ground.plan.dock.y).toBeLessThan(y - 20)
   expect(Math.abs(tethers.lean)).toBeGreaterThan(0.1)
-  rock.walker.put(rock.ground.plan.start.x, rock.ground.plan.start.y)
+  rock.walker.put(rock.ground.plan.dock.out, rock.ground.plan.dock.sole)
   r.press('KeyE')
   expect(r.until(() => !rock.out, 60)).toBe(true)
 }, SLOW)
@@ -426,8 +426,8 @@ test('the bowl in the picture is filled as it was', () => {
 
 test('a lump that drifts away before his eyes is taken, and hangs about the rock; inside her he takes none', () => {
   const { r, belt, rock, lode } = freed()
-  const { walker, ground: { plan: { start } }, pieces } = rock
-  walker.put(start.x, start.y)
+  const { walker, pieces } = rock
+  walker.start()
   r.press('KeyE')
   expect(r.until(() => !rock.out, 60)).toBe(true)
   Object.assign(pieces.all[0], { x: walker.body.x, y: walker.body.y - 8, vx: 0, vy: 0, age: 2 })
@@ -469,7 +469,7 @@ test('on every rock, with one hook off and at rest for ten seconds, the key take
     tethers.knock()
     expect(r.until(() => tethers.state === 'off', 900)).toBe(true)
     wait(r, 10)
-    for (const x of [ground.plan.hatch.x, ground.plan.start.x]) {
+    for (const x of [ground.plan.dock.x, ground.plan.dock.out]) {
       walker.put(x, Math.floor(ground.roofAt(x)))
       expect([i, x, rock.byShip]).toEqual([i, x, true])
     }
@@ -498,8 +498,8 @@ test('with the whole system in view the way out only brings the view home, by ke
   r.wheel(1)
   expect(r.until(() => flight.lens.all > 0.02, 20)).toBe(true)
   expect(flight.whole.open).toBe(false)
-  const { at, ground: { plan: { hatch } } } = belt.rock as RockScene
-  Object.assign(r.input, { mx: at.x + hatch.x, my: at.y + hatch.y, seen: true, clicked: true })
+  const { at, ground: { plan: { dock } } } = belt.rock as RockScene
+  Object.assign(r.input, { mx: at.x + dock.x, my: at.y + dock.y, seen: true, clicked: true })
   r.tick()
   expect([belt.out, belt.mooring.state, flight.whole.leaves]).toEqual([false, 'held', true])
   expect(r.until(() => belt.out || flight.lens.all === 0, 200)).toBe(true)

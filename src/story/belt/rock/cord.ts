@@ -19,8 +19,8 @@ export class Cord implements Answerer {
 
   /* Where it is fast to her. */
   get tied(): Spot {
-    const { hatch } = this.walker.ground.plan
-    return { x: hatch.x + 8, y: hatch.y + 18 }
+    const { dock } = this.walker.on.plan
+    return { x: dock.x + 8, y: dock.y + 18 }
   }
 
   /* He has left the ground. */
@@ -31,21 +31,21 @@ export class Cord implements Answerer {
 
   /* Whoever is up in space points at her to be drawn home. */
   aim(force: Force, x: number, y: number): Target | null {
-    const { hatch } = this.walker.ground.plan
-    return force === 'pull' && this.aloft && Math.abs(x - hatch.x) < CORD.ship.x && Math.abs(y - hatch.y) < CORD.ship.y ? this.home() : null
+    const { dock } = this.walker.on.plan
+    return force === 'pull' && this.aloft && Math.abs(x - dock.x) < CORD.ship.x && Math.abs(y - dock.y) < CORD.ship.y ? this.home() : null
   }
 
   private home(): Target {
-    const { x, y } = this.walker.ground.plan.start
+    const { out: x, sole: y } = this.walker.on.plan.dock
     const at = { col: x, row: y }
     return { at, off: 0, stand: at, near: () => true, hit: (blow, dt) => this.draw(dt, blow.strength), over: () => !this.aloft }
   }
 
   /* Over the ground until he is above the place beside her, then down to it, and slower the nearer it is. */
   private draw(dt: number, strength: number): void {
-    const { walker: { body, ground: { plan: { start } } }, walker } = this
-    const dx = start.x - body.x
-    const dy = start.y + CORD.under - Math.min(CORD.over, Math.abs(dx) * CORD.arc) - body.y
+    const { walker: { body, on: { plan: { dock: { out, sole } } } }, walker } = this
+    const dx = out - body.x
+    const dy = sole + CORD.under - Math.min(CORD.over, Math.abs(dx) * CORD.arc) - body.y
     const far = Math.hypot(dx, dy) || 1
     const pace = Math.min(CORD.pace, CORD.least + far * CORD.slows)
     const f = 1 - Math.exp(-dt * CORD.pull * strength * this.tight)

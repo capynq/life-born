@@ -3,9 +3,10 @@ import { Soft } from '../base/soft'
 import type { Anchor } from '../system/anchor'
 import type { Field } from '../system/field'
 import type { World } from '../system/storySystem'
-import { AIMED, APPROACH, CALM, CATCH, FAR_SIZE, OUTWARD, PLACE } from './berth.constants'
-import { BEYOND, EYES } from './view/view.constants'
-import { DOCK } from './walk/walk.constants'
+import { AIMED, APPROACH, CALM, CATCH, CLOSES, FAR_SIZE, OUTWARD, PLACE } from './berth.constants'
+import type { Plan } from './plans/plan'
+import { seenFirst } from './view/eyes'
+import { BEYOND } from './view/view.constants'
 
 type Hull = Parameters<Anchor['hold']>[0]
 
@@ -21,11 +22,16 @@ export class Berth implements Anchor {
   private left = false
   private readonly soft = new Soft(0, APPROACH.eager)
   private drawnS = 0
+  /* How far the picture has closed in on her where she lies. */
+  private readonly closes = new Soft(0, CLOSES.eager)
+  private heldS = 0
+  /* How far the view was from where one sees it first, when he came back aboard. */
+  readonly shift = { x: 0, y: 0 }
   /* What is left of the view here while it is drawn back from her. */
   private kept = 1
   private from = { x: 0, y: 0, heading: 0 }
 
-  constructor(readonly world: World) {
+  constructor(readonly world: World, private readonly plan: Plan) {
     this.move()
   }
 
@@ -35,6 +41,17 @@ export class Berth implements Anchor {
 
   get near(): number {
     return (this.soft.x > 0.9985 ? 1 : clamp(this.soft.x)) * this.kept
+  }
+
+  /* All of it is there cell for cell, and he can step out. */
+  get close(): number {
+    const { x } = this.closes
+    return this.plan.rests === undefined || x > 0.9985 ? 1 : x < 0.0015 ? 0 : x
+  }
+
+  get scale(): number {
+    const { rests = 1 } = this.plan
+    return this.close <= 0 ? rests : rests ** (1 - this.close)
   }
 
   move(): void {
@@ -66,6 +83,11 @@ export class Berth implements Anchor {
     const d = this.away(s.x, s.y)
     const speed = Math.hypot(s.vx - this.vx, s.vy - this.vy) / this.world.r
     this.left &&= d < CATCH.again
+    this.heldS = this.state === 'held' ? this.heldS + dt : 0
+    this.closes.step(this.heldS > CLOSES.after ? 1 : 0, dt)
+    const still = Math.exp(-dt * CLOSES.shift)
+    this.shift.x *= still
+    this.shift.y *= still
     if (this.state !== 'free') {
       this.draw(s, dt)
       return
@@ -94,6 +116,12 @@ export class Berth implements Anchor {
     }
   }
 
+  /* He is back in her: the view goes home from where it was. */
+  comes({ x, y }: { x: number; y: number }): void {
+    this.shift.x = x
+    this.shift.y = y
+  }
+
   /* The clamp lets go of her. */
   loose(): void {
     this.state = 'free'
@@ -107,8 +135,11 @@ export class Berth implements Anchor {
       return
     }
     const z = Math.exp(mix(Math.log(view.zoom), Math.log(BEYOND.r / this.world.r), k))
-    const bx = Math.round(w / 2) - EYES.x + DOCK.x
-    const by = Math.round(h / 2) - EYES.y + DOCK.y
+    const { plan: { eyes, dock }, scale, close, shift } = this
+    const first = seenFirst(this.plan, w, h)
+    /* On the same cells as `Eyes.left` and `Eyes.top`, for every size of the picture. */
+    const bx = Math.round(dock.x * scale) - Math.round((mix(eyes.x, first.x, close) + shift.x) * scale - w / 2)
+    const by = Math.round(dock.y * scale) - Math.round((mix(eyes.y, first.y, close) + shift.y) * scale - h / 2)
     view.x = mix(view.x, this.x + (w / 2 - bx) / z, k)
     view.y = mix(view.y, this.y + (h / 2 - by) / z, k)
     view.zoom = z
@@ -118,12 +149,13 @@ export class Berth implements Anchor {
   size(zoom: number): number {
     const k = this.near
     const far = Math.min(FAR_SIZE.most, FAR_SIZE.at * zoom ** FAR_SIZE.power)
-    return k >= 1 ? 1 : Math.exp(Math.log(far) * (1 - k))
+    return k >= 1 ? this.scale : Math.exp(mix(Math.log(far), Math.log(this.scale), k))
   }
 
   middle(zoom: number): { x: number; y: number } {
     const g = this.size(zoom) / zoom
-    return { x: this.x - DOCK.x * g, y: this.y - DOCK.y * g }
+    const { dock } = this.plan
+    return { x: this.x - dock.x * g, y: this.y - dock.y * g }
   }
 
   aimed(x: number, y: number, zoom: number, bare = Infinity): { x: number; y: number } | null {
@@ -133,10 +165,11 @@ export class Berth implements Anchor {
 
   /* How far beside it a place in space is, in cells of that picture; endless if it is not meant when one points there. */
   gap(x: number, y: number, zoom: number): number {
+    const { aimed } = this.plan
     const g = this.size(zoom)
     const at = this.middle(zoom)
-    const dx = Math.max(0, Math.abs(x - at.x) * zoom - AIMED.x * g)
-    const dy = Math.max(0, Math.abs(y - at.y) * zoom - AIMED.y * g)
-    return this.state === 'free' && !this.left && Math.max(dx, dy) < AIMED.more ? Math.hypot(dx, dy) : Infinity
+    const dx = Math.max(0, Math.abs(x - at.x) * zoom - aimed.x * g)
+    const dy = Math.max(0, Math.abs(y - at.y) * zoom - aimed.y * g)
+    return this.state === 'free' && !this.left && Math.max(dx, dy) < AIMED ? Math.hypot(dx, dy) : Infinity
   }
 }

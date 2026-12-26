@@ -1,7 +1,7 @@
 import type { Screen } from '../../base/screen'
 import type { RGB } from '../../base/math'
-import { layPlate, paintFore } from '../../station/view/fore'
-import { spriteOf } from '../../station/view/sprites'
+import { paintFore } from '../../station/view/fore'
+import { laySprite, spriteOf } from '../../station/view/sprites'
 import { CABLE, FIRE, LAMPS, ORE, STAR, UNDER } from '../belt.constants'
 import { lampOn } from '../look/lampOn'
 import { gleam, paintRelief } from '../look/paintRelief'
@@ -21,7 +21,7 @@ function star(s: Screen, X: number, Y: number, bearing: number, ink: RGB): void 
 /* The rock with all that is on it; X, Y is where its middle stands. */
 export function paintRock(s: Screen, X: number, Y: number, at: RockScene, { star: ink, relief, small, inks, hue, ship, calm }: RockPorts): void {
   const { rock, walker, torch, seam, perils, ground, day, out } = at
-  const { hatch } = ground.plan
+  const { dock } = ground.plan
   const m = relief(rock)
   star(s, Math.round(s.w / 2), Y, at.star, ink)
   const { other } = perils
@@ -29,7 +29,7 @@ export function paintRock(s: Screen, X: number, Y: number, at: RockScene, { star
   paintRelief(s, m, { x: X, y: Y, turn: 0, size: 1, star: at.star }, inks(rock))
   const own = hue(rock)
   if (m.scale === 1) {
-    lampOn(s, m, X, Y, own, { ...LAMPS.ship, x: hatch.x + LAMPS.ship.x, y: hatch.y + LAMPS.ship.y })
+    lampOn(s, m, X, Y, own, { ...LAMPS.ship, x: dock.x + LAMPS.ship.x, y: dock.y + LAMPS.ship.y })
     if (out) {
       const { x, y } = walker.middle
       lampOn(s, m, X, Y, own, { ...LAMPS.helm, x: x + (walker.left ? -1 : 1) * LAMPS.helm.x, y: y + LAMPS.helm.y })
@@ -46,7 +46,7 @@ export function paintRock(s: Screen, X: number, Y: number, at: RockScene, { star
   }
   perils.shelf?.paint(s, X, Y, at.star, inks(rock))
   perils.tethers.paint(s, X, Y, calm)
-  ship(s, X + hatch.x, Y + hatch.y, at.star, 0.85 * (1 - day), perils.tethers.lean)
+  ship(s, X + dock.x, Y + dock.y, at.star, 0.85 * (1 - day), perils.tethers.lean)
   seam.paint(s, X, Y, walker.middle)
   torch.paint(s, X, Y)
   at.pieces.paint(s, X, Y, day)
@@ -66,6 +66,6 @@ export function paintWon(s: Screen, x: number, y: number, ore: number): void {
   for (let k = 0; k < Math.min(SEEN, lumps + (ore % WORTH)); k++) {
     const [ox, oy] = [x - 24 - (k % 2) * 9, y + 6 + k * 9]
     s.stroke(x - 10, y + 8, ox, oy, CABLE.dark, 0.8)
-    layPlate(s, spriteOf(k < lumps ? `lump${(k % 4) as 0 | 1 | 2 | 3}` : 'ore', k * 1.3), Math.round(ox), Math.round(oy))
+    laySprite(s, spriteOf(k < lumps ? `lump${(k % 4) as 0 | 1 | 2 | 3}` : 'ore', k * 1.3), Math.round(ox), Math.round(oy))
   }
 }

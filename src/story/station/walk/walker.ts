@@ -1,14 +1,19 @@
 import { clamp, smooth, TAU, turnTo } from '../../base/math'
-import { climb, drawAt, fly, free, gone, hold, inside, roomBy, walk, type Body } from './body'
+import { climb, fly, gone, hold, mount, walk, type Body } from './body'
+import { NAY } from '../../land/pilot/pilot.constants'
 import type { Pull } from '../../leap/pull'
-import { grownTo, pulledOff, springOf, type Spring } from './leap'
+import { grownTo, offWall, pulledOff, springOf, type Spring } from './leap'
 import { Roads, type Move } from './roads'
-import { HULL, type Solid } from './solid'
-import { HANDS, LEAP, LOST, TURN, WALK } from './walk.constants'
+import type { Solid } from './solid'
+import { BODY, HANDS, LEAP, LOST, TURN, WALK } from './walk.constants'
 
 /* So many ways to leap he weighs in one step of time, and so often he starts anew on one errand. */
 const THOUGHTS = 8
 const TRIES = 14
+/* So far from where he was sent he has not come there, in cells. */
+const SHORT = 24
+/* For so long he gets no further, against a wall or under a ceiling, before he thinks anew. */
+const STUCK_S = 0.4
 
 /* What the hands ask for. */
 export interface Asked {
@@ -37,6 +42,8 @@ export class Walker {
   /* Where he last stood outside or in, to be brought back to. */
   readonly stood = { x: 0, y: 0 }
   leaps = 0
+  /* He shakes his head for so long still: there is no way to where he was sent. */
+  nay = 0
   lostS = 0
   /* Seconds since the key to leap with went down, while it still counts. */
   private asked = Infinity
@@ -54,13 +61,21 @@ export class Walker {
   private goal: { x: number; y: number } | null = null
   private move: Move | null = null
   private tries = 0
+  /* He looks for a way over ground alone, before he tries one over nothing. */
+  private grounded = false
   private thought: ReturnType<Roads['think']> | null = null
   private stuckS = 0
 
   /* `calm`: he never turns over. */
-  constructor(private readonly calm: boolean, readonly ground: Solid = HULL) {
-    this.roads = new Roads(ground)
-    this.put(ground.plan.start.x, ground.plan.start.y)
+  constructor(readonly on: Solid, private readonly calm: boolean) {
+    this.roads = new Roads(on)
+    this.start()
+  }
+
+  /* Where he steps out of his ship. */
+  start(): void {
+    const { out, sole } = this.on.plan.dock
+    this.put(out, sole)
   }
 
   /* Where he is going by himself. */
@@ -68,13 +83,28 @@ export class Walker {
     return this.goal !== null
   }
 
+  /* What stands under him or in his way is another between two columns. */
+  renew(x0: number, x1: number): void {
+    const { goal } = this
+    this.on.renew(x0, x1)
+    this.roads.renew(x0, x1)
+    if (goal !== null) {
+      this.go(goal.x, goal.y)
+    }
+  }
+
   get middle(): { x: number; y: number } {
     return { x: this.body.x, y: this.body.y - 8 }
   }
 
   go(x: number, y: number): void {
+    this.nay = 0
     this.goal = { x, y }
-    this.roads.toward(x, y)
+    this.roads.toward(x, y, true)
+    this.grounded = this.roads.meets(this.body)
+    if (!this.grounded) {
+      this.roads.toward(x, y)
+    }
     this.move = null
     this.thought = null
     this.tries = 0
@@ -86,6 +116,14 @@ export class Walker {
     this.thought = null
   }
 
+  /* He looks there, and shakes his head. */
+  refuse(x: number): void {
+    if (this.body.mode === 'stand') {
+      this.left = x < this.body.x
+      this.nay = NAY.s
+    }
+  }
+
   put(x: number, y: number): void {
     Object.assign(this.body, { mode: 'stand', x, y, vx: 0, vy: 0, edge: NaN })
     Object.assign(this.stood, { x, y })
@@ -95,8 +133,10 @@ export class Walker {
   step(dt: number, a: Asked): void {
     if (a.side !== 0 || a.up !== 0 || a.spring || a.drawn !== null) {
       this.stop()
+      this.nay = 0
     }
     const b = this.body
+    this.nay = b.mode === 'stand' ? Math.max(0, this.nay - dt) : 0
     /* What he began to think out where he stood is worth nothing once he has slid off it. */
     this.thought = b.mode === 'stand' ? this.thought : null
     this.asked = a.spring && !this.down ? 0 : this.asked + dt
@@ -117,10 +157,10 @@ export class Walker {
   /* Whatever put him into a wall, he is out of it again at once. */
   private unwall(): void {
     const b = this.body
-    if (b.mode === 'lost' || free(this.ground, b.x, b.y)) {
+    if (b.mode === 'lost' || this.on.free(b.x, b.y)) {
       return
     }
-    const room = roomBy(this.ground, b.x, b.y, LOST.wall)
+    const room = this.on.roomBy(b.x, b.y, LOST.wall)
     if (room !== null) {
       Object.assign(b, room, { mode: 'air', vx: 0, vy: 0, edge: NaN })
       this.move = null
@@ -129,6 +169,10 @@ export class Walker {
 
   private onFeet(dt: number, a: Asked): void {
     const b = this.body
+    if (a.up > 0 && !a.spring && this.on.atFoot(b)) {
+      mount(this.on, b)
+      return
+    }
     if (this.asked < LEAP.early) {
       this.leap(springOf(LEAP.tap, a.side))
       this.grows = 0
@@ -143,7 +187,7 @@ export class Walker {
     if (b.mode !== 'stand') {
       return
     }
-    walk(this.ground, b, bent > 0 ? 0 : a.side || way, dt)
+    walk(this.on, b, bent > 0 ? 0 : a.side || way, dt)
     this.gait += (Math.abs(b.vx) * dt) / WALK.stride
     if (Math.abs(b.vx) > 3) {
       this.left = b.vx < 0
@@ -176,7 +220,7 @@ export class Walker {
   private turns({ vx, vy }: Spring): void {
     const { x, y } = this.body
     this.over = !this.calm && Math.hypot(vx, vy) > TURN.over && Math.abs(vx) > 14 ? Math.sign(vx) : 0
-    this.overS = Math.max(1.4, (-2 * vy) / Math.max(6, drawAt(this.ground, x, y)))
+    this.overS = Math.max(1.4, (-2 * vy) / Math.max(6, this.on.drawAt(x, y)))
   }
 
   /* While the key is still down the leap he is in goes harder, the way he pushes. */
@@ -204,15 +248,14 @@ export class Walker {
       return
     }
     if (off || (a.loosed && a.drawn !== null && a.drawn.power > 0)) {
-      const s = a.loosed && a.drawn !== null ? this.offWall(pulledOff(a.drawn)) : { vx: (b.mode === 'hold' ? -b.side : a.side) * HANDS.off, vy: -HANDS.off }
+      const s = a.loosed && a.drawn !== null ? offWall(b, pulledOff(a.drawn)) : { vx: (b.mode === 'hold' ? -b.side : a.side) * HANDS.off, vy: -HANDS.off }
       this.leap(s)
       const x = b.x + Math.sign(s.vx) * 2
-      b.x = free(this.ground, x, b.y) ? x : b.x
+      b.x = this.on.free(x, b.y) ? x : b.x
       return
     }
     if (b.mode === 'mast') {
-      const goes = this.goal !== null ? -1 : a.up
-      climb(this.ground, b, goes, dt)
+      climb(this.on, b, this.goal === null ? a.up : this.alongMast(this.goal), dt)
       if (a.side !== 0) {
         this.left = a.side < 0
       }
@@ -223,13 +266,18 @@ export class Walker {
       Object.assign(b, { mode: 'air', vx: -b.side * 8, vy: 0 })
       return
     }
-    hold(this.ground, b, this.goal !== null || a.side === b.side ? 1 : a.up, dt)
+    hold(this.on, b, this.goal !== null || a.side === b.side ? 1 : a.up, dt)
+    this.stuckS = this.goal !== null && a.side === 0 && Number.isNaN(b.edge) && Math.abs(b.vy) < 1 ? this.stuckS + dt : 0
+    if (this.stuckS > STUCK_S) {
+      this.stuckS = 0
+      Object.assign(b, { mode: 'air', vx: -b.side * 8, vy: 0 })
+    }
   }
 
-  /* Drawn into the wall he hangs on he goes up along it. */
-  private offWall(s: Spring): Spring {
-    const b = this.body
-    return b.mode === 'hold' && s.vx * b.side > 0 ? { vx: 0, vy: -Math.hypot(s.vx, s.vy) } : s
+  /* Up or down to what he was sent for, if that is by the mast, and else down from it. */
+  private alongMast({ x, y }: { x: number; y: number }): number {
+    const off = this.body.y - BODY.middle - y
+    return this.on.byMast(x, y) ? clamp(off / 4, -1, 1) : -1
   }
 
   private aloft(dt: number, a: Asked): void {
@@ -237,13 +285,13 @@ export class Walker {
     this.airS += dt
     this.grow(dt, a)
     const push = a.side || (this.move?.kind === 'leap' ? this.move.push : 0)
-    const fast = fly(this.ground, b, push, dt)
+    const fast = fly(this.on, b, push, dt)
     if (fast !== null) {
       this.dip = clamp(0.3 + fast / 60)
       this.over = 0
       this.move = null
     }
-    this.lostS = gone(this.ground, b) ? this.lostS + dt : 0
+    this.lostS = gone(this.on, b) ? this.lostS + dt : 0
     if (this.lostS > LOST.afterS) {
       b.mode = 'lost'
       this.stop()
@@ -263,7 +311,7 @@ export class Walker {
     const x = this.move.kind === 'walk' ? this.move.x : this.move.from
     const off = x - b.x
     this.stuckS = Math.abs(b.vx) < 1 ? this.stuckS + dt : 0
-    if (Math.abs(off) < 2 || this.stuckS > 0.4) {
+    if (Math.abs(off) < 2 || this.stuckS > STUCK_S) {
       if (this.move.kind === 'leap') {
         if (Math.abs(b.vx) > 2) {
           return 0
@@ -288,10 +336,26 @@ export class Walker {
         this.stuckS = 0
         this.move = this.tries++ < TRIES ? (value ?? null) : null
         if (this.move === null) {
-          this.stop()
+          this.comesShort()
         }
         return
       }
+    }
+  }
+
+  /* As near as he gets, and yet not there. */
+  private comesShort(): void {
+    const { body: { x, y }, roads, grounded } = this
+    const short = roads.farFrom(x, y) > SHORT
+    if (short && grounded) {
+      this.grounded = false
+      this.tries = 0
+      roads.toward(roads.x, roads.y)
+      return
+    }
+    this.stop()
+    if (short) {
+      this.refuse(roads.x)
     }
   }
 
@@ -309,7 +373,7 @@ export class Walker {
     }
     let to = 0
     if (b.mode === 'air') {
-      const under = this.ground.floorUnder(b.x, b.y, 200)
+      const under = this.on.floorUnder(b.x, b.y, 200)
       const high = under === null ? TURN.feet * 2 : under - b.y
       const near = b.vy > 0 ? smooth(4, TURN.feet, high) : smooth(0, 0.35, this.airS)
       to = clamp(Math.atan2(b.vx, Math.max(8, Math.abs(b.vy)) * 1.1), -TURN.most, TURN.most) * near * (this.leapt ? 1 : TURN.fall)
@@ -325,9 +389,6 @@ export class Walker {
   }
 
   get inside(): boolean {
-    return inside(this.ground, this.body)
+    return this.on.holds(this.body)
   }
-
-  /* Whether there is room for him at a place. */
-  readonly fits = (x: number, y: number): boolean => free(this.ground, x, y)
 }

@@ -94,10 +94,10 @@ export class RockScene {
   constructor(private readonly ports: RockPorts, readonly rock: Great, star: number) {
     this.star = ports.calm ? NOON : star
     this.ground = groundOf(rock.line)
-    this.walker = new Walker(ports.calm, this.ground)
+    this.walker = new Walker(this.ground, ports.calm)
     this.hands = new Hands(ports.input)
     this.carry = new Carry(this.ground)
-    this.fetcher = new Fetcher(true, this.ground)
+    this.fetcher = new Fetcher(this.ground.plan, true)
     this.cord = new Cord(this.walker, ports.gear)
     this.seam = new Seam(rock, this.walker, this.torch, (lode, whole) => this.freed(lode, whole))
     this.perils = new Perils({
@@ -132,9 +132,8 @@ export class RockScene {
   }
 
   begin(): void {
-    const { start } = this.ground.plan
     this.out = true
-    this.walker.put(start.x, start.y)
+    this.walker.start()
     this.walker.left = false
     this.errand = null
     this.hands.forget()
@@ -190,9 +189,9 @@ export class RockScene {
   }
 
   private freed(lode: Lode, whole: boolean): void {
-    const { rock, ports, pieces, ground, perils } = this
-    pieces.kick(lode, whole, lode.x < this.walker.body.x ? -1 : 1)
-    ground.redo(...hollow(rock, lode))
+    const { rock, ports, pieces, walker, perils } = this
+    pieces.kick(lode, whole, lode.x < walker.body.x ? -1 : 1)
+    walker.renew(...hollow(rock, lode))
     ports.freed(rock, lode)
     ports.did('melt')
     perils.knock()
@@ -214,9 +213,9 @@ export class RockScene {
     } else {
       this.move(dt)
     }
-    const { stood } = walker
-    if (fetcher.step(dt, walker.body, walker.lostS, stood)) {
-      walker.put(stood.x, stood.y)
+    const to = fetcher.to(walker, false)
+    if (fetcher.step(dt, walker.body, walker.lostS, to, false)) {
+      walker.put(to.x, to.y)
       walker.turn = 0
     }
     const feat = this.feats.step(walker)
@@ -287,8 +286,8 @@ export class RockScene {
   }
 
   private atShip({ x, y }: Spot): boolean {
-    const { hatch } = this.ground.plan
-    return Math.abs(x - hatch.x) < 24 && Math.abs(y - hatch.y) < 46
+    const { dock } = this.ground.plan
+    return Math.abs(x - dock.x) < 24 && Math.abs(y - dock.y) < 46
   }
 
   /* The button that sent him to a thing is still down: he goes there, and not after the pointer. */
@@ -299,8 +298,8 @@ export class RockScene {
 
   get byShip(): boolean {
     const m = this.walker.middle
-    const { hatch } = this.ground.plan
-    return Math.abs(m.x - hatch.x) < ARM.ship + BOARDS.beside && Math.abs(m.y - hatch.y - STAND.up) < BOARDS.high && this.walker.body.mode !== 'lost'
+    const { dock } = this.ground.plan
+    return Math.abs(m.x - dock.x) < ARM.ship + BOARDS.beside && Math.abs(m.y - dock.y - STAND.up) < BOARDS.high && this.walker.body.mode !== 'lost'
   }
 
   private act(moved: boolean): void {
@@ -320,11 +319,11 @@ export class RockScene {
   }
 
   private point(to: Spot): void {
-    const { rock, walker, ground: { plan: { hatch } } } = this
+    const { rock, walker, ground: { plan: { dock } } } = this
     const thing = this.working.at(to)?.target ?? null
     const ship = thing === null && this.atShip(to)
     this.errand = thing ?? (ship ? 'ship' : null)
-    const goal = standOn(rock, thing?.stand.col ?? (ship ? hatch.x + STAND.out - 8 : to.x))
+    const goal = standOn(rock, thing?.stand.col ?? (ship ? dock.x + STAND.out - 8 : to.x))
     walker.go(goal.x, goal.y)
   }
 

@@ -33,6 +33,9 @@ import type { Scene } from './scene'
 /* Paints what lies behind everything of the system. */
 export type SkyPainter = (s: Screen) => void
 
+/* How she lies: her size, 1 for her own cells, where her star stands, how much of its light is kept from her, and how far she is tipped. */
+interface Lying { size?: number; light?: number; night?: number; lean?: number }
+
 /* She flies among the worlds of one star. It is kept while a landing runs in its place, and goes on where she comes up again. */
 export class FlightScene implements Scene {
   /* How far the cockpit's sill has come up, 0 to 1. */
@@ -226,9 +229,9 @@ export class FlightScene implements Scene {
     }
   }
 
-  /* She alone, lying still at a place of the picture; `light` is where her star stands, `night` how much of it is kept from her, and `lean` how far she is tipped. */
-  lying(s: Screen, x: number, y: number, light = this.pose.light, night = 0, lean = 0): void {
-    Object.assign(this.pose, { x, y, heading: lean - Math.PI / 2, bank: 0, len: BESIDE, main: 0, boost: 0, light, shade: 0, night })
+  /* She alone, lying still at a place of the picture. */
+  lying(s: Screen, x: number, y: number, { size = 1, light = this.pose.light, night = 0, lean = 0 }: Lying = {}): void {
+    Object.assign(this.pose, { x, y, heading: lean - Math.PI / 2, bank: 0, len: BESIDE * size, main: 0, boost: 0, light, shade: 0, night })
     readWear(this.wear, this.flight.needs)
     this.ship.paint(s, this.pose, this.wear, this.flight.t)
   }
@@ -256,7 +259,7 @@ export class FlightScene implements Scene {
   sill(s: Screen, felt = 1): void {
     const { needs, system } = this.flight
     this.dash.narrow.paint(s, needs.breath.want * felt * Math.max(this.share, nearestOf(system.anchors)))
-    this.pane(s, this.share, felt)
+    this.pane(s, 1, felt, this.share)
     if (this.share > 0) {
       this.dash.paint(s, needs, this.share)
     }

@@ -55,7 +55,7 @@ export interface LandingPorts {
   did(act: Act): void
   /* She can leap to other stars. */
   leaps(): boolean
-  /* The dark station of this star. */
+  /* What stands at this star: a dark station, or a yard. */
   post: Post | null
   /* The great rocks of its belt. */
   belt: BeltPost | null
@@ -120,6 +120,16 @@ export class Landings implements Scene {
   /* The whole system is in the picture. */
   private get whole(): boolean {
     return !this.down && !this.out && this.flight.whole.open
+  }
+
+  /* Something stands there from now on. */
+  founds(post: Post | null, s: Screen): void {
+    this.ports.post = post
+    post?.fit(s)
+  }
+
+  get founded(): boolean {
+    return this.ports.post !== null
   }
 
   /* What she lies at or is drawn to. */

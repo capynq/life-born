@@ -45,7 +45,7 @@ export class Perils {
   constructor(private readonly ports: Ports) {
     const { rock, walker, torch, set } = ports
     const { slab, line: { shape: { seed } } } = rock
-    this.tethers = new Tethers(walker.ground, seed, set, torch, this.grit, () => ports.fast())
+    this.tethers = new Tethers(walker.on, seed, set, torch, this.grit, () => ports.fast())
     this.shelf = slab === null ? null : new Shelf(slab, this.grit, () => this.leaves())
     this.passer = new Passer(rock, ports.other, seed % 2 === 0 ? 1 : -1, this.grit, (side) => this.touched(side))
   }
@@ -60,10 +60,10 @@ export class Perils {
 
   private leaves(): Patch | null {
     const { ports: { rock, walker, bared }, shelf } = this
-    const { body, ground } = walker
+    const { body } = walker
     this.shake.by(1)
     const on = body.mode === 'stand' && shelf?.under(body.x) === true
-    ground.redo(...bare(rock))
+    walker.renew(...bare(rock))
     const patch = bared()
     if (on) {
       Object.assign(body, { mode: 'air', vx: body.vx * 0.4, vy: -SLAB.toss })

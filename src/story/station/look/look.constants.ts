@@ -1,8 +1,5 @@
 import { hex, ramp, type RGB } from '../../base/math'
 
-/* The station's own measure: a cell is a cell of the picture, x to the right, y down, 0 on the axis where the node meets the drum. */
-export const SHEET = { left: -330, top: -215, w: 730, h: 400 } as const
-
 export const PLATE = ramp('#4a5068', '#767f98', '#a4adc0', '#cfd4dc')
 export const STAINED = ramp('#5a3a30', '#8a4c36', '#b8663c', '#dd8f52')
 export const FRAME = ramp('#2a2e40', '#474d64', '#6c7590', '#98a2ba')

@@ -1,15 +1,25 @@
 import { clamp, mix, smooth } from '../base/math'
 import type { Body } from './walk/body'
-import { HULL, type Solid } from './walk/solid'
+import type { Ground, Spot } from './plans/plan'
+import type { Solid } from './walk/solid'
+import { BODY } from './walk/walk.constants'
 
-/* Where the small one waits, how long he drifts before a lamp comes, how it flies in cells a second and how near is there. */
-export const SMALL_HOME = { x: -100, y: -58 } as const
-const HOOK_OFF = { x: 6, y: -34 } as const
+/* How long he drifts before a lamp comes, how it flies in cells a second and how near is there. */
 const AFTER_S = 1.4
 const FLY = { most: 210, least: 60, ease: 2.4, at: 13 } as const
 const DRAW = { most: 112, ease: 1.25, cord: 16, bow: 26 } as const
 /* It has given all it had when he stands again, and sinks beside him. */
 const FADES = 1.1
+/* However far it is: it is with him after so many seconds or a little more, and home with him after so many. */
+const SOON = { comes: 4, pulls: 6 } as const
+/* So often it sets him down where he stood last; whoever drifts off again from about there it takes home. */
+const PATIENCE = { times: 2, x: 200, y: 12 } as const
+
+/* Where he stood last. */
+interface Stood { on: Solid; stood: Spot }
+
+/* There is still something under his soles there. */
+const stands = (on: Solid, { x, y }: Spot): boolean => on.free(x, y) && [-BODY.half, 0, BODY.half].some((k) => on.floorUnder(x + k, y - 2, 6) !== null)
 
 export type Fetches = 'waits' | 'comes' | 'pulls' | 'goes'
 
@@ -22,16 +32,24 @@ export class Fetcher {
   private from = { x: 0, y: 0 }
   private f = 0
   private long = 1
+  /* How much faster it is on a long way. */
+  private quick = 1
+  /* Where it set him down last, and how often there. */
+  private last: Spot | null = null
+  private times = 0
 
-  constructor(public hook: boolean, private readonly ground: Solid = HULL) {
+  hook: boolean
+
+  constructor(private readonly plan: Pick<Ground, 'small' | 'dock' | 'wayOut'>, spent: boolean) {
+    this.hook = spent || plan.small === null
     const home = this.home
     this.x = home.x
     this.y = home.y
   }
 
-  get home(): { x: number; y: number } {
-    const { hatch } = this.ground.plan
-    return this.hook ? { x: hatch.x + HOOK_OFF.x, y: hatch.y + HOOK_OFF.y } : SMALL_HOME
+  get home(): Spot {
+    const { small, dock } = this.plan
+    return this.hook || small === null ? { x: dock.x + 6, y: dock.y - 34 } : small
   }
 
   /* It has him; his way is its way. */
@@ -39,51 +57,76 @@ export class Fetcher {
     return this.state === 'pulls'
   }
 
-  /* `to` is where his soles are to stand. True when he has just been set down. */
-  step(dt: number, b: Body, lostS: number, to: { x: number; y: number }): boolean {
+  /* Where it takes him: to where he stood last, or home to his ship when he is on his way there, when that place is gone, or when he cannot get on from it. */
+  to({ on, stood }: Stood, homeward: boolean): Spot {
+    const { last, times } = this
+    const again = times >= PATIENCE.times && last !== null && Math.abs(last.x - stood.x) < PATIENCE.x && Math.abs(last.y - stood.y) < PATIENCE.y
+    return homeward || again || on.holds(stood) || !stands(on, stood) ? this.plan.wayOut : stood
+  }
+
+  private keepsCount({ x, y }: Spot): void {
+    const { last, plan: { wayOut } } = this
+    const same = last !== null && Math.abs(last.x - x) < PATIENCE.x && Math.abs(last.y - y) < PATIENCE.y
+    this.times = same ? this.times + 1 : 1
+    this.last = x === wayOut.x && y === wayOut.y ? null : { x, y }
+  }
+
+  /* `to` is where his soles are to stand; `called`: he stands, and there is no way on to his ship. True when he has just been set down. */
+  step(dt: number, b: Body, lostS: number, to: Spot, called: boolean): boolean {
     if (this.state === 'waits') {
       this.lamp = Math.max(0, this.lamp - dt / FADES)
-      if (b.mode === 'lost' && lostS > AFTER_S) {
+      if (called || (b.mode === 'lost' && lostS > AFTER_S)) {
         this.state = 'comes'
+        this.quick = Math.max(1, Math.hypot(b.x - this.x, b.y - this.y) / (FLY.most * SOON.comes))
       }
       return false
     }
     if (this.state === 'comes') {
-      this.come(dt, b)
+      if (called || b.mode === 'lost') {
+        this.come(dt, b, to)
+      } else {
+        this.state = 'goes'
+      }
       return false
     }
     if (this.state === 'pulls') {
-      return this.pull(dt, b, to)
+      const down = this.pull(dt, b, to)
+      if (down) {
+        this.keepsCount(to)
+      }
+      return down
     }
     this.away(dt)
     return false
   }
 
-  private come(dt: number, b: Body): void {
+  private come(dt: number, b: Body, to: Spot): void {
     this.lamp = Math.min(1, this.lamp + dt * 1.6)
     const [dx, dy] = [b.x - this.x, b.y - 8 - this.y]
     const d = Math.hypot(dx, dy) || 1
     if (d < FLY.at) {
       this.state = 'pulls'
+      b.mode = 'lost'
+      this.quick = Math.max(1, Math.hypot(to.x - b.x, to.y - b.y) / (DRAW.most * SOON.pulls))
       this.from = { x: b.x, y: b.y }
       this.f = 0
       this.long = 0
       return
     }
-    const v = clamp(d * FLY.ease, FLY.least, FLY.most) * smooth(0, 1, this.lamp + 0.2)
+    const v = clamp(d * FLY.ease, FLY.least, FLY.most * this.quick) * smooth(0, 1, this.lamp + 0.2)
     this.x += (dx / d) * v * dt + b.vx * dt * smooth(200, 30, d)
     this.y += (dy / d) * v * dt + b.vy * dt * smooth(200, 30, d)
   }
 
   /* First the cord goes tight, then he comes along behind it in one wide bow, his feet down at the end. */
-  private pull(dt: number, b: Body, to: { x: number; y: number }): boolean {
+  private pull(dt: number, b: Body, to: Spot): boolean {
     this.long += dt
     const way = Math.max(1, Math.hypot(to.x - this.from.x, to.y - this.from.y))
     const drift = Math.exp(-this.long * 2.2)
     this.from.x += b.vx * drift * dt
     this.from.y += b.vy * drift * dt
     const left = (1 - this.f) * way
-    const v = Math.min(DRAW.most, 10 + left * DRAW.ease) * smooth(0.2, 1.2, this.long)
+    const v = Math.min(DRAW.most * this.quick, 10 + left * DRAW.ease) * smooth(0.2, 1.2, this.long)
     this.f = Math.min(1, this.f + (v * dt) / way)
     const bow = Math.sin(this.f * Math.PI) * DRAW.bow
     b.x = mix(this.from.x, to.x, this.f)

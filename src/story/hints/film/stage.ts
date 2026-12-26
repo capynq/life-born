@@ -2,6 +2,7 @@ import { clamp, smooth } from '../../base/math'
 import { Screen } from '../../base/screen'
 import type { Toward } from '../cue'
 import type { Load } from '../../hands/things/load'
+import type { Drawn } from '../../station/view/sprites'
 import type { Role } from '../../village/roles/role'
 import { paintMark, paintPointer } from '../../paint/pointer'
 import { STAGE } from './film.constants'
@@ -17,6 +18,8 @@ export class Stage {
   mouse = false
   /* What he has in his hands, or is about to take. */
   load: Load = 'iron'
+  /* The same on a station. */
+  bears: Drawn | 'small' = 'iron'
   /* What it makes of the one who gets it, if that is known. */
   makes: Role | null = null
   /* The key that leads there: the film goes that way. */

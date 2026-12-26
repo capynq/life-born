@@ -11,10 +11,11 @@ import { BORNE, hero, person } from './figures'
 import { DANGER } from './dangerFilms'
 import { BLUE, CORD, FLAT, ROUNDS, STAR, STARS, WARM } from './film.constants'
 import type { Stage } from './stage'
+import { STATION, type Moored } from './stationFilms'
 import { WAYS, type Led } from './ways'
 
-/* An act that looks another way where it is done elsewhere: from far off, by smoke, from the air. */
-export type Variant = 'smoke' | 'down' | 'sweep' | Led
+/* An act that looks another way where it is done elsewhere: from far off, by smoke, from the air, on a station. */
+export type Variant = 'smoke' | 'down' | 'sweep' | Led | Moored
 
 export interface Film {
   /* Seconds of one round. */
@@ -100,6 +101,7 @@ export const FILMS: Record<Act | Variant, Film> = {
 
   ...WAYS,
   ...DANGER,
+  ...STATION,
 
   take: { lasts: 3, down: [0.26, 0.38], still: [0.2, 0.75], play: (k) => {
     const f = k.at(0.34, 0.6)

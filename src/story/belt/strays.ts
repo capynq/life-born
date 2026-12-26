@@ -1,7 +1,6 @@
 import { mix } from '../base/math'
 import type { Screen } from '../base/screen'
-import { layPlate } from '../station/view/fore'
-import { spriteOf } from '../station/view/sprites'
+import { laySprite, spriteOf } from '../station/view/sprites'
 import type { Load } from '../station/loads/carry.constants'
 import type { Lens } from '../view/lens'
 import { ORE, OWN, STRAY } from './belt.constants'
@@ -74,7 +73,7 @@ export class Strays {
       const y = Math.round(lens.y(k.g.y + k.y))
       const share = k.comes > 0 ? 1 - k.comes : 1
       if (lens.z > OWN * 0.6) {
-        layPlate(s, spriteOf(k.is, k.turn), x, y)
+        laySprite(s, spriteOf(k.is, k.turn), x, y)
       } else {
         const r = mix(1.2, 2.6, Math.min(1, lens.z / 4))
         s.disc(x, y, r, ORE.mid, share)

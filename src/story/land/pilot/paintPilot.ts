@@ -9,8 +9,9 @@ import { paintHero, taken } from '../near/figure/fineHero'
 import type { Hold } from '../near/figure/pose'
 import { NearScreen } from '../near/nearScreen'
 import { pool } from '../view/pool'
+import { shaken } from './nay'
 import type { Pilot } from './pilot'
-import { BODY, GLASS_LIGHT, INKS, LANTERN, LEGS, NAY, OUTLINE, SHADOW, SUNK, TURNED } from './pilot.constants'
+import { BODY, GLASS_LIGHT, INKS, LANTERN, LEGS, OUTLINE, SHADOW, SUNK } from './pilot.constants'
 import { FOG, HEAVES, SPENT } from './winded.constants'
 
 const WIDE = 11
@@ -26,15 +27,6 @@ function armInk(side: boolean, i: number, j: number): string | null {
     return j >= -3 && j <= 8 ? (j < -1 ? 'b' : i < 2 ? 'w' : 's') : '.'
   }
   return side && j >= -3 && j <= 7 && (i === 4 || i === 5) && (j < 0 || j > 5) ? (j < -1 ? 'b' : 'w') : null
-}
-
-const MIRRORED = TURNED.map((row) => [...row].reverse().join(''))
-
-/* While he shakes his head it looks to one side, ahead, and to the other. */
-function bodyOf(q: Pilot): readonly string[] {
-  const body = BODY[q.face]
-  const turn = Math.round(2 * Math.sin((q.nay / NAY.s) * NAY.turns * Math.PI))
-  return turn === 0 || q.nay === 0 ? body : [...(turn < 0 ? MIRRORED : TURNED), ...body.slice(TURNED.length)]
 }
 
 /* Bent down over his knees his back rises and falls with his breath. */
@@ -62,7 +54,7 @@ function inkOf(q: Pilot, rows: readonly string[], sunk: number): Ink {
 }
 
 function rowsOf(q: Pilot, legs: readonly string[], bent: boolean): string[] {
-  return q.spent ? [...spentOf(q)] : [...bodyOf(q), ...legs.slice(bent ? 2 : 0)]
+  return q.spent ? [...spentOf(q)] : [...shaken(BODY[q.face], q.nay), ...legs.slice(bent ? 2 : 0)]
 }
 
 function shadow(p: Screen, x: number, y: number, sun: SunWay): void {

@@ -26,6 +26,18 @@ function peopled({ civRows: rows, civLights: lights }: FrameData, starId: number
   return false
 }
 
+/* The stars that have a people on one of their worlds. */
+export function livedAt({ civRows: rows, civLights: lights }: Pick<FrameData, 'civRows' | 'civLights'>): ReadonlySet<number> {
+  const stars = new Set<number>()
+  for (let o = 0; o < rows.length; o += CIV_ROW_COLUMNS) {
+    PEOPLE_AT.forEach((at) => stars.add(rows[o + at.host]))
+  }
+  for (let o = 0; o < lights.length; o += CIV_LIGHT_COLUMNS) {
+    stars.add(lights[o + COLONY_AT.host])
+  }
+  return stars
+}
+
 /* What each frame of the simulation says of the world she stands on. Nothing is read while she flies. */
 export class WorldNews {
   private at = -1

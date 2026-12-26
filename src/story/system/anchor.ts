@@ -17,6 +17,8 @@ export interface Anchor {
   readonly holds: boolean
   /* She has seen it, so that it stands in the view of the whole system. */
   readonly known: boolean
+  /* How large things are there once she is near, 1 for their own cells. */
+  readonly scale: number
   /* With its world, wherever that is `t` seconds after she came. */
   move(t: number): void
   /* What it makes of space about it. */
@@ -39,4 +41,13 @@ export function nearestOf(anchors: readonly Anchor[]): number {
     near = Math.max(near, a.near)
   }
   return near
+}
+
+/* How large things are at the one she is nearest to. */
+export function scaleOf(anchors: readonly Anchor[]): number {
+  let at: Anchor | null = null
+  for (const a of anchors) {
+    at = at === null || a.near > at.near ? a : at
+  }
+  return at?.scale ?? 1
 }

@@ -1,4 +1,4 @@
-import type { Screen } from '../../base/screen'
+import type { Screen } from './screen'
 
 const COLUMNS = new Uint16Array(8192)
 

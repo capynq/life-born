@@ -1,5 +1,6 @@
 import { clamp, mix } from '../../base/math'
 import type { Pull } from '../../leap/pull'
+import type { Body } from './body'
 import { LEAP } from './walk.constants'
 
 /* Which way and how hard he goes. */
@@ -23,3 +24,6 @@ export function pulledOff({ x, y, power }: Pull): Spring {
   const v = mix(LEAP.least, LEAP.most, power) / Math.hypot(x, up)
   return { vx: x * v, vy: -up * v }
 }
+
+/* Drawn into the wall he hangs on he goes up along it. */
+export const offWall = ({ mode, side }: Body, s: Spring): Spring => (mode === 'hold' && s.vx * side > 0 ? { vx: 0, vy: -Math.hypot(s.vx, s.vy) } : s)

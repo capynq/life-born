@@ -24,15 +24,18 @@ export function standOn({ line }: Great, x: number): { x: number; y: number } {
 
 /* The upper side of a great rock as he walks on it. */
 export function groundOf(line: Outline): Solid {
-  const [x0, x1] = line.ends
   const top = Math.floor(line.ridge.reduce((least, y) => (y < least ? y : least), 0)) - 2
-  return new Solid({
-    box: { left: line.left, top, w: line.ridge.length, h: -top },
-    full: (x, y) => y >= Math.floor(line.top(x)),
-    hollow: () => false,
-    ends: [x0, x1],
+  const w = line.ridge.length
+  const out = STAND.x + STAND.out
+  const sole = footOf(line, out)
+  return Solid.of({
+    box: { left: line.left, top, w, h: -top },
+    dock: { x: STAND.x, y: Math.round(line.top(STAND.x)) - STAND.up, out, sole },
+    hard: [{ x0: line.left, x1: line.left + w, top: (x) => Math.floor(line.top(x)), foot: () => 0 }],
+    rooms: [],
+    doors: [],
     mast: null,
-    start: { x: STAND.x + STAND.out, y: footOf(line, STAND.x + STAND.out) },
-    hatch: { x: STAND.x, y: Math.round(line.top(STAND.x)) - STAND.up },
+    wayOut: { x: out, y: sole },
+    small: null,
   })
 }

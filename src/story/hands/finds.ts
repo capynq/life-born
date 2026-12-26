@@ -57,7 +57,7 @@ export class Finds {
   private readonly seen: Seen[]
   private readonly cleft: CleftPlace | undefined
   known: boolean
-  readonly station: StationKept | undefined
+  station: StationKept | undefined
   readonly gifts: Giftbook
 
   constructor(kept: FindsState, readonly lore = new Lore()) {

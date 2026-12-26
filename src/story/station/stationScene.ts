@@ -6,91 +6,123 @@ import type { Sheet } from '../globes/globeClient'
 import { paintPointer } from '../paint/pointer'
 import type { Scene } from '../play/scene'
 import { Carry } from './loads/carry'
-import { ARM, type Load } from './loads/carry.constants'
+import type { Load } from './loads/carry.constants'
+import { Errands } from './loads/errands'
 import { Fetcher } from './drone'
 import { Feats } from './feats'
 import { Hands, type Spot } from './hands'
 import type { StationKept } from './kept'
 import { Lying } from './loads/lying'
-import { enlarge } from './view/enlarge'
+import { Relay, type Nearby } from './relay/relay'
+import { enlarge } from '../base/enlarge'
 import { laySky, layWorld } from './view/beyond'
 import { Eyes } from './view/eyes'
 import { paintFore } from './view/fore'
 import { Loose } from './view/loose'
+import { paintSmallPilot } from './view/pilotPose'
 import { paintLamp, StationPaint, type Shown } from './view/paintStation'
-import type { Sheets } from './view/sheets'
-import { BEYOND, EYES, FADE_S, WALL } from './view/view.constants'
-import { standAt } from './walk/roads'
-import { DOCK } from './walk/walk.constants'
-import { Walker } from './walk/walker'
+import type { Laid } from './view/sheets'
+import type { Faraway } from './view/faraway'
+import { BEYOND, FADE_S, WALL } from './view/view.constants'
+import type { YardView } from './view/yardView'
+import type { Plan } from './plans/plan'
+import { Solid } from './walk/solid'
+import { still, Walker, type Asked } from './walk/walker'
+import type { Yard } from './yard/yard'
+import { WIDE } from './yard/yard.constants'
 
 export interface StationPorts {
   input: Input
   calm: boolean
   kept: StationKept
-  sheets: Sheets
+  sheets: Laid
+  /* The same, smaller. */
+  far: Faraway | null
+  /* A living yard, and how it is painted. */
+  yard: Yard | null
+  view: YardView | null
   /* Paints the far sky on a whole picture, once. */
   sky(s: Screen): void
   /* The world below, `r` cells large. */
   world(r: number, nowS: number): Sheet | null
-  /* His ship, lying at her clamp; X, Y is where the station's middle stands. */
-  ship(s: Screen, X: number, Y: number): void
-  /* What has been set into her. */
+  /* His ship, lying at her clamp; X, Y is where the station's middle stands, `g` how large it is there. */
+  ship(s: Screen, X: number, Y: number, g: number): void
+  /* The stars about this one, the nearest first. */
+  around(): readonly Nearby[]
+  /* What has been set where it belongs. */
   gives(load: Load): void
   /* An act the hints show was done. */
-  did(act: 'spring' | 'over' | 'take' | 'stow' | 'aboard'): void
+  did(act: 'spring' | 'over' | 'take' | 'set' | 'weld' | 'stow' | 'aboard'): void
   /* He is back in her. */
   done(): void
 }
 
-const WAY_OUT = { x: -90, y: -12 }
-const near = (a: Spot, b: Spot, r: number): boolean => Math.hypot(a.x - b.x, a.y - b.y) < r
+/* How the tip hangs in the sail. */
+const TIP_LIES = -0.9
 
-/* On foot about a dark station, with next to no weight. */
+/* On foot about a station, with next to no weight. */
 export class StationScene implements Scene {
   readonly walker: Walker
   readonly eyes: Eyes
   readonly hands: Hands
-  readonly loose = new Loose()
-  readonly carry = new Carry()
+  readonly loose: Loose
+  readonly carry: Carry
   readonly fetcher: Fetcher
   readonly lying: Lying
   /* How far the wall towards us is open. */
   open = 0
   t = 0
-  /* What he goes to do. */
-  errand: Load | 'ship' | null = null
+  /* The living yard he is on, if it is one. */
+  get yard(): Yard | null {
+    return this.ports.yard
+  }
+
+  readonly errands: Errands
   private readonly paints: StationPaint
   private readonly sky = new Screen()
   private readonly whole = new Screen()
   private readonly half = new Screen()
   private w = 720
-  private h = 450
+  h = 450
   private skyDue = true
   /* The picture before one that came all at once. */
   private readonly fade = new Dissolve()
   private seenZ = 0
+  /* He has gone on while she leaves, and one is with him again. */
+  private stays = false
   private fadeAt = -FADE_S
   private readonly feats = new Feats()
+  readonly plan: Plan
+  readonly relay: Relay | null
 
   constructor(private readonly ports: StationPorts) {
+    const { kept, sheets: { plan }, calm } = ports
+    const on = Solid.of(plan)
+    this.plan = plan
+    this.loose = new Loose(on, plan)
+    this.carry = new Carry(on)
     this.hands = new Hands(ports.input)
     this.paints = new StationPaint(ports.sheets)
-    this.fetcher = new Fetcher(ports.kept.spent)
-    this.lying = new Lying(ports.kept, this.carry)
+    this.fetcher = new Fetcher(plan, kept.spent)
+    this.lying = new Lying(plan.loads, kept, this.carry)
     this.lying.see(0)
-    this.walker = new Walker(ports.calm)
-    this.eyes = new Eyes(ports.calm)
+    this.walker = new Walker(on, calm)
+    ports.yard?.bears(this.walker)
+    this.eyes = new Eyes(plan, calm)
+    this.relay = plan.calls === undefined ? null : new Relay(plan.calls, kept, ports.around)
+    const { walker, lying, carry, relay } = this
+    this.errands = new Errands({ walker, lying, carry, relay, yard: ports.yard, input: ports.input, did: ports.did, done: ports.done }, plan)
   }
 
   /* He steps out of her onto the clamp. */
   begin(): void {
-    this.walker.put(DOCK.out, -17)
+    this.walker.start()
     this.walker.left = false
-    this.eyes.begin(this.who)
+    this.eyes.begin(this.who, this.w, this.h)
+    this.stays = false
     this.open = 0
     this.skyDue = true
-    this.errand = null
+    this.errands.goal = null
     this.hands.forget()
   }
 
@@ -120,16 +152,20 @@ export class StationScene implements Scene {
   step(dt: number): void {
     const { walker, hands, fetcher, loose, eyes, carry, ports } = this
     this.t += dt
-    const asked = hands.read(dt, this.pointer, walker)
-    if (fetcher.has) {
+    ports.yard?.step(dt, walker.middle)
+    const welds = ports.yard?.works(dt, ports.input, this.pointer, walker) === true
+    const asked = welds ? still() : hands.read(dt, this.pointer, walker)
+    if (welds) {
+      hands.pull = null
+    } else if (fetcher.has) {
       hands.pull = null
       walker.right(dt)
     } else {
-      this.act(asked.side !== 0 || asked.spring || asked.drawn !== null)
+      this.errands.step(asked.side !== 0 || asked.spring || asked.drawn !== null, hands.clicked)
       walker.step(dt, asked)
     }
     this.fetch(dt)
-    const feat = this.feats.step(walker)
+    const feat = welds ? null : this.feats.step(walker)
     if (feat !== null) {
       ports.did(feat)
     }
@@ -140,19 +176,32 @@ export class StationScene implements Scene {
       this.give(given)
     }
     this.lying.see(this.t)
-    eyes.step(dt, this.who, this.w, this.h)
+    this.relay?.step(dt)
+    eyes.step(dt, this.who, this.w, this.h, this.farewell(asked))
     this.paints.look(dt, walker, ports.input.byMouse && ports.input.seen ? this.pointer : null)
     this.open = clamp(this.open + (this.who.inside ? dt : -dt) * WALL.opens)
   }
 
+  /* She leaves, and he stands and looks: then one sees all of it. */
+  private farewell({ side, spring, up }: Asked): Spot | null {
+    const leaving = this.ports.yard?.leaving ?? null
+    if (leaving === null || leaving.t === null) {
+      this.stays = false
+      return null
+    }
+    this.stays ||= side !== 0 || spring || up !== 0 || this.walker.bound
+    return this.stays || leaving.t < WIDE.after || !leaving.ready ? null : leaving.eyes
+  }
+
   private fetch(dt: number): void {
     const { fetcher, walker, ports: { kept } } = this
-    const { stood } = walker
-    const to = walker.fits(stood.x, stood.y) && stood.x < -76 ? stood : stood.y < -34 ? stood : WAY_OUT
-    if (!fetcher.step(dt, walker.body, walker.lostS, to)) {
+    const { homeward } = this.errands
+    const to = fetcher.to(walker, homeward)
+    if (!fetcher.step(dt, walker.body, walker.lostS, to, homeward && walker.body.mode === 'stand')) {
       return
     }
     walker.put(to.x, to.y)
+    this.errands.onward()
     walker.turn = 0
     if (!kept.spent) {
       kept.spent = true
@@ -163,83 +212,13 @@ export class StationScene implements Scene {
     }
   }
 
-  /* What his hand can reach now: a thing that lies there, or his ship. */
-  get reach(): Load | 'ship' | null {
-    return this.lying.near(this.walker.middle, ARM.reach)?.load ?? (this.byShip ? 'ship' : null)
-  }
-
-  private get byShip(): boolean {
-    const m = this.walker.middle
-    return Math.abs(m.x - DOCK.x) < ARM.ship + 14 && Math.abs(m.y - DOCK.y) < 60 && this.walker.body.mode !== 'lost'
-  }
-
-  /* His arm reaches that thing itself, whatever else lies nearer to him. */
-  there(what: Load | 'ship'): boolean {
-    return what === 'ship' ? this.byShip : this.lying.all.some((k) => k.load === what && near(k, this.walker.middle, ARM.reach))
-  }
-
-  private act(moved: boolean): void {
-    const { input } = this.ports
-    const { clicked } = this.hands
-    if (moved) {
-      this.errand = null
-    }
-    if (clicked !== null) {
-      this.point(clicked)
-    }
-    const { reach } = this
-    if (input.took('KeyE') && reach !== null) {
-      this.does(reach)
-    }
-    if (this.errand !== null && this.there(this.errand)) {
-      const what = this.errand
-      this.errand = null
-      this.walker.stop()
-      this.does(what)
-    }
-  }
-
-  private point(at: Spot): void {
-    const thing = this.lying.all.find((k) => near(k, at, k.load === 'chart' ? 14 : 11))
-    const ship = Math.abs(at.x - DOCK.x) < 24 && Math.abs(at.y - DOCK.y) < 46
-    this.errand = thing?.load ?? (ship ? 'ship' : null)
-    if (ship && thing === undefined) {
-      this.walker.go(DOCK.out - 6, -17)
-    } else {
-      const to = thing === undefined ? standAt(this.walker.ground, at.x, at.y, this.walker.inside) : at
-      if (to !== null) {
-        this.walker.go(to.x, to.y)
-      }
-    }
-  }
-
-  private does(what: Load | 'ship'): void {
-    const { did, done } = this.ports
-    const { carry } = this
-    if (what === 'ship') {
-      if (!carry.set()) {
-        this.walker.stop()
-        did('aboard')
-        done()
-      }
-      return
-    }
-    const thing = this.lying.all.find((k) => k.load === what)
-    if (thing === undefined) {
-      return
-    }
-    carry.take(what, thing.x, thing.y, 0)
-    this.lying.see(this.t)
-    did('take')
-  }
-
   private give(load: Load): void {
     const { kept, gives, did } = this.ports
     kept.got.push(load)
     if (load === 'small') {
       kept.small = null
     }
-    did('stow')
+    did(load === 'tip' ? 'set' : 'stow')
     gives(load)
   }
 
@@ -257,7 +236,9 @@ export class StationScene implements Scene {
     }
     const left = eyes.left(w)
     const top = eyes.top(h)
-    if (eyes.z === 1) {
+    if (eyes.z < 1) {
+      this.small(s, nowS)
+    } else if (eyes.z === 1) {
       this.compose(s, -left, -top, nowS)
     } else {
       const { x, y } = { x: Math.floor(left), y: Math.floor(top) }
@@ -273,13 +254,53 @@ export class StationScene implements Scene {
 
   private compose(s: Screen, X: number, Y: number, nowS: number): void {
     const { eyes, ports, paints } = this
-    laySky(s, this.sky, eyes.x, eyes.y)
-    layWorld(s, ports.world(BEYOND.r, nowS), X, Y, eyes.x - EYES.x, eyes.y - EYES.y)
-    const shown = this.shown
+    const { gone } = eyes
+    laySky(s, this.sky, gone.x, gone.y)
+    layWorld(s, ports.world(BEYOND.r, nowS), X, Y, gone.x, gone.y)
+    const { shown, ports: { view } } = this
+    view?.behind(s, X, Y, 1)
     paints.paint(s, X, Y, this.open, shown)
-    ports.ship(s, X, Y)
-    paintLamp(s, X, Y, this.t, ports.calm)
+    if (this.open > 0) {
+      this.relay?.within(s, X, Y, this.open, ports.sheets, { t: this.t, calm: ports.calm })
+    }
+    ports.ship(s, X, Y, 1)
+    view?.over(s, X, Y, 1, this.walker.middle)
+    if (view === null) {
+      this.lights(s, X, Y)
+    }
     paintFore(s, X, Y, shown)
+    view?.hand(s, X, Y, this.walker.middle)
+  }
+
+  /* All of it smaller, painted as it is seen. */
+  private small(s: Screen, nowS: number): void {
+    const { eyes, eyes: { gone, z }, ports, ports: { view, far }, w, h, walker } = this
+    const [X, Y] = [Math.round(w / 2 - eyes.x * z), Math.round(h / 2 - eyes.y * z)]
+    laySky(s, this.sky, gone.x, gone.y)
+    layWorld(s, ports.world(BEYOND.r, nowS), Math.round(w / 2 - eyes.x), Math.round(h / 2 - eyes.y), gone.x, gone.y)
+    view?.behind(s, X, Y, z)
+    far?.paint(s, X, Y, z, 1)
+    ports.ship(s, X, Y, z)
+    view?.over(s, X, Y, z, null)
+    paintSmallPilot(s, walker, X, Y, z)
+  }
+
+  /* What shines of itself. X, Y is where the station's middle stands. */
+  lights(s: Screen, X: number, Y: number): void {
+    const { plan: { lamp }, relay, t, ports: { calm } } = this
+    paintLamp(s, X + lamp.x, Y + lamp.y, { t, calm })
+    relay?.paint(s, X, Y, 1, 1, { t, calm })
+    if (relay !== null && relay.wants !== null) {
+      for (const { x, y } of [relay.wants, this.tip ?? relay.wants]) {
+        relay.glint(s, X + x, Y + y, { t, calm })
+      }
+    }
+  }
+
+  /* Where the tip of the rod is: where it was caught, or with him. */
+  private get tip(): Spot | null {
+    const { carry, lying } = this
+    return [...lying.all, ...carry.behind, ...(carry.going === null ? [] : [carry.going])].find((k) => k.load === 'tip') ?? null
   }
 
   private get shown(): Shown {
@@ -287,7 +308,7 @@ export class StationScene implements Scene {
     const lying: Shown['lying'][number][] = []
     for (const { load, x, y } of this.lying.all) {
       if (load !== 'small') {
-        lying.push({ is: load, x, y, turn: load === 'chart' ? 0 : Math.sin(t * 0.13 + x) * 0.6 })
+        lying.push({ is: load, x, y, turn: load === 'chart' ? 0 : load === 'tip' ? TIP_LIES : Math.sin(t * 0.13 + x) * 0.6 })
       }
     }
     return { walker, loose, carry, fetcher, hands, lying, small: carry.has('small') ? null : ports.kept.small, t, calm: ports.calm }

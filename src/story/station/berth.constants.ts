@@ -16,8 +16,11 @@ export const CATCH = { at: 0.08, slow: 0.3, overS: 1.4, again: 0.17 } as const
 /* How large the station is seen before one is near: of its own cells, at the measure of one cell to a step of space. */
 export const FAR_SIZE = { at: 0.05, power: 0.7, most: 0.16, least: 0.012 } as const
 
-/* What a click for it takes in, in its own cells about its middle, and so many cells of the picture more, as it is small and moves. */
-export const AIMED = { x: 300, y: 90, more: 24 } as const
+/* What a click for it takes in more than its hull, in cells of the picture, as it is small and moves. */
+export const AIMED = 24
+
+/* A great place rests small in the picture until she lies at it so many seconds; then the picture closes in, this soon. */
+export const CLOSES = { after: 1, eager: 1.7, shift: 3 } as const
 
 /* The map has drawn the view back this far when its lamp is no longer seen. */
 export const LAMP_OUT = 0.2

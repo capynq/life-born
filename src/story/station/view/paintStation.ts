@@ -2,21 +2,25 @@ import { clamp, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { Beam, shine, type Lamp } from '../look/lights'
 import { BEAM, LAMP } from '../look/look.constants'
-import { inRoom, paintCut } from '../look/rooms'
+import { paintCut } from '../look/cut'
 import { paintSmall } from '../look/small'
 import type { Walker } from '../walk/walker'
-import { layPlate, paintGlass, type Fore } from './fore'
+import { inHollow, type Spot } from '../plans/plan'
+import { paintGlass, type Fore } from './fore'
 import type { Loose } from './loose'
-import { spriteOf, type Drawn } from './sprites'
-import type { Sheets } from './sheets'
-import { HELM, MOUTH } from './view.constants'
+import { laySprite, spriteOf, type Drawn } from './sprites'
+import type { Laid } from './sheets'
+import { HELM } from './view.constants'
 
 const POST: RGB = [90, 80, 80]
 const FLAME: RGB = [255, 240, 200]
 const FLAME_RIM: RGB = [255, 214, 140]
 
 type Share = Beam['share']
-const walled = (x: number, y: number): boolean => !inRoom(x, y)
+
+/* The light of his lamp on what lies on the other side of a wall, and on what lies in the open. */
+const DARKEN: Share = () => 0
+const LIGHTEN: Share = (_dx, _dy, d) => (d < HELM.r ? 1 : 0)
 
 export interface Shown extends Fore {
   loose: Loose
@@ -27,14 +31,14 @@ export interface Shown extends Fore {
 }
 
 /* The lamp that still burns over the mouth: it sinks and rises, slowly, like one that has not long to go. */
-export function paintLamp(s: Screen, X: number, Y: number, t: number, calm: boolean): void {
+export function paintLamp(s: Screen, X: number, Y: number, { t, calm }: { t: number; calm: boolean }): void {
   const a = calm ? 1 : 0.86 + 0.14 * Math.sin(t * 1.7) * Math.sin(t * 0.63 + 1)
-  s.stroke(X + MOUTH.x + 6, Y + MOUTH.y + 6, X + MOUTH.x, Y + MOUTH.y, POST)
-  s.ink(X + MOUTH.x, Y + MOUTH.y + 1, FLAME)
-  s.ink(X + MOUTH.x - 1, Y + MOUTH.y + 1, FLAME_RIM)
-  s.ink(X + MOUTH.x, Y + MOUTH.y + 2, FLAME_RIM)
-  s.glow(X + MOUTH.x, Y + MOUTH.y + 1, 30, LAMP.c, 0.55 * a, 6)
-  s.glow(X + MOUTH.x, Y + MOUTH.y + 1, 7, FLAME_RIM, 0.8 * a, 4)
+  s.stroke(X + 6, Y + 6, X, Y, POST)
+  s.ink(X, Y + 1, FLAME)
+  s.ink(X - 1, Y + 1, FLAME_RIM)
+  s.ink(X, Y + 2, FLAME_RIM)
+  s.glow(X, Y + 1, 30, LAMP.c, 0.55 * a, 6)
+  s.glow(X, Y + 1, 7, FLAME_RIM, 0.8 * a, 4)
 }
 
 /* All there is on and in the station but the hull itself and his ship. X, Y is where its middle stands on the sheet. */
@@ -42,7 +46,10 @@ export class StationPaint {
   private readonly beam = new Beam()
   private way = 0
 
-  constructor(private readonly sheets: Sheets) {}
+  /* What stops the light of his lamp. */
+  private readonly walled = (x: number, y: number): boolean => !inHollow(this.sheets.plan, x, y)
+
+  constructor(private readonly sheets: Laid) {}
 
   /* Which way he looks with his lamp: to the pointer, or the way he goes. */
   look(dt: number, w: Walker, at: { x: number; y: number } | null): void {
@@ -58,11 +65,16 @@ export class StationPaint {
     const lamp = this.lampOf(w)
     const share = w.inside ? this.beam.share : null
     if (w.inside) {
-      this.beam.cast(lamp.x, lamp.y, walled)
+      this.beam.cast(lamp.x, lamp.y, this.walled)
       this.beam.toward(this.way)
       shine(s, sheets.rooms, X, Y, lamp, share, sheets.seen)
     } else {
       shine(s, sheets.hull, X, Y, lamp)
+    }
+    for (const k of v.lying) {
+      if (this.outside(k)) {
+        this.sprite(s, X, Y, k, 1, lamp, w.inside ? DARKEN : LIGHTEN)
+      }
     }
     if (open > 0) {
       this.within(s, X, Y, open, v, lamp, share)
@@ -79,23 +91,27 @@ export class StationPaint {
   }
 
   private within(s: Screen, X: number, Y: number, open: number, v: Shown, lamp: Lamp, share: Share | null): void {
-    for (const k of [...v.loose.all, ...v.lying]) {
-      this.sprite(s, X, Y, k, open, lamp, share)
+    for (const k of [...v.loose.all, ...v.lying.filter((q) => !this.outside(q))]) {
+      this.sprite(s, X, Y, k, open, lamp, share ?? DARKEN)
     }
     const chart = v.lying.find((k) => k.is === 'chart')
     if (chart !== undefined) {
       paintGlass(s, X + chart.x, Y + chart.y, open, v.calm ? 0 : v.t)
     }
-    paintCut(s, X, Y, 0.42 * open)
+    paintCut(s, X, Y, this.sheets.plan, 0.42 * open)
   }
 
-  private sprite(s: Screen, X: number, Y: number, k: { is: Drawn; x: number; y: number; turn: number }, open: number, lamp: Lamp, share: Share | null): void {
+  private outside({ x, y }: Spot): boolean {
+    return !inHollow(this.sheets.plan, x, y)
+  }
+
+  private sprite(s: Screen, X: number, Y: number, k: { is: Drawn; x: number; y: number; turn: number }, open: number, lamp: Lamp, share: Share): void {
     const x = Math.floor(k.x)
     const y = Math.floor(k.y)
     const p = spriteOf(k.is, k.turn)
-    const mid = share === null ? 0 : share(clamp(x - lamp.x, -lamp.r, lamp.r), clamp(y - lamp.y, -lamp.r, lamp.r), Math.hypot(x - lamp.x, y - lamp.y))
+    const mid = share(clamp(x - lamp.x, -lamp.r, lamp.r), clamp(y - lamp.y, -lamp.r, lamp.r), Math.hypot(x - lamp.x, y - lamp.y))
     if (open >= 1) {
-      layPlate(s, p, X + x, Y + y)
+      laySprite(s, p, X + x, Y + y)
     }
     if (mid > 0) {
       shine(s, p, X + x, Y + y, { ...lamp, x: lamp.x - x, y: lamp.y - y, a: lamp.a * mid })

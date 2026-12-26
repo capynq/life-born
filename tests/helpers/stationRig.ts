@@ -1,8 +1,18 @@
 import { Screen } from '../../src/story/base/screen'
 import type { Input } from '../../src/story/flight/input'
 import { newStation, type StationKept } from '../../src/story/station/kept'
-import { StationScene } from '../../src/story/station/stationScene'
+import { StationScene, type StationPorts } from '../../src/story/station/stationScene'
+import { PLANS } from '../../src/story/station/plans/plans'
+import { WATCH } from '../../src/story/station/plans/watch'
 import { Sheets } from '../../src/story/station/view/sheets'
+import { Solid } from '../../src/story/station/walk/solid'
+
+/* The hull of the dark post, for asking what is hard of it. */
+export const POST = Solid.of(WATCH)
+export const { dock: DOCK } = WATCH
+
+/* The stars about it: three, one of them with a people. */
+const AROUND = [{ x: 0, y: 0.3 }, { x: 0.5, y: -0.4 }, { x: -1, y: 0 }].map((at, k) => ({ ...at, ink: [200, 210, 255] as const, lived: k === 1 }))
 
 export interface OnFoot {
   scene: StationScene
@@ -16,11 +26,13 @@ export interface OnFoot {
   click(x: number, y: number): void
   /* He is taken hold of, drawn by so much, and let go. */
   pull(dx: number, dy: number): void
+  /* The left button goes down and is led from place to place, each asked for anew every frame, until `till`. */
+  lead(at: () => { x: number; y: number }, seconds: number, till: () => boolean): void
   paint(): Screen
 }
 
 /* A pilot on a dark station, with hands of the test's own and no page. */
-export function onFoot(kept = newStation(0), calm = false): OnFoot {
+export function onFoot(kept = newStation(0), calm = false, more: Partial<StationPorts> = {}): OnFoot {
   const keys = new Set<string>()
   const fresh = new Set<string>()
   const input = {
@@ -33,8 +45,8 @@ export function onFoot(kept = newStation(0), calm = false): OnFoot {
   const did: string[] = []
   let homes = 0
   const scene = new StationScene({
-    input: input as unknown as Input, calm, kept, sheets: new Sheets(), sky: () => undefined, world: () => null, ship: () => undefined,
-    gives: (load) => void given.push(load), did: (act) => void did.push(act), done: () => { homes++ },
+    input: input as unknown as Input, calm, kept, sheets: new Sheets(PLANS[kept.kind === 'yard' ? 'watch' : kept.kind]), far: null, yard: null, view: null, sky: () => undefined, world: () => null, ship: () => undefined,
+    around: () => AROUND, gives: (load) => void given.push(load), did: (act) => void did.push(act), done: () => { homes++ }, ...more,
   })
   const screen = new Screen()
   screen.size(720, 450, false)
@@ -72,6 +84,18 @@ export function onFoot(kept = newStation(0), calm = false): OnFoot {
       rig.go(0.3)
       input.held = false
       rig.go(0.02)
+    },
+    lead(at, seconds, till) {
+      const first = at()
+      point(first.x, first.y)
+      Object.assign(input, { held: true, clicked: true })
+      for (let k = 0; k < seconds * 60 && !till(); k++) {
+        const { x, y } = at()
+        point(x, y)
+        rig.go(1 / 60)
+      }
+      input.held = false
+      rig.go(0.05)
     },
     paint: () => {
       scene.paint(screen, 0)

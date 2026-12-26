@@ -1,36 +1,34 @@
-import { oldLight, type Charted } from './oldLight'
-import type { StarNote } from './chart'
+import type { Charted } from './oldLight'
 
-export interface OldChart {
+/* What tells her of stars she has not been at: an old chart, or a relay that is answered. */
+export interface Told {
   /* The stars it may have, the nearest first. */
   ids: readonly number[]
-  year: number
-  seed: number
   /* Null for one that burns no more. */
   charted(id: number): Charted | null
-  read(notes: StarNote[]): void
+  read(near: readonly Charted[]): void
 }
 
-/* An old chart is set beside the sky of today star by star, one a frame: to look a star up is dear. */
+/* It is set beside the sky of today star by star, one a frame: to look a star up is dear. */
 export class Reading {
   private readonly near: Charted[] = []
   private at = 0
 
-  constructor(private readonly old: OldChart) {}
+  constructor(private readonly told: Told) {}
 
   get done(): boolean {
-    return this.at > this.old.ids.length
+    return this.at > this.told.ids.length
   }
 
   step(): void {
-    const { near, old } = this
-    if (this.at < old.ids.length) {
-      const star = old.charted(old.ids[this.at])
+    const { near, told } = this
+    if (this.at < told.ids.length) {
+      const star = told.charted(told.ids[this.at])
       if (star !== null) {
         near.push(star)
       }
     } else if (!this.done) {
-      old.read(oldLight(near, old.year, old.seed))
+      told.read(near)
     }
     this.at++
   }

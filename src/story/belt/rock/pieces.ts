@@ -4,8 +4,7 @@ import type { Body } from '../../station/walk/body'
 import { BODY } from '../../station/walk/walk.constants'
 import type { Lump } from '../../station/loads/carry.constants'
 import { shine } from '../../station/look/lights'
-import { layPlate } from '../../station/view/fore'
-import { spriteOf } from '../../station/view/sprites'
+import { laySprite, spriteOf } from '../../station/view/sprites'
 import { ORE } from '../belt.constants'
 import type { Lode } from '../family'
 import { widest } from '../look/rim'
@@ -89,7 +88,7 @@ export class Pieces {
     for (const p of this.all) {
       const [x, y] = [Math.floor(X + p.x), Math.floor(Y + p.y)]
       const lump = spriteOf(p.is, p.turn)
-      layPlate(s, lump, x, y)
+      laySprite(s, lump, x, y)
       shine(s, lump, x, y, PIECE.shines)
       s.glow(x, y, p.is === 'ore' ? 14 : 26, ORE.glow, 0.34 + 0.14 * sun, 4)
     }

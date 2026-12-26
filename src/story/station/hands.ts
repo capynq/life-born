@@ -22,7 +22,7 @@ export class Hands {
   private had = false
   /* Where the button took hold of him, while it has him. */
   private grasp: Spot | null = null
-  /* The key up went down while he stood: it is one to leap with. */
+  /* The key up went down while he stood: it is one to leap with, save by a mast, which it climbs. */
   private leaps = false
   private rose = false
 
@@ -43,7 +43,7 @@ export class Hands {
     const a = still()
     a.side = i.down('KeyD', 'ArrowRight') - i.down('KeyA', 'ArrowLeft')
     a.up = i.down('KeyW', 'ArrowUp') - i.down('KeyS', 'ArrowDown')
-    this.leaps = a.up > 0 && (this.rose ? this.leaps : w.body.mode === 'stand')
+    this.leaps = a.up > 0 && (this.rose ? this.leaps : w.body.mode === 'stand' && !w.on.atFoot(w.body))
     this.rose = a.up > 0
     a.spring = i.down('Space') === 1 || this.leaps
     this.clicked = null

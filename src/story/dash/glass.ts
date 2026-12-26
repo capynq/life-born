@@ -9,6 +9,10 @@ const MIST_STEPS = 24
 export class Glass {
   private frost = new Int32Array(0)
   private frostA = new Uint8Array(0)
+  /* How near the rim each cell lies and its grain: these hang on the size alone, never on the air. */
+  private rim = new Float64Array(0)
+  private grain = new Float64Array(0)
+  private rimWidth = 0
   private frosts = 0
   private frostKey = ''
   private readonly broken = new BrokenPane()
@@ -39,21 +43,34 @@ export class Glass {
     }
   }
 
-  private layMist(w: number, h: number, mist: number): void {
-    if (this.frost.length < w * h) {
-      this.frost = new Int32Array(w * h)
-      this.frostA = new Uint8Array(w * h)
+  private layRim(w: number, h: number): void {
+    if (this.rimWidth === w && this.rim.length === w * h) {
+      return
     }
-    const grow = mix(1.15, 0.8, mist)
-    let n = 0
+    this.rimWidth = w
+    this.rim = new Float64Array(w * h)
+    this.grain = new Float64Array(w * h)
+    this.frost = new Int32Array(w * h)
+    this.frostA = new Uint8Array(w * h)
     for (let j = 0; j < h; j++) {
       const b = ((j + 0.5 - h / 2) / (h / 2)) ** 4
       for (let i = 0; i < w; i++) {
-        const e = (Math.sqrt(((i + 0.5 - w / 2) / (w / 2)) ** 4 + b) - grow) * 1.9 + (hash((i >> 2) * 131 + (j >> 2) * 7, 93) - 0.5) * 0.22
-        if (e > bayer(i, j)) {
-          this.frost[n] = (j * w + i) * 4
-          this.frostA[n++] = Math.round(256 * (0.12 + 0.2 * mist * clamp(e)))
-        }
+        this.rim[j * w + i] = Math.sqrt(((i + 0.5 - w / 2) / (w / 2)) ** 4 + b)
+        this.grain[j * w + i] = (hash((i >> 2) * 131 + (j >> 2) * 7, 93) - 0.5) * 0.22
+      }
+    }
+  }
+
+  private layMist(w: number, h: number, mist: number): void {
+    this.layRim(w, h)
+    const { rim, grain, frost, frostA } = this
+    const grow = mix(1.15, 0.8, mist)
+    let n = 0
+    for (let k = 0; k < w * h; k++) {
+      const e = (rim[k] - grow) * 1.9 + grain[k]
+      if (e > 0 && e > bayer(k % w, (k / w) | 0)) {
+        frost[n] = k * 4
+        frostA[n++] = Math.round(256 * (0.12 + 0.2 * mist * clamp(e)))
       }
     }
     this.frosts = n

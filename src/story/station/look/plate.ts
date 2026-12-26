@@ -1,5 +1,5 @@
 import { bayer, packed, type RGB } from '../../base/math'
-import { LIGHT, SHEET } from './look.constants'
+import { LIGHT } from './look.constants'
 
 /* A piece of the station's own measure. */
 export interface Frame { left: number; top: number; w: number; h: number }
@@ -26,7 +26,7 @@ export class Plate {
   /* As the far lights leave it, packed. */
   readonly lit: Uint32Array
 
-  constructor(readonly box: Frame = SHEET) {
+  constructor(readonly box: Frame) {
     const n = box.w * box.h
     this.there = new Uint8Array(n)
     this.ink = new Uint8Array(n * 3)
@@ -93,6 +93,17 @@ export class Plate {
     for (let j = 0; j < this.box.h; j += ROWS) {
       this.rows(by, j, Math.min(this.box.h, j + ROWS))
       yield
+    }
+  }
+
+  /* All of a smaller one, where that lies in this one. */
+  take({ there, ink, lean, lit, box: { left, top, w, h } }: Plate): void {
+    for (let j = 0; j < h; j++) {
+      const from = this.at(left, top + j)
+      this.there.set(there.subarray(j * w, (j + 1) * w), from)
+      this.ink.set(ink.subarray(j * w * 3, (j + 1) * w * 3), from * 3)
+      this.lean.set(lean.subarray(j * w * 3, (j + 1) * w * 3), from * 3)
+      this.lit.set(lit.subarray(j * w, (j + 1) * w), from)
     }
   }
 

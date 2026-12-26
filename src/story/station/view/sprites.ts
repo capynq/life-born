@@ -3,12 +3,12 @@ import { Screen } from '../../base/screen'
 import { clockFace } from '../../dash/clockFace'
 import { Plate } from '../look/plate'
 import { layLump, layOre, lumpOf } from '../../belt/look/ore'
-import { layCan, layChart, layPlate, THINGS } from '../look/things'
+import { layCan, layChart, layPlate, layTip, THINGS } from '../look/things'
 import type { Lump } from '../loads/carry.constants'
 import { DARK } from './view.constants'
 import { SPRITE, STOPPED } from './loose.constants'
 
-export type Drawn = keyof typeof THINGS | 'clock' | 'chart' | 'fuel' | 'iron' | 'ore' | Lump
+export type Drawn = keyof typeof THINGS | 'clock' | 'chart' | 'fuel' | 'iron' | 'tip' | 'ore' | Lump
 
 const { size: SIZE, turns: TURNS } = SPRITE
 const HALF = SIZE / 2
@@ -27,6 +27,8 @@ function layClock(p: Plate): void {
   }
 }
 
+const LAID: Readonly<Record<Exclude<Drawn, 'clock' | Lump>, (p: Plate, x: number, y: number) => void>> = { ...THINGS, chart: layChart, fuel: layCan, iron: layPlate, tip: layTip, ore: layOre }
+
 function laid(is: Drawn): Plate {
   const p = new Plate(BOX)
   const lump = lumpOf(is)
@@ -34,16 +36,8 @@ function laid(is: Drawn): Plate {
     layLump(p, 0, 0, lump)
   } else if (is === 'clock') {
     layClock(p)
-  } else if (is === 'chart') {
-    layChart(p, 0, 0)
-  } else if (is === 'fuel') {
-    layCan(p, 0, 0)
-  } else if (is === 'ore') {
-    layOre(p, 0, 0)
-  } else if (is === 'iron') {
-    layPlate(p, 0, 0)
-  } else if (is in THINGS) {
-    THINGS[is as keyof typeof THINGS](p, 0, 0)
+  } else {
+    LAID[is as keyof typeof LAID](p, 0, 0)
   }
   return p
 }
@@ -76,4 +70,22 @@ export function spriteOf(is: Drawn, a: number): Plate {
     MADE.set(name, p)
   }
   return p
+}
+
+/* It covers what is behind it. */
+export function laySprite(s: Screen, p: Plate, X: number, Y: number): void {
+  const { left, top, w, h } = p.box
+  for (let j = 0; j < h; j++) {
+    const y = Y + top + j
+    if (y < 0 || y >= s.h) {
+      continue
+    }
+    for (let i = 0; i < w; i++) {
+      const x = X + left + i
+      const c = p.lit[j * w + i]
+      if (c !== 0 && x >= 0 && x < s.w) {
+        s.px32[y * s.w + x] = c
+      }
+    }
+  }
 }

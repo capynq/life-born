@@ -1,14 +1,14 @@
 import type { Screen } from '../../base/screen'
 import { paintFace } from '../../land/view/face'
 import type { Sheet } from '../../globes/globeClient'
-import { EYES, BEYOND } from './view.constants'
+import { BEYOND } from './view.constants'
 
 const clampTo = (v: number, most: number): number => (v < 0 ? 0 : v > most ? most : v)
 
-/* The sky about a view that is nearer or farther: its middle stays the picture's middle, and it hardly moves; at its edge it stands. */
+/* The sky about a view that is nearer or farther: its middle stays the picture's middle, and it hardly moves; at its edge it stands. `ex`, `ey`: how far the view has gone from its first place. */
 export function laySky(s: Screen, sky: Screen, ex: number, ey: number): void {
-  const dx = clampTo(Math.round((sky.w - s.w) / 2 + (ex - EYES.x) * BEYOND.sky), sky.w - s.w)
-  const dy = clampTo(Math.round((sky.h - s.h) / 2 + (ey - EYES.y) * BEYOND.sky), sky.h - s.h)
+  const dx = clampTo(Math.round((sky.w - s.w) / 2 + ex * BEYOND.sky), sky.w - s.w)
+  const dy = clampTo(Math.round((sky.h - s.h) / 2 + ey * BEYOND.sky), sky.h - s.h)
   for (let j = 0; j < s.h; j++) {
     const o = (j + dy) * sky.w + dx
     s.px32.set(sky.px32.subarray(o, o + s.w), j * s.w)

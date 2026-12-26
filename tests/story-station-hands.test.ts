@@ -1,15 +1,14 @@
 import { describe, expect, test } from 'bun:test'
-import { inDoor } from '../src/story/station/look/rooms'
 import type { Cue } from '../src/story/hints/cue'
+import { STATION } from '../src/story/hints/film/stationFilms'
 import { HullCues } from '../src/story/station/hullCues'
 import { newStation } from '../src/story/station/kept'
 import { DRIFT } from '../src/story/station/view/loose.constants'
+import { WATCH } from '../src/story/station/plans/watch'
 import { NEAR } from '../src/story/station/view/view.constants'
-import { free } from '../src/story/station/walk/body'
-import { HULL } from '../src/story/station/walk/solid'
 import { springOf } from '../src/story/station/walk/leap'
-import { DOCK, LEAP, PUFF } from '../src/story/station/walk/walk.constants'
-import { onFoot, type OnFoot } from './helpers/stationRig'
+import { LEAP, PUFF } from '../src/story/station/walk/walk.constants'
+import { DOCK, onFoot, POST, type OnFoot } from './helpers/stationRig'
 
 const body = (r: OnFoot) => r.scene.walker.body
 
@@ -55,7 +54,7 @@ describe('a leap', () => {
   test('through a doorway strikes no frame, wherever in the opening he was sent', () => {
     for (const [sx, sy, x, y] of [[-100, -14, 0, 0], [-30, 30, 0, 8], [12, 54, 119, 8], [60, 54, 60, 0], [108, 54, 130, 0], [180, 54, 119, 0], [60, 54, 2, -8]] as const) {
       const r = onFoot()
-      r.scene.walker.put(sx, free(HULL, sx, sy) ? sy : sy - 1)
+      r.scene.walker.put(sx, POST.free(sx, sy) ? sy : sy - 1)
       r.go(1.2)
       r.click(x, y)
       let [struck, was] = [0, 0]
@@ -107,6 +106,31 @@ describe('the hint for his legs', () => {
     expect(far(201)).toBe(false)
   })
 
+  test('says the hand under what floats over him, and that one press leaps for it', () => {
+    const r = onFoot()
+    const iron = WATCH.loads.iron!
+    r.scene.walker.put(iron.x, 54)
+    r.go(2.5)
+    expect(r.scene.errands.reach).toBeNull()
+    expect(new HullCues(r.scene).all().find((k) => k.act === 'take')).toMatchObject({ bears: 'iron', far: false })
+    r.go(0.05, ['KeyE'])
+    r.go(12, [], () => r.scene.carry.has('iron'))
+    expect(r.scene.carry.has('iron')).toBe(true)
+  })
+
+  test('is played out here and not on the ground of a world, with the thing itself', () => {
+    const { scene } = onFoot()
+    for (const x of [-240, -198, -120]) {
+      scene.walker.put(x, -13)
+      const all = new HullCues(scene).all()
+      expect(all.length).toBeGreaterThan(0)
+      expect(all.filter((k) => k.film === undefined || !(k.film in STATION))).toEqual([])
+    }
+    scene.walker.put(201, 54)
+    const near = scene.lying.near(scene.walker.middle, 60)
+    expect(new HullCues(scene).all().find((k) => k.act === 'take')?.bears).toBe(near!.load)
+  })
+
   test('makes room while the hand draws him', () => {
     const { scene } = onFoot()
     scene.walker.put(-198, -13)
@@ -127,7 +151,7 @@ describe('what floats in the rooms', () => {
     r.go(0.5, ['KeyD', 'Space'])
     r.go(5, ['KeyD'], () => { top = Math.max(top, fastest()); return false })
     expect(top).toBeGreaterThan(DRIFT.least * 2)
-    expect(r.scene.loose.all.some((k) => inDoor(k.x, k.y))).toBe(false)
+    expect(r.scene.loose.all.some((k) => POST.inDoor(k.x, k.y))).toBe(false)
   })
 })
 

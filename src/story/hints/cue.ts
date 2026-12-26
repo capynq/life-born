@@ -1,4 +1,5 @@
 import type { Load } from '../hands/things/load'
+import type { Drawn } from '../station/view/sprites'
 import type { Role } from '../village/roles/role'
 import type { Body } from './clear'
 import type { Variant } from './film/films'
@@ -30,14 +31,18 @@ export interface Cue {
   makes?: Role
   /* What he bears, or could take. */
   load?: Load
+  /* On a station: what it is that lies there, or comes along on his cord. */
+  bears?: Drawn | 'small'
+  /* What he most likely came for: it is shown without the long wait of its act. */
+  soon?: boolean
   /* It looks another way here than elsewhere. */
   film?: Variant
   /* The moving picture hangs under this, where over the thing it would cover him. */
   hang?: number
 }
 
-/* Where one is, as far as the keys are concerned; `none` has no keys to show. `whole` is the view of her whole system, `map` the stars with a leap in hand, `stars` without one, `gaze` from the ground. `held`: she lies at a dark station; `hull`: he is out on it. */
-export type Place = 'none' | 'waits' | 'drift' | 'cold' | 'fly' | 'over' | 'down' | 'low' | 'foot' | 'sprung' | 'aboard' | 'asleep' | 'whole' | 'map' | 'stars' | 'gaze' | 'held' | 'hull'
+/* Where one is, as far as the keys are concerned; `none` has no keys to show. `whole` is the view of her whole system, `map` the stars with a leap in hand, `stars` without one, `gaze` from the ground. `held`: she lies at a dark station; `hull`: he is out on it, and `mast`: on its mast. */
+export type Place = 'none' | 'waits' | 'drift' | 'cold' | 'fly' | 'over' | 'down' | 'low' | 'foot' | 'sprung' | 'aboard' | 'asleep' | 'whole' | 'map' | 'stars' | 'gaze' | 'held' | 'hull' | 'mast'
 
 /* What a scene tells of what can be done in it. */
 export interface Tells {

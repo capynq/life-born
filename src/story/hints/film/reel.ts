@@ -42,11 +42,12 @@ export class Reel {
     return this.calm ? film.still[Math.floor(t / CALM_S) % 2] : (t / film.lasts) % 1
   }
 
-  private redraw(film: Film, way: Way, { load = 'iron', toward = 'd', makes }: Cue): void {
+  private redraw(film: Film, way: Way, { load = 'iron', bears = 'iron', toward = 'd', makes }: Cue): void {
     const { sheet, stage } = this
     const f = this.share
     stage.mouse = way.key === 'left' || way.key === 'right'
     stage.load = load
+    stage.bears = bears
     stage.makes = makes ?? null
     stage.toward = way.key === 'wasd' || way.and === 'wasd' ? toward : 'd'
     stage.set(f, this.calm ? 1 : this.t, film.down)

@@ -19,7 +19,7 @@ export const SAVE_FORMAT = 2
 
 export const DEFAULT_GOLDEN = '98891b391cf1ec95'
 export const SIM_FINGERPRINT = DEFAULT_GOLDEN
-export const RULES_VERSION = 30
+export const RULES_VERSION = 31
 
 /* The two ways to play one universe. */
 export const GAME_MODES = ['story', 'explore'] as const

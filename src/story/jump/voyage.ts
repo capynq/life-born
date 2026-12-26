@@ -11,16 +11,17 @@ import type { FlightScene } from '../play/flightScene'
 import type { Landings } from '../play/landings'
 import type { Loop } from '../play/loop'
 import type { StarWatch } from '../play/starWatch'
-import type { WorldNews } from '../play/worldNews'
+import { livedAt, type WorldNews } from '../play/worldNews'
 import type { Universe } from '../sky/universe'
 import type { SkyView } from '../sky/view'
 import type { Link } from '../start/link'
 import { starFactsAt, type StarFacts } from '../system/starFacts'
 import type { StorySystem } from '../system/storySystem'
-import { Chart, type StarNote } from '../map/stars/chart'
+import { Chart, noMarks, type StarNote } from '../map/stars/chart'
 import { Draw, notchesOf } from '../map/draw'
 import { MapScene } from '../map/mapScene'
 import { MapSky } from '../map/mapSky'
+import { oldLight, type Charted } from '../map/stars/oldLight'
 import { Reading } from '../map/stars/reading'
 import { chartedOf, noteOf, worldsOf } from '../map/stars/noted'
 import { lightsRound, yearsOf, type Knows, type Way } from '../map/stars/reach'
@@ -34,13 +35,13 @@ import { still } from './look/still'
 import { Passage } from './passage'
 import { fuelAfter } from './price'
 import { indexIn, thereAt, type There } from './there'
-import { withStation, type Stood } from '../station/ofStar'
+import { withStation, type Stations, type Stood } from '../station/ofStar'
+import type { Nearby } from '../station/relay/relay'
+import { nearbyOf } from '../station/relay/nearby'
 
 /* What the ship can do besides flying. Nothing here sets it: her growth does. */
-export interface Grown {
+export interface Grown extends Stations {
   jump: boolean
-  /* Where the dark station of this Story stands. */
-  station?: Stood
 }
 
 export interface VoyageState {
@@ -95,7 +96,7 @@ export class Voyage {
   private readonly look: JumpLook
   /* The planet she stood on when it was last written down. */
   private stood = -1
-  /* An old chart that is being set beside the sky. */
+  /* Stars she is told of, being set beside the sky. */
   private reading: Reading | null = null
 
   constructor(private readonly ports: VoyagePorts) {
@@ -111,6 +112,7 @@ export class Voyage {
   restore({ grown, chart }: Partial<VoyageState>): void {
     this.grown.jump ||= grown?.jump === true
     this.grown.station = grown?.station ?? this.grown.station
+    this.grown.relay = grown?.relay ?? this.grown.relay
     if (chart !== undefined) {
       this.chart.restore(chart)
     }
@@ -214,30 +216,54 @@ export class Voyage {
 
   /* What is hers at a star she comes to, and the dark station if it is there. */
   placed(system: StorySystem, finds: FindsState): FindsState {
-    return withStation(this.grown, system, finds, this.stands)
+    return withStation(this.grown, system, finds, { fresh: !this.chart.been(system.facts.starId), stands: this.stands })
   }
 
   /* An old chart is set into her: the stars about this one as they were when it was drawn. */
   learn(home: number, seed: number): void {
-    const { frame, matter } = this.ports.link
-    this.ports.link.look()
+    if (this.grown.station !== undefined) {
+      this.grown.station = { ...this.grown.station, taken: true }
+    }
+    const { year } = this
+    this.tell(home, (near) => void this.chart.learn(oldLight(near, year, seed)))
+  }
+
+  /* A relay calls again: the stars about this one as they are now. */
+  hear(home: number): void {
+    if (this.grown.relay !== undefined) {
+      this.grown.relay = { ...this.grown.relay, taken: true }
+    }
+    const { year, ports: { link } } = this
+    const lived = link.frame === null ? new Set<number>() : livedAt(link.frame)
+    this.tell(home, (near) => this.chart.hear(near.map(({ id, worlds, water }) => ({ id, year, worlds, marks: { ...noMarks(), water, people: lived.has(id) } }))))
+  }
+
+  private tell(home: number, read: (near: readonly Charted[]) => void): void {
+    const { link, keep } = this.ports
+    link.look()
+    const { frame, matter } = link
     if (frame === null) {
       return
     }
-    const { worldYear, time } = frame
-    this.grown.station = this.grown.station === undefined ? undefined : { ...this.grown.station, taken: true }
+    const years = frame.worldYear / Math.max(1e-9, frame.time)
     this.reading = new Reading({
       ids: lightsRound(matter, home, NOWHERE).slice(0, OLD.among).filter(({ kind }) => kind === Kind.Star).map(({ id }) => id),
-      year: worldYear, seed,
       charted: (id) => {
         const facts = this.factsOf(id)
-        return facts === null ? null : chartedOf(facts, worldYear / Math.max(1e-9, time))
+        return facts === null ? null : chartedOf(facts, years)
       },
-      read: (notes) => {
-        this.chart.learn(notes)
-        this.ports.keep()
+      read: (near) => {
+        read(near)
+        keep()
       },
     })
+  }
+
+  /* The stars about one, as the glass of a relay shows them. */
+  around(home: number): readonly Nearby[] {
+    const { link } = this.ports
+    link.look()
+    return link.frame === null ? [] : nearbyOf(lightsRound(link.matter, home, NOWHERE), livedAt(link.frame))
   }
 
   /* What is still being read is known at once: she leaves, or the page does. */

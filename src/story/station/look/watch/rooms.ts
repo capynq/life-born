@@ -1,16 +1,9 @@
-import { clamp, hash, hex, type RGB } from '../../base/math'
-import { BRASS, CLOTH, CUT, FRAME, PANE, PAPER, PLATE, RAIL, SEAM, STAINED, WALL } from './look.constants'
-import type { Screen } from '../../base/screen'
-import type { Plate } from './plate'
-import { ball, bar, cord, drum, flat, lumps, shadeOf } from './shapes'
-
-/* A room as one sees it from the side: how far it goes, and where its round window is. */
-export interface Room { x0: number; x1: number; r: number }
-
-export const ROOMS: readonly Room[] = [{ x0: -56, x1: -4, r: 30 }, { x0: 4, x1: 116, r: 54 }, { x0: 122, x1: 236, r: 54 }]
-/* What one goes through from room to room, from its upper edge to its lower. */
-export const DOORS = [{ x0: -78, x1: -56, y0: -37, y1: -11 }, { x0: -4, x1: 4, y0: -13, y1: 15 }, { x0: 116, x1: 122, y0: -16, y1: 14 }] as const
-export const EYE = { x: 184, y: -8, r: 29 } as const
+import { clamp, hash, hex, type RGB } from '../../../base/math'
+import { BRASS, CLOTH, CUT, FRAME, PANE, PAPER, PLATE, RAIL, SEAM, STAINED, WALL } from '../look.constants'
+import { DOORS, EYE, ROOMS } from '../../plans/watch.constants'
+import { rim } from '../cut'
+import type { Plate } from '../plate'
+import { ball, bar, cord, drum, flat, lumps, shadeOf } from '../shapes'
 
 /* So many columns of a wall are laid in one step. */
 const SLICE = 30
@@ -18,11 +11,8 @@ const SLICE = 30
 const GREEN = hex('#6f8a5a')
 const DEAD = hex('#7a6a4a')
 
-export const inDoor = (x: number, y: number): boolean => DOORS.some((d) => x >= d.x0 && x < d.x1 && y >= d.y0 && y < d.y1)
-export const inRoom = (x: number, y: number): boolean => inDoor(x, y) || ROOMS.some((r) => x >= r.x0 && x < r.x1 && Math.abs(y) < r.r)
-
 /* The far wall, hollow toward us: hoops, panels between them, and pipes along it. */
-function back(p: Plate, { x0, x1, r }: Room, salt: number): void {
+function back(p: Plate, { x0, x1, y1: r }: { x0: number; x1: number; y1: number }, salt: number): void {
   for (let x = x0; x < x1; x++) {
     for (let y = -r; y < r; y++) {
       const v = (y + 0.5) / r
@@ -179,21 +169,6 @@ function hangers(p: Plate): void {
   ball(p, -22, -6, 3, () => CLOTH[2])
 }
 
-/* The rim of the opened wall, cut through. */
-function rim(p: Plate): void {
-  const ring = ({ x0, x1, r }: Room): void => {
-    for (let x = x0 - CUT.wide; x < x1 + CUT.wide; x++) {
-      for (let y = -r - CUT.wide; y < r + CUT.wide; y++) {
-        if (!inRoom(x, y)) {
-          const deep = Math.min(...[x0 - x, x - x1 + 1, -r - y, y - r + 1].map((d) => (d > 0 ? d : 99)))
-          p.put(x, y, deep === 1 || deep === CUT.wide ? CUT.ink : CUT.core, 0, 0, 1)
-        }
-      }
-    }
-  }
-  ROOMS.forEach(ring)
-}
-
 /* What one sees when the near wall is open. */
 export function* layRooms(p: Plate): Generator<void> {
   drum(p, 240, 268, 0, 58, 24, (x, y) => (x < 242 ? CUT.ink : shadeOf(PLATE, Math.floor(y / 14) + Math.floor(x / 14) * 9, 12)))
@@ -210,25 +185,9 @@ export function* layRooms(p: Plate): Generator<void> {
   pipe(p, 4, 116, -47, 5, FRAME[2])
   pipe(p, 4, 116, -41, 3, BRASS[1])
   pipe(p, 122, 236, 47, 5, FRAME[2])
-  for (const part of [hangers, bed, nights, pictures, garden, table, pricked, eye, glass, seat, holder, rim]) {
+  for (const part of [hangers, bed, nights, pictures, garden, table, pricked, eye, glass, seat, holder]) {
     part(p)
     yield
   }
-}
-
-/* The edge of the cut shines a little of itself, so that one sees where the wall is open. */
-export function paintCut(s: Screen, X: number, Y: number, a: number): void {
-  for (const { x0, x1, r } of ROOMS) {
-    for (let x = x0; x < x1; x++) {
-      s.ink(X + x, Y - r - 1, CUT.ink, a)
-      s.ink(X + x, Y + r, CUT.ink, a)
-    }
-    for (let y = -r; y < r; y++) {
-      for (const x of [x0 - 1, x1]) {
-        if (!inRoom(x, y)) {
-          s.ink(X + x, Y + y, CUT.ink, a)
-        }
-      }
-    }
-  }
+  rim(p, { rooms: ROOMS, doors: DOORS })
 }

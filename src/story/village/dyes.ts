@@ -13,6 +13,6 @@ function hueRgb(h: number, s: number, l: number): RGB {
 }
 
 /* What a people dyes its cloth with: every people its own colour, as far from others as its own hue is turned. */
-export const dyeOf = ({ hue }: People): RGB => hueRgb(DYE.from + (hue / 40) * DYE.wide, DYE.strong, DYE.light)
+export const dyeOf = ({ hue }: Pick<People, 'hue'>): RGB => hueRgb(DYE.from + (hue / 40) * DYE.wide, DYE.strong, DYE.light)
 
 export const inkOfPeople = (people: People | null): Ink => (people === null ? {} : inkOf(`#${dyeOf(people).map((v) => v.toString(16).padStart(2, '0')).join('')}`))

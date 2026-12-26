@@ -1,5 +1,5 @@
 import { clamp, mix, smooth, turnTo } from '../base/math'
-import { nearestOf } from '../system/anchor'
+import { nearestOf, scaleOf } from '../system/anchor'
 import { moveRocks } from '../system/rocks'
 import { moveWorlds, rocksOf, type Rock, type StorySystem, type World } from '../system/storySystem'
 import { Camera } from '../view/camera'
@@ -169,8 +169,9 @@ export class Flight {
     const k = this.lens.h / HIGH
     const z = this.camera.zoom / k
     const own = k * Math.max(z < 0.5 ? 11.5 : 0, LENGTH * Math.pow(z, z > 1 ? 0.12 : 0.4))
-    const near = nearestOf(this.system.anchors)
-    return near > 0 ? Math.exp(mix(Math.log(own), Math.log(BESIDE), near)) : own
+    const { anchors } = this.system
+    const near = nearestOf(anchors)
+    return near > 0 ? Math.exp(mix(Math.log(own), Math.log(BESIDE * scaleOf(anchors)), near)) : own
   }
 
   /* What she uses, what space gives her and what it takes. */

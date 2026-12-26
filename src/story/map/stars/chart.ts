@@ -71,6 +71,16 @@ export class Chart {
     return fresh.length > 0
   }
 
+  /* What is heard of them as they are now: only what she saw there herself stays. */
+  hear(notes: readonly StarNote[]): void {
+    for (const n of notes) {
+      if (!this.been(n.id)) {
+        this.notes.set(n.id, copyOf(n))
+      }
+    }
+    this.changes++
+  }
+
   keep(note: StarNote): void {
     this.notes.set(note.id, note)
     this.changes++
