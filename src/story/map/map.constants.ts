@@ -6,6 +6,12 @@ export const YEARS_PER_UNIT = 36
 /* A star so many units off is in reach, and however empty it is round her, the few nearest are. */
 export const REACH = { units: 260, nearest: 3 } as const
 
+/* The dotted ring that far about her: so many cells from dot to dot, each with a soft light about it; how clear where she can leap, where she cannot yet, and for so many seconds after one clicked a star out of reach. A thinner row (`spur`) goes on to an open star beyond it and ends `clear` of that. Beside her stands what bars the leap: so far off her, so far apart. */
+export const BOUNDS = { gap: 7, spur: 0.7, clear: 9, least: 16, soft: 2, halo: 0.35, bright: 0.6, dull: 0.36, asked: 1, stays: 2.6, eager: 8, row: 0.8, off: 26, between: 5, arrow: 0.7, edge: 10, back: 6, shut: [196, 158, 150] as RGB } as const
+
+/* About the place of the piece she lacks a mark for each find it takes: so far from its middle, and so far everything of it reaches. A find she made since she last looked lights its mark: the first after `waits` seconds, the next `next` later, each coming in `comes` and glowing for `lasts`. `act`: under this name it is kept how many she saw lit. */
+export const FINDS = { r: 11, reach: 13, waits: 0.5, next: 0.4, comes: 0.25, lasts: 1.3, glow: 7, dull: 0.7, act: 'heart/mark' } as const
+
 /* What a turn of the wheel does on the map, and a `key` that does the same, at `most` at once; and how the view follows. Up to `stars` the system closes to a point, from there on the universe draws in; below `home` she is there again. */
 export const DRAW = { notch: 0.09, key: 2, most: 3, eager: 12.5, stars: 0.5, home: 0.006 } as const
 

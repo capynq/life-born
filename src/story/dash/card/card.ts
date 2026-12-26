@@ -7,6 +7,7 @@ import { Sheet } from '../../hints/film/sheet'
 import { Stage } from '../../hints/film/stage'
 import { smallWord, wideOf } from '../../hints/paintHints'
 import type { Answer, Told } from '../answer/answers'
+import type { Guide } from '../answer/guide'
 import { CARD, CARD_EAGER, FILL } from './card.constants'
 import { paintFill } from './fill'
 import { paintWhat } from './what'
@@ -22,7 +23,7 @@ export class Card {
   private due = 0
 
   /* `calm`: two still pictures instead of a moving one. `low`: she stands on a ground. */
-  constructor(private readonly needs: Needs, private readonly calm: boolean, private readonly low = false) {}
+  constructor(private readonly needs: Needs, private readonly guide: Guide, private readonly calm: boolean, private readonly low = false) {}
 
   /* How far it is open. */
   get open(): number {
@@ -62,7 +63,7 @@ export class Card {
     what.set(f, t, [0, 1])
     fill.set(f, t, [0, 1])
     paintWhat(what, needs, said)
-    paintFill(fill, needs, said, low, round)
+    paintFill(fill, { needs, guide: this.guide, low }, said, round)
     sheet.clear()
     sheet.stage(what.s, CARD.x, CARD.y)
     sheet.stage(fill.s)

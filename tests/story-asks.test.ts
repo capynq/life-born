@@ -18,6 +18,9 @@ import type { FlightScene } from '../src/story/play/flightScene'
 import { landing, withWorker } from './helpers/storyGround'
 import { firstStar, flownSystem, openAge600 } from './helpers/storyStar'
 
+/* It knows of no world. */
+const BLIND = { key: () => 'q' as const, where: () => null }
+
 const W = 720
 const H = 450
 const DT = 1 / 60
@@ -125,7 +128,7 @@ describe('on a ground', () => {
     Object.assign(input, { mx: -999, my: -999 })
     const lay = (kind: Load, d: number): void => void bench.yard.things.push({ kind, col: pilot.col + d, row: pilot.row, air: null } as never)
     const lore = scene.ports.finds.lore
-    const card = new GroundCard(scene, input, lore, true)
+    const card = new GroundCard(scene, input, lore, BLIND, true)
     const run = (s: number): void => {
       for (let t = 0; t < s; t += DT) {
         card.step(DT)

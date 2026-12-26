@@ -1,5 +1,6 @@
-import { isGiant, type PlanetClass } from '../../systems'
+import type { PlanetClass } from '../../systems'
 import { hash, TAU } from '../base/math'
+import { gasOf } from './gas'
 import { BELT, EDGE, FAR_BELT, MOON, ORBIT, SPIN_SHARE, SUN, WORLD } from './system.constants'
 import type { Anchor } from './anchor'
 import type { PlanetFacts, StarFacts } from './starFacts'
@@ -14,7 +15,8 @@ export interface World {
   planet: number
   moon: number
   cls: PlanetClass
-  giant: boolean
+  /* How much hydrogen she can drink there: none where there is ground, less from a mere envelope. */
+  gas: number
   r: number
   orbit: number
   at0: number
@@ -68,7 +70,7 @@ function moonsOf(facts: PlanetFacts, planet: World, ring: number): World[] {
     const r = moonSize(planet.r, moon.radiusEarth / facts.spec.radiusEarth)
     const orbit = edge + r
     edge = (orbit + r + MOON.gap) * MOON.stretch
-    out.push({ id: 0, parent: planet, planet: planet.planet, moon: k, cls: 'barren', giant: false, r, orbit, at0: moon.m0 + moon.omega, rate: MOON.rate * Math.pow((planet.r * 2) / orbit, 1.5), room: r, x: 0, y: 0, vx: 0, vy: 0 })
+    out.push({ id: 0, parent: planet, planet: planet.planet, moon: k, cls: 'barren', gas: 0, r, orbit, at0: moon.m0 + moon.omega, rate: MOON.rate * Math.pow((planet.r * 2) / orbit, 1.5), room: r, x: 0, y: 0, vx: 0, vy: 0 })
     planet.room = orbit + r
   }
   return out
@@ -76,7 +78,7 @@ function moonsOf(facts: PlanetFacts, planet: World, ring: number): World[] {
 
 function planetOf(facts: PlanetFacts, planet: number): World {
   const r = planetSize(facts.spec.radiusEarth)
-  return { id: 0, parent: null, planet, moon: -1, cls: facts.state.cls, giant: isGiant(facts.spec), r, orbit: 0, at0: facts.angle, rate: 0, room: r * ORBIT.reach, x: 0, y: 0, vx: 0, vy: 0 }
+  return { id: 0, parent: null, planet, moon: -1, cls: facts.state.cls, gas: gasOf(facts.spec), r, orbit: 0, at0: facts.angle, rate: 0, room: r * ORBIT.reach, x: 0, y: 0, vx: 0, vy: 0 }
 }
 
 /* The star's worlds in their true order and kinds, their distances squeezed: from one to the next it is a trip of seconds, and nothing touches. `ringReach` tells how far a planet's ring goes, in its own radii. */

@@ -3,10 +3,10 @@ import type { GlobeClient } from '../globes/globeClient'
 import { rigPrepsOf } from '../globes/rigPreps'
 import { oldWorldOf } from '../glint/oldWorld'
 import { GROWTHS } from '../grow/grow.constants'
-import { canLand } from '../land/ground/groundWorld'
 import type { Input } from '../flight/input'
 import { RESTING } from '../flight/pilot'
 import type { Act, Cue, Place, Spot } from '../hints/cue'
+import { Touch } from '../touch/touch'
 import type { Near } from '../land/near/near'
 import { LandScene } from '../land/landScene'
 import type { Fall, LandPorts, News } from '../land/ports'
@@ -21,9 +21,6 @@ import type { Screen } from '../base/screen'
 import type { FlightScene } from './flightScene'
 import type { Scene } from './scene'
 import { Telling } from './telling'
-
-/* From this far of its middle, in its radii, a click on a world's disc is a landing, and how near the disc's rim that click may be. */
-const REACH = { ship: 1.5, rim: 0.97 }
 
 /* Come down on at a dash she lands hard, and her legs take it: from this speed on, in cells a second, and as hard as it gets. A click that flies her there brings her slowly. */
 const DASH = { from: 120, most: 230 }
@@ -62,6 +59,7 @@ export interface LandingPorts {
 export class Landings implements Scene {
   readonly land: LandScene
   private readonly told: Telling
+  private readonly touch: Touch
   private world: World | null = null
   private time = 0
   private light = 0
@@ -88,6 +86,7 @@ export class Landings implements Scene {
       worldOf: (limb) => (GROWTHS[limb].old ? ports.scene.glint : ports.scene.rift)?.face(this.nowS) ?? null,
     })
     this.told = new Telling(this, ports)
+    this.touch = new Touch(flight, input, ports.globes, calm)
   }
 
   get flight(): Flight {
@@ -108,6 +107,12 @@ export class Landings implements Scene {
 
   pin(x: number, y: number): () => Spot {
     return this.told.pin(x, y)
+  }
+
+  /* A click on the world under her that has no ground. */
+  refused(): Spot | null {
+    const at = this.touch.refused()
+    return this.stop === null ? at : null
   }
 
   /* The whole system is in the picture. */
@@ -159,6 +164,7 @@ export class Landings implements Scene {
   fit(s: Screen): void {
     const { scene, flight } = this.ports
     scene.fit(s)
+    this.touch.drop()
     this.land.fit(s)
     const { fall } = this.land
     if (this.world !== null && fall !== null) {
@@ -190,6 +196,7 @@ export class Landings implements Scene {
     const { stop, ports: { scene, input, post, belt } } = this
     if (stop?.out === true) {
       scene.voice?.rest()
+      this.touch.drop()
       stop.step(dt)
       return
     }
@@ -202,29 +209,14 @@ export class Landings implements Scene {
     }
     post?.mind(dt)
     belt?.mind(dt)
-    if (!this.pointed()) {
+    const to = this.touch.step(dt)
+    if (to === null) {
       this.ports.scene.step(dt)
-      this.told.inSky()
+      this.told.inSky(dt)
+    } else {
+      this.begin(to.world, to.u, to.v)
+      this.ports.did('land')
     }
-  }
-
-  /* A click on the disc she hangs over. */
-  private pointed(): boolean {
-    const { flight, input, globes } = this.ports
-    const { lens, ship } = flight
-    const w = ship.field.world
-    if (w === null || !input.clicked || flight.whole.open || globes.turnOf(w.id) === null || Math.hypot(ship.x - w.x, ship.y - w.y) > w.r * REACH.ship || !canLand(rigPrepsOf(flight.system)[w.id].prep)) {
-      return false
-    }
-    const r = w.r * lens.z
-    const u = (input.mx - lens.x(w.x)) / r
-    const v = (input.my - lens.y(w.y)) / r
-    if (Math.hypot(u, v) > REACH.rim) {
-      return false
-    }
-    this.begin(w, u, v)
-    this.ports.did('land')
-    return true
   }
 
   begin(w: World, u: number, v: number): void {
@@ -301,6 +293,7 @@ export class Landings implements Scene {
     const on = this.world === null ? flown : this.land
     this.nowS = nowS
     on.paint(s, nowS)
+    this.touch.paint(s)
     this.told.paint(s)
   }
 }

@@ -55,7 +55,7 @@ function partAt(n: Needs, dx: number, dy: number): Part | null {
   return out
 }
 
-/* What a gauge says, or a part of her that is hurt. */
+/* What a gauge says, or a part of her that is hurt. As long as nothing is known to help, that is a look with the scanner. */
 export function answerOf(needs: Needs, lore: Lore, of: Told, asked: Part | null, weld = false): Answer {
   if (of === 'clock') {
     const near = needs.pace < ANSWER.near
@@ -63,7 +63,7 @@ export function answerOf(needs: Needs, lore: Lore, of: Told, asked: Part | null,
   }
   const helps: Picture[] = weld ? ['weld'] : helpsOf(lore, of)
   const wants = wantsOf(needs, of)
-  const from: Picture[] = !wants && needs[of === 'hull' ? 'air' : of] > 0.95 && of !== 'hull' ? [] : ['from', ...(helps.length === 0 ? (['ask'] as const) : helps)]
+  const from: Picture[] = !wants && needs[of === 'hull' ? 'air' : of] > 0.95 && of !== 'hull' ? [] : ['from', ...(helps.length === 0 ? (['scan'] as const) : helps)]
   if (of === 'hull') {
     const part = asked ?? PARTS.find((k) => needs.hurt(k))
     return part === undefined ? { of, word: NAMES.hull, pictures: ['well'] } : { of, word: NAMES[part], pictures: [WORSE[part], ...from], part }

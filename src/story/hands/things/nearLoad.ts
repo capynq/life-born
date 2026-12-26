@@ -1,7 +1,7 @@
 import { hash, type RGB } from '../../base/math'
 import { paintCut } from '../../land/near/fineCut'
 import type { NearScreen } from '../../land/near/nearScreen'
-import { BALLS, CORK, LINE, LUMPS, PLATES, SHAPE_INKS, SHAPES, WARE_INKS, WARES } from './inks.constants'
+import { BALLS, CORK, LEVEL, LINE, LUMPS, PLATES, SHAPE_INKS, SHAPES, WARE_INKS, WARES } from './inks.constants'
 import type { Ball } from './load'
 import type { Ware } from './wares'
 
@@ -37,11 +37,12 @@ function nearCork(p: NearScreen, X: number, Y: number): void {
 }
 
 /* A ball of glass from near: its wall, the water swaying in it, and whatever lives there. */
-export function nearBall(p: NearScreen, kind: Ball, X: number, Y: number, t: number): void {
+export function nearBall(p: NearScreen, kind: Ball, X: number, Y: number, t: number, full = 1): void {
   const inks = BALLS[kind]
+  const low = LEVEL.empty + (LEVEL.full - LEVEL.empty) * full
   const box = [X - 6, Y - 6, X + 6, Y + 6] as const
   const inner = ROUND - WALL
-  const level = (x: number): number => Y - 2 + Math.sin(t * 2.2 + (x - X) * 0.7) * 0.5
+  const level = (x: number): number => Y + low + Math.sin(t * 2.2 + (x - X) * 0.7) * 0.5
   const lives = Array.from({ length: kind === 'green' ? LIVES : 3 }, (_, k) => ({
     x: X + Math.sin(t * (0.3 + hash(k, 3) * 0.5) + k * 2.1) * 3.2,
     y: Y + 1.4 + Math.cos(t * (0.25 + hash(k, 5) * 0.4) + k * 1.3) * 2,

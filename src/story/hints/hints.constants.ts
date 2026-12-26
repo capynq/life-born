@@ -1,4 +1,5 @@
 import type { RGB } from '../base/math'
+import { PICTURES } from '../dash/answer/answer.constants'
 import type { Role } from '../village/roles/role'
 import type { Act, Place } from './cue'
 
@@ -13,7 +14,7 @@ export interface Way {
   and?: Key
 }
 
-export type Sign = 'drop' | 'spark' | 'moon' | 'up' | 'down' | 'eye' | 'ship' | 'flame' | 'arc' | 'rounds' | 'stars' | 'leap' | 'hammer' | 'flower' | 'wave'
+export type Sign = 'drop' | 'spark' | 'moon' | 'up' | 'down' | 'eye' | 'ship' | 'flame' | 'arc' | 'rounds' | 'stars' | 'leap' | 'hammer' | 'flower' | 'wave' | 'flask'
 
 export interface Manner {
   mouse: Way
@@ -43,6 +44,7 @@ export const MANNERS: Record<Act, Manner> = {
   lay: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
   whole: { mouse: { key: 'wheel', how: 'press' }, keys: { key: 'wheel', how: 'press' }, sign: 'rounds' },
   map: { mouse: { key: 'left', how: 'press' }, keys: { key: 'm', how: 'press' }, sign: 'stars' },
+  skim: { mouse: { key: 'w', how: 'hold' }, keys: { key: 'w', how: 'hold' }, sign: 'flask' },
   leap: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'w', how: 'hold' }, sign: 'leap' },
   douse: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'drop' },
   fling: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'wave' },
@@ -52,6 +54,9 @@ export const MANNERS: Record<Act, Manner> = {
   melt: { mouse: { key: 'left', how: 'move' }, keys: { key: 'e', how: 'hold' }, sign: 'spark' },
 }
 
+/* Held on a world she flies there and looks at it on the way. */
+export const ON_WORLD: Way = { key: 'left', how: 'hold' }
+
 /* Two hints at one thing stand so far to its left and right, and their middle so far within the picture, in cells. */
 export const PAIR = { apart: 30, edge: 66 } as const
 
@@ -60,13 +65,18 @@ export const THERE: Way = { key: 'wasd', how: 'press' }
 
 /* Seconds a hint waits, by itself and for some acts; how often one does a thing until it rests; when it comes back beside someone who hesitates; and how long it stays before another may have its turn. The small key alone stands there until it was done `keys` times as often. */
 export const TIMES = { after: 0.45, rests: 3, keys: 2, back: 14, stays: 10, away: 5, fades: 9 } as const
-export const AFTER: Partial<Record<Act, number>> = { go: 3, walk: 1.2, aboard: 8, rise: 2, out: 2.5, over: 0.2, lay: 0, cling: 0, douse: 0.6, fling: 3, whole: 5, map: 6, leap: 1.2 }
-export const RESTS: Partial<Record<Act, number>> = { light: 1, walk: 1, scoop: 1, go: 2, land: 2, aboard: 2, sleep: 1, rise: 2, out: 1, whole: 2, map: 2, leap: 2, read: 2, cling: 4 }
+export const AFTER: Partial<Record<Act, number>> = { go: 3, walk: 1.2, aboard: 8, rise: 2, out: 2.5, over: 0.2, lay: 0, cling: 0, douse: 0.6, fling: 3, whole: 5, map: 6, leap: 1.2, skim: 0.6 }
+export const RESTS: Partial<Record<Act, number>> = { light: 1, walk: 1, scoop: 1, go: 2, land: 2, aboard: 2, sleep: 1, rise: 2, out: 1, whole: 2, map: 2, leap: 2, read: 2, cling: 4, skim: 2 }
 /* Once they are known these come no more, or only so late, and the key alone has no time of its own. */
 export const BACK: Partial<Record<Act, number>> = { scoop: Infinity }
 
+export interface Told {
+  key: Key
+  word: string
+}
+
 /* The quiet line above: the keys of the place one is in, one word each; the wheel alone needs none. */
-export const LINES: Record<Place, readonly { key: Key; word: string }[]> = {
+export const LINES: Record<Place, readonly Told[]> = {
   none: [],
   waits: [{ key: 'wheel', word: 'look' }],
   drift: [{ key: 'ad', word: 'turn' }],
@@ -91,6 +101,8 @@ export const LINE = { x: 9, y: 8, gap: 11, word: 4, a: 0.62, back: 5, rows: 44, 
 
 /* While she flies: how near a world is under her, in its radii; how high over her a hint may stand, as a share of the picture; how clear of her; how far over herself one stands that is about neither, and over the star map's button; how much room a moving picture leaves round her; and how much fire still counts as idle. */
 export const SKY_CUE = { over: 1.5, high: 0.3, clear: 48, self: 26, button: 14, free: 3, idle: 0.1 } as const
+/* Over a great world of gas: until her tank is so full it is told that she can drink there, and so fast for so many seconds it was done. */
+export const SKIM = { full: 0.95, fast: 40, s: 1.5 } as const
 /* On a ground: how far over things a hint stands, how far one has walked when one can, and how near a thing, water or the ship is to be offered; water is so while her air is below `thirst`, and it is looked for every so many seconds. A moving picture that would come over her or him, so near to its thing, hangs under it. */
 export const GROUND_CUE = { ship: 40, pilot: 32, beside: 50, byHer: 8, out: 34, walked: 30, near: 110, home: 190, water: 200, thirst: 0.6, looks: 0.5, under: 36, folk: 17, stand: 6, smoke: 70, company: 75, fire: 420, roof: 30, rock: 34, body: { half: 8, high: 27, laden: 40 }, other: { half: 6, high: 17 }, sheet: { x: 72, y: 84, hang: 22 } } as const
 
@@ -124,6 +136,7 @@ export const SIGNS: Record<Sign, { rows: readonly string[]; c: RGB }> = {
   stars: { rows: ['..#......', '.###...#.', '..#......', '......#..', '.....###.', '#...#####', '.....###.', '.#....#..'], c: [226, 232, 255] },
   hammer: { rows: ['.######..', '.#######.', '.######..', '...##....', '...##....', '...##....', '...##....', '...##....'], c: [226, 232, 240] },
   flower: { rows: ['..##.##..', '.###.###.', '..#####..', '.###.###.', '..##.##..', '....#....', '.##.#.##.', '..#####..', '....#....'], c: [170, 232, 120] },
+  flask: PICTURES.flask,
   wave: { rows: ['#....#...##..', '.#....#..####', '..#....#.####', '..#....#.####', '..#....#.####', '.#....#..####', '#....#...##..'], c: [150, 236, 246] },
   leap: { rows: ['........#..', '........#..', '###...#####', '.......###.', '####...###.', '......##.##', '.###.......'], c: [255, 232, 170] },
 }

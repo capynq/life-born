@@ -183,7 +183,7 @@ export class Voyage {
 
   private open(here: Here): void {
     const { link, loop, input, calm, keep, did } = this.ports
-    const { landings, scene, cradle, backdrop } = here
+    const { landings, scene, cradle, backdrop, finds: { lore } } = here
     link.look()
     this.note(here)
     if (landings.down) {
@@ -192,7 +192,7 @@ export class Voyage {
     did('map')
     loop.go(new MapScene({
       landings, scene, input, calm, sky: this.mapSky, behind: backdrop.seen, matter: link.matter, starId: cradle.hostId,
-      chart: this.chart, draw: this.draw, jumps: this.grown.jump, look: this.look,
+      chart: this.chart, lore, draw: this.draw, jumps: this.grown.jump, look: this.look,
       worlds: (id) => (this.factsOf(id)?.planets.length ?? 0) > 0,
       year: () => this.year,
       gathers: keep,

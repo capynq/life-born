@@ -34,6 +34,27 @@ describe('the marks by worlds that help', () => {
     expect(all('air').map((k) => k.picture)).toEqual(['drop'])
     expect(all('fuel')).toEqual([])
   })
+  test('what a world tells is worked out once, and anew when their facts change', () => {
+    const { flight, finds, wet, slotOf, all } = begin()
+    const { system } = flight
+    finds.scan(slotOf(wet), -1)
+    flight.needs.air = 0.1
+    let reads = 0
+    const { starSeed, ...rest } = system.facts
+    const counted = (planets = rest.planets) => Object.defineProperty({ ...rest, planets }, 'starSeed', { get: () => (reads++, starSeed) }) as typeof system.facts
+    system.facts = counted()
+    expect(all()).toHaveLength(1)
+    const once = reads
+    expect(once).toBeGreaterThan(0)
+    for (let k = 0; k < 60; k++) {
+      all()
+    }
+    expect(reads).toBe(once)
+    system.facts = counted()
+    wet.cls = 'barren'
+    expect(all()).toEqual([])
+    expect(reads).toBe(once * 2)
+  })
   test('the scanned sun is marked for fuel only', () => {
     const { flight, finds, all } = begin()
     finds.scan(null, -1)

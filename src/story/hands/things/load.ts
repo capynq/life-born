@@ -6,7 +6,7 @@ import { paintLyingGlove } from '../../glove/paintLyingGlove'
 import { paintHoops } from '../../yonder/paint/paintHoops'
 import { isPiece, type Piece } from '../../grow/grown'
 import { paintPiece } from '../../grow/paintPiece'
-import { BALL_GLOW, BALLS, CORK, LINE, SHAPE_INKS, SHAPES } from './inks.constants'
+import { BALL_GLOW, BALLS, CORK, LEVEL, LINE, SHAPE_INKS, SHAPES } from './inks.constants'
 import { nearBall, nearGlint, nearIron } from './nearLoad'
 import { paintWare, type Ware } from './wares'
 
@@ -50,6 +50,8 @@ export interface Thing extends Item, Cell {
   laid?: boolean
   /* Given back to him: it is set down whole, and none of them wants it again. */
   whole?: boolean
+  /* A ball that is out of its glass since it was thrown: it bursts where it comes down. */
+  bursts?: boolean
 }
 
 const WIDE = 15
@@ -94,19 +96,23 @@ function glint(p: Screen, X: number, Y: number, t: number, shape: number, shine:
   }
 }
 
-/* A glass ball of water; with life in it, it shines. */
-function paintBall(p: Screen, kind: Ball, X: number, Y: number, t: number): void {
+/* A glass ball of water, so `full`; with life in it, it shines. */
+function paintBall(p: Screen, kind: Ball, X: number, Y: number, t: number, full: number): void {
   const inks = BALLS[kind]
   const { r, c, a } = BALL_GLOW[kind]
-  p.glow(X, Y, r, c, a, 5)
+  p.glow(X, Y, r, c, a * full, 5)
   if (p instanceof NearScreen && p.fine > 1) {
-    nearBall(p, kind, X, Y, t)
+    nearBall(p, kind, X, Y, t, full)
     return
+  }
+  const low = LEVEL.empty + (LEVEL.full - LEVEL.empty) * full
+  if (full < 1) {
+    rim(p, X, Y)
   }
   for (let j = -5; j <= 5; j++) {
     for (let i = -5; i <= 5; i++) {
       const d = i * i + j * j
-      const wave = -2 + Math.sin(t * 2.2 + i * 0.7) * 0.7
+      const wave = low + Math.sin(t * 2.2 + i * 0.7) * 0.7
       if (d > 27) {
         continue
       }
@@ -128,8 +134,20 @@ function paintBall(p: Screen, kind: Ball, X: number, Y: number, t: number): void
   }
 }
 
+/* A dark line round clear glass, so that it is seen on snow. */
+function rim(p: Screen, X: number, Y: number): void {
+  for (let j = -6; j <= 6; j++) {
+    for (let i = -6; i <= 6; i++) {
+      const d = i * i + j * j
+      if (d > 27 && d <= 40) {
+        p.ink(X + i, Y + j, LINE, 0.7)
+      }
+    }
+  }
+}
+
 /* `shine` 0 to 1 is how clearly it asks to be looked at. */
-export function paintLoad(p: Screen, { kind, shape }: Pick<Item, 'kind' | 'shape'>, x: number, y: number, t: number, shine = 0): void {
+export function paintLoad(p: Screen, { kind, shape, full = 1 }: Pick<Item, 'kind' | 'shape'> & { full?: number }, x: number, y: number, t: number, shine = 0): void {
   const X = Math.round(x)
   const Y = Math.round(y)
   if (kind === 'iron') {
@@ -140,7 +158,7 @@ export function paintLoad(p: Screen, { kind, shape }: Pick<Item, 'kind' | 'shape
   } else if (kind === 'glove') {
     paintLyingGlove(p, X, Y, t, shine)
   } else if (isBall(kind)) {
-    paintBall(p, kind, X, Y, t)
+    paintBall(p, kind, X, Y, t, full)
   } else if (isPiece(kind)) {
     paintPiece(p, kind, X, Y - 1, t)
     glint(p, X, Y, t, shape, shine)

@@ -17,6 +17,9 @@ export const HOME = 90
 /* Cells a second a second, how a thing springs up from the ground, and how fast the deep sea gives iron back. */
 export const FALL = { pull: 95, bounce: 0.34, slide: 0.55, soft: 26, deep: 52, blunt: 0.4, step: 3, gentle: 48 } as const
 
+/* A glass fills in so many seconds once it is up, and is still in his hand so long when the water is out of it; and where it is then, beside him and over his boots. */
+export const GLASS = { fills: 0.6, after: 1.3, side: 8, high: 9 } as const
+
 /* What is sent to her takes so many seconds. */
 export const SEND_S = 0.3
 

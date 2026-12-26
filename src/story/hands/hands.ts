@@ -141,7 +141,7 @@ export class Hands {
   scoop(at: Cell): void {
     const kind = this.bench.water(at)
     if (kind !== null) {
-      this.held.raise({ kind, shape: 0, id: NO_ID }, at.col, seenAt(this.bench.here, at))
+      this.held.scoop({ kind, shape: 0, id: NO_ID }, at.col, seenAt(this.bench.here, at))
       this.bench.tracks.ring(at.col, at.row)
       this.loose.spray(at, kind, 7)
     }
@@ -229,7 +229,10 @@ export class Hands {
     const below = y > feet + 3
     const at = below ? groundAt(bench.here, x, y) : { col: x, row: bench.pilot.row + 1 }
     held.empty()
-    this.loose.toss(item, at, { z: below ? 2 : Math.max(2, feet - y), vc: vx * k, vr: vy * k * 0.75, vz: up ?? clamp(-vy * k * 0.35 + v * k * 0.2, -40, 70) }, { laid: item.id !== GIVEN, given })
+    const thrown = this.loose.toss(item, at, { z: below ? 2 : Math.max(2, feet - y), vc: vx * k, vr: vy * k * 0.75, vz: up ?? clamp(-vy * k * 0.35 + v * k * 0.2, -40, 70) }, { laid: item.id !== GIVEN, given })
+    if (thrown !== null && isBall(item.kind) && this.loose.pours(thrown)) {
+      held.poured(item.kind)
+    }
   }
 
   send(to: Goal): void {

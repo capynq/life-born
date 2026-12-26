@@ -34,6 +34,9 @@ export interface Anchor {
   bend(view: { x: number; y: number; zoom: number; readonly out: number }, w: number, h: number): void
 }
 
+/* She lies at one of them, or is drawn to it. */
+export const moored = (anchors: readonly Anchor[]): boolean => anchors.some((a) => a.holds)
+
 /* How near she is to any of them. */
 export function nearestOf(anchors: readonly Anchor[]): number {
   let near = 0

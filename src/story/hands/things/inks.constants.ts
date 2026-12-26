@@ -36,6 +36,8 @@ export const BALLS: Record<'water' | 'green', readonly RGB[]> = {
   green: [[30, 92, 84], [58, 146, 96], [126, 200, 108], [220, 250, 190]],
 }
 export const BALL_GLOW: Record<'water' | 'green', { r: number; c: RGB; a: number }> = { water: { r: 12, c: [140, 210, 255], a: 0.34 }, green: { r: 17, c: [150, 240, 130], a: 0.5 } }
+/* How far under the middle of its glass the water stands. */
+export const LEVEL = { full: -2, empty: 6.4 } as const
 export const CORK = hex('#c8603a')
 
 /* A jar of theirs with its painted band, and a sheaf of what they have sown. */

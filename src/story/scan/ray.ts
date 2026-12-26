@@ -6,9 +6,9 @@ import { paintBow, paintPlaceOf } from '../grow/sockets'
 import { Models } from './holo/models'
 import { paintHolo } from './holo/paintHolo'
 import { Letters } from './letters'
-import { paintBeam, paintFan, paintRead, paintShade, paintSign } from './paintScan'
+import { paintBeam, paintDone, paintFan, paintRead, paintShade, paintSign } from './paintScan'
 import { pick, type Look, type Sight } from './pick'
-import { GLASS, SIZE } from './scan.constants'
+import { DONE, GLASS, SIZE, TELLS } from './scan.constants'
 
 /* The light goes no wider than this, and so far where it finds nothing. */
 const FAN = { most: 26, none: 20, far: 84, part: 0.62 } as const
@@ -152,6 +152,11 @@ export class Ray {
     if (s.sockets !== undefined && say > 0) {
       paintBow(p, s.sockets, { x, y, r: ROUND_HOLO.r }, say)
       paintPlaceOf(p, s.sockets, x + (x > p.w / 2 ? -1 : 1) * ROUND_HOLO.piece, y, t, say)
+    }
+    const done = clamp((age - TELLS.part) / DONE.s)
+    if (done > 0) {
+      const wide = s.word === '' ? -DONE.rows[0].length / 2 : (letters.wide(s.word) + (s.use === undefined ? 0 : SIGN)) / 2 + DONE.gap
+      paintDone(p, Math.round(x + wide), Math.round(y - SIZE.thing - 14), done)
     }
     if (say > 0 && s.word !== '') {
       const { use } = s

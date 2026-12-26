@@ -15,7 +15,7 @@ export interface StarNote {
   id: number
   /* The year of what is known. */
   year: number
-  /* Its worlds from the innermost out, true for a giant. */
+  /* Its worlds from the innermost out, true for one of gas. */
   worlds: boolean[]
   /* The planets she has stood on, by their slots. */
   stood?: number[]

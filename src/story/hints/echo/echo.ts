@@ -9,6 +9,7 @@ import { LINE, LINES, MANNERS, type Key } from '../hints.constants'
 import { paintKey, roomOf } from '../keycap'
 import { paintBack, paintHint } from '../paintHints'
 import { ALSO, DOERS, DRAWN, ECHO, NAY, STRIKE } from './echo.constants'
+import { paintRefusal } from './refusal'
 
 type Hand = Pick<Input, 'px' | 'py' | 'heard' | 'down'>
 
@@ -31,6 +32,8 @@ export class Echo {
   private shook = 0
   private readonly glows = new Map<Key, number>()
   private rings: { at: () => Spot; s: number }[] = []
+  /* Where he clicked for a landing that cannot be, and seconds since. */
+  no: { at: () => Spot; s: number } | null = null
 
   /* `calm` asks for still pictures: a ring that does not grow, and a key struck through where it would shake. */
   constructor(private readonly lore: Pick<Lore, 'times'>, private readonly hand: Hand, private readonly calm = false) {}
@@ -68,6 +71,8 @@ export class Echo {
         this.explain(scene, code, key)
       }
     }
+    const no = scene.refused?.() ?? null
+    this.no = no === null ? this.no : { at: () => no, s: 0 }
     this.follow(scene)
     for (const [code, key] of Object.entries(DRAWN)) {
       if (this.hand.down(code) === 1) {
@@ -86,6 +91,7 @@ export class Echo {
     if (this.shook >= ECHO.nay) {
       this.nay = null
     }
+    this.no = this.no === null || this.no.s + dt >= ECHO.no ? null : { ...this.no, s: this.no.s + dt }
     this.glows.forEach((s, key) => (s > dt ? this.glows.set(key, s - dt) : this.glows.delete(key)))
     this.rings = this.rings.map((k) => ({ ...k, s: k.s + dt })).filter((k) => k.s < ECHO.ring)
   }
@@ -95,6 +101,7 @@ export class Echo {
     if (key === 'left') {
       const { px: x, py: y } = this.hand
       this.rings.push({ at: scene.pin?.(x, y) ?? (() => ({ x, y })), s: 0 })
+      this.no = null
     }
     if (DOERS.has(key) && !does(scene.place ?? 'none', key)) {
       this.nay = key
@@ -129,6 +136,9 @@ export class Echo {
 
   paint(s: Screen): void {
     const { cue, key, nay, held, shook } = this
+    if (this.no !== null) {
+      paintRefusal(s, this.no.at(), this.no.s / ECHO.no)
+    }
     if (cue !== null && this.share.x > 0.03) {
       paintHint(s, cue, { key: key === 'e' || key === 'q' || key === 'w' || key === 'space' ? key : key === 'right' ? 'right' : 'left', how: 'hold' }, MANNERS[cue.act].sign, this.takes, held)
     }

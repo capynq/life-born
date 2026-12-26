@@ -69,6 +69,7 @@ export class Pushed implements Answerer {
       x = d > 0 ? (k.col - at.col) / d : 1
       y = d > 0 ? (k.row - at.row) / d : 0
     }
+    const lay = k.air === null
     if (k.air === null) {
       /* Taken while it moves, back when it rests, as a thrown one is. */
       if (yard.key !== null) {
@@ -79,5 +80,8 @@ export class Pushed implements Answerer {
     }
     k.air.vc = x * strength
     k.air.vr = y * strength
+    if (lay) {
+      this.loose.judge(k, k.air)
+    }
   }
 }

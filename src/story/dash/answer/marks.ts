@@ -1,12 +1,15 @@
 import type { Need, Needs } from '../../flight/needs'
 import { rigPrepsOf } from '../../globes/rigPreps'
 import type { Finds } from '../../hands/finds'
+import type { Tell } from '../../scan/space/space.constants'
 import { tellOf } from '../../scan/space/tells'
 import type { StorySystem, World } from '../../system/storySystem'
+import { FAR_INK } from '../../paint/space'
 import type { FarLights } from '../../view/farLights'
 import type { Lens } from '../../view/lens'
 import type { Picture } from './answer.constants'
 import { wantsOf } from './answers'
+import type { Seen } from './guide'
 
 export interface Mark {
   x: number
@@ -21,16 +24,48 @@ const BY_WORD: Record<string, Picture> = { water: 'drop', life: 'leaf', iron: 'p
 
 /* What she has read from space that can help with something she lacks, or with the gauge that is pointed at. */
 export class Marks {
+  /* What each world has to tell, by its number: it stays so for as long as these facts of theirs do. */
+  private tells: { facts: StorySystem['facts']; of: Tell[] } | null = null
+
   constructor(private readonly system: StorySystem, private readonly needs: Needs, private readonly finds: Finds) {}
 
-  private helps(w: World, asked: Need | null): { need: Need; picture: Picture } | null {
-    const { system, needs, finds } = this
+  private tell(w: World): Tell {
+    const { system } = this
+    if (this.tells?.facts !== system.facts) {
+      const preps = rigPrepsOf(system)
+      this.tells = { facts: system.facts, of: system.worlds.map((k) => tellOf(k, preps[k.id].prep)) }
+    }
+    return this.tells.of[system.worlds.indexOf(w)]
+  }
+
+  /* What was read of a world that is of use. */
+  private read(w: World): { need: Need; picture: Picture } | null {
+    const { system, finds } = this
     if (!finds.scanned(system.facts.planets[w.planet].slot, w.moon)) {
       return null
     }
-    const { use, word } = tellOf(w, rigPrepsOf(system)[w.id].prep)
+    const { use, word } = this.tell(w)
     const picture = BY_WORD[word]
-    return use === undefined || picture === undefined || (use !== asked && !wantsOf(needs, use)) ? null : { need: use, picture }
+    return use === undefined || picture === undefined ? null : { need: use, picture }
+  }
+
+  private helps(w: World, asked: Need | null): { need: Need; picture: Picture } | null {
+    const got = this.read(w)
+    return got === null || (got.need !== asked && !wantsOf(this.needs, got.need)) ? null : got
+  }
+
+  /* The nearest world here that was read to have it. */
+  where(by: Picture, { x, y }: { x: number; y: number }): Seen | null {
+    let best = Infinity
+    let out: World | null = null
+    for (const w of this.system.worlds) {
+      const d = Math.hypot(w.x - x, w.y - y)
+      if (d < best && this.read(w)?.picture === by) {
+        best = d
+        out = w
+      }
+    }
+    return out === null ? null : { c: FAR_INK[out.cls], bands: out.gas > 0 }
   }
 
   private sun(asked: Need | null): { need: Need; picture: Picture } | null {

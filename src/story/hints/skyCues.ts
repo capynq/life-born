@@ -6,7 +6,7 @@ import type { World } from '../system/storySystem'
 import type { Act, Cue, Place } from './cue'
 import { SHEET } from './film/film.constants'
 import { placeOf } from './film/reel'
-import { SKY_CUE } from './hints.constants'
+import { SKIM, SKY_CUE } from './hints.constants'
 import { isScan } from './echo/holds'
 import { Looked } from './looked'
 
@@ -21,21 +21,33 @@ export class SkyCues {
   private readonly looked = new Looked()
   private going = false
   private drew = false
+  /* Seconds she has drunk from a world of gas on her way over it. */
+  private drunk = 0
 
   constructor(private readonly scene: FlightScene, private readonly finds: Finds, private readonly ports: SkyPorts) {}
 
+  /* The world she hangs over. */
+  private get near(): World | null {
+    const { ship } = this.scene.flight
+    const { world } = ship.field
+    return world !== null && Math.hypot(ship.x - world.x, ship.y - world.y) < world.r * SKY_CUE.over ? world : null
+  }
+
+  private grounded(w: World): boolean {
+    return canLand(rigPrepsOf(this.scene.flight.system)[w.id].prep)
+  }
+
   /* The world she could be brought down on by a click. */
   private get under(): World | null {
-    const { ship, system } = this.scene.flight
-    const { world } = ship.field
-    return world !== null && Math.hypot(ship.x - world.x, ship.y - world.y) < world.r * SKY_CUE.over && canLand(rigPrepsOf(system)[world.id].prep) ? world : null
+    const w = this.near
+    return w !== null && this.grounded(w) ? w : null
   }
 
   get place(): Place {
     return this.scene.flight.whole.open ? 'whole' : this.under === null ? 'fly' : 'over'
   }
 
-  step(): void {
+  step(dt: number): void {
     const { scout, flight } = this.scene
     if (scout !== null && this.looked.told(scout.ray)) {
       this.ports.did('scan')
@@ -45,6 +57,7 @@ export class SkyCues {
       this.ports.did('go')
     }
     this.going = going
+    this.drink(dt)
     const { open } = flight.whole
     if (open && !this.drew) {
       this.ports.did('whole')
@@ -52,12 +65,24 @@ export class SkyCues {
     this.drew = open
   }
 
+  private drink(dt: number): void {
+    const { ship } = this.scene.flight
+    if ((this.near?.gas ?? 0) === 0 || !ship.field.over || ship.speed < SKIM.fast) {
+      return
+    }
+    this.drunk += dt
+    if (this.drunk >= SKIM.s) {
+      this.drunk = 0
+      this.ports.did('skim')
+    }
+  }
+
   cues(): readonly Cue[] {
     const { scout, share, flight } = this.scene
     if (share < 1 || flight.whole.open || scout === null || scout.ray.up.x > 0.1) {
       return []
     }
-    return [this.scan(), this.land(), this.go(), this.whole(), this.map()].filter((k) => k !== null).map((k) => this.clear(k))
+    return [this.scan(), this.land(), this.skim(), this.go(), this.whole(), this.map()].filter((k) => k !== null).map((k) => this.clear(k))
   }
 
   holds(code: string): Cue | null {
@@ -113,18 +138,25 @@ export class SkyCues {
     return { x: lens.x(w.x), y: Math.max(lens.y(w.y) - w.r * lens.z, lens.py - lens.h * SKY_CUE.high) }
   }
 
-  /* On the disc, clear of herself. */
   private land(): Cue | null {
     const w = this.under
-    if (w === null) {
-      return null
-    }
+    return w === null ? null : { act: 'land', ...this.onDisc(w) }
+  }
+
+  /* There is no ground under her, but there is something to drink. */
+  private skim(): Cue | null {
+    const w = this.near
+    return w !== null && w.gas > 0 && this.scene.flight.needs.fuel < SKIM.full ? { act: 'skim', ...this.onDisc(w) } : null
+  }
+
+  /* On the disc, clear of herself. */
+  private onDisc(w: World): { x: number; y: number } {
     const { lens } = this.scene.flight
     const dx = lens.x(w.x) - lens.px
     const dy = lens.y(w.y) - lens.py
     const d = Math.hypot(dx, dy)
     const far = Math.max(SKY_CUE.clear, Math.min(d, w.r * lens.z * 0.7))
-    return { act: 'land', x: lens.px + (d < 4 ? 0 : (dx / d) * far), y: lens.py + (d < 4 ? -far : (dy / d) * far) }
+    return { x: lens.px + (d < 4 ? 0 : (dx / d) * far), y: lens.py + (d < 4 ? -far : (dy / d) * far) }
   }
 
   /* The world that helps with what she lacks, else the nearest she is not at; or its light at the edge of the picture. */

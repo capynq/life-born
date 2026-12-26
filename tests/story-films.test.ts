@@ -12,6 +12,9 @@ import { MANNERS, type Way } from '../src/story/hints/hints.constants'
 import { Hints } from '../src/story/hints/hints'
 import { Lore } from '../src/story/lore/lore'
 
+/* It knows of no world. */
+const BLIND = { key: () => 'q' as const, where: () => null }
+
 const W = 720
 const H = 450
 const screen = (): Screen => {
@@ -137,7 +140,7 @@ describe('what she tells of herself', () => {
   test('a card opens for what is asked, goes when nothing is, and shows another once what helps was found out', () => {
     const needs = new Needs()
     const lore = new Lore()
-    const card = new Card(needs, true)
+    const card = new Card(needs, BLIND, true)
     const paint = (): number => {
       const s = screen()
       card.paint(s, { x: 300, y: 300 })

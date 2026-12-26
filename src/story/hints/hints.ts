@@ -5,7 +5,8 @@ import { Still } from '../base/still'
 import type { Lore } from '../lore/lore'
 import type { Act, Cue, Place, Tells } from './cue'
 import { Reel } from './film/reel'
-import { AFTER, BACK, COMES, LINE, MANNERS, PAIR, RESTS, THERE, TIMES, type Key, type Way } from './hints.constants'
+import { AFTER, BACK, COMES, LINE, LINES, MANNERS, PAIR, RESTS, THERE, TIMES, type Key, type Told, type Way } from './hints.constants'
+import { mouseWay } from './manner'
 import { paintHint, paintLine } from './paintHints'
 
 const NONE: ReadonlySet<Key> = new Set()
@@ -114,17 +115,16 @@ export class Hints {
     }
   }
 
-  /* `pressed`: the keys that light up in the line. `gone`: how far the hint gives way to something else. */
-  paint(s: Screen, pressed: ReadonlySet<Key> = NONE, gone = 0): void {
+  /* `pressed`: the keys that light up in the line. `gone`: how far the hint gives way to something else. `told`: the keys a place tells of so far. */
+  paint(s: Screen, pressed: ReadonlySet<Key> = NONE, gone = 0, told = (place: Place): readonly Told[] => LINES[place]): void {
     const { film } = this
     const moves = clamp(this.moves.x)
     const share = clamp(this.share.x) * (1 - gone)
     if (film !== null) {
-      const { mouse, keys } = MANNERS[film.act]
-      this.shows = new Set([mouse, keys].flatMap(({ key, and = key }) => [key, and]))
+      this.shows = new Set([mouseWay(film), MANNERS[film.act].keys].flatMap(({ key, and = key }) => [key, and]))
     }
     if (this.line.x > 0.03) {
-      this.lineOf(s, share * moves, pressed)
+      this.lineOf(s, share * moves, pressed, told(this.place))
     }
     if (film !== null && share > 0.03) {
       this.reel.paint(s, this.afar(film) ? { ...film, film: film.way ?? 'near' } : film, this.wayOf(film), share * moves)
@@ -155,10 +155,10 @@ export class Hints {
   }
 
   /* The line stands still most of the time. */
-  private lineOf(s: Screen, gone: number, pressed: ReadonlySet<Key>): void {
+  private lineOf(s: Screen, gone: number, pressed: ReadonlySet<Key>, line: readonly Told[]): void {
     const { place, shows } = this
     const [share, less] = [clamp(this.line.x), gone].map((k) => Math.round(k * LINE.steps) / LINE.steps)
-    this.quiet.paint(s, `${place}|${share}|${less}|${[...shows].join()}|${[...pressed].join()}`, [0, LINE.rows], (p) => paintLine(p, place, share, shows, less, pressed))
+    this.quiet.paint(s, `${place}|${line.length}|${share}|${less}|${[...shows].join()}|${[...pressed].join()}`, [0, LINE.rows], (p) => paintLine(p, place, share, shows, less, pressed, line))
   }
 
   private afar({ far = false }: Cue): boolean {
@@ -166,8 +166,7 @@ export class Hints {
   }
 
   private wayOf(cue: Cue): Way {
-    const { mouse, keys } = MANNERS[cue.act]
-    return this.hand.byMouse ? mouse : this.afar(cue) ? THERE : keys
+    return this.hand.byMouse ? mouseWay(cue) : this.afar(cue) ? THERE : MANNERS[cue.act].keys
   }
 
   private one(s: Screen, cue: Cue, a: number): void {

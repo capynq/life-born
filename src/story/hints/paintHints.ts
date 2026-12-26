@@ -2,7 +2,7 @@ import { clamp } from '../base/math'
 import type { Screen } from '../base/screen'
 import { clearOfAll } from './near/clear'
 import type { Cue, Place } from './cue'
-import { INK, LINE, LINES, SIGNS, SMALL, type Key, type Sign, type Way } from './hints.constants'
+import { INK, LINE, LINES, SIGNS, SMALL, type Key, type Sign, type Told, type Way } from './hints.constants'
 import { paintKey, roomOf, rowsAt } from './keycap'
 
 /* Seconds of one press, one hold and one stroke, and how far the hand goes in it. */
@@ -32,10 +32,10 @@ export function smallWord(p: Screen, word: string, x: number, y: number, a: numb
 const partOf = (key: Key, pressed: ReadonlySet<Key>): Key | null => (pressed.has(key) ? key : key === 'wasd' || key === 'ad' ? ((['w', 'a', 's', 'd'] as const).find((k) => key.includes(k) && pressed.has(k)) ?? null) : null)
 
 /* The keys of a place, small and quiet, on one line; on snow as on the dark. Those the moving picture shows make room by `gone`; a `pressed` one lights up. */
-export function paintLine(p: Screen, place: Place, share: number, shown: ReadonlySet<Key> = NONE, gone = 0, pressed: ReadonlySet<Key> = NONE): void {
+export function paintLine(p: Screen, place: Place, share: number, shown: ReadonlySet<Key> = NONE, gone = 0, pressed: ReadonlySet<Key> = NONE, line: readonly Told[] = LINES[place]): void {
   const low = LINE.y + roomOf('wasd', 'small').h
   let x: number = LINE.x
-  for (const { key, word } of LINES[place]) {
+  for (const { key, word } of line) {
     const { w, h } = roomOf(key, 'small')
     const wide = w + LINE.word + wideOf(word)
     const left = shown.has(key) ? 1 - gone : 1

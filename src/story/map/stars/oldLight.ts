@@ -7,7 +7,7 @@ export interface Charted {
   id: number
   /* Its age in years. */
   age: number
-  /* Its worlds from the innermost out, true for a giant. */
+  /* Its worlds from the innermost out, true for one of gas. */
   worlds: boolean[]
   water: boolean
 }

@@ -16,7 +16,10 @@ import type { JumpLook, Leaving } from '../jump/look/jumpLook'
 import { Nearer } from '../jump/nearer'
 import { showPrice } from '../jump/price'
 import { Bend, farOf } from './bend'
+import { beyondOf, Bounds } from './stars/bounds'
 import type { Chart } from './stars/chart'
+import { HeartRing } from './stars/heartRing'
+import type { Lore } from '../lore/lore'
 import type { Draw } from './draw'
 import { BERTH, OUT, PLACE, POINT_FROM, READ_INK, READING, RING, RING_INK, SUN, WHOLE } from './map.constants'
 import type { MapSky } from './mapSky'
@@ -44,6 +47,7 @@ export interface MapPorts {
   matter: Matter
   starId: number
   chart: Chart
+  lore: Lore
   draw: Draw
   input: Input
   calm: boolean
@@ -83,6 +87,9 @@ export class MapScene implements Scene {
   private readonly standing: Standing
   private readonly known: Known
   private readonly told = new Told()
+  private readonly bounds: Bounds
+  /* The few open stars outside the ring, by their places in `standing`. */
+  private readonly beyond: readonly number[]
   /* On which side of her sun she lies. */
   private side: number | null = null
   private readonly home: Light
@@ -104,6 +111,7 @@ export class MapScene implements Scene {
     this.foot = landings.down
     this.jumps = jumps
     this.needs = scene.flight.needs
+    this.bounds = new Bounds(jumps ? null : new HeartRing(this.needs.grown, ports.lore))
     this.pulled = this.foot ? new Pulled() : null
     this.home = { id: starId, du: 0, dv: 0, units: 0, suns: matter.now.suns[star], kind: matter.now.kind[star], open: false }
     this.filling = new Filling(ports.look, ports.calm, this.home)
@@ -111,6 +119,7 @@ export class MapScene implements Scene {
     this.nearer = new Nearer(ports.calm)
     this.bend = new Bend(behind, { u: matter.u(star), v: matter.v(star) }, this.nearer)
     this.standing = new Standing([this.home, ...this.lights])
+    this.beyond = beyondOf(this.standing.all)
     this.known = new Known(chart, this.standing)
     this.look()
     this.nose = scene.flight.ship.heading
@@ -191,7 +200,12 @@ export class MapScene implements Scene {
       this.steer(dt)
       this.reach(dt)
     }
-    this.told.step(dt, ...asked(this, input, this.standing.all, this.known))
+    const [over, clicked] = asked(this, input, this.standing.all, this.known)
+    this.told.step(dt, over, clicked)
+    if (clicked?.far === true) {
+      this.bounds.ask()
+    }
+    this.bounds.step(dt, this.open)
     if (this.left) {
       return
     }
@@ -388,13 +402,16 @@ export class MapScene implements Scene {
 
   /* The sky with all she knows in it; it lies under her system and the ship. */
   private behindAll(s: Screen): void {
-    const { sky, draw, starId, year } = this.ports
+    const { sky, draw, starId, year, matter } = this.ports
     const { bend, foot } = this
     const out = foot ? 1 : draw.closed
     sky.paint(s, bend.view, smooth(0, 1, out), out < OUT.sun ? starId : -1, this.t)
     const known = smooth(OUT.known, 1, out)
     if (known > 0) {
       this.look()
+      const { at, view: { box } } = bend
+      const { x, y } = this.berth(this.nearer.grows)
+      this.bounds.paint(s, at, { x: at.x + x, y: at.y + y }, { box, period: matter.period }, this.beyond.map((k) => ({ x: this.standing.x[k], y: this.standing.y[k] })), known * (1 - clamp(this.filling.charge.share)))
       this.own(s, known * smooth(OUT.sun, 1, out))
       paintStars(s, this.standing, { chart: this.ports.chart, t: this.t, calm: this.ports.calm, zoom: mix(SUN.far, 1, smooth(s.w * WHOLE, bend.near, bend.view.box)) }, known)
       this.known.paint(s, year(), this.her, known)

@@ -12,7 +12,7 @@ import { spaceSights, worldOf } from './spaceSights'
 
 const KEY = 'KeyQ'
 
-/* The scanner in her nose while she flies: the light goes to the pointer, or where she looks when she is steered by keys. */
+/* The scanner in her nose while she flies: the light goes to the pointer, to the world the button is held on, or where she looks when she is steered by keys. */
 export class Scout {
   readonly ray = new Ray({ x: (v) => v, y: (v) => v })
   /* Seconds the light still stands after a tap. */
@@ -24,7 +24,7 @@ export class Scout {
   step(dt: number, able: boolean, high: number): void {
     const { input, flight, finds } = this
     this.after = input.took(KEY) ? LINGERS : Math.max(0, this.after - dt)
-    const on = able && (input.aim || input.down(KEY) === 1 || this.after > 0)
+    const on = able && (input.aim || flight.pilot.looks !== null || input.down(KEY) === 1 || this.after > 0)
     if (this.ray.step(dt, on ? this.look(high) : null, (l) => spaceSights(flight, l, finds.known ? null : oldWorldOf(flight.system, finds)))) {
       this.tell()
     }
@@ -41,8 +41,9 @@ export class Scout {
 
   private look(high: number): Look {
     const { input, flight } = this
-    const { px: x, py: y } = flight.lens
-    const aim = input.aim || (input.byMouse && input.seen) ? { x: input.mx, y: input.my } : null
+    const { lens, pilot: { looks } } = flight
+    const { px: x, py: y } = lens
+    const aim = looks !== null ? { x: lens.wx(looks), y: lens.wy(looks) } : input.aim || (input.byMouse && input.seen) ? { x: input.mx, y: input.my } : null
     return { x, y, dir: aim === null ? flight.ship.heading : Math.atan2(aim.y - y, aim.x - x), aim, reach: high * this.share }
   }
 

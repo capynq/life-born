@@ -18,9 +18,20 @@ export const ALSO: Partial<Record<Place, readonly Key[]>> = {
   down: ['m'], low: ['m', 'i'], foot: ['m'], sprung: ['m'], aboard: ['shift', 'm', 'i'], whole: ['space', 'shift', 'i'], held: ['e', 'shift', 'i', 'q'], map: ['space'],
 }
 
-/* Seconds a pressed key stays lit in the line, a drawn hold stays, a key shakes and a click's ring opens; how fast a drawn one comes and goes; and that an act done so often is not explained any more; for calm eyes a ring stands this far open. */
-export const ECHO = { lit: 0.35, hold: 1.7, nay: 0.7, ring: 0.4, still: 0.3, fades: 14, knows: 6 } as const
+/* The long lines begin short: which of their keys wait, and after which of these acts they come if they were not used or shown before. */
+export const GROWS: ReadonlySet<Place> = new Set<Place>(['fly', 'over', 'foot', 'sprung'])
+const LOW = ['air/low', 'fuel/low', 'hull/low'] as const
+export const JOINS: Partial<Record<Key, readonly string[]>> = {
+  shift: ['go', 'land'], q: ['scan', ...LOW], i: LOW, wheel: ['whole', 'walk'], m: ['whole'], e: ['take', 'scoop'], space: ['key/shift', 'spring'],
+}
+/* So long one that joins is lit. */
+export const JOINED_S = 1.2
+
+/* Seconds a pressed key stays lit in the line, a drawn hold stays, a key shakes and a click's ring opens; how fast a drawn one comes and goes; and that an act done so often is not explained any more; `no`: how long the sign of what cannot be done stands where he clicked for it; for calm eyes a ring stands this far open. */
+export const ECHO = { lit: 0.35, hold: 1.7, nay: 0.7, ring: 0.4, no: 1.4, still: 0.3, fades: 14, knows: 6 } as const
 /* How a key shakes: so many times, so many cells to each side; and how far under the line of keys. */
 export const NAY = { turns: 3, by: 2, under: 9 } as const
-/* The line through a key that is refused, for calm eyes: how far it reaches over the cap, and its colour. */
+/* The line through what is refused, and for calm eyes through a key: how far it reaches over it, and its colour. */
 export const STRIKE = { over: 1, ink: [255, 128, 104] as RGB } as const
+/* The sign over a place where she cannot come down: its radius and how `high` over the click, in cells; the ground under her, so far down and `half` so wide; how fast it comes, how strong the ship is, and how far the shade goes round it. */
+export const REFUSED = { r: 10, high: 19, line: 5, half: 5, comes: 9, ship: 0.9, back: 3 } as const

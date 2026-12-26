@@ -18,12 +18,15 @@ interface Seen {
   at(light: Light): Spot
 }
 
-/* Her own star, or why she cannot go to one: it is too far, she could if he were in her, or near as it is it has no worlds. One she can go to answers by itself. */
+/* Her own star, or why she cannot go to one: what she lacks for any leap stands beside her and needs no word; else it is too far, she could if he were in her, or near as it is it has no worlds. One she can go to answers by itself. */
 function wordOf(map: Seen, light: Light, home: boolean): string | null {
   if (home || light.open) {
     return home ? WORDS.home : null
   }
-  if (!map.jumps || light.units > REACH.units) {
+  if (!map.jumps) {
+    return ''
+  }
+  if (light.units > REACH.units) {
     return WORDS.far
   }
   return map.foot ? WORDS.ship : WORDS.bare
@@ -48,5 +51,5 @@ export function asked(map: Seen, input: Pick<Input, 'mx' | 'my' | 'seen' | 'clic
     return [over, null]
   }
   const at = map.at(light)
-  return [over, { word, at, star: true, under: known.over(at) }]
+  return [over, { word, at, star: true, far: word === '' || word === WORDS.far, under: known.over(at) }]
 }

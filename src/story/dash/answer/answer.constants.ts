@@ -1,6 +1,6 @@
 import type { RGB } from '../../base/math'
 
-export type Picture = 'wilted' | 'green' | 'flask' | 'plate' | 'drop' | 'leaf' | 'sun' | 'bands' | 'weld' | 'ask' | 'from' | 'sputter' | 'bend' | 'leak' | 'lean' | 'well' | 'globe'
+export type Picture = 'wilted' | 'green' | 'flask' | 'plate' | 'drop' | 'leaf' | 'sun' | 'bands' | 'weld' | 'scan' | 'from' | 'sputter' | 'bend' | 'leak' | 'lean' | 'well' | 'globe'
 
 /* What a gauge answers with, in cells. */
 export const PICTURES: Record<Picture, { rows: readonly string[]; c: RGB }> = {
@@ -13,7 +13,7 @@ export const PICTURES: Record<Picture, { rows: readonly string[]; c: RGB }> = {
   sun: { rows: ['....#....', '.#.....#.', '...###...', '..#####..', '#.#####.#', '..#####..', '...###...', '.#.....#.', '....#....'], c: [255, 226, 130] },
   bands: { rows: ['...###...', '.#######.', '.........', '#########', '#########', '.........', '#########', '.#######.', '...###...'], c: [255, 206, 140] },
   weld: { rows: ['....#....', '...##....', '...###...', '..##.##..', '..##.##..', '...###...', '.........', '####.####', '####.####'], c: [255, 196, 96] },
-  ask: { rows: ['..####..', '.##..##.', '.....##.', '....##..', '...##...', '...##...', '........', '...##...', '...##...'], c: [214, 224, 246] },
+  scan: { rows: ['...#####...', '.##.....##.', '#...###...#', '#...###...#', '#...###...#', '.##.....##.', '...#####...'], c: [130, 236, 232] },
   from: { rows: ['...#...', '..##...', '.######', '#######', '.######', '..##...', '...#...'], c: [255, 220, 120] },
   sputter: { rows: ['....#....', '#..##..#.', '...###...', '..#.###..', '..###.#..', '.....##..', '.##....#.', '..##.##..', '.........'], c: [255, 140, 84] },
   bend: { rows: ['..####...', '.#....#..', '#......#.', '#......#.', '#....###.', '#.....#..', '#........', '#........', '#........'], c: [255, 180, 96] },
@@ -31,5 +31,5 @@ export const ON_HULL = { engine: [0, 6], fins: [6, 3], window: [0, -4], legs: [-
 /* The key that goes from one gauge to the next. */
 export const ASK = 'KeyI'
 
-/* Below `low` a gauge asks for help; it speaks up by itself for so many seconds, leaves so many for other things before the next does, and again once one has found what helps; asked by the keys it stays so long; and so strong is a mark in the picture. What is wanted stands so far apart and over the foot of the picture. The broken corner of her window answers within `crack` of the picture's height, to one who rests there so long. */
-export const ANSWER = { low: 0.3, speaks: 6, asked: 8, waits: 2.5, rests: 14, mark: 0.85, gap: 5, foot: 12, crack: 0.1, still: 0.5, eager: 9, near: 0.6 } as const
+/* Below `low` a gauge asks for help; it speaks up by itself for so many seconds, leaves so many for other things before the next does, and again once one has found what helps; asked by the keys it stays so long; and so strong is a mark in the picture. What is wanted stands so far apart and over the foot of the picture, a world in it so many cells round its middle. The broken corner of her window answers within `crack` of the picture's height, to one who rests there so long. */
+export const ANSWER = { low: 0.3, speaks: 6, asked: 8, waits: 2.5, rests: 14, mark: 0.85, gap: 5, foot: 12, world: 4, crack: 0.1, still: 0.5, eager: 9, near: 0.6 } as const

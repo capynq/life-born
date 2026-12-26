@@ -168,8 +168,8 @@ const gauges = () => {
 describe('a gauge', () => {
   test('pointed at says its name and how it stands, and asks where the pilot has found nothing out', () => {
     const { run } = gauges()
-    expect(run(0.1, on('air'))).toEqual({ of: 'air', word: 'air', pictures: ['wilted', 'from', 'ask'] })
-    expect(run(0.1, on('fuel'))).toEqual({ of: 'fuel', word: 'fuel', pictures: ['flask', 'from', 'ask'] })
+    expect(run(0.1, on('air'))).toEqual({ of: 'air', word: 'air', pictures: ['wilted', 'from', 'scan'] })
+    expect(run(0.1, on('fuel'))).toEqual({ of: 'fuel', word: 'fuel', pictures: ['flask', 'from', 'scan'] })
     expect(run(0.1, on('clock'))?.word).toBe('time')
     expect(run(0.1)).toBeNull()
   })

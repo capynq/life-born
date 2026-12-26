@@ -1,5 +1,4 @@
 import { TAU } from '../../base/math'
-import { paintFan, paintRead } from '../../scan/paintScan'
 import { FAR_INK } from '../../paint/space'
 import { paintChart } from '../../dash/chart/paintChart'
 import { paintWay } from '../../land/view/hints'
@@ -9,7 +8,9 @@ import { borne, flame, gap, gladness, ground, HATCH, hut, lander, ore, pool, rin
 import { seam } from './closeUp'
 import { BORNE, hero, person } from './figures'
 import { DANGER } from './dangerFilms'
-import { BLUE, CORD, FLAT, ROUNDS, STAR, STARS, WARM } from './film.constants'
+import { looks } from './sky/looks'
+import { SKIM } from './sky/skim'
+import { CORD, FLAT, ROUNDS, STAR, STARS, WARM } from './film.constants'
 import type { Stage } from './stage'
 import { STATION, type Moored } from './stationFilms'
 import { WAYS, type Led } from './ways'
@@ -101,6 +102,7 @@ export const FILMS: Record<Act | Variant, Film> = {
 
   ...WAYS,
   ...DANGER,
+  ...SKIM,
   ...STATION,
 
   take: { lasts: 3, down: [0.26, 0.38], still: [0.2, 0.75], play: (k) => {
@@ -253,10 +255,12 @@ export const FILMS: Record<Act | Variant, Film> = {
 
   sweep: { lasts: 3.4, down: [0.18, 0.86], still: [0.1, 0.7], play: (k) => {
     const on = k.at(0.18, 0.26) * (1 - k.at(0.86, 0.92))
-    space(k)
+    /* The button that looks sends her there as well. */
+    const goes = k.mouse ? k.at(0.24, 0.94) * 7 : 0
+    space(k, goes)
     world(k, 43, 16, 12, OCEAN)
-    ship(k, { x: 11, y: 31, heading: -0.42, len: 20 })
-    looks(k, { x: 19, y: 27 }, { x: 43, y: 16, r: 12 }, on)
+    ship(k, { x: 11 + goes, y: 31 - goes * 0.45, heading: -0.42, len: 20, fire: goes > 0 ? 0.6 * (1 - k.at(0.86, 0.94)) : 0 })
+    looks(k, { x: 19 + goes, y: 27 - goes * 0.45 }, { x: 43, y: 16, r: 12 }, on)
     k.hand(43, 16)
   } },
 
@@ -407,16 +411,6 @@ export const FILMS: Record<Act | Variant, Film> = {
       ring(k, 29, 30 + shakes, 9)
     }
   } },
-}
-
-/* The light of the scanner lies on it, and lines run over it. */
-function looks(k: Stage, from: { x: number; y: number }, to: { x: number; y: number; r: number }, on: number): void {
-  if (on < 0.02) {
-    return
-  }
-  const [dx, dy] = [to.x - from.x, to.y - from.y]
-  paintFan(k.s, { x: from.x, y: from.y, a: Math.atan2(dy, dx), long: Math.hypot(dx, dy), half: to.r, on: true }, BLUE, on, k.t)
-  paintRead(k.s, { rx: to.r, ry: to.r, c: BLUE } as Parameters<typeof paintRead>[1], to.x, to.y, k.held * 3, on)
 }
 
 /* He is taken hold of and drawn back like a bow; the pointer goes with the hand. */

@@ -1,5 +1,5 @@
 import { clamp } from '../base/math'
-import { HELD_S } from '../base/press.constants'
+import { HELD_S, STILL } from '../base/press.constants'
 import type { StorySystem, World } from '../system/storySystem'
 import { flyTo, goalX, goalY, type Goal } from './course'
 import type { FarLights } from '../view/farLights'
@@ -12,13 +12,12 @@ import type { Anchor } from '../system/anchor'
 import type { Needs } from './needs'
 import { restingWish, type Ship, type Wish } from './ship'
 import { COURSE } from './ship.constants'
+import { REACH } from '../touch/touch.constants'
 
-/* A hand that has moved no further than this, in cells, still means what it clicked, wherever that has gone by now. */
-const STILL = 6
 const MARK_S = 0.9
 
 /* What a ship listens to. */
-export type Hands = Pick<Input, 'down' | 'click' | 'held' | 'mx' | 'my'>
+export type Hands = Pick<Input, 'down' | 'click' | 'held' | 'mx' | 'my'> & Partial<Pick<Input, 'strayed'>>
 
 /* Nobody's: she is led. */
 export const RESTING: Hands = { down: () => 0, click: () => false, held: false, mx: 0, my: 0 }
@@ -30,8 +29,8 @@ export class Pilot {
   mark: Goal | null = null
   markAge = 0
   private hold = 0
-  /* Where the button went down, and whether the goal stays what was clicked there. */
-  private readonly press = { x: 0, y: 0, keeps: false }
+  /* Where the button went down, whether the goal stays what was clicked there, whether it is still down since (held on a gauge it is none of hers), and whether it has been known for a long one. */
+  private readonly press = { x: 0, y: 0, keeps: false, on: false, long: false }
   /* The goal she is on the way to, how near she has come, and for how long no nearer. */
   private readonly way: { to: Goal | null; least: number; stale: number } = { to: null, least: 0, stale: 0 }
   readonly wish: Wish = restingWish()
@@ -59,13 +58,17 @@ export class Pilot {
       this.goal = this.point(s, i.mx, i.my, l)
       this.mark = this.goal
       this.markAge = 0
-      this.hold = 0
-      Object.assign(this.press, { x: i.mx, y: i.my, keeps: this.goal.world !== null || this.goal.by !== undefined || l.all > 0 })
+      Object.assign(this.press, { x: i.mx, y: i.my, keeps: i.strayed !== true && (this.goal.world !== null || this.goal.by !== undefined || l.all > 0), on: true, long: false })
     }
+    this.press.on &&= i.held
     this.hold = i.held ? this.hold + dt : 0
     this.press.keeps &&= Math.hypot(i.mx - this.press.x, i.my - this.press.y) <= STILL
-    if (this.hold > HELD_S && this.goal !== null && !this.press.keeps) {
+    if (this.hold > HELD_S && this.press.on && this.goal !== null && !this.press.keeps) {
       this.goal = this.point(s, i.mx, i.my, l)
+    }
+    if (!this.press.long && this.looks !== null) {
+      this.press.long = true
+      this.goal = this.stay(s, this.looks) ?? this.goal
     }
     if (touched) {
       this.goal = null
@@ -105,6 +108,19 @@ export class Pilot {
     }
     way.stale += dt
     return way.stale > COURSE.gives
+  }
+
+  /* The world a still hand goes on holding the button on after it has sent her there: it is looked at meanwhile. A place beside a world is not that world: she only goes on to it. */
+  get looks(): World | null {
+    const { goal, press, hold } = this
+    return hold > HELD_S && press.on && press.keeps && goal !== null && goal.by === undefined ? goal.world : null
+  }
+
+  /* The world she is over already is only looked at: she stays where she hangs. */
+  private stay(s: Ship, w: World): Goal | null {
+    const x = s.x - w.x
+    const y = s.y - w.y
+    return Math.hypot(x, y) > w.r * REACH.ship ? null : { x, y, world: w }
   }
 
   /* How old the last mark is, 0 to 1. */

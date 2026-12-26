@@ -1,4 +1,5 @@
 import type { RGB } from '../base/math'
+import { PICTURES } from '../dash/answer/answer.constants'
 import type { Need, Part } from '../flight/needs'
 import type { Model } from './holo/models'
 
@@ -10,6 +11,9 @@ export const LIFE: RGB = [150, 240, 130]
 export const HURT: RGB = [255, 150, 120]
 export const AGE_INK: RGB = [255, 236, 200]
 export const EDGE: RGB = [8, 12, 24]
+
+/* What a look ends with, once all of it is told: a small tick, and how fast it comes. */
+export const DONE = { rows: PICTURES.well.rows, c: PICTURES.well.c, gap: 5, s: 0.25, glow: 13 } as const
 
 /* How far the glass reaches on foot and from the ship, how far before him he holds it, and how far she sees before her nose. */
 export const REACH = { foot: 120, low: 130, arm: 11, breast: 11, nose: 30 } as const

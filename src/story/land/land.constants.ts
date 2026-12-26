@@ -34,7 +34,10 @@ export const PUSHES = { s: 0.25, slack: 3 } as const
 /* A button held this long leads him; before that it was a click. */
 export const LEAD_S = 0.25
 
-export const LASTS = { print: 26, ring: 1.6, prints: 160 } as const
+export const LASTS = { print: 26, ring: 1.6, prints: 160, soak: 16 } as const
+
+/* Where water was poured on dry ground: how far it runs, in how many seconds, and what comes up in it if it was alive, one after another. */
+export const SOAK: { r: number; flat: number; runs: number; dark: number; each: number; sprouts: readonly (readonly [number, number])[]; ink: RGB; gleam: RGB; stem: RGB; leaf: RGB } = { r: 12, flat: 0.55, runs: 0.35, dark: 0.5, ink: [30, 38, 66], gleam: [150, 212, 236], sprouts: [[0, 0], [-6, 1], [5, 2], [-3, -3], [4, -3], [8, -1], [-8, -1]], each: 0.35, stem: [58, 146, 96], leaf: [166, 226, 118] }
 
 /* How her weight swings on her legs. */
 export const LEAN = { most: 0.34, pull: 46, drag: 5.5, calm: 1.6 } as const

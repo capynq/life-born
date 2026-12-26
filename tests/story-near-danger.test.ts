@@ -22,6 +22,9 @@ import { NearScreen } from '../src/story/land/near/nearScreen'
 import { DT, madeGround } from './helpers/storyAfoot'
 import { farming, landing, peopleWith, quietNews, withWorker } from './helpers/storyGround'
 
+/* It knows of no world. */
+const BLIND = { key: () => 'q' as const, where: () => null }
+
 type Landing = ReturnType<typeof landing>
 /* One step of the landing in these tests. */
 const STEP = 1 / 30
@@ -267,7 +270,7 @@ describe('what helps her is ringed where it lies', () => {
         bench.yard.things.push(thing as never)
         const { lore } = scene.ports.finds
         lore.note('ground', 'iron')
-        const card = new GroundCard(scene, input, lore, true)
+        const card = new GroundCard(scene, input, lore, BLIND, true)
         Reflect.get(card, 'light').call(card, { of: 'hull', part: null })
         expect((Reflect.get(card, 'lit') as unknown[]).length).toBe(1)
         Object.defineProperty(card.card, 'open', { value: 1 })

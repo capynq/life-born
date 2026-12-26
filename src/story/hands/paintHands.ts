@@ -8,7 +8,8 @@ import { seenAt, type Bench } from './bench'
 import { ARM } from './hands.constants'
 import { FLAME, GLAD, PULL, SHADE, WARM } from './things/inks.constants'
 import type { Hands } from './hands'
-import { paintLoad, type Thing } from './things/load'
+import { isBall, paintLoad, type Thing } from './things/load'
+import { paintPoured } from './things/water'
 import type { Torch } from './weld/torch'
 
 /* From the ground's picture to the screen. */
@@ -22,6 +23,10 @@ function paintThing(p: Screen, k: Thing, h: Hands, { here, pilot }: Bench, g: Gr
   const dark = x - g.sun.x * 4
   p.spread(dark - 6, y, dark + 6, y + 2, 0.3, (X, Y) => (p.fine > 1 && ((X - dark) / 6.6) ** 2 + ((Y - y - 1) / 1.7) ** 2 > 1 ? null : SHADE))
   const up = (k.air?.z ?? 0) + (k === h.nearby.thing ? 1 + Math.sin(h.t * 3.4) : 0)
+  if (k.air !== null && isBall(k.kind) && h.loose.pours(k)) {
+    paintPoured(p, k.kind, x, y - up, { x: k.air.vc, y: k.air.vr - k.air.vz }, h.t)
+    return
+  }
   paintLoad(p, k, x, y - up, h.t, h.held.item === null && apart(k, pilot) < ARM.reach ? 1 : 0.6)
 }
 
@@ -29,8 +34,12 @@ export const lying = (p: Screen, h: Hands, bench: Bench, g: Ground): Standing[] 
 
 /* Over his head, painted with him. */
 export function paintBorne(p: Screen, h: Hands, { here }: Bench): void {
-  if (h.held.item !== null && !h.held.grip) {
-    paintLoad(p, h.held.item, right(here, h.held.at.x), down(here, h.held.at.y), h.t)
+  const { glass, item, full } = h.held
+  if (glass !== null && item === null) {
+    paintLoad(p, { kind: glass.kind, shape: 0, full: 0 }, right(here, glass.x), down(here, glass.y), h.t)
+  }
+  if (item !== null && !h.held.grip) {
+    paintLoad(p, { ...item, full }, right(here, h.held.at.x), down(here, h.held.at.y), h.t)
   }
 }
 
@@ -139,7 +148,7 @@ export function paintOver(p: Screen, h: Hands, bench: Bench, afoot: boolean): vo
     const y = down(here, h.held.at.y)
     const side = pilot.face === 'side' && pilot.left ? -5 : 5
     paintThread(p, { x0: right(here, pilot.col) + side, y0: down(here, h.held.feet) - 9, x1: x, y1: y }, h.t)
-    paintLoad(p, h.held.item, x, y, h.t)
+    paintLoad(p, { ...h.held.item, full: h.held.full }, x, y, h.t)
   }
   for (const k of h.loose.sent) {
     const to = h.spots.at(k.to)

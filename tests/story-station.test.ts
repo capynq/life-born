@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { Kind } from '../src/sim/bodies'
+import { HELD_S } from '../src/story/base/press.constants'
 import { Coming } from '../src/story/jump/coming'
 import { fold } from '../src/story/jump/fold/fold'
 import { thereAt, type There } from '../src/story/jump/there'
@@ -14,9 +15,11 @@ import { newStation } from '../src/story/station/kept'
 import { GIVES } from '../src/story/station/loads/carry.constants'
 import type { Post } from '../src/story/station/post'
 import { FAR_SIZE } from '../src/story/station/berth.constants'
+import { signAt } from '../src/story/view/whole'
 import { starFactsAt } from '../src/story/system/starFacts'
 import type { FrameData } from '../src/worker/protocol'
 import { alongside, begun, beside, free, inside, outside, postOf, stayOf, storyOf } from './helpers/postRig'
+import { atBelt, by, hung } from './helpers/beltRig'
 import { keptAt, standInPage, storyRig, type Rig } from './helpers/storyRig'
 
 let leavePage = (): void => undefined
@@ -24,6 +27,81 @@ beforeAll(() => {
   leavePage = standInPage()
 })
 afterAll(() => leavePage())
+
+/* The left button goes down at a place of the picture and stays there for so long with a still hand. */
+function hold(r: Rig, at: { x: number; y: number }, seconds: number): void {
+  Object.assign(r.input, { mx: at.x, my: at.y, seen: true, byMouse: true, held: true, clicked: true })
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    r.tick()
+  }
+}
+
+/* She hangs over the planet of the station, between its middle and the clamp. */
+function overPlanet(): { r: Rig; post: Post } {
+  const r = begun()
+  const post = postOf(r) as Post
+  const { berth: { world, x, y } } = post
+  const far = Math.hypot(x - world.x, y - world.y) / world.r
+  const { flight } = stayOf(r).scene
+  Object.assign(flight.ship, { x: world.x + ((x - world.x) / far) * 1.2, y: world.y + ((y - world.y) / far) * 1.2, vx: world.vx, vy: world.vy })
+  flight.look(720, 450)
+  return { r, post }
+}
+
+describe('a button held on a place beside a world', () => {
+  test('sends her to the station as a short press does, and leaves the planet behind it alone', () => {
+    for (const seconds of [HELD_S * 0.5, HELD_S + 0.13, 1]) {
+      const { r, post: { berth } } = overPlanet()
+      const { scene: { flight, scout }, finds } = stayOf(r)
+      const { lens, ship, pilot, system } = flight
+      const mid = berth.middle(lens.z)
+      expect(Math.hypot(ship.x - berth.world.x, ship.y - berth.world.y)).toBeLessThan(berth.world.r * 1.5)
+      hold(r, { x: lens.x(mid.x), y: lens.y(mid.y) }, seconds)
+      expect([seconds, pilot.goal?.by === berth, pilot.looks, scout?.ray.sight ?? null]).toEqual([seconds, true, null, null])
+      r.input.held = false
+      expect(r.until(() => berth.state === 'held', 900)).toBe(true)
+      expect(finds.scanned(system.facts.planets[berth.world.planet].slot, -1)).toBe(false)
+    }
+  }, 30000)
+
+  test('does so by its sign in the view of the whole system, and at a rock of a belt', () => {
+    const { r, post: { berth } } = overPlanet()
+    berth.known = true
+    const { flight } = stayOf(r).scene
+    r.wheel(10)
+    expect(r.until(() => flight.whole.x > 0.95, 200)).toBe(true)
+    hold(r, signAt(berth, flight.lens), 0.6)
+    expect([flight.pilot.goal?.by === berth, flight.pilot.looks]).toEqual([true, null])
+
+    const { r: q, belt: { mooring: { family } } } = atBelt()
+    const g = family.find((k) => k.lodes.length > 0) as (typeof family)[number]
+    by(q, g, 14)
+    q.tick()
+    const { lens, pilot } = stayOf(q).scene.flight
+    hold(q, { x: lens.x(g.x), y: lens.y(g.y) }, 0.6)
+    expect([pilot.goal?.by !== undefined, pilot.goal?.world, pilot.looks]).toEqual([true, null, null])
+  }, 30000)
+})
+
+describe('what a gauge shows of the look that finds what helps', () => {
+  test('has a key only where that key looks: none where she is moored, and with the whole system in view only the button', () => {
+    const r = begun()
+    const { scene } = stayOf(r)
+    const key = (byMouse: boolean) => {
+      Object.assign(r.input, { byMouse })
+      return scene.voice?.guide.key() ?? null
+    }
+    expect([key(true), key(false)]).toEqual(['left', 'q'])
+    r.wheel(10)
+    expect(r.until(() => scene.flight.whole.x > 0.9, 200)).toBe(true)
+    expect([key(true), key(false)]).toEqual(['left', null])
+    const at = begun()
+    alongside(at)
+    const { voice } = stayOf(at).scene
+    const rock = stayOf(hung().r).scene.voice
+    expect([voice?.guide.key(), rock?.guide.key()]).toEqual([null, null])
+  }, 30000)
+})
 
 describe('the ship at a dark station', () => {
   test('she is drawn to it when she comes slowly, steps apart when told, and is not caught again at once', () => {

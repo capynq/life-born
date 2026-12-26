@@ -39,11 +39,26 @@ export class Loose {
     this.sent.push({ item, x, y, to, t })
   }
 
-  toss(item: Item, at: Cell, air: Tossed, how: Pick<Thing, 'out' | 'laid' | 'given' | 'whole'> = {}): void {
+  toss(item: Item, at: Cell, air: Tossed, how: Pick<Thing, 'out' | 'laid' | 'given' | 'whole'> = {}): Thing | null {
     const g = this.bench.here.ground
-    if (g !== null) {
-      this.bench.yard.things.push({ ...item, col: clamp(at.col, RIM.side, g.w - RIM.side - 1), row: clamp(at.row, RIM.top, g.h - RIM.side - 1), air, ...how })
+    if (g === null) {
+      return null
     }
+    const thing: Thing = { ...item, col: clamp(at.col, RIM.side, g.w - RIM.side - 1), row: clamp(at.row, RIM.top, g.h - RIM.side - 1), air, ...how }
+    this.judge(thing, air)
+    this.bench.yard.things.push(thing)
+    return thing
+  }
+
+  /* It is water on its way through the air, out of its glass. */
+  pours(k: Thing): boolean {
+    return k.bursts === true && k.air !== null && k.out !== true
+  }
+
+  /* Once, as it leaves the ground or his hands: whether the water stays in its glass, by where it will come down. */
+  judge(k: Thing, air: Tossed): void {
+    const s = (air.vz + Math.sqrt(air.vz ** 2 + 2 * FALL.pull * air.z)) / FALL.pull
+    k.bursts = isBall(k.kind) && !this.softly(k, air, { col: k.col + air.vc * s, row: k.row + air.vr * s })
   }
 
   drop(k: Thing): void {
@@ -127,10 +142,13 @@ export class Loose {
     if (wet > 0) {
       tracks.ring(k.col, k.row)
     }
-    if (isBall(k.kind) && !this.softly(k, air)) {
+    if (k.bursts === true) {
       this.spray(k, k.kind, 22)
       this.drop(k)
       this.burst(k)
+      if (wet === 0) {
+        tracks.soak(k.col, k.row, k.kind === 'green')
+      }
       for (const [a, b] of k.kind === 'green' ? DROPS : []) {
         this.bench.sow({ col: k.col + a, row: k.row + b })
       }
@@ -157,9 +175,9 @@ export class Loose {
   }
 
   /* Set down before those who live here, or by them before him, it stays whole. */
-  private softly(k: Thing, { vc, vr }: Tossed): boolean {
+  private softly(k: Thing, { vc, vr }: Tossed, to: Cell): boolean {
     const { here, folk } = this.bench
-    return k.whole === true || (k.laid === true && Math.hypot(vc, vr) < FALL.gentle && here.wet(k.col, k.row) === 0 && folk.among(k))
+    return k.whole === true || (k.laid === true && Math.hypot(vc, vr) < FALL.gentle && here.wet(to.col, to.row) === 0 && folk.among(to))
   }
 
   private rest(k: Thing): void {

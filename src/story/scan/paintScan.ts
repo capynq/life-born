@@ -4,7 +4,7 @@ import type { Need } from '../flight/needs'
 import { ringOf } from '../land/near/rings'
 import { paintCells } from './letters'
 import type { Sight } from './pick'
-import { EDGE, SIGNS } from './scan.constants'
+import { DONE, EDGE, SIGNS } from './scan.constants'
 
 /* A thin fan of light on the screen: from where, which way, how long and half how wide at its end. */
 export interface Fan {
@@ -155,6 +155,18 @@ export function paintShade(p: Screen, x: number, y: number, w: number, k: number
 export function paintSign(p: Screen, need: Need, x: number, y: number): void {
   const { rows, c } = SIGNS[need]
   paintCells(p, x, y, { w: rows[0].length, h: rows.length, lit: (i, j) => rows[j]?.[i] === '#' }, c)
+}
+
+/* All that can be read of it has been: a tick, after its word or where one would stand. `f`: how far it has come. */
+export function paintDone(p: Screen, x: number, y: number, f: number): void {
+  const { rows, c, glow } = DONE
+  p.glow(x + rows[0].length / 2, y + rows.length / 2, glow, c, 0.7 * Math.sin(f * Math.PI) + 0.12 * f, 5)
+  rows.forEach((row, j) => [...row].forEach((v, i) => {
+    if (v === '#' && i <= f * row.length) {
+      p.ink(x + i + 1, y + j + 1, EDGE, 0.7)
+      p.ink(x + i, y + j, c)
+    }
+  }))
 }
 
 /* With more points a cell than this his own arm is drawn to it. */

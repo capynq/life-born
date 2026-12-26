@@ -30,6 +30,10 @@ export class Input {
   /* The right button is down. */
   aim = false
   clicked = false
+  /* The page lost the hand while the button was down: nobody let it go. */
+  lost = false
+  /* The hand had moved before the press was given on: it leads, and is no long press on what is under it. */
+  strayed = false
   /* Keys that went down since they were last taken. */
   private readonly fresh = new Set<string>()
   private readonly keys = new Set<string>()
@@ -45,6 +49,7 @@ export class Input {
       this.at(e)
       if (e.button === 0) {
         this.held = true
+        this.lost = this.strayed = false
         this.clicked = true
       }
       this.tell(BUTTONS[e.button], false)
@@ -68,6 +73,7 @@ export class Input {
       this.keys.clear()
       this.stale.clear()
       this.since.clear()
+      this.lost ||= this.held
       this.held = false
       this.aim = false
     })

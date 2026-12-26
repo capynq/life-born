@@ -19,5 +19,8 @@ export const EDGE = { from: 1.35, full: 3, least: 2600 }
 /* What a world does to the ship: how hard it pulls, and how fast she is carried round it. */
 export const FIELD = { pull: 760, swirl: 30, reach: 7, sunPush: 1500, sunPull: 420, passing: 330 }
 
+/* How much there is to drink in what she flies over: a giant is hydrogen all through, a sub-neptune has only its deep envelope. */
+export const GAS = { giant: 1, envelope: 0.7 } as const
+
 /* A world's own turning, as a share of the pace the game's globes turn at. */
 export const SPIN_SHARE = 0.22

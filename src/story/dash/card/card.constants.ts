@@ -13,6 +13,10 @@ export const WORLDS: Record<'drop' | 'leaf' | 'plate' | 'bands', RGB> = {
   plate: [186, 128, 98],
   bands: [232, 186, 128],
 }
+/* How bright a small world is from its lit side to its dark one. */
+export const SUNLIT = [1, 0.74, 0.46] as const
+/* The look that finds out what helps: where the ship or the pilot stands, what the light lies on, and the key. */
+export const LOOK = { ship: { x: 12, y: 30 }, pilot: { x: 12, y: 36 }, world: { x: 41, y: 13, r: 10 }, stone: { x: 41, y: 17, r: 7 }, key: { x: 51, y: 31 }, stoneInk: [150, 134, 128] as RGB, worldInk: [150, 168, 204] as RGB } as const
 export const SUN_INK: RGB = [255, 222, 130]
 export const BITS: Record<'drop' | 'leaf' | 'sun' | 'bands', RGB> = {
   drop: [150, 214, 255],

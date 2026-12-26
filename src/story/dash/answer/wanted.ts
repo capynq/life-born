@@ -6,20 +6,21 @@ import type { Needs, Part } from '../../flight/needs'
 import { paintBack } from '../../hints/paintHints'
 import type { Lore } from '../../lore/lore'
 import { PLACES, SILL } from '../dash.constants'
-import { ANSWER, PICTURES, type Picture } from './answer.constants'
+import { ANSWER } from './answer.constants'
 import { answerOf, type Asked } from './answers'
-import { picture } from './paintAnswer'
+import type { Guide } from './guide'
+import { nameOf, paintRow, rowOf, wideOf, type Small } from './row'
 import { wantOf } from './want'
 
 /* The lowest of her needs and what helps it, in small pictures: over its gauge where her sill is up, else at the foot of the picture. It stands there quietly for as long as something is low. */
 export class Wanted {
   private now: Asked | null = null
-  private pictures: readonly Picture[] = []
+  private row: readonly Small[] = []
   private readonly share = new Soft(0, ANSWER.eager)
   private readonly quiet = new Still()
 
   /* `set`: the parts a plate lies on, not welded yet. */
-  constructor(private readonly needs: Needs, private readonly lore: Lore, private readonly set: () => readonly Part[]) {}
+  constructor(private readonly needs: Needs, private readonly lore: Lore, private readonly set: () => readonly Part[], private readonly guide: Guide) {}
 
   /* `quiet`: something else speaks now. */
   step(dt: number, quiet: boolean): void {
@@ -31,7 +32,7 @@ export class Wanted {
       this.now = want
     }
     if (this.now !== null && same) {
-      this.pictures = answerOf(needs, lore, this.now.of, this.now.part, this.now.weld).pictures
+      this.row = rowOf(answerOf(needs, lore, this.now.of, this.now.part, this.now.weld).pictures, this.guide)
     }
   }
 
@@ -41,19 +42,13 @@ export class Wanted {
     if (this.now === null || a < 0.03) {
       return
     }
-    const wide = this.pictures.reduce((n, k) => n + PICTURES[k].rows[0].length + ANSWER.gap, -ANSWER.gap)
+    const { row } = this
+    const wide = wideOf(row)
     const x = Math.round(s.w / 2) + PLACES[this.now.of] * clamp(sill)
     const y = Math.round(s.h - ANSWER.foot - (SILL.high + 2) * clamp(sill))
-    this.quiet.paint(s, `${x}|${y}|${a}|${this.pictures.join()}`, [Math.floor(y) - 12, Math.ceil(y) + 13], (p) => this.row(p, x, y, wide, a))
-  }
-
-  private row(p: Screen, x: number, y: number, wide: number, a: number): void {
-    paintBack(p, x, y, wide / 2 + 9, 11, a)
-    let at = Math.round(x - wide / 2)
-    for (const k of this.pictures) {
-      const { rows } = PICTURES[k]
-      picture(p, k, at, y - Math.floor(rows.length / 2), a * ANSWER.mark)
-      at += rows[0].length + ANSWER.gap
-    }
+    this.quiet.paint(s, `${x}|${y}|${a}|${row.map(nameOf).join()}`, [Math.floor(y) - 12, Math.ceil(y) + 13], (p) => {
+      paintBack(p, x, y, wide / 2 + 9, 11, a)
+      paintRow(p, row, Math.round(x - wide / 2), y, a * ANSWER.mark)
+    })
   }
 }

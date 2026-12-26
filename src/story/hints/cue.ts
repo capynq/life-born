@@ -5,7 +5,7 @@ import type { Body } from './near/clear'
 import type { Variant } from './film/films'
 
 /* What a hint can show, each an act of the pilot's own hand. */
-export type Act = 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'give' | 'stow' | 'aboard' | 'sleep' | 'rise' | 'out' | 'scan' | 'spring' | 'over' | 'lay' | 'whole' | 'map' | 'leap' | 'read' | 'melt' | 'haul' | 'cling' | 'douse' | 'fling'
+export type Act = 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'give' | 'stow' | 'aboard' | 'sleep' | 'rise' | 'out' | 'scan' | 'spring' | 'over' | 'lay' | 'whole' | 'map' | 'leap' | 'read' | 'melt' | 'haul' | 'cling' | 'douse' | 'fling' | 'skim'
 
 /* The one of the four keys that leads there. */
 export type Toward = 'w' | 'a' | 's' | 'd'
@@ -58,6 +58,8 @@ export interface Tells {
   cues?(): readonly Cue[]
   /* What this key does here when it is held; null where a tap is enough or nothing comes of it. */
   holds?(code: string): Cue | null
+  /* Where a click just now asked for what cannot be done there: it is told once, and answered with a sign. */
+  refused?(): Spot | null
   /* A place of the picture kept on what is seen there while the view moves. */
   pin?(x: number, y: number): () => Spot
 }

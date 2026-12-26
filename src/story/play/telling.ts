@@ -1,5 +1,6 @@
 import type { BeltPost } from '../belt/beltPost'
 import type { Screen } from '../base/screen'
+import { lookKey, type Guide } from '../dash/answer/guide'
 import { Wanted } from '../dash/answer/wanted'
 import { GroundCard } from '../dash/card/groundCard'
 import type { Input } from '../flight/input'
@@ -47,8 +48,9 @@ export class Telling {
     const { scene, input, finds, calm } = ports
     this.sky = new SkyCues(scene, finds, ports)
     this.ground = new GroundCues(at.land, input, ports.did)
-    this.card = new GroundCard(at.land, input, finds.lore, calm)
-    this.wanted = new Wanted(scene.flight.needs, finds.lore, () => at.land.works.hands.spots.seams.flatMap((k) => (k.left > 0 ? PARTS.filter((part) => part === k.part) : [])))
+    const guide: Guide = { key: () => lookKey(input, !at.down), where: (by) => scene.voice?.guide.where(by) ?? null }
+    this.card = new GroundCard(at.land, input, finds.lore, guide, calm)
+    this.wanted = new Wanted(scene.flight.needs, finds.lore, () => at.land.works.hands.spots.seams.flatMap((k) => (k.left > 0 ? PARTS.filter((part) => part === k.part) : [])), guide)
   }
 
   private get here(): GroundCues | SkyCues {
@@ -106,8 +108,8 @@ export class Telling {
     this.card.step(dt)
   }
 
-  inSky(): void {
-    this.sky.step()
+  inSky(dt: number): void {
+    this.sky.step(dt)
   }
 
   paint(s: Screen): void {

@@ -7,7 +7,7 @@ import { paintSign, SIGN_ORDER } from './signs'
 import type { Spot } from './stars/room'
 
 const GRAIN: RGB = [214, 224, 255]
-const GIANT: RGB = [255, 206, 150]
+const GASSY: RGB = [255, 206, 150]
 
 /* A soft ring of light, thickest on its own line. */
 export function paintRing(s: Screen, x: number, y: number, r: number, c: RGB, a: number): void {
@@ -30,9 +30,9 @@ function grains(s: Screen, x: number, y: number, { worlds, r }: { worlds: readon
   for (let k = 0; k < around && worlds.length > 0; k++) {
     s.add(x + Math.cos((k / around) * TAU) * r, y + Math.sin((k / around) * TAU) * r, GRAIN[0], GRAIN[1], GRAIN[2], a * GRAINS.round)
   }
-  worlds.forEach((giant, k) => {
+  worlds.forEach((gas, k) => {
     const at = TAU / 4 + (k - (worlds.length - 1) / 2) * GRAINS.step
-    s.disc(x + Math.cos(at) * r, y + Math.sin(at) * r, giant ? 1.5 : 1, giant ? GIANT : GRAIN, a)
+    s.disc(x + Math.cos(at) * r, y + Math.sin(at) * r, gas ? 1.5 : 1, gas ? GASSY : GRAIN, a)
   })
 }
 

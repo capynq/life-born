@@ -10,6 +10,7 @@ import type { LandScene, Phase } from '../../land/landScene'
 import type { Lore } from '../../lore/lore'
 import { answerOf, helpsOf, nextOf, wantsOf, type Asked } from '../answer/answers'
 import { ANSWER, ASK } from '../answer/answer.constants'
+import type { Guide } from '../answer/guide'
 import { Resting } from '../answer/resting'
 import { GROUND_CARD } from './card.constants'
 import { Card } from './card'
@@ -32,8 +33,8 @@ export class GroundCard {
   private t = 0
   private at = { x: 0, y: 0 }
 
-  constructor(private readonly land: LandScene, private readonly input: Input, private readonly lore: Lore, calm: boolean) {
-    this.card = new Card(land.ports.needs, calm, true)
+  constructor(private readonly land: LandScene, private readonly input: Input, private readonly lore: Lore, guide: Guide, calm: boolean) {
+    this.card = new Card(land.ports.needs, guide, calm, true)
   }
 
   /* He has his hands free, and stands before her. */

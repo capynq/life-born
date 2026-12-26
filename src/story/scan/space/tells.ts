@@ -9,9 +9,9 @@ const COLD: ReadonlySet<PlanetClass> = new Set(['frozen', 'icy-ocean'])
 const WET: ReadonlySet<PlanetClass> = new Set(['ocean', 'temperate'])
 
 /* The one thing worth knowing of a world, from its own facts: what one would find there, or why one cannot come down. */
-export function tellOf(w: Pick<World, 'giant' | 'cls' | 'moon'>, prep: RigPrep): Tell {
+export function tellOf(w: Pick<World, 'gas' | 'cls' | 'moon'>, prep: RigPrep): Tell {
   if (w.moon < 0) {
-    if (w.giant) {
+    if (w.gas > 0) {
       return TELL.gas
     }
     if (!canLand(prep)) {

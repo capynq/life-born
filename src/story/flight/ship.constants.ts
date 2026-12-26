@@ -21,6 +21,9 @@ export const START = { fuel: 0.52, air: 0.24, parts: { engine: 0.5, fins: 0.74, 
 /* Seconds: a full tank at the plain engine, a full breath of air. */
 export const LAST = { tank: 430, breath: 520 }
 
+/* What she drinks in a second: from gas while she hangs over it and by so much more the faster she goes, up to a pace; and from the heat of a sun. */
+export const SIP = { still: 0.018, going: 0.05, pace: 150, sun: 0.07, hot: 0.05 } as const
+
 /* On her way through space she burns and breathes by so much less than on a ground: the ways between the worlds are long. */
 export const THRIFT = { burn: 0.74, breath: 0.76 }
 

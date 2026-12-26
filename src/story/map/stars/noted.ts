@@ -1,7 +1,7 @@
-import { isGiant } from '../../../systems'
 import type { PlanetClass } from '../../../systems/types'
 import type { Cradle } from '../../../features/acts/cradle'
 import type { Finds } from '../../hands/finds'
+import { gasOf } from '../../system/gas'
 import type { StarFacts } from '../../system/starFacts'
 import { noMarks, type Marks, type StarNote } from './chart'
 import type { Charted } from './oldLight'
@@ -23,7 +23,7 @@ export interface Beheld {
   peopled(slot: number): boolean
 }
 
-export const worldsOf = ({ planets }: StarFacts): boolean[] => planets.map((p) => isGiant(p.spec))
+export const worldsOf = ({ planets }: StarFacts): boolean[] => planets.map((p) => gasOf(p.spec) > 0)
 
 /* A star as an old chart has it; `years` in one of its age. */
 export const chartedOf = (facts: StarFacts, years: number): Charted => ({ id: facts.starId, age: (facts.planets[0]?.look.age ?? 0) * years, worlds: worldsOf(facts), water: facts.planets.some((p) => WET.has(p.state.cls)) })

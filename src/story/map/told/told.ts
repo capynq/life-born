@@ -10,11 +10,13 @@ import { RING, RING_INK, TOLD } from '../map.constants'
 import { paintRing } from '../paintLights'
 import type { Spot } from '../stars/room'
 
-/* One word at a place of the picture; a `star` has a ring about it. */
+/* One word at a place of the picture, or none where something else tells it; a `star` has a ring about it. */
 export interface Word {
   word: string
   at: Spot
   star: boolean
+  /* It is out of reach. */
+  far?: boolean
   /* Something else stands over it. */
   under?: boolean
 }
@@ -43,6 +45,9 @@ export class Told {
     const { word, at, star, under = false } = now
     if (star) {
       paintRing(s, at.x, at.y, RING.r + (1 - this.share.x) * RING.opens, RING_INK, f * TOLD.ring)
+    }
+    if (word === '') {
+      return
     }
     const half = letters.wide(word) / 2
     const x = clamp(at.x, half + TOLD.edge, s.w - half - TOLD.edge)

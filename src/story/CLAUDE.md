@@ -5,7 +5,7 @@ One small hurt ship in the player's own hands, in the same simulated universe Ex
 ## What must stay true
 
 - No drawn course, no windows, cards, toasts or sentences: the picture, her dashboard, little drawn keys, one word at most. A click flies there, a held button is followed, any key takes over, and nothing pulls that one cannot see.
-- Nothing is told ahead: a hint stands by what can be done now, a gauge shows a question mark until the pilot has found out what helps. The old ship's secret is never hinted at.
+- Nothing is told ahead: a hint stands by what can be done now, a gauge shows the scan until the pilot has found out what helps. The old ship's secret is never hinted at.
 - She is tiny, heavy and slow to turn; worlds are huge. Nothing keeps one size on the screen while one comes nearer.
 - Nothing flashes more than 3 times a second. Reduced motion (`calm`): no flight down to the star, no spinning clouds or ship.
 - 60 frames a second at 1440x900 and 2560x1440: a frame's median under 6 ms, its 95th percentile under 9, buffers and sheets are kept, a frame makes only a few small lists. `window.__story.loop` (`devStory.ts`, dev only) keeps the cost of the last frames.

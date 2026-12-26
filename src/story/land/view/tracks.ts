@@ -2,6 +2,7 @@ import type { RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { Cell, Here } from '../here'
 import { LASTS } from '../land.constants'
+import { paintSoak, type Soak } from './soak'
 
 interface Track extends Cell {
   age: number
@@ -11,14 +12,16 @@ const PRINT: RGB = [60, 36, 30]
 const RING: RGB = [222, 240, 248]
 const TURNS = 44
 
-/* What boots leave: prints on dry ground, rings on water. */
+/* What is left on the ground: prints of boots where it is dry, rings on water, and the wet where some was poured. */
 export class Tracks {
   private readonly prints: Track[] = []
   private readonly rings: Track[] = []
+  private readonly soaks: Soak[] = []
 
   clear(): void {
     this.prints.length = 0
     this.rings.length = 0
+    this.soaks.length = 0
   }
 
   print(col: number, row: number): void {
@@ -37,12 +40,18 @@ export class Tracks {
     this.rings.push({ col, row, age: 0 })
   }
 
+  soak(col: number, row: number, green: boolean): void {
+    this.soaks.push({ col, row, green, age: 0 })
+  }
+
   step(dt: number): void {
     age(this.prints, LASTS.print, dt)
     age(this.rings, LASTS.ring, dt)
+    age(this.soaks, LASTS.soak, dt)
   }
 
   paint(p: Screen, here: Here): void {
+    this.soaks.forEach((k) => paintSoak(p, here, k))
     for (const k of this.prints) {
       if (here.wet(k.col, k.row) === 0) {
         const a = (1 - k.age / LASTS.print) * 0.4

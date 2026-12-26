@@ -1,5 +1,5 @@
 import { clamp, mix, smooth, turnTo } from '../base/math'
-import { nearestOf, scaleOf } from '../system/anchor'
+import { moored, nearestOf, scaleOf } from '../system/anchor'
 import { moveRocks } from '../system/rocks'
 import { moveWorlds, rocksOf, type Rock, type StorySystem, type World } from '../system/storySystem'
 import { Camera } from '../view/camera'
@@ -10,7 +10,7 @@ import { HER } from '../view/whole.constants'
 import { Needs } from './needs'
 import { Pilot, type Hands } from './pilot'
 import { Ship } from './ship'
-import { BESIDE, HIGH, LENGTH, REACH, THRIFT } from './ship.constants'
+import { BESIDE, HIGH, LENGTH, REACH, SIP, THRIFT } from './ship.constants'
 import { Trail } from '../trail/trail'
 import { Wake } from '../trail/wake'
 
@@ -187,8 +187,8 @@ export class Flight {
   private live(dt: number): void {
     const { ship: s, needs: n } = this
     const f = s.field
-    const giant = f.world !== null && f.world.giant && f.over
-    const sip = giant ? 0.018 + 0.05 * clamp(s.speed / 150) : f.heat > 0.05 ? 0.07 * f.heat : 0
+    const gas = f.over ? (f.world?.gas ?? 0) : 0
+    const sip = gas > 0 ? gas * (SIP.still + SIP.going * clamp(s.speed / SIP.pace)) : f.heat > SIP.hot ? SIP.sun * f.heat : 0
     n.step(dt, s.main.x * (1 + 1.5 * s.boost.x) * THRIFT.burn, f.near, THRIFT.breath)
     n.drink(dt, sip)
     if (f.heat > 0.5) {
@@ -200,7 +200,7 @@ export class Flight {
   }
 
   private readonly hit = (k: Rock, force: number): void => {
-    if (this.system.anchors.some((a) => a.holds)) {
+    if (moored(this.system.anchors)) {
       return
     }
     const s = this.ship

@@ -90,11 +90,11 @@ describe('her own star', () => {
 })
 
 describe('a star she cannot go to', () => {
-  test('is too far only when it is; near, it has no worlds, or waits for him to be aboard', () => {
+  test('is too far only when it is; near, it has no worlds, or waits for him to be aboard; what she lacks for the leap needs no word', () => {
     expect(saidOf({ units: REACH.units + 1 })).toBe('too far')
     expect(saidOf({ units: REACH.units })).toBe('no worlds')
     expect(saidOf({ units: 10 }, { foot: true })).toBe('ship first')
-    expect(saidOf({ units: 10 }, { jumps: false })).toBe('too far')
+    expect(saidOf({ units: 10 }, { jumps: false })).toBe('')
   })
 })
 
