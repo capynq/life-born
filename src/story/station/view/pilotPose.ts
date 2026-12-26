@@ -4,10 +4,12 @@ import { BODY, GLASS_LIGHT, LEGS } from '../../land/pilot/pilot.constants'
 import { shaken } from '../../land/pilot/nay'
 import { paintFigure } from '../look/figure'
 import { FLOAT, SMALL, type SmallFigure } from '../look/figures.constants'
+import { BODY as SOLES } from '../walk/walk.constants'
 import type { Walker } from '../walk/walker'
 
 const FEET = 24
 const PLAIN = 0.7
+const BODY_MIDDLE = SOLES.middle
 const SUIT: RGB = [232, 236, 244]
 const TROUSERS: RGB = [150, 158, 180]
 
@@ -16,6 +18,9 @@ const STANDING = LEGS.side.map((legs) => [0, 1, 2, 3].map((bent) => [...BODY.sid
 
 function rowsOf(w: Walker): readonly string[] {
   const { mode, x, y, vy } = w.body
+  if (w.roped !== null) {
+    return FLOAT.hang
+  }
   if (mode === 'stand') {
     const frame = Math.abs(w.body.vx) > 3 ? Math.floor(w.gait * 4) % 4 : 0
     return shaken(STANDING[frame][Math.round(clamp(w.crouch) * 3)], w.nay)
@@ -31,10 +36,12 @@ function rowsOf(w: Walker): readonly string[] {
 export function paintPilot(s: Screen, w: Walker, X: number, Y: number): void {
   const rows = rowsOf(w)
   const { x, y, mode } = w.body
-  const cy = Y + Math.floor(y) - rows.length / 2
-  const cx = X + Math.floor(x)
+  /* His arms on the line make him longer, and his middle stays where it is. */
+  const longer = w.roped === null ? 0 : rows.length / 2 - BODY_MIDDLE
+  const cy = Y + Math.floor(y) - (longer === 0 ? rows.length / 2 : BODY_MIDDLE + longer * Math.cos(w.turn))
+  const cx = X + Math.floor(x) + longer * Math.sin(w.turn)
   paintFigure(s, rows, cx, mode === 'stand' ? Math.ceil(cy) : cy, w.turn, w.left)
-  const [hx, hy] = [w.left ? -4 : 4, -5]
+  const [hx, hy] = [w.left ? -4 : 4, longer - 5]
   const [c, n] = [Math.cos(w.turn), Math.sin(w.turn)]
   s.glow(cx + hx * c - hy * n, cy + hx * n + hy * c, 8, GLASS_LIGHT, 0.38, 4)
 }

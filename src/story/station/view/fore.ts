@@ -2,6 +2,8 @@ import type { RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { Fetcher } from '../drone'
 import type { Hands } from '../hands'
+import { paintFind, paintLine, paintReel, paintScrap } from '../line/paintLine'
+import type { StationLine } from '../line/stationLine'
 import type { Carry } from '../loads/carry'
 import { shine } from '../look/lights'
 import { BEAM } from '../look/look.constants'
@@ -23,16 +25,27 @@ export interface Fore {
   carry: Carry
   fetcher: Fetcher
   hands: Pick<Hands, 'pull'>
+  /* His own line, where he can have it. */
+  line?: StationLine
   t: number
   calm: boolean
 }
 
 /* What is before the ship and the ground: him, what he tows, and what fetches him. X, Y is where the ground's own middle stands on the sheet. */
 export function paintFore(s: Screen, X: number, Y: number, v: Fore): void {
+  const { walker, walker: { middle }, line, t, calm } = v
+  if (line !== undefined) {
+    paintScrap(s, X, Y, line)
+    paintFind(s, X, Y, line, calm)
+  }
   towed(s, X, Y, v)
   fetch(s, X, Y, v)
   string(s, X, Y, v)
-  paintPilot(s, v.walker, X, Y)
+  paintPilot(s, walker, X, Y)
+  if (line?.worn === true) {
+    paintReel(s, X + middle.x, Y + middle.y, walker, line.shot)
+    paintLine(s, X, Y, line, t, calm)
+  }
 }
 
 /* The chart shines a little of itself. */

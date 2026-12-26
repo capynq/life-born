@@ -31,7 +31,7 @@ const MOUSE: ReadonlySet<Key> = new Set<Key>(['left', 'right'])
 const ACTS: Record<keyof typeof MANNERS, Key> = {
   light: 'w', go: 'wasd', land: 'e', walk: 'wasd', take: 'e', set: 'e', weld: 'f', scoop: 'e', give: 'e', stow: 'e', aboard: 'e',
   sleep: 'space', rise: 'shift', out: 'e', scan: 'q', spring: 'space', over: 'space', lay: 'e', whole: 'wheel', map: 'm',
-  skim: 'w', leap: 'space', douse: 'e', fling: 'f', read: 'q', haul: 'e', cling: 's', melt: 'f', turn: 'f', dock: 'e',
+  skim: 'w', leap: 'space', douse: 'e', fling: 'f', read: 'q', haul: 'e', cling: 's', melt: 'f', turn: 'f', dock: 'e', line: 'f',
 }
 
 describe('the one table of keys', () => {

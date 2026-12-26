@@ -1,5 +1,5 @@
-/* From outside: how far he may go from the middle of the picture before the view follows, in shares of the picture; from near it never has him further out than `keeps`. */
-export const EYES = { side: 0.36, up: 0.34, keeps: 0.44, eager: 1.6, lost: 2.4 } as const
+/* From outside: how far he may go from the middle of the picture before the view follows, in shares of the picture; from near it never has him further out than `keeps`. A thing `rim` cells outside it still counts as seen. */
+export const EYES = { side: 0.36, up: 0.34, keeps: 0.44, eager: 1.6, lost: 2.4, rim: 24 } as const
 /* On a place too large for one picture he comes to stand in the middle of it, so many cells from where he stepped out. */
 export const ROAMS = { side: 0.05, up: 0.16, from: 30, over: 360 } as const
 
@@ -14,8 +14,8 @@ export const BEYOND = { r: 400, all: 0.56, x: 230, y: 545, slide: 0.45, sky: 0.1
 /* How quickly the wall opens, in shares a second. */
 export const WALL = { opens: 2.2 } as const
 
-/* How much of the dark one sees: of the rooms, of their far ends, and of what floats there; and what no light has fallen on yet. */
-export const DARK = { hull: 1, rooms: 1.55, ends: 2.1, loose: 2.3, unseen: [5, 6, 12] } as const
+/* How much of the dark one sees: of the rooms, of their far ends, of what floats there, and of what floats outside in its own shade; and what no light has fallen on yet. */
+export const DARK = { hull: 1, rooms: 1.55, ends: 2.1, loose: 2.3, scrap: 3.4, unseen: [5, 6, 12] } as const
 
 /* The lamp over the mouth: how far before the hull it hangs, and how strong it falls on that and into the first room. */
 export const MOUTH = { z: 14, hull: 1.9, open: 1.5, room: 1.2, roomR: 60 } as const

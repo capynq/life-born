@@ -20,11 +20,12 @@ export interface GearRow {
   charge?: number
 }
 
-/* A new piece is one row here. The torch spares the living: it is never aimed at people. The ship's hooks reach in steps of space. */
+/* A new piece is one row here. The torch spares the living: it is never aimed at people. The ship's hooks reach in steps of space. The line answers no force: it is shot, and moves by its own rope. */
 export const PIECES = {
   torch: { forces: ['heat'], always: 'hand', spares: true, reach: 4, strength: 1 },
   hooks: { forces: ['pull'], always: 'belly', reach: 6.4, strength: 1 },
   glove: { forces: ['push'], reach: 120, strength: 165, charge: 0.3 },
+  line: { forces: [], reach: 215, strength: 1 },
   ball: { forces: ['water'], load: true, reach: 20, strength: 1 },
 } as const satisfies Record<string, GearRow>
 

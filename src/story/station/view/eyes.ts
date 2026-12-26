@@ -118,6 +118,12 @@ export class Eyes {
     }
   }
 
+  /* Whether a thing of the size `r` there is in the picture, or nearly. */
+  sees(x: number, y: number, r: number, w: number, h: number): boolean {
+    const [wide, high] = [w / 2 / this.z, h / 2 / this.z]
+    return Math.abs(x - this.x) < wide + r + EYES.rim && Math.abs(y - this.y) < high + r + EYES.rim
+  }
+
   /* The station's place at the picture's left and upper edge, on whole cells of the picture. */
   left(w: number): number {
     return Math.round((this.x - w / 2 / this.z) * this.z) / this.z

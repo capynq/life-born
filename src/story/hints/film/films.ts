@@ -46,6 +46,7 @@ function brings(k: Stage, x: number, to: { x: number; y: number }, from = 0.42, 
 
 export const FILMS: Record<Act | Variant, Film> = {
   dock: DOCKS,
+  line: STATION.hullLine,
 
   light: { lasts: 3.2, down: [0.22, 0.8], still: [0.1, 0.6], play: (k) => {
     const goes = k.at(0.3, 0.95)

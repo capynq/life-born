@@ -8,16 +8,18 @@ import { still, type Asked, type Walker } from '../walk/walker'
 import { isJob, type Job, type Yard } from '../yard/yard'
 import type { Carry } from './carry'
 import { ARM, type Load } from './carry.constants'
+import type { StationLine } from '../line/stationLine'
 import type { Lies, Lying } from './lying'
 import { KEYS, MOVES } from '../../flight/keys.constants'
 
-/* What his hand goes to: a thing, his ship, the bare end of a rod, or work at the yard. */
-type Goal = Load | 'ship' | 'rod' | Job
+/* What his hand goes to: a thing, his ship, the bare end of a rod, a line somebody left, or work at the yard. */
+type Goal = Load | 'line' | 'ship' | 'rod' | Job
 
 interface With {
   walker: Walker
   lying: Lying
   carry: Carry
+  line: StationLine
   relay: Relay | null
   yard: Yard | null
   input: Input
@@ -41,7 +43,7 @@ export class Errands {
   get reach(): Goal | null {
     const job = this.at.yard?.near(this.at.walker.middle)?.job
     /* A gap is for the torch, not for the hand. */
-    return this.at.lying.near(this.at.walker.middle, ARM.reach)?.load ?? (job === 'gap' ? null : job) ?? (this.byRod ? 'rod' : this.byShip ? 'ship' : null)
+    return this.at.lying.near(this.at.walker.middle, ARM.reach)?.load ?? (this.there('line') ? 'line' : null) ?? (job === 'gap' ? null : job) ?? (this.byRod ? 'rod' : this.byShip ? 'ship' : null)
   }
 
   /* He has the tip with him, and the place it belongs to is empty and near. */
@@ -81,6 +83,9 @@ export class Errands {
   there(what: Goal): boolean {
     if (isJob(what)) {
       return this.at.yard?.there(what, this.at.walker.middle) === true
+    }
+    if (what === 'line') {
+      return this.at.line.find.near(this.at.walker.middle, ARM.reach)
     }
     return what === 'ship' ? this.byShip : what === 'rod' ? this.byRod : this.at.lying.all.some((k) => k.load === what && near(k, this.at.walker.middle, ARM.reach))
   }
@@ -146,8 +151,11 @@ export class Errands {
     const ship = Math.abs(at.x - dock.x) < 24 && Math.abs(at.y - dock.y) < 46
     const { wants } = this
     const rod = wants !== null && near(wants, at, SETS.point)
-    this.goal = thing?.load ?? (rod ? 'rod' : ship ? 'ship' : null)
-    if (this.goal === 'rod' && this.plan.calls !== undefined) {
+    const left = this.at.line.find.near(at, ARM.beside)
+    this.goal = thing?.load ?? (left ? 'line' : rod ? 'rod' : ship ? 'ship' : null)
+    if (this.goal === 'line') {
+      this.at.walker.go(this.at.line.find.bit.x, this.at.line.find.bit.y)
+    } else if (this.goal === 'rod' && this.plan.calls !== undefined) {
       const { foot } = this.plan.calls
       this.at.walker.go(foot.x, foot.y)
     } else if (ship && thing === undefined) {
@@ -181,6 +189,10 @@ export class Errands {
         did('aboard')
         done()
       }
+      return
+    }
+    if (what === 'line') {
+      this.at.line.takes()
       return
     }
     const thing = this.at.lying.all.find((k) => k.load === what)

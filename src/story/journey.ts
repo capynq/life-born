@@ -19,6 +19,7 @@ import { RiverLog } from './river/keep/log'
 import { Gear } from './gear/gear'
 import { GLOVE, GLOVE_PLACE } from './glove/glove.constants'
 import type { Act } from './hints/cue'
+import { LINE, LINE_PLACE } from './line/line.constants'
 import type { Input } from './flight/input'
 import { Flight } from './flight/flight'
 import type { Needs } from './flight/needs'
@@ -112,6 +113,8 @@ export class Journey {
   first: { facts(is: StarFacts): StarFacts; put(flight: Flight, w: number, h: number): void } | null = null
   /* He wears the glove from the start, and a burning rock comes soon after he steps out. */
   rockFirst = false
+  /* He wears his line from the start. */
+  lineFirst = false
   /* The people of a star that has a yard. */
   makersOf: (sysId: number) => Makers | null
   readonly voyage: Voyage
@@ -303,6 +306,9 @@ export class Journey {
       this.gear.wear(GLOVE, GLOVE_PLACE)
       landings.land.danger.soon = true
     }
+    if (this.lineFirst) {
+      this.gear.wear(LINE, LINE_PLACE)
+    }
     const wet = wetWorldOf(system, cradle.wet)
     this.stay = { cradle, since, turn: () => (wet === undefined ? null : globes.turnOf(wet.id)), scene, landings, watch, finds, news, backdrop: new Backdrop() }
     return this.stay
@@ -314,7 +320,7 @@ export class Journey {
     const makers = this.makersOf(scene.flight.system.facts.sysId)
     finds.station = standsAt(finds.station, makers, scene.flight.system)
     return finds.station === undefined ? null : Post.at({
-      scene, globes, input, since, calm, did, makers, kept: finds.station, gives: this.setIn(cradle), year: () => link.frame?.worldYear ?? 0,
+      scene, globes, input, since, calm, did, makers, gear: this.gear, kept: finds.station, gives: this.setIn(cradle), year: () => link.frame?.worldYear ?? 0,
       around: () => this.voyage.around(cradle.hostId), renew: () => this.refresh(),
     })
   }

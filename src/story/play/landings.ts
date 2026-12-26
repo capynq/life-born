@@ -5,7 +5,8 @@ import { oldWorldOf } from '../glint/oldWorld'
 import { GROWTHS } from '../grow/grow.constants'
 import type { Input } from '../flight/input'
 import { RESTING } from '../flight/pilot'
-import type { Act, Cue, Place, Spot } from '../hints/cue'
+import type { Act, Cue, Place, Spot, Tells } from '../hints/cue'
+import type { Key } from '../hints/hints.constants'
 import { Touch } from '../touch/touch'
 import type { Near } from '../land/near/near'
 import { LandScene } from '../land/landScene'
@@ -15,6 +16,7 @@ import { FAR_INK } from '../paint/space'
 import { glowOf } from '../paint/worldPaint'
 import { globeTime, type World } from '../system/storySystem'
 import type { BeltPost } from '../belt/beltPost'
+import { toolOut } from '../station/line/tool'
 import type { Post } from '../station/post'
 import { smooth } from '../base/math'
 import type { Screen } from '../base/screen'
@@ -68,8 +70,9 @@ export class Landings implements Scene {
   private renewed = 0
   private nowS = 0
 
-  /* The overlay shows the tool in hand beside its key. */
-  readonly gear: LandPorts['gear']
+  /* The overlay shows the tool in hand beside its key; out on a hull that is what the key does there. */
+  gear: Tells['gear']
+  idle: Key | null = null
 
   constructor(private readonly ports: LandingPorts) {
     const { input, flight, calm, sow, runTo, finds, gear, deeds, rivers } = ports
@@ -187,6 +190,11 @@ export class Landings implements Scene {
   }
 
   step(dt: number): void {
+    const { stop, ports: { scene, input, post, belt, gear } } = this
+    const out = post?.out === true
+    const tool = out ? toolOut(post) : null
+    this.gear = tool ?? gear
+    this.idle = out && tool === null ? 'f' : null
     this.told.step(dt)
     if (this.world !== null) {
       this.ports.scene.voice?.rest()
@@ -201,7 +209,6 @@ export class Landings implements Scene {
       }
       return
     }
-    const { stop, ports: { scene, input, post, belt } } = this
     if (stop?.out === true) {
       scene.voice?.rest()
       this.touch.drop()

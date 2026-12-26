@@ -155,14 +155,20 @@ export class Yard {
     }
   }
 
+  /* Whether the key lights the flame here. `saved`: he drifts away, and his line may still bring him back. */
+  flames(walker: Walker, saved: boolean): boolean {
+    const { weld, plates: { rim } } = this
+    return rim !== null && (weld.busy || (!saved && Weld.reaches(rim, walker)))
+  }
+
   /* What he does with his hands on the plate and the flame. True while that has him, and he does not walk. */
-  works(dt: number, input: Input, at: Spot, walker: Walker): boolean {
+  works(dt: number, input: Input, at: Spot, { walker, saved }: { walker: Walker; saved: boolean }): boolean {
     const { plates, weld, folk } = this
     if (plates.step(dt, walker.on, walker.middle) && plates.rim !== null) {
       folk.cheer(plates.rim.middle, 90)
     }
     const { rim } = plates
-    if (input.took(KEYS.tool[0]) && rim !== null && weld.flame === null && (weld.busy || Weld.reaches(rim, walker))) {
+    if (rim !== null && weld.flame === null && this.flames(walker, saved) && input.took(KEYS.tool[0])) {
       weld.light(rim, walker, null)
     }
     const on = rim !== null && far(rim.nearest(at.x, at.y), at) < RIM.press

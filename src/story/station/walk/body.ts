@@ -1,7 +1,7 @@
 import { clamp } from '../../base/math'
 import { inBox } from '../plans/plan'
 import type { Solid } from './solid'
-import { BODY, DRAW, HANDS, LOST, PUFF, WALK } from './walk.constants'
+import { BODY, DRAW, HANDS, LOST, PUFF, SWUNG, WALK } from './walk.constants'
 
 export type Mode = 'stand' | 'air' | 'hold' | 'mast' | 'lost'
 
@@ -41,7 +41,7 @@ export function walk(on: Solid, b: Body, way: number, dt: number): void {
   if (up !== null && on.free(x, up)) {
     b.x = x
     b.y = up
-  } else if (on.free(x, b.y) && footing(on, x, b.y, WALK.drop) !== null) {
+  } else if (on.free(x, b.y) && (Math.abs(b.vx) > SWUNG.slide || footing(on, x, b.y, WALK.drop) !== null)) {
     b.x = x
     b.mode = 'air'
     b.vy = 0
@@ -75,7 +75,8 @@ export function gone(on: Solid, b: Body): boolean {
   }
   const roof = on.roofAt(b.x)
   const beside = Number.isNaN(roof) && Math.max(on.from - b.x, b.x - on.to) > LOST.side
-  const over = roof - b.y
+  /* Beyond its ends the hull is as high as there. */
+  const over = (Number.isNaN(roof) ? on.roofAt(clamp(b.x, on.from, on.to)) : roof) - b.y
   return !on.holds(b) && (beside || over > DRAW.far || over < -DRAW.under - LOST.below)
 }
 
@@ -119,9 +120,35 @@ export function fly(on: Solid, b: Body, push: number, dt: number): number | null
   } else {
     b.vy = 3
   }
-  if (b.vy > -HANDS.climb && !on.holds(b) && on.roofAt(b.x) - b.y > 24 && onMast(on, b)) {
+  if (b.vy > -HANDS.climb && Math.hypot(b.vx, b.vy) < SWUNG.slips && !on.holds(b) && on.roofAt(b.x) - b.y > 24 && onMast(on, b)) {
     Object.assign(b, { mode: 'mast', vx: 0, vy: 0 })
   }
+  return null
+}
+
+/* One step on his line: nothing holds him but that, and what he strikes throws him back. How hard he came down where he can stand, or null. */
+export function swung(on: Solid, b: Body, dt: number): number | null {
+  b.vy += on.drawAt(b.x, b.y) * dt
+  const x = b.x + b.vx * dt
+  if (on.free(x, b.y)) {
+    b.x = x
+  } else {
+    b.vx *= -SWUNG.wall
+  }
+  const y = b.y + b.vy * dt
+  if (on.free(b.x, y)) {
+    b.y = y
+    return null
+  }
+  const down = b.vy
+  if (down > 0 && down < SWUNG.stand && Math.abs(b.vx) < SWUNG.along) {
+    b.y = footing(on, b.x, b.y - 1, 4) ?? b.y
+    b.mode = 'stand'
+    b.vy = 0
+    return down
+  }
+  b.vy *= -SWUNG.skims
+  b.vx *= SWUNG.rubs
   return null
 }
 
@@ -171,7 +198,9 @@ export function climb(on: Solid, b: Body, up: number, dt: number): void {
   }
   const { y0, y1 } = mast
   b.vy += (-up * HANDS.climb - b.vy) * (1 - Math.exp(-dt * 6))
-  b.y = clamp(b.y + b.vy * dt, y1 + BODY.middle + 4, y0)
+  /* Caught above its tip he draws himself down to it. */
+  const top = Math.min(y1 + BODY.middle + 4, b.y + HANDS.climb * 2 * dt)
+  b.y = clamp(b.y + b.vy * dt, top, y0)
   b.x += (on.mastAt(b.y - BODY.middle) - b.x) * (1 - Math.exp(-dt * HANDS.grip))
   if (b.y >= y0) {
     Object.assign(b, { mode: 'stand', vy: 0 })

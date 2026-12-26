@@ -2,7 +2,7 @@ import { clamp, mix, smooth } from '../base/math'
 import type { Body } from './walk/body'
 import type { Ground, Spot } from './plans/plan'
 import type { Solid } from './walk/solid'
-import { BODY } from './walk/walk.constants'
+import { BODY, LEAP } from './walk/walk.constants'
 
 /* How long he drifts before a lamp comes, how it flies in cells a second and how near is there. */
 const AFTER_S = 1.4
@@ -113,9 +113,12 @@ export class Fetcher {
       this.long = 0
       return
     }
-    const v = clamp(d * FLY.ease, FLY.least, FLY.most * this.quick) * smooth(0, 1, this.lamp + 0.2)
-    this.x += (dx / d) * v * dt + b.vx * dt * smooth(200, 30, d)
-    this.y += (dy / d) * v * dt + b.vy * dt * smooth(200, 30, d)
+    const along = smooth(200, 30, d)
+    /* Whoever his line threw goes faster than any leap: it goes as fast as he does and gains on him. */
+    const thrown = Math.hypot(b.vx, b.vy)
+    const v = clamp(d * FLY.ease, FLY.least, FLY.most * this.quick) * smooth(0, 1, this.lamp + 0.2) + (thrown > LEAP.most ? thrown * (1 - along) : 0)
+    this.x += (dx / d) * v * dt + b.vx * dt * along
+    this.y += (dy / d) * v * dt + b.vy * dt * along
   }
 
   /* First the cord goes tight, then he comes along behind it in one wide bow, his feet down at the end. */

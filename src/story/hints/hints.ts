@@ -3,14 +3,17 @@ import type { Screen } from '../base/screen'
 import { Soft } from '../base/soft'
 import { Still } from '../base/still'
 import type { Lore } from '../lore/lore'
-import type { Act, Cue, Place, Tells } from './cue'
+import type { Act, Cue, Place, ReelSeen, Tells } from './cue'
 import { Reel } from './film/reel'
-import { AFTER, BACK, COMES, LINE, LINES, MANNERS, TOOL_SIGNS, PAIR, RESTS, THERE, TIMES, type Key, type Sign, type Told, type Way } from './hints.constants'
+import { AFTER, BACK, COMES, LINE, LINES, MANNERS, REEL_SIGN, TOOL_SIGNS, PAIR, RESTS, THERE, TIMES, type Key, type Sign, type Told, type Way } from './hints.constants'
 import { keyWay, mouseWay } from './manner'
 import { paintHint, paintLine } from './paintHints'
 
 const NONE: ReadonlySet<Key> = new Set()
 const backOf = (act: Act): number => BACK[act] ?? TIMES.back
+
+/* The picture beside the tool's key; what has a reel is the line. */
+const signOf = (gear: Tells['gear']): Sign => (gear?.reel == null ? TOOL_SIGNS[gear?.chosen ?? ''] ?? 'spark' : 'hook')
 
 /* One hint at a time beside the thing it is about: a moving picture of the act until one has done it a few times, then for a while the key alone; the picture comes back beside someone who hesitates. The line of keys stands above all the while. */
 export class Hints {
@@ -31,9 +34,12 @@ export class Hints {
   private readonly quiet = new Still()
   private shows: ReadonlySet<Key> = new Set()
   private t = 0
+  private dead: Key | null = null
 
   /* `hand` tells whether the mouse steers now, or the keys; `calm` asks for still pictures. */
   private tool: Sign = 'spark'
+  /* The reel of the tool he holds, if it has one. */
+  private wound: ReelSeen | null = null
 
   constructor(private readonly lore: Lore, private readonly hand: { mouse: boolean }, calm = false) {
     this.reel = new Reel(calm)
@@ -94,7 +100,9 @@ export class Hints {
   step(dt: number, scene: Tells): void {
     const { place = 'none' } = scene
     this.t += dt
-    this.tool = TOOL_SIGNS[scene.gear?.chosen ?? ''] ?? 'spark'
+    this.wound = scene.gear?.reel ?? null
+    this.tool = signOf(scene.gear)
+    this.dead = scene.idle ?? null
     const now = scene.cues?.() ?? []
     this.offered = now
     this.count(dt, now)
@@ -130,7 +138,7 @@ export class Hints {
       this.shows = new Set([mouseWay(film), keyWay(film)].flatMap(({ key, and = key }) => [key, and]))
     }
     if (this.line.x > 0.03) {
-      this.lineOf(s, share * moves, pressed, told(this.place))
+      this.lineOf(s, share * moves, pressed, told(this.place).filter(({ key }) => key !== this.dead))
     }
     if (film !== null && share > 0.03) {
       this.reel.paint(s, this.afar(film) ? { ...film, film: film.way ?? 'near' } : film, this.wayOf(film), share * moves)
@@ -164,7 +172,9 @@ export class Hints {
   private lineOf(s: Screen, gone: number, pressed: ReadonlySet<Key>, line: readonly Told[]): void {
     const { place, shows } = this
     const [share, less] = [clamp(this.line.x), gone].map((k) => Math.round(k * LINE.steps) / LINE.steps)
-    this.quiet.paint(s, `${place}|${this.hand.mouse}|${this.tool}|${line.length}|${share}|${less}|${[...shows].join()}|${[...pressed].join()}`, [0, LINE.rows], (p) => paintLine(p, place, share, shows, less, pressed, { line, mouse: this.hand.mouse, tool: this.tool }))
+    const { full, clicks } = this.wound ?? { full: 1, clicks: 0 }
+    const beside = { line, mouse: this.hand.mouse, tool: this.tool, full: Math.floor(full * REEL_SIGN.steps) / REEL_SIGN.steps, aside: clicks > 0 ? Math.round(Math.sin(clicks * REEL_SIGN.shakes) * REEL_SIGN.far) : 0 }
+    this.quiet.paint(s, `${place}|${this.hand.mouse}|${this.tool}|${beside.full}|${beside.aside}|${line.length}|${share}|${less}|${[...shows].join()}|${[...pressed].join()}`, [0, LINE.rows], (p) => paintLine(p, place, share, shows, less, pressed, beside))
   }
 
   private afar({ far = false }: Cue): boolean {

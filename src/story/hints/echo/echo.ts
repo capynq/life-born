@@ -103,7 +103,7 @@ export class Echo {
       this.rings.push({ at: scene.pin?.(x, y) ?? (() => ({ x, y })), s: 0 })
       this.no = null
     }
-    if (DOERS.has(key) && !does(scene.place ?? 'none', key)) {
+    if (DOERS.has(key) && (key === scene.idle || !does(scene.place ?? 'none', key))) {
       this.nay = key
       this.shook = 0
     }

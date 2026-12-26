@@ -13,7 +13,7 @@ import { PLATE } from './yard/yard.constants'
 const WORK: Record<Job, Act> = { hook: 'take', pile: 'take', seat: 'set', gap: 'weld' }
 const FOOTED = new Set(['stand', 'mast'])
 /* How each act looks out here. */
-const FILM: Partial<Record<Act, Moored>> = { take: 'hullTake', set: 'plate', stow: 'hullStow', aboard: 'hullBoard', spring: 'hullSpring', over: 'hullOver' }
+const FILM: Partial<Record<Act, Moored>> = { take: 'hullTake', set: 'plate', stow: 'hullStow', aboard: 'hullBoard', spring: 'hullSpring', over: 'hullOver', line: 'hullLine' }
 
 /* What can be done now on a dark station, each beside the thing it is about. */
 export class HullCues {
@@ -24,11 +24,16 @@ export class HullCues {
 
   all(): readonly Cue[] {
     const { walker, carry, fetcher, eyes, hands, errands, yard, plan: { dock } } = this.at
-    if (walker.bound || yard?.weld.busy === true || hands.pull !== null || !FOOTED.has(walker.body.mode) || fetcher.has || !eyes.zoom.rests) {
+    const { mode } = walker.body
+    if (walker.bound || walker.roped !== null || yard?.weld.busy === true || hands.pull !== null || fetcher.has || !eyes.zoom.rests) {
       return []
     }
     const m = walker.middle
-    const out = [this.thing(m), this.work(m), this.rod(m)].filter((k) => k !== null)
+    if (!FOOTED.has(mode)) {
+      const line = this.line(m, mode === 'lost' || walker.lostS > 0)
+      return line === null ? [] : [line]
+    }
+    const out = [this.left(m), this.thing(m), this.work(m), this.rod(m), this.line(m, false)].filter((k) => k !== null)
     if (walker.body.mode === 'mast') {
       return out
     }
@@ -45,11 +50,24 @@ export class HullCues {
     return out
   }
 
+  /* What is ringed for his hook; out of his depth it is all he has. */
+  private line(m: Spot, soon: boolean): Cue | null {
+    const { ringed } = this.at.line
+    return ringed === null ? null : { ...this.cue('line', m.x, m.y - CUE.him), clear: [], soon }
+  }
+
   /* Under him, or where the picture ends too soon for that, at his side: so his ship stays in sight. */
   private aside(m: Spot): Partial<Cue> {
     const him = this.onPicture(m.x, m.y)
     const hang = this.onPicture(m.x, m.y + CUE.hang).y
     return hang + CUE.sheet.h < this.at.h ? { hang } : { x: him.x + CUE.sheet.w, to: him }
+  }
+
+  /* The line that waits for him. */
+  private left(m: Spot): Cue | null {
+    const { line: { find }, errands } = this.at
+    const { reel, bit } = find
+    return find.near(m, CUE.near) ? { ...this.cue('take', reel.x, reel.y - CUE.over), ...this.to(bit.x, errands.there('line')), bears: 'reel', soon: true } : null
   }
 
   /* What lies there, also when it is up the mast he stands by. */

@@ -26,8 +26,7 @@ One small hurt ship in the player's own hands, in the same simulated universe Ex
 - `scan/space/`: the same scanner from the ship. `tells.ts` is what a body says of itself, one word from the sim's own facts, and which need it serves.
 - `lore/lore.ts`: what the pilot has learned, for the whole game: kinds of things scanned, acts done. `hints/`: moving pictures of what can be done now, each act done goes to `did`; the Loop paints them over every scene (`hints/CLAUDE.md`). `dash/answer/` and `dash/card/`: what a gauge or hurt part says when pointed at or low, and the marks by scanned worlds that help.
 - `flight/meeting/`: a world comes upon her: lifts or strikes.
-- `station/`: a dark station and its old chart; its own note.
-- `belt/`: the great rocks of an asteroid belt, where she hangs on by her hooks and he cuts ore; its own note.
+- `station/`: a dark station and its old chart; `line/`: his hook and rope; `belt/`: great rocks where she hangs on by her hooks and he cuts ore; a note each.
 - `glint/`: the old ship seen from space, a rare gleam at the very cell she lies on. The globe's worker offers dry cells (`bedsOf`), and `Glint.find` keeps a lit one for good when her world is first near (or landed on); every landing there but one on a mark comes down by her. Until she was read the scanner answers for that world with her outline and no word, and an empty lens socket shows that world, tiny.
 - `map/` and `jump/`: other stars; `map/CLAUDE.md` tells of both. `sky/`: the real gas and stars of the universe as her backdrop. `paint/`, `trail/`, `dash/`, `view/`: ship, rocks, trail, dashboard, camera.
 

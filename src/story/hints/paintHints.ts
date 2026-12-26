@@ -3,7 +3,7 @@ import { ringOf } from '../land/near/rings'
 import type { Screen } from '../base/screen'
 import { clearOfAll } from './near/clear'
 import type { Cue, Place } from './cue'
-import { INK, LEAVE_RING, LINE, LINES, SIGNS, SMALL, type Key, type Sign, type Told, type Way } from './hints.constants'
+import { INK, LEAVE_RING, LINE, LINES, REEL_SIGN, SIGNS, SMALL, type Key, type Sign, type Told, type Way } from './hints.constants'
 import { paintKey, roomOf, rowsAt } from './keycap'
 
 /* Seconds of one press, one hold and one stroke, and how far the hand goes in it. */
@@ -37,10 +37,13 @@ export interface Beside {
   line?: readonly Told[]
   mouse?: boolean
   tool?: Sign
+  /* How much of that picture is there, from below, and how far it is shaken aside. */
+  full?: number
+  aside?: number
 }
 
 /* The keys of a place, small and quiet, on one line; on snow as on the dark. Those the moving picture shows make room by `gone`; a `pressed` one lights up. */
-export function paintLine(p: Screen, place: Place, share: number, shown: ReadonlySet<Key> = NONE, gone = 0, pressed: ReadonlySet<Key> = NONE, { line = LINES[place], mouse = false, tool = 'spark' }: Beside = {}): void {
+export function paintLine(p: Screen, place: Place, share: number, shown: ReadonlySet<Key> = NONE, gone = 0, pressed: ReadonlySet<Key> = NONE, { line = LINES[place], mouse = false, tool = 'spark', full = 1, aside = 0 }: Beside = {}): void {
   const low = LINE.y + roomOf('wasd', 'small').h
   let x: number = LINE.x
   for (const { key, word, mouse: button } of line) {
@@ -60,7 +63,7 @@ export function paintLine(p: Screen, place: Place, share: number, shown: Readonl
         paintKey(p, too, 'small', { x: at + w + 1, y: low - roomOf(too, 'small').h, a, down: false })
       }
       if (sign !== null) {
-        paintSign(p, sign, at + w + LINE.word, low - sign.rows.length - 1, a)
+        paintSign(p, sign, at + w + LINE.word + aside, low - sign.rows.length - 1, a, full)
       }
       smallWord(p, word, at + caps + LINE.word, low - 9, a)
     }
@@ -110,9 +113,15 @@ function paintBeside(p: Screen, key: Key | undefined, size: 'small' | 'large', {
   }
 }
 
-function paintSign(p: Screen, { rows, c }: (typeof SIGNS)[Sign], x: number, y: number, a: number): void {
+function paintSign(p: Screen, { rows, c }: (typeof SIGNS)[Sign], x: number, y: number, a: number, full = 1): void {
   rowsAt(p, rows, x + 1, y + 1, INK.dark, a * 0.8)
-  rowsAt(p, rows, x, y, c, a)
+  if (full >= 1) {
+    rowsAt(p, rows, x, y, c, a)
+    return
+  }
+  const from = Math.round(rows.length * (1 - full))
+  rowsAt(p, rows.slice(0, from), x, y, c, a * REEL_SIGN.dim)
+  rowsAt(p, rows.slice(from), x, y + from, INK.letter, a)
 }
 
 /* The key, how it is used, and a little picture of what comes of it, over the thing it is about. */

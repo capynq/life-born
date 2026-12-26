@@ -116,7 +116,8 @@ describe('what her gauges tell in flight', () => {
     const voice = told(s)
     const { landings } = s.stay
     const ports = Reflect.get(landings, 'ports') as object
-    Reflect.set(landings, 'ports', { ...ports, post: { busy: true, out: true, step: () => undefined } })
+    const station = { walker: {}, line: { shot: { goes: false }, rescues: false, tool: null } }
+    Reflect.set(landings, 'ports', { ...ports, post: { busy: true, out: true, step: () => undefined, station, yard: null } })
     landings.step(1 / 60)
     expect([voice.answers.of, voice.card.open]).toEqual([null, 0])
   })

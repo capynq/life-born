@@ -17,10 +17,13 @@ export const PUFF = { push: 15, most: 34 } as const
 export const HANDS = { low: 1, high: 21, climb: 26, slows: 2.6, off: 26, mast: 5, foot: 8, grip: 14 } as const
 
 /* How his body turns in the air: softly, at most so far from upright, and from so far over the ground on he brings his feet down. From this speed on he turns once over himself; stepping down he hardly leans. */
-export const TURN = { eager: 4.2, most: 1.25, feet: 26, over: 47, lost: 0.55, fall: 0.3, rights: 0.55 } as const
+export const TURN = { eager: 4.2, most: 1.25, feet: 26, over: 47, lost: 0.55, fall: 0.3, rights: 0.55, roped: 7 } as const
 
 /* Out of reach of everything: so far beyond the hull he can only drift. No wall is thicker than `wall`. */
 export const LOST = { side: 26, below: 30, afterS: 0.5, wall: 80 } as const
+
+/* On his line, or thrown by it, he goes faster than any leap: from `slide` on he slides over an edge instead of stopping there, from `slips` on his hands do not hold a mast. On the line he comes to stand when he is slower than `stand` and `along`; else he skims off the hull, and off a wall, with so much of his speed. */
+export const SWUNG = { slide: 100, slips: 140, stand: 48, along: 80, skims: 0.4, rubs: 0.94, wall: 0.5 } as const
 
 /* A gap: so near him it begins, and up to so far it is one to be leapt over, looked for in such steps. */
 export const GAP = { brink: 9, most: 84, step: 4 } as const

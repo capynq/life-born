@@ -2,12 +2,12 @@
 id: LB-175
 title: Story: the hero first, with tools, weapons and trouble worth them
 kind: task
-status: next
+status: doing
 priority: P0
 size: L
 area: [ui]
 depends: [LB-169]
-owner:
+owner: claude
 created: 2026-12-26
 done:
 ---
@@ -19,7 +19,7 @@ This takes the place of the line in `docs/design/2026-12-25-story-gear.md` that 
 
 ## Steps, each a tool together with what it is for, each playable by itself
 
-- [ ] **1. The line** (pull). F shoots it at what is ringed the way he looks: he swings over a cleft or a strait, climbs a cliff, drags a lump or a boat, fetches someone out of the water. Out at a station it saves him when he drifts off. Three stages, each a new thing he can do: pulls small things, carries him, ties two things together.
+- [ ] **1. The line** (pull). *At stations and on hulls it is in the game: found at the first station's dock, swings, reels, catches and throws scrap. On the ground: being built. Not on belt rocks yet.* F shoots it at what is ringed the way he looks: he swings over a cleft or a strait, climbs a cliff, drags a lump or a boat, fetches someone out of the water. Out at a station it saves him when he drifts off. Three stages, each a new thing he can do: pulls small things, carries him, ties two things together.
 - [ ] **2. Beasts, and the spark rod** (shock, the first real weapon). Herds that graze, flee and follow; hunters that stalk him and the village at dusk. Heat scares, a push throws back, a spark stuns, food tames: one that is tamed carries him. A beast hurt is seen to be hurt; one killed is gone, and a village that lived by the herd minds.
 - [ ] **3. He can be hurt and gets better.** What hits him is seen on the suit (cracked glass, a torn sleeve, a limp), mended by himself, a villager or his ship. Falling is no end: he wakes at the nearest fire or aboard, and what he bore lies where he fell. Pieces of the suit found or made change what he can do: boots, glass, back.
 - [ ] **4. Old guards** in dead stations (with the weight and faults of LB-171): outwit, stun, or wake to his side.

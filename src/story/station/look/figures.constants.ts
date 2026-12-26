@@ -8,6 +8,8 @@ export const FLOAT = {
   leap: ['...wwwww......', '..wwwwwww.....', '..wwwwgggg....', '..wwwggglg....', '..wwwggggg....', '..swwwGGg.....', '...ssssss.....', '.prrrrrr..wbb.', 'ppPwwwwwwwwbb.', 'pppwwwwssss...', 'pPpwwsws......', 'pppwwsws......', '.ppwwwss......', '..wwwsss......', '..wwssss......', '.www.sss......', '.ww..ssb......', 'bbb..sbb......', 'bb............'],
   /* Both hands before him, knees up: he will land. */
   land: [...HEAD, '.prrrrrr..wbb.', 'ppPwwwwwwwwbb.', 'pppwwwwssss...', 'pPpwwsws......', 'pppwwsws......', '.ppwwwwwss....', '...wwwwwsss...', '....sss.sss...', '....ss..bbb...', '....bbb.......'].map((r) => r.padEnd(14, '.')),
+  /* On his line, both hands over his head on it, the legs trailing. */
+  hang: ['......bb......', '......bbw.....', '.......www....', '...wwwww.ww...', '..wwwwwww.ww..', '..wwwwgggg.w..', '..wwwggglg.w..', '..wwwggggg.w..', '..swwwGGg.ww..', '...ssssss.ww..', '.prrrrrrwww...', 'ppPwwwwwww....', 'pppwwwws......', 'pPpwwsws......', 'pppwwsws......', '.ppwwwss......', '..wwwsss......', '..wwssss......', '.www.sss......', '.ww..ssb......', 'bbb..sbb......', 'bb............'],
 } as const
 
 export interface SmallFigure { from: number; stand: readonly string[]; stride: readonly string[]; float: readonly string[] }

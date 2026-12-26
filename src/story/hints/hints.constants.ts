@@ -16,7 +16,7 @@ export interface Way {
   or?: Key
 }
 
-export type Sign = 'drop' | 'spark' | 'moon' | 'up' | 'down' | 'eye' | 'ship' | 'flame' | 'arc' | 'rounds' | 'stars' | 'leap' | 'hammer' | 'flower' | 'wave' | 'flask'
+export type Sign = 'drop' | 'spark' | 'moon' | 'up' | 'down' | 'eye' | 'ship' | 'flame' | 'arc' | 'rounds' | 'stars' | 'leap' | 'hammer' | 'flower' | 'wave' | 'flask' | 'hook'
 
 export interface Manner {
   mouse: Way
@@ -55,6 +55,7 @@ export const MANNERS: Record<Act, Manner> = {
   haul: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'e', how: 'hold' }, sign: 'ship' },
   cling: { mouse: { key: 's', how: 'hold' }, keys: { key: 's', how: 'hold' }, sign: 'down' },
   dock: { mouse: { key: 'e', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'ship' },
+  line: { mouse: { key: 'f', how: 'hold', and: 'wasd' }, keys: { key: 'f', how: 'hold', and: 'wasd' }, sign: 'hook' },
   melt: { mouse: { key: 'left', how: 'move' }, keys: { key: 'f', how: 'hold' }, sign: 'spark' },
 }
 
@@ -78,8 +79,8 @@ export const THERE: Way = { key: 'wasd', how: 'press' }
 
 /* Seconds a hint waits, by itself and for some acts; how often one does a thing until it rests; when it comes back beside someone who hesitates; and how long it stays before another may have its turn. The small key alone stands there until it was done `keys` times as often. */
 export const TIMES = { after: 0.45, rests: 3, keys: 2, back: 14, stays: 10, away: 5, fades: 9 } as const
-export const AFTER: Partial<Record<Act, number>> = { go: 3, walk: 1.2, aboard: 8, rise: 2, out: 0.8, over: 0.2, lay: 0, cling: 0, douse: 0.6, fling: 3, whole: 5, map: 6, dock: 0.3, leap: 1.2, skim: 0.6, turn: 0.8 }
-export const RESTS: Partial<Record<Act, number>> = { light: 1, walk: 1, scoop: 1, go: 2, land: 2, aboard: 2, sleep: 1, rise: 2, out: 1, whole: 2, map: 2, leap: 2, read: 2, cling: 4, skim: 2, dock: 2, turn: 2 }
+export const AFTER: Partial<Record<Act, number>> = { go: 3, walk: 1.2, aboard: 8, rise: 2, out: 0.8, over: 0.2, lay: 0, cling: 0, douse: 0.6, fling: 3, whole: 5, map: 6, dock: 0.3, leap: 1.2, skim: 0.6, turn: 0.8, line: 1.2 }
+export const RESTS: Partial<Record<Act, number>> = { light: 1, walk: 1, scoop: 1, go: 2, land: 2, aboard: 2, sleep: 1, rise: 2, out: 1, whole: 2, map: 2, leap: 2, read: 2, cling: 4, skim: 2, dock: 2, turn: 2, line: 3 }
 /* Once they are known these come no more, or only so late, and the key alone has no time of its own. */
 export const BACK: Partial<Record<Act, number>> = { scoop: Infinity }
 
@@ -110,7 +111,7 @@ export const LINES: Record<Place, readonly Told[]> = {
   stars: [{ key: 'q', word: 'read', mouse: 'right' }, { key: 'm', word: 'back' }],
   held: [{ key: 'e', word: 'out', mouse: 'left' }, { key: 'shift', word: 'leave' }, { key: 'wheel', word: 'system' }, { key: 'm', word: 'stars' }],
   hull: [{ key: 'ad', word: 'walk', mouse: 'left' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'hand', mouse: 'left' }, { key: 'f', word: '' }, { key: 'wheel', word: '' }],
-  mast: [{ key: 'wasd', word: 'climb', mouse: 'left' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'hand', mouse: 'left' }],
+  mast: [{ key: 'wasd', word: 'climb', mouse: 'left' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'hand', mouse: 'left' }, { key: 'f', word: '' }],
   gaze: [{ key: 'm', word: 'back' }],
 }
 export const LINE = { x: 9, y: 8, gap: 11, word: 4, a: 0.62, back: 5, rows: 44, steps: 100 } as const
@@ -124,6 +125,9 @@ export const GROUND_CUE = { ship: 40, pilot: 32, beside: 50, byHer: 8, out: 34, 
 
 /* A way as the four keys walk it, in cells: what counts as level with a place, how wide of an edge it goes if it can, and steps aslant between two edges no shorter than `step`. Only so many legs are laid at once. So far beside a leg he has left it, and a thing so far from where it was is another. */
 export const LEGS = { level: 4, wide: [2, 0], step: 12, most: 6, strays: 10, other: 12 } as const
+
+/* The little picture of the line beside its key: how dim it is where the reel is still empty, in how many steps it fills, and how a press too early shakes it. */
+export const REEL_SIGN = { dim: 0.28, steps: 18, shakes: 40, far: 1.6 } as const
 
 /* On the map: a hint takes a star with so much room about it, and stands under one that is so near the top. */
 export const MAP_CUE = { room: 30, over: 9, high: 74, under: 44 } as const
@@ -154,6 +158,7 @@ export const SIGNS: Record<Sign, { rows: readonly string[]; c: RGB }> = {
   flower: { rows: ['..##.##..', '.###.###.', '..#####..', '.###.###.', '..##.##..', '....#....', '.##.#.##.', '..#####..', '....#....'], c: [170, 232, 120] },
   flask: PICTURES.flask,
   wave: { rows: ['#....#...##..', '.#....#..####', '..#....#.####', '..#....#.####', '..#....#.####', '.#....#..####', '#....#...##..'], c: [150, 236, 246] },
+  hook: { rows: ['.......##', '......##.', '.....##..', '#...##...', '#..##....', '#.##....#', '###....##', '.######..', '..####...'], c: [255, 206, 112] },
   leap: { rows: ['........#..', '........#..', '###...#####', '.......###.', '####...###.', '......##.##', '.###.......'], c: [255, 232, 170] },
 }
 

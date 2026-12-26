@@ -13,6 +13,7 @@ import { WHOLE } from '../view/whole.constants'
 import { Berth } from './berth'
 import type { Load } from './loads/carry.constants'
 import { paintLeave } from '../hints/paintHints'
+import type { LandPorts } from '../land/ports'
 import { HullCues } from './hullCues'
 import type { StationKept } from './kept'
 import type { Plan } from './plans/plan'
@@ -36,6 +37,8 @@ export interface PostPorts {
   /* The game's own time when she came to this star. */
   since: number
   calm: boolean
+  /* What he wears and holds. */
+  gear?: LandPorts['gear']
   did(act: Act): void
   gives(load: Load): void
   /* The stars about this one, the nearest first. */
@@ -84,7 +87,7 @@ export class Post {
   }
 
   private constructor(private readonly ports: PostPorts, world: World) {
-    const { scene, input, calm, kept, did, gives, globes, since, around, makers, year } = ports
+    const { scene, input, calm, kept, gear, did, gives, globes, since, around, makers, year } = ports
     const { flight } = scene
     this.yard = kept.yard === undefined || makers === null ? null : new Yard(kept.yard, makers, year, calm)
     this.view = this.yard === null ? null : new YardView(this.yard, calm)
@@ -97,7 +100,7 @@ export class Post {
     const light = Math.atan2(-world.y, -world.x)
     this.made = this.make(far, { x: Math.cos(light) * 0.62, y: Math.min(-0.3, Math.sin(light) * 0.75) })
     this.station = new StationScene({
-      input, calm, kept, sheets: this.sheets, far, yard: this.yard, view: this.view, zoom: this.berth.zoom, did, gives, around,
+      input, calm, kept, sheets: this.sheets, far, yard: this.yard, view: this.view, zoom: this.berth.zoom, gear, did, gives, around,
       sky: (s) => scene.sky(s),
       world: (r, nowS) => globes.world(world.id, r, Math.atan2(-world.y, -world.x), globeTime(since, flight.t), nowS),
       ship: (s, X, Y, g) => scene.lying(s, X + this.plan.dock.x * g, Y + this.plan.dock.y * g, { size: g }),

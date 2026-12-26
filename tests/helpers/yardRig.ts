@@ -4,6 +4,7 @@ import { newYard, workOf } from '../../src/story/station/yard/growth'
 import { YARD } from '../../src/story/station/yard/growth.constants'
 import { Yard, type Makers } from '../../src/story/station/yard/yard'
 import { peopleOf } from './shipRig'
+import type { StationPorts } from '../../src/story/station/stationScene'
 import { onFoot, type OnFoot } from './stationRig'
 
 const CIV = 3
@@ -25,7 +26,7 @@ export const yardOf = (grown: number, calm = false): { yard: Yard; kept: Station
 }
 
 /* A pilot on a living yard, its ship `grown` so far. */
-export function onYard(grown: number, calm = false): OnYard {
+export function onYard(grown: number, calm = false, more: Partial<StationPorts> = {}): OnYard {
   const { yard, kept, year } = yardOf(grown, calm)
-  return { ...onFoot(kept, calm, { sheets: yard.sheets, far: yard.far, yard }), yard, year }
+  return { ...onFoot(kept, calm, { sheets: yard.sheets, far: yard.far, yard, ...more }), yard, year }
 }

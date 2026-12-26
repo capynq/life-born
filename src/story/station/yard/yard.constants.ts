@@ -24,3 +24,6 @@ export const LEAVES = { waits: 3.2, backs: 8, goes: 9, out: 1110, turnsS: 1.2 } 
 
 /* From where one sees it: the middle of the picture, how small all of it is, and how soon one is there. */
 export const WIDE = { x: 640, y: -170, z: 1 / 3, eager: 0.7, after: 0.8 } as const
+
+/* The flame, as what the tool's key does at a rim. */
+export const FLAME = { chosen: 'torch' } as const

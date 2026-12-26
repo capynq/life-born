@@ -1,4 +1,4 @@
-import { hash } from '../../base/math'
+import { hash, hex } from '../../base/math'
 import { FLAME } from '../../hands/things/inks.constants'
 import { paintSmall } from '../../station/look/small'
 import { gladness, ore, ring, ship, space } from './cast'
@@ -8,7 +8,7 @@ import type { Film } from './films'
 import type { Stage } from './stage'
 
 /* The same acts out on a station, where he is seen from the side, has next to no weight, and what he takes comes along on a cord. */
-export type Moored = 'hullNear' | 'hullShip' | 'mast' | 'hullTake' | 'hullOut' | 'hullBoard' | 'hullStow' | 'hullSpring' | 'hullOver' | 'rod' | 'plate'
+export type Moored = 'hullNear' | 'hullShip' | 'mast' | 'hullTake' | 'hullOut' | 'hullBoard' | 'hullStow' | 'hullSpring' | 'hullOver' | 'rod' | 'plate' | 'hullLine'
 
 interface Spot {
   x: number
@@ -73,6 +73,9 @@ const walks = (k: Stage, x: number, f: number, left = false): void => hero(k, x,
 const led = (play: Film['play'], key?: 'w'): Film => ({ lasts: 2.8, down: [0.12, 0.72], still: [0.1, 0.8], only: (_, toward) => key ?? toward, play })
 
 const POLE = { x: 34, tip: 5 } as const
+/* A mast's end over a gap, and he swings below it from one side to the other. */
+const SWUNG = { top: { x: 29, y: 6 }, from: 9, to: 49, short: 6 } as const
+const ROPE = hex('#e8d29a')
 const SIDE = { x: 33, gap: { x0: 40, y0: 10, x1: 52, y1: 22 } } as const
 
 /* A leap, `up` of it done: how he holds himself. */
@@ -166,6 +169,29 @@ export const STATION: Record<Moored, Film> = {
   hullOver: { lasts: 3, down: [0.14, 0.42], still: [0.32, 0.62], only: (_, toward) => toward, play: (k) => {
     deck(k, [21, 40])
     leaps(k, 13, 48, 14)
+  } },
+
+  hullLine: { lasts: 3.4, down: [0.16, 0.66], still: [0.36, 0.56], play: (k) => {
+    const { top, from, to, short } = SWUNG
+    const [flies, f] = [k.at(0.16, 0.28), k.at(0.3, 0.68)]
+    const [dx, dy] = [from - top.x, FEET - 9 - top.y]
+    const a = Math.atan2(dx, dy) * (1 - 2 * f)
+    const r = Math.hypot(dx, dy) - arc(f) * short
+    const him = f < 1 ? { x: top.x + Math.sin(a) * r, y: top.y + Math.cos(a) * r + 9 } : { x: to, y: FEET }
+    const tip = { x: from + (top.x - from) * flies, y: FEET - 9 + (top.y - FEET + 9) * flies }
+    deck(k, [17, 41])
+    for (let y = 0; y <= top.y; y++) {
+      k.s.ink(top.x, y, EDGE)
+      k.s.ink(top.x + 1, y, PLATES[y % 5 === 0 ? 2 : 0])
+    }
+    if (flies > 0 && f < 1) {
+      k.s.stroke(him.x, him.y - 13, tip.x, tip.y, ROPE)
+    }
+    if (flies < 1) {
+      ring(k, top.x, top.y, 5)
+    }
+    const hangs = f > 0 && f < 1
+    hero(k, him.x, him.y, { arms: hangs, lift: hangs ? (0.5 - f) * 160 : undefined, bent: f >= 1 && k.f < 0.76 })
   } },
 
   rod: { lasts: 3.6, down: [0.28, 0.4], still: [0.2, 0.84], play: (k) => {

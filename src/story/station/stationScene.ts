@@ -2,6 +2,7 @@ import { clamp, mix } from '../base/math'
 import { Dissolve } from '../base/dissolve'
 import { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
+import { KEYS } from '../flight/keys.constants'
 import type { Sheet } from '../globes/globeClient'
 import { paintPointer } from '../paint/pointer'
 import type { Scene } from '../play/scene'
@@ -13,6 +14,9 @@ import { Feats } from './feats'
 import { Hands, type Spot } from './hands'
 import type { StationKept } from './kept'
 import { Lying } from './loads/lying'
+import { paintSmallLine } from './line/paintLine'
+import type { Worn } from './line/find'
+import { StationLine } from './line/stationLine'
 import { Relay, type Nearby } from './relay/relay'
 import { enlarge } from '../base/enlarge'
 import { laySky, layWorld, worldR } from './view/beyond'
@@ -55,8 +59,10 @@ export interface StationPorts {
   around(): readonly Nearby[]
   /* What has been set where it belongs. */
   gives(load: Load): void
+  /* What he wears; without it there is no line for him. */
+  gear?: Worn
   /* An act the hints show was done. */
-  did(act: 'spring' | 'over' | 'take' | 'set' | 'weld' | 'stow' | 'aboard'): void
+  did(act: 'line' | 'spring' | 'over' | 'take' | 'set' | 'weld' | 'stow' | 'aboard'): void
   /* He is back in her. */
   done(): void
 }
@@ -73,6 +79,7 @@ export class StationScene implements Scene {
   readonly carry: Carry
   readonly fetcher: Fetcher
   readonly lying: Lying
+  readonly line: StationLine
   /* How far the wall towards us is open. */
   open = 0
   t = 0
@@ -114,10 +121,11 @@ export class StationScene implements Scene {
     this.lying.see(0)
     this.walker = new Walker(on, calm)
     ports.yard?.bears(this.walker)
+    this.line = new StationLine({ walker: this.walker, input: ports.input, lying: this.lying, carry: this.carry, gear: ports.gear, calm, sees: (x, y, r) => this.eyes.sees(x, y, r, this.w, this.h), flames: () => ports.yard?.flames(this.walker, this.line.rescues) === true, did: ports.did })
     this.eyes = new Eyes(plan, calm, ports.zoom)
     this.relay = plan.calls === undefined ? null : new Relay(plan.calls, kept, ports.around)
     const { walker, lying, carry, relay } = this
-    this.errands = new Errands({ walker, lying, carry, relay, yard: ports.yard, input: ports.input, did: ports.did, done: ports.done }, plan)
+    this.errands = new Errands({ walker, line: this.line, lying, carry, relay, yard: ports.yard, input: ports.input, did: ports.did, done: ports.done }, plan)
   }
 
   /* He steps out of her onto the clamp. */
@@ -130,6 +138,7 @@ export class StationScene implements Scene {
     this.open = 0
     this.skyDue = true
     this.errands.goal = null
+    this.line.rest()
     this.hands.forget()
   }
 
@@ -167,8 +176,8 @@ export class StationScene implements Scene {
   }
 
   private get who(): { x: number; y: number; inside: boolean; lost: boolean } {
-    const { walker } = this
-    return { ...walker.middle, inside: walker.inside && !this.fetcher.has, lost: walker.body.mode === 'lost' }
+    const { walker, line: { view } } = this
+    return { ...(view ?? walker.middle), inside: walker.inside && !this.fetcher.has, lost: view !== null || walker.body.mode === 'lost' }
   }
 
   /* Where the pointer stands on the station. */
@@ -184,21 +193,26 @@ export class StationScene implements Scene {
   }
 
   step(dt: number): void {
-    const { walker, hands, fetcher, loose, eyes, carry, ports } = this
+    const { walker, hands, fetcher, loose, eyes, carry, line, ports } = this
     this.t += dt
     eyes.zoom.step(dt)
     ports.yard?.step(dt, walker.middle)
-    const welds = ports.yard?.works(dt, ports.input, this.pointer, walker) === true
+    const welds = ports.yard?.works(dt, ports.input, this.pointer, { walker, saved: line.rescues }) === true
     const asked = welds ? still() : hands.read(dt, this.pointer, walker)
     if (welds) {
       hands.pull = null
+      line.stops(dt)
     } else if (fetcher.has) {
       hands.pull = null
+      line.stops(dt)
       walker.right(dt)
     } else {
-      this.errands.step(asked, hands.clicked)
-      walker.step(dt, asked)
+      this.goes(dt, asked)
     }
+    /* What nobody took is gone with its step: it does nothing later. */
+    ports.input.took(KEYS.hand[0])
+    ports.input.took(KEYS.tool[0])
+    line.after(dt)
     this.fetch(dt)
     const feat = welds ? null : this.feats.step(walker)
     if (feat !== null) {
@@ -217,6 +231,18 @@ export class StationScene implements Scene {
     this.open = clamp(this.open + (this.who.inside ? dt : -dt) * WALL.opens)
   }
 
+  /* On his line the keys are the line's. */
+  private goes(dt: number, asked: Asked): void {
+    const { line, walker, hands, errands } = this
+    if (line.before(dt, asked)) {
+      hands.pull = null
+      walker.step(dt, still())
+      return
+    }
+    errands.step(asked, hands.clicked)
+    walker.step(dt, asked)
+  }
+
   /* She leaves, and he stands and looks: then one sees all of it. */
   private farewell({ side, spring, up }: Asked): Spot | null {
     const leaving = this.ports.yard?.leaving ?? null
@@ -232,7 +258,7 @@ export class StationScene implements Scene {
     const { fetcher, walker, ports: { kept } } = this
     const { homeward } = this.errands
     const to = fetcher.to(walker, homeward)
-    if (!fetcher.step(dt, walker.body, walker.lostS, to, homeward && walker.body.mode === 'stand')) {
+    if (!fetcher.step(dt, walker.body, this.line.saves ? 0 : walker.lostS, to, homeward && walker.body.mode === 'stand')) {
       return
     }
     walker.put(to.x, to.y)
@@ -352,6 +378,7 @@ export class StationScene implements Scene {
   /* He himself, as small as all of it. */
   him(s: Screen, X: number, Y: number, z: number): void {
     paintSmallPilot(s, this.walker, X, Y, z)
+    paintSmallLine(s, X, Y, z, this.line)
   }
 
   /* What shines of itself. X, Y is where the station's middle stands. */
@@ -373,14 +400,14 @@ export class StationScene implements Scene {
   }
 
   private get shown(): Shown {
-    const { walker, loose, carry, fetcher, hands, t, ports } = this
+    const { walker, loose, carry, fetcher, hands, line, t, ports } = this
     const lying: Shown['lying'][number][] = []
     for (const { load, x, y } of this.lying.all) {
       if (load !== 'small') {
         lying.push({ is: load, x, y, turn: load === 'chart' ? 0 : load === 'tip' ? TIP_LIES : Math.sin(t * 0.13 + x) * 0.6 })
       }
     }
-    return { walker, loose, carry, fetcher, hands, lying, small: carry.has('small') ? null : ports.kept.small, t, calm: ports.calm }
+    return { walker, loose, carry, fetcher, hands, line, lying, small: carry.has('small') ? null : ports.kept.small, t, calm: ports.calm }
   }
 
   pointerOn(s: Screen): void {
