@@ -61,6 +61,7 @@ export const MANNERS: Record<Act, Manner> = {
   line: { mouse: { key: 'f', how: 'hold', and: 'wasd' }, keys: { key: 'f', how: 'hold', and: 'wasd' }, sign: 'hook' },
   reel: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'hook' },
   melt: { mouse: { key: 'left', how: 'move' }, keys: { key: 'f', how: 'hold' }, sign: 'spark' },
+  steer: { mouse: { key: 'wasd', how: 'hold' }, keys: { key: 'wasd', how: 'hold' }, sign: 'home' },
   visit: { mouse: { key: 'left', how: 'press' }, keys: { key: 'wasd', how: 'hold' }, sign: 'home' },
 }
 
@@ -121,6 +122,7 @@ export const LINES: Record<Place, readonly Told[]> = {
   held: [{ key: 'e', word: 'out', mouse: 'left' }, { key: 'shift', word: 'leave' }, { key: 'zoom', word: 'system', mouse: 'wheel' }, { key: 'm', word: 'stars' }],
   hull: [{ key: 'ad', word: 'walk', mouse: 'left' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'hand', mouse: 'left' }, { key: 'f', word: '' }, { key: 'zoom', word: '', mouse: 'wheel' }],
   mast: [{ key: 'wasd', word: 'climb', mouse: 'left' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'hand', mouse: 'left' }, { key: 'f', word: '' }],
+  drawn: [{ key: 'wasd', word: 'steer' }, { key: 'zoom', word: '', mouse: 'wheel' }],
   gaze: [{ key: 'm', word: 'back' }],
 }
 export const LINE = { x: 9, y: 8, gap: 11, word: 4, a: 0.62, back: 5, rows: 44, steps: 100 } as const

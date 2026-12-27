@@ -1,5 +1,6 @@
 import { clamp } from '../../base/math'
 import { inBox } from '../plans/plan'
+import { AFLOAT, BOOTS } from '../weight/weight.constants'
 import type { Solid } from './solid'
 import { BODY, DRAW, HANDS, LOST, PUFF, SWUNG, WALK } from './walk.constants'
 
@@ -15,6 +16,8 @@ export interface Body {
   /* Holding: how high the edge is that he draws himself up on, or NaN for a bare wall; and on which side it is. */
   edge: number
   side: number
+  /* He leapt where he weighs little or nothing: his boots hold him no more, and only the place itself draws him. */
+  bare?: boolean
 }
 
 /* What is under his soles, on either side of him. */
@@ -32,7 +35,8 @@ export function walk(on: Solid, b: Body, way: number, dt: number): void {
     b.vy = 0
     return
   }
-  b.vx += (way * WALK.pace - b.vx) * (1 - Math.exp(-dt * WALK.ease))
+  const pace = WALK.pace * BOOTS.pace[on.weightAt(b.x, b.y - BODY.middle)]
+  b.vx += (way * pace - b.vx) * (1 - Math.exp(-dt * WALK.ease))
   if (way === 0 && Math.abs(b.vx) < WALK.least) {
     b.vx = 0
   }
@@ -86,11 +90,18 @@ function onMast(on: Solid, b: Body): boolean {
   return f > 0.12 && f < 0.97 && Math.abs(b.x - on.mastAt(y)) < HANDS.mast
 }
 
-/* One step through the air. `push` -1 to 1 is what the jets are asked for. How hard he came down, or null while he has not. */
-export function fly(on: Solid, b: Body, push: number, dt: number): number | null {
-  b.vy += on.drawAt(b.x, b.y) * dt
+/* He weighs nothing where he is, and nothing holds him. */
+export const afloat = (on: Solid, { bare, x, y }: Body): boolean => bare === true && on.weightAt(x, y - BODY.middle) === 'none'
+
+/* One step through the air. `push` -1 to 1 is what the jets are asked for along, and `sink` the same downward: that they give only to one who is bare. How hard he came down, or null while he has not. */
+export function fly(on: Solid, b: Body, push: number, dt: number, sink = 0): number | null {
+  const floats = afloat(on, b)
+  b.vy += on.drawAt(b.x, b.y, b.bare) * dt
   if (push !== 0 && b.vx * push < PUFF.most) {
     b.vx += push * PUFF.push * dt
+  }
+  if (b.bare === true && b.vy * sink < PUFF.most) {
+    b.vy += sink * PUFF.push * dt
   }
   const x = b.x + b.vx * dt
   if (on.free(x, b.y)) {
@@ -102,7 +113,7 @@ export function fly(on: Solid, b: Body, push: number, dt: number): number | null
       Object.assign(b, { mode: 'hold', side, edge, vx: 0, vy: 0 })
       return null
     }
-    if (push === side && wallBeside(on, b, side) && b.vy > -HANDS.climb) {
+    if ((push === side || floats) && wallBeside(on, b, side) && b.vy > -HANDS.climb) {
       Object.assign(b, { mode: 'hold', side, edge: NaN, vx: 0 })
       return null
     }
@@ -118,7 +129,7 @@ export function fly(on: Solid, b: Body, push: number, dt: number): number | null
     b.vy = 0
     return fast
   } else {
-    b.vy = 3
+    b.vy = floats ? Math.max(AFLOAT.least, -b.vy * AFLOAT.back) : 3
   }
   if (b.vy > -HANDS.climb && Math.hypot(b.vx, b.vy) < SWUNG.slips && !on.holds(b) && on.roofAt(b.x) - b.y > 24 && onMast(on, b)) {
     Object.assign(b, { mode: 'mast', vx: 0, vy: 0 })
@@ -128,7 +139,7 @@ export function fly(on: Solid, b: Body, push: number, dt: number): number | null
 
 /* One step on his line: nothing holds him but that, and what he strikes throws him back. How hard he came down where he can stand, or null. */
 export function swung(on: Solid, b: Body, dt: number): number | null {
-  b.vy += on.drawAt(b.x, b.y) * dt
+  b.vy += on.drawAt(b.x, b.y, b.bare) * dt
   const x = b.x + b.vx * dt
   if (on.free(x, b.y)) {
     b.x = x

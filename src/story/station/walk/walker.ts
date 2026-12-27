@@ -1,12 +1,14 @@
 import { clamp, smooth, TAU, turnTo } from '../../base/math'
-import { climb, fly, gone, hold, mount, swung, walk, type Body } from './body'
+import { afloat, climb, fly, gone, hold, mount, swung, walk, type Body } from './body'
 import { NAY } from '../../land/pilot/pilot.constants'
 import type { Pull } from '../../leap/pull'
 import { alongMast, hangs } from './holds'
+import { Float } from '../weight/float'
+import { byHull, offHand } from '../weight/pushOff'
 import { grownTo, offWall, pulledOff, springOf, type Spring } from './leap'
 import { Roads, type Move } from './roads'
 import type { Solid } from './solid'
-import { HANDS, LEAP, LOST, TURN, WALK } from './walk.constants'
+import { LEAP, LOST, TURN, WALK } from './walk.constants'
 
 /* So many ways to leap he weighs in one step of time, and so often he starts anew on one errand. */
 const THOUGHTS = 8
@@ -62,6 +64,7 @@ export class Walker {
   private over = 0
   private overS = 1
   private airS = 0
+  readonly float: Float
   private readonly roads: Roads
   private goal: { x: number; y: number } | null = null
   private move: Move | null = null
@@ -74,6 +77,7 @@ export class Walker {
   /* `calm`: he never turns over. */
   constructor(readonly on: Solid, private readonly calm: boolean) {
     this.roads = new Roads(on)
+    this.float = new Float(on, this.body)
     this.start()
   }
 
@@ -130,7 +134,7 @@ export class Walker {
   }
 
   put(x: number, y: number): void {
-    Object.assign(this.body, { mode: 'stand', x, y, vx: 0, vy: 0, edge: NaN })
+    Object.assign(this.body, { mode: 'stand', x, y, vx: 0, vy: 0, edge: NaN, bare: false })
     Object.assign(this.stood, { x, y })
     this.lostS = 0
   }
@@ -147,6 +151,7 @@ export class Walker {
     this.asked = a.spring && !this.down ? 0 : this.asked + dt
     this.down = a.spring
     this.dip *= Math.exp(-dt * 5)
+    Object.assign(this.float.jets, { x: 0, y: 0 })
     if (b.mode === 'stand') {
       this.onFeet(dt, a)
     } else if (b.mode === 'hold' || b.mode === 'mast') {
@@ -179,7 +184,7 @@ export class Walker {
       return
     }
     if (this.asked < LEAP.early) {
-      this.leap(springOf(LEAP.tap, a.side))
+      this.leap(springOf(LEAP.tap, a.side, this.float.lean))
       this.grows = 0
       return
     }
@@ -204,6 +209,7 @@ export class Walker {
     Object.assign(this.stood, { x: b.x, y: b.y })
     this.airS = 0
     this.leapt = false
+    b.bare = false
   }
 
   /* His line has bitten: whatever he did or wherever he drifted, it has him now. */
@@ -215,12 +221,13 @@ export class Walker {
     this.lostS = 0
     this.leapt = true
     this.roped = to
-    Object.assign(this.body, { mode: 'air', edge: NaN })
+    Object.assign(this.body, { mode: 'air', edge: NaN, bare: this.float.frees })
   }
 
-  leap(s: Spring): void {
+  /* `sent`: he goes where he was sent, and his boots draw him down there. */
+  leap(s: Spring, sent = false): void {
     const b = this.body
-    Object.assign(b, { mode: 'air', vx: s.vx + b.vx * 0.3, vy: s.vy, edge: NaN })
+    Object.assign(b, { mode: 'air', vx: s.vx + b.vx * 0.3, vy: s.vy, edge: NaN, bare: !sent && this.float.frees })
     this.asked = Infinity
     this.grows = null
     this.crouch = 0
@@ -235,9 +242,8 @@ export class Walker {
 
   /* Whether he goes once over himself on the way, and how long he has for it. */
   private turns({ vx, vy }: Spring): void {
-    const { x, y } = this.body
     this.over = !this.calm && Math.hypot(vx, vy) > TURN.over && Math.abs(vx) > 14 ? Math.sign(vx) : 0
-    this.overS = Math.max(1.4, (-2 * vy) / Math.max(6, this.on.drawAt(x, y)))
+    this.overS = this.float.overS(vy)
   }
 
   /* While the key is still down the leap he is in goes harder, the way he pushes. */
@@ -246,13 +252,14 @@ export class Walker {
     if (this.grows === null) {
       return
     }
-    if (!a.spring || this.grows >= LEAP.holdS || b.vy > -LEAP.least / 2) {
+    if (!a.spring || this.grows >= LEAP.holdS || this.float.spent(b)) {
       this.grows = null
       return
     }
-    const was = springOf(grownTo(this.grows), a.side)
+    const { lean } = this.float
+    const was = springOf(grownTo(this.grows), a.side, lean)
     this.grows += dt
-    const now = springOf(grownTo(this.grows), a.side)
+    const now = springOf(grownTo(this.grows), a.side, lean)
     b.vx += now.vx - was.vx
     b.vy += now.vy - was.vy
     this.turns(b)
@@ -265,7 +272,7 @@ export class Walker {
       return
     }
     if (off || (a.loosed && a.drawn !== null && a.drawn.power > 0)) {
-      const s = a.loosed && a.drawn !== null ? offWall(b, pulledOff(a.drawn)) : { vx: (b.mode === 'hold' ? -b.side : a.side) * HANDS.off, vy: -HANDS.off }
+      const s = a.loosed && a.drawn !== null ? offWall(b, pulledOff(a.drawn)) : offHand(this.on, b, a)
       this.leap(s)
       const x = b.x + Math.sign(s.vx) * 2
       b.x = this.on.free(x, b.y) ? x : b.x
@@ -296,13 +303,20 @@ export class Walker {
     this.airS += dt
     this.grow(dt, a)
     const push = a.side || (this.move?.kind === 'leap' ? this.move.push : 0)
-    const fast = this.roped === null ? fly(this.on, b, push, dt) : swung(this.on, b, dt)
+    const off = this.roped === null && this.asked < LEAP.early && afloat(this.on, b) ? byHull(this.on, b, a) : null
+    if (off !== null) {
+      this.leap(off)
+    }
+    /* The key that is still down from his leap blows no jet. */
+    const sink = b.bare !== true || a.spring ? 0 : -a.up
+    Object.assign(this.float.jets, this.roped === null ? { x: push, y: sink } : null)
+    const fast = this.roped === null ? fly(this.on, b, push, dt, sink) : swung(this.on, b, dt)
     if (fast !== null) {
       this.dip = clamp(0.3 + fast / 60)
       this.over = 0
       this.move = null
     }
-    this.lostS = this.roped === null && gone(this.on, b) ? this.lostS + dt : 0
+    this.lostS = this.roped === null && (gone(this.on, b) || this.float.hangs(dt)) ? this.lostS + dt : 0
     if (this.lostS > LOST.afterS) {
       b.mode = 'lost'
       this.stop()
@@ -328,7 +342,7 @@ export class Walker {
           return 0
         }
         b.vx = 0
-        this.leap(this.move.spring)
+        this.leap(this.move.spring, true)
       } else {
         this.move = null
       }

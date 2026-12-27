@@ -6,6 +6,7 @@ import { paintFigure } from '../look/figure'
 import { FLOAT, SMALL, type SmallFigure } from '../look/figures.constants'
 import { BODY as SOLES } from '../walk/walk.constants'
 import type { Walker } from '../walk/walker'
+import { lightStep, paintJets, paintSoles } from '../weight/boots'
 
 const FEET = 24
 const PLAIN = 0.7
@@ -38,12 +39,14 @@ export function paintPilot(s: Screen, w: Walker, X: number, Y: number): void {
   const { x, y, mode } = w.body
   /* His arms on the line make him longer, and his middle stays where it is. */
   const longer = w.roped === null ? 0 : rows.length / 2 - BODY_MIDDLE
-  const cy = Y + Math.floor(y) - (longer === 0 ? rows.length / 2 : BODY_MIDDLE + longer * Math.cos(w.turn))
+  paintJets(s, w, X, Y)
+  const cy = Y + Math.floor(y - lightStep(w)) - (longer === 0 ? rows.length / 2 : BODY_MIDDLE + longer * Math.cos(w.turn))
   const cx = X + Math.floor(x) + longer * Math.sin(w.turn)
   paintFigure(s, rows, cx, mode === 'stand' ? Math.ceil(cy) : cy, w.turn, w.left)
   const [hx, hy] = [w.left ? -4 : 4, longer - 5]
   const [c, n] = [Math.cos(w.turn), Math.sin(w.turn)]
   s.glow(cx + hx * c - hy * n, cy + hx * n + hy * c, 8, GLASS_LIGHT, 0.38, 4)
+  paintSoles(s, w, X, Y)
 }
 
 /* Which way he is drawn from afar: on his feet, in his stride, or afloat. */

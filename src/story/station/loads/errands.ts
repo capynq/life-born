@@ -3,11 +3,13 @@ import { Passed } from '../../base/passed'
 import type { Plan, Spot } from '../plans/plan'
 import type { Relay } from '../relay/relay'
 import { SETS } from '../relay/relay.constants'
+import { risesTo } from '../walk/leap'
 import { standAt } from '../walk/roads'
 import { still, type Asked, type Walker } from '../walk/walker'
 import { isJob, type Job, type Yard } from '../yard/yard'
 import type { Carry } from './carry'
 import { ARM, type Load } from './carry.constants'
+import { WEIGHT } from '../weight/weight.constants'
 import type { StationLine } from '../line/stationLine'
 import type { Lies, Lying } from './lying'
 import { KEYS, MOVES } from '../../flight/keys.constants'
@@ -93,7 +95,7 @@ export class Errands {
   /* `asked`: what the keys ask of him now, which may be to go another way; `clicked`: a place that was pointed at just now. */
   step(asked: Asked, clicked: Spot | null): void {
     const { input, walker } = this.at
-    if (this.passed.only(input) && this.goal !== null && walker.bound) {
+    if (this.passed.only(input) && this.goal !== null && (walker.bound || walker.body.mode === 'air')) {
       Object.assign(asked, still())
     }
     if (asked.side !== 0 || asked.spring || asked.drawn !== null) {
@@ -116,6 +118,11 @@ export class Errands {
         this.does(what)
       }
     }
+    /* He stands under what he was sent for. */
+    const { above } = this
+    if (above !== null && above.load === this.goal && !walker.bound) {
+      this.leapFor(above)
+    }
   }
 
   /* What floats over his head, one leap away. */
@@ -124,14 +131,20 @@ export class Errands {
     return body.mode !== 'stand' ? null : lying.all.find((k) => Math.abs(k.x - m.x) < ARM.beside && k.y < m.y && m.y - k.y < ARM.over && !on.byMast(k.x, k.y)) ?? null
   }
 
+  /* He goes free of the floor, as hard as it takes to come by it. */
+  private leapFor({ load, x, y }: Lies): void {
+    const { walker } = this.at
+    this.goal = load
+    walker.leap(risesTo(walker.middle, { x, y }, WEIGHT[walker.on.weightAt(x, y)]))
+  }
+
   /* He goes up to what is over him; with nothing at all there for his hand he shakes his head: the key was heard. */
   private takes(reach: Goal | null): boolean {
     const { above, at: { walker } } = this
     if (reach !== null) {
       this.does(reach)
     } else if (above !== null) {
-      this.goal = above.load
-      walker.go(above.x, above.y)
+      this.leapFor(above)
       return true
     } else if (!walker.bound) {
       walker.refuse(walker.body.x + (walker.left ? -1 : 1))

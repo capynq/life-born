@@ -1,5 +1,6 @@
 import { clamp, smooth } from '../../base/math'
 import { inBox, inHollow, type Ground } from '../plans/plan'
+import { BOOTS, WEIGHT, type Weight } from '../weight/weight.constants'
 import { BODY, DRAW, HANDS } from './walk.constants'
 
 const { ceil, floor } = Math
@@ -136,21 +137,39 @@ export class Solid {
     return this.within(x, y - BODY.middle)
   }
 
-  /* How the hull draws him where he is. */
-  drawAt(x: number, y: number): number {
-    if (this.within(x, y - BODY.middle)) {
-      return DRAW.pull
+  /* What a place weighs on what is there. */
+  weightAt(x: number, y: number): Weight {
+    const { out, within, open } = this.plan.weighs
+    return !this.within(x, y) || (open !== undefined && inBox(open, x, y)) ? out : within
+  }
+
+  /* How he is drawn where his soles are: by the weight of the place, or where it has none by his boots. `bare`: he leapt, and they hold him no more. */
+  drawAt(x: number, y: number, bare = false): number {
+    const weight = this.weightAt(x, y - BODY.middle)
+    const within = this.within(x, y - BODY.middle)
+    if (weight === 'none' && bare) {
+      return this.nearHull(x, y, within) ? BOOTS.pull : 0
+    }
+    const pull = weight === 'none' ? DRAW.pull : WEIGHT[weight]
+    if (within) {
+      return pull
     }
     const { hold } = this.plan
     if (hold !== undefined) {
-      return inBox(hold, x, y) ? DRAW.pull : 0
+      return inBox(hold, x, y) ? pull : 0
     }
     const roof = this.roofAt(x)
     const over = roof - y
     if (Number.isNaN(roof) || over < -DRAW.under) {
       return 0
     }
-    return DRAW.pull * (1 - smooth(DRAW.near, DRAW.far, over))
+    return pull * (1 - smooth(DRAW.near, DRAW.far, over))
+  }
+
+  /* So close over it that his soles still feel it; over a gap as from edge to edge. */
+  private nearHull(x: number, y: number, within: boolean): boolean {
+    const over = this.roofAt(x) - y
+    return within ? this.floorUnder(x, y, BOOTS.floor) !== null : over >= 0 && over < BOOTS.reach
   }
 
   /* How far up its mast a height is, 0 at the foot, and where the mast stands there; NaN without one. */

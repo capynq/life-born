@@ -10,9 +10,15 @@ export interface Spring {
 }
 
 /* By the keys: held longer is harder, and to a side is aslant. */
-export function springOf(power: number, side: number): Spring {
+export function springOf(power: number, side: number, lean: number = LEAP.lean): Spring {
   const v = mix(LEAP.least, LEAP.most, clamp(power))
-  return { vx: Math.sin(side * LEAP.lean) * v, vy: -Math.cos(side * LEAP.lean) * v }
+  return { vx: Math.sin(side * lean) * v, vy: -Math.cos(side * lean) * v }
+}
+
+/* Straight to what floats over him, against so much of a pull. */
+export function risesTo(from: { x: number; y: number }, to: { x: number; y: number }, pull: number): Spring {
+  const v = Math.max(LEAP.least, Math.sqrt(2.4 * pull * Math.abs(to.y - from.y)))
+  return { vx: ((to.x - from.x) / (Math.abs(to.y - from.y) || 1)) * v, vy: -v }
 }
 
 /* How hard a leap has grown while its key was down for so many seconds: hardly for a mere tap. */

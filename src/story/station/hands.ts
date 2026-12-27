@@ -38,8 +38,8 @@ export class Hands {
     this.input.forget()
   }
 
-  /* `at` is where the pointer stands on the station. */
-  read(dt: number, at: Spot, w: Walker): Asked {
+  /* `at` is where the pointer stands on the station; `things` lie there to be taken. */
+  read(dt: number, at: Spot, w: Walker, things: readonly Spot[] = []): Asked {
     const { input: i } = this
     const a = still()
     a.side = i.down(...KEYS.right) - i.down(...KEYS.left)
@@ -49,17 +49,19 @@ export class Hands {
     a.spring = i.down(KEYS.hop[0]) === 1 || this.leaps
     this.clicked = null
     if (i.click()) {
-      this.press(at, w)
+      this.press(at, w, things)
     }
     this.mouse(dt, at, w, a)
     return a
   }
 
-  private press(at: Spot, w: Walker): void {
+  /* A press takes hold of him, but not where a thing is nearer to it than he is. */
+  private press(at: Spot, w: Walker, things: readonly Spot[]): void {
     const { x, y } = w.middle
+    const far = Math.hypot(at.x - x, at.y - y)
     this.heldS = 0
     this.had = true
-    this.grasp = FOOTED.has(w.body.mode) && Math.hypot(at.x - x, at.y - y) < HIM ? at : null
+    this.grasp = FOOTED.has(w.body.mode) && far < HIM && things.every((k) => Math.hypot(at.x - k.x, at.y - k.y) >= far) ? at : null
     if (this.grasp === null) {
       this.clicked = at
     }
@@ -85,6 +87,7 @@ export class Hands {
         a.side = Math.sign(a.side) * (a.up === 0 ? 1 : 0)
       } else {
         a.side = w.body.mode === 'air' ? Math.sign(a.side) : a.side
+        a.up = w.body.bare === true && Math.abs(at.y - y) > AT_HIM ? Math.sign(y - at.y) : a.up
       }
     }
   }

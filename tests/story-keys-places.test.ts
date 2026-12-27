@@ -263,6 +263,17 @@ describe('a press of E on what is ringed', () => {
     at.go(0.02, ['KeyA'])
     expect(errands.goal).toBeNull()
   })
+
+  test('his hand closes on it as he comes by, though the key of his walk is held all the way', () => {
+    const at = onFoot()
+    const { walker, carry } = at.scene
+    at.go(4, ['KeyA'])
+    at.kept.small = { x: walker.middle.x - 4, y: walker.middle.y - 40 }
+    at.go(0.01, ['KeyA'])
+    at.go(0.02, ['KeyA', 'KeyE'])
+    at.go(2, ['KeyA'])
+    expect(carry.has('small')).toBe(true)
+  })
 })
 
 describe('on the map', () => {

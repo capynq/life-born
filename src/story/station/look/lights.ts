@@ -13,6 +13,18 @@ export interface Lamp {
   a: number
 }
 
+/* How much of a lamp's light is left so far from it, by the square of that way: both stand on whole cells, and a power for each cell is dear. */
+const FALLS = new Map<number, Float64Array>()
+
+function fallOf(r: number): Float64Array {
+  let falls = FALLS.get(r)
+  if (falls === undefined) {
+    falls = Float64Array.from({ length: Math.ceil(r * r) }, (_, k) => (1 - Math.sqrt(k) / r) ** 1.6)
+    FALLS.set(r, falls)
+  }
+  return falls
+}
+
 /* A lamp's light on what is there, in dithered steps: what leans toward it takes it up. `share` tells how much of it goes a way, `seen` is told of each cell it falls on. */
 export function shine(s: Screen, p: Plate, X: number, Y: number, l: Lamp, share: ((dx: number, dy: number, d: number) => number) | null = null, seen: Uint8Array | null = null): void {
   const { px } = s
@@ -20,23 +32,23 @@ export function shine(s: Screen, p: Plate, X: number, Y: number, l: Lamp, share:
   const { left: LEFT, top: TOP, w: W, h: H } = p.box
   const lx = Math.floor(l.x)
   const ly = Math.floor(l.y)
+  const falls = fallOf(l.r)
   for (let y = Math.max(TOP, ly - l.r, -Y); y <= Math.min(TOP + H - 1, ly + l.r, s.h - 1 - Y); y++) {
     for (let x = Math.max(LEFT, lx - l.r, -X); x <= Math.min(LEFT + W - 1, lx + l.r, s.w - 1 - X); x++) {
       const o = (y - TOP) * W + x - LEFT
       const dx = x - lx
       const dy = y - ly
-      const d = Math.sqrt(dx * dx + dy * dy)
-      if (there[o] === 0 || d >= l.r) {
+      const d2 = dx * dx + dy * dy
+      if (there[o] === 0 || d2 >= falls.length) {
         continue
       }
-      const goes = share === null ? 1 : share(dx, dy, d)
+      const goes = share === null ? 1 : share(dx, dy, Math.sqrt(d2))
       if (goes <= 0) {
         continue
       }
-      const far = Math.sqrt(d * d + l.z * l.z)
+      const far = Math.sqrt(d2 + l.z * l.z)
       const toward = (-dx * lean[o * 3] - dy * lean[o * 3 + 1] + l.z * lean[o * 3 + 2]) / (127 * far)
-      const fall = (1 - d / l.r) ** 1.6
-      const k = clamp(toward * 1.25) * fall * l.a * goes
+      const k = clamp(toward * 1.25) * falls[d2] * l.a * goes
       const q = Math.floor(k * 8 + BAYER[(y & 3) * 4 + (x & 3)] * 0.9) / 8
       if (q > 0) {
         if (seen !== null) {
@@ -59,15 +71,24 @@ const WAYS = Uint16Array.from({ length: WIDE * WIDE }, (_, k) => {
   return Math.floor((a / TAU + 1) * BEAM.fine) % BEAM.fine
 })
 
+/* Where each ray goes, one step of a cell: over, then down. */
+const RAYS = Float64Array.from({ length: BEAM.rays * 2 }, (_, k) => (k % 2 === 0 ? Math.cos : Math.sin)(((k >> 1) / BEAM.rays) * TAU))
+
 /* How far the light of a helmet goes each way round before something stops it. Its lamp stands on a whole cell. */
 export class Beam {
   private readonly far = new Float32Array(BEAM.rays)
   private readonly cone = new Float32Array(BEAM.fine)
+  /* Where it was cast from: walls stand still, so from there it goes as far again. */
+  private from = { x: NaN, y: NaN }
 
   cast(x: number, y: number, stops: (x: number, y: number) => boolean): void {
+    if (x === this.from.x && y === this.from.y) {
+      return
+    }
+    this.from = { x, y }
     for (let k = 0; k < BEAM.rays; k++) {
-      const c = Math.cos((k / BEAM.rays) * TAU)
-      const n = Math.sin((k / BEAM.rays) * TAU)
+      const c = RAYS[k * 2]
+      const n = RAYS[k * 2 + 1]
       let d = 0
       while (d < BEAM.r && !stops(x + c * d, y + n * d)) {
         d += 2

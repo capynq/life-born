@@ -10,6 +10,7 @@ import { BEAM } from '../look/look.constants'
 import { paintSmall } from '../look/small'
 import { CHART_GLOW, CHART_LIGHTS } from '../look/things'
 import type { Walker } from '../walk/walker'
+import { paintLed, type Led } from '../weight/led'
 import { paintPilot } from './pilotPose'
 import { laySprite, spriteOf } from './sprites'
 
@@ -24,6 +25,8 @@ export interface Fore {
   walker: Walker
   carry: Carry
   fetcher: Fetcher
+  /* His hand on that. */
+  led?: Led
   hands: Pick<Hands, 'pull'>
   /* His own line, where he can have it. */
   line?: StationLine
@@ -37,6 +40,9 @@ export function paintFore(s: Screen, X: number, Y: number, v: Fore): void {
   if (line !== undefined) {
     paintScrap(s, X, Y, line)
     paintFind(s, X, Y, line, calm)
+  }
+  if (v.led !== undefined) {
+    paintLed(s, X, Y, v.led, middle, calm ? 0 : t)
   }
   towed(s, X, Y, v)
   fetch(s, X, Y, v)

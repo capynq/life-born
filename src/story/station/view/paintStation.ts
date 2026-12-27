@@ -5,6 +5,8 @@ import { BEAM, LAMP } from '../look/look.constants'
 import { paintCut } from '../look/cut'
 import { paintSmall } from '../look/small'
 import type { Walker } from '../walk/walker'
+import { paintDust } from '../weight/dust'
+import { Gloom } from '../weight/gloom'
 import { inHollow, type Spot } from '../plans/plan'
 import { paintGlass, type Fore } from './fore'
 import type { Loose } from './loose'
@@ -44,15 +46,19 @@ export function paintLamp(s: Screen, X: number, Y: number, { t, calm }: { t: num
 /* All there is on and in the station but the hull itself and his ship. X, Y is where its middle stands on the sheet. */
 export class StationPaint {
   private readonly beam = new Beam()
+  private readonly gloom: Gloom
   private way = 0
 
   /* What stops the light of his lamp. */
   private readonly walled = (x: number, y: number): boolean => !inHollow(this.sheets.plan, x, y)
 
-  constructor(private readonly sheets: Laid) {}
+  constructor(private readonly sheets: Laid) {
+    this.gloom = new Gloom(sheets)
+  }
 
   /* Which way he looks with his lamp: to the pointer, or the way he goes. */
-  look(dt: number, w: Walker, at: { x: number; y: number } | null): void {
+  look(dt: number, w: Walker, at: { x: number; y: number } | null, calm: boolean): void {
+    this.gloom.step(dt, w, calm)
     const { x, y } = w.middle
     const to = at !== null && Math.hypot(at.x - x, at.y - y) > 14 ? Math.atan2(at.y - y, at.x - x) : w.left ? Math.PI - 0.12 : 0.12
     const d = Math.atan2(Math.sin(to - this.way), Math.cos(to - this.way))
@@ -67,6 +73,7 @@ export class StationPaint {
     if (w.inside) {
       this.beam.cast(lamp.x, lamp.y, this.walled)
       this.beam.toward(this.way)
+      this.gloom.forgets()
       shine(s, sheets.rooms, X, Y, lamp, share, sheets.seen)
     } else {
       shine(s, sheets.hull, X, Y, lamp)
@@ -91,12 +98,17 @@ export class StationPaint {
   }
 
   private within(s: Screen, X: number, Y: number, open: number, v: Shown, lamp: Lamp, share: Share | null): void {
-    for (const k of [...v.loose.all, ...v.lying.filter((q) => !this.outside(q))]) {
+    this.gloom.lamp(s, X, Y, open, v)
+    const { flutters } = this.gloom
+    for (const k of [...v.loose.all, ...(flutters.y > -Infinity ? [flutters] : []), ...v.lying.filter((q) => !this.outside(q))]) {
       this.sprite(s, X, Y, k, open, lamp, share ?? DARKEN)
     }
     const chart = v.lying.find((k) => k.is === 'chart')
     if (chart !== undefined) {
       paintGlass(s, X + chart.x, Y + chart.y, open, v.calm ? 0 : v.t)
+    }
+    if (share !== null) {
+      paintDust(s, X, Y, v.walker.on, { lamp, share, t: v.calm ? 0 : v.t })
     }
     paintCut(s, X, Y, this.sheets.plan, 0.42 * open)
   }
@@ -110,7 +122,8 @@ export class StationPaint {
     const y = Math.floor(k.y)
     const p = spriteOf(k.is, k.turn)
     const mid = share(clamp(x - lamp.x, -lamp.r, lamp.r), clamp(y - lamp.y, -lamp.r, lamp.r), Math.hypot(x - lamp.x, y - lamp.y))
-    if (open >= 1) {
+    /* In the dark room a thing is there only while his light is on it. */
+    if (open >= 1 && (mid > 0 || !this.gloom.has(x, y))) {
       laySprite(s, p, X + x, Y + y)
     }
     if (mid > 0) {

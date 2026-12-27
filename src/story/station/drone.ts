@@ -10,6 +10,8 @@ const FLY = { most: 210, least: 60, ease: 2.4, at: 13 } as const
 const DRAW = { most: 112, ease: 1.25, cord: 16, bow: 26 } as const
 /* It has given all it had when he stands again, and sinks beside him. */
 const FADES = 1.1
+/* Led elsewhere, its cord has been tight for so many seconds again. */
+const TURNS = 0.45
 /* However far it is: it is with him after so many seconds or a little more, and home with him after so many. */
 const SOON = { comes: 4, pulls: 6 } as const
 /* So often it sets him down where he stood last; whoever drifts off again from about there it takes home. */
@@ -19,7 +21,7 @@ const PATIENCE = { times: 2, x: 200, y: 12 } as const
 interface Stood { on: Solid; stood: Spot }
 
 /* There is still something under his soles there. */
-const stands = (on: Solid, { x, y }: Spot): boolean => on.free(x, y) && [-BODY.half, 0, BODY.half].some((k) => on.floorUnder(x + k, y - 2, 6) !== null)
+export const stands = (on: Solid, { x, y }: Spot): boolean => on.free(x, y) && [-BODY.half, 0, BODY.half].some((k) => on.floorUnder(x + k, y - 2, 6) !== null)
 
 export type Fetches = 'waits' | 'comes' | 'pulls' | 'goes'
 
@@ -32,6 +34,8 @@ export class Fetcher {
   private from = { x: 0, y: 0 }
   private f = 0
   private long = 1
+  /* How fast he goes on its cord. */
+  private readonly going = { x: 0, y: 0 }
   /* How much faster it is on a long way. */
   private quick = 1
   /* Where it set him down last, and how often there. */
@@ -69,6 +73,17 @@ export class Fetcher {
     const same = last !== null && Math.abs(last.x - x) < PATIENCE.x && Math.abs(last.y - y) < PATIENCE.y
     this.times = same ? this.times + 1 : 1
     this.last = x === wayOut.x && y === wayOut.y ? null : { x, y }
+  }
+
+  /* He leads it to another place: from where he is just now he turns toward that, as fast as he was going. */
+  turns(b: Body, to: Spot): void {
+    const way = Math.max(1, Math.hypot(to.x - b.x, to.y - b.y))
+    const { going } = this
+    Object.assign(b, { vx: going.x, vy: going.y })
+    this.from = { x: b.x, y: b.y }
+    this.f = 0
+    this.long = Math.min(this.long, TURNS)
+    this.quick = Math.max(1, way / (DRAW.most * SOON.pulls))
   }
 
   /* `to` is where his soles are to stand; `called`: he stands, and there is no way on to his ship. True when he has just been set down. */
@@ -111,6 +126,7 @@ export class Fetcher {
       this.from = { x: b.x, y: b.y }
       this.f = 0
       this.long = 0
+      Object.assign(this.going, { x: b.vx, y: b.vy })
       return
     }
     const along = smooth(200, 30, d)
@@ -132,8 +148,10 @@ export class Fetcher {
     const v = Math.min(DRAW.most * this.quick, 10 + left * DRAW.ease) * smooth(0.2, 1.2, this.long)
     this.f = Math.min(1, this.f + (v * dt) / way)
     const bow = Math.sin(this.f * Math.PI) * DRAW.bow
+    const was = { x: b.x, y: b.y }
     b.x = mix(this.from.x, to.x, this.f)
     b.y = mix(this.from.y, to.y, this.f) - bow
+    Object.assign(this.going, { x: (b.x - was.x) / dt, y: (b.y - was.y) / dt })
     const [ux, uy] = [(to.x - this.from.x) / way, (to.y - this.from.y) / way]
     const tight = smooth(0, 0.9, this.long)
     const goalX = b.x + ux * DRAW.cord

@@ -36,5 +36,5 @@ export const DEED_KEYS: readonly string[] = [...KEYS.hand, ...KEYS.tool, ...KEYS
 export const PLACE_OF: Readonly<Partial<Record<string, string>>> = {
   waits: 'sky', drift: 'sky', cold: 'sky', fly: 'sky', over: 'sky', by: 'sky', whole: 'sky',
   down: 'air', low: 'air', aboard: 'aboard', asleep: 'aboard', foot: 'ground', sprung: 'ground',
-  held: 'held', hull: 'hull', mast: 'hull', map: 'map', stars: 'map',
+  held: 'held', hull: 'hull', mast: 'hull', drawn: 'hull', map: 'map', stars: 'map',
 }

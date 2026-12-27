@@ -28,7 +28,7 @@ export const JOINS: Partial<Record<Key, readonly string[]>> = {
 export const FEW = { most: 3, stays: 4, well: 8 } as const
 /* These keys stand in the line only where there is something for them: always in these places, else while one of the acts of the key is offered. */
 export const SERVES: Partial<Record<Key, readonly Place[]>> = {
-  e: ['over', 'by', 'held', 'aboard', 'asleep'], f: ['low', 'hull', 'mast'], q: ['map', 'stars'], m: ['whole', 'map', 'stars', 'gaze', 'held'], zoom: ['waits', 'whole', 'held', 'foot', 'sprung', 'low', 'aboard', 'hull'],
+  e: ['over', 'by', 'held', 'aboard', 'asleep'], f: ['low', 'hull', 'mast'], q: ['map', 'stars'], m: ['whole', 'map', 'stars', 'gaze', 'held'], zoom: ['waits', 'whole', 'held', 'foot', 'sprung', 'low', 'aboard', 'hull', 'drawn'],
 }
 /* So long one that joins is lit. */
 export const JOINED_S = 1.2

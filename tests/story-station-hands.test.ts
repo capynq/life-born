@@ -40,7 +40,7 @@ describe('a leap', () => {
     const across = (keys: readonly string[]): number => {
       const r = onFoot()
       r.scene.walker.put(100, -58)
-      r.go(0.3, ['Space'])
+      r.go(0.05, ['Space'])
       r.go(2.8, keys)
       expect(body(r).mode).toBe('air')
       return body(r).vx
@@ -108,14 +108,28 @@ describe('the hint for his legs', () => {
 
   test('says the hand under what floats over him, and that one press leaps for it', () => {
     const r = onFoot()
-    const iron = WATCH.loads.iron!
-    r.scene.walker.put(iron.x, 54)
+    const fuel = WATCH.loads.fuel!
+    r.scene.walker.put(fuel.x - 9, 30)
     r.go(2.5)
     expect(r.scene.errands.reach).toBeNull()
-    expect(new HullCues(r.scene).all().find((k) => k.act === 'take')).toMatchObject({ bears: 'iron', far: false })
+    expect(new HullCues(r.scene).all().find((k) => k.act === 'take')).toMatchObject({ bears: 'fuel', far: false })
     r.go(0.05, ['KeyE'])
-    r.go(12, [], () => r.scene.carry.has('iron'))
-    expect(r.scene.carry.has('iron')).toBe(true)
+    r.go(12, [], () => r.scene.carry.has('fuel'))
+    expect(r.scene.carry.has('fuel')).toBe(true)
+  })
+
+  test('a click fetches the fuel from within, from the door and from his ship, and the iron at his feet', () => {
+    const { fuel, iron } = WATCH.loads
+    for (const [x, y, load] of [[-50, 30, 'fuel'], [-121, -12, 'fuel'], [WATCH.dock.out, WATCH.dock.sole, 'fuel'], [92, 54, 'iron'], [104, 54, 'iron'], [110, 54, 'iron']] as const) {
+      const r = onFoot()
+      r.scene.walker.put(x, y)
+      r.go(0.3)
+      const at = r.scene.lying.all.find((k) => k.load === load)!
+      expect(Math.abs(at.x - (load === 'fuel' ? fuel! : iron!).x)).toBeLessThan(1)
+      r.click(at.x, at.y)
+      r.go(25, [], () => r.scene.carry.has(load))
+      expect([x, load, r.scene.carry.has(load)]).toEqual([x, load, true])
+    }
   })
 
   test('is played out here and not on the ground of a world, with the thing itself', () => {

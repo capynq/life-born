@@ -47,6 +47,7 @@ export const ROAD: readonly Step[] = [
   { act: 'read', beside: ['leap'] },
   { act: 'rod', beside: ['dock'] },
   { act: 'reel', beside: ['dock'] },
+  { act: 'steer', beside: [], times: 2 },
   { act: 'line', beside: ['weld'], times: 3 },
 ]
 

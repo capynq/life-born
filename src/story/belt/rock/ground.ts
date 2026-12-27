@@ -37,5 +37,6 @@ export function groundOf(line: Outline): Solid {
     mast: null,
     wayOut: { x: out, y: sole },
     small: null,
+    weighs: { out: 'full', within: 'full' },
   })
 }

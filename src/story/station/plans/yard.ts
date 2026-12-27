@@ -19,7 +19,7 @@ const YARD_HARD: readonly Hard[] = [
 
 /* The yard of a people that has left its world, by the star it rose at. */
 export const yardPlan = (make: () => Make, hull: () => Hull): Plan => ({
-  kind: 'yard', box: BOX, dock: DOCK, rooms: [], doors: DOORS, mast: MAST, loads: LOADS, adrift: [], hold: HOLD, rests: 1 / 3, ...VIEW,
+  kind: 'yard', box: BOX, dock: DOCK, rooms: [], doors: DOORS, mast: MAST, loads: LOADS, adrift: [], hold: HOLD, weighs: { out: 'full', within: 'full' }, rests: 1 / 3, ...VIEW,
   get hard() { return [...YARD_HARD, ...make().hard(hull)] },
   dark: () => 1, back: (x, y) => make().back(hull(), x, y),
 })

@@ -36,8 +36,9 @@ describe('walking and leaping', () => {
 
   test('a key pressed a moment before he lands is not lost', () => {
     const r = onFoot()
+    r.scene.walker.put(30, 54)
     r.go(0.05, ['Space'])
-    r.go(9, [], () => body(r).vy > 0 && body(r).y > -20)
+    r.go(9, [], () => body(r).vy > 0 && body(r).y > 51)
     expect(body(r).mode).toBe('air')
     r.go(0.05, ['Space'])
     r.go(0.3, [])
@@ -101,7 +102,7 @@ describe('by the mouse alone', () => {
     const r = onFoot()
     const till = (x: number, y: number, s: number): void => { r.click(x, y); r.go(s, [], () => !r.scene.walker.bound && r.scene.errands.goal === null && body(r).mode === 'stand') }
     till(-120, -14, 14)
-    till(104, 16, 30)
+    till(104, 48, 30)
     till(201, 30, 30)
     expect(r.scene.carry.behind.map((k) => k.load).sort()).toEqual(['chart', 'iron'])
     till(-90, -14, 60)

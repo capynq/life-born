@@ -13,7 +13,7 @@ import { PLATE } from './yard/yard.constants'
 const WORK: Record<Job, Act> = { hook: 'take', pile: 'take', seat: 'set', gap: 'weld' }
 const FOOTED = new Set(['stand', 'mast'])
 /* How each act looks out here. */
-const FILM: Partial<Record<Act, Moored>> = { take: 'hullTake', reel: 'hullTake', set: 'plate', stow: 'hullStow', aboard: 'hullBoard', spring: 'hullSpring', over: 'hullOver', line: 'hullLine' }
+const FILM: Partial<Record<Act, Moored>> = { take: 'hullTake', reel: 'hullTake', set: 'plate', stow: 'hullStow', aboard: 'hullBoard', spring: 'hullSpring', over: 'hullOver', line: 'hullLine', steer: 'hullSteer' }
 
 /* What can be done now on a dark station, each beside the thing it is about. */
 export class HullCues {
@@ -25,6 +25,9 @@ export class HullCues {
   all(): readonly Cue[] {
     const { walker, carry, fetcher, eyes, hands, errands, yard, plan: { dock } } = this.at
     const { mode } = walker.body
+    if (fetcher.has && !errands.homeward) {
+      return [this.steer(walker.middle)]
+    }
     if (walker.bound || walker.roped !== null || yard?.weld.busy === true || hands.pull !== null || fetcher.has || !eyes.zoom.rests) {
       return []
     }
@@ -48,6 +51,11 @@ export class HullCues {
       out.push(home ? { ...leap, ...this.aside(m) } : leap)
     }
     return out
+  }
+
+  /* It has him, and he can lead it: the key that leads to his ship. */
+  private steer({ x, y }: Spot): Cue {
+    return { ...this.cue('steer', x, y - CUE.him), toward: x > this.at.plan.dock.out ? 'a' : 'd', need: 'now' }
   }
 
   /* What is ringed for his hook; out of his depth it is all he has. */

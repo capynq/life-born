@@ -1,7 +1,7 @@
-import { clamp, hash } from '../../base/math'
+import { clamp, hash, turnTo } from '../../base/math'
 import type { Plan } from '../plans/plan'
 import type { Solid } from '../walk/solid'
-import { DRIFT } from './loose.constants'
+import { DRIFT, SINKS } from './loose.constants'
 import type { Drawn } from './sprites'
 
 export interface Adrift {
@@ -16,6 +16,8 @@ export interface Adrift {
   /* Its own slow way, that it falls back into. */
   ox: number
   oy: number
+  /* He came near where it hung. */
+  woke?: boolean
 }
 
 interface Mover { x: number; y: number; vx: number; vy: number }
@@ -35,6 +37,10 @@ export class Loose {
 
   step(dt: number, by: Mover): void {
     for (const k of this.all) {
+      if (this.on.weightAt(k.x, k.y) !== 'none') {
+        this.sink(k, by, dt)
+        continue
+      }
       this.nudge(k, by, dt)
       const f = 1 - Math.exp(-dt * DRIFT.dies)
       k.vx += (k.ox - k.vx) * f
@@ -43,6 +49,25 @@ export class Loose {
       this.go(k, k.vx * dt, 0)
       this.go(k, 0, k.vy * dt)
     }
+  }
+
+  /* It weighs a little: it sinks as he comes, and lies until he strikes it. */
+  private sink(k: Adrift, by: Mover, dt: number): void {
+    k.woke ||= Math.abs(k.x - by.x) < SINKS.wakes && this.on.within(by.x, by.y)
+    if (!k.woke) {
+      return
+    }
+    this.nudge(k, by, dt)
+    const lies = k.vy >= 0 && this.on.hard(k.x, k.y + k.r + SINKS.lies)
+    if (lies) {
+      const f = 1 - Math.exp(-dt * SINKS.still)
+      Object.assign(k, { vy: 0, vx: k.vx * (1 - f), spin: k.spin * (1 - f), turn: k.turn + turnTo(k.turn, 0) * f })
+    } else {
+      k.vy = Math.min(SINKS.most, k.vy + SINKS.pull * dt)
+    }
+    k.turn += k.spin * dt
+    this.go(k, k.vx * dt, 0)
+    this.go(k, 0, k.vy * dt)
   }
 
   /* He pushes it out of his way, and a little faster than he goes. */

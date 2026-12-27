@@ -360,7 +360,7 @@ export class StationLine {
       const far = held === null ? shot.tip : held.swing.far
       const apart = Math.hypot(far.x - hand.x, far.y - hand.y)
       const how = held === null ? 0 : Math.max(0, (held.swing.tight - 0.9) * 10)
-      rope.step(dt, far, hand, held === null ? apart * (calm ? 1 : 1.02) : Math.max(apart, held.swing.long - 8), on.drawAt(body.x, body.y) * 0.5, how)
+      rope.step(dt, far, hand, held === null ? apart * (calm ? 1 : 1.02) : Math.max(apart, held.swing.long - 8), on.drawAt(body.x, body.y, true) * 0.5, how)
     }
   }
 }

@@ -1,6 +1,7 @@
 import type { Drawn } from '../view/sprites'
 import type { Load } from '../loads/carry.constants'
 import type { Frame, Plate } from '../look/plate'
+import type { Weighs } from '../weight/weight.constants'
 
 /* The post that watched, the small one that called home, and the yard of a people among the stars. */
 export type Kind = 'watch' | 'relay' | 'yard'
@@ -45,6 +46,9 @@ export interface Ground {
   mast: Mast | null
   /* Where one is set down who was last on his feet inside. */
   wayOut: Spot
+  weighs: Weighs
+  /* The room that is all dark, and the lamp that goes out in it. */
+  gloom?: { room: Box; lamp: Spot }
   /* Where the small one waits that fetches him, or null where his own ship must do it. */
   small: Spot | null
   /* Where it holds him everywhere the same, whatever is above or below him. */

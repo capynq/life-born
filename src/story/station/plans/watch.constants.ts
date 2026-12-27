@@ -5,6 +5,10 @@ export const DOCK = { x: -262, y: -55, len: 84, out: -224, sole: -17 } as const
 export const ROOMS = [{ x0: -56, y0: -30, x1: -4, y1: 30 }, { x0: 4, y0: -54, x1: 116, y1: 54 }, { x0: 122, y0: -54, x1: 236, y1: 54 }] as const
 /* What one goes through from outside and from room to room. */
 export const DOORS = [{ x0: -78, x1: -56, y0: -37, y1: -11 }, { x0: -4, x1: 4, y0: -13, y1: 15 }, { x0: 116, x1: 122, y0: -16, y1: 14 }] as const
+/* Its mouth and the node behind that stand open to the dark: there it is as outside. */
+export const OPEN = { x0: -78, y0: -41, x1: -4, y1: 34 } as const
+/* The far drum has gone dark, and on its wall is a lamp. */
+export const GLOOM = { room: { x0: 122, y0: -54, x1: 236, y1: 54 }, lamp: { x: 212, y: -44 } } as const
 /* The great window. */
 export const EYE = { x: 184, y: -8, r: 29 } as const
 

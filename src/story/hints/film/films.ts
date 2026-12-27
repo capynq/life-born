@@ -47,6 +47,7 @@ function brings(k: Stage, x: number, to: { x: number; y: number }, from = 0.42, 
 
 export const FILMS: Record<Act | Variant, Film> = {
   dock: DOCKS,
+  steer: STATION.hullSteer,
   line: SWINGS,
   reel: STATION.hullTake,
   lead: RIVER.thaw,

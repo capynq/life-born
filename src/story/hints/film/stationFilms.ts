@@ -8,7 +8,7 @@ import type { Film } from './films'
 import type { Stage } from './stage'
 
 /* The same acts out on a station, where he is seen from the side, has next to no weight, and what he takes comes along on a cord. */
-export type Moored = 'hullNear' | 'hullShip' | 'mast' | 'hullTake' | 'hullOut' | 'hullBoard' | 'hullStow' | 'hullSpring' | 'hullOver' | 'rod' | 'plate' | 'hullLine'
+export type Moored = 'hullNear' | 'hullShip' | 'mast' | 'hullTake' | 'hullOut' | 'hullBoard' | 'hullStow' | 'hullSpring' | 'hullOver' | 'rod' | 'plate' | 'hullLine' | 'hullSteer'
 
 interface Spot {
   x: number
@@ -191,6 +191,21 @@ export const STATION: Record<Moored, Film> = {
     }
     const hangs = f > 0 && f < 1
     hero(k, him.x, him.y, { arms: hangs, lift: hangs ? (0.5 - f) * 160 : undefined, bent: f >= 1 && k.f < 0.76 })
+  } },
+
+  /* The small one has him on its cord; the key goes down, and they come round to his ship. */
+  hullSteer: { lasts: 3.4, down: [0.3, 0.62], still: [0.36, 0.7], only: (_, toward) => toward, play: (k) => {
+    const [comes, turns] = [k.at(0, 0.36), k.at(0.36, 0.86)]
+    const one = { x: 8 + comes * 10 + turns * 20, y: 5 + comes * 2 + arc(turns) * 3 }
+    const him = { x: one.x - 9 + turns * 6, y: one.y + 18 + turns * 9 }
+    deck(k)
+    berthed(k, turns === 1)
+    if (k.f > 0.3) {
+      ring(k, SHIP.x - 14, FEET - 4, 5)
+    }
+    k.s.stroke(one.x, one.y, him.x, him.y - 9, CORD, 0.8)
+    paintSmall(k.s, one.x, one.y, 1, 1)
+    hero(k, him.x, Math.min(FEET, him.y), { lift: turns < 1 ? 60 * (1 - turns) : undefined })
   } },
 
   rod: { lasts: 3.6, down: [0.28, 0.4], still: [0.2, 0.84], play: (k) => {

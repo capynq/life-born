@@ -135,7 +135,11 @@ export class Post {
     if (this.afar) {
       return 'none'
     }
-    return this.out ? (this.station.walker.body.mode === 'mast' ? 'mast' : 'hull') : this.berth.state === 'held' ? 'held' : null
+    const { out, berth, station: { fetcher, walker: { body } } } = this
+    if (!out) {
+      return berth.state === 'held' ? 'held' : null
+    }
+    return fetcher.has ? 'drawn' : body.mode === 'mast' ? 'mast' : 'hull'
   }
 
   /* She can be brought here by a key: what shows that. */
