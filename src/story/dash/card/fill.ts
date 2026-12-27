@@ -1,11 +1,8 @@
 import { clamp, mix, smooth, TAU, type RGB } from '../../base/math'
 import type { Needs, Part } from '../../flight/needs'
 import { PARTS } from '../../flight/ship.constants'
-import { paintKey, roomOf, rowsAt } from '../../hints/keycap'
-import { borne, gladness, ground, pool, ship, space, star, thing, world } from '../../hints/film/cast'
-import { hero } from '../../hints/film/figures'
-import { looks } from '../../hints/film/sky/looks'
-import type { Key } from '../../hints/hints.constants'
+import { rowsAt } from '../../hints/keycap'
+import { borne, gladness, ground, pool, space, star, thing, world } from '../../hints/film/cast'
 import type { Stage } from '../../hints/film/stage'
 import type { Guide, Seen } from '../answer/guide'
 import type { Answer } from '../answer/answers'
@@ -13,7 +10,7 @@ import { PICTURES, type Picture } from '../answer/answer.constants'
 import { SILL } from '../dash.constants'
 import { airGauge, fuelGauge, hullGauge } from '../gauges'
 import { rim } from '../well'
-import { BITS, FILL, GOOD, LOOK, MOON, SUN_INK, WORLDS } from './card.constants'
+import { BITS, FILL, GOOD, MOON, SUN_INK, WORLDS } from './card.constants'
 
 const { from, to, y } = FILL
 
@@ -32,27 +29,6 @@ function source(k: Stage, by: Picture, low: boolean, seen: Seen | null): void {
   } else if (by === 'drop' || by === 'leaf' || by === 'plate') {
     world(k, from, y, 8, seen?.c ?? WORLDS[by], seen?.bands)
   }
-}
-
-/* How one finds out what helps: her light, or on a ground his, lies on something as long as the key is down. Without a key it only shows the look. */
-function look(k: Stage, key: Key | null, low: boolean): void {
-  const on = k.at(0.2, 0.28) * (1 - k.at(0.84, 0.9))
-  const at = low ? LOOK.stone : LOOK.world
-  if (low) {
-    world(k, at.x, at.y, at.r, LOOK.stoneInk)
-    hero(k, LOOK.pilot.x, LOOK.pilot.y)
-  } else {
-    world(k, at.x, at.y, at.r, LOOK.worldInk)
-    ship(k, { ...LOOK.ship, heading: -0.5, len: 20 })
-  }
-  const { x, y: up } = low ? { x: LOOK.pilot.x + 5, y: LOOK.pilot.y - 8 } : { x: LOOK.ship.x + 8, y: LOOK.ship.y - 5 }
-  looks(k, { x, y: up }, at, on)
-  gladness(k, at.x, at.y, k.at(0.86, 1))
-  if (key === null) {
-    return
-  }
-  const room = roomOf(key, 'small')
-  paintKey(k.s, key, 'small', { x: LOOK.key.x - Math.floor(room.w / 2), y: LOOK.key.y - Math.floor(room.h / 2), a: 1, down: on > 0.3 })
 }
 
 /* A picture twice as large. */
@@ -115,7 +91,7 @@ interface Told {
   low: boolean
 }
 
-/* What fills a gauge or mends a part: what helps, and it goes over. What he has not found out is not told: only the look that finds it. */
+/* What fills a gauge or mends a part: what helps, and it goes over. */
 export function paintFill(k: Stage, { needs, guide, low }: Told, answer: Answer, round: number): void {
   const { of, pictures } = answer
   if (low) {
@@ -132,10 +108,6 @@ export function paintFill(k: Stage, { needs, guide, low }: Told, answer: Answer,
   if (by === undefined) {
     gauge(k, needs, answer, 0)
     twice(k, 'well', from, y, 1, GOOD)
-    return
-  }
-  if (by === 'scan') {
-    look(k, guide.key(), low)
     return
   }
   source(k, by, low, guide.where(by))

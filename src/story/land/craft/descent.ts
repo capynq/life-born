@@ -6,6 +6,7 @@ import type { Fall, LandPorts } from '../ports'
 import type { Rim } from '../view/sky/clouds'
 import { VEIL } from '../view/sky/clouds.constants'
 import { paintAir, paintFace } from '../view/face'
+import { horizonAt, keepIn } from './horizon'
 import type { Shuttle } from './shuttle'
 
 /* The way between space and the ground, one movement without a cut: `q` runs from 0 out there to 1 over the ground. With `calm` nothing swells or rushes by: it grows dark over the one and light over the other. */
@@ -159,16 +160,16 @@ export class Descent {
     v.sx = mix(fall.ship.x, this.rest.x, e)
     v.sy = mix(fall.ship.y, this.rest.y, e)
     v.z = Math.exp(Math.log(FACE.far) * (1 - smooth(0.4, 1, this.q)))
+    keepIn(v, here.ground, w, h)
   }
 
   paint(p: Screen, here: Here, fall: Fall, { face, behind, before }: Pick<LandPorts, 'face' | 'behind' | 'before'>, nowS: number): Rim {
     const e = smooth(0, 0.45, this.q)
-    const r = fall.world.r * Math.exp(Math.log(FACE.deep / fall.world.r) * smooth(0, 0.68, this.q))
-    const aside = (1 - this.shut) * r
+    const open = 1 - this.shut
+    const place = { u: mix(this.from.u, this.at.u, e) * open, v: mix(this.from.v, this.at.v, e) * open }
+    const { x, y, r } = horizonAt(this.q, fall.world.r, here.view, place, p)
     /* Asked for first: the worker makes one at a time. */
     const sheet = face(sheetFor(r, fall.world.r), nowS)
-    const x = here.view.sx - mix(this.from.u, this.at.u, e) * aside
-    const y = here.view.sy - mix(this.from.v, this.at.v, e) * aside
     if (Math.hypot(Math.max(x, p.w - x), Math.max(y, p.h - y)) > r) {
       behind(p, x, y, r, nowS)
       paintAir(p, x, y, r, fall.air, fall.glow)

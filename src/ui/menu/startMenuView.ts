@@ -36,8 +36,9 @@ export class StartMenuView {
     const story = menuCard('story', 'menu-mode', STORY_CARD.title, hands)
     const explore = menuCard('explore', 'menu-mode', EXPLORE_CARD.title, hands)
     explore.append(element('span', 'menu-card-line', EXPLORE_CARD.line))
-    if (!options.isOpen('story')) {
-      story.append(element('span', 'menu-card-line', STORY_CARD.line))
+    const open = options.isOpen('story')
+    story.append(element('span', 'menu-card-line', open ? STORY_CARD.line : STORY_CARD.shut))
+    if (!open) {
       story.setAttribute('aria-disabled', 'true')
     }
     this.modes = { story, explore }

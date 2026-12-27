@@ -25,6 +25,7 @@ interface Standing {
   told: boolean
 }
 
+const LEADS: ReadonlySet<Act> = new Set(ROAD.filter((k) => k.leads === true).map((k) => k.act))
 const vainly = (act: Act): string => `vain/${act}`
 const TIMES = new Map(ROAD.map(({ act, times = 1 }) => [act, times]))
 const BEFORE = new Map(ROAD.map(({ act, beside }, n) => [act, beside ?? ROAD.slice(0, n).filter((k) => k.beside === undefined).map((k) => k.act)]))
@@ -43,6 +44,8 @@ export class Road {
   /* Seconds of glimpses too short to be a telling, and that each act rests now. */
   private readonly glimpsed = new Map<Act, number>()
   private readonly rests = new Map<Act, number>()
+  /* What was just done leads on: the next is told though the place is new. */
+  private leads = false
   private readonly urges = new Urges()
 
   constructor(private readonly lore: Pick<Lore, 'did' | 'times'>) {}
@@ -54,7 +57,7 @@ export class Road {
 
   /* So quiet it is here that a key may stand by a thing. */
   get settled(): boolean {
-    return this.here >= QUIET.place
+    return this.leads || this.here >= QUIET.place
   }
 
   learned(act: Act): boolean {
@@ -65,8 +68,9 @@ export class Road {
     this.glimpsed.delete(act)
     this.urges.met(act)
     if (act === this.stands?.act) {
-      this.end(QUIET.done)
+      this.end(LEADS.has(act) ? QUIET.calm : QUIET.done)
     }
+    this.leads = LEADS.has(act)
   }
 
   step(dt: number, now: Now): void {
@@ -78,6 +82,7 @@ export class Road {
         const { act } = this.tip
         this.stands = { act, rank: rankOf(this.tip), done: this.lore.times(act), seen: this.glimpsed.get(act) ?? 0, lost: 0, told: false }
         this.alone = this.pause = 0
+        this.leads = false
       }
     }
   }

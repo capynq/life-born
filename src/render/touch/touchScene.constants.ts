@@ -21,8 +21,14 @@ export const SHINES = { rest: 0.55, near: 1.15, gather: 0.7, star: 0.72, starDar
 export const LINE = { hangs: 0.24, swings: 0.05, inks: [C.peach, C.ember, C.rust, C.maroon], steps: 90 } as const
 /* The point is held by the hand that comes near: how much it then turns to it. */
 export const LEANS = { rest: 0.15, near: 0.85 } as const
-/* The hint, from the middle of the hole in art pixels, and one press of it in seconds. */
-export const HINT = { y: 66, beatS: 1.4, down: 0.4 } as const
+/* The Space bar under the point, its middle from there in shares of the hole's shadow: one press of it in seconds, how long it goes down and stays so, and what of it the ring takes to go again. */
+export const HINT = { y: 0.9, beatS: 2.6, down: 0.16, up: 0.74, goes: 0.12, still: 0.6 } as const
+/* The bar in art pixels: its half width and height, how deep it stands and how far it goes down, and the sign on it. */
+export const BAR = { half: 25, high: 13, deep: 4, down: 3, sign: { half: 11, y: 5, high: 3 }, mouse: 12 } as const
+/* The hole's own ring grows bright from the bar up both its sides: so thick, and so many steps a round. */
+export const FILL = { thick: 1.4, steps: 900, comes: 8 } as const
+/* Anything else was pressed: the bar shakes so far and so often in so many seconds, and is bright. */
+export const NUDGE = { far: 3, times: 3, lit: 0.25 } as const
 export const HINT_INKS: Record<string, number> = { '#': C.mist, o: C.deep, '*': C.starYellow, '.': C.slate, x: C.void }
 export const MOUSE_UP = [
   '...#####...',
@@ -51,45 +57,6 @@ export const MOUSE_DOWN = [
   '.#ooooooo#.',
   '..#ooooo#..',
   '...#####...',
-] as const
-/* The Space bar, beside the mouse: the key that does the same. */
-export const SPACE_UP = [
-  '.###############.',
-  '#ooooooooooooooo#',
-  '#ooooooooooooooo#',
-  '#ooooooooooooooo#',
-  '#ooo#ooooooo#ooo#',
-  '#ooo#########ooo#',
-  '#ooooooooooooooo#',
-  '#ooooooooooooooo#',
-  '#################',
-  '.xxxxxxxxxxxxxxx.',
-] as const
-export const SPACE_DOWN = [
-  '.................',
-  '.###############.',
-  '#ooooooooooooooo#',
-  '#ooooooooooooooo#',
-  '#ooooooooooooooo#',
-  '#ooo*ooooooo*ooo#',
-  '#ooo*********ooo#',
-  '#ooooooooooooooo#',
-  '#ooooooooooooooo#',
-  '#################',
-] as const
-export const GLOVE = [
-  '...##.......',
-  '..#oo#......',
-  '..#oo#......',
-  '..#oo###....',
-  '..#oo#oo##..',
-  '.##oo#oo#o#.',
-  '#oooooooooo#',
-  '#oooooooooo#',
-  '.#ooooooooo#',
-  '..#ooooooo#.',
-  '...*******..',
-  '...*******..',
 ] as const
 /* The card is never taken for smaller, in art pixels. */
 export const LEAST_CARD = 24

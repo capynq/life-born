@@ -235,7 +235,6 @@ export class Landings implements Scene {
       this.told.inSky(dt)
     } else {
       this.begin(to.world, to.u, to.v)
-      this.ports.did('land')
     }
   }
 

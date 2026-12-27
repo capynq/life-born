@@ -78,7 +78,7 @@ export class GroundCard {
     const on = this.resting.rests(input) || !this.free ? null : this.pointed
     this.rests = on === null ? 0 : this.rests + dt
     if (took) {
-      this.asked = nextOf(needs, this.byKey ? this.asked : null)
+      this.asked = nextOf(needs, this.byKey ? this.asked : null, this.land.works.hands.held.item?.kind ?? null)
       this.byKey = true
       this.left = ANSWER.asked
     } else if (this.rests >= GROUND_CARD.rests) {

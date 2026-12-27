@@ -12,6 +12,8 @@ export const REACHES = { least: 0.35, whole: 1.7 } as const
 /* The held breath between the touch and the gathering. */
 export const HUSH_S = 0.75
 export const CHARGE_S = 0.7
+/* So long the hint shakes when something else was pressed, in seconds. */
+export const NUDGE_S = 0.6
 /* The hint comes when nothing was pressed for so long, and how fast. */
 export const HINT = { afterS: 1, comesS: 0.6 } as const
 /* What is still to be made: so many ms a frame while the menu stands, and while the scene runs. */

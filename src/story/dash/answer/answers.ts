@@ -1,11 +1,13 @@
 import type { Input } from '../../flight/input'
 import type { Need, Needs, Part } from '../../flight/needs'
 import { PARTS } from '../../flight/ship.constants'
+import type { Load } from '../../hands/things/load'
 import type { Lore } from '../../lore/lore'
 import { ORIGIN } from '../brokenPane.constants'
 import { PLACES, SILL } from '../dash.constants'
 import { ANSWER, NAMES, ON_HULL, type Picture } from './answer.constants'
 import { Resting } from './resting'
+import { fills, urgesOf } from './urge'
 
 export type Told = Need | 'clock'
 
@@ -35,7 +37,11 @@ const HELPS: Record<Need, readonly { by: Picture; words: readonly string[]; act?
 const WORSE: Record<Part, Picture> = { engine: 'sputter', fins: 'bend', window: 'leak', legs: 'lean' }
 const NEEDS: readonly Need[] = ['air', 'fuel', 'hull']
 
-export const helpsOf = (lore: Lore, need: Need): Picture[] => HELPS[need].filter(({ words, act }) => words.some((k) => lore.knows(k)) || (act !== undefined && lore.times(act) > 0)).map((k) => k.by)
+/* What he has found out to help it; before that the plainest of all that does. */
+export function helpsOf(lore: Lore, need: Need): Picture[] {
+  const known = HELPS[need].filter(({ words, act }) => words.some((k) => lore.knows(k)) || (act !== undefined && lore.times(act) > 0))
+  return (known.length === 0 ? HELPS[need].slice(0, 1) : known).map((k) => k.by)
+}
 
 /* Whether it needs what would help it. */
 export const wantsOf = (n: Needs, need: Need): boolean => (need === 'hull' ? PARTS.some((k) => n.hurt(k)) : n[need] < ANSWER.low)
@@ -55,7 +61,7 @@ function partAt(n: Needs, dx: number, dy: number): Part | null {
   return out
 }
 
-/* What a gauge says, or a part of her that is hurt. As long as nothing is known to help, that is a look with the scanner. */
+/* What a gauge says, or a part of her that is hurt: how it is, and the thing itself that helps. */
 export function answerOf(needs: Needs, lore: Lore, of: Told, asked: Part | null, weld = false): Answer {
   if (of === 'clock') {
     const near = needs.pace < ANSWER.near
@@ -63,7 +69,7 @@ export function answerOf(needs: Needs, lore: Lore, of: Told, asked: Part | null,
   }
   const helps: Picture[] = weld ? ['weld'] : helpsOf(lore, of)
   const wants = wantsOf(needs, of)
-  const from: Picture[] = !wants && needs[of === 'hull' ? 'air' : of] > 0.95 && of !== 'hull' ? [] : ['from', ...(helps.length === 0 ? (['scan'] as const) : helps)]
+  const from: Picture[] = !wants && needs[of === 'hull' ? 'air' : of] > 0.95 && of !== 'hull' ? [] : ['from', ...helps]
   if (of === 'hull') {
     const part = asked ?? PARTS.find((k) => needs.hurt(k))
     return part === undefined ? { of, word: NAMES.hull, pictures: ['well'] } : { of, word: NAMES[part], pictures: [WORSE[part], ...from], part }
@@ -71,15 +77,15 @@ export function answerOf(needs: Needs, lore: Lore, of: Told, asked: Part | null,
   return { of, word: NAMES[of], pictures: [of === 'fuel' ? 'flask' : wants ? 'wilted' : 'green', ...from] }
 }
 
-/* All one can ask her about, one after the other: her gauges, and each part that is hurt. */
-const asksOf = (n: Needs): Asked[] => {
+/* All one can ask her about, one after the other: her gauges, and each part that is hurt; not what he `bears` the help for. */
+const asksOf = (n: Needs, bears: Load | null): Asked[] => {
   const hurt = PARTS.filter((k) => n.hurt(k))
-  return [{ of: 'fuel', part: null }, ...(hurt.length === 0 ? [null] : hurt).map((part) => ({ of: 'hull' as const, part })), { of: 'air', part: null }, { of: 'clock', part: null }]
+  return [{ of: 'fuel' as const, part: null }, ...(hurt.length === 0 ? [null] : hurt).map((part) => ({ of: 'hull' as const, part })), { of: 'air' as const, part: null }, { of: 'clock' as const, part: null }].filter(({ of }) => of === 'clock' || !(wantsOf(n, of) && fills(bears, of)))
 }
 
 /* The next to ask about after `now`; after the last there is none. */
-export function nextOf(n: Needs, now: Asked | null): Asked | null {
-  const all = asksOf(n)
+export function nextOf(n: Needs, now: Asked | null, bears: Load | null = null): Asked | null {
+  const all = asksOf(n, bears)
   const at = now === null ? -1 : all.findIndex((k) => k.of === now.of && k.part === now.part)
   return all.at(at + 1) ?? null
 }
@@ -98,7 +104,7 @@ export function gaugeAt(input: Pointer, w: number, h: number): Told | null {
 /* Whether the pointer is where a stone broke her window. */
 const onCrack = ({ mx, my, seen }: Pointer, w: number, h: number, needs: Needs): boolean => seen && needs.hurt('window') && Math.hypot(mx - w * ORIGIN.x, my - h * ORIGIN.y) < h * ANSWER.crack
 
-/* The gauges tell what they are when they are pointed at, and the first time one of them runs low; what helps they tell only once it was found out. */
+/* The gauges tell what they are when they are pointed at, and the first time one of them runs low. */
 export class Answers {
   over: Told | null = null
   part: Part | null = null
@@ -106,7 +112,7 @@ export class Answers {
   private told: Need | null = null
   private left = 0
   private quiet: number = ANSWER.waits
-  /* A tip stands before him: it says nothing by itself. */
+  /* A tip stands before him, or he looks about with her light: it says nothing by itself. */
   hushed = false
   /* Asked by the keys, and for how much longer. */
   private asked: Asked | null = null
@@ -165,12 +171,12 @@ export class Answers {
     }
   }
 
-  /* Each is said once: that it is low, and later what helps. */
+  /* Each is said once. */
   private speak(): void {
     const { needs, lore } = this
     for (const need of NEEDS) {
-      const says = `${need}/${helpsOf(lore, need).length === 0 ? 'low' : 'helps'}`
-      if (wantsOf(needs, need) && lore.times(says) === 0) {
+      const says = `${need}/low`
+      if (urgesOf(needs, lore, need) && lore.times(says) === 0) {
         lore.did(says)
         this.told = need
         this.left = ANSWER.speaks

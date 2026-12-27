@@ -182,13 +182,13 @@ export class SkyCues {
     return { x: lens.px + (d < 4 ? 0 : (dx / d) * far), y: lens.py + (d < 4 ? -far : (dy / d) * far) }
   }
 
-  /* The world that helps with what she lacks, else the nearest she is not at; or its light at the edge of the picture. */
+  /* The one that is ringed for his first landing, else the world that helps with what she lacks, else the nearest she is not at; or its light at the edge of the picture. */
   private go(): Cue | null {
     const { ship, system, pilot, far } = this.scene.flight
     if (pilot.goal !== null || this.under !== null || ship.main.x > SKY_CUE.idle) {
       return null
     }
-    const w = this.scene.voice?.marks.wanted(ship.x, ship.y) ?? system.worlds.filter((k) => k !== ship.field.world && k.parent === null).sort((a, b) => Math.hypot(a.x - ship.x, a.y - ship.y) - Math.hypot(b.x - ship.x, b.y - ship.y)).at(0)
+    const w = this.scene.beacon?.to ?? this.scene.voice?.marks.wanted(ship.x, ship.y) ?? system.worlds.filter((k) => k !== ship.field.world && k.parent === null).sort((a, b) => Math.hypot(a.x - ship.x, a.y - ship.y) - Math.hypot(b.x - ship.x, b.y - ship.y)).at(0)
     if (w === undefined) {
       return null
     }

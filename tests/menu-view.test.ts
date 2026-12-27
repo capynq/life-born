@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import type { GameMode } from '../src/save/boot'
 import type { SaveIndexEntry } from '../src/save/format'
 import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 import { EXPLORE_CARD, KEPT_CARD, KEPT_TOOLS, QUESTIONS, ROOM, SHUT_LINES, SIGN_TIPS, STORY_CARD } from '../src/ui/menu/menu.constants'
@@ -10,10 +11,10 @@ const globals = globalThis as unknown as Record<string, unknown>
 const entry = (years: number): SaveIndexEntry => ({ savedAt: years, summary: { epochTime: years / YEARS_PER_GAME_SECOND, stars: 1200, galaxies: 3 } }) as SaveIndexEntry
 const face = (change: Partial<MenuFace>): MenuFace => ({ spot: 'explore', question: null, shut: false, chosen: false, states: [null, null, null], ...change })
 
-function menuOf(root: StubElement, ages: readonly number[], page: object = { addEventListener: () => {} }) {
+function menuOf(root: StubElement, ages: readonly number[], page: object = { addEventListener: () => {} }, open: readonly GameMode[] = ['explore']) {
   Object.assign(document, page)
   const heard: [string, MenuSpot][] = []
-  const view = new StartMenuView(root as unknown as HTMLElement, { kept: ages.map(entry), isOpen: (mode) => mode === 'explore' }, { point: (spot) => heard.push(['point', spot]), press: (spot) => heard.push(['press', spot]) })
+  const view = new StartMenuView(root as unknown as HTMLElement, { kept: ages.map(entry), isOpen: (mode) => open.includes(mode) }, { point: (spot) => heard.push(['point', spot]), press: (spot) => heard.push(['press', spot]) })
   const card = (title: string): StubElement => root.find((node) => node.tag === 'button' && node.children.some((child) => child.textContent === title))[0]
   const tool = (label: string): StubElement => root.find((node) => node.getAttribute('aria-label') === label)[0]
   const says = (text: string): boolean => root.find((node) => node.textContent === text).length > 0
@@ -27,11 +28,17 @@ describe('the start menu on the page', () => {
   test('two cards without a save; Story says it is not ready and Explore reports its press', () =>
     withStubDom((root) => {
       const { heard, card, says } = menuOf(root, [])
-      expect(says(STORY_CARD.line)).toBe(true)
+      expect([says(STORY_CARD.shut), says(STORY_CARD.line)]).toEqual([true, false])
       expect(card(STORY_CARD.title).getAttribute('aria-disabled')).toBe('true')
       expect(card(KEPT_CARD.title)).toBeUndefined()
       card(EXPLORE_CARD.title).click()
       expect(heard).toEqual([['press', 'explore']])
+    }))
+
+  test('both cards say what they are before either is chosen', () =>
+    withStubDom((root) => {
+      const { says } = menuOf(root, [], undefined, ['story', 'explore'])
+      expect([says(STORY_CARD.line), says(EXPLORE_CARD.line), says(STORY_CARD.shut)]).toEqual([true, true, false])
     }))
 
   test('a kept universe shows its age and, once read, its peoples', () =>

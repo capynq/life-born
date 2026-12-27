@@ -1,7 +1,7 @@
 import { BangFx } from '../../render/bangFx'
 import { rollOf } from '../../render/bang/bangRoll'
 import type { TouchPose } from '../../render/touch/touchScene'
-import { CHARGE_S, DRAWS, FOLLOWS, HINT, HUSH_S, PRESS_FROM_S, PRESS_HEARD_S, REACHES } from './touch.constants'
+import { CHARGE_S, DRAWS, FOLLOWS, HINT, HUSH_S, NUDGE_S, PRESS_FROM_S, PRESS_HEARD_S, REACHES } from './touch.constants'
 
 const clamp = (v: number, a = 0, b = 1): number => Math.max(a, Math.min(b, v))
 const ease = (v: number): number => clamp(v) ** 2 * (3 - 2 * clamp(v))
@@ -12,6 +12,8 @@ export class TouchState implements TouchPose {
   time: number
   near = 0
   hint = 0
+  nudge = 0
+  reach = -1
   charge = 0
   hush = 0
   gather = 0
@@ -27,7 +29,7 @@ export class TouchState implements TouchPose {
   private readonly fx: BangFx
 
   /* `time`: what the picture's clock shows; `ready`: whether the new universe can come. */
-  constructor(time: number, roll: number, readonly calm: boolean, private readonly ready: () => boolean) {
+  constructor(time: number, roll: number, readonly calm: boolean, private readonly ready: () => boolean, readonly mouse = false) {
     this.time = time
     const { gatherS, darkS } = rollOf(roll)
     this.fx = new BangFx(gatherS * 1000, darkS * 1000, ready)
@@ -36,6 +38,14 @@ export class TouchState implements TouchPose {
   /* She has pressed: he is on his way to the point, or there. */
   get reaching(): boolean {
     return this.pressed >= 0
+  }
+
+  /* Something that does nothing here was pressed: what does is shown at once, and shakes. */
+  wrong(): void {
+    if (!this.reaching && !this.early && this.age >= PRESS_HEARD_S) {
+      this.nudge = 1
+      this.hint = 1
+    }
   }
 
   press(): boolean {
@@ -61,9 +71,10 @@ export class TouchState implements TouchPose {
     if (this.pressed < 0) {
       this.follow(dt)
     } else {
-      this.reach(dt)
+      this.goOn(dt)
     }
-    const waits = this.pressed < 0 && this.age > HINT.afterS
+    this.nudge = Math.max(0, this.nudge - dt / NUDGE_S)
+    const waits = this.pressed < 0 && (this.age > HINT.afterS || this.nudge > 0)
     this.hint = clamp(this.hint + (waits ? dt : -dt * 3) / HINT.comesS)
     if (this.touched < 0) {
       return false
@@ -86,10 +97,11 @@ export class TouchState implements TouchPose {
     this.near = clamp(this.near + this.speed * dt, 0, 0.95)
   }
 
-  private reach(dt: number): void {
+  private goOn(dt: number): void {
     this.pressed += dt
     const lasts = REACHES.least + REACHES.whole * (1 - this.from)
     const t = clamp(this.pressed / lasts)
+    this.reach = t
     /* He begins with the speed he has and comes to rest at the point. */
     this.near = clamp(this.from + (1 - this.from) * (t * t * (3 - 2 * t)) + this.speed * lasts * t * (1 - t) ** 2, 0, 1)
     if (t >= 1 && this.touched < 0) {

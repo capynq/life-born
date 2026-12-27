@@ -5,12 +5,11 @@ import type { Finds } from '../../hands/finds'
 import { FRAME, SHEET } from '../../hints/film/film.constants'
 import { placeOf } from '../../hints/film/reel'
 import type { Body } from '../../hints/near/clear'
-import { moored } from '../../system/anchor'
 import { Card } from '../card/card'
 import { PLACES, SILL } from '../dash.constants'
 import { ASK } from './answer.constants'
 import { Answers, gaugeAt, type Told } from './answers'
-import { lookKey, type Guide } from './guide'
+import type { Guide } from './guide'
 import { Marks } from './marks'
 import { paintLit, paintMarks, paintStir } from './paintAnswer'
 
@@ -26,14 +25,8 @@ export class Voice {
   constructor(private readonly flight: Flight, private readonly input: Input, finds: Finds, private readonly chart: { readonly over: boolean }, calm = false) {
     this.answers = new Answers(flight.needs, finds.lore)
     this.marks = new Marks(flight.system, flight.needs, finds)
-    this.guide = { key: () => (this.idle ? null : lookKey(input, true)), where: (by) => this.marks.where(by, flight.ship) }
+    this.guide = { where: (by) => this.marks.where(by, flight.ship) }
     this.card = new Card(flight.needs, this.guide, calm)
-  }
-
-  /* Her light is of no use now: where she is moored a press casts her off, and with the whole system in view only a held button brings her back to look. */
-  private get idle(): boolean {
-    const { system, whole } = this.flight
-    return moored(system.anchors) || (whole.open && !this.input.byMouse)
   }
 
   /* A press on a gauge is not a place to fly to. */

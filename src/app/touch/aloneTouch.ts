@@ -4,6 +4,8 @@ import { MenuStage } from '../../render/menu/menuStage'
 import { TouchScene } from '../../render/touch/touchScene'
 import { element } from '../../ui/dom'
 import { reducedMotion } from '../../ui/motion'
+import { loadSettings, mouseControlOf } from '../../ui/settingsModel'
+import { browserStorage } from '../../ui/storage'
 import { rollKeyFrom } from '../bangStage'
 import { Touch } from './touch'
 
@@ -22,7 +24,7 @@ export function aloneTouch(root: HTMLElement, seed: number): Touch {
   const h = Math.round((window.innerHeight / ART_SCALE) * CARD.h)
   const pilot = new PilotScene()
   const card = { cx: Math.round((window.innerWidth / ART_SCALE) * CARD.x), cy: Math.round((window.innerHeight / ART_SCALE) * CARD.y), w, h, wake: 1 }
-  const touch = new Touch({ canvas, stage, scene: new TouchScene(pilot, card, stage), time: CARD.time, roll: rollKeyFrom(location.search), calm: reducedMotion(), gone: () => over.remove() })
+  const touch = new Touch({ canvas, stage, scene: new TouchScene(pilot, card, stage), time: CARD.time, roll: rollKeyFrom(location.search), calm: reducedMotion(), mouse: mouseControlOf(loadSettings(browserStorage())), gone: () => over.remove() })
   touch.run()
   return touch
 }

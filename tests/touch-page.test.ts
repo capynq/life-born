@@ -29,14 +29,14 @@ beforeEach(() => {
 afterEach(() => NAMES.forEach((name, k) => void (globals[name] = held[k])))
 
 /* The scene on a page of that size; nothing is painted. */
-function played() {
+function played(mouse = true) {
   const stage = { width: 400, height: 260, resize: (w: number, h: number) => Object.assign(stage, { width: w / ART_SCALE, height: h / ART_SCALE }), whole: () => undefined }
   const card = { cx: 105, cy: 140, w: 183, h: 211, wake: 1 }
   const pilot = new PilotScene()
   pilot.fit(card)
   const scene = new TouchScene(pilot, card, stage)
   let gone = 0
-  const touch = new Touch({ canvas: { style: {} } as HTMLElement, stage: stage as unknown as MenuStage, scene, time: 0, roll: 0, calm: false, gone: () => void gone++ })
+  const touch = new Touch({ canvas: { style: {} } as HTMLElement, stage: stage as unknown as MenuStage, scene, time: 0, roll: 0, calm: false, mouse, gone: () => void gone++ })
   touch.run()
   let now = performance.now()
   const run = (seconds: number): void => {
@@ -69,6 +69,22 @@ describe('the scene of the touch on its page', () => {
     const { touch, run, press } = played()
     run(1.5)
     press(0.6)
+    run(0.1)
+    expect(touch.state.reaching).toBe(true)
+    touch.end()
+  })
+
+  test('without the mouse a click or another key only nudges the hint, and Space has him go', () => {
+    const { touch, run, press } = played(false)
+    run(1.5)
+    press(0)
+    expect([touch.state.nudge, touch.state.reaching]).toEqual([1, false])
+    run(1)
+    expect(touch.state.nudge).toBe(0)
+    const key = (code: string): void => heard.get('keydown')?.({ key: code, preventDefault: () => undefined })
+    key('w')
+    expect([touch.state.nudge, touch.state.reaching]).toEqual([1, false])
+    key(' ')
     run(0.1)
     expect(touch.state.reaching).toBe(true)
     touch.end()

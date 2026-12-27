@@ -624,6 +624,11 @@ test('on foot the nearest water is shown from afar once her air is low, and only
   expect(seen(0.9)).toBeUndefined()
   const cue = seen(0.3)
   expect(cue?.far).toBe(true)
+  /* It asks for him only once he mended something of her, or with his last air. */
+  expect(seen(0.12)?.need).toBeUndefined()
+  expect(seen(0.05)?.need).toBe('soon')
+  s.lore.did('weld')
+  expect(seen(0.12)?.need).toBe('soon')
   const { here } = s.land
   expect(Math.hypot((cue?.x ?? 0) - here.x(pilot.col), (cue?.y ?? 0) - here.y(pilot.row, pilot.col))).toBeGreaterThan(10)
   const { folk } = s.land.villages

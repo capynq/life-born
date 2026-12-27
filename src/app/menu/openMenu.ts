@@ -13,7 +13,7 @@ import type { MenuSpot } from '../../ui/menu/menu.types'
 import { StartMenuView } from '../../ui/menu/startMenuView'
 import { reducedMotion, setMotionSetting } from '../../ui/motion'
 import { resumeSpeed } from '../../ui/speed'
-import { applyUiScale, loadSettings } from '../../ui/settingsModel'
+import { applyUiScale, loadSettings, mouseControlOf } from '../../ui/settingsModel'
 import { browserStorage } from '../../ui/storage'
 import { rollKeyFrom } from '../bangStage'
 import { Touch } from '../touch/touch'
@@ -216,7 +216,7 @@ export class OpenMenu {
     const calm = reducedMotion()
     const { card, time } = this.film.taleFrom(this.boxOf('story'), calm)
     const { stage, view } = this
-    const touch = new Touch({ canvas: view.canvas, stage, scene: new TouchScene(this.film.pilot, card, stage), time, roll: rollKeyFrom(location.search), calm, gone: () => view.remove() })
+    const touch = new Touch({ canvas: view.canvas, stage, scene: new TouchScene(this.film.pilot, card, stage), time, roll: rollKeyFrom(location.search), calm, mouse: mouseControlOf(loadSettings(browserStorage())), gone: () => view.remove() })
     this.film.tale = touch.draw
     return touch
   }

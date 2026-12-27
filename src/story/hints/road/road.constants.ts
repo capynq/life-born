@@ -6,11 +6,13 @@ export interface Step {
   times?: number
   /* It stands beside the road and holds nothing up: it comes when he first stands before it, once these were told. */
   beside?: readonly Act[]
+  /* What comes after it goes on at once. */
+  leads?: true
 }
 
 /* The one road all is told along, in this order. A step waits for those before it. What stands `beside` it may come once those it names are behind him: a new tool or thing is one row here. */
 export const ROAD: readonly Step[] = [
-  { act: 'light', beside: [] },
+  { act: 'light', beside: [], leads: true },
   { act: 'go' },
   { act: 'land' },
   { act: 'walk' },
@@ -45,7 +47,7 @@ export const ROAD: readonly Step[] = [
   { act: 'read', beside: ['leap'] },
   { act: 'rod', beside: ['dock'] },
   { act: 'reel', beside: ['dock'] },
-  { act: 'line', beside: [], times: 3 },
+  { act: 'line', beside: ['weld'], times: 3 },
 ]
 
 /* Seconds of quiet: in a new place, after his hands were at something, after a deed that was told of, after one he walked away from, and after one he did not follow. */
@@ -56,6 +58,8 @@ export const STANDS = { stays: 12, lost: 1.2, told: 2 } as const
 export const RESTS = { first: 25, most: 600, left: 20 } as const
 /* What he needs badly: one who knows the deed and does nothing for so many seconds gets its picture all the same; not followed it rests for `rest`, twice as long each time, and at the `most`; and it is over once it was gone so long. */
 export const NEEDS = { waits: 3, rest: 12, most: 48, over: 20 } as const
+/* The ring round the first world to go to: it is gone where she is within `over` of its middle, in its own half widths, and goes over to another only when that is so much `nearer`. The tips that run toward it: how many, how far from it and from each other, not over her, how long they take and how long their arms are. */
+export const BEACON = { eager: 3, over: 1.45, nearer: 0.6, tips: 3, off: 17, apart: 7, her: 26, beatS: 1.5, arm: 3 } as const
 /* So long nothing was told, and a later step need not wait for the ones before it. */
 export const PATIENCE = 45
 

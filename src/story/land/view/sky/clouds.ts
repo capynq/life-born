@@ -20,8 +20,10 @@ function beyond({ ground, view: v }: Here, x: number, y: number, reach: number):
   if (over < -RIM.in - RIM.torn) {
     return over
   }
-  const n = cloud(((x - left) / v.z) * RIM.fine, ((y - top) / v.z) * RIM.fine)
-  return over + Math.max(RIM.least, (RIM.in + (n - 0.5) * RIM.torn) * reach)
+  const [i, j] = [((x - left) / v.z) * RIM.fine, ((y - top) / v.z) * RIM.fine]
+  const n = cloud(i, j)
+  const wave = cloud(j * RIM.finer + 900, i * RIM.finer + 900) * RIM.waves
+  return over + wave + Math.max(RIM.least, (RIM.in + (n - 0.5) * RIM.torn) * reach)
 }
 
 /* Where cloud may be seen: the round of the world while its rim is in the picture. */

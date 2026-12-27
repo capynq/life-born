@@ -1,5 +1,6 @@
-/* A cell of the picture is so many pixels that the picture is about this many cells high. */
+/* A cell of the picture is so many pixels that the picture is about this many cells high, and no wider than the ground of a landing can fill. */
 export const CELLS_HIGH = 500
+export const CELLS_WIDE = 1200
 
 /* A frame is taken as at most this long, and stepped in parts no longer than the second. */
 export const STEP = { most: 0.05, part: 0.009 }

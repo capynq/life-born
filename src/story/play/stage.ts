@@ -1,5 +1,5 @@
 import { Screen } from '../base/screen'
-import { CELLS_HIGH } from './play.constants'
+import { CELLS_HIGH, CELLS_WIDE } from './play.constants'
 
 /* Story's own canvas over the page, and the picture in cells that goes on it. */
 export class Stage {
@@ -23,7 +23,7 @@ export class Stage {
 
   /* True when the picture has another size now. */
   fit(): boolean {
-    const cell = Math.max(1, Math.ceil(innerHeight / CELLS_HIGH))
+    const cell = Math.max(1, Math.ceil(innerHeight / CELLS_HIGH), Math.ceil(innerWidth / CELLS_WIDE))
     const w = Math.ceil(innerWidth / cell)
     const h = Math.ceil(innerHeight / cell)
     if (cell === this.pixels && w === this.screen.w && h === this.screen.h) {

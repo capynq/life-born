@@ -17,14 +17,14 @@ export class MenuDesk {
   readonly states: (KeptKind | null)[]
   /* The save a new universe would push out, by its place; -1 while there is room. */
   readonly oldest: number
-  private asker: MenuSpot = 'explore'
+  private asker: MenuSpot = 'story'
   private moved = false
 
   /* `keep`: how many universes a browser keeps. `open`: the modes that can be played. */
   constructor(private readonly kept: readonly Pick<KeptUniverse, 'entry'>[], keep: number, private readonly open: readonly GameMode[]) {
     this.states = kept.map(() => null)
     this.oldest = kept.length < keep ? -1 : kept.reduce((old, { entry }, k) => (entry.savedAt < kept[old].entry.savedAt ? k : old), 0)
-    this.spot = kept.length > 0 ? 0 : 'explore'
+    this.spot = kept.length > 0 ? 0 : 'story'
   }
 
   isOpen(mode: GameMode): boolean {
@@ -45,7 +45,7 @@ export class MenuDesk {
       return
     }
     if (!this.moved) {
-      this.spot = 'explore'
+      this.spot = 'story'
     } else if (!canBeRead(kind)) {
       this.spot = place
     }

@@ -3,6 +3,7 @@ import type { Screen } from '../base/screen'
 import { Soft } from '../base/soft'
 import { paintHaze } from '../dash/haze'
 import type { Voice } from '../dash/answer/voice'
+import type { Beacon } from '../hints/road/beacon'
 import { goalX, goalY } from '../flight/course'
 import type { Flight } from '../flight/flight'
 import type { Input } from '../flight/input'
@@ -56,6 +57,7 @@ export class FlightScene implements Scene {
   rift: Rift | null = null
   /* What her gauges tell. */
   voice: Voice | null = null
+  beacon: Beacon | null = null
   private readonly wear = newWear()
   private readonly ship = new ShipPaint()
   private readonly trail = new TrailPaint()
@@ -101,6 +103,7 @@ export class FlightScene implements Scene {
     this.dash.step(dt, f.shove)
     this.scout?.step(dt, this.share >= 1 && !f.whole.open, this.h)
     this.marks?.step(dt)
+    this.beacon?.step(dt, this.hands === this.input)
     this.glint?.step()
     this.rift?.step()
     this.due -= dt
@@ -238,8 +241,9 @@ export class FlightScene implements Scene {
     this.ship.paint(s, this.pose, this.wear, this.flight.t)
   }
 
-  /* Her window, her sill, and the pointer over all of it. `felt` below 1 lets less of the thin air into the picture. */
+  /* Her window, her sill, and the pointer over all of it. `felt` below 1 lets less of the thin air and of the ring round her first world into the picture. */
   inside(s: Screen, felt = 1): void {
+    this.beacon?.paint(s, this.share * felt)
     this.sill(s, felt)
     if (this.share >= 1) {
       this.voice?.paint(s)

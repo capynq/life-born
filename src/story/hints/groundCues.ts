@@ -20,6 +20,7 @@ import { Irons } from './near/irons'
 import { dam, lead } from '../river/hints/cues'
 import type { Act, Cue, Place, Toward } from './cue'
 import { isScan } from './echo/holds'
+import { ANSWER } from '../dash/answer/answer.constants'
 import { GROUND_CUE, NEEDY } from './hints.constants'
 import { Looked } from './looked'
 import { Visits } from './road/visits'
@@ -29,7 +30,7 @@ import { isOut, overEdge } from '../yonder/edge'
 
 const PLACES: Partial<Record<Phase, Place>> = { down: 'down', low: 'low', foot: 'foot', aboard: 'aboard', hop: 'down', in: 'aboard', up: 'fly' }
 /* What was done when she went from one of these to the other. */
-const STEPS: Record<string, Act> = { 'foot>in': 'aboard', 'aboard>up': 'rise', 'down>up': 'rise', 'aboard>set': 'out', 'low>up': 'rise', 'low>set': 'land', 'aboard>hop': 'go', 'low>hop': 'go' }
+const STEPS: Record<string, Act> = { 'foot>in': 'aboard', 'aboard>up': 'rise', 'down>up': 'rise', 'aboard>set': 'out', 'low>up': 'rise', 'aboard>hop': 'go', 'low>hop': 'go' }
 
 /* What can be done now on a ground and aboard, and what of it was done; read off the landing as it stands. */
 export class GroundCues {
@@ -40,6 +41,8 @@ export class GroundCues {
   private sent = 0
   private slept = false
   private flew = false
+  /* She came down and he has not stood there yet. */
+  private comes = false
   private crossed = false
   private hot: { left: number } | null = null
   private from: Cell | null = null
@@ -55,7 +58,7 @@ export class GroundCues {
   /* Seconds he has been away from a part that is set and not welded. */
   private leftS = 0
   private readonly visits = new Visits()
-  private readonly irons: Irons
+  readonly irons: Irons
 
   constructor(private readonly land: LandScene, private readonly input: Input, private readonly did: (act: Act) => void) {
     this.at = new Placing(land)
@@ -93,6 +96,11 @@ export class GroundCues {
     const step = STEPS[`${phase}>${land.phase}`] as Act | undefined
     if (step !== undefined) {
       this.did(step)
+    }
+    this.comes ||= land.phase === 'down' || land.phase === 'low'
+    if (this.comes && land.phase === 'foot') {
+      this.comes = false
+      this.did('land')
     }
     this.phase = land.phase
     this.slept = this.asleep
@@ -335,7 +343,7 @@ export class GroundCues {
     }
   }
 
-  /* Not while any of those who live here are about him, or come to him with something, unless a house of theirs burns. */
+  /* Until he first mended her the iron goes before the water, unless her air is all but gone. Not while any of those who live here are about him, or come to him with something, unless a house of theirs burns. */
   private scoop(burns = false): Cue | null {
     const { works, here, villages: { folk }, afoot: { pilot: him }, ports } = this.land
     if (!burns && (this.streams > 0 || folk.all.some((k) => !k.hidden && (k.bears !== null || apart(k, him) < GROUND_CUE.company)))) {
@@ -348,7 +356,7 @@ export class GroundCues {
       return null
     }
     const { pilot } = this.land.afoot
-    const by: Cue = { ...this.at.byThing('scoop', pool, 4), load: works.bench.water(pool) ?? undefined, far: false, need: burns ? 'now' : ports.needs.air < NEEDY ? 'soon' : undefined }
+    const by: Cue = { ...this.at.byThing('scoop', pool, 4), load: works.bench.water(pool) ?? undefined, far: false, need: burns ? 'now' : ports.needs.air < (ports.finds.lore.times('weld') > 0 ? NEEDY : ANSWER.bare) ? 'soon' : undefined }
     const cue = pool === works.hands.nearby.pool ? by : this.at.led(by, pool, ARM.pool)
     if (cue === null) {
       return null

@@ -1,13 +1,25 @@
 import type { Needs, Part } from '../../flight/needs'
 import { PARTS } from '../../flight/ship.constants'
+import type { Load } from '../../hands/things/load'
 import type { Asked } from './answers'
 import { ANSWER } from './answer.constants'
+import { fills } from './urge'
 
-/* What she wants most now, or null where nothing is low: air and fuel before her hull, and of its parts one with a plate `set` on it and not welded, else the worst. */
-export function wantOf(needs: Needs, set: readonly Part[] = []): Asked | null {
-  const { air, fuel, parts } = needs
-  if (Math.min(air, fuel) < ANSWER.low) {
-    return { of: air <= fuel ? 'air' : 'fuel', part: null }
+export interface Hands {
+  /* The parts a plate lies on, not welded yet. */
+  set?: readonly Part[]
+  bears?: Load | null
+}
+
+/* What she wants most now, or null where nothing is low: air and fuel before her hull, and of its parts one with a plate `set` on it and not welded, else the worst. What he `bears` the help for is silent, and her hull as long as his hands are full. */
+export function wantOf(needs: Needs, { set = [], bears = null }: Hands = {}): Asked | null {
+  const { parts } = needs
+  const low = (['air', 'fuel'] as const).filter((k) => needs[k] < ANSWER.low && !fills(bears, k)).sort((a, b) => needs[a] - needs[b])
+  if (low.length > 0) {
+    return { of: low[0], part: null }
+  }
+  if (bears !== null) {
+    return null
   }
   const hurt = PARTS.filter((k) => needs.hurt(k))
   const weld = hurt.find((k) => set.includes(k))

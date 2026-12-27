@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { Heard } from '../src/story/flight/input'
-import { Needs } from '../src/story/flight/needs'
+import { Needs, type Part } from '../src/story/flight/needs'
 import { PARTS } from '../src/story/flight/ship.constants'
 import { ANSWER } from '../src/story/dash/answer/answer.constants'
 import { wantOf } from '../src/story/dash/answer/want'
@@ -208,8 +208,8 @@ describe('what she wants most', () => {
     Object.assign(needs, { air: 1, fuel: 1 })
     Object.assign(needs.parts, { engine: 0.2, fins: 0.6 })
     const lore = { knows: () => true, times: () => 1 } as unknown as Lore
-    const shows = (set: Parameters<typeof wantOf>[1]): readonly string[] => {
-      const want = wantOf(needs, set)
+    const shows = (set: readonly Part[]): readonly string[] => {
+      const want = wantOf(needs, { set })
       return want === null ? [] : answerOf(needs, lore, want.of, want.part, want.weld).pictures
     }
     expect(shows([])).toEqual(['sputter', 'from', 'plate'])
@@ -217,6 +217,16 @@ describe('what she wants most', () => {
     needs.parts.fins = 1
     expect(shows(['fins'])).toEqual(['sputter', 'from', 'plate'])
     needs.air = 0.1
-    expect(wantOf(needs, ['engine'])?.of).toBe('air')
+    expect(wantOf(needs, { set: ['engine'] })?.of).toBe('air')
+  })
+  test('is silent where what helps it is in his hands', () => {
+    const needs = new Needs()
+    Object.assign(needs, { air: 0.2, fuel: 0.1 })
+    expect(wantOf(needs, { bears: 'water' })).toBeNull()
+    expect(wantOf(needs, { bears: 'green' })?.of).toBe('fuel')
+    expect(wantOf(needs, { bears: 'iron' })?.of).toBe('fuel')
+    Object.assign(needs, { air: 1, fuel: 1 })
+    expect(wantOf(needs, { bears: 'iron' })).toBeNull()
+    expect(wantOf(needs)?.of).toBe('hull')
   })
 })

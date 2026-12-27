@@ -57,11 +57,12 @@ export const FILMS: Record<Act | Variant, Film> = {
     ship(k, { x: 17 + goes * 34, y: 20, heading: 0, len: 27, fire: k.at(0.22, 0.34) * (1 - k.at(0.8, 0.9)) })
   } },
 
-  go: { lasts: 3.4, down: [0.24, 0.36], still: [0.26, 0.66], play: (k) => {
-    const f = k.at(0.34, 0.92)
+  go: { lasts: 3.8, down: [0.08, 0.86], still: [0.2, 0.66], only: (f) => (f < 0.36 ? 'd' : 'w'), play: (k) => {
+    const f = k.at(0.42, 0.94)
     space(k, f * 6)
-    world(k, 45, 13, 10, OCEAN)
-    ship(k, { x: 11 + f * 26, y: 31 - f * 14, heading: -0.49, len: 20 - f * 12, fire: k.at(0.32, 0.42) * (1 - k.at(0.8, 0.9)) })
+    world(k, 44, 14, 8, OCEAN)
+    ring(k, 44, 14, 12)
+    ship(k, { x: 13 + f * 25, y: 31 - f * 14, heading: -0.49 - 1.08 * (1 - k.at(0.12, 0.36)), len: 20 - f * 12, fire: k.at(0.38, 0.46) * (1 - k.at(0.82, 0.9)) })
     k.hand(46, 14)
   } },
 

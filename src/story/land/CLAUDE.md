@@ -12,6 +12,7 @@ Down on a world, on foot, aboard, asleep, up again.
 
 - The first and last picture of a landing are the flight's own, cell for cell: `LandScene.begin` looks at once (a screen of 120 hertz paints after a single step), and `Flight.look` sets the lens anew as she rises. Behind and before the disc `play/landings.ts` lets the flight paint, its `lens` hung on the swelling world (`Lens.hang`), so never read `flight.lens` while she is down.
 - What may change on the way goes through `Descent.ease` (`SOFTLY`), never from one frame to the next. `tests/story-fall.test.ts` reads the disc from the picture at 120 frames a second and fails at a jump of 3 cells.
+- No edge of the made ground may show (LB-177): `craft/horizon.ts` has the world's rim out of the picture before the clouds open (`FLEES`), wherever on the disc she comes down, and holds the ground in the picture's sides (`keepIn`); a very wide window gets larger cells (`CELLS_WIDE`), and the cloud over the edge goes in waves (`RIM.waves`), so no line of it is straight. `tests/story-fall-rim.test.ts` goes round the rim.
 - The picture of the world is asked for in steps near its size on the screen (`FACE.step`): a much larger one, thinned out, looks dotted.
 
 ## From near

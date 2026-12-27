@@ -17,6 +17,8 @@ export interface TouchPorts {
   time: number
   roll: number
   calm: boolean
+  /* The mouse is switched on for Story: a click does what Space does, and he follows the pointer. */
+  mouse: boolean
   /* Takes the picture off the page. */
   gone: () => void
 }
@@ -42,7 +44,7 @@ export class Touch {
     this.roll = ports.roll
     this.wide = ports.stage.width
     this.high = ports.stage.height
-    this.state = new TouchState(ports.time, ports.roll, ports.calm, () => this.made && bangTiles.whole)
+    this.state = new TouchState(ports.time, ports.roll, ports.calm, () => this.made && bangTiles.whole, ports.mouse)
     window.addEventListener('pointermove', this.point)
     window.addEventListener('pointerdown', this.press)
   }
@@ -167,20 +169,29 @@ export class Touch {
   private readonly point = (event: { clientX: number; clientY: number }): void => {
     this.px = event.clientX / ART_SCALE
     this.py = event.clientY / ART_SCALE
-    this.state.pointer ??= 1
+    if (this.ports.mouse) {
+      this.state.pointer ??= 1
+    }
   }
 
   private readonly press = (event: PointerEvent): void => {
     this.point(event)
-    if (event.button === 0) {
+    if (this.ports.mouse && event.button === 0) {
       this.state.press()
+    } else {
+      this.state.wrong()
     }
   }
 
   private readonly key = (event: KeyboardEvent): void => {
-    if (PRESS_KEYS.includes(event.key) && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) {
+      return
+    }
+    if (PRESS_KEYS.includes(event.key)) {
       event.preventDefault()
       this.state.press()
+    } else {
+      this.state.wrong()
     }
   }
 }

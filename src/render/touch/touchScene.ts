@@ -26,6 +26,10 @@ export interface TouchPose {
   gather: number
   /* 0 to 1: the hint, and with reduced motion how far the scene has come up. */
   hint: number
+  /* 1 to 0 after a press of what does nothing; his way since the right one, 0 to 1, below 0 before it; whether the mouse does the same. */
+  nudge: number
+  reach: number
+  mouse: boolean
   calm: boolean
 }
 
@@ -112,8 +116,8 @@ export class TouchScene {
     } else {
       drawMenuShip(fb, ship)
     }
-    if (p.hint > 0) {
-      drawTouchHint(fb, x, y, p.time, p.hint)
+    if (p.gather <= 0) {
+      drawTouchHint(fb, x, y, this.shadow, p)
     }
   }
 

@@ -19,6 +19,12 @@ export const SOFTLY = { shut: 0.35, hot: 0.3, stops: 4, aims: 5 } as const
 /* The world as it swells under her: what lies before it passes from `parts` on, and its picture is asked for anew each time it has grown by `step`, up to `most`, and `deep` is its size when the clouds take it. */
 export const FACE = { most: GLOBE_MOST, step: 1.4, slack: 1.15, deep: 1100, far: 0.42, parts: 0.24 } as const
 
+/* The world is as large as it grows this far of the way down. */
+export const SWELLS = 0.68
+
+/* Its rim flees out of the picture on this stretch of the way, before the ground is seen, and so many cells farther than its corner. `room`: the ground is held in the picture's sides once it is so much larger than that. */
+export const FLEES = { from: 0.16, by: 0.455, over: 8, room: 60 } as const
+
 /* How the pilot is hit by a click: half as wide, from under his boots to over his head. */
 export const BODY_AT = { half: 7, under: -3, top: 20 } as const
 

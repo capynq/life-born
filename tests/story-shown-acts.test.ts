@@ -54,7 +54,7 @@ const sheet = (): Screen => {
 }
 
 describe('what helps her', () => {
-  test('is asked for with the key that looks, and a world that has it is named only once it was read', () => {
+  test('stands with the world that has it only once that was read', () => {
     const finds = new Finds(noFinds(null))
     const needs = { fuel: 0.1, air: 0.1, parts: {}, hurt: () => false } as unknown as Needs
     const marks = new Marks(system, needs, finds)
@@ -63,23 +63,46 @@ describe('what helps her', () => {
     finds.scan(system.facts.planets[w.planet].slot, w.moon)
     const seen = marks.where('drop', w)
     expect(seen).not.toBeNull()
-    const guide = { key: () => 'right' as const, where: () => seen }
-    expect(rowOf(['scan'], guide).map((k) => k.is)).toEqual(['key', 'picture'])
-    expect(rowOf(['scan'], { ...guide, key: () => null }).map((k) => k.is)).toEqual(['picture'])
-    expect(rowOf(['flask', 'from', 'drop'], guide).map((k) => k.is)).toEqual(['picture', 'picture', 'picture', 'world'])
+    expect(rowOf(['flask', 'from', 'drop'], { where: () => null }).map((k) => k.is)).toEqual(['picture', 'picture', 'picture'])
+    expect(rowOf(['flask', 'from', 'drop'], { where: () => seen }).map((k) => k.is)).toEqual(['picture', 'picture', 'picture', 'world'])
   })
 })
 
-describe('the row of what she lacks', () => {
-  test('waits at first, but not when air or fuel runs low, and says it anew when it was well in between', () => {
-    const needs = { fuel: 0.9, air: 0.9, parts: {}, hurt: () => false } as unknown as Needs
-    const wanted = new Wanted(needs, new Lore(), () => [], { key: () => null, where: () => null })
-    const stands = (s: number): boolean => {
+const rowFor = (needs: Needs, lore: Lore) => {
+  const wanted = new Wanted(needs, lore, () => ({}), { where: () => null })
+  return {
+    stands: (s: number): boolean => {
       for (let t = 0; t < s; t += DT) {
         wanted.step(DT, false)
       }
       return wanted.stands
-    }
+    },
+  }
+}
+
+describe('the row of what she lacks', () => {
+  test('says nothing before the first ground unless a tank is all but empty, and then takes its turn', () => {
+    const lore = new Lore()
+    const needs = { fuel: 0.9, air: 0.2, parts: { engine: 0.1 }, hurt: () => true } as unknown as Needs
+    const { stands } = rowFor(needs, lore)
+    expect(stands(ANSWER.first * 3)).toBe(false)
+    Object.assign(needs, { air: ANSWER.bare / 2 })
+    expect(stands(1)).toBe(true)
+    expect(stands(ANSWER.shows + 1)).toBe(false)
+    const next = rowFor(Object.assign(needs, { air: 0.2 }), new Lore())
+    expect(next.stands(1)).toBe(false)
+    const after = new Lore()
+    const later = rowFor(needs, after)
+    expect(later.stands(2)).toBe(false)
+    after.did('land')
+    expect(later.stands(2)).toBe(false)
+    expect(later.stands(ANSWER.first)).toBe(true)
+  })
+  test('waits at first, but not when air or fuel runs low, and says it anew when it was well in between', () => {
+    const needs = { fuel: 0.9, air: 0.9, parts: {}, hurt: () => false } as unknown as Needs
+    const lore = new Lore()
+    lore.did('land')
+    const { stands } = rowFor(needs, lore)
     expect(stands(2)).toBe(false)
     Object.assign(needs, { air: 0.29 })
     expect(stands(1)).toBe(true)

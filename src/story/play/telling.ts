@@ -1,6 +1,7 @@
 import type { BeltPost } from '../belt/beltPost'
 import type { Screen } from '../base/screen'
-import { lookKey, type Guide } from '../dash/answer/guide'
+import type { Guide } from '../dash/answer/guide'
+import type { Hands } from '../dash/answer/want'
 import { Wanted } from '../dash/answer/wanted'
 import { GroundCard } from '../dash/card/groundCard'
 import type { Input } from '../flight/input'
@@ -9,6 +10,7 @@ import type { Finds } from '../hands/finds'
 import type { Act, Cue, Place, Spot, Talk } from '../hints/cue'
 import { FORE } from '../land/ground/ground.constants'
 import { GroundCues } from '../hints/groundCues'
+import { FirstLook } from '../hints/near/firstLook'
 import { pinned, seenFrom } from '../hints/placing'
 import { SkyCues } from '../hints/skyCues'
 import type { LandScene, Phase } from '../land/landScene'
@@ -18,6 +20,8 @@ import type { FlightScene } from './flightScene'
 /* She is on her way, or out in space. */
 const QUIET: ReadonlySet<Phase> = new Set(['none', 'down', 'up', 'hop'])
 const PASSING: ReadonlySet<Phase> = new Set([...QUIET, 'set', 'in'])
+
+const handsOf = ({ works: { hands: { spots, held } } }: LandScene, down: boolean): Hands => ({ set: spots.seams.flatMap((k) => (k.left > 0 ? PARTS.filter((part) => part === k.part) : [])), bears: down ? (held.item?.kind ?? null) : null })
 
 /* Where he is just now. */
 interface Where {
@@ -47,15 +51,17 @@ export class Telling implements Talk {
   private readonly ground: GroundCues
   private readonly card: GroundCard
   private readonly wanted: Wanted
+  private readonly look: FirstLook
   private tip = false
 
   constructor(private readonly at: Where, private readonly ports: TellingPorts) {
     const { scene, input, finds, calm } = ports
     this.sky = new SkyCues(scene, finds, ports)
     this.ground = new GroundCues(at.land, input, ports.did)
-    const guide: Guide = { key: () => lookKey(input, !at.down), where: (by) => scene.voice?.guide.where(by) ?? null }
+    const guide: Guide = { where: (by) => scene.voice?.guide.where(by) ?? null }
     this.card = new GroundCard(at.land, input, finds.lore, guide, calm)
-    this.wanted = new Wanted(scene.flight.needs, finds.lore, () => at.land.works.hands.spots.seams.flatMap((k) => (k.left > 0 ? PARTS.filter((part) => part === k.part) : [])), guide)
+    this.look = new FirstLook(at.land, finds.lore, this.ground.irons, calm)
+    this.wanted = new Wanted(scene.flight.needs, finds.lore, () => handsOf(at.land, at.down), guide)
   }
 
   private get here(): GroundCues | SkyCues {
@@ -129,7 +135,6 @@ export class Telling implements Talk {
   /* While a tip stands nothing else speaks by itself. */
   tipped(on: boolean): void {
     this.tip = on
-    this.ports.scene.voice?.hush(on)
   }
 
   /* Something else is before him than what she wants. */
@@ -138,7 +143,7 @@ export class Telling implements Talk {
       return true
     }
     const { at: { land, stop, down, asleep, whole }, ports: { scene } } = this
-    return down ? asleep || land.danger.alarm || this.card.card.open > 0.05 || QUIET.has(land.phase) : stop !== null || whole || scene.share < 1 || (scene.voice?.card.open ?? 0) > 0.05
+    return down ? asleep || this.look.on || land.danger.alarm || land.glass.scan.up.x > 0.1 || this.card.card.open > 0.05 || QUIET.has(land.phase) : stop !== null || whole || scene.share < 1 || this.looks || (scene.voice?.card.open ?? 0) > 0.05
   }
 
   /* What she told of herself before is over: nothing of it comes back later. */
@@ -147,12 +152,19 @@ export class Telling implements Talk {
     this.card.rest()
   }
 
+  /* He looks about with her light, whose key is told then. */
+  private get looks(): boolean {
+    return (this.ports.scene.scout?.ray.up.x ?? 0) > 0.1
+  }
+
   step(dt: number): void {
+    this.ports.scene.voice?.hush(this.tip || this.looks)
     this.wanted.step(dt, this.speaks)
   }
 
   onGround(dt: number): void {
     this.ground.step(dt)
+    this.look.step(dt)
     this.card.step(dt)
   }
 
@@ -163,6 +175,7 @@ export class Telling implements Talk {
   paint(s: Screen): void {
     const { down, land } = this.at
     if (down) {
+      this.look.paint(s)
       this.card.paint(s)
     }
     this.wanted.paint(s, down ? land.board.sillUp : this.ports.scene.share)

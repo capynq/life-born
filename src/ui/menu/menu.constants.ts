@@ -1,7 +1,7 @@
 /* Every word of the start menu. */
 export const MENU_TITLE = 'Life-Born'
 export const MENU_LABEL = 'Start menu'
-export const STORY_CARD = { title: 'Story', line: 'Not ready yet' } as const
+export const STORY_CARD = { title: 'Story', line: 'A pilot and a broken ship among the stars', shut: 'Not ready yet' } as const
 export const EXPLORE_CARD = { title: 'Explore', line: 'A new universe, seen from above' } as const
 export const KEPT_CARD = { title: 'Continue' } as const
 /* Why a kept universe does not open. */

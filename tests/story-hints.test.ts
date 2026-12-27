@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { Screen } from '../src/story/base/screen'
 import { Answers, helpsOf } from '../src/story/dash/answer/answers'
-import { PICTURES } from '../src/story/dash/answer/answer.constants'
+import { ANSWER, PICTURES } from '../src/story/dash/answer/answer.constants'
 import { PLACES, SILL } from '../src/story/dash/dash.constants'
 import { Needs } from '../src/story/flight/needs'
 import { PARTS } from '../src/story/flight/ship.constants'
@@ -115,20 +115,20 @@ const gauges = () => {
 }
 
 describe('a gauge', () => {
-  test('pointed at says its name and how it stands, and asks where the pilot has found nothing out', () => {
+  test('pointed at says its name and how it stands, and the plainest thing that helps where the pilot has found nothing out', () => {
     const { run } = gauges()
-    expect(run(0.1, on('air'))).toEqual({ of: 'air', word: 'air', pictures: ['wilted', 'from', 'scan'] })
-    expect(run(0.1, on('fuel'))).toEqual({ of: 'fuel', word: 'fuel', pictures: ['flask', 'from', 'scan'] })
+    expect(run(0.1, on('air'))).toEqual({ of: 'air', word: 'air', pictures: ['wilted', 'from', 'drop'] })
+    expect(run(0.1, on('fuel'))).toEqual({ of: 'fuel', word: 'fuel', pictures: ['flask', 'from', 'sun'] })
     expect(run(0.1, on('clock'))?.word).toBe('time')
     expect(run(0.1)).toBeNull()
   })
-  test('tells what helps once it was scanned or done', () => {
+  test('tells what he has found out to help before the plainest', () => {
     const { lore, run } = gauges()
-    lore.note('sky', 'water')
-    expect(run(0.1, on('air'))?.pictures).toEqual(['wilted', 'from', 'drop'])
-    lore.did('weld')
     expect(run(0.1, on('hull'))?.pictures.at(-1)).toBe('plate')
-    expect(helpsOf(lore, 'fuel')).toEqual([])
+    lore.note('sky', 'life')
+    expect(run(0.1, on('air'))?.pictures).toEqual(['wilted', 'from', 'leaf'])
+    lore.note('sky', 'hydrogen')
+    expect(helpsOf(lore, 'fuel')).toEqual(['bands'])
   })
   test('the little ship names the part that is pointed at, and is whole when all are', () => {
     const { needs, run } = gauges()
@@ -138,15 +138,18 @@ describe('a gauge', () => {
     PARTS.forEach((k) => (needs.parts[k] = 1))
     expect(run(0.1, on('hull'))).toEqual({ of: 'hull', word: 'hull', pictures: ['well'] })
   })
-  test('low for the first time speaks up once, and once more when the pilot has found what helps', () => {
-    const { lore, answers, run } = gauges()
+  test('low for the first time speaks up once, and not before the first ground unless it is all but empty', () => {
+    const { lore, needs, answers, run } = gauges()
+    needs.air = 0.2
+    expect(run(60)).toBeNull()
     lore.did('hull/low')
-    expect(run(4)?.of).toBe('air')
+    lore.did('land')
+    expect(run(4)?.pictures).toEqual(['wilted', 'from', 'drop'])
     expect(answers.calls).toBe('air')
     expect(run(30)).toBeNull()
-    lore.note('ground', 'water')
-    expect(run(1)?.pictures).toEqual(['wilted', 'from', 'drop'])
-    expect(run(30)).toBeNull()
+    const late = gauges()
+    late.needs.air = ANSWER.bare / 2
+    expect(late.run(4)?.of).toBe('air')
   })
   test('every picture is a whole block of cells', () => {
     for (const { rows } of Object.values(PICTURES)) {

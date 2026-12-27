@@ -18,15 +18,15 @@ function deskOf(savedAt: readonly number[], { read = true, modes = OPEN_MODES, m
 }
 
 describe('where the menu begins', () => {
-  test('without a save it stands on Explore, with one on the universe left last', () => {
-    expect(deskOf([]).spot).toBe('explore')
+  test('without a save it stands on Story, with one on the universe left last', () => {
+    expect(deskOf([]).spot).toBe('story')
     expect(deskOf([9]).spot).toBe(0)
   })
 
-  test('a save that cannot be read leaves Explore as the way on, unless the player has moved', () => {
+  test('a save that cannot be read leaves Story as the way on, unless the player has moved', () => {
     const desk = deskOf([9], { read: false })
     desk.learn(0, 'otherVersion')
-    expect(desk.spot).toBe('explore')
+    expect(desk.spot).toBe('story')
     const moved = deskOf([9, 8], { read: false })
     moved.point(1)
     moved.learn(1, 'unreadable')

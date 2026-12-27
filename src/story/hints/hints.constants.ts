@@ -27,7 +27,7 @@ export interface Manner {
 /* `spring` is a leap and `over` a long one, on a ground and on a station alike. How each act is done, by the mouse and by the keys, and the little picture of what comes of it. */
 export const MANNERS: Record<Act, Manner> = {
   light: { mouse: { key: 'w', how: 'hold' }, keys: { key: 'w', how: 'hold' }, sign: 'flame' },
-  go: { mouse: { key: 'left', how: 'press' }, keys: { key: 'wasd', how: 'press' }, sign: 'ship' },
+  go: { mouse: { key: 'left', how: 'press' }, keys: { key: 'wasd', how: 'hold' }, sign: 'ship' },
   land: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
   walk: { mouse: { key: 'left', how: 'press' }, keys: { key: 'wasd', how: 'press' } },
   take: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'up' },
@@ -130,6 +130,10 @@ export const SKIM = { full: 0.95, fast: 40, s: 1.5 } as const
 export const GROUND_CUE = { ship: 40, pilot: 32, beside: 50, out: 34, walked: 30, left: 14, near: 110, sees: 190, anew: 60, home: 190, water: 200, thirst: 0.6, looks: 0.5, under: 36, folk: 17, stand: 6, mark: 14, company: 75, fire: 420, roof: 30, rock: 34, dam: 18, body: { half: 8, high: 27, laden: 40 }, other: { half: 6, high: 17 }, sheet: { x: 72, y: 84, hang: 22 } } as const
 /* Below this her air or her fuel goes before the road. */
 export const NEEDY = 0.15
+
+/* As he first steps out: seconds her broken parts are ringed, then that the view goes to the iron, how softly, and how long its ring stays; who went so many cells has seen enough. How far off iron may lie, how high it is over its foot, and how wide the rings are, how thick, how much of a quarter of them is drawn, how flat they lie, how fast they turn, and from how far they close in. */
+export const FIRST_LOOK = { parts: 1.4, iron: 1.2, fades: 0.35, stays: 40, steps: 8, lies: 3, ring: { part: 7, iron: 10 }, line: { wide: 1.4, dash: 0.68, flat: 0.85, turns: 0.5 }, closes: 1.6 } as const
+
 
 /* A way as the four keys walk it, in cells: what counts as level with a place, how wide of an edge it goes if it can, and steps aslant between two edges no shorter than `step`. Only so many legs are laid at once. So far beside a leg he has left it, and a thing so far from where it was is another. */
 export const LEGS = { level: 4, wide: [2, 0], step: 12, most: 6, strays: 10, other: 12 } as const

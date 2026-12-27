@@ -51,6 +51,7 @@ import { KEYS } from '../flight/keys.constants'
 import { Leave } from '../flight/leave'
 import { NO_HAND, readHand, type Hand } from './aboard/steer/hand'
 import { glanceAt } from './aboard/steer/glance'
+import type { Lean as Leans } from '../danger/lean'
 import { NearOmens } from './aboard/steer/nearOmens'
 
 export type Phase = 'none' | 'down' | 'low' | 'set' | 'foot' | 'in' | 'aboard' | 'hop' | 'up'
@@ -102,6 +103,8 @@ export class LandScene implements Scene {
   wait = 0
   /* Where he was sent when he climbs out. */
   private toward: Cell | null = null
+  /* What he is shown besides himself as he first steps out. */
+  look: Leans | null = null
   /* How dark it still is after a step through her door. */
   dark = 0
   /* How far the light of a dead sun is gone, 0 to 1. */
@@ -435,7 +438,7 @@ export class LandScene implements Scene {
     }
     const on = this.phase === 'foot' ? this.afoot.springs.eye : this.board.eye(ship, this.villages.hearth ?? this.spread.patches[0])
     const high = Math.max(0, here.height(on.col, on.row))
-    const glance = this.phase === 'aboard' ? glanceAt(here, ship, this.board.steering.sign.at, near) : null
+    const glance = this.phase === 'aboard' ? glanceAt(here, ship, this.board.steering.sign.at, near) : this.look
     const lean = this.danger.lean ?? glance
     near.step(dt, this.danger.lean === null ? Math.min(this.nearest, camera.room(near, on, high, glance)) : this.nearest, lean?.fits)
     this.w = near.w

@@ -18,7 +18,7 @@ import { signAt } from '../src/story/view/whole'
 import { starFactsAt } from '../src/story/system/starFacts'
 import type { FrameData } from '../src/worker/protocol'
 import { alongside, begun, beside, free, inside, outside, postOf, stayOf, storyOf } from './helpers/postRig'
-import { atBelt, by, hung } from './helpers/beltRig'
+import { atBelt, by } from './helpers/beltRig'
 import { keptAt, standInPage, storyRig, type Rig } from './helpers/storyRig'
 
 let leavePage = (): void => undefined
@@ -79,26 +79,6 @@ describe('a button held on a place beside a world', () => {
     const { lens, pilot } = stayOf(q).scene.flight
     hold(q, { x: lens.x(g.x), y: lens.y(g.y) }, 0.6)
     expect([pilot.goal?.by !== undefined, pilot.goal?.world, pilot.looks]).toEqual([true, null, null])
-  }, 30000)
-})
-
-describe('what a gauge shows of the look that finds what helps', () => {
-  test('has a key only where that key looks: none where she is moored, and with the whole system in view only the button', () => {
-    const r = begun()
-    const { scene } = stayOf(r)
-    const key = (byMouse: boolean) => {
-      Object.assign(r.input, { byMouse })
-      return scene.voice?.guide.key() ?? null
-    }
-    expect([key(true), key(false)]).toEqual(['left', 'q'])
-    r.wheel(10)
-    expect(r.until(() => scene.flight.whole.x > 0.9, 200)).toBe(true)
-    expect([key(true), key(false)]).toEqual(['left', null])
-    const at = begun()
-    alongside(at)
-    const { voice } = stayOf(at).scene
-    const rock = stayOf(hung().r).scene.voice
-    expect([voice?.guide.key(), rock?.guide.key()]).toEqual([null, null])
   }, 30000)
 })
 
