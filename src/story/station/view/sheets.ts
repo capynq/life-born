@@ -1,6 +1,6 @@
 import { BAYER, packed } from '../../base/math'
 import { Screen } from '../../base/screen'
-import { shine } from '../look/lights'
+import { learns, shine } from '../look/lights'
 import { LAMP } from '../look/look.constants'
 import { Plate, type Frame } from '../look/plate'
 import type { Plan, StillPlan } from '../plans/plan'
@@ -8,13 +8,22 @@ import { DARK, MOUTH } from './view.constants'
 
 const UNSEEN = packed(DARK.unseen[0], DARK.unseen[1], DARK.unseen[2])
 
-function lampOn(p: Plate, { x, y }: Plan['lamp'], a: number, r: number): Uint32Array {
-  const s = new Screen()
+/* So many rows of it are lit in one step. */
+const ROWS = 40
+
+function* lampOn(p: Plate, { x, y }: Plan['lamp'], a: number, r: number): Generator<void, Uint32Array> {
   const { left, top, w, h } = p.box
-  s.size(w, h, false)
-  s.px32.set(p.lit)
-  shine(s, p, -left, -top, { x, y, z: MOUTH.z, r, c: LAMP.c, a })
-  return s.px32
+  const lit = p.lit.slice()
+  yield* learns(r)
+  for (let from = 0; from < h; from += ROWS) {
+    const s = new Screen()
+    s.size(w, Math.min(ROWS, h - from), false)
+    s.px32.set(p.lit.subarray(from * w, from * w + s.px32.length))
+    shine(s, p, -left, -top - from, { x, y, z: MOUTH.z, r, c: LAMP.c, a })
+    lit.set(s.px32, from * w)
+    yield
+  }
+  return lit
 }
 
 /* What every station is laid down from, however it is painted. */
@@ -95,11 +104,9 @@ export class Sheets implements Laid {
     yield* frame.baking({ sunny: 1, dark: () => DARK.hull, sun })
     yield* hull.baking({ sunny: 1, dark: () => DARK.hull, sun })
     yield* rooms.baking({ sunny: 0, dark })
-    this.shut = lampOn(hull, lamp, MOUTH.hull, LAMP.r)
-    yield
-    this.open = lampOn(frame, lamp, MOUTH.open, LAMP.r)
-    yield
-    this.within(lampOn(rooms, lamp, MOUTH.room, MOUTH.roomR))
+    this.shut = yield* lampOn(hull, lamp, MOUTH.hull, LAMP.r)
+    this.open = yield* lampOn(frame, lamp, MOUTH.open, LAMP.r)
+    this.within(yield* lampOn(rooms, lamp, MOUTH.room, MOUTH.roomR))
     this.ready = true
   }
 

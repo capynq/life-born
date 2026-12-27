@@ -1,4 +1,5 @@
-import { bayer, mix, type RGB } from '../../base/math'
+import { YardLife } from '../alive/yardLife'
+import { bayer, mix, smooth, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { COLD_BEAD, GAP } from '../../hands/things/inks.constants'
 import { LIT } from '../look/yard/house.constants'
@@ -12,6 +13,9 @@ import type { Plate } from '../look/plate'
 import type { Spot } from '../plans/plan'
 import { paintHerPanes } from '../ships/panes'
 import { Leaving } from '../yard/leaving'
+import { NEARS, WAY_IN } from '../lock/lock.constants'
+import { paintMouth, paintSign } from '../lock/wayIn'
+import { HomeView } from '../within/homeView'
 import { painted, Piece } from '../yard/piece'
 import type { Yard } from '../yard/yard'
 import { CRANE, PLATE, SEATS } from '../yard/yard.constants'
@@ -37,22 +41,29 @@ export class YardView {
   private readonly craneFar = new Faraway(this.crane, true)
   private readonly loose = new LoosePlates()
   private readonly veil = new Veil()
+  private readonly life: YardLife
+  readonly rooms: HomeView
   private lone: { seat: number; p: Plate; cells: Uint32Array } | null = null
 
   constructor(private readonly yard: Yard, private readonly calm: boolean) {
     const { look: { dyes, sign } } = yard
     this.people = new People(dyes)
     this.flag = new Flag(dyes, sign)
+    this.life = new YardLife(dyes, calm)
+    this.rooms = new HomeView(yard.home, dyes, sign)
   }
 
   *make(sun: Spot): Generator<void> {
     yield* this.crane.make(sun, [], (p) => layCrane(p, this.yard.look.dyes))
     yield* this.craneFar.make()
+    yield* this.life.make(sun)
+    yield* this.rooms.make()
   }
 
-  /* A ship that has gone out of the slip, behind all of it. */
+  /* The wheel, what passes far off, and a ship that has gone out of the slip: behind all of it. */
   behind(s: Screen, X: number, Y: number, g: number): void {
     const { leaving } = this.yard
+    this.life.behind(s, X, Y, g, this.yard.t)
     if (leaving?.out === true) {
       this.ship(s, X, Y, g, leaving)
     }
@@ -95,7 +106,8 @@ export class YardView {
         leaving.postsFar.paint(s, X, Y, g, 1)
       }
     }
-    paintGlows(s, leaving?.loose === true ? { ...look, hull: yard.hull } : look, X, Y, g)
+    paintGlows(s, leaving?.loose === true ? { ...look, hull: yard.hull } : look, X, Y, g, this.calm ? 0 : t)
+    this.life.over(s, X, Y, g, t)
     this.veil.take(s, yard.sheets.veil, X, Y, g)
     if (g > 0.25) {
       this.lift(s, X, Y, g)
@@ -112,6 +124,12 @@ export class YardView {
       })
     }
     this.flag.paint(s, X, Y, g, this.calm ? 0 : t)
+    yard.clamp.paint(s, X, Y, g)
+    if (g === 1) {
+      paintSign(s, X, Y, look.dyes, { near: him === null ? 0 : smooth(NEARS.from, NEARS.to, Math.abs(him.x - NEARS.x)), t: this.calm ? 0 : t, at: WAY_IN })
+      paintMouth(s, X, Y, yard.home.lock.outer)
+      this.rooms.paint(s, X, Y, this.calm, him)
+    }
   }
 
   /* What stands before all who are on her back, once more over them: the last call of each picture, after he is painted. */
@@ -215,9 +233,10 @@ export class YardView {
   }
 
   /* What he has in hand, before him and all else: the gap he closes, the flame and its sparks. Cell for cell. */
-  hand(s: Screen, X: number, Y: number, him: Spot): void {
+  hand(s: Screen, X: number, Y: number, him: Spot, left: boolean): void {
     const { yard: { plates: { rim }, weld } } = this
     this.before(s)
+    this.rooms.hand(s, X, Y, him, left)
     if (rim !== null) {
       this.gap(s, X, Y)
     }

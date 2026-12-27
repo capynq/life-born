@@ -10,6 +10,7 @@ import { OUTREACH } from '../flight/point/pointing.constants'
 import { paintPointer } from '../paint/pointer'
 import { paintPlaces } from '../flight/point/paintPlaces'
 import type { Scene } from '../play/scene'
+import { Wreck } from './alive/wreck'
 import { ByHand } from './loads/byHand'
 import { Carry } from './loads/carry'
 import type { Load } from './loads/carry.constants'
@@ -76,7 +77,7 @@ export interface StationPorts {
   /* What he wears; without it there is no line for him. */
   gear?: Worn
   /* An act the hints show was done. */
-  did(act: 'line' | 'reel' | 'rod' | 'spring' | 'over' | 'take' | 'set' | 'weld' | 'stow' | 'aboard' | 'steer'): void
+  did(act: 'line' | 'reel' | 'rod' | 'spring' | 'over' | 'take' | 'give' | 'scoop' | 'set' | 'weld' | 'stow' | 'aboard' | 'steer'): void
   /* He is back in her. */
   done(): void
 }
@@ -128,6 +129,8 @@ export class StationScene implements Scene {
   private readonly feats = new Feats()
   readonly plan: Plan
   readonly relay: Relay | null
+  /* What stirs about a dead one. */
+  readonly wreck: Wreck | null
 
   constructor(private readonly ports: StationPorts) {
     const { kept, calm } = ports
@@ -149,6 +152,7 @@ export class StationScene implements Scene {
     faults?.bears(this.walker)
     this.line = new StationLine({ walker: this.walker, input: ports.input, lying: this.lying, door: faults?.door ?? null, points: () => (ports.input.leads ? this.pointer : null), gear: ports.gear, calm, sees: (x, y, r) => this.eyes.sees(x, y, r, this.w, this.h), flames: () => ports.yard?.flames(this.walker, this.line.rescues) === true || faults?.flames(this.walker, this.line.shot.ready) === true, did: ports.did })
     this.eyes = new Eyes(plan, calm, ports.zoom)
+    this.wreck = plan.kind === 'yard' ? null : new Wreck(plan.kind, calm)
     this.relay = plan.calls === undefined ? null : new Relay(plan.calls, kept, ports.around)
     const { walker, lying, carry, relay } = this
     this.afloat = new Afloat({ walker, line: this.line, lying, hurts: ports.hurts ?? null, calm, done: ports.done })
@@ -228,6 +232,7 @@ export class StationScene implements Scene {
     this.t += dt
     eyes.zoom.step(dt)
     ports.yard?.step(dt, walker.middle)
+    this.wreck?.step(dt)
     faults?.step(dt, walker)
     const down = this.afloat.step(dt, fetcher.has)
     this.byHand.step(this.pointer, !fetcher.has && !down)
@@ -238,7 +243,7 @@ export class StationScene implements Scene {
     if (welds) {
       hands.pull = null
       line.stops(dt)
-      if (burns) {
+      if (burns || !ports.yard?.weld.busy) {
         walker.step(dt, still())
       }
     } else if (fetcher.has) {
@@ -379,12 +384,13 @@ export class StationScene implements Scene {
     layWorld(s, ports.world(BEYOND.r, nowS), X, Y, gone.x, gone.y)
     const { ports: { view } } = this
     view?.behind(s, X, Y, 1)
+    this.wreck?.behind(s, X, Y, 1)
     if (!this.manned) {
       this.empty(s, X, Y)
       return
     }
     const { shown } = this
-    paints.paint(s, X, Y, this.open, shown)
+    paints.paint(s, X, Y, view === null ? this.open : 0, shown)
     if (this.open > 0) {
       this.relay?.within(s, X, Y, this.open, this.sheets, { t: this.t, calm: ports.calm })
     }
@@ -394,7 +400,7 @@ export class StationScene implements Scene {
       this.lights(s, X, Y)
     }
     paintFore(s, X, Y, shown)
-    view?.hand(s, X, Y, this.walker.middle)
+    view?.hand(s, X, Y, this.walker.middle, this.walker.left)
   }
 
   /* As the flight's own picture has it. */
@@ -419,11 +425,13 @@ export class StationScene implements Scene {
     const [wx, wy] = [dock.x * z + mix(PLACE.x * -r - BEYOND.x, -dock.x, close), dock.y * z + mix(PLACE.y * -r - BEYOND.y, -dock.y, close)]
     layWorld(s, ports.world(r, nowS), X + Math.round(wx), Y + Math.round(wy), gone.x * close, gone.y * close, r)
     view?.behind(s, X, Y, z)
+    this.wreck?.behind(s, X, Y, z)
     far?.paint(s, X, Y, z, 1)
     if (view === null) {
       far?.lamp(s, X, Y, z, 1, { t, calm, at })
       paintBeacons(s, X, Y, this.faults, { g: z, a: 1 })
       relay?.paint(s, X, Y, z, 1, { t, calm })
+      this.wreck?.over(s, X, Y, z)
     }
     ports.ship(s, X, Y, z)
     view?.over(s, X, Y, z, null)
@@ -443,6 +451,7 @@ export class StationScene implements Scene {
     paintLamp(s, X + lamp.x, Y + lamp.y, { t, calm, burns: this.faults?.unease.lamps ?? 1 })
     paintBeacons(s, X, Y, this.faults, { g: 1, a: 1 })
     relay?.paint(s, X, Y, 1, 1, { t, calm })
+    this.wreck?.over(s, X, Y, 1)
     if (relay !== null && relay.wants !== null) {
       for (const { x, y } of [relay.wants, this.tip ?? relay.wants]) {
         relay.glint(s, X + x, Y + y, { t, calm })
@@ -464,7 +473,7 @@ export class StationScene implements Scene {
         lying.push({ is: load, x, y, turn: load === 'chart' || rests === true ? 0 : load === 'tip' ? TIP_LIES : Math.sin(t * 0.13 + x) * 0.6 })
       }
     }
-    return { walker, loose, carry, fetcher, led, hands, line, lying, small: carry.has('small') ? null : ports.kept.small, faults: this.faults, t, calm: ports.calm }
+    return { walker, loose, carry, fetcher, led, hands, line, lying, small: carry.has('small') ? null : ports.kept.small, faults: this.faults, housed: ports.view === null ? 0 : this.open, t, calm: ports.calm }
   }
 
   /* What lies over her sill too: the light of what went into her, and the pointer. */

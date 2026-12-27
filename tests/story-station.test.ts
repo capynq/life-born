@@ -17,7 +17,7 @@ import type { Post } from '../src/story/station/post'
 import { signAt } from '../src/story/view/whole'
 import { starFactsAt } from '../src/story/system/starFacts'
 import type { FrameData } from '../src/worker/protocol'
-import { alongside, begun, beside, free, inside, outside, postOf, stayOf, storyOf } from './helpers/postRig'
+import { alongside, begun, beside, free, inside, outside, postOf, stands, stayOf, storyOf } from './helpers/postRig'
 import { atBelt, by } from './helpers/beltRig'
 import { keptAt, standInPage, storyRig, type Rig } from './helpers/storyRig'
 
@@ -38,7 +38,7 @@ function hold(r: Rig, at: { x: number; y: number }, seconds: number): void {
 /* She hangs over the planet of the station, between its middle and the clamp. */
 function overPlanet(): { r: Rig; post: Post } {
   const r = begun()
-  const post = postOf(r) as Post
+  const post = stands(r)
   const { berth: { world, x, y } } = post
   const far = Math.hypot(x - world.x, y - world.y) / world.r
   const { flight } = stayOf(r).scene
@@ -247,7 +247,7 @@ describe('what becomes of the star while he is out', () => {
     r.press('KeyE')
     r.tick()
     expect(post.out).toBe(false)
-    expect(r.journey.stay).toBeNull()
+    expect(r.until(() => r.journey.stay === null, 10)).toBe(true)
   }, 30000)
 
   test('nothing: she still lies there with the same worlds', () => {

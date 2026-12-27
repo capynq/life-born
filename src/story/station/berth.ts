@@ -19,6 +19,8 @@ export class Berth implements Anchor {
   vy = 0
   state: 'free' | 'drawn' | 'held' = 'free'
   known = false
+  /* How much of it there is to be seen: she is neither held up by it nor drawn to it before that is all. */
+  there = 1
   /* He waits to step out. */
   hurries = false
   /* She has just left, and it does not draw her back by itself. */
@@ -41,9 +43,9 @@ export class Berth implements Anchor {
     return this.state !== 'free'
   }
 
-  /* She can be asked for: not while she hurries off. */
+  /* She can be asked for: not while she hurries off, nor as long as neither it nor its sign is to be seen. */
   private get open(): boolean {
-    return this.state === 'free' && (!this.left || this.speed < CATCH.slow)
+    return this.state === 'free' && (this.there === 1 || this.known) && (!this.left || this.speed < CATCH.slow)
   }
 
   /* She has just left and is under way: she can be asked for, but is not told so. */
@@ -84,13 +86,13 @@ export class Berth implements Anchor {
   }
 
   /* How far off, in the world's radii. */
-  private away(x: number, y: number): number {
+  away(x: number, y: number): number {
     return Math.hypot(x - this.x, y - this.y) / this.world.r
   }
 
   calm(x: number, y: number, speed: number, out: Field): void {
     const { r } = this.world
-    const q = (1 - smooth(CALM.near, CALM.far, this.away(x, y))) * (1 - smooth(APPROACH.fast, APPROACH.past, speed / r))
+    const q = (1 - smooth(CALM.near, CALM.far, this.away(x, y))) * (1 - smooth(APPROACH.fast, APPROACH.past, speed / r)) * this.there
     out.still = q
     out.creep = CALM.pace * r
     out.vx = mix(out.vx, this.vx, q)
@@ -118,8 +120,8 @@ export class Berth implements Anchor {
       return
     }
     const { far, near, fast, past } = APPROACH
-    this.soft.step((1 - smooth(near, far, d)) * (1 - smooth(fast, past, speed)), dt)
-    if (!this.left && d < CATCH.at && speed < CATCH.slow) {
+    this.soft.step((1 - smooth(near, far, d)) * (1 - smooth(fast, past, speed)) * this.there, dt)
+    if (this.there === 1 && !this.left && d < CATCH.at && speed < CATCH.slow) {
       this.state = 'drawn'
       this.drawnS = 0
       this.from = { x: s.x - this.x, y: s.y - this.y, heading: s.heading }

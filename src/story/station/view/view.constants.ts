@@ -28,6 +28,13 @@ export const SHOWS_S = 1.2
 
 /* So many milliseconds of a frame are given to painting it beforehand. */
 export const MAKES_MS = 2
+/* And so many while she comes near to what is not there yet. */
+export const HASTENS_MS = 4
+/* And while the picture stands still and only waits for it. */
+export const WAKES_MS = 5
+
+/* The key that is meant hops so often, so high, in so many seconds, when he pressed the other one. */
+export const HOP = { s: 0.9, times: 2, high: 7 } as const
 
 /* How near a thing or his ship is to be offered, and how far over them and over him a hint stands. So near his ship its moving picture would cover her, and hangs so far under what he stands on. So near its mast's foot he can climb it. `sheet`: how much room a moving picture takes beside him and under him. */
-export const CUE = { near: 80, work: 120, ship: 60, over: 14, him: 24, hang: 16, mast: 26, roof: 12, sheet: { w: 72, h: 62 } } as const
+export const CUE = { near: 80, work: 120, deed: 44, ship: 60, over: 14, him: 24, hang: 16, mast: 26, roof: 12, sheet: { w: 72, h: 62 } } as const

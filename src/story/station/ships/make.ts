@@ -39,6 +39,8 @@ export interface Make {
   ridge(x: number): number
   /* Her lowest places, where she rests on the slip. */
   readonly feet: readonly Spot[]
+  /* Looks for them one at a time: else whoever asks first waits for all. */
+  settles(): Generator<void>
   /* How far she is, from her nose on: there they are at work. */
   edge(hull: Hull): number
   /* What of her one can stand on, and whether a place on her side means her back. */

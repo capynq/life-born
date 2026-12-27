@@ -58,13 +58,12 @@ export class Roads {
 
   /* What stands otherwise between two columns. */
   renew(x0: number, x1: number): void {
-    const { on, on: { plan: { box: { left, top } } } } = this
+    const { on, on: { plan: { box: { left } } } } = this
     const to = Math.min(this.w, Math.ceil((x1 - left) / SIDE) + 1)
     for (let i = Math.max(0, Math.floor((x0 - left) / SIDE) - 1); i < to; i++) {
       let deep = Infinity
       for (let j = this.h - 1; j >= 0; j--) {
-        const [x, y] = [i * SIDE + left, j * SIDE + top]
-        const full = on.hard(x + 2, y + 2) || on.hard(x + 2, y) || on.hard(x, y + 2)
+        const full = on.blocks(i * SIDE, j * SIDE)
         deep = full ? 0 : deep + SIDE
         this.open[j * this.w + i] = full ? 0 : 1
         this.over[j * this.w + i] = deep <= DEEP ? 1 : 0

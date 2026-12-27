@@ -4,6 +4,8 @@ import { BODY, LEGS } from '../../../land/pilot/pilot.constants'
 import { UPWARD } from '../../plans/yard.constants'
 import { GARDEN, HALL, LAMPS, PANES, WARMTH } from './house.constants'
 import { LAMP } from '../look.constants'
+import { TREE } from '../../alive/alive.constants'
+import { isLit, paintPassers } from '../../alive/windows'
 import type { Dyes } from './inks'
 import type { ShipLook } from '../../ships/make'
 import { pane, paintHerPanes } from '../../ships/panes'
@@ -12,6 +14,7 @@ const BULB: RGB = [255, 240, 200]
 const WOOD: RGB = [88, 62, 48]
 const LEAVES: readonly RGB[] = [[156, 206, 104], [98, 160, 82], [58, 112, 74]]
 const CROWN = [[0, -8, 12], [-9, -2, 8], [9, -3, 8]] as const
+const BIRD: RGB = [255, 244, 200]
 const HEALTH: RGB = [200, 230, 150]
 const FACE: RGB = [255, 226, 170]
 const DINERS = [[84, false], [118, true], [150, false]] as const
@@ -51,7 +54,7 @@ function hall(s: Screen, at: At, g: number, dyes: Dyes): void {
 }
 
 /* A young tree in its own light. */
-function garden(s: Screen, at: At, g: number): void {
+function garden(s: Screen, at: At, g: number, t: number): void {
   const [i, j] = at(GARDEN.x, GARDEN.y)
   const R = GARDEN.r * g
   for (let v = -Math.floor(R); v <= R; v++) {
@@ -62,10 +65,12 @@ function garden(s: Screen, at: At, g: number): void {
       }
     }
   }
+  const blown = Math.sin(t * 0.7) + 0.4 * Math.sin(t * 1.9)
   for (let v = 0; v < R * 0.9; v++) {
-    s.ink(i + Math.round(Math.sin((v * 0.2) / g) * 1.2 * g), j + v, WOOD)
+    s.ink(i + Math.round(Math.sin((v * 0.2) / g) * 1.2 * g + blown * 0.7 * (1 - v / R) * g), j + v, WOOD)
   }
-  for (const [u, v, r] of CROWN) {
+  for (const [n, [m, v, r]] of CROWN.entries()) {
+    const u = m + Math.round(TREE.sways * (blown * 0.7 + 0.4 * Math.sin(t * 1.3 + n * 2)))
     for (let b = -r; b <= r; b++) {
       for (let a = -r; a <= r; a++) {
         if (a * a + b * b < r * r * (0.8 + hash(a * 9 + b * 71, 3) * 0.3)) {
@@ -74,27 +79,38 @@ function garden(s: Screen, at: At, g: number): void {
       }
     }
   }
+  if (g >= 0.6) {
+    for (let k = 0; k < TREE.birds; k++) {
+      const w = (t / TREE.roundS + k * 0.29) * Math.PI * 2
+      const [u, v] = [Math.cos(w) * (15 + k * 4), Math.sin(w * 2 + k) * 6 - 13 + k * 5]
+      const up = Math.sin(t * 9 + k * 2) > 0 ? 1 : 0
+      s.ink(i + u * g, j + v * g, BIRD)
+      s.ink(i + u * g - 1, j + v * g - up, BIRD)
+      s.ink(i + u * g + 1, j + v * g - up, BIRD)
+    }
+  }
   s.glow(i, j, 60 * g + 4, HEALTH, 0.3, 6)
 }
 
 /* All that is lit from within, and the lamps along the slip. X, Y is where the yard's middle stands. */
-export function paintGlows(s: Screen, look: ShipLook, X: number, Y: number, g: number): void {
+export function paintGlows(s: Screen, look: ShipLook, X: number, Y: number, g: number, t: number): void {
   const at: At = (x, y) => [Math.round(X + x * g), Math.round(Y + y * g)]
   const seen = (x: number, y: number): boolean => {
     const [i, j] = at(x, y)
     return i > -40 && j > -40 && i < s.w + 40 && j < s.h + 40
   }
   PANES.forEach(([x, y, r], n) => {
-    if (hash(n, 77) > 0.12 && seen(x, y)) {
+    if (isLit(n) && seen(x, y)) {
       pane(s, at(x, y), r, g, n)
     }
   })
+  paintPassers(s, X, Y, g, t)
   paintHerPanes(s, look, X, Y, g)
   if (seen(HALL.x0, HALL.y0) || seen(HALL.x1, HALL.y1)) {
     hall(s, at, g, look.dyes)
   }
   if (seen(GARDEN.x, GARDEN.y)) {
-    garden(s, at, g)
+    garden(s, at, g, t)
   }
   for (const { x, y } of LAMPS) {
     if (seen(x, y)) {

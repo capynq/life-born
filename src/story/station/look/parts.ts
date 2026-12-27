@@ -40,9 +40,13 @@ export interface Sail { x: number; y: number; a: readonly [number, number]; b: r
 
 export function sail(p: Plate, q: Sail): void {
   const cross = q.a[0] * q.b[1] - q.a[1] * q.b[0]
-  const reach = q.wide + q.high
-  for (let j = -reach; j <= reach; j++) {
-    for (let i = -reach; i <= reach; i++) {
+  /* Its corners, and of that only what lies in the piece. */
+  const [ax, ay, bx, by] = [q.a[0] * q.wide, q.a[1] * q.wide, q.b[0] * q.high, q.b[1] * q.high]
+  const { left, top, w, h } = p.box
+  const [i0, i1] = [Math.max(Math.min(0, ax, bx, ax + bx), left - q.x), Math.min(Math.max(0, ax, bx, ax + bx), left + w - q.x)].map(Math.floor)
+  const [j0, j1] = [Math.max(Math.min(0, ay, by, ay + by), top - q.y), Math.min(Math.max(0, ay, by, ay + by), top + h - q.y)].map(Math.floor)
+  for (let j = j0; j <= j1; j++) {
+    for (let i = i0; i <= i1; i++) {
       const a = (i * q.b[1] - j * q.b[0]) / cross
       const b = (j * q.a[0] - i * q.a[1]) / cross
       if (a < 0 || b < 0 || a >= q.wide || b >= q.high) {

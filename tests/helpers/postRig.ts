@@ -1,4 +1,4 @@
-import { expect } from 'bun:test'
+import { expect, spyOn } from 'bun:test'
 import type { Journey } from '../../src/story/journey'
 import type { Coming } from '../../src/story/jump/coming'
 import type { There } from '../../src/story/jump/there'
@@ -24,8 +24,8 @@ export const free = (r: Rig): boolean => r.journey.stay !== null && r.loop.now =
 export const storyOf = (r: Rig): StoryState => (inside(r.journey).kept() as { story: StoryState }).story
 
 /* She is at a star that has a dark station. */
-export function begun(more: Partial<StoryState> = {}): Rig {
-  const r = storyRig()
+export function begun(more: Partial<StoryState> = {}, pictures: object = {}): Rig {
+  const r = storyRig(false, pictures)
   expect(inside(r.journey).resume(keptAt(r, more), 0)).toBe(true)
   expect(r.until(() => free(r))).toBe(true)
   const story = storyOf(r)
@@ -35,9 +35,20 @@ export function begun(more: Partial<StoryState> = {}): Rig {
   return r
 }
 
+/* What stands there is painted and seen: with the clock stopped, a few pictures are enough for all of it. */
+export function stands(r: Rig): Post {
+  const post = postOf(r) as Post
+  const clock = spyOn(performance, 'now').mockReturnValue(0)
+  r.tick()
+  r.tick()
+  clock.mockRestore()
+  expect(r.until(() => post.berth.there === 1, 200)).toBe(true)
+  return post
+}
+
 /* She stands so many radii from the clamp, as fast as it. */
 export function beside(r: Rig, radii: number): Post {
-  const post = postOf(r) as Post
+  const post = stands(r)
   const { berth } = post
   Object.assign(stayOf(r).scene.flight.ship, { x: berth.x - radii * berth.world.r, y: berth.y, vx: berth.vx, vy: berth.vy })
   return post

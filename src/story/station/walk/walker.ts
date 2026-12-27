@@ -299,7 +299,8 @@ export class Walker {
     this.stuckS = this.goal !== null && a.side === 0 && Number.isNaN(b.edge) && Math.abs(b.vy) < 1 ? this.stuckS + dt : 0
     if (this.stuckS > STUCK_S) {
       this.stuckS = 0
-      Object.assign(b, { mode: 'air', vx: -b.side * 8, vy: 0 })
+      /* His boots draw him down from there, or he would go from wall to wall for ever where he weighs nothing. */
+      Object.assign(b, { mode: 'air', vx: -b.side * 8, vy: 0, bare: false })
     }
   }
 

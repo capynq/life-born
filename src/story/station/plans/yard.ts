@@ -1,7 +1,9 @@
 import type { Make } from '../ships/make'
 import type { Hull } from '../yard/growth'
+import type { Airlock } from '../lock/airlock'
 import { block, cone, type Hard, type Plan } from './plan'
-import { BOX, BRIDGE, DECKS, DOCK, DOORS, HOLD, LOADS, MAST, NOSE, SHAFT, SLIP, STEPS, TUBE, UNDER, VIEW } from './yard.constants'
+import { BOX, BRIDGE, DECKS, DOCK, HOLD, LOADS, MAST, NOSE, SHAFT, SLIP, STEPS, TUBE, UNDER, VIEW } from './yard.constants'
+import { HOLLOWS, INNER, LOCK, MOUTH, WAYS, WELL } from './yardRooms.constants'
 
 const decks = DECKS.flatMap(({ y, r, x0, x1 }, n): Hard[] => [
   block(x0, y - r, x1, y + r), cone(x1, x1 + NOSE.len, y, r, r * NOSE.share), ...(n === 2 ? [] : [cone(x0 - NOSE.len, x0, y, r * NOSE.share, r)]),
@@ -17,9 +19,16 @@ const YARD_HARD: readonly Hard[] = [
   ...STEPS.map(({ x0, x1, y }) => block(x0, y, x1, y + 5)),
 ]
 
+/* What lets one in: which ways are open now, and what the lock weighs. */
+type Lets = Pick<Airlock, 'doors' | 'weight'>
+/* A lock with nobody to mind it stands open. */
+const OPEN: Lets = { doors: [MOUTH, INNER, ...WAYS], weight: 'full' }
+
 /* The yard of a people that has left its world, by the star it rose at. */
-export const yardPlan = (make: () => Make, hull: () => Hull): Plan => ({
-  kind: 'yard', box: BOX, dock: DOCK, rooms: [], doors: DOORS, mast: MAST, loads: LOADS, adrift: [], hold: HOLD, weighs: { out: 'full', within: 'full' }, rests: 1 / 3, ...VIEW,
+export const yardPlan = (make: () => Make, hull: () => Hull, lock: Lets = OPEN): Plan => ({
+  kind: 'yard', box: BOX, dock: DOCK, rooms: HOLLOWS, mast: MAST, loads: LOADS, adrift: [], hold: HOLD, rests: 1 / 3, ...VIEW,
+  weighs: { out: 'full', within: 'full', parts: [{ box: LOCK, get now() { return lock.weight } }, { box: WELL, now: 'none' }] },
+  get doors() { return lock.doors },
   get hard() { return [...YARD_HARD, ...make().hard(hull)] },
   dark: () => 1, back: (x, y) => make().back(hull(), x, y),
 })

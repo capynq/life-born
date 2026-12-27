@@ -1,5 +1,5 @@
 import { Screen } from '../../base/screen'
-import { shine, type Lamp } from '../look/lights'
+import { falls, learns, shine, type Lamp } from '../look/lights'
 import { Plate, type Frame } from '../look/plate'
 import type { Spot } from '../plans/plan'
 import type { Shape } from '../view/faraway'
@@ -18,16 +18,18 @@ export function* painted(box: Frame, sun: Spot, lamps: readonly Lamp[], lay: (p:
   const p = new Plate(box)
   yield* lay(p)
   yield
-  p.bake({ sunny: 1, dark: () => DARK.hull, sun })
-  yield
+  yield* p.baking({ sunny: 1, dark: () => DARK.hull, sun })
   const { left, top, w, h } = box
   const s = new Screen()
   s.size(w, h, false)
   s.px32.set(p.lit)
   for (const lamp of lamps) {
-    shine(s, p, -left, -top, lamp)
+    if (falls(p, lamp)) {
+      yield* learns(lamp.r)
+      shine(s, p, -left, -top, lamp)
+      yield
+    }
   }
-  yield
   return { p, cells: s.px32 }
 }
 

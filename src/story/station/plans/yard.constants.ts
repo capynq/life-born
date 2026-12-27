@@ -28,9 +28,6 @@ export const MAST = { x0: 208, y0: -346, x1: 236, y1: -632 } as const
 export const FLAG = { x: 240, y: -628, w: 128, h: 92, px: 7 } as const
 export const SIGN = { x: 62, y: 0 } as const
 
-/* Its door is lit and shut: there is no way in yet. */
-export const DOORS = [{ x0: -78, x1: -78, y0: -37, y1: -11 }] as const
-
 /* Where one still walks as if the ground were under him; beyond it there is nothing to hold him. */
 export const HOLD = { x0: -320, y0: -470, x1: 1650, y1: 214 } as const
 

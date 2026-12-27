@@ -1,5 +1,5 @@
 import { clamp, smooth } from '../../base/math'
-import { inBox, inHollow, type Ground } from '../plans/plan'
+import { inBox, inHollow, inRoom, type Box, type Ground } from '../plans/plan'
 import { BOOTS, WEIGHT, type Weight } from '../weight/weight.constants'
 import { BODY, DRAW, HANDS } from './walk.constants'
 
@@ -11,6 +11,7 @@ export class Solid {
   /* The first and the last column that has any hull. */
   from = 0
   to = 0
+  /* Column by column: what is hard is told that way, and looked for downward. */
   private readonly cells: Uint8Array
   /* The highest hard cell of each column, and over a gap a line from edge to edge. */
   private readonly roof: Float32Array
@@ -34,48 +35,86 @@ export class Solid {
   renew(x0: number, x1: number): void {
     const { left, w, h } = this.plan.box
     const [a, b] = [Math.max(0, floor(x0) - left), Math.min(w, ceil(x1) - left)]
-    for (let j = 0; j < h; j++) {
-      this.cells.fill(0, j * w + a, j * w + b)
-    }
+    this.cells.fill(0, a * h, b * h)
     this.roof.fill(NaN, a, b)
     this.fill(a + left, b + left)
     this.bridge()
   }
 
+  /* All that is hard, then out of it the rooms and the doors: to ask each hard cell whether it lies in one is dear. */
   private fill(x0: number, x1: number): void {
-    const { cells, roof, plan } = this
-    const { left, top, w, h } = plan.box
-    for (const k of plan.hard) {
+    const { cells, roof, plan: { rooms, doors, hard, box: { left, top, h } } } = this
+    const foot = top + h
+    for (const k of hard) {
       for (let x = Math.max(x0, k.x0); x < Math.min(x1, k.x1); x++) {
-        const foot = Math.min(top + h, k.foot(x))
-        for (let y = Math.max(top, ceil(k.top(x))); y < foot; y++) {
-          if (!inHollow(plan, x, y)) {
-            cells[(y - top) * w + x - left] = 1
-            roof[x - left] = Math.min(Number.isNaN(roof[x - left]) ? y : roof[x - left], y)
-          }
+        const from = Math.max(top, ceil(k.top(x)))
+        const i = floor(x) - left
+        const end = Math.min(foot, ceil(k.foot(x)))
+        if (from < end) {
+          cells.fill(1, i * h + from - top, i * h + end - top)
+          roof[i] = roof[i] <= from ? roof[i] : from
+        }
+      }
+    }
+    for (const r of rooms) {
+      this.carve(r, x0, x1, (x, y) => inRoom(r, x, y))
+    }
+    for (const d of doors) {
+      this.carve(d, x0, x1, null)
+    }
+    for (let i = x0 - left; i < x1 - left; i++) {
+      if (!Number.isNaN(roof[i])) {
+        let j = roof[i] - top
+        while (j < h && cells[i * h + j] === 0) {
+          j++
+        }
+        roof[i] = j < h ? j + top : NaN
+      }
+    }
+  }
+
+  private carve(b: Box, x0: number, x1: number, is: ((x: number, y: number) => boolean) | null): void {
+    const { cells, plan: { box: { left, top, h } } } = this
+    const [from, to] = [Math.max(x0, ceil(b.x0)), Math.min(x1, b.x1)]
+    const [high, low] = [Math.max(top, ceil(b.y0)), Math.min(top + h, b.y1)]
+    for (let x = from; x < to; x++) {
+      for (let y = high; y < low; y++) {
+        if (is === null || is(x, y)) {
+          cells[(x - left) * h + y - top] = 0
         }
       }
     }
   }
 
+  /* Over a gap from edge to edge. */
   private bridge(): void {
     const { roof, plan: { box: { left } } } = this
-    const columns = [...roof.keys()].filter((i) => !Number.isNaN(roof[i]))
-    this.from = columns[0] + left
-    this.to = columns[columns.length - 1] + left
-    for (let n = 1; n < columns.length; n++) {
-      const [last, i] = [columns[n - 1], columns[n]]
-      for (let k = last + 1; k < i; k++) {
+    let last = -1
+    for (let i = 0; i < roof.length; i++) {
+      if (Number.isNaN(roof[i])) {
+        continue
+      }
+      this.from = last < 0 ? i + left : this.from
+      for (let k = last + 1; last >= 0 && k < i; k++) {
         roof[k] = roof[last] + ((roof[i] - roof[last]) * (k - last)) / (i - last)
       }
+      last = i
     }
+    this.to = last + left
+  }
+
+  /* Whether any of three cells of its own measure about one is hard: the one right and below, right, and below. */
+  blocks(i: number, j: number): boolean {
+    const { cells, plan: { box: { w, h } } } = this
+    const [right, low] = [i + 2 < w, j + 2 < h]
+    return (right && cells[(i + 2) * h + j] === 1) || (low && cells[i * h + j + 2] === 1) || (right && low && cells[(i + 2) * h + j + 2] === 1)
   }
 
   hard(x: number, y: number): boolean {
     const { left, top, w, h } = this.plan.box
     const i = floor(x) - left
     const j = floor(y) - top
-    return i >= 0 && j >= 0 && i < w && j < h && this.cells[j * w + i] === 1
+    return i >= 0 && j >= 0 && i < w && j < h && this.cells[i * h + j] === 1
   }
 
   /* In a room or a doorway. */

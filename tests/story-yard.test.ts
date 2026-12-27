@@ -273,7 +273,7 @@ describe('she comes to a yard', () => {
     const clock = spyOn(performance, 'now').mockReturnValue(0)
     r.tick()
     clock.mockRestore()
-    expect((postOf(r) as unknown as { whole: boolean }).whole).toBe(true)
+    expect(postOf(r)?.made.whole).toBe(true)
   }
 
   test('sees all of it small, steps out at once while it closes in behind him, back in and away, and nothing ever jumps', () => {

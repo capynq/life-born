@@ -112,6 +112,7 @@ export class YardSheets implements Laid {
 
   private *parts(p: Plate): Generator<void> {
     const look = this.look()
+    yield* look.make.settles()
     layFarSide(p)
     yield* layAbout(p, look.dyes)
     yield

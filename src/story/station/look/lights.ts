@@ -13,17 +13,42 @@ export interface Lamp {
   a: number
 }
 
+/* So many powers are taken in one step. */
+const AT_ONCE = 12000
 /* How much of a lamp's light is left so far from it, by the square of that way: both stand on whole cells, and a power for each cell is dear. */
 const FALLS = new Map<number, Float64Array>()
 
 function fallOf(r: number): Float64Array {
-  let falls = FALLS.get(r)
-  if (falls === undefined) {
-    falls = Float64Array.from({ length: Math.ceil(r * r) }, (_, k) => (1 - Math.sqrt(k) / r) ** 1.6)
-    FALLS.set(r, falls)
+  let left = FALLS.get(r)
+  if (left === undefined) {
+    left = new Float64Array(Math.ceil(r * r))
+    fades(left, r, 0, left.length)
+    FALLS.set(r, left)
   }
-  return falls
+  return left
 }
+
+function fades(left: Float64Array, r: number, from: number, to: number): void {
+  for (let k = from; k < to; k++) {
+    left[k] = (1 - Math.sqrt(k) / r) ** 1.6
+  }
+}
+
+/* The same worked out in steps before a lamp first shines. */
+export function* learns(r: number): Generator<void> {
+  if (FALLS.has(r)) {
+    return
+  }
+  const left = new Float64Array(Math.ceil(r * r))
+  for (let k = 0; k < left.length; k += AT_ONCE) {
+    fades(left, r, k, Math.min(left.length, k + AT_ONCE))
+    yield
+  }
+  FALLS.set(r, left)
+}
+
+/* Whether any of a lamp's light can come to a piece. */
+export const falls = ({ box: { left, top, w, h } }: Plate, { x, y, r }: Lamp): boolean => x + r >= left && y + r >= top && x - r < left + w && y - r < top + h
 
 /* A lamp's light on what is there, in dithered steps: what leans toward it takes it up. `share` tells how much of it goes a way, `seen` is told of each cell it falls on. */
 export function shine(s: Screen, p: Plate, X: number, Y: number, l: Lamp, share: ((dx: number, dy: number, d: number) => number) | null = null, seen: Uint8Array | null = null): void {
@@ -35,14 +60,14 @@ export function shine(s: Screen, p: Plate, X: number, Y: number, l: Lamp, share:
   const { left: LEFT, top: TOP, w: W, h: H } = p.box
   const lx = Math.floor(l.x)
   const ly = Math.floor(l.y)
-  const falls = fallOf(r)
+  const left = fallOf(r)
   for (let y = Math.max(TOP, ly - r, -Y); y <= Math.min(TOP + H - 1, ly + r, high - 1 - Y); y++) {
     for (let x = Math.max(LEFT, lx - r, -X); x <= Math.min(LEFT + W - 1, lx + r, wide - 1 - X); x++) {
       const o = (y - TOP) * W + x - LEFT
       const dx = x - lx
       const dy = y - ly
       const d2 = dx * dx + dy * dy
-      if (there[o] === 0 || d2 >= falls.length) {
+      if (there[o] === 0 || d2 >= left.length) {
         continue
       }
       const goes = share === null ? 1 : share(dx, dy, Math.sqrt(d2))
@@ -51,7 +76,7 @@ export function shine(s: Screen, p: Plate, X: number, Y: number, l: Lamp, share:
       }
       const far = Math.sqrt(d2 + z * z)
       const toward = (-dx * lean[o * 3] - dy * lean[o * 3 + 1] + z * lean[o * 3 + 2]) / (127 * far)
-      const k = clamp(toward * 1.25) * falls[d2] * a * goes
+      const k = clamp(toward * 1.25) * left[d2] * a * goes
       const q = Math.floor(k * 8 + BAYER[(y & 3) * 4 + (x & 3)] * 0.9) / 8
       if (q > 0) {
         if (seen !== null) {

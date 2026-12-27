@@ -34,6 +34,8 @@ export interface Shown extends Fore {
   lying: readonly { is: Drawn; x: number; y: number; turn: number }[]
   /* The small one lies about, without a light. */
   small: { x: number; y: number } | null
+  /* How far the walls of a house of its own stand round him and his lamp, 0 to 1. */
+  housed: number
   /* What is wrong with it, if something is. */
   faults: Faults | null
 }
@@ -77,8 +79,10 @@ export class StationPaint {
     const { walker: w, sheets } = { walker: v.walker, sheets: this.sheets }
     sheets.lay(s, X, Y, open)
     const lamp = this.lampOf(w, v.faults)
-    const share = w.inside ? this.beam.share : null
-    if (w.inside) {
+    /* The house of a yard has lamps of its own, and is painted by it. */
+    const rooms = w.inside && sheets.plan.kind !== 'yard'
+    const share = rooms ? this.beam.share : null
+    if (rooms) {
       if (sheets.plan.doors.length !== this.ways) {
         this.ways = sheets.plan.doors.length
         this.beam.forget()
@@ -87,12 +91,12 @@ export class StationPaint {
       this.beam.toward(this.way)
       this.gloom.forgets()
       shine(s, sheets.rooms, X, Y, lamp, share, sheets.seen)
-    } else {
-      shine(s, sheets.hull, X, Y, lamp)
+    } else if (v.housed < 1) {
+      shine(s, sheets.hull, X, Y, v.housed === 0 ? lamp : { ...lamp, a: lamp.a * (1 - v.housed) })
     }
     for (const k of v.lying) {
       if (this.outside(k)) {
-        this.sprite(s, X, Y, k, 1, lamp, w.inside ? DARKEN : LIGHTEN)
+        this.sprite(s, X, Y, k, 1, lamp, rooms ? DARKEN : LIGHTEN)
       }
     }
     if (open > 0) {

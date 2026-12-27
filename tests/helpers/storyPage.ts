@@ -9,6 +9,7 @@ import { Needs } from '../../src/story/flight/needs'
 import { GlobeClient } from '../../src/story/globes/globeClient'
 import { Journey } from '../../src/story/journey'
 import type { StoryState } from '../../src/story/keep/storyState'
+import { Waking } from '../../src/story/keep/waking'
 import type { Ground, GroundAsk } from '../../src/story/land/ground/ground'
 import { bakeGround } from '../../src/story/land/ground/bakeGround'
 import { Lore } from '../../src/story/lore/lore'
@@ -145,7 +146,7 @@ export function storyAt(found: Found): StoryState {
   return { cradle: found.cradle, since: found.since, turn: null, flight: flight.state, needs: needs.state }
 }
 
-/* A whole Story on a page without a browser, woken at a kept place. It is stepped by hand, and paints only the last picture of an arrival, which ends it. */
+/* A whole Story on a page without a browser, woken at a kept place. It is stepped by hand, and paints only what goes on by its pictures: a waking, and the last one of an arrival, which ends it. */
 export function wakeStory(frame: FrameData, seed: number, story: StoryState, storage = memoryStorage()) {
   const puts: StoredRecord[] = []
   const store: SaveStore = { put: async (r) => void puts.push(r), get: async () => undefined, delete: async () => undefined, clear: async () => undefined }
@@ -170,7 +171,7 @@ export function wakeStory(frame: FrameData, seed: number, story: StoryState, sto
       link.step(DT)
       journey.step(DT)
       loop.now?.step(DT, t)
-      if (loop.now instanceof Arrival && loop.now.share >= 1) {
+      if (loop.now instanceof Waking || (loop.now instanceof Arrival && loop.now.share >= 1)) {
         loop.now.paint(screen, t)
       }
     }

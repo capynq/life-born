@@ -6,12 +6,12 @@ import type { Lies } from './loads/lying'
 import type { Spot } from './plans/plan'
 import { SETS } from './relay/relay.constants'
 import { FLAME, SOCKET } from './faults/faults.constants'
-import type { Job } from './loads/jobs'
-import { CUE } from './view/view.constants'
+import { ARM } from './loads/carry.constants'
+import { byFlame, SHOWS, type Work } from './loads/jobs'
+import { CUE, HOP } from './view/view.constants'
 import { BODY } from './walk/walk.constants'
 import { PLATE } from './yard/yard.constants'
 
-const WORK: Record<Job, Act> = { hook: 'take', pile: 'take', seat: 'set', gap: 'weld' }
 const FOOTED = new Set(['stand', 'mast'])
 /* How each act looks out here. */
 const FILM: Partial<Record<Act, Variant>> = { take: 'hullTake', reel: 'hullTake', set: 'plate', stow: 'hullStow', aboard: 'hullBoard', spring: 'hullSpring', over: 'hullOver', line: 'hullLine', steer: 'hullSteer' }
@@ -20,8 +20,10 @@ const FILM: Partial<Record<Act, Variant>> = { take: 'hullTake', reel: 'hullTake'
 export class HullCues {
   /* He has been away from his ship. */
   private been = false
+  /* The last press of his hand's key that was for his flame, and when that was. */
+  private meant = { nth: 0, at: -Infinity }
 
-  constructor(private readonly at: StationScene) {}
+  constructor(private readonly at: StationScene, private readonly calm = false) {}
 
   all(): readonly Cue[] {
     const { walker, carry, fetcher, eyes, hands, errands, yard, plan: { dock } } = this.at
@@ -37,7 +39,7 @@ export class HullCues {
       const line = this.line(m, mode === 'lost' || walker.lostS > 0)
       return line === null ? [] : [line]
     }
-    const out = [this.left(m), this.feeds(m), this.torn(), this.thing(m), this.work(m), this.rod(m), this.line(m, false)].filter((k) => k !== null)
+    const out = [this.left(m), this.feeds(m), this.torn(), this.thing(m), this.works(m), this.rod(m), this.line(m, false)].filter((k) => k !== null)
     if (walker.body.mode === 'mast') {
       return out
     }
@@ -51,7 +53,8 @@ export class HullCues {
       const leap: Cue = { ...this.cue(side === 0 ? 'spring' : 'over', m.x, m.y - CUE.him), toward: side < 0 ? 'a' : 'd' }
       out.push(home ? { ...leap, ...this.aside(m) } : leap)
     }
-    return out
+    /* What he can do where he is goes before the way to anything else. */
+    return out.sort((a, b) => Number(a.far === true) - Number(b.far === true))
   }
 
   /* It has him, and he can lead it: the key that leads to his ship. */
@@ -87,7 +90,7 @@ export class HullCues {
       return null
     }
     const { load, x, y } = near
-    const cue: Cue = { ...this.cue('take', x, y - CUE.over), ...this.to(x, errands.there(load) || errands.above === near), bears: load }
+    const cue: Cue = { ...this.cue('take', x, y - CUE.over), ...this.to(x, errands.there(load) || errands.above === near), bears: load, ...(this.at.yard?.home.lives === true ? { stays: true } : {}) }
     if (!this.up(near, m)) {
       return cue
     }
@@ -127,18 +130,65 @@ export class HullCues {
     return { ...this.cue('set', box.at.x, box.at.y - CUE.over), ...this.to(next.x, false), way: 'cellSeek', bears: 'cell' }
   }
 
-  /* What his flame could close. */
-  private torn(): Cue | null {
-    const { faults, walker } = this.at
-    const at = faults?.torn(walker, FLAME.near) ?? null
-    return at === null || faults?.torch.flame !== null ? null : { ...this.cue('weld', at.at.x, at.at.y - CUE.over), ...this.to(at.at.x, faults.torn(walker) !== null), ...(at.is === 'cable' ? { film: 'cableWeld' } : {}) }
+  /* The hand's key would do something here. */
+  private get able(): boolean {
+    const { errands } = this.at
+    return errands.reach !== null || errands.above !== null
   }
 
-  /* A hand for the folk of the yard. */
+  /* What his flame could close: its key stands there as long as nothing else is in reach, and comes after what is there for his hand. */
+  private torn(): Cue | null {
+    const { faults, walker, errands } = this.at
+    const at = faults?.torn(walker, FLAME.near) ?? null
+    if (at === null || faults?.torch.flame !== null) {
+      return null
+    }
+    const there = faults.torn(walker) !== null
+    const to = this.to(at.at.x, there)
+    const cue: Cue = { ...this.cue('weld', at.at.x, at.at.y - CUE.over - this.hop), ...to, ...(at.is === 'cable' ? { film: 'cableWeld' } : {}) }
+    const { reach } = errands
+    return there && !this.able ? { ...cue, stays: true } : reach === null || reach === 'ship' ? cue : { ...cue, off: to.off + ARM.reach }
+  }
+
+  /* A hand for the folk of the yard; in the rooms the one thing he can do: with his hand, or where that has nothing, with his flame; else the nearest to go to. */
+  private works(m: Spot): Cue | null {
+    const { yard, errands } = this.at
+    if (yard?.home.lives !== true) {
+      return this.work(m)
+    }
+    if (this.able) {
+      const hand = yard.near(m)
+      return this.deed(m, hand?.job === errands.reach ? hand : null)
+    }
+    const [hand, flame] = [yard.near(m, CUE.deed), yard.near(m, CUE.deed, 'leak')]
+    return this.deed(m, yard.home.burns(m) || (hand?.off ?? Infinity) > (flame?.off ?? Infinity) ? flame : hand)
+  }
+
   private work(m: Spot): Cue | null {
     const { yard, errands } = this.at
-    const work = yard?.near(m, CUE.work) ?? null
-    return work === null ? null : { ...this.cue(WORK[work.job], work.x, work.y - CUE.over - (work.job === 'pile' ? 0 : PLATE.high)), ...this.to(work.x, errands.there(work.job)), bears: 'iron', ...(work.job === 'gap' ? { stays: true } : {}) }
+    const work = yard?.near(m) ?? yard?.near(m, CUE.work) ?? null
+    const hop = work !== null && byFlame(work.job) ? this.hop : 0
+    return work === null ? null : { ...this.cue(SHOWS[work.job], work.x, work.y - CUE.over - (work.job === 'pile' ? 0 : PLATE.high) - hop), ...this.to(work.x, errands.there(work.job)), bears: 'iron', ...(work.job === 'gap' ? { stays: true } : {}) }
+  }
+
+  /* Its key stands there as long as he does, however often he did it. */
+  private deed(m: Spot, work: Work | null): Cue | null {
+    const { yard, errands } = this.at
+    if (work === null) {
+      return null
+    }
+    const flame = byFlame(work.job)
+    return { ...this.cue(SHOWS[work.job], work.x, work.y - CUE.over - (work.under ?? 0) - (flame ? this.hop : 0)), ...this.to(work.x, flame ? yard?.home.burns(m) === true : errands.there(work.job)), film: undefined, still: true, stays: true }
+  }
+
+  /* The key of his flame hops where he pressed that of his hand; for calm eyes it rises once. */
+  private get hop(): number {
+    const { at: { errands: { flames }, t }, calm, meant } = this
+    if (flames !== meant.nth) {
+      Object.assign(meant, { nth: flames, at: t })
+    }
+    const f = (t - meant.at) / HOP.s
+    return f < 1 ? Math.round(Math.abs(Math.sin(f * (calm ? 1 : HOP.times) * Math.PI)) * HOP.high) : 0
   }
 
   /* The bare end of a relay's rod, once he has what belongs there. */

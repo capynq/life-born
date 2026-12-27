@@ -7,7 +7,7 @@ import { STAGE } from '../../systems/civ/config'
 import { ChargeBook } from '../../ui/shieldCharge'
 import { chargeRowsOf } from '../../ui/shieldPixels'
 import type { FrameData } from '../../worker/protocol'
-import type { StorySystem } from '../system/storySystem'
+import type { StorySystem, World } from '../system/storySystem'
 import { dyeOf } from '../village/dyes'
 import type { StationKept } from './kept'
 import type { Builders } from './ships/row'
@@ -60,4 +60,10 @@ export function standsAt(was: StationKept | undefined, makers: Makers | null, sy
   }
   const slot = system.facts.planets.some((p) => p.slot === makers.slot) ? makers.slot : stationSlot(system)
   return slot === null ? undefined : { kind: 'yard', slot, got: [], spent: false, small: null, yard: newYard(makers.civ, makers.risen) }
+}
+
+/* The world it goes round: none where no planet is left for it, or no people for its yard. */
+export function roundOf({ kind, slot }: StationKept, makers: Makers | null, { worlds, facts }: StorySystem): World | null {
+  const main = kind === 'yard' && makers === null ? [] : worlds.filter((w) => w.moon < 0)
+  return main.find((w) => facts.planets[w.planet].slot === slot) ?? main[0] ?? null
 }

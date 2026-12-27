@@ -62,7 +62,7 @@ describe('while the pilot is out', () => {
     expect(r.journey.stay).toBe(stay)
     post.out = false
     inside(r.journey).refresh()
-    expect(r.journey.stay).not.toBe(stay)
+    expect(r.until(() => r.journey.stay !== stay, 600)).toBe(true)
   }, 30000)
 })
 
@@ -337,9 +337,10 @@ describe('the old chart, once it is set into her', () => {
 describe('from afar', () => {
   test('the station comes out of the dark, once it is painted, and does not stand there at a stroke', () => {
     const r = begun()
-    const post = beside(r, 4)
+    const post = postOf(r) as Post
     const seen: number[] = []
     Object.assign((post as unknown as { standing: { is: { far: object } } }).standing.is.far, { paint: (_s: unknown, _x: number, _y: number, _g: number, a: number) => void seen.push(a) })
+    beside(r, 4)
     expect(r.until(() => seen.at(-1) === 1, 900)).toBe(true)
     expect(seen[0]).toBeLessThan(0.05)
     expect(seen.length).toBeGreaterThan(SHOWS_S * 50)

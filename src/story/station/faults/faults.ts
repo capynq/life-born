@@ -54,6 +54,7 @@ export class Faults {
   private readonly gloom: Dim[]
   readonly parts: { box: Box; now: Weight }[]
   private lockS: number
+  private readonly lays = this.laying()
   walker: Walker | null = null
   /* What lies about in the room whose drive starves. */
   crumbs: Crumbs | null = null
@@ -98,15 +99,33 @@ export class Faults {
     return this.lives.find((k) => k.dead.room === room) ?? null
   }
 
-  /* He is about to step out: its rooms are laid as they are, if they are painted. */
+  /* He is about to step out: its rooms are laid as they are, if they are painted, and whatever is left of that is done at once. */
   begins(): void {
+    while (this.laid.ready && this.lays.next().done !== true) {
+      /* Each step lays one room. */
+    }
+  }
+
+  /* The same a room a step, before he comes. */
+  *readies(): Generator<void> {
+    while (this.lays.next().done !== true) {
+      yield
+    }
+  }
+
+  private *laying(): Generator<void> {
     const { laid, broken: { dead }, laid: { plan: { rooms } } } = this
     if (!laid.dress()) {
       return
     }
-    rooms.forEach((r) => this.relays(wide(r, LIVES.pad.x, LIVES.pad.y)))
+    yield
+    for (const r of rooms) {
+      this.relays(wide(r, LIVES.pad.x, LIVES.pad.y))
+      yield
+    }
     for (const { room } of dead) {
       this.shines(room)
+      yield
     }
   }
 

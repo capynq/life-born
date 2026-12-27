@@ -1,5 +1,6 @@
 import { clamp, hash } from '../../base/math'
 import type { Make } from '../ships/make'
+import type { HomeKept } from '../within/deeds/kept'
 import { SHIP_BOX } from '../plans/yard.constants'
 import { GROWS, WORTH, YARD } from './growth.constants'
 
@@ -11,6 +12,8 @@ export interface YardKept {
   own: number
   ship: number
   set: number[]
+  /* What he did in its rooms, once he did something. */
+  home?: HomeKept
 }
 
 /* A ship in the making: which one it is, how far it is, 0 to 1, and which plates are on. */

@@ -29,8 +29,19 @@ export function purposeOf(who: Builders, ship: number): { purpose: Purpose; befo
   return { purpose, before: Math.floor(ship / 4) * same(turns) + same(turns.slice(0, ship % 4)) }
 }
 
-/* The ship of this number in a people's yard: always the same one. */
+/* Only the last one asked for. */
+const MADE = new Map<string, Make>()
+
+/* The ship of this number in a people's yard: always the same one, and the last one asked for is remembered. */
 export function inRow(who: Builders, ship: number, asked: Asked = {}): Make {
+  const key = JSON.stringify([who, ship, asked])
+  const known = MADE.get(key)
+  if (known !== undefined) {
+    return known
+  }
   const { purpose, before } = purposeOf(who, ship)
-  return shipOf({ ...who, era: clamp(ship / OLD) }, asked.purpose ?? purpose, before, asked.way)
+  const make = shipOf({ ...who, era: clamp(ship / OLD) }, asked.purpose ?? purpose, before, asked.way)
+  MADE.clear()
+  MADE.set(key, make)
+  return make
 }

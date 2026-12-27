@@ -254,6 +254,16 @@ export class FlightScene implements Scene {
     }
   }
 
+  /* What her window is worked out from once for a size, a piece a step: painted where nobody sees it yet. */
+  *wakes(s: Screen): Generator<void> {
+    this.dash.narrow.paint(s, 1)
+    yield
+    this.cabin.glass.paint(s, this.flight.needs.mist, 1)
+    yield
+    this.pane(s, 1)
+    yield
+  }
+
   /* What is on her window: frost, breath and where it is broken; `seen` thins all three where they are. */
   pane(s: Screen, share: number, felt = 1, seen = 1): void {
     const { needs } = this.flight

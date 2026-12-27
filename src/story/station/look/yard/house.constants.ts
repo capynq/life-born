@@ -1,6 +1,7 @@
 import type { RGB } from '../../../base/math'
 import { SHAFT, SLIP, UPWARD } from '../../plans/yard.constants'
 import { LAMP } from '../look.constants'
+import type { Sail } from '../parts'
 import type { Lamp } from '../lights'
 
 type Pane = readonly [x: number, y: number, r: number]
@@ -15,6 +16,9 @@ export const PANES: readonly Pane[] = [
 export const GARDEN = { x: 320, y: -114, r: 33 } as const
 export const HALL = { x0: 60, y0: 82, x1: 176, y1: 138 } as const
 export const TANKS = [[120, 212, 34], [196, 218, 36], [282, 212, 34]] as const
+
+/* The two sails at the foot of the mast. */
+export const SAILS: readonly Sail[] = ([[214, -352, 4], [74, -376, 19]] as const).map(([x, y, salt]) => ({ x, y, a: [0.97, 0.2], b: [0.13, -0.98], wide: 126, high: 121, salt, lost: 0 }))
 
 export const WARMTH: RGB = [255, 200, 124]
 const FLOOD: RGB = [226, 226, 236]

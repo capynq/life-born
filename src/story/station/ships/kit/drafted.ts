@@ -79,7 +79,9 @@ export function drafted(draft: Draft, axis: Axis): Make {
   draft.things.push(way.beam(draft.dress.bone, (hull) => tail(hull.bays)))
   const things = [...draft.things].sort((a, b) => a.z - b.z)
   const done: Hull = { ship: 0, grown: 1, bays, on: new Set(draft.order(() => false)) }
-  const seen = new Set(draft.backs().filter((s) => !covered(main, things, done, seat(s))))
+  const back = draft.backs()
+  const hidden = covered(main, things, done, back.map(seat))
+  const seen = new Set(back.filter((_, k) => !hidden[k]))
   const isBack = (s: number): boolean => seen.has(s)
   const order = draft.order(isBack)
   const backs = order.filter(isBack).map(xOf)
@@ -94,17 +96,29 @@ export function drafted(draft: Draft, axis: Axis): Make {
     return clamp(main.x0 + (on.size === 0 ? 0 : (sum / on.size) * 2), least, Math.max(least, Math.min(most, tail(stand) - 24)))
   }
   const hard = (hull: () => Hull): readonly Hard[] => [way.hard(() => tail(hull().bays))]
-  let feet: Spot[] | null = null
+  const feet: Spot[] = []
+  const rests = [...RESTS.at]
+  const rest = (): void => {
+    const near = lowNear(draft, things, rests.shift() ?? main.x0)
+    const y = lowest(things, done, near.x, Math.floor(near.y) - RESTS.high) ?? lowest(things, done, near.x, axis.y)
+    if (y !== null) {
+      feet.push({ x: near.x, y })
+    }
+  }
   return {
     x0: main.x0, x1: main.x1, mid: axis.y, bays, first, tail, order, isBack, bayOf, moments, ridge, edge, hard, burns: draft.burns, seat,
     span: (s) => { const { ribs: of, bay } = bodyOf(s); return [of[bay], of[bay + 1] + 14] },
     get feet() {
-      feet ??= RESTS.at.flatMap((rest) => {
-        const { x, y: near } = lowNear(draft, things, rest)
-        const y = lowest(things, done, x, Math.floor(near) - RESTS.high) ?? lowest(things, done, x, axis.y)
-        return y === null ? [] : [{ x, y }]
-      })
+      while (rests.length > 0) {
+        rest()
+      }
       return feet
+    },
+    *settles() {
+      while (rests.length > 0) {
+        rest()
+        yield
+      }
     },
     back: (hull, x, y) => (y >= ridge(x) && y < ridge(x) + 60 && x > way.from && x < edge(hull) ? Math.floor(ridge(x)) : null),
     lay: (p, hull) => laid(things, p, hull),

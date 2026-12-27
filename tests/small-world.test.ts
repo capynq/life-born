@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { CloseRigs, buildCloseScene, drawCloseScene } from '../src/render/closeScene'
 import { Z0 } from '../src/render/closeup'
 import { drawnPlanetPx } from '../src/render/planetSize'
@@ -18,6 +18,11 @@ import { generateSystem, planetStateFor, starSystemSeed, starLight } from '../sr
 const W = 200
 const H = 160
 const MASS = 12
+
+/* A world is made at so many milliseconds a frame: on a busy machine the frames below would not be enough. */
+let clock: { mockRestore(): void }
+beforeAll(() => { clock = spyOn(performance, 'now').mockImplementation(() => 0) })
+afterAll(() => clock.mockRestore())
 
 function blank(): Framebuffer {
   const fb = new Framebuffer(W, H)

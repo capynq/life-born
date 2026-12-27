@@ -1,6 +1,7 @@
 import type { Load } from './loads/carry.constants'
 import type { Kind } from './plans/plan'
 import type { YardKept } from './yard/growth'
+import { copyHome } from './within/deeds/kept'
 
 /* What a save keeps of a dark station: what was carried home from it, whether the small one has spent itself, and where that lies. */
 export interface StationKept {
@@ -24,5 +25,5 @@ export const newStation = (slot: number, kind: Kind = 'watch'): StationKept => (
 export const copyOf = (k: StationKept): StationKept => ({
   ...k, got: [...k.got], small: k.small === null ? null : { ...k.small },
   ...(k.broken === undefined ? {} : { broken: { ...k.broken, mended: [...k.broken.mended], used: [...k.broken.used] } }),
-  ...(k.yard === undefined ? {} : { yard: { ...k.yard, set: [...k.yard.set] } }),
+  ...(k.yard === undefined ? {} : { yard: { ...k.yard, set: [...k.yard.set], ...(k.yard.home === undefined ? {} : { home: copyHome(k.yard.home) }) } }),
 })

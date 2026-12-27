@@ -27,7 +27,7 @@ interface Living { yard: Yard; view: YardView }
 export class Standing {
   private readonly fade = new Dissolve()
 
-  constructor(private readonly is: Stands, private readonly living: Living | null, private readonly station: Pick<StationScene, 'lights' | 'relay' | 'faults'>, private readonly flight: Flight, private readonly calm: boolean) {}
+  constructor(private readonly is: Stands, private readonly living: Living | null, private readonly station: Pick<StationScene, 'lights' | 'relay' | 'faults' | 'wreck'>, private readonly flight: Flight, private readonly calm: boolean) {}
 
   paint(s: Screen, X: number, Y: number, g: number, a: number): void {
     const { is: { far, sheets, plan: { lamp: at, box } }, living, calm, station, flight: { t, camera } } = this
@@ -37,15 +37,22 @@ export class Standing {
       return
     }
     if (g >= 1) {
+      station.wreck?.behind(s, Math.round(X), Math.round(Y), g)
       sheets.lay(s, Math.round(X), Math.round(Y), 0)
       station.lights(s, Math.round(X), Math.round(Y))
       return
+    }
+    if (a >= 1) {
+      station.wreck?.behind(s, X, Y, g)
     }
     far.paint(s, X, Y, g, a)
     if (shows > 0) {
       far.lamp(s, X, Y, g, shows, { t, calm, at })
       paintBeacons(s, X, Y, station.faults, { g, a: shows })
       station.relay?.paint(s, X, Y, g, shows, { t, calm })
+    }
+    if (a >= 1 && shows >= 1) {
+      station.wreck?.over(s, X, Y, g)
     }
   }
 

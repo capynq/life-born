@@ -1,0 +1,41 @@
+/* The small craft of a yard, their noses to the left. w n s: hull from light to shade; d m: the people's dye; g: lit glass; f: frame; c o: what is carried; e: where the flame comes out. */
+export const CRAFTS = {
+  pod: [
+    '.......wwwwwww........',
+    '.....wwwwwwwwwwwn.....',
+    '...wwwggggwwwddwwnnf..',
+    '..wwwggggggwwddwwnnff.',
+    'ffwwwgggggnwwddwnnnffe',
+    '.fnwwgggggnnnmmnnnnffe',
+    '..nnnngggnnnnmmnnnsff.',
+    '...snnnnnnnnnmmnnssf..',
+    '.....ssnnnnnnsssss....',
+    '.......fsssssf........',
+    '......ff.....ff.......',
+  ],
+  tug: [
+    '......fff.............',
+    '......f...............',
+    '....wwwwww............',
+    '..wwwgggwwddddddd.ff..',
+    'ffwwggggwwdmmmmmdnnnf.',
+    'f.wngggwwnnnnnnnnnnnfe',
+    'ffnnnnnnnnnnfnnnfnnnfe',
+    '..snnnnnnsnnnnnnnnssf.',
+    '....sssssssssssss.ff..',
+    '...ff.........ff......',
+  ],
+  barge: [
+    '..............................dddd....',
+    '.......cccccc.oooooo.cccccc..dwwwwd...',
+    '......fcwwwwcfoddddofcwwwwcf.wggggw...',
+    '......fcwwwwcfoddddofcwwwwcf.wgggwwnf.',
+    '......fcssssc.ommmmo.cssssc..wwwwwwnff',
+    '..wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwnfe',
+    '.wwnnnnfnnnnnnnfnnnnnnnfnnnnnnnfnnnnfe',
+    'ffnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmnnnff',
+    '..sssssfsssssssfsssssssfsssssssfssss..',
+    '......ff.......................ff.....',
+  ],
+} as const
+export type CraftKind = keyof typeof CRAFTS

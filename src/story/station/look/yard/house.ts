@@ -7,7 +7,7 @@ import { shadeOf } from '../shapes'
 import { ballIn, barIn, drumIn, flatIn, touches, towerIn, trussIn } from './clip'
 import { GLASS, HATCH, NEW, type Dyes } from './inks'
 import { cleanOf } from './skin'
-import { GARDEN, HALL, PANES, TANKS } from './house.constants'
+import { GARDEN, HALL, PANES, SAILS, TANKS } from './house.constants'
 
 const STEEL = [FRAME[1], FRAME[2]] as const
 const WARM: RGB = [255, 214, 140]
@@ -65,9 +65,9 @@ export function* layHouse(p: Plate, dyes: Dyes, rows: readonly string[]): Genera
 
 /* What stands about the house: sails, the mast, tanks under it, the bridges to the slip and the steps up its first post. */
 export function* layAbout(p: Plate, dyes: Dyes): Generator<void> {
-  for (const [x, y, salt] of [[214, -352, 4], [74, -376, 19]] as const) {
-    if (touches(p, x, y - 130, x + 140, y + 30, 20)) {
-      sail(p, { x, y, a: [0.97, 0.2], b: [0.13, -0.98], wide: 126, high: 121, salt, lost: 0 })
+  for (const one of SAILS) {
+    if (touches(p, one.x, one.y - 130, one.x + 140, one.y + 30, 20)) {
+      sail(p, one)
       yield
     }
   }

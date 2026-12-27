@@ -70,22 +70,24 @@ export class Ridge {
   }
 }
 
-/* Whether something of her that is set before her skin hides so much of a plate on her back, or she is so thin there, that one would not see it sit there. */
-export function covered(main: Body, things: readonly Thing[], done: Hull, { x0, x1, top, foot }: SeatBox): boolean {
-  const over = things.filter(({ z }) => z > main.z + DEPTH.skin)
-  const [y0, y1] = [Math.floor(Math.min(top(x0), top(x1 - 1))), Math.ceil(Math.max(foot(x0), foot(x1 - 1)))]
-  const p = new Plate({ left: x0, top: y0, w: x1 - x0, h: y1 - y0 })
-  for (const one of over) {
-    if (touches(p, one.x0, one.y0, one.x1, one.y1, REACH)) {
+/* Of plates on her back: whether something of her that is set before her skin hides so much of one, or she is so thin there, that one would not see it sit there. All of them are looked at on one picture, for to paint her for each is dear. */
+export function covered(main: Body, things: readonly Thing[], done: Hull, seats: readonly SeatBox[]): boolean[] {
+  const rows = seats.map(({ x0, x1, top, foot }) => [Math.floor(Math.min(top(x0), top(x1 - 1))), Math.ceil(Math.max(foot(x0), foot(x1 - 1)))] as const)
+  const [left, high] = [Math.min(...seats.map(({ x0 }) => x0)), Math.min(...rows.map(([y0]) => y0))]
+  const p = new Plate({ left, top: high, w: Math.max(...seats.map(({ x1 }) => x1)) - left, h: Math.max(...rows.map(([, y1]) => y1)) - high })
+  for (const one of things) {
+    if (one.z > main.z + DEPTH.skin && touches(p, one.x0, one.y0, one.x1, one.y1, REACH)) {
       one.lay(p, done)
     }
   }
-  let [all, hidden] = [0, 0]
-  for (let x = x0; x < x1; x++) {
-    for (let y = Math.ceil(top(x)); y < Math.min(y1, foot(x)); y++) {
-      all++
-      hidden += y < main.footAt(x) ? p.there[(y - y0) * p.box.w + x - x0] : 1
+  return seats.map(({ x0, x1, top, foot }, k) => {
+    let [all, hidden] = [0, 0]
+    for (let x = x0; x < x1; x++) {
+      for (let y = Math.ceil(top(x)); y < Math.min(rows[k][1], foot(x)); y++) {
+        all++
+        hidden += y < main.footAt(x) ? p.there[(y - high) * p.box.w + x - left] : 1
+      }
     }
-  }
-  return hidden > all * COVERED
+    return hidden > all * COVERED
+  })
 }

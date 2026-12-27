@@ -6,11 +6,12 @@ import type { Faults } from '../faults/faults'
 import type { Plan, Spot } from '../plans/plan'
 import type { Relay } from '../relay/relay'
 import { SOCKET } from '../faults/faults.constants'
+import { WAITS } from '../lock/lock.constants'
 import { SETS } from '../relay/relay.constants'
 import { risesTo } from '../walk/leap'
 import { standAt } from '../walk/roads'
 import { still, type Asked, type Walker } from '../walk/walker'
-import { isJob, type Job } from './jobs'
+import { byFlame, forTorch, isJob, SHOWS, type Handy, type Job } from './jobs'
 import type { Yard } from '../yard/yard'
 import type { Carry } from './carry'
 import { ARM, type Load } from './carry.constants'
@@ -36,7 +37,7 @@ interface With {
   input: Input
   habit?: Habit
   /* An act the hints show was done. */
-  did(act: 'take' | 'set' | 'weld' | 'aboard'): void
+  did(act: Handy | 'aboard'): void
   /* He is back in her. */
   done(): void
 }
@@ -46,10 +47,15 @@ const POINT = { chart: 14, thing: 11, torn: 15 } as const
 
 const near = (a: Spot, b: Spot, r: number): boolean => Math.hypot(a.x - b.x, a.y - b.y) < r
 
+/* In the rooms of a yard nothing comes to fetch him: he walks out. */
+const housed = (yard: Yard | null, walker: Walker): boolean => yard !== null && walker.inside
+
 /* What his hands do out there, at once where he is, or once he has gone to where he pointed. */
 export class Errands {
   /* What he goes to do. */
   goal: Goal | null = null
+  /* How often he pressed the hand's key where only his flame has something to do: the key of that one answers. */
+  flames = 0
   private readonly passed = new Passed(MOVES)
 
   constructor(private readonly at: With, private readonly plan: Plan) {}
@@ -58,7 +64,7 @@ export class Errands {
   get reach(): Goal | null {
     const job = this.at.yard?.near(this.at.walker.middle)?.job
     /* A gap is for the torch, not for the hand. */
-    return (this.there('socket') ? 'socket' : null) ?? this.at.lying.near(this.at.walker.middle, ARM.reach)?.load ?? (this.there('line') ? 'line' : null) ?? (job === 'gap' ? null : job) ?? (this.byRod ? 'rod' : this.byShip ? 'ship' : null)
+    return (this.there('socket') ? 'socket' : null) ?? this.at.lying.near(this.at.walker.middle, ARM.reach)?.load ?? (this.there('line') ? 'line' : null) ?? (job === undefined || byFlame(job) ? null : job) ?? (this.byRod ? 'rod' : this.byShip ? 'ship' : null)
   }
 
   /* He has the tip with him, and the place it belongs to is empty and near. */
@@ -78,7 +84,7 @@ export class Errands {
 
   /* He was sent to his ship, and does not get there by himself. */
   get homeward(): boolean {
-    return this.goal === 'ship' && !this.at.walker.bound
+    return this.goal === 'ship' && !this.at.walker.bound && !housed(this.at.yard, this.at.walker)
   }
 
   /* On to her, from where he was set down. */
@@ -88,9 +94,11 @@ export class Errands {
     }
   }
 
+  /* Out of a house he goes to its lock first, and on when that lets him. */
   private toShip(): void {
-    const { dock } = this.plan
-    this.at.walker.go(dock.out - 6, dock.sole)
+    const { plan: { dock }, at: { walker, yard } } = this
+    const to = yard !== null && housed(yard, walker) && yard.home.lock.outer < 1 ? WAITS : { x: dock.out - 6, y: dock.sole }
+    walker.go(to.x, to.y)
   }
 
   private get byShip(): boolean {
@@ -125,6 +133,9 @@ export class Errands {
     if (clicked !== null) {
       this.point(clicked)
     }
+    if (this.goal === 'ship' && !walker.bound && housed(this.at.yard, walker) && this.at.yard?.home.lock.outer === 1) {
+      this.toShip()
+    }
     const { reach } = this
     if (input.took(KEYS.hand[0]) && this.takes(reach)) {
       /* The keys that were down already call it off no more. */
@@ -135,7 +146,7 @@ export class Errands {
       const what = this.goal
       this.goal = null
       this.at.walker.stop()
-      if (what !== 'gap') {
+      if (!byFlame(what)) {
         this.does(what)
       }
     }
@@ -159,9 +170,9 @@ export class Errands {
     walker.leap(risesTo(walker.middle, { x, y }, WEIGHT[walker.on.weightAt(x, y)]))
   }
 
-  /* He goes up to what is over him; with nothing at all there for his hand he shakes his head: the key was heard. */
+  /* He goes up to what is over him; with nothing at all there for his hand he shakes his head: the key was heard, and what only his flame can do has its own key hop. */
   private takes(reach: Goal | null): boolean {
-    const { above, at: { walker } } = this
+    const { above, at: { walker, yard, faults } } = this
     if (reach !== null) {
       this.at.habit?.did('keys')
       this.does(reach)
@@ -169,7 +180,11 @@ export class Errands {
       this.leapFor(above)
       return true
     } else if (!walker.bound) {
-      this.at.faults?.cells.asks(walker.middle)
+      if (forTorch(yard, faults, walker)) {
+        this.flames++
+      } else {
+        faults?.cells.asks(walker.middle)
+      }
       walker.refuse(walker.body.x + (walker.left ? -1 : 1))
     }
     return false
@@ -209,7 +224,7 @@ export class Errands {
     const { walker: { middle }, carry } = this.at
     const box = this.hungry(middle, SOCKET.near)
     const { wants, plan: { dock } } = this
-    const out = [box?.at, wants !== null && near(wants, middle, SETS.near) ? wants : undefined, carry.hers && this.byShip ? { x: dock.x, y: dock.y, r: PLACES.her } : undefined]
+    const out = [box?.at, this.at.yard?.work.ring(middle), wants !== null && near(wants, middle, SETS.near) ? wants : undefined, carry.hers && this.byShip ? { x: dock.x, y: dock.y, r: PLACES.her } : undefined]
     return out.filter((k) => k !== undefined)
   }
 
@@ -307,10 +322,10 @@ export class Errands {
     }
   }
 
-  /* A hand for the folk of the yard. */
+  /* A hand for the folk of the yard. A greeting is no gift. */
   private lends(job: Job, by?: Spot): void {
-    if (this.at.yard?.does(job, this.at.walker, by) === true) {
-      this.at.did(job === 'gap' ? 'weld' : job === 'seat' ? 'set' : 'take')
+    if (this.at.yard?.does(job, this.at.walker, by) === true && job !== 'greet') {
+      this.at.did(SHOWS[job])
     }
   }
 }

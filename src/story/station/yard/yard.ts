@@ -12,16 +12,21 @@ import { Crane } from './crane'
 import { Folk, type Reach } from './folk'
 import { changed, grownTo, hullOf, openSeats, type Hull, type YardKept } from './growth'
 import { SLEEPS, WORTH } from './growth.constants'
-import { far, Jobs, type Job, type Work } from '../loads/jobs'
+import { far, isDeed, Jobs, type Job, type Work } from '../loads/jobs'
 import { Leaving } from './leaving'
 import { middleOf, Plates } from './plates'
-import { PILE, PLATE, RIM, SEATS } from './yard.constants'
+import { PLATE, RIM, SEATS } from './yard.constants'
+import { Clamp } from '../lock/clamp'
+import { Home } from '../within/home'
 import { Weld } from './weld'
 import { YardSheets } from './yardSheets'
 import { KEYS } from '../../flight/keys.constants'
 
 /* What is known of the people whose yard it is: their first world by its slot, when they reached the stars, how they build, and what one asked to see of it. */
 export interface Makers { civ: number; slot: number; risen: number; by: Builders; asked?: Asked }
+
+/* Has the ship of a yard drawn that is about to be made. */
+export const foresee = (kept: YardKept, { by, asked }: Makers, year: number): Hull => hullOf(kept, year, (ship) => inRow(by, ship, asked))
 
 /* The yard of a living people: the ship that grows there, the folk at work on her, and what the pilot does among them. */
 export class Yard {
@@ -35,6 +40,9 @@ export class Yard {
   readonly weld = new Weld()
   readonly crane: Crane
   readonly folk: Folk
+  /* Its rooms, and the arms that hold her. */
+  readonly home: Home
+  readonly clamp: Clamp
   hull: Hull
   look: ShipLook
   leaving: Leaving | null = null
@@ -51,12 +59,14 @@ export class Yard {
   private made: { ship: number; how: Make } | null = null
 
   constructor(private readonly kept: YardKept, private readonly makers: Pick<Makers, 'by' | 'asked'>, private readonly year: () => number, calm: boolean) {
+    this.clamp = new Clamp(calm)
     this.seenYear = year()
     this.hull = hullOf(kept, this.seenYear, this.makeOf)
     this.how = this.makeOf(this.hull.ship)
     this.plates = new Plates(() => this.how)
     this.look = { make: this.how, hull: this.hull, dyes: dyesOf(makers.by.dye), sign: makers.by.sign }
-    this.plan = yardPlan(() => this.how, () => this.hull)
+    this.home = new Home(calm, { dyes: this.look.dyes, salt: kept.civ, kept: kept.home, saves: (k) => { kept.home = k } })
+    this.plan = yardPlan(() => this.how, () => this.hull, this.home.lock)
     this.sheets = new YardSheets(this.plan, () => this.look)
     this.far = new Faraway(this.sheets)
     const ridge = (x: number): number => this.how.ridge(x)
@@ -113,6 +123,11 @@ export class Yard {
     this.crane.step(dt, this.edge)
     this.folk.step(dt, this.reach, this.crane.hook, him)
     this.leaves(dt)
+    this.clamp.step(dt)
+    const other = this.home.step(dt, him, this.walker?.left)
+    if (other !== null) {
+      this.walker?.renew(other.x0, other.x1)
+    }
   }
 
   private see(): void {
@@ -152,11 +167,14 @@ export class Yard {
   /* Whether the key lights the flame here. `saved`: he drifts away, and his line may still bring him back. */
   flames(walker: Walker, saved: boolean): boolean {
     const { weld, plates: { rim } } = this
-    return rim !== null && (weld.busy || (!saved && Weld.reaches(rim, walker)))
+    return this.home.burns(walker.middle) || (rim !== null && (weld.busy || (!saved && Weld.reaches(rim, walker))))
   }
 
   /* What he does with his hands on the plate and the flame; `hand` is the button on the open gap. True while that has him, and he does not walk. */
   works(dt: number, input: Input, at: Spot, { walker, saved, hand }: { walker: Walker; saved: boolean; hand?: Flaming }): boolean {
+    if (this.home.lives) {
+      return this.home.works(dt, input, walker.middle, hand)
+    }
     const { plates, weld, folk } = this
     if (plates.step(dt, walker.on, walker.middle) && plates.rim !== null) {
       folk.cheer(plates.rim.middle, 90)
@@ -235,29 +253,32 @@ export class Yard {
     return openSeats(this.how, this.hull, SEATS.most)
   }
 
-  /* The nearest thing to do for one who is there. */
-  near(him: Spot, reach?: number): Work | null {
-    return this.work.near(him, reach)
+  /* The nearest thing to do for one who is there; `only`: of this kind, whatever else is nearer. */
+  near(him: Spot, reach?: number, only?: Job): Work | null {
+    return this.work.near(him, { left: this.walker?.left, reach, only })
   }
 
   /* What he points at, and where he goes for it. */
   pointed(at: Spot): { job: Job; stand: Spot } | null {
     const k = this.work.over(at)
     this.aimed = k?.job === 'seat' ? this.work.seatAt(k) : null
-    return k === undefined ? null : { job: k.job, stand: k.job === 'pile' ? { x: k.x, y: PILE.y } : { x: k.x, y: this.how.ridge(k.x) } }
+    return k === undefined ? null : { job: k.job, stand: this.work.stand(k) }
   }
 
   /* He is where he was sent for it. */
   there(job: Job, him: Spot): boolean {
-    return this.aimed !== null && job === 'seat' ? far(middleOf(this.how, this.aimed), him) < PLATE.seat : this.near(him)?.job === job
+    return this.aimed !== null && job === 'seat' ? far(middleOf(this.how, this.aimed), him) < PLATE.seat : this.near(him, undefined, job) !== null
   }
 
   /* `by`: the place of it he took hold of, else what is nearest to him. */
   does(job: Job, walker: Walker, by?: Spot): boolean {
     const { plates, crane } = this
-    const k = by === undefined ? this.near(walker.middle) : this.work.that(job, by)
+    const k = by === undefined ? this.near(walker.middle, undefined, job) : this.work.that(job, by)
     if (k === null || k.job !== job) {
       return false
+    }
+    if (isDeed(job)) {
+      return this.home.deeds.does({ ...k, job }, walker.middle)
     }
     if (job === 'seat') {
       const s = this.aimed !== null && this.there(job, walker.middle) ? this.aimed : this.work.seatAt(k)
