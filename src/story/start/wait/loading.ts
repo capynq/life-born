@@ -1,15 +1,16 @@
-import { BAYER, blended, clamp, mix, packed, type RGB } from '../../base/math'
+import { blended, clamp, mix, packed, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { between } from '../../base/tint'
 import { Letters, paintCells } from '../../scan/letters'
-import { BAR, COUNTS, FIGURES, INKS, LAID, MILLION, TRACK, WORDS, YEARS } from './loading.constants'
+import { BAR, COUNTS, FIGURES, INKS, LAID, MILLION, SHADE, TRACK, WORDS, YEARS } from './loading.constants'
 
 const LINES = [WORDS.million, WORDS.billion]
-/* The cells it may touch: so many above the figures and to the sides of the bar, and so many rows. */
-const BAND = { up: 6, side: 18, high: 46 } as const
+/* The cells it may touch: all above the figures, so many to the sides of the bar, and so many rows. */
+const BAND = { up: LAID.y, side: 78, high: 74 } as const
 
 const RIM = packed(...INKS.rim)
 const BED = packed(...INKS.bed)
+const SHADOW = packed(...SHADE.ink)
 
 /* How long the universe takes to so many years, with the time to the first look for a star as one. */
 export const timeTo = (year: number, first: number = YEARS.first): number => Math.log(1 + Math.max(0, year) / YEARS.bends) / Math.log(1 + first / YEARS.bends)
@@ -37,6 +38,8 @@ export class Loading {
   private year = 0
   private began = -1
   private at = 0
+  /* How much darker each cell behind it is, of 256. */
+  private shade: Uint8Array = new Uint8Array(0)
   private under = new Uint32Array(0)
   private readonly letters = new Letters()
   /* The bar when it is full, row by row. */
@@ -62,13 +65,9 @@ export class Loading {
     this.share = Math.max(this.share, mix(this.share, to, 1 - Math.exp(-dt * BAR.eager * (found ? 2 : 1))))
   }
 
-  /* `show` 0 to 1: it comes and goes cell by cell. */
+  /* `show` 0 to 1: it comes and goes as one, softly. */
   paint(s: Screen, show: number): void {
     if (show <= 0) {
-      return
-    }
-    if (show >= 1) {
-      this.all(s)
       return
     }
     const wide = Math.min(s.w, trackWide(s) + BAND.side * 2)
@@ -76,19 +75,26 @@ export class Loading {
     const y0 = LAID.y - BAND.up
     if (this.under.length !== wide * BAND.high) {
       this.under = new Uint32Array(wide * BAND.high)
+      this.shade = shadeOf(wide, BAND.high)
     }
-    const { under } = this
+    const { under, shade } = this
     for (let j = 0; j < BAND.high; j++) {
       const o = (y0 + j) * s.w + x0
       under.set(s.px32.subarray(o, o + wide), j * wide)
+      for (let i = 0; i < wide; i++) {
+        s.px32[o + i] = blended(s.px32[o + i], SHADOW, shade[j * wide + i])
+      }
     }
     this.all(s)
+    if (show >= 1) {
+      return
+    }
+    const much = Math.floor(show * 256)
     for (let k = 0; k < under.length; k++) {
       const i = x0 + (k % wide)
       const j = y0 + Math.floor(k / wide)
-      if (BAYER[(j & 3) * 4 + (i & 3)] >= show) {
-        s.px32[j * s.w + i] = under[k]
-      }
+      const o = j * s.w + i
+      s.px32[o] = blended(under[k], s.px32[o], much)
     }
   }
 
@@ -138,6 +144,18 @@ export class Loading {
     burst(s, x - TRACK.sign, middle)
     world(s, x + wide + TRACK.sign, middle, this.share)
   }
+}
+
+/* Soft where it ends, so that no plate is seen. */
+function shadeOf(wide: number, high: number): Uint8Array {
+  const { most, across, down } = SHADE
+  return Uint8Array.from({ length: wide * high }, (_, k) => {
+    const i = k % wide
+    const j = Math.floor(k / wide)
+    /* How far into its soft part a cell is, sideways and down: round at the corners. */
+    const out = Math.hypot(clamp(1 - Math.min(i, wide - 1 - i) / across), clamp(1 - (high - 1 - j) / down))
+    return 256 * most * Math.cos(clamp(out) * (Math.PI / 2)) ** 2
+  })
 }
 
 const trackWide = (s: Screen): number => Math.round(Math.min(TRACK.wide, s.w * TRACK.share))

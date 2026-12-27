@@ -33,6 +33,7 @@ export const ROAD: readonly Step[] = [
   { act: 'map' },
   { act: 'leap' },
   { act: 'lift', beside: ['rise'] },
+  { act: 'brake', beside: [], times: 3 },
   { act: 'fling', beside: [] },
   { act: 'douse', beside: [] },
   { act: 'scoop', beside: ['take'] },
@@ -54,14 +55,14 @@ export const ROAD: readonly Step[] = [
 
 /* Seconds of quiet: in a new place, after his hands were at something, after a deed that was told of, after one he walked away from, and after one he did not follow. */
 export const QUIET = { place: 2.6, calm: 0.8, done: 4, left: 3, vain: 9 } as const
-/* So long a tip stands there, and so long its thing may be out of sight before it is over; one seen for `told` seconds counts as told, whatever ends it. */
-export const STANDS = { stays: 12, lost: 1.2, told: 2 } as const
+/* So long a tip stands there, and so long its thing may be out of sight before it is over, `yields` while danger or the moment of another waits; one seen for `told` seconds counts as told, whatever ends it. */
+export const STANDS = { stays: 12, lost: 1.2, yields: 0.3, told: 2 } as const
 /* What was told and not followed rests so long, twice as long each time, and at the most. One he had only a glimpse of rests a while too. */
 export const RESTS = { first: 25, most: 600, left: 20 } as const
 /* What he needs badly: one who knows the deed and does nothing for so many seconds gets its picture all the same; not followed it rests for `rest`, twice as long each time, and at the `most`; and it is over once it was gone so long. */
 export const NEEDS = { waits: 3, rest: 12, most: 48, over: 20 } as const
-/* The ring round the first world to go to: it is gone where she is within `over` of its middle, in its own half widths, and goes over to another only when that is so much `nearer`. The tips that run toward it: how many, how far from it and from each other, not over her, how long they take and how long their arms are. */
-export const BEACON = { eager: 3, over: 1.45, nearer: 0.6, tips: 3, off: 17, apart: 7, her: 26, beatS: 1.5, arm: 3 } as const
+/* The ring round the first world to go to: it is gone where she is within `over` of its middle, in its own half widths, and goes over to another only when that was so much `nearer` for so `long`, in seconds. The tips that run toward it: how many, how far from it and from each other, not over her, how long they take and how long their arms are. */
+export const BEACON = { eager: 3, over: 1.45, nearer: 0.3, long: 10, tips: 3, off: 17, apart: 7, her: 26, beatS: 1.5, arm: 3 } as const
 /* So long nothing was told, and a later step need not wait for the ones before it. */
 export const PATIENCE = 45
 

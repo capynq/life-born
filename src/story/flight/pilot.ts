@@ -93,12 +93,15 @@ export class Pilot {
       const c = Math.cos(s.heading)
       const e = Math.sin(s.heading)
       const go = on - back * 0.6
-      const ahead = (s.vx - s.field.vx) * c + (s.vy - s.field.vy) * e
+      const rx = s.vx - s.field.vx
+      const ry = s.vy - s.field.vy
+      const ahead = rx * c + ry * e
+      const aside = Math.abs(ry * c - rx * e)
       q.px = c * go
       q.py = e * go
       q.boost = burn * on
       q.drift = drift
-      q.brake = back * clamp((ahead + 10) / 60) * 0.55
+      q.brake = back * clamp(Math.max(ahead + 10, aside) / 60) * 0.55
       q.turn = side
       q.gait = gaitAt(this.system, s.x, s.y)
       q.eased = true

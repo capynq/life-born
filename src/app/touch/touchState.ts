@@ -1,6 +1,7 @@
 import { BangFx } from '../../render/bangFx'
 import { rollOf } from '../../render/bang/bangRoll'
 import type { TouchPose } from '../../render/touch/touchScene'
+import { SPARK } from '../../render/touch/touchScene.constants'
 import { CHARGE_S, DRAWS, FOLLOWS, HINT, HUSH_S, NUDGE_S, PRESS_FROM_S, PRESS_HEARD_S, REACHES } from './touch.constants'
 
 const clamp = (v: number, a = 0, b = 1): number => Math.max(a, Math.min(b, v))
@@ -17,6 +18,7 @@ export class TouchState implements TouchPose {
   charge = 0
   hush = 0
   gather = 0
+  dark = 0
   /* Where the pointer is from the point, in shares of the view's height; null until it has been seen. */
   pointer: number | null = null
   private speed = 0
@@ -87,6 +89,7 @@ export class TouchState implements TouchPose {
       this.fx.press(now)
     }
     this.gather = this.fx.gathered(now)
+    this.dark += this.gather >= SPARK.from ? dt : 0
     return this.fx.poll(now)
   }
 

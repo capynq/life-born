@@ -12,7 +12,7 @@ import { BEACON } from './road.constants'
 
 const LIT: RGB = [255, 214, 130]
 
-/* From when her flight is first his until he first stood on a ground: a ring round the nearest world that has one, or round its light at the edge of the picture, with tips that run toward it. */
+/* From when her flight is first his until he first stood on a ground: a ring round one world that has one, or round its light at the edge of the picture, with tips that run toward it. */
 export class Beacon {
   private at: World | null = null
   private readonly share = new Soft(0, BEACON.eager)
@@ -20,10 +20,13 @@ export class Beacon {
   private t = 0
   /* He flies her: she does not arrive, lie cold or hang at something. */
   private his = false
+  /* Seconds she has been far nearer to another. */
+  private other = 0
 
   constructor(private readonly flight: Flight, private readonly lore: Pick<Lore, 'times'>, private readonly calm: boolean) {
     const { system } = flight
-    this.grounds = system.worlds.filter((w) => canLand(rigPrepsOf(system)[w.id].prep))
+    const firm = (w: World): boolean => canLand(rigPrepsOf(system)[w.id].prep)
+    this.grounds = system.worlds.filter((w) => firm(w) && (w.parent === null || !firm(w.parent)))
   }
 
   private get on(): boolean {
@@ -40,13 +43,16 @@ export class Beacon {
     return this.at !== null && Math.hypot(ship.x - this.at.x, ship.y - this.at.y) < this.at.r * BEACON.over
   }
 
-  /* It changes over only to one that is clearly nearer. */
-  private seek(): void {
+  /* The nearest at first, a planet before its moon. It stays with that one however he passes it, and goes over only where he flies to another and is there for a while. */
+  private seek(dt: number): void {
     const { ship } = this.flight
     const off = (w: World): number => Math.max(0, Math.hypot(w.x - ship.x, w.y - ship.y) - w.r)
     const best = this.grounds.reduce<World | null>((k, w) => (k === null || off(w) < off(k) ? w : k), null)
-    if (best !== null && (this.at === null || off(best) < off(this.at) * BEACON.nearer)) {
+    const stays = best === null || (this.at !== null && off(best) >= off(this.at) * BEACON.nearer)
+    this.other = stays ? 0 : this.other + dt
+    if (!stays && (this.at === null || this.other > BEACON.long)) {
       this.at = best
+      this.other = 0
     }
   }
 
@@ -57,7 +63,7 @@ export class Beacon {
     }
     this.t += this.calm ? 0 : dt
     if (this.on) {
-      this.seek()
+      this.seek(dt)
     }
     this.share.step(this.on && !this.over ? 1 : 0, dt)
   }
@@ -72,7 +78,7 @@ export class Beacon {
     const light = far.of(at)
     if (light !== null) {
       paintLit(s, [{ x: light.x, y: light.y, r: 0 }], this.t, a)
-      this.tips(s, light.x, light.y, BEACON.off, a)
+      this.tips(s, light.x, light.y, null, a)
       return
     }
     const [x, y, r] = [lens.wx(at), lens.wy(at), lens.wr(at)]
@@ -80,15 +86,15 @@ export class Beacon {
     this.tips(s, x, y, r + BEACON.off, a)
   }
 
-  /* Three small tips from her toward it, one lit after the other. */
-  private tips(s: Screen, x: number, y: number, off: number, a: number): void {
+  /* Three small tips from her toward it, one lit after the other: `off` before a world he sees, and right beside her for one out of the picture. */
+  private tips(s: Screen, x: number, y: number, off: number | null, a: number): void {
     const { px, py } = this.flight.lens
     const [dx, dy] = [x - px, y - py]
     const d = Math.hypot(dx, dy)
     const [u, v] = [dx / d, dy / d]
     for (let k = 0; k < BEACON.tips; k++) {
-      const way = d - off - (BEACON.tips - 1 - k) * BEACON.apart
-      if (way < BEACON.her) {
+      const way = off === null ? BEACON.her + k * BEACON.apart : d - off - (BEACON.tips - 1 - k) * BEACON.apart
+      if (way < BEACON.her || way > d) {
         continue
       }
       const lit = this.calm ? 1 : 0.35 + 0.65 * smooth(0.5, 1, Math.cos((this.t / BEACON.beatS - k / BEACON.tips) * Math.PI * 2))

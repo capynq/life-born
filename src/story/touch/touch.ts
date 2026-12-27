@@ -8,8 +8,10 @@ import { rigPrepsOf } from '../globes/rigPreps'
 import type { Spot } from '../hints/cue'
 import { canLand } from '../land/ground/groundWorld'
 import { ringOf } from '../land/near/rings'
+import type { Lore } from '../lore/lore'
 import type { World } from '../system/storySystem'
 import { paintTouch } from './paintTouch'
+import { reached } from './reach'
 import { REACH, RINGED } from './touch.constants'
 
 type Hand = Pick<Input, 'mx' | 'my' | 'held' | 'lost' | 'strayed' | 'clicked' | 'click' | 'took'>
@@ -35,7 +37,8 @@ export class Touch {
   /* The place right under her, ringed: where the hand's key brings her down. */
   ringed: Landfall | null = null
 
-  constructor(private readonly flight: Flight, private readonly input: Hand, private readonly globes: Pick<GlobeClient, 'turnOf'>, private readonly calm: boolean) {}
+  /* `to`: the world that is ringed for his first landing. */
+  constructor(private readonly flight: Flight, private readonly input: Hand, private readonly globes: Pick<GlobeClient, 'turnOf'>, private readonly calm: boolean, private readonly lore: Pick<Lore, 'times'>, private readonly to: () => World | null) {}
 
   /* Before the flight's own step. The place to come down on, at the very moment the button is let go. */
   step(dt: number, taken = false): Landfall | null {
@@ -77,9 +80,7 @@ export class Touch {
   }
 
   private over(): World | null {
-    const { flight: { ship, whole } } = this
-    const { world } = ship.field
-    return world === null || whole.open || Math.hypot(ship.x - world.x, ship.y - world.y) > world.r * REACH.ship ? null : world
+    return reached(this.flight, this.lore, this.to())
   }
 
   private below(): Landfall | null {

@@ -6,7 +6,7 @@ import { GroundCues } from '../src/story/hints/groundCues'
 import { FirstLook } from '../src/story/hints/near/firstLook'
 import { Irons } from '../src/story/hints/near/irons'
 import { Beacon } from '../src/story/hints/road/beacon'
-import { QUIET, STANDS } from '../src/story/hints/road/road.constants'
+import { BEACON, QUIET, STANDS } from '../src/story/hints/road/road.constants'
 import { Road } from '../src/story/hints/road/road'
 import { canLand } from '../src/story/land/ground/groundWorld'
 import type { Phase } from '../src/story/land/landScene'
@@ -71,13 +71,28 @@ describe('the ring round the world to go to first', () => {
     expect(ringed((s) => b.paint(s, 1))).toHaveLength(0)
   })
 
-  test('is round the nearest one that has a ground, and goes over only to one that is clearly nearer', () => {
+  test('is round the nearest one that has a ground, and stays with it while she passes others', () => {
     const { b, grounds, off, by } = beacon(new Lore())
     go(b)
-    expect(b.to).toBe([...grounds].sort((p, q) => off(p) - off(q))[0])
+    const first = b.to as World
+    expect(first).toBe([...grounds].filter((w) => w.moon < 0).sort((p, q) => off(p) - off(q))[0])
+    const other = grounds.find((w) => w !== first && w.moon < 0) as World
+    by(other, 6)
+    go(b, BEACON.long * 0.8)
+    expect(b.to).toBe(first)
+    by(first, 14)
+    go(b, 1)
+    by(other, 6)
+    go(b, BEACON.long * 0.8)
+    expect(b.to).toBe(first)
+  })
+
+  test('goes over to another only once he has flown there and is there for a while', () => {
+    const { b, grounds, by } = beacon(new Lore())
+    go(b)
     const other = grounds.find((w) => w !== b.to && w.moon < 0) as World
     by(other, 2)
-    go(b, 0.1)
+    go(b, BEACON.long + 1)
     expect(b.to).toBe(other)
   })
 

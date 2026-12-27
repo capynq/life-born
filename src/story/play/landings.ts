@@ -97,7 +97,7 @@ export class Landings implements Scene {
       worldOf: (limb) => (GROWTHS[limb].old ? ports.scene.glint : ports.scene.rift)?.face(this.nowS) ?? null,
     })
     this.told = this.talk = new Telling(this, ports)
-    this.touch = new Touch(flight, input, ports.globes, calm)
+    this.touch = new Touch(flight, input, ports.globes, calm, finds.lore, () => ports.scene.beacon?.to ?? null)
   }
 
   get flight(): Flight {

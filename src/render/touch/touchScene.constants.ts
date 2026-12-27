@@ -16,7 +16,9 @@ export const ARM = { from: 0.12, to: 0.72 } as const
 /* The hole falls into the point in this share of the gathering. */
 export const FALLS_IN = 0.72
 /* The light on him: from the point as he comes near, and what is left of it as all is drawn in. */
-export const SHINES = { rest: 0.55, near: 1.15, gather: 0.7, star: 0.72, starDark: 0.22 } as const
+export const SHINES = { rest: 0.55, near: 1.15, gather: 0.7, star: 0.72, starDark: 0.22, spark: 1.1 } as const
+/* All that was drawn in is a spark at his finger: it is there from this share of the gathering on, comes in so many seconds and beats like a heart, `hz` a second and never below `rest`; it grows as long as one waits, and with each beat a faint ring goes out so far. `glow` its light, `core` its arms, in art pixels. */
+export const SPARK = { from: 0.86, comesS: 0.3, hz: 1.1, rest: 0.55, glow: 13, strong: 1.6, grows: 12, core: 3, growsS: 6, ring: 30, dim: 0.7, inks: [C.white, C.starWhiteBlue, C.starBlue] } as const
 /* His line: how far it hangs, how it swings, and its inks from near to far. */
 export const LINE = { hangs: 0.24, swings: 0.05, inks: [C.peach, C.ember, C.rust, C.maroon], steps: 90 } as const
 /* The point is held by the hand that comes near: how much it then turns to it. */

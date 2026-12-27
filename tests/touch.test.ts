@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import { HINT, PRESS_FROM_S, PRESS_HEARD_S } from '../src/app/touch/touch.constants'
 import { TouchState } from '../src/app/touch/touchState'
+import { Framebuffer } from '../src/render/framebuffer'
+import { C } from '../src/render/palette'
+import { drawSpark, sparkOf } from '../src/render/touch/spark'
 
 const DT = 1 / 60
 
@@ -109,5 +112,38 @@ describe('the pilot before the Singularity', () => {
       most = Math.max(most, state.charge)
     })
     expect(most).toBe(0)
+  })
+})
+
+describe('the dark after the touch', () => {
+  const lit = (p: { dark: number; calm: boolean }): number => {
+    const fb = new Framebuffer(80, 60)
+    drawSpark(fb, 40, 30, p)
+    return fb.pixels.reduce((n, ink) => n + (ink === C.void ? 0 : 1), 0)
+  }
+
+  test('has a spark within half a second, that lives as long as the universe is waited for', () => {
+    const { state, run, bangs } = scene({ ready: () => state.gather === 0 })
+    run(PRESS_FROM_S + 0.1)
+    state.press()
+    let black = 0
+    let most = 0
+    run(12, () => {
+      black = state.gather >= 0.86 && lit(state) < 30 ? black + DT : 0
+      most = Math.max(most, black)
+    })
+    expect(state.gather).toBe(1)
+    expect(most).toBeLessThan(0.5)
+    expect(bangs()).toBe(0)
+    expect(lit(state)).toBeGreaterThan(30)
+  })
+
+  test('its spark beats slower than thrice a second and never goes out, and is steady for calm eyes', () => {
+    const at = (calm: boolean): number[] => Array.from({ length: 300 }, (_, k) => sparkOf({ dark: 1 + k / 60, calm }))
+    const beats = at(false)
+    const tops = beats.filter((v, k) => k > 0 && k < beats.length - 1 && v > beats[k - 1] && v >= beats[k + 1]).length
+    expect(tops / 5).toBeLessThan(3)
+    expect(Math.min(...beats)).toBeGreaterThan(0.5)
+    expect(new Set(at(true)).size).toBe(1)
   })
 })

@@ -10,6 +10,7 @@ import { BORNE, hero, person } from './figures'
 import { DANGER } from './dangerFilms'
 import { RIVER, type Turned } from '../../river/hints/films'
 import { SWINGS } from '../../land/line/hints/film'
+import { BRAKES } from './sky/brake'
 import { DOCKS } from './sky/dock'
 import { looks } from './sky/looks'
 import { SKIM } from './sky/skim'
@@ -47,6 +48,7 @@ function brings(k: Stage, x: number, to: { x: number; y: number }, from = 0.42, 
 
 export const FILMS: Record<Act | Variant, Film> = {
   dock: DOCKS,
+  brake: BRAKES,
   steer: STATION.hullSteer,
   line: SWINGS,
   reel: STATION.hullTake,

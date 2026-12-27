@@ -14,6 +14,8 @@ export const MILLION = 1e6
 export const WORDS = { million: 'million years', billion: 'billion years' } as const
 /* Where it stands: the middle of the top, from the upper edge, in cells; and what lies between its parts. */
 export const LAID = { y: 15, digit: 1, word: 5, gap: 7 } as const
+/* Behind it all it is darker, so that it reads on the brightest gas: so much at the upper edge of the picture and about the words, and softly less within so many cells of its sides and its lower end. */
+export const SHADE = { ink: [8, 7, 18], most: 0.8, across: 84, down: 34 } as const
 export const TRACK = { wide: 168, high: 5, share: 0.42, sign: 9 } as const
 
 export const INKS = {

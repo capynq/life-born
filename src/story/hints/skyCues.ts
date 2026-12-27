@@ -1,12 +1,11 @@
 import type { FlightScene } from '../play/flightScene'
-import { rigPrepsOf } from '../globes/rigPreps'
 import type { Finds } from '../hands/finds'
-import { canLand } from '../land/ground/groundWorld'
 import type { World } from '../system/storySystem'
+import { isGround, reached, reachOf } from '../touch/reach'
 import type { Act, Cue, Place } from './cue'
 import { SHEET } from './film/film.constants'
 import { placeOf } from './film/reel'
-import { NEEDY, SKIM, SKY_CUE } from './hints.constants'
+import { NEEDY, PASSES, SKIM, SKY_CUE } from './hints.constants'
 import { isScan } from './echo/holds'
 import type { Body } from './near/clear'
 import { Looked } from './looked'
@@ -15,6 +14,8 @@ interface SkyPorts {
   did(act: Act): void
   /* She can leap to other stars, so that it is worth looking out for them. */
   leaps(): boolean
+  /* What stands at this star: while it is in her reach the hand's key is its own, told or not. */
+  readonly post?: { readonly calls: { readonly lit: boolean } } | null
 }
 
 /* What can be done now while she flies, and what of it was done. */
@@ -26,6 +27,10 @@ export class SkyCues {
   private burnt = 0
   /* Seconds she has drunk from a world of gas on her way over it. */
   private drunk = 0
+  /* She was fast when his key began to brake her. */
+  private brakes = false
+  /* She flew toward the ringed world and has not been slow since. */
+  private comes = false
 
   constructor(private readonly scene: FlightScene, private readonly finds: Finds, private readonly ports: SkyPorts) {}
 
@@ -36,14 +41,19 @@ export class SkyCues {
     return world !== null && Math.hypot(ship.x - world.x, ship.y - world.y) < world.r * SKY_CUE.over ? world : null
   }
 
-  private grounded(w: World): boolean {
-    return canLand(rigPrepsOf(this.scene.flight.system)[w.id].prep)
-  }
-
   /* The world she could be brought down on by a click. */
   private get under(): World | null {
-    const w = this.near
-    return w !== null && this.grounded(w) ? w : null
+    const w = reached(this.scene.flight, this.finds.lore, this.to)
+    return w !== null && isGround(this.scene.flight.system, w) ? w : null
+  }
+
+  private get taken(): boolean {
+    return this.ports.post?.calls.lit === true
+  }
+
+  /* The one that is ringed for his first landing. */
+  private get to(): World | null {
+    return this.scene.beacon?.to ?? null
   }
 
   /* Her fire burns, or she is brought somewhere. */
@@ -60,7 +70,7 @@ export class SkyCues {
 
   /* `offer`: a station she can go to. */
   placeBy(offer: Cue | null): Place {
-    return this.scene.flight.whole.open ? 'whole' : offer !== null ? 'by' : this.under === null ? 'fly' : 'over'
+    return this.scene.flight.whole.open ? 'whole' : offer !== null ? 'by' : this.under === null || this.taken ? 'fly' : 'over'
   }
 
   step(dt: number): void {
@@ -76,11 +86,25 @@ export class SkyCues {
     this.going = going
     this.burnt = burnt
     this.drink(dt)
+    this.slowed()
     const { open } = flight.whole
     if (open && !this.drew) {
       this.ports.did('whole')
     }
     this.drew = open
+  }
+
+  /* On his way to his first ground he braked her himself. */
+  private slowed(): void {
+    const { ship, pilot } = this.scene.flight
+    const his = this.to !== null && pilot.goal === null && ship.retro.x > PASSES.pressed
+    this.brakes = his && (this.brakes || ship.speed > PASSES.fast)
+    const { to } = this
+    this.comes = to !== null && ship.speed > PASSES.slow && (this.comes || (to.x - ship.x) * (ship.vx - to.vx) + (to.y - ship.y) * (ship.vy - to.vy) > 0)
+    if (this.brakes && ship.speed < PASSES.slow) {
+      this.brakes = false
+      this.ports.did('brake')
+    }
   }
 
   private drink(dt: number): void {
@@ -105,7 +129,7 @@ export class SkyCues {
     if (card !== null) {
       return deed === null ? [] : [this.clear({ ...deed, still: true, clear: [card] })]
     }
-    return [deed, this.scan(), this.skim(), this.go(), this.whole(), this.map()].filter((k) => k !== null).map((k) => this.clear(k))
+    return [deed, this.brake(), this.scan(), this.skim(), this.go(), this.whole(), this.map()].filter((k) => k !== null).map((k) => this.clear(k))
   }
 
   holds(code: string): Cue | null {
@@ -163,7 +187,28 @@ export class SkyCues {
 
   private land(): Cue | null {
     const w = this.under
-    return w === null ? null : { act: 'land', need: this.helps === w ? 'soon' : undefined, ...this.onDisc(w) }
+    return w === null || this.taken ? null : { act: 'land', need: w === this.to ? 'now' : this.helps === w ? 'soon' : undefined, ...this.onDisc(w) }
+  }
+
+  /* She is about to fly past the ringed world, or does already: told at that moment, whatever he does. */
+  private brake(): Cue | null {
+    const { flight: { ship, pilot, lens } } = this.scene
+    const { finds: { lore }, to: w } = this
+    if (w === null || w === this.under || pilot.goal !== null || lore.times('brake') >= PASSES.times) {
+      return null
+    }
+    const [dx, dy] = [w.x - ship.x, w.y - ship.y]
+    const [vx, vy] = [ship.vx - w.vx, ship.vy - w.vy]
+    const v = Math.hypot(vx, vy)
+    const d = Math.hypot(dx, dy)
+    if (v < PASSES.fast || d > w.r * PASSES.from) {
+      return null
+    }
+    /* Cells until she is nearest, half of those she is in reach for, and the seconds until then. */
+    const ahead = (dx * vx + dy * vy) / v
+    const half = Math.sqrt(Math.max(0, (w.r * reachOf(lore)) ** 2 - d * d + ahead * ahead))
+    const passes = ahead < 0 ? this.comes : (ahead - half) / v < PASSES.soon && (half * 2) / v < PASSES.stays
+    return passes ? { act: 'brake', need: 'now', x: lens.px, y: lens.py - SKY_CUE.self } : null
   }
 
   /* There is no ground under her, but there is something to drink. */
@@ -178,7 +223,8 @@ export class SkyCues {
     const dx = lens.x(w.x) - lens.px
     const dy = lens.y(w.y) - lens.py
     const d = Math.hypot(dx, dy)
-    const far = Math.max(SKY_CUE.clear, Math.min(d, w.r * lens.z * 0.7))
+    const r = w.r * lens.z
+    const far = Math.max(SKY_CUE.clear, Math.min(d, r * 0.7), d - r * SKY_CUE.disc)
     return { x: lens.px + (d < 4 ? 0 : (dx / d) * far), y: lens.py + (d < 4 ? -far : (dy / d) * far) }
   }
 
@@ -188,7 +234,7 @@ export class SkyCues {
     if (pilot.goal !== null || this.under !== null || ship.main.x > SKY_CUE.idle) {
       return null
     }
-    const w = this.scene.beacon?.to ?? this.scene.voice?.marks.wanted(ship.x, ship.y) ?? system.worlds.filter((k) => k !== ship.field.world && k.parent === null).sort((a, b) => Math.hypot(a.x - ship.x, a.y - ship.y) - Math.hypot(b.x - ship.x, b.y - ship.y)).at(0)
+    const w = this.to ?? this.scene.voice?.marks.wanted(ship.x, ship.y) ?? system.worlds.filter((k) => k !== ship.field.world && k.parent === null).sort((a, b) => Math.hypot(a.x - ship.x, a.y - ship.y) - Math.hypot(b.x - ship.x, b.y - ship.y)).at(0)
     if (w === undefined) {
       return null
     }

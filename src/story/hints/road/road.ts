@@ -120,7 +120,7 @@ export class Road {
       this.did(k.act)
     } else if (k.seen >= STANDS.stays) {
       this.leaves(k, QUIET.vain, RESTS.left)
-    } else if (k.lost > STANDS.lost) {
+    } else if (k.lost > (cues.some((c) => c.need === 'now') ? STANDS.yields : STANDS.lost)) {
       this.leaves(k, QUIET.left, RESTS.left)
     } else if (cues.some((c) => rankOf(c) > k.rank && c.act !== k.act && (c.need === 'now' || this.settled))) {
       this.leaves(k, 0, 0)

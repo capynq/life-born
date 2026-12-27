@@ -16,7 +16,7 @@ export interface Way {
   or?: Key
 }
 
-export type Sign = 'drop' | 'spark' | 'moon' | 'up' | 'down' | 'eye' | 'ship' | 'flame' | 'arc' | 'rounds' | 'stars' | 'leap' | 'hammer' | 'flower' | 'wave' | 'flask' | 'home' | 'isle' | 'man' | 'hook' | 'plate'
+export type Sign = 'drop' | 'spark' | 'moon' | 'up' | 'down' | 'eye' | 'ship' | 'flame' | 'arc' | 'rounds' | 'stars' | 'leap' | 'hammer' | 'flower' | 'wave' | 'flask' | 'home' | 'isle' | 'man' | 'hook' | 'plate' | 'rest'
 
 export interface Manner {
   mouse: Way
@@ -29,6 +29,7 @@ export const MANNERS: Record<Act, Manner> = {
   light: { mouse: { key: 'w', how: 'hold' }, keys: { key: 'w', how: 'hold' }, sign: 'flame' },
   go: { mouse: { key: 'left', how: 'press' }, keys: { key: 'wasd', how: 'hold' }, sign: 'ship' },
   land: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
+  brake: { mouse: { key: 's', how: 'hold' }, keys: { key: 's', how: 'hold' }, sign: 'rest' },
   walk: { mouse: { key: 'left', how: 'press' }, keys: { key: 'wasd', how: 'press' } },
   take: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'up' },
   set: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
@@ -128,8 +129,10 @@ export const LINES: Record<Place, readonly Told[]> = {
 }
 export const LINE = { x: 9, y: 8, gap: 11, word: 4, a: 0.62, back: 5, rows: 44, steps: 100 } as const
 
-/* While she flies: how near a world is under her, in its radii; how high over her a hint may stand, as a share of the picture; how clear of her; how far over herself one stands that is about neither, and over the star map's button; how much room a moving picture leaves round her; how much fire still counts as idle, and after so many seconds of it he has flown her. */
-export const SKY_CUE = { over: 1.5, high: 0.3, clear: 48, self: 26, button: 14, free: 3, idle: 0.1, flown: 1.2 } as const
+/* While she flies: how near a world is under her, in its radii; how high over her a hint may stand, as a share of the picture; how clear of her, and how far in on a disc she is not over; how far over herself one stands that is about neither, and over the star map's button; how much room a moving picture leaves round her; how much fire still counts as idle, and after so many seconds of it he has flown her. */
+export const SKY_CUE = { over: 2.5, high: 0.3, clear: 48, disc: 0.8, self: 26, button: 14, free: 3, idle: 0.1, flown: 1.2 } as const
+/* On her way to the ringed world she is about to fly past it: within so many of its radii, faster than `fast`, when she would come within reach `soon` and out of it again before she `stays` so many seconds, or has flown past it already; who leaves it from rest is not told. Down to `slow` she was braked; told so many `times` in all. */
+export const PASSES = { from: 7, fast: 55, soon: 2.2, stays: 3.2, slow: 34, pressed: 0.3, times: 3 } as const
 /* Over a great world of gas: until her tank is so full it is told that she can drink there, and so fast for so many seconds it was done. */
 export const SKIM = { full: 0.95, fast: 40, s: 1.5 } as const
 /* On a ground: how far over things a hint stands, how far one has walked when one can, and how near a thing, water or the ship is to be offered; water is so while her air is below `thirst`, and it is looked for every so many seconds. A moving picture that would come over her or him, so near to its thing, hangs under it. */
@@ -177,6 +180,7 @@ export const SIGNS: Record<Sign, { rows: readonly string[]; c: RGB }> = {
   flower: { rows: ['..##.##..', '.###.###.', '..#####..', '.###.###.', '..##.##..', '....#....', '.##.#.##.', '..#####..', '....#....'], c: [170, 232, 120] },
   flask: PICTURES.flask,
   plate: PICTURES.plate,
+  rest: { rows: ['###.###', '###.###', '###.###', '###.###', '###.###', '###.###', '###.###'], c: [130, 236, 232] },
   wave: { rows: ['#....#...##..', '.#....#..####', '..#....#.####', '..#....#.####', '..#....#.####', '.#....#..####', '#....#...##..'], c: [150, 236, 246] },
   hook: { rows: ['.......##', '......##.', '.....##..', '#...##...', '#..##....', '#.##....#', '###....##', '.######..', '..####...'], c: [255, 206, 112] },
   home: { rows: ['.....#...', '......#..', '.....#...', '...##....', '..####...', '.######..', '########.', '.##..##..', '.##..##..'], c: [255, 214, 140] },

@@ -52,7 +52,7 @@ export function paintPage(p: Screen, look: Look): void {
       const rim = x === x0 || x === x0 + WIDE - 1 || y === y0 || y === y1 - 1
       const corner = (x === x0 || x === x0 + WIDE - 1) && (y === y0 || y === y1 - 1)
       if (!corner) {
-        p.ink(x, y, rim ? INK.edge : INK.dark, a * (rim ? PAGE.off : PAGE.back))
+        p.ink(x, y, rim ? INK.edge : INK.dark, a * (rim ? PAGE.line : PAGE.back))
       }
     }
   }

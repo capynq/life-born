@@ -165,6 +165,7 @@ describe('a press on the world under her', () => {
 
 test('a button held on a world farther off scans it, and a click there sends her at once', () => {
   const h = over(true, 3)
+  h.finds.lore.did('land')
   h.mouse('mousedown', h.on(0))
   h.step(DT)
   expect(h.flight.pilot.goal?.world).toBe(h.world)

@@ -15,7 +15,7 @@ import { foundIn } from '../src/story/start/wait/foundIn'
 import { Haze } from '../src/story/start/wait/haze'
 import { SERVES, TORN } from '../src/story/start/wait/haze.constants'
 import { ageOf, Loading, shareAt } from '../src/story/start/wait/loading'
-import { SHOWN } from '../src/story/start/wait/loading.constants'
+import { LAID, SHOWN } from '../src/story/start/wait/loading.constants'
 import { Zoom } from '../src/story/start/wait/zoom'
 import { C } from '../src/render/palette'
 import type { SimClient } from '../src/worker/client'
@@ -235,6 +235,26 @@ describe('the bar', () => {
     const loading = new Loading()
     loading.step(1 / 60, 4e9, false)
     expect(loading.share).toBe(0)
+  })
+
+  test('reads on the brightest gas, also while it comes, and leaves the rest of the picture alone', () => {
+    const loading = new Loading()
+    loading.step(1 / 60, 4e8, false)
+    const s = new Screen()
+    s.size(720, 450, false)
+    const bright = 0xffb0d8f0
+    const light = (o: number): number => (s.px32[o] & 0xff) + ((s.px32[o] >> 8) & 0xff) + ((s.px32[o] >> 16) & 0xff)
+    for (const show of [0.5, 1]) {
+      s.px32.fill(bright)
+      loading.paint(s, show)
+      /* Between the figures and the bar nothing is written. */
+      const row = (LAID.y + 13) * s.w
+      expect(light(row + 360)).toBeLessThan(light(0) * (1 - show * 0.6))
+      const steps = Array.from({ length: s.w - 1 }, (_, i) => Math.abs(light(row + i + 1) - light(row + i)))
+      expect(Math.max(...steps)).toBeLessThan(60)
+      expect(s.px32[row + 100]).toBe(bright)
+      expect(s.px32[80 * s.w + 360]).toBe(bright)
+    }
   })
 
   test('the age is the universe’s own', () => {

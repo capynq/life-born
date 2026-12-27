@@ -8,8 +8,9 @@ import type { Body } from '../src/story/hints/near/clear'
 import type { SkyCues } from '../src/story/hints/skyCues'
 import { rigPrepsOf } from '../src/story/globes/rigPreps'
 import { canLand } from '../src/story/land/ground/groundWorld'
+import type { Post } from '../src/story/station/post'
 import { hung } from './helpers/beltRig'
-import { alongside, begun, beside, outside, stayOf } from './helpers/postRig'
+import { alongside, begun, beside, outside, postOf, stayOf } from './helpers/postRig'
 import { standInPage, type Rig } from './helpers/storyRig'
 
 let leavePage = (): void => undefined
@@ -180,6 +181,29 @@ describe('a station in her reach', () => {
     waits(r, 30)
     r.press('KeyE')
     expect(r.until(() => !post.out, 300)).toBe(true)
+  }, 60000)
+
+  test('over a world with a ground, no landing is told while E still means the station', () => {
+    const r = begun()
+    const { landings, scene } = stayOf(r)
+    const { system } = scene.flight
+    const world = system.worlds.filter((w) => w.moon < 0 && canLand(rigPrepsOf(system)[w.id].prep)).sort((p, q) => q.r - p.r)[0]
+    Object.assign((postOf(r) as Post).berth, { world })
+    waits(r, 1)
+    const post = beside(r, 0.6)
+    expect(r.until(() => post.offer !== null, 600)).toBe(true)
+    r.press('KeyE')
+    let quiet = 0
+    r.until(() => {
+      if (post.calls.lit && post.offer === null && post.berth.state === 'free') {
+        quiet++
+        expect(hints(r)).not.toContain('land')
+        expect(landings.place).not.toBe('over')
+      }
+      return post.berth.state !== 'free'
+    }, 900)
+    expect(quiet).toBeGreaterThan(5)
+    expect(Math.hypot(scene.flight.ship.x - world.x, scene.flight.ship.y - world.y)).toBeLessThan(world.r * 2.5)
   }, 60000)
 
   test('and out of its reach, at its own star, E still lands her on the world under her', () => {

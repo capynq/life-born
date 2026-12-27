@@ -8,6 +8,7 @@ import { drawMenuShip } from '../menu/pilot/menuShip'
 import { holeAt, PilotScene, shipIn } from '../menu/pilot/pilotScene'
 import { BODY } from './hero.constants'
 import { HeroPaint, type HeroPose } from './heroPaint'
+import { drawSpark, sparkOf } from './spark'
 import { drawTouchHint } from './touchHint'
 import { ARM, BOB, COMES, FALLS_IN, HERO, LEANS, LEAST_CARD, LINE, PAN, SHINES, SHIP_LIES, TREMBLE } from './touchScene.constants'
 
@@ -24,6 +25,8 @@ export interface TouchPose {
   hush: number
   charge: number
   gather: number
+  /* Seconds since all but he is dark. */
+  dark: number
   /* 0 to 1: the hint, and with reduced motion how far the scene has come up. */
   hint: number
   /* 1 to 0 after a press of what does nothing; his way since the right one, 0 to 1, below 0 before it; whether the mouse does the same. */
@@ -113,6 +116,7 @@ export class TouchScene {
         drawMenuShip(fb, ship)
       }
       this.hero.lay(fb, p.calm ? smooth(0.2, 1.6, p.age) : 1)
+      drawSpark(fb, x, y, p)
     } else {
       drawMenuShip(fb, ship)
     }
@@ -156,7 +160,7 @@ export class TouchScene {
       out: smooth(ARM.from, ARM.to, t) * comes,
       time: p.time,
       wide: 0,
-      cold: (mix(SHINES.rest, SHINES.near, t) + SHINES.gather * smooth(0, 0.6, p.gather)) * (1 - dark),
+      cold: (mix(SHINES.rest, SHINES.near, t) + SHINES.gather * smooth(0, 0.6, p.gather)) * (1 - dark) + SHINES.spark * sparkOf(p),
       fireX: dx / away, fireY: dy / away,
       fire: p.calm ? 1 - p.gather : 1 - smooth(0, FALLS_IN, p.gather),
       star: mix(mix(1, SHINES.star, t), SHINES.starDark, dark),
