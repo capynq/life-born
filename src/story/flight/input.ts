@@ -1,6 +1,10 @@
 import { DEED_KEYS, KEYS, PLACE_OF, STEERING } from './keys.constants'
+import { Pointing } from './point/pointing'
 
 const STEERS: ReadonlySet<string> = new Set(STEERING)
+
+/* What is aimed while its key is down. */
+const AIMED = [...KEYS.tool, ...KEYS.look]
 
 /* A hand that lets go sooner than this only tapped, in ms. */
 const TAP_MS = 550
@@ -27,6 +31,7 @@ export class Input {
   px = 0
   py = 0
   private readonly lens = { z: 1, x: 0, y: 0 }
+  private readonly pointing: Pointing | undefined = new Pointing()
   seen = false
   /* Steered with the mouse last, and not with the keys. */
   byMouse = false
@@ -93,6 +98,7 @@ export class Input {
       this.lost ||= this.held
       this.held = false
       this.aim = false
+      this.pointing?.ends()
     })
   }
 
@@ -105,6 +111,18 @@ export class Input {
     if (!on) {
       this.held = this.aim = this.clicked = false
     }
+  }
+
+  /* The pointer leads his tools and his looks, whatever the setting: the mouse was moved of late, or what it aims is still held up. */
+  get leads(): boolean {
+    const { pointing } = this
+    pointing?.aimed(this.held || AIMED.some((k) => this.keys.has(k)))
+    return pointing?.on === true
+  }
+
+  /* How much of the pointer is seen: all of it while it leads or steers. */
+  get shows(): number {
+    return this.byMouse ? 1 : (this.pointing?.shows ?? 1)
   }
 
   down(first: string, second = first): number {
@@ -189,6 +207,7 @@ export class Input {
     this.byMouse ||= this.on && Math.abs(x - this.px) + Math.abs(y - this.py) > 1
     this.px = x
     this.py = y
+    this.pointing?.to(x, y)
     this.seen = true
     this.aimed()
   }

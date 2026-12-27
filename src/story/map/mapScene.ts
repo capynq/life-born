@@ -274,7 +274,7 @@ export class MapScene implements Scene {
     if (Math.abs(input.mx - this.mx) + Math.abs(input.my - this.my) > 1) {
       this.mouse = true
     }
-    this.mouse &&= input.mouse
+    this.mouse &&= input.mouse || input.leads
     this.mx = input.mx
     this.my = input.my
     if (side !== 0) {
@@ -386,7 +386,7 @@ export class MapScene implements Scene {
       scene.dash.chart.paint(s)
       this.told.paint(s, 1)
       if (input.seen) {
-        paintPointer(s, input.mx, input.my, false)
+        paintPointer(s, input.mx, input.my, false, input.shows)
       }
       return
     }

@@ -44,7 +44,7 @@ export class Scout {
     const { input, flight } = this
     const { lens, pilot: { looks } } = flight
     const { px: x, py: y } = lens
-    const aim = looks !== null ? { x: lens.wx(looks), y: lens.wy(looks) } : input.aim || (input.byMouse && input.seen) ? { x: input.mx, y: input.my } : null
+    const aim = looks !== null ? { x: lens.wx(looks), y: lens.wy(looks) } : input.aim || input.leads || (input.byMouse && input.seen) ? { x: input.mx, y: input.my } : null
     return { x, y, dir: aim === null ? flight.ship.heading : Math.atan2(aim.y - y, aim.x - x), aim, reach: high * this.share }
   }
 
@@ -73,6 +73,7 @@ export class Scout {
   paint(p: Screen, pose: Pose): void {
     const hand: Spot = { x: pose.x + Math.cos(pose.heading) * pose.len * NOSE, y: pose.y + Math.sin(pose.heading) * pose.len * NOSE }
     this.ray.shine(p, hand)
+    this.ray.short(p, hand)
     this.ray.show(p, hand)
   }
 }

@@ -7,7 +7,7 @@ import { INK, LEAVE_RING, LINE, LINES, REEL_SIGN, SIGNS, SMALL, TOGETHER, type K
 import { paintKey, roomOf, rowsAt } from './keycap'
 
 /* Seconds of one press, one hold and one stroke, and how far the hand goes in it. */
-const BEAT = { press: 1.3, hold: 2.1, move: 2.2, pull: 1.9, down: 0.42, held: 0.78, far: 9 } as const
+const BEAT = { press: 1.3, hold: 2.1, move: 2.2, pull: 1.9, down: 0.42, held: 0.78, far: 9, aims: 2.4 } as const
 const GAP = 6
 const RIM = 5
 const RING = { r: 4, dots: 24 } as const
@@ -155,7 +155,7 @@ export function paintHint(p: Screen, { x, y, to, far = false, toward, clear = []
       p.ink(x0 + i, y0 + room.h + 3, i < full * room.w ? INK.lit : INK.side, a)
     }
   }
-  paintBeside(p, and, 'small', { x: x0 + room.w + GAP, y: y0, high: room.h, a, down })
+  paintBeside(p, and, 'small', { x: x0 + room.w + GAP + (and === 'aim' ? Math.round(Math.sin(t * BEAT.aims)) : 0), y: y0, high: room.h, a, down })
   paintBeside(p, or, 'large', { x: x0 + second + GAP, y: y0, high: room.h, a, down })
   if (mark !== null) {
     paintSign(p, mark, x0 + wide - mark.rows[0].length + (how === 'move' || how === 'pull' ? BEAT.far : 0), y0 + Math.round((room.h - mark.rows.length) / 2), a)

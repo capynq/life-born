@@ -12,6 +12,7 @@ import { ROD } from '../rod/rod.constants'
 import { ownsRod } from '../rod/storm/site'
 import { RARE } from '../scan/scan.constants'
 import { paintGems } from '../yonder/paint/paintGems'
+import { paintBeyond } from '../flight/point/paintBeyond'
 import { rareOf } from '../yonder/yonderSights'
 import { GroundLine } from '../land/line/groundLine'
 import { drifting, paintGroundLine, paintHip } from '../land/line/paintGround'
@@ -120,7 +121,13 @@ export class Works {
 
   reach(input: Input, wx: number, wy: number): Reach {
     const { view } = this.bench.here
-    return { x: input.mx - view.sx + view.cx, y: input.my - view.sy + view.cy, held: input.held, hovers: input.mouse, key: input.down(KEYS.tool[0]) === 1, tooled: input.took(KEYS.tool[0]), pressed: input.took(KEYS.hand[0]), wx, wy, pick: KEYS.choose.findIndex((k) => input.took(k)) }
+    return { x: input.mx - view.sx + view.cx, y: input.my - view.sy + view.cy, held: input.held, hovers: input.mouse || input.leads, leads: input.leads, key: input.down(KEYS.tool[0]) === 1, tooled: input.took(KEYS.tool[0]), pressed: input.took(KEYS.hand[0]), wx, wy, pick: KEYS.choose.findIndex((k) => input.took(k)) }
+  }
+
+  /* Where his reach ends on the way to what the pointer is on, if that is too far for the tool F is now; else null. */
+  get beyond(): { x: number; y: number } | null {
+    const { line, hands: { afar } } = this
+    return line.free ? (line.aim.beyond ? line.aim.toward(line.hand) : null) : afar.end
   }
 
   standing(p: Screen, g: Ground): Standing[] {
@@ -142,7 +149,11 @@ export class Works {
   over(p: Screen, afoot: boolean): void {
     paintOver(p, this.hands, this.bench, afoot)
     if (afoot) {
-      paintGroundLine(p, this.line, this.bench.here, this.hands.t)
+      const { line, beyond, bench: { here } } = this
+      paintGroundLine(p, line, here, this.hands.t)
+      if (beyond !== null) {
+        paintBeyond(p, { x: here.x(line.hand.x), y: here.flat(line.hand.y) }, { x: here.x(beyond.x), y: here.flat(beyond.y) })
+      }
     }
   }
 }

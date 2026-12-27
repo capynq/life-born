@@ -250,7 +250,7 @@ export class FlightScene implements Scene {
     }
     this.dash.chart.paint(s)
     if (this.input.seen) {
-      paintPointer(s, this.input.mx, this.input.my, this.input.held)
+      paintPointer(s, this.input.mx, this.input.my, this.input.held, this.input.shows)
     }
   }
 

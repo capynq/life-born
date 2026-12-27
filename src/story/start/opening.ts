@@ -171,7 +171,7 @@ export class Opening implements Scene {
     this.running(s, dt, nowS)
     const { input } = this.ports
     if (input.seen) {
-      paintPointer(s, input.mx, input.my, input.held)
+      paintPointer(s, input.mx, input.my, input.held, input.shows)
     }
   }
 

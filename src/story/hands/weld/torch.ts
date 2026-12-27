@@ -53,10 +53,11 @@ export class Torch implements Answerer {
     return { seam, x: mouse ? x : h.x + s.x, y: mouse ? y : h.y + s.y, hot: false, mouse }
   }
 
-  light(seam: Seam, at: Spot | null): void {
+  /* `keyed`: it burns as long as the key is down, though the pointer leads it. */
+  light(seam: Seam, at: Spot | null, keyed = at === null): void {
     const { reach, strength } = this.table.torch
     const stroke: Stroke = { force: 'heat', reach, strength, by: 'pilot' }
-    this.use.begin(this.melting(seam, 0), stroke, this.bench.pilot, at)
+    this.use.begin(this.melting(seam, 0), stroke, this.bench.pilot, at, undefined, keyed)
   }
 
   /* The nearest open seam, however far. */
@@ -75,13 +76,15 @@ export class Torch implements Answerer {
     return open !== undefined && this.lies(open) ? open : undefined
   }
 
-  /* By the key at that seam; true if there is one. */
-  strike(): boolean {
+  /* By the key at that seam; true if there is one. A pointer that leads and lies on her there leads the flame. */
+  strike(pointer: Spot | null = null): boolean {
     const seam = this.within
     if (seam === undefined) {
       return false
     }
-    this.light(seam, null)
+    const h = this.spots.at(seam.part)
+    const led = pointer !== null && Math.hypot(pointer.x - h.x, pointer.y - h.y) < TORCH.near
+    this.light(seam, led ? pointer : null, true)
     return true
   }
 
@@ -100,7 +103,7 @@ export class Torch implements Answerer {
   private lead(dt: number, w: Flame, h: Spot, by: Lead): void {
     const own = { x: w.x - h.x, y: w.y - h.y }
     const hand = { x: by.x - h.x, y: by.y - h.y }
-    const to = w.mouse ? toward(own, w.seam.nearest(hand.x, hand.y, TORCH.snap) ?? hand, TORCH.hand * dt) : w.seam.along(own, by.wx, by.wy, TORCH.push * dt)
+    const to = w.mouse && by.mouse ? toward(own, w.seam.nearest(hand.x, hand.y, TORCH.snap) ?? hand, TORCH.hand * dt) : w.seam.along(own, by.wx, by.wy, TORCH.push * dt)
     w.x = h.x + to.x
     w.y = h.y + to.y
   }

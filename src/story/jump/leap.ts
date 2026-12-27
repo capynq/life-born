@@ -223,7 +223,7 @@ export class Leap implements Scene {
       fade.take(s)
     }
     if (input.seen) {
-      paintPointer(s, input.mx, input.my, input.held)
+      paintPointer(s, input.mx, input.my, input.held, input.shows)
     }
     scene.inside(s)
   }

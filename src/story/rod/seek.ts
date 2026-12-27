@@ -1,3 +1,4 @@
+import { NEARBY } from '../flight/point/pointing.constants'
 import type { Dir, Target } from '../force/force'
 import { FORE, WET } from '../land/ground/ground.constants'
 import type { Cell, Here } from '../land/here'
@@ -23,6 +24,20 @@ export function sought(from: Cell, dir: Dir, all: readonly Target[]): Target | n
     const worth = worthOf(from, dir, k)
     if (worth < least) {
       least = worth
+      out = k
+    }
+  }
+  return out
+}
+
+/* Of what is in reach the one the pointer is on, or closest to it; null where none is by it. `off`: how far the pointer is from one. */
+export function pointed(from: Cell, all: readonly Target[], off: (k: Target) => number): Target | null {
+  let least: number = NEARBY.catch
+  let out: Target | null = null
+  for (const k of all) {
+    const by = apart(from, k.at) - (k.wide ?? 0) > SEEK.reach ? Infinity : Math.max(0, off(k))
+    if (by < least) {
+      least = by
       out = k
     }
   }

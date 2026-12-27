@@ -1,6 +1,7 @@
 import { clamp, TAU, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { between } from '../../base/tint'
+import { paintBeyond } from '../../flight/point/paintBeyond'
 import { ringOf } from '../../land/near/rings'
 import { INK, SEEN } from '../../line/line.constants'
 import type { Spot } from '../plans/plan'
@@ -57,6 +58,11 @@ export function paintLine(s: Screen, X: number, Y: number, line: StationLine, t:
   }
   if (line.ringed !== null) {
     rings(s, X, Y, line.ringed, calm ? 0 : t)
+  }
+  const { hand, aim } = line
+  const end = line.free && aim.beyond ? aim.toward(hand) : null
+  if (end !== null) {
+    paintBeyond(s, { x: X + hand.x, y: Y + hand.y }, { x: X + end.x, y: Y + end.y })
   }
   for (const { x, y, c, left, lasts, size } of line.bits.all) {
     const a = clamp((left / lasts) * 1.6)

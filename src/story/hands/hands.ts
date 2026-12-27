@@ -25,6 +25,7 @@ import { GIVEN, isBall, NO_ID, type Item, type Thing } from './things/load'
 import { Left } from './things/left'
 import { Loose } from './things/loose'
 import { Nearby } from './things/nearby'
+import { Afar } from './press/afar'
 import { pressEmpty } from './press/empty'
 import { pressLaden } from './press/laden'
 import { reachOf, type Deed } from './press/reach'
@@ -53,11 +54,14 @@ export class Hands {
   readonly either = new Either()
   readonly palm: Palm
   readonly rod: Rod
+  readonly afar = new Afar()
   errand: Errand | null = null
   /* Shoots the line on his belt. With the line in hand F does it, save for a seam in reach or what falls on him (`press/tool.ts`). Null while he has none. */
   shoots: (() => void) | null = null
   /* What lives here and lets him up on its back. Null where there is none. */
   mounts: (() => (Deed & { at: Cell }) | null) | null = null
+  /* Where the pointer lies in the picture of the ground while it leads his tools, else null. */
+  pointer: { x: number; y: number } | null = null
   /* What E would do now. */
   ringed: Deed | null = null
   /* A key's deed has set him going in this step. */
@@ -118,6 +122,8 @@ export class Hands {
     this.either.clear()
     this.palm.drop()
     this.rod.drop()
+    this.pointer = null
+    this.afar.end = null
   }
 
   lift(k: Thing): void {
@@ -157,15 +163,15 @@ export class Hands {
     return this.gear.pick((force, spare, reach) => this.answerers.aim(force, x, y, spare, reach))
   }
 
-  /* `at`: the pointer, where it is used by hand, and then he goes after what gets away; null by the key. */
-  wield(picked: Picked, at: { x: number; y: number } | null): void {
+  /* `at`: the pointer, where that leads it; `keyed`: by the key, else by the button, and then he goes after what gets away. */
+  wield(picked: Picked, at: { x: number; y: number } | null, keyed = at === null): void {
     const { use: { piece, force }, target } = picked
-    const held = isGlove(piece) ? this.palm.takes(target, at !== null) : target
+    const held = isGlove(piece) ? this.palm.takes(target, !keyed) : target
     if (held === null) {
       return
     }
     const { reach, strength } = this.gear.table[piece]
-    this.use.begin(held, { force, reach, strength, by: 'pilot' }, this.bench.pilot, at, () => goUse(this, picked, false))
+    this.use.begin(held, { force, reach, strength, by: 'pilot' }, this.bench.pilot, at, () => goUse(this, picked, false), keyed)
   }
 
   /* The button goes down at a place of the picture, over the ship or not. True when the hands have it. */
@@ -297,6 +303,7 @@ export class Hands {
 
   step(dt: number, r: Reach): void {
     const keys = r.wx !== 0 || r.wy !== 0
+    this.pointer = r.leads === true ? { x: r.x, y: r.y } : null
     this.pressed += dt
     this.moved = Math.max(this.moved, Math.hypot(r.x - this.from.x, r.y - this.from.y))
     this.either.step(dt, r, this.moved >= ARM.still)
@@ -320,6 +327,7 @@ export class Hands {
     this.palm.step(dt, r, this.use.target)
     this.rod.step(dt, r, this.use.target)
     this.palm.looks(dt, r.hovers !== false && this.held.item === null && !this.busy ? () => this.pickAt(r.x, r.y) : null)
+    this.afar.step(dt, this)
     this.sent = did && (this.errand !== null || this.homeward)
     /* The walking keys that were down already call nothing off. */
     if (keys && !this.sent) {

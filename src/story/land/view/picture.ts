@@ -12,6 +12,7 @@ import type { Currents } from '../../rod/currents'
 import { raisedOf } from '../../rod/paint/paintRod'
 import type { Villages } from '../../village/villages'
 import type { Landfall } from '../craft/landfall'
+import { OUTREACH } from '../../flight/point/pointing.constants'
 import { paintPointer } from '../../paint/pointer'
 import { newWear, readWear } from '../../paint/shipWear'
 import type { Glass } from '../../scan/glass'
@@ -121,7 +122,7 @@ export class Picture {
         this.scene.glass.told(p, near)
       }
     }
-    if (ports.input.seen) {
+    if (ports.input.seen && ports.input.mouse) {
       this.beckons(p, ports.input)
     }
     this.over(p, nowS)
@@ -169,7 +170,7 @@ export class Picture {
     const hull = { x: here.x(ship.col), y: here.y(ship.row, ship.col) - ship.z.x }
     board.mark(p, hull, phase === 'aboard' && this.scene.ports.input.mouse)
     paintLeave(p, hull.x, hull.y, SHIP.len / 2, this.scene.leave.share)
-    if (this.scene.ports.input.seen) {
+    if (this.scene.ports.input.seen && this.scene.ports.input.mouse) {
       this.pointed(p, this.scene.ports.input)
     }
   }
@@ -303,8 +304,9 @@ export class Picture {
     board.told(p, { x: (hull.x - near.fx) * near.z, y: (hull.y - near.fy) * near.z }, (slot, r) => ports.world?.(slot, r, nowS) ?? null)
     ports.dash.chart.paint(p)
     if (ports.input.seen) {
-      const { px, py, held } = ports.input
-      paintPointer(p, px, py, held)
+      const { px, py, held, shows } = ports.input
+      const isFar = this.scene.glass.scan.ray.end !== null || (this.scene.phase === 'foot' && this.scene.works.beyond !== null)
+      paintPointer(p, px, py, held, shows * (isFar ? OUTREACH.cross : 1))
     }
   }
 

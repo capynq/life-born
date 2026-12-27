@@ -170,7 +170,8 @@ export class Hints {
   private wayOf(cue: Cue): Way {
     const way = keyWay(cue)
     const { key } = mouseWay(cue)
-    return this.hand.mouse && key !== way.key ? { ...way, or: key } : way
+    /* What is aimed at is aimed at by the mouse in either way: no second button beside it. */
+    return this.hand.mouse && way.and !== 'aim' && key !== way.key ? { ...way, or: key } : way
   }
 
   private one(s: Screen, cue: Cue, a: number): void {

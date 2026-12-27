@@ -65,7 +65,7 @@ export class Glass {
   private get aim(): { x: number; y: number } | null {
     const { input, works } = this
     const { view } = works.bench.here
-    return input.aim ? { x: input.mx - view.sx + view.cx, y: input.my - view.sy + view.cy } : null
+    return input.aim || input.leads ? { x: input.mx - view.sx + view.cx, y: input.my - view.sy + view.cy } : null
   }
 
   private way(by: Holder): number {
@@ -119,6 +119,7 @@ export class Glass {
 
   over(p: Screen): void {
     this.scan.paint(p, this.tip)
+    this.scan.ray.short(p, this.tip)
   }
 
   /* Over the picture itself. */

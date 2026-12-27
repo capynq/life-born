@@ -1,4 +1,7 @@
-import { TAU } from '../../base/math'
+import { clamp, TAU } from '../../base/math'
+import { castTo } from '../../flight/point/cast'
+import { NEARBY } from '../../flight/point/pointing.constants'
+import { groundAt, seenAt } from '../../hands/bench'
 import type { Hands } from '../../hands/hands'
 import type { Boat } from '../../village/folk/boats'
 import type { Person } from '../../village/folk/person'
@@ -13,6 +16,7 @@ import { AIM, LINE, WORTH } from './line.constants'
 import type { Souls } from './souls'
 
 interface Push { x: number; y: number }
+type Point = Push
 
 /* What the hook would bite: something that stands and draws him to it, something loose that comes to him, or one who lives here. `up`: how high over its foot it sits. */
 export type Ringed = { col: number; row: number; up: number; r: number; worth: number } & ({ is: 'fast' } | { is: 'haul'; haul: Haul } | { is: 'folk'; who: Person })
@@ -25,16 +29,22 @@ export interface Living {
   beasts(): Iterable<{ haul: Haul; worth: number }>
 }
 
-/* Of all in reach the nearest good thing the way he looks; that is what F takes. */
+/* What F takes. While the pointer leads it is what that lies on, or the closest good thing by it; else of all in reach the nearest good thing the way he looks. */
 export class Aim {
   now: Ringed | null = null
+  /* What the pointer is on lies out of reach, and nothing else is by it. */
+  beyond = false
   private due = 0
+  private point: Point | null = null
+  private long = 0
 
   constructor(private readonly here: Here, private readonly hands: Hands, private readonly drifts: Drifts, private readonly living: Living, private readonly souls: Souls, private readonly frame: { w: number; h: number }) {}
 
-  /* `aloft`: only what stands is any use. `reach`: farther from where he could not get away. */
-  step(dt: number, push: Push, aloft: boolean, reach: number): void {
+  /* `aloft`: only what stands is any use. `reach`: farther from where he could not get away. `point`: where the pointer lies in the picture of the ground, null while it does not lead. */
+  step(dt: number, push: Push, aloft: boolean, reach: number, point: Point | null = null): void {
     this.due -= dt
+    this.point = point
+    this.long = reach
     const { now } = this
     if (now?.is === 'haul') {
       now.col = now.haul.what.col
@@ -43,13 +53,50 @@ export class Aim {
       now.col = now.who.col
       now.row = now.who.row
     }
-    if (this.due <= 0) {
+    if (point !== null) {
+      this.points(point, aloft, reach)
+    } else if (this.due <= 0) {
       this.look(push, aloft, reach)
     }
   }
 
+  /* On the way to the pointer from his hand, no farther than the rope is long; null while it does not lead. */
+  toward(hand: Point): Point | null {
+    return this.point === null ? null : castTo(hand, this.point, LINE.near, this.long, FORE)
+  }
+
+  /* By the pointer: only how far a thing is from it counts, wherever he looks and whatever it is worth. */
+  private points(point: Point, aloft: boolean, reach: number): void {
+    const { hands: { bench: { pilot } }, now: was } = this
+    this.due = 0
+    this.now = null
+    this.beyond = false
+    let least = Infinity
+    for (const k of this.all(aloft, reach, point)) {
+      const far = apart(k, pilot)
+      const v = this.offBy(k, point) * (was !== null && same(was, k) ? NEARBY.stays : 1)
+      if (v >= least || far < (k.is === 'fast' ? LINE.near : LINE.hand) || !this.seen(k)) {
+        continue
+      }
+      least = v
+      this.beyond = far > reach
+      this.now = this.beyond ? null : k
+    }
+  }
+
+  /* Under 1: the pointer lies on it, and what stands there for good comes after what does not. A trunk is as good as its crown. Too far from it, it is not meant. */
+  private offBy(k: Ringed, { x, y }: Point): number {
+    const foot = seenAt(this.here, k)
+    const d = Math.hypot(k.col - x, clamp(y, foot - k.up, foot) - y)
+    if (d > k.r + NEARBY.catch) {
+      return Infinity
+    }
+    return d > k.r ? 1 + d - k.r : (d / k.r + (k.is === 'fast' ? 1 : 0)) / 2
+  }
+
   look(push: Push, aloft: boolean, reach: number): void {
     this.due = 1 / AIM.hz
+    this.beyond = false
     const { pilot } = this.hands.bench
     const keys = push.x !== 0 || push.y !== 0
     const d = Math.hypot(push.x, push.y) || 1
@@ -85,11 +132,13 @@ export class Aim {
 
   clear(): void {
     this.now = null
+    this.beyond = false
     this.due = 0
   }
 
-  private *all(aloft: boolean, reach: number): Generator<Ringed> {
-    yield* this.fixed(reach)
+  /* `point`: only what may lie by it. */
+  private *all(aloft: boolean, reach: number, point: Point | null = null): Generator<Ringed> {
+    yield* this.fixed(reach, point)
     const loose = aloft ? AIM.air : 1
     for (const k of this.haulable()) {
       yield { is: 'haul', haul: k.haul, col: k.haul.what.col, row: k.haul.what.row, up: k.haul.up, r: k.haul.r, worth: k.worth * loose }
@@ -127,13 +176,14 @@ export class Aim {
     }
   }
 
-  private *fixed(reach: number): Generator<Ringed> {
+  private *fixed(reach: number, point: Point | null): Generator<Ringed> {
     const { here, hands: { bench: { pilot, ship } } } = this
     const g = here.ground
     if (g === null) {
       return
     }
-    const near = (k: Cell): boolean => Math.abs(k.col - pilot.col) < reach && apart(k, pilot) < reach && k.col > EDGE.x + 8 && k.row > EDGE.top + 8 && k.col < g.w - EDGE.x - 8 && k.row < g.h - EDGE.foot - 8
+    const by = point === null ? (k: Cell): boolean => Math.abs(k.col - pilot.col) < reach && apart(k, pilot) < reach : (k: Cell): boolean => Math.abs(k.col - point.x) < NEARBY.catch * 2
+    const near = (k: Cell): boolean => by(k) && k.col > EDGE.x + 8 && k.row > EDGE.top + 8 && k.col < g.w - EDGE.x - 8 && k.row < g.h - EDGE.foot - 8
     for (const k of g.trees) {
       if (k.high > 9 && near(k)) {
         yield { is: 'fast', col: k.col, row: k.row, up: k.high * 0.72, r: 6, worth: WORTH.tree }
@@ -152,15 +202,21 @@ export class Aim {
     if (near(ship)) {
       yield { is: 'fast', col: ship.col, row: ship.row, up: 34, r: 7, worth: WORTH.ship }
     }
-    yield* this.edges(reach)
+    if (point === null) {
+      for (let k = 0; k < AIM.rays; k++) {
+        yield* this.edges((k / AIM.rays) * TAU, reach, false)
+      }
+      return
+    }
+    const at = groundAt(here, point.x, point.y)
+    yield* this.edges(Math.atan2((at.row - pilot.row) / FORE, at.col - pilot.col), apart(at, pilot) + NEARBY.catch + AIM.inland, true)
   }
 
-  /* The shores beyond water or a cleft, and the tops of the steps he cannot climb: along each way the first. */
-  private *edges(reach: number): Generator<Ringed> {
+  /* The shores beyond water or a cleft, and the tops of the steps he cannot climb: along one way the first, or `every` one. */
+  private *edges(a: number, reach: number, every: boolean): Generator<Ringed> {
     const { here, hands: { bench: { pilot } } } = this
     const g = here.ground
-    for (let k = 0; k < AIM.rays && g !== null; k++) {
-      const a = (k / AIM.rays) * TAU
+    if (g !== null) {
       const [c, s] = [Math.cos(a) * AIM.stride, Math.sin(a) * AIM.stride * FORE]
       let gap = false
       let was = here.height(pilot.col, pilot.row)
@@ -179,7 +235,10 @@ export class Aim {
           const firm = here.wet(to.col, to.row) < WET.deep && !here.lost(to.col, to.row)
           const at = firm ? to : { col, row }
           yield { is: 'fast', ...at, up: 0, r: 6, worth: WORTH.shore }
-          break
+          if (!every) {
+            break
+          }
+          gap = false
         }
         gap ||= wet >= WET.deep || lost
         was = h

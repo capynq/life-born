@@ -22,6 +22,8 @@ export interface Reach {
   tooled?: boolean
   /* False where the mouse is off: nothing is looked at under the pointer. */
   hovers?: boolean
+  /* The pointer leads his tools: they go where it lies, and not where he looks. */
+  leads?: boolean
   /* E, the key of the hands, just pressed. */
   pressed: boolean
   /* The way one pushes. */

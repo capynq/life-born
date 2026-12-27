@@ -34,8 +34,9 @@ Why E surprises today (`src/story/hands/press/empty.ts`): one key takes, scoops,
 | Shift | haste in space; elsewhere a held ring leaves, begun by a fresh press |
 | wheel, or - and = | him, her or station, world, system; on the ground it stops at the world |
 | M, Escape, I | map; back one view, never leaves her; the ship |
+| the mouse, moved | aims: F and Q go for what it points at, near enough to it; still for 5 s, the way he looks leads again. A way key pressed while F is held takes over |
 
-The mouse: off by default for going and doing; the wheel and the drawn buttons always work. "Mouse control" in the settings turns it on: click goes and does, held goes on with it, right button looks. Hints show the keys only; with the mouse on, both ways stand in one hint, never one after the other.
+The mouse: aims always (2026-12-27); off by default for going and doing; the wheel and the drawn buttons always work. "Mouse control" in the settings turns it on: click goes and does, held goes on with it, right button looks. Hints show the keys only; with the mouse on, both ways stand in one hint, never one after the other.
 
 ## Done when
 
@@ -57,3 +58,4 @@ Order: station and rock clicks and the wheel there (with LB-168); the sleep (LB-
 
 Known and small, to mend with the next change there: opening the map in the half second of stepping out still lets him out behind it (`station/post.ts`); at a yard nothing is ringed for a few seconds after he steps out, though E at the hatch boards (`station/hullCues.ts`).
 - 2026-12-27, the owner: "when I going around the ship and just pressing E ... it constantly makes hero going to ship". `E` boards only within `BOARDS` (18 cells) of the foot of her ladder; it was 90 from her middle, on any side. Walking into her hull boards as before.
+- 2026-12-27, the owner: the hook and the scanner depend "on hero direction, while it would be more useful to be able to aim on item we want to scan or grab with mouse instead"; and putting parts on the ship "works through keyboard buttons, but I think mouse approach was better". First the aiming (`src/story/flight/point/`), then the work on the ship by hand.

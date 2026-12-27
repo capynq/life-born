@@ -89,7 +89,7 @@ export class Palm {
     } else if (this.unasked >= PALM.asks) {
       this.unasked = 0
       const got = pick()
-      this.aimed = got !== null && isGlove(got.use.piece) && got.target.atOnce === true ? got.target : null
+      this.aimed = got !== null && isGlove(got.use.piece) && got.target.atOnce === true && got.target.near(this.bench.pilot) ? got.target : null
     }
   }
 

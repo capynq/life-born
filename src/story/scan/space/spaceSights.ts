@@ -14,11 +14,12 @@ export function worldOf({ worlds }: { worlds: readonly World[] }, { id }: Sight)
   return id === SUN_ID ? null : id.startsWith(WORLD_ID) ? worlds[Number(id.slice(WORLD_ID.length))] : undefined
 }
 
-/* Where the light lies on a large body: under the pointer, else on its near side; from right over it, before her nose. */
-function touch(l: Look, x: number, y: number, r: number): { x: number; y: number; wide: boolean } {
+/* Where the light lies on a large body: under the pointer if it goes so far, else on its near side; from right over it, before her nose. */
+function touch(l: Look, x: number, y: number, r: number): { x: number; y: number; wide: boolean; meant?: boolean } {
   const { aim } = l
   const d = Math.hypot(x - l.x, y - l.y)
-  if (aim !== null && Math.hypot(aim.x - x, aim.y - y) < r && Math.hypot(aim.x - l.x, aim.y - l.y) < l.reach) {
+  const meant = aim !== null && Math.hypot(aim.x - x, aim.y - y) < r
+  if (meant && Math.hypot(aim.x - l.x, aim.y - l.y) < l.reach) {
     return { ...aim, wide: true }
   }
   if (d < r) {
@@ -27,7 +28,7 @@ function touch(l: Look, x: number, y: number, r: number): { x: number; y: number
   }
   const e = clamp(r, REACH.least, REACH.most)
   const k = (d - r + Math.min(r, e)) / d
-  return { x: l.x + (x - l.x) * k, y: l.y + (y - l.y) * k, wide: false }
+  return { x: l.x + (x - l.x) * k, y: l.y + (y - l.y) * k, wide: false, meant }
 }
 
 /* A body as it stands on the picture; only what is disc of it is run over by the light. */

@@ -254,7 +254,7 @@ test('a flame led along the seam brings a whole lump out, a hasty one breaks it'
   }
 }, SLOW)
 
-test('by the key the flame goes along the seam by itself, and leaves a whole lump', () => {
+test.each([['with the mouse still', null], ['with the pointer at rest on the lump', 0], ['with the pointer beside it', 40]] as const)('by the key the flame goes along the seam by itself, and leaves a whole lump: %s', (_, lies) => {
   const { r, rock } = afoot(true)
   const [, lode] = rock.rock.lodes
   rock.walker.put(lode.x - 20, Math.floor(rock.ground.roofAt(lode.x - 20)))
@@ -262,9 +262,13 @@ test('by the key the flame goes along the seam by itself, and leaves a whole lum
   r.press('KeyF')
   let n = 0
   for (; n < 900 && lode.there; n++) {
+    if (lies !== null) {
+      Object.assign(r.input, { mx: rock.at.x + lode.x + lies, my: rock.at.y + lode.y, seen: true, leads: true })
+    }
     r.tick()
   }
-  expect(n / 60).toBeLessThan(6)
+  /* Lit in the middle of the seam it goes to one end and then all the way back. */
+  expect(n / 60).toBeLessThan(lies === 0 ? 7 : 6)
   expect(rock.pieces.all[0].is).toBe(`lump${lode.form}`)
 }, SLOW)
 

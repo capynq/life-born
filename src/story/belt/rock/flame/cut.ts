@@ -89,15 +89,20 @@ export class Cut {
     this.run(next, push === 0 ? FLAME.own : FLAME.pushed, dt)
   }
 
-  private byHand(to: Spot, dt: number): void {
+  /* A hand that lies by the seam leads the flame along it; elsewhere on the lump it goes on by itself. */
+  private isBy(to: Spot): boolean {
     const p = this.lode.line[this.nearest(to)]
-    this.run(Math.hypot(p.x - to.x, p.y - to.y) < FLAME.snap ? p : to, FLAME.hand, dt)
+    return Math.hypot(p.x - to.x, p.y - to.y) < FLAME.snap
+  }
+
+  private byHand(to: Spot, dt: number): void {
+    this.run(this.lode.line[this.nearest(to)], FLAME.hand, dt)
   }
 
   /* One step of the flame. */
   burn(lead: Lead, dt: number, strength: number): void {
     this.lit += dt
-    if (lead.mouse) {
+    if (lead.mouse && this.isBy(lead)) {
       this.byHand(lead, dt)
     } else {
       this.byKey(lead, dt)

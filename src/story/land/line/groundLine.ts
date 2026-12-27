@@ -71,9 +71,14 @@ export class GroundLine {
     return this.hands.gear.wears(PIECE)
   }
 
-  /* What F would take, if F is the line's now. */
+  /* F is the line's now, and nothing is on it. */
+  get free(): boolean {
+    return this.on && !this.full && this.held === null && this.flies === null
+  }
+
+  /* What F would take. */
   get ringed(): Ringed | null {
-    return this.on && !this.full && this.held === null && this.flies === null ? this.aim.now : null
+    return this.free ? this.aim.now : null
   }
 
   /* It as the picture beside F shows it; null where F is something else's. */
@@ -122,15 +127,17 @@ export class GroundLine {
     }
   }
 
-  /* F: at what is ringed, or out into the air the way he looks. */
+  /* F: at what is ringed, or out into the air where the pointer is or the way he looks. */
   fire(): void {
-    const { hands: { bench: { pilot }, held }, aim: { now }, hand } = this
+    const { hands: { bench: { pilot }, held }, aim, aim: { now }, hand } = this
     if (this.full) {
       pilot.nay = NAY.s
       return
     }
     const way = pilot.look
-    const to = now === null ? { x: hand.x + Math.cos(way) * LINE.misses, y: hand.y + HAND.up + Math.sin(way) * LINE.misses * FORE } : this.spotOf(now)
+    const point = aim.toward(hand)
+    const misses = point ?? { x: hand.x + Math.cos(way) * LINE.misses, y: hand.y + HAND.up + Math.sin(way) * LINE.misses * FORE }
+    const to = now === null ? misses : this.spotOf(now)
     this.asked = 0
     if (!this.shot.fire(hand, to, now !== null)) {
       return
@@ -142,6 +149,8 @@ export class GroundLine {
     this.flies = now
     if (now !== null) {
       pilot.turn(now.col - pilot.col, now.row - pilot.row)
+    } else if (point !== null) {
+      pilot.turn(to.x - hand.x, to.y - hand.y)
     }
     this.rope.begin(hand)
     this.rope.whip(Math.atan2(to.y - hand.y, to.x - hand.x), hand)
@@ -173,7 +182,7 @@ export class GroundLine {
     const aloft = this.ride.on || springs.leap.aloft
     this.on = aloft ? !otherTool(this.hands) : !toolTaken(this.hands)
     if (this.held === null && this.flies === null) {
-      this.aim.step(dt, push, aloft, springs.stranded ? LINE.far : LINE.reach)
+      this.aim.step(dt, push, aloft, springs.stranded ? LINE.far : LINE.reach, r.leads === true ? { x: r.x, y: r.y } : null)
     }
     if (aloft && this.on && (r.tooled === true || (this.asked < LINE.early && r.key === true && this.shot.ready))) {
       this.fire()

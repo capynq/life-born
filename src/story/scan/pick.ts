@@ -1,5 +1,6 @@
 import { clamp, turnTo, type RGB } from '../base/math'
 import type { Need } from '../flight/needs'
+import { NEARBY } from '../flight/point/pointing.constants'
 import type { Sockets } from '../grow/sockets'
 import type { Model } from './holo/models'
 
@@ -18,6 +19,8 @@ export interface Sight {
   use?: Need
   /* A stretch of water or green, taken only where nothing stands. */
   wide?: boolean
+  /* The pointer lies on the body this is the near side of. */
+  meant?: boolean
   /* Whether a place about its middle belongs to it. */
   cover?(dx: number, dy: number): boolean
   /* The upper edge of the disc it lies on, which its drawing stands clear of. */
@@ -37,8 +40,8 @@ export interface Look {
   reach: number
 }
 
-/* How little he must turn to see it: with the pointer less, with his own eyes more. */
-const TURNS = { aim: 0.34, eyes: 0.6 } as const
+/* How little he must turn to see it with his own eyes. */
+const TURNS = 0.6
 /* What he looks at stays in the glass a little longer than its edge. */
 const STAYS = { more: 10, else: 5, on: 4, along: 14 } as const
 
@@ -70,17 +73,20 @@ function least(all: readonly Sight[], score: (s: Sight) => number | null): Sight
   return out
 }
 
-/* The one thing the glass takes: what the pointer lies on, else the nearest in the way he looks. `held` is the one it has. */
+/* So far the pointer lies from it, null where it is not meant. */
+function beside(aim: { x: number; y: number }, s: Sight): number | null {
+  const d = s.meant === true ? 0 : Math.hypot(s.x - aim.x, s.y - aim.y) - (s.rx + s.ry) / 2
+  return d > NEARBY.reads ? null : d + (s.wide === true ? NEARBY.reads : 0)
+}
+
+/* The one thing the glass takes: what the pointer lies on, else the nearest to it, and never what only lies on the way there. Without a pointer the nearest in the way he looks. `held` is the one it has. */
 export function pick(l: Look, all: readonly Sight[], held: string): Sight | null {
   const { aim } = l
-  const on = aim === null ? null : least(all, (s) => under(aim, s, s.id === held))
-  if (on !== null) {
-    return on
+  if (aim !== null) {
+    return least(all, (s) => under(aim, s, s.id === held)) ?? least(all, (s) => beside(aim, s))
   }
-  const dir = aim === null ? l.dir : Math.atan2(aim.y - l.y, aim.x - l.x)
-  const most = aim === null ? TURNS.eyes : TURNS.aim
   return least(all, (s) => {
-    const { off, far } = along(l, dir, s)
-    return off > most ? null : far + off * 80 + (s.wide === true ? 26 : 0) - (s.id === held ? STAYS.along : 0)
+    const { off, far } = along(l, l.dir, s)
+    return off > TURNS ? null : far + off * 80 + (s.wide === true ? 26 : 0) - (s.id === held ? STAYS.along : 0)
   })
 }

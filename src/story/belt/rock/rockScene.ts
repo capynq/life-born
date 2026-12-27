@@ -275,8 +275,13 @@ export class RockScene {
     return hook !== null && working.near(hook) ? hook : null
   }
 
-  /* What the key is for where he stands, unless it takes him in. */
+  /* What the key is for where he stands, unless it takes him in: what the pointer is on while that leads, else the nearest. */
   private get atHand(): Target | null {
+    const { ports: { input }, working } = this
+    const on = input.leads ? (working.at(this.pointer)?.target ?? null) : null
+    if (on !== null && working.near(on)) {
+      return on
+    }
     return this.slips ?? (this.byShip ? null : this.nearest(CUES.near))
   }
 
@@ -349,7 +354,7 @@ export class RockScene {
   pointerOn(s: Screen): void {
     const { input } = this.ports
     if (input.seen) {
-      paintPointer(s, input.mx, input.my, input.held)
+      paintPointer(s, input.mx, input.my, input.held, input.shows)
     }
   }
 }

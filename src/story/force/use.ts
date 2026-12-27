@@ -1,3 +1,4 @@
+import { Anew } from './anew'
 import type { Cell } from '../land/here'
 import { apart } from '../village/lay/lie'
 import type { Blow, Lead, Target } from './force'
@@ -11,6 +12,8 @@ export interface Press {
   y: number
   held: boolean
   key: boolean
+  /* The pointer leads his tools. */
+  leads?: boolean
   wx: number
   wy: number
 }
@@ -24,13 +27,18 @@ export class Use {
   /* How far off it was when it began. */
   private span = 0
   private again: (() => void) | undefined
+  /* A key began it, wherever its flame goes. */
+  private keyed = false
+  private readonly anew = new Anew()
   private readonly lead: Lead = { x: 0, y: 0, wx: 0, wy: 0, mouse: false }
 
   /* `engaged`: his body is taken by it for this step. */
   constructor(private readonly engaged: () => void) {}
 
-  /* `from`: he who holds it, as he moves. `at`: the pointer, where it is used by hand; null by the key. `again`: asked if the thing gets out of reach while led by the pointer, and it does not live. */
-  begin(target: Target, stroke: Stroke, from: Cell, at: { x: number; y: number } | null, again?: () => void): void {
+  /* `from`: he who holds it, as he moves. `at`: the pointer, where it is used by hand; null where the way one pushes leads it. `again`: asked if the thing gets out of reach while the button holds it, and it does not live. `keyed`: it lasts as long as the key is down. */
+  begin(target: Target, stroke: Stroke, from: Cell, at: { x: number; y: number } | null, again?: () => void, keyed = at === null): void {
+    this.keyed = keyed
+    this.anew.begin()
     this.from = from
     this.span = apart(from, target.at)
     this.again = again
@@ -49,12 +57,12 @@ export class Use {
     if (target === null || blow === null) {
       return
     }
-    if (!(lead.mouse ? press.held : press.key) || target.over?.() === true) {
+    if (!(this.keyed ? press.key : press.held) || target.over?.() === true) {
       this.end()
       return
     }
     if (!target.near(this.from) && apart(this.from, target.at) > this.span + BLOWS.slack) {
-      const again = lead.mouse && target.harms !== true ? this.again : undefined
+      const again = !this.keyed && target.harms !== true ? this.again : undefined
       this.end()
       again?.()
       return
@@ -68,6 +76,9 @@ export class Use {
     lead.y = press.y
     lead.wx = press.wx
     lead.wy = press.wy
+    if (this.keyed && this.anew.step(press)) {
+      lead.mouse = false
+    }
     target.hit(blow, dt)
     if (target.over?.() === true) {
       this.end()

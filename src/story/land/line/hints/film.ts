@@ -32,6 +32,7 @@ export const SWINGS: Film = { lasts: 3.4, down: [0.16, 0.66],
     bush(k, tree.x, 36)
     if (flies < 1) {
       ring(k, tree.x, tree.y, 5)
+      k.hand(tree.x, tree.y)
     }
     if (flies > 0 && f < 1) {
       k.s.stroke(him.x, him.y - 13, him.x + (tree.x - him.x) * flies, him.y - 13 + (tree.y - him.y + 13) * flies, ROPE)

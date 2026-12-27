@@ -58,8 +58,8 @@ function cap(p: Screen, key: Key, size: Size, { x, y, a, down }: Drawn): void {
   rowsAt(p, mark, x + Math.floor((w - mark[0].length) / 2), y + sink + Math.floor((h - mark.length) / 2), down ? INK.lit : INK.letter, a)
 }
 
-type Button = 'left' | 'right' | 'wheel'
-const BUTTONS: ReadonlySet<Key> = new Set<Button>(['left', 'right', 'wheel'])
+type Button = 'left' | 'right' | 'wheel' | 'aim'
+const BUTTONS: ReadonlySet<Key> = new Set<Button>(['left', 'right', 'wheel', 'aim'])
 const isButton = (key: Key): key is Button => BUTTONS.has(key)
 
 /* The wheel between the buttons; it rolls a row on when it is turned. */
@@ -73,7 +73,7 @@ function wheel(p: Screen, size: Size, { x, y, a, down, roll = down ? -1 : 0 }: D
   }
 }
 
-/* The mouse from above, one of its buttons lit. */
+/* The mouse from above, one of its buttons lit, or none where it is only moved. */
 function mouse(p: Screen, button: Button, size: Size, { x, y, a, down }: Drawn): void {
   const { w, h, split, cuts } = mouseOf(size)
   const mid = (w - 1) / 2

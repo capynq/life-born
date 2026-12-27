@@ -4,6 +4,7 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
 
 ## 2026-12-27
 
+- **The mouse aims the tools and the scanner, whatever the setting** (owner: "it would be more useful to be able to aim on item we want to scan or grab with mouse instead"; LB-169). Keys still move and fire; going somewhere by a click stays a setting that is off at first. Putting parts on the ship goes back to the mouse as well ("mouse approach was better").
 - **`E` takes the hero aboard only at the foot of the ladder** (owner: "it constantly makes hero going to ship, while I don't want it to"; LB-169). Beside or behind the ship it does nothing with her.
 
 ## 2026-12-26

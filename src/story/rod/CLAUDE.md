@@ -13,7 +13,7 @@ His first weapon and the lightning it was born from. Force `shock`, key F, place
 
 ## How it hangs together
 
-- `rod.ts`: the press. Raised as F goes down, he turns with it by the way keys, whole after `BLOWS.windup`, cracks as F is let go. `seek.ts` finds what for. `fills` comes from the sky (`CHARGE`). `blew` is true in the one step it cracked, which is what the hints count.
+- `rod.ts`: the press. Raised as F goes down, he turns with it by the way keys, whole after `BLOWS.windup`, cracks as F is let go. `seek.ts` finds what for, by the pointer while it leads. `fills` comes from the sky (`CHARGE`). `blew` is true in the one step it cracked, which is what the hints count.
 - `arcs/arcs.ts`: one `Stroke` and all it has struck. It leaps by fronts (`LEAPS`), over water by a `Wave` on a `Flood`, a net of wet cells about the place, so it goes round land and never across it. The storm casts through the same.
 - `answers/`: `metal.ts` (iron, the old ship, lamps), `burns.ts` (trunks and trees; a burning trunk gives heat on by the answerers, so houses near it warm), `stun.ts` (the beast's `Led`). Folk, beasts and huts answer in their own folders.
 - `currents.ts` owns what belongs to a ground: lamps, storms, brands. `crossed(by)` carries them on; a storm far behind waits `away` on its own ground with its lamps and is there again when she is back; one over a ground she flies on to draws together slowly (`whole`, `CLOUD.gathers`) and strikes when it has. `land/settle.ts` brings it, `landScene` steps it, `land/view/picture.ts` lays it over: `under`, `standing`, `over`. `lights` are what lifts the dark under a dead star (`view/sky/starless.ts`).

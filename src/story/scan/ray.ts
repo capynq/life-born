@@ -1,6 +1,8 @@
 import { clamp, mix, smooth, turnTo, type RGB } from '../base/math'
 import type { Screen } from '../base/screen'
 import { Soft } from '../base/soft'
+import { castTo } from '../flight/point/cast'
+import { paintBeyond } from '../flight/point/paintBeyond'
 import { ROUND_HOLO } from '../grow/grow.constants'
 import { paintBow, paintPlaceOf } from '../grow/sockets'
 import { Models } from './holo/models'
@@ -95,6 +97,20 @@ export class Ray {
     if (sight !== null) {
       this.x.step(sight.x, dt)
       this.y.step(sight.y, dt)
+    }
+  }
+
+  /* Where the light ends on the way to a pointer that lies too far, with nothing by it that can be read; else null. */
+  get end(): Spot | null {
+    const { look, sight } = this
+    return look?.aim == null || sight !== null || Math.hypot(look.aim.x - look.x, look.aim.y - look.y) <= look.reach ? null : castTo(look, look.aim, 0, look.reach)
+  }
+
+  /* `hand`: where on the picture it begins. */
+  short(p: Screen, hand: Spot): void {
+    const { end, onto } = this
+    if (end !== null) {
+      paintBeyond(p, hand, { x: onto.x(end.x), y: onto.y(end.y) })
     }
   }
 

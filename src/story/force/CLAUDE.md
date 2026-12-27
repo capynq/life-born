@@ -8,7 +8,7 @@ A class in a file of its own, beside what it speaks for, added with `hands.answe
 
 - `aim(force, x, y, reach)`: the `Target` under a place of the picture, or null; `reach` is of the piece that asks. `off` says how near; the nearest of all wins (a piece that `spares` passes the living by). Asked on a press and on `F` only; a glint before the press must ask at most every few frames.
 - `Target`: `at`; `stand` and `near(from)` (where he walks to first); `hit(blow, dt)`, each step while the button or key is down; `over()` ends it; `begin(blow)` once; `atOnce` if a press on it has always meant this; `seen()` where it is in the picture if it is not on the ground; `goes(blow)` where a blow would send it.
-- `ahead(force, from)`: what `F` turns the force on from there, wherever it is seen.
+- `ahead(force, from)`: what `F` turns the force on from there, wherever it is seen. Only while the pointer does not lead: else `F` goes to what that is on (`Tool`), and too far off `hands/press/afar.ts` shows where his reach ends.
 - `around(force, at, reach)`: who a sent blow reaches. Without it, sent blows pass the thing by.
 - `rest(dt)`: what goes on by itself, healing for one.
 

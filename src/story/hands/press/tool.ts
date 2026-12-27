@@ -22,10 +22,15 @@ export interface ToolDeed {
 /* The gear for what is to be done where he stands, wherever he looks. */
 const pickNow = (h: Hands): Picked | null => h.gear.pick((force) => h.answerers.ahead(force, h.bench.pilot))
 
-/* The gear that answers what he looks at, from near to farther; seams are the torch's own. */
-function pickAhead(h: Hands, look: number): Picked | null {
-  const { pilot, here } = h.bench
+/* The gear that answers what the pointer is on while it leads, else what lies the way he points or looks, from near to farther; seams are the torch's own. */
+function pickAhead(h: Hands, ahead: number): Picked | null {
+  const { bench: { pilot, here }, pointer } = h
   const y = seenAt(here, pilot) - ARM.breast / 2
+  const on = pointer === null ? null : h.pickAt(pointer.x, pointer.y)
+  if (on !== null && !(on.target instanceof Melting)) {
+    return on
+  }
+  const look = pointer === null ? ahead : Math.atan2((pointer.y - y) / FORE, pointer.x - pilot.col)
   for (const d of AHEAD) {
     const got = h.pickAt(pilot.col + Math.cos(look) * d, y + Math.sin(look) * d * FORE)
     if (got !== null && !(got.target instanceof Melting)) {
@@ -55,7 +60,7 @@ export function toolDeed(h: Hands, look = h.bench.pilot.look): ToolDeed {
       if (laden && h.rod.ready) {
         h.lay()
       }
-      h.rod.raise(h.use)
+      h.rod.raise(h.use, h.pointer)
     } }
   }
   if (now !== null) {
@@ -73,12 +78,15 @@ export function toolDeed(h: Hands, look = h.bench.pilot.look): ToolDeed {
   const other = got !== null && got.use.piece === gear.chosen && got.target.atOnce !== true
   if (got !== null && (other || seam === undefined) && got.target.near(pilot)) {
     return { does: 'gear', got, run: () => {
-      h.wield(got, null)
+      h.wield(got, h.pointer, true)
       pilot.stop()
+      if (h.pointer !== null) {
+        pilot.turn(got.target.at.col - pilot.col, got.target.at.row - pilot.row)
+      }
     } }
   }
   return seam === undefined ? toOpen(h) : { does: 'weld', run: () => {
-    torch.strike()
+    torch.strike(h.pointer)
     pilot.stop()
   } }
 }

@@ -1,7 +1,7 @@
 import type { Swing } from '../../line/swing'
 import type { Wrap } from '../../line/wrap'
 import type { Ringed } from './aim'
-import { LIFTS, LINE } from './line.constants'
+import { LIFTS, LINE, VIEW } from './line.constants'
 import type { Piece } from './scrap'
 import type { Walker } from '../walk/walker'
 
@@ -23,6 +23,15 @@ export interface Held {
   reel: number
   /* How hard it has pulled at him of late: a jolt alone does not lift him. */
   hard: number
+}
+
+/* The view goes along with him, a little toward what holds him; null while he is not so fast. */
+export function viewOf(held: Held | null, { middle: { x, y }, body: { vx, vy, mode }, inside }: Walker): { x: number; y: number } | null {
+  if (mode === 'stand' || (held === null && Math.hypot(vx, vy) < VIEW.fast) || inside) {
+    return null
+  }
+  const to = held === null || held.prey !== null ? { x, y } : held.swing.far
+  return { x: x + (to.x - x) * VIEW.held, y: y + (to.y - y) * VIEW.held }
 }
 
 /* His feet or his hands have hold of something, and he can lean against what he pulls. */

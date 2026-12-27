@@ -12,6 +12,8 @@ export const EAGER = 13
 /* How high a shoved thing hops, so that it tumbles, and how far ahead of him, in cells, the key looks for what answers. So near to her the tool's key goes to an open seam, and only so near to the foot of her ladder, with nothing else about, does the hands' key take him aboard. */
 export const SHOVE = { hop: 34, rolls: 1.2 } as const
 export const AHEAD = [10, 20, 30] as const
+/* How often in a second it is asked whether the pointer is on something out of his reach, and in how many steps the way there is tried. */
+export const AFAR = { hz: 8, steps: 40 } as const
 export const HOME = 90
 export const BOARDS = 18
 

@@ -18,8 +18,8 @@ import { afootOn, DT, madeGround } from './helpers/storyAfoot'
 const FLAT = madeGround(() => ({}))
 const WAYS = [[1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0, -1], [0.7, -0.7]] as const
 
-/* A player who welds with the keys: from a side of her, and pushing round the seam one way or the other, a little early or late at each bend. */
-function weld(who: number): Knob | null {
+/* A player who welds with the keys: from a side of her, and pushing round the seam one way or the other, a little early or late at each bend. `lies`: his pointer rests so far from the plate's middle, and leads his tools. */
+function weld(who: number, lies?: number): Knob | null {
   const s = afootOn(FLAT, { col: MIDDLE.col + (hash(who, 1) - 0.5) * 34, row: MIDDLE.row + 16 + hash(who, 2) * 10 })
   const { hands } = s.works
   const seam = new Seam('window', { kind: 'iron', shape: who % 4, id: -1 })
@@ -28,10 +28,12 @@ function weld(who: number): Knob | null {
   const turn = hash(who, 5) < 0.5 ? 1 : -1
   let way = Math.floor(hash(who, 6) * 8)
   let shut = 0
+  const at = hands.spots.at('window')
+  const hand = lies === undefined ? { x: -999, y: -999 } : { x: at.x + lies, y: at.y, leads: true }
   for (let k = 0; k < 60 / DT && seam.left > 0; k++) {
     const left = seam.left
     const [x, y] = WAYS[way]
-    hands.step(DT, { x: -999, y: -999, held: false, key: true, pressed: false, tooled: !hands.busy, wx: x, wy: y })
+    hands.step(DT, { ...hand, held: false, key: true, pressed: false, tooled: !hands.busy, wx: x, wy: y })
     shut = seam.left < left ? 0 : shut + DT
     if (shut > 0.12 + 0.2 * hash(who + k, 7)) {
       way = (way + turn + 8) % 8
@@ -40,6 +42,14 @@ function weld(who: number): Knob | null {
   }
   return s.works.bench.finds.lore.knobs.list[0] ?? null
 }
+
+test('the keys lead the flame round the plate, though the pointer lies on it or beside it', () => {
+  for (const lies of [0, 5, 30]) {
+    for (let who = 0; who < 6; who++) {
+      expect([lies, who, weld(who, lies) !== null]).toEqual([lies, who, true])
+    }
+  }
+})
 
 describe('the knob a seam ends in', () => {
   test('is where this hand closed it: forty who weld with the keys leave it all round the plate', () => {

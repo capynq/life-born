@@ -3,8 +3,8 @@ import { PICTURES } from '../dash/answer/answer.constants'
 import type { Role } from '../village/roles/role'
 import type { Act, Place } from './cue'
 
-/* One key or button; `wasd` are the four of them, `zoom` the two that bring the view near and draw it back, `left`, `right` and `wheel` the mouse's. */
-export type Key = 'minus' | 'equal' | 'zoom' | 'w' | 'a' | 's' | 'd' | 'e' | 'f' | 'q' | 'ad' | 'wasd' | 'shift' | 'space' | 'left' | 'right' | 'wheel' | 'm' | 'i' | 'h' | 'choose' | 'esc' | '1' | '2' | '3' | '4'
+/* One key or button; `wasd` are the four of them, `zoom` the two that bring the view near and draw it back, `left`, `right` and `wheel` the mouse's, `aim` the mouse itself as it is moved. */
+export type Key = 'minus' | 'equal' | 'zoom' | 'w' | 'a' | 's' | 'd' | 'e' | 'f' | 'q' | 'ad' | 'wasd' | 'shift' | 'space' | 'left' | 'right' | 'wheel' | 'aim' | 'm' | 'i' | 'h' | 'choose' | 'esc' | '1' | '2' | '3' | '4'
 export type How = 'press' | 'hold' | 'move' | 'pull'
 
 export interface Way {
@@ -42,7 +42,7 @@ export const MANNERS: Record<Act, Manner> = {
   lift: { mouse: { key: 'wasd', how: 'press' }, keys: { key: 'wasd', how: 'press' }, sign: 'ship' },
   rise: { mouse: { key: 'left', how: 'press' }, keys: { key: 'shift', how: 'hold' }, sign: 'up' },
   out: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
-  scan: { mouse: { key: 'right', how: 'hold' }, keys: { key: 'q', how: 'hold' }, sign: 'eye' },
+  scan: { mouse: { key: 'right', how: 'hold' }, keys: { key: 'q', how: 'hold', and: 'aim' }, sign: 'eye' },
   spring: { mouse: { key: 'left', how: 'pull' }, keys: { key: 'space', how: 'press' }, sign: 'up' },
   over: { mouse: { key: 'left', how: 'pull' }, keys: { key: 'space', how: 'hold', and: 'wasd' }, sign: 'arc' },
   lay: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
@@ -60,7 +60,7 @@ export const MANNERS: Record<Act, Manner> = {
   haul: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'e', how: 'hold' }, sign: 'ship' },
   cling: { mouse: { key: 's', how: 'hold' }, keys: { key: 's', how: 'hold' }, sign: 'down' },
   dock: { mouse: { key: 'e', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'ship' },
-  line: { mouse: { key: 'f', how: 'hold', and: 'wasd' }, keys: { key: 'f', how: 'hold', and: 'wasd' }, sign: 'hook' },
+  line: { mouse: { key: 'f', how: 'hold', and: 'aim' }, keys: { key: 'f', how: 'hold', and: 'aim' }, sign: 'hook' },
   shock: { mouse: { key: 'f', how: 'hold', and: 'wasd' }, keys: { key: 'f', how: 'hold', and: 'wasd' }, sign: 'bolt' },
   reel: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'hook' },
   melt: { mouse: { key: 'left', how: 'move' }, keys: { key: 'f', how: 'hold' }, sign: 'spark' },

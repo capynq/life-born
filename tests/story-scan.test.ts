@@ -24,6 +24,13 @@ describe('the one thing the glass takes', () => {
     expect(pick(look({ aim: { x: 50, y: 0 } }), [near, far], '')?.id).toBe('near')
   })
 
+  test('never what only lies on the way to the pointer', () => {
+    const over = sight('over', 6, -20)
+    expect(pick(look({ aim: { x: 40, y: -140 } }), [over, near, far], '')).toBeNull()
+    expect(pick(look({ aim: { x: 200, y: 0 } }), [over, near, far], '')).toBeNull()
+    expect(pick(look({ aim: { x: 56, y: -4 } }), [over, near, far], '')).toBeNull()
+  })
+
   test('water only where nothing stands in it', () => {
     const water = sight('water', 30, 0, { rx: 13, ry: 9, wide: true })
     expect(pick(look({ aim: { x: 30, y: 0 } }), [water, near], '')?.id).toBe('near')

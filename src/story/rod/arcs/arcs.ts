@@ -55,7 +55,7 @@ export interface Wave {
 }
 
 /* How high over its place a thing is struck. */
-const BREAST = 7
+export const BREAST = 7
 
 /* The crack of light: it strikes what answers a shock and leaps on to the nearest that does, weaker each time; metal and water carry it. He who holds the rod is not spared. */
 export class Arcs {
@@ -98,7 +98,8 @@ export class Arcs {
     }
   }
 
-  private seen(k: Target): Spot {
+  /* Where of a thing the light strikes, in the ground's picture. */
+  seen(k: Target): Spot {
     return k.seen?.() ?? { x: k.at.col, y: seenAt(this.bench.here, k.at) - BREAST }
   }
 

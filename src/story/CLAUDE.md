@@ -22,8 +22,9 @@ One small hurt ship in the player's own hands, in the same simulated universe Ex
 - `land/`: down on a world, on foot, aboard, asleep, up again; `hands/`: what he takes, puts, throws and welds; `grow/`: how she grows a part; `yonder/`: the cleft and the leap (`leap/`), `knob/`; `village/`: its people. Each has its own note.
 - `force/`: how one thing acts on another (`Blow`, `Answerer`, `Use`); its own note says how to add an answerer or a piece. `gear/`: what pilot and ship wear. `deeds/`: a bounded list of what was done on which ground.
 - `danger/`, `fire/`, `glove/`: the burning rock; `river/`: water; `beasts/`; `rod/`; a note each
-- `scan/`: the scanner, held with `Q` or the right button (`glass.ts`). `pick.ts` takes the one thing looked at; `sights.ts` lists what can be, from what is really there; `holo/` draws it. The old ship tells part by part, then stands there whole.
-- `scan/space/`: the same scanner from the ship. `tells.ts` is what a body says of itself, one word from the sim's own facts, and which need it serves.
+- `flight/point/`: where he points. A moved mouse leads (`Input.leads`), else his look.
+- `scan/`: the scanner, held with `Q` (`glass.ts`). `pick.ts` takes the one thing pointed at; `sights.ts` lists what can be, from what is really there; `holo/` draws it. The old ship tells part by part.
+- `scan/space/`: the same scanner from the ship. `tells.ts`: what a body says of itself, in one word.
 - `lore/lore.ts`: what the pilot has learned, for the whole game: kinds of things scanned, acts done. `hints/`: moving pictures of what can be done now, each act done goes to `did`; the Loop paints them over every scene (`hints/CLAUDE.md`). `dash/answer/` and `dash/card/`: what a gauge or hurt part says when pointed at or low, and the marks by scanned worlds that help.
 - `flight/meeting/`: a world comes upon her: lifts or strikes.
 - `station/`: a dark station and its old chart; `line/`: his hook and rope; `belt/`: great rocks where she hangs on by her hooks and he cuts ore; a note each.

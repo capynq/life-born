@@ -12,7 +12,7 @@ import type { Spot } from '../plans/plan'
 import type { Asked, Walker } from '../walk/walker'
 import { Aim, type Ringed } from './aim'
 import { Bits } from './bits'
-import { BITS, GRIPS, LIFTS, LINE, SAVES_S, VIEW } from './line.constants'
+import { BITS, GRIPS, LIFTS, LINE, SAVES_S } from './line.constants'
 import { LineFind, type Worn } from './find'
 import { braces, drags, pushes, tugs, type Held } from './held'
 import { Scrap } from './scrap'
@@ -26,6 +26,8 @@ interface With {
   /* What he wears. */
   gear: Worn | undefined
   calm: boolean
+  /* Where the pointer lies on the station while it leads, else null. */
+  points?(): Spot | null
   /* Whether a thing of that size there is in the picture. */
   sees(x: number, y: number, r: number): boolean
   /* The key is the flame's just now. */
@@ -55,7 +57,7 @@ export class StationLine {
   constructor(private readonly at: With) {
     this.scrap = new Scrap(at.walker.on, at.calm)
     this.find = new LineFind(at.walker.on, at.gear)
-    this.aim = new Aim(at.walker, this.scrap, at.lying, at.door)
+    this.aim = new Aim(at.walker, this.scrap, at.lying, at.door, at.points)
   }
 
   get worn(): boolean {
@@ -75,9 +77,14 @@ export class StationLine {
     return { x: x + Math.sin(walker.turn) * far, y: y - Math.cos(walker.turn) * far }
   }
 
+  /* It is wound, and the key is the line's. */
+  get free(): boolean {
+    return this.worn && this.shot.ready && !this.at.flames()
+  }
+
   /* What is ringed now, or null: just what the key would take. */
   get ringed(): Ringed | null {
-    return this.worn && this.shot.ready && !this.at.flames() ? this.aim.now : null
+    return this.free ? this.aim.now : null
   }
 
   /* He pulls the hook out of the hull and has the line on: it winds itself up at once. */
@@ -96,18 +103,6 @@ export class StationLine {
   get saves(): boolean {
     const { shot, aim, at: { walker } } = this
     return this.worn && walker.lostS < SAVES_S && (!shot.ready || aim.now !== null)
-  }
-
-  /* The view goes along with him, a little toward what holds him; null while he is not so fast. */
-  get view(): Spot | null {
-    const { held, at: { walker } } = this
-    const { x, y } = walker.middle
-    const { vx, vy, mode } = walker.body
-    if (mode === 'stand' || (held === null && Math.hypot(vx, vy) < VIEW.fast) || walker.inside) {
-      return null
-    }
-    const to = held === null || held.prey !== null ? { x, y } : held.swing.far
-    return { x: x + (to.x - x) * VIEW.held, y: y + (to.y - y) * VIEW.held }
   }
 
   /* He drifts away, and it may still save him: then its key is its own. */
@@ -181,10 +176,13 @@ export class StationLine {
       return
     }
     const way = aim.way(side, up)
-    if (shot.fire(m, now ?? { x: m.x + way.x * LINE.miss, y: m.y + way.y * LINE.miss }, now !== null)) {
+    const led = aim.toward(m)
+    const to = now ?? led ?? { x: m.x + way.x * LINE.miss, y: m.y + way.y * LINE.miss }
+    if (shot.fire(m, to, now !== null)) {
       this.shotAt = now
+      walker.left = led === null ? walker.left : to.x < m.x
       this.rope.begin(m)
-      this.rope.whip(Math.atan2((now?.y ?? m.y + way.y) - m.y, (now?.x ?? m.x + way.x) - m.x), m)
+      this.rope.whip(Math.atan2(to.y - m.y, to.x - m.x), m)
     }
   }
 

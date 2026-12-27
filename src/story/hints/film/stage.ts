@@ -16,6 +16,8 @@ export class Stage {
   t = 0
   /* It is done with the mouse: its pointer is seen. */
   mouse = false
+  /* It is only pointed with, and a key does it. */
+  aims = false
   /* What he has in his hands, or is about to take. */
   load: Load = 'iron'
   /* The same on a station. */
@@ -62,14 +64,22 @@ export class Stage {
     return clamp((this.f - this.span[0]) / (this.span[1] - this.span[0]))
   }
 
+  /* How far the pointer still is from what it goes to, 1 to 0. */
+  get away(): number {
+    return 1 - smooth(0, this.span[0] * 0.8, this.f)
+  }
+
   /* The pointer comes to a place, and where its button goes down a ring opens. While it is held it may go on by dx, dy. */
   hand(x: number, y: number, dx = 0, dy = 0): void {
-    if (!this.mouse) {
+    if (!this.mouse && !this.aims) {
       return
     }
     const [from] = this.span
-    const away = 1 - smooth(0, from * 0.8, this.f)
-    paintPointer(this.s, x + dx - away * 16, y + dy + away * 13, this.down)
+    const { away } = this
+    paintPointer(this.s, x + dx - away * 16, y + dy + away * 13, this.mouse && this.down)
+    if (this.aims) {
+      return
+    }
     const ring = (this.f - from) / 0.16
     if (ring > 0 && ring < 1) {
       paintMark(this.s, x, y, ring)

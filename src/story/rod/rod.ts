@@ -1,14 +1,17 @@
 import { clamp, mix } from '../base/math'
+import { castTo } from '../flight/point/cast'
+import { NEARBY } from '../flight/point/pointing.constants'
+import { Anew } from '../force/anew'
 import { BLOWS } from '../force/force.constants'
 import type { Target } from '../force/force'
 import type { Press, Use } from '../force/use'
 import type { Gear } from '../gear/gear'
-import { seenAt, type Bench } from '../hands/bench'
+import { groundAt, seenAt, type Bench } from '../hands/bench'
 import { FORE } from '../land/ground/ground.constants'
 import { NAY } from '../land/pilot/pilot.constants'
-import type { Arcs, Spot } from './arcs/arcs'
+import { BREAST, type Arcs, type Spot } from './arcs/arcs'
 import { BLOW, CHARGE, ROD, SEEK, TURNS } from './rod.constants'
-import { grounded, sought } from './seek'
+import { grounded, pointed, sought } from './seek'
 
 /* What the pilot's picture shows of it. */
 export interface RodSeen {
@@ -22,6 +25,8 @@ interface Gather {
   held: Target
   t: number
 }
+
+const gap = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.y - b.y)
 
 /* From his feet to his hand and from there to the tip, in cells of the picture. */
 const TIP = { up: 9.5, out: 20 } as const
@@ -38,6 +43,9 @@ export class Rod {
   recoil = 0
   /* It has just cracked. */
   blew = false
+  /* Where the pointer lies while it leads him. */
+  private point: Spot | null = null
+  private readonly anew = new Anew()
   private rests = 0
   private readonly shown = { chosen: ROD, charge: this }
 
@@ -66,8 +74,8 @@ export class Rod {
     return this.full >= CHARGE.tap && this.rests <= 0
   }
 
-  /* The key goes down: `use` holds him still for as long as it lasts. */
-  raise(use: Use): void {
+  /* The key goes down: `use` holds him still for as long as it lasts. `point`: the pointer, if it leads. */
+  raise(use: Use, point: Spot | null = null): void {
     const { pilot } = this.bench
     if (!this.ready) {
       pilot.nay = this.rests > 0 ? pilot.nay : NAY.s
@@ -75,8 +83,11 @@ export class Rod {
       return
     }
     const held: Target = { at: pilot, off: 0, stand: pilot, near: () => true, hit: () => undefined, over: () => this.gather?.held !== held }
-    this.dir = { x: Math.cos(pilot.look), y: Math.sin(pilot.look) }
+    const way = point === null ? pilot.look : this.toward(point)
+    this.dir = { x: Math.cos(way), y: Math.sin(way) }
     this.gather = { held, t: 0 }
+    this.anew.begin()
+    this.point = point
     use.begin(held, { force: 'shock', reach: SEEK.reach, strength: 1, by: 'pilot' }, pilot, null)
   }
 
@@ -113,11 +124,20 @@ export class Rod {
       return
     }
     g.t += dt
-    if (press.wx !== 0 || press.wy !== 0) {
+    this.point = !this.anew.step(press) && press.leads === true ? { x: press.x, y: press.y } : null
+    if (this.point !== null) {
+      this.turns(this.toward(this.point), dt)
+    } else if (press.wx !== 0 || press.wy !== 0) {
       this.turns(Math.atan2(press.wy, press.wx), dt)
     }
     /* What it shows is what it would strike if he let go now. */
     this.aimed = this.seeks(this.share >= BLOW.ripe)
+  }
+
+  /* The way over the ground from his breast to a place of the picture. */
+  private toward({ x, y }: Spot): number {
+    const { pilot, here } = this.bench
+    return Math.atan2((y - seenAt(here, pilot) + pilot.climb + BREAST) / FORE, x - pilot.col)
   }
 
   private turns(to: number, dt: number): void {
@@ -128,10 +148,22 @@ export class Rod {
   }
 
   private seeks(ripe: boolean): Target | null {
-    const { pilot } = this.bench
-    return sought(pilot, this.dir, this.arcs.near(pilot, SEEK.reach + SEEK.draws, ripe))
+    const { bench: { pilot }, point, arcs } = this
+    const all = arcs.near(pilot, SEEK.reach + SEEK.draws, ripe)
+    return (point === null ? null : pointed(pilot, all, (k) => gap(arcs.seen(k), point) - (k.wide ?? 0))) ?? sought(pilot, this.dir, all)
   }
 
+  /* Something a spark would go to is at a place of the picture, but too far off: where his reach ends on the way there. */
+  short(on: Spot): Spot | null {
+    const { bench: { pilot, here }, arcs } = this
+    const off = (k: Target): number => gap(arcs.seen(k), on) - (k.wide ?? 0)
+    if (pointed(pilot, arcs.near(pilot, SEEK.reach + SEEK.draws, true), off) !== null || !arcs.near(groundAt(here, on.x, on.y + BREAST), NEARBY.catch, true).some((k) => off(k) < NEARBY.catch)) {
+      return null
+    }
+    return castTo({ x: pilot.col, y: seenAt(here, pilot) - BREAST }, on, 0, SEEK.reach, FORE)
+  }
+
+  /* It strikes what the ring was on, or the ground. */
   private crack(): void {
     const { pilot, here } = this.bench
     const { share } = this

@@ -55,17 +55,23 @@ export class Working {
     if (sent !== null && input.held && this.near(sent)) {
       return this.start(sent, { x: sent.at.col, y: sent.at.row }, pointer)
     }
-    return key !== null && this.near(key) && input.took(KEYS.tool[0]) && this.start(key, { x: key.at.col, y: key.at.row }, null)
+    if (key === null || !this.near(key) || !input.took(KEYS.tool[0])) {
+      return false
+    }
+    /* A pointer that lies elsewhere leads no flame. */
+    const led = input.leads ? this.at(pointer)?.target.at : undefined
+    const on = led !== undefined && led.col === key.at.col && led.row === key.at.row
+    return this.start(key, { x: key.at.col, y: key.at.row }, on ? pointer : null, true)
   }
 
-  private start(target: Target, at: Spot, pointer: Spot | null): boolean {
+  private start(target: Target, at: Spot, pointer: Spot | null, keyed = false): boolean {
     const piece = this.at(at)?.use
     if (piece === undefined) {
       return false
     }
     const { reach, strength } = this.gear.table[piece.piece]
     const { x, y } = this.walker.middle
-    this.use.begin(target, { force: piece.force, reach, strength, by: 'pilot' }, { col: x, row: y }, pointer)
+    this.use.begin(target, { force: piece.force, reach, strength, by: 'pilot' }, { col: x, row: y }, pointer, undefined, keyed)
     return true
   }
 }

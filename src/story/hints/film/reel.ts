@@ -11,6 +11,8 @@ import { Stage } from './stage'
 
 const GAP = 4
 const LEAD = 2
+/* So far the drawn mouse goes to each side of its place, and so far up. */
+const AIMS = { x: 6, y: 1.5 } as const
 
 /* Beside a thing, small and going round: the key going down to the left, and what comes of it to the right. */
 export class Reel {
@@ -46,6 +48,7 @@ export class Reel {
     const { sheet, stage } = this
     const f = this.share
     stage.mouse = way.key === 'left' || way.key === 'right'
+    stage.aims = way.and === 'aim'
     stage.load = load
     stage.bears = bears
     stage.makes = makes ?? null
@@ -78,7 +81,9 @@ export class Reel {
     /* One press brings the view a part of the way. */
     paintKey(s, key, size, { x, y, a: 1, down: down && (key !== 'zoom' || Math.floor(held * TOWARD.beats) % 2 === 0), only: and === undefined ? only : undefined })
     if (and !== undefined && lead !== null) {
-      paintKey(s, and, 'small', { x: SHEET.pad + Math.floor((SHEET.key - lead.w) / 2), y: y + room.h + LEAD, a: 1, down, only })
+      /* The mouse is moved along with the pointer. */
+      const off = and === 'aim' ? 1 - 2 * this.stage.away : 0
+      paintKey(s, and, 'small', { x: SHEET.pad + Math.floor((SHEET.key - lead.w) / 2 + off * AIMS.x), y: y + room.h + LEAD + Math.round((1 - off) * AIMS.y), a: 1, down, only })
     }
     if (or !== undefined && too !== null) {
       paintKey(s, or, 'small', { x: SHEET.pad + Math.floor((SHEET.key - too.w) / 2), y: y + above + LEAD, a: 1, down, roll: down ? Math.floor(held * TOWARD.rows) : 0 })

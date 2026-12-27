@@ -4,6 +4,7 @@ import type { Into } from '../dash/dash.constants'
 import { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
 import type { Sheet } from '../globes/globeClient'
+import { OUTREACH } from '../flight/point/pointing.constants'
 import { paintPointer } from '../paint/pointer'
 import type { Scene } from '../play/scene'
 import { Carry } from './loads/carry'
@@ -19,6 +20,7 @@ import type { StationKept } from './kept'
 import { Lying } from './loads/lying'
 import { paintSmallLine } from './line/paintLine'
 import type { Worn } from './line/find'
+import { viewOf } from './line/held'
 import { StationLine } from './line/stationLine'
 import { Relay, type Nearby } from './relay/relay'
 import { enlarge } from '../base/enlarge'
@@ -137,7 +139,7 @@ export class StationScene implements Scene {
     this.walker = new Walker(on, calm)
     ports.yard?.bears(this.walker)
     faults?.bears(this.walker)
-    this.line = new StationLine({ walker: this.walker, input: ports.input, lying: this.lying, door: faults?.door ?? null, gear: ports.gear, calm, sees: (x, y, r) => this.eyes.sees(x, y, r, this.w, this.h), flames: () => ports.yard?.flames(this.walker, this.line.rescues) === true || faults?.flames(this.walker, this.line.shot.ready) === true, did: ports.did })
+    this.line = new StationLine({ walker: this.walker, input: ports.input, lying: this.lying, door: faults?.door ?? null, points: () => (ports.input.leads ? this.pointer : null), gear: ports.gear, calm, sees: (x, y, r) => this.eyes.sees(x, y, r, this.w, this.h), flames: () => ports.yard?.flames(this.walker, this.line.rescues) === true || faults?.flames(this.walker, this.line.shot.ready) === true, did: ports.did })
     this.eyes = new Eyes(plan, calm, ports.zoom)
     this.relay = plan.calls === undefined ? null : new Relay(plan.calls, kept, ports.around)
     const { walker, lying, carry, relay } = this
@@ -193,7 +195,8 @@ export class StationScene implements Scene {
   }
 
   private get who(): { x: number; y: number; inside: boolean; lost: boolean } {
-    const { walker, line: { view } } = this
+    const { walker } = this
+    const view = viewOf(this.line.held, walker)
     return { ...(view ?? walker.middle), inside: walker.inside && !this.fetcher.has, lost: view !== null || walker.body.mode === 'lost' }
   }
 
@@ -448,7 +451,7 @@ export class StationScene implements Scene {
     const { plan: { dock }, ports: { input } } = this
     this.gifts.paint(s, this.onPicture(dock.x, dock.y))
     if (input.seen) {
-      paintPointer(s, input.mx, input.my, input.held)
+      paintPointer(s, input.mx, input.my, input.held, input.shows * (this.line.free && this.line.aim.beyond ? OUTREACH.cross : 1))
     }
   }
 }

@@ -5,14 +5,17 @@ const HAND: RGB = [244, 246, 255]
 const HELD: RGB = [255, 211, 90]
 const EDGE: RGB = [8, 10, 20]
 
-/* The mouse: a small open cross, golden while its button is held. */
-export function paintPointer(s: Screen, x: number, y: number, held: boolean): void {
+/* The mouse: a small open cross, golden while its button is held. `much`: how much of it is seen, less while it does not lead or is on what is too far. */
+export function paintPointer(s: Screen, x: number, y: number, held: boolean, much = 1): void {
+  if (much <= 0) {
+    return
+  }
   const i = Math.floor(x)
   const j = Math.floor(y)
   const c = held ? HELD : HAND
   for (let n = 2; n <= 5; n++) {
     const ink = n === 5 ? EDGE : c
-    const a = n === 5 ? 0.6 : 0.9
+    const a = (n === 5 ? 0.6 : 0.9) * much
     s.ink(i + n, j, ink, a)
     s.ink(i - n, j, ink, a)
     s.ink(i, j + n, ink, a)
