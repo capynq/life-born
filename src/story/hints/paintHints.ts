@@ -84,12 +84,15 @@ function beat(how: Way['how'], t: number): { down: boolean; full: number; dx: nu
   return { down, full: down && how === 'hold' ? f / BEAT.held : 0, dx: how === 'move' && down ? Math.round((f / BEAT.held - 0.5) * 2 * BEAT.far) : how === 'move' ? Math.round((1 - (2 * (f - BEAT.held)) / (1 - BEAT.held)) * BEAT.far) : 0 }
 }
 
-/* A dotted line down to the spot it is about, and a small ring there. */
+/* A dotted line down to the spot it is about, and a small ring there, each with a shade of its own: they are seen on bright metal as on the dark. */
 function tether(p: Screen, x: number, y: number, to: { x: number; y: number }, a: number): void {
   const long = Math.hypot(to.x - x, to.y - y) - RING.r
   for (let k = 0; k < long; k += 3) {
     const f = k / (long + RING.r)
-    p.ink(Math.round(x + (to.x - x) * f), Math.round(y + (to.y - y) * f), INK.lit, a * 0.7)
+    const [i, j] = [Math.round(x + (to.x - x) * f), Math.round(y + (to.y - y) * f)]
+    p.ink(i + 1, j, INK.dark, a * 0.6)
+    p.ink(i, j + 1, INK.dark, a * 0.6)
+    p.ink(i, j, INK.lit, a)
   }
   for (let i = 0; i < RING.dots; i++) {
     const turn = (i / RING.dots) * Math.PI * 2

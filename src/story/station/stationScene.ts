@@ -6,7 +6,9 @@ import type { Input } from '../flight/input'
 import type { Sheet } from '../globes/globeClient'
 import { OUTREACH } from '../flight/point/pointing.constants'
 import { paintPointer } from '../paint/pointer'
+import { paintPlaces } from '../flight/point/paintPlaces'
 import type { Scene } from '../play/scene'
+import { ByHand } from './loads/byHand'
 import { Carry } from './loads/carry'
 import type { Load } from './loads/carry.constants'
 import { Errands } from './loads/errands'
@@ -99,6 +101,7 @@ export class StationScene implements Scene {
   }
 
   readonly errands: Errands
+  readonly byHand: ByHand
   /* What is wrong with it, if it is a dead one. */
   readonly faults: Faults | null
   private readonly sheets: Laid
@@ -143,7 +146,9 @@ export class StationScene implements Scene {
     this.eyes = new Eyes(plan, calm, ports.zoom)
     this.relay = plan.calls === undefined ? null : new Relay(plan.calls, kept, ports.around)
     const { walker, lying, carry, relay } = this
-    this.errands = new Errands({ walker, line: this.line, lying, carry, relay, yard: ports.yard, faults, input: ports.input, did: ports.did, done: ports.done }, plan)
+    this.errands = new Errands({ walker, line: this.line, lying, carry, relay, yard: ports.yard, faults, input: ports.input, habit: ports.gear?.habit, did: ports.did, done: ports.done }, plan)
+    const { errands } = this
+    this.byHand = new ByHand({ input: ports.input, walker, gear: ports.gear, under: (at) => errands.under(at), does: (what, at) => errands.does(what, at) })
   }
 
   /* He steps out of her onto the clamp. */
@@ -218,8 +223,10 @@ export class StationScene implements Scene {
     eyes.zoom.step(dt)
     ports.yard?.step(dt, walker.middle)
     faults?.step(dt, walker)
-    const burns = faults !== null && !fetcher.has && !line.shot.goes && faults.works(dt, ports.input, walker)
-    const welds = burns || ports.yard?.works(dt, ports.input, this.pointer, { walker, saved: line.rescues }) === true
+    this.byHand.step(this.pointer, !fetcher.has)
+    const { flame: hand } = this.byHand
+    const burns = faults !== null && !fetcher.has && !line.shot.goes && faults.works(dt, ports.input, walker, hand)
+    const welds = burns || ports.yard?.works(dt, ports.input, this.pointer, { walker, saved: line.rescues, hand }) === true
     const asked = welds ? still() : hands.read(dt, this.pointer, walker, this.lying.all)
     if (welds) {
       hands.pull = null
@@ -263,6 +270,7 @@ export class StationScene implements Scene {
       return
     }
     errands.step(asked, hands.clicked)
+    this.byHand.acts()
     walker.step(dt, asked)
   }
 
@@ -450,8 +458,17 @@ export class StationScene implements Scene {
   over(s: Screen): void {
     const { plan: { dock }, ports: { input } } = this
     this.gifts.paint(s, this.onPicture(dock.x, dock.y))
+    const { byHand, errands, line, eyes, faults, yard } = this
+    if (this.manned && !input.mouse && eyes.z >= 1) {
+      const all = errands.takers.map((k) => ({ ...k, ...this.onPicture(k.x, k.y) }))
+      const { place } = byHand
+      const on = place === null ? null : this.onPicture(place.x, place.y)
+      paintPlaces(s, all, on === null ? null : (all.find((k) => k.x === on.x && k.y === on.y) ?? on), this.t, eyes.z)
+    }
     if (input.seen) {
-      paintPointer(s, input.mx, input.my, input.held, input.shows * (this.line.free && this.line.aim.beyond ? OUTREACH.cross : 1))
+      const far = byHand.now === null ? line.free && line.aim.beyond : byHand.now.far
+      const burns = (faults?.torch.flame ?? yard?.weld.flame ?? null) !== null
+      paintPointer(s, input.mx, input.my, input.held || input.grips, input.shows * (far ? OUTREACH.cross : 1), byHand.kind(burns))
     }
   }
 }

@@ -3,6 +3,7 @@ import type { Cell } from '../../land/here'
 import { douseAt, douses } from '../../fire/douse'
 import { apart } from '../../village/lay/lie'
 import { seenAt } from '../bench'
+import { goPut } from '../errands'
 import type { Hands } from '../hands'
 import { ARM, BOARDS, LOOKS } from '../hands.constants'
 
@@ -69,7 +70,7 @@ function laden(h: Hands): Deed {
     return { x: fire.at.col, y: seenAt(here, fire.at), run: () => douses(h, fire) }
   }
   if (to !== null) {
-    return { ...h.spots.at(to), run: () => h.send(to) }
+    return { ...h.spots.at(to), run: () => goPut(h, to) }
   }
   const who = folk.waiting()
   if (who !== null) {

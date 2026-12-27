@@ -47,6 +47,7 @@ export class Seam implements Answerer {
       near: ({ col, row }) => Math.hypot(col - lode.x, row - lode.y) < SEAM.near || Math.abs(col - x) < SEAM.beside,
       begin: ({ lead }) => this.cutOf(lode).begin(lead?.mouse === true ? lead : { x: x, y: y - 8 }),
       hit: (blow, dt) => this.burn(lode, blow, dt),
+      either: true,
       over: () => !lode.there,
     }
   }

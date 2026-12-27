@@ -1,5 +1,6 @@
 import { hash } from '../../base/math'
 import { LINE as PIECE, LINE_PLACE } from '../../line/line.constants'
+import type { Habit } from '../../gear/habit'
 import type { Place } from '../../gear/pieces.constants'
 import type { Spot } from '../plans/plan'
 import type { Solid } from '../walk/solid'
@@ -10,6 +11,7 @@ export interface Worn {
   wears(piece: string): boolean
   wear(piece: string, place: Place): boolean
   readonly hung?: readonly string[]
+  readonly habit?: Habit
 }
 
 /* Whoever was here before him left a line: its hook sits in the hull a few steps from where he comes out, and its reel floats at the other end. */

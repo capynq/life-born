@@ -6,7 +6,6 @@ import { Answerers } from '../../force/answerers'
 import type { Target } from '../../force/force'
 import type { Gear } from '../../gear/gear'
 import type { Act } from '../../hints/cue'
-import { paintPointer } from '../../paint/pointer'
 import { Fetcher } from '../../station/drone'
 import { Feats } from '../../station/feats'
 import { Hands, type Spot } from '../../station/hands'
@@ -21,6 +20,7 @@ import type { Relief } from '../look/relief'
 import type { Patch } from '../look/slab'
 import type { TurningSky } from '../look/turningSky'
 import { Cord } from './cord'
+import { RockGrip } from './grip'
 import { groundOf, standOn } from './ground'
 import { paintRock } from './paintRock'
 import { Perils } from './peril/perils'
@@ -75,6 +75,7 @@ export class RockScene {
   readonly perils: Perils
   readonly working: Working
   readonly pieces = new Pieces()
+  readonly grip: RockGrip
   /* Where each thing on his cord was in the stone, in the same order. */
   private readonly tows: Lode[] = []
   t = 0
@@ -108,6 +109,7 @@ export class RockScene {
     for (const k of [this.seam, this.perils.tethers, this.cord]) {
       this.answerers.add(k)
     }
+    this.grip = new RockGrip(this, ports.input, ports.gear)
     this.working = new Working(this.walker, ports.gear, this.answerers)
   }
 
@@ -164,7 +166,7 @@ export class RockScene {
     const { torch, working, pointer, ports: { input } } = this
     const wx = input.down(...KEYS.right) - input.down(...KEYS.left)
     const wy = input.down(...KEYS.astern) - input.down(...KEYS.ahead)
-    working.step(dt, { ...pointer, held: input.held, key: input.down(KEYS.tool[0]) === 1, wx, wy })
+    working.step(dt, { ...pointer, held: input.held || input.grips, walks: input.mouse, key: input.down(KEYS.tool[0]) === 1, wx, wy })
     this.answerers.step(dt)
     torch.step(dt)
   }
@@ -199,9 +201,10 @@ export class RockScene {
   }
 
   private foot(dt: number): void {
+    const grips = this.grip.presses()
     const { walker, hands, fetcher, carry, working, perils, ports, rock, tows } = this
     const { errand } = this
-    if (!fetcher.has && working.begin(ports.input, this.pointer, errand === 'ship' ? null : errand, this.atHand)) {
+    if (!fetcher.has && working.begin(ports.input, this.pointer, errand === 'ship' ? null : errand, this.atHand, grips)) {
       this.errand = null
     }
     perils.clings = working.on !== null
@@ -291,7 +294,7 @@ export class RockScene {
     return Number.isNaN(y) ? Infinity : y
   }
 
-  private atShip({ x, y }: Spot): boolean {
+  atShip({ x, y }: Spot): boolean {
     const { dock } = this.ground.plan
     return Math.abs(x - dock.x) < 24 && Math.abs(y - dock.y) < 46
   }
@@ -352,9 +355,6 @@ export class RockScene {
   }
 
   pointerOn(s: Screen): void {
-    const { input } = this.ports
-    if (input.seen) {
-      paintPointer(s, input.mx, input.my, input.held, input.shows)
-    }
+    this.grip.paint(s)
   }
 }

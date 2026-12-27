@@ -16,7 +16,7 @@ import type { Reach, Seam } from './weld/seam'
 type Using = { what: 'use'; ship: boolean; seen: Cell } & Picked
 
 /* What he was asked to do, once he is there. */
-export type Errand = { what: 'take'; thing: Thing } | { what: 'put'; to: Goal } | Meeting | Using | { what: 'scoop'; at: Cell } | { what: 'douse'; target: Target } | { what: 'weld'; seam: Seam }
+export type Errand = { what: 'take'; thing: Thing } | { what: 'put'; to: Goal } | Meeting | Using | { what: 'scoop'; at: Cell } | { what: 'douse'; target: Target } | { what: 'weld'; seam: Seam; keyed: boolean }
 
 /* So near to where one stands at a seam he is there. */
 const STANDS = 3
@@ -43,7 +43,7 @@ export function run(h: Hands, r: Reach): void {
   } else if (k.what === 'douse') {
     runDouse(h, k.target)
   } else if (k.what === 'weld') {
-    runWeld(h, k.seam, r.key)
+    runWeld(h, k, r)
   } else if (k.what === 'put') {
     runPut(h, k.to)
   } else if ('sent' in k) {
@@ -67,11 +67,26 @@ export function run(h: Hands, r: Reach): void {
   }
 }
 
+/* He stands where he can put it there. */
+function setsFrom({ spots, held, bench: { pilot } }: Hands, to: Goal): boolean {
+  const at = spots.at(to)
+  return apart(spots.stand(to), pilot) < 7 || Math.hypot(at.x - pilot.col, at.y - held.feet + ARM.breast) < 26
+}
+
+/* Into her or on to her: from where he is, or he steps along her to it. */
+export function goPut(h: Hands, to: Goal): void {
+  if (setsFrom(h, to)) {
+    h.send(to)
+  } else {
+    h.errand = { what: 'put', to }
+    h.bench.pilot.goal = h.spots.stand(to)
+  }
+}
+
 /* He bears it to its place on her. */
 function runPut(h: Hands, to: Goal): void {
   const { pilot } = h.bench
-  const at = h.spots.at(to)
-  if (apart(h.spots.stand(to), pilot) < 7 || Math.hypot(at.x - pilot.col, at.y - h.held.feet + ARM.breast) < 26) {
+  if (setsFrom(h, to)) {
     pilot.goal = null
     h.send(to)
   } else if (pilot.goal === null) {
@@ -86,22 +101,31 @@ export function goUse(h: Hands, { use, target }: Picked, ship: boolean): void {
   h.errand = { what: 'use', use, target, ship, seen: { col, row } }
 }
 
-/* By the key, to where one stands before an open seam. */
-export function goWeld(h: Hands, seam: Seam): void {
-  h.bench.pilot.goal = h.spots.stand(seam.part)
-  h.errand = { what: 'weld', seam }
-}
-
-/* There he welds, if the key is still down. */
-function runWeld(h: Hands, seam: Seam, key: boolean): void {
+/* The flame on an open seam: at once where he can reach it and be seen, else he steps round to it first. `keyed`: by the key, else by the button. */
+export function goWeld(h: Hands, seam: Seam, keyed: boolean): void {
   const { pilot } = h.bench
-  const there = apart(h.spots.stand(seam.part), pilot) < STANDS
-  if (there || pilot.goal === null) {
+  if (h.torch.lies(seam)) {
     h.errand = null
     pilot.goal = null
-    if (key && h.torch.lies(seam)) {
-      h.torch.light(seam, null)
-      pilot.stop()
+    h.torch.light(seam, h.pointer, keyed)
+    pilot.stop()
+    return
+  }
+  pilot.goal = h.spots.stand(seam.part)
+  h.errand = { what: 'weld', seam, keyed }
+}
+
+/* On his way there; he welds as soon as he can, if key or button is still down: whichever, but where the button walks him only the one that sent him. */
+function runWeld(h: Hands, { seam, keyed }: { seam: Seam; keyed: boolean }, r: Reach): void {
+  const { pilot } = h.bench
+  const down = r.walks === true ? (keyed ? r.key : r.held) : r.key || r.held
+  const can = down && h.torch.lies(seam)
+  const there = apart(h.spots.stand(seam.part), pilot) < STANDS
+  if (seam.left === 0 || there || pilot.goal === null || can) {
+    h.errand = null
+    pilot.goal = null
+    if (can) {
+      goWeld(h, seam, keyed)
     }
   }
 }

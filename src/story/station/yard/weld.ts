@@ -9,10 +9,10 @@ import { KEYS } from '../../flight/keys.constants'
 
 export interface Spark { x: number; y: number; vx: number; vy: number; left: number }
 
-/* He welds: the flame goes along the gap with his hand, and he floats beside it on his cord. */
+/* He welds: as long as he holds on, the flame goes along the gap by itself, sooner where his hand leads it, and he floats beside it on his cord. */
 export class Weld {
   /* Where the flame is, and whether it follows the mouse; null while it is out. */
-  flame: (Spot & { mouse: boolean; hot: boolean }) | null = null
+  flame: (Spot & { mouse: boolean; hot: boolean; hand: Spot; led: number }) | null = null
   /* Where he stood, and his cord is made fast. */
   from: Spot | null = null
   readonly sparks: Spark[] = []
@@ -29,8 +29,9 @@ export class Weld {
   static reaches = (rim: Rim, w: Walker): boolean => Math.hypot(rim.middle.x - w.middle.x, rim.middle.y - w.middle.y) < TORCH.reach
 
   light(rim: Rim, w: Walker, mouse: Spot | null): void {
-    const at = mouse ?? rim.nearest(w.body.x, w.body.y, true)
-    this.flame = { x: at.x, y: at.y, mouse: mouse !== null, hot: false }
+    const from = mouse ?? w.body
+    const at = rim.end(from.x, from.y)
+    this.flame = { x: at.x, y: at.y, mouse: mouse !== null, hot: false, hand: { x: from.x, y: from.y }, led: 0 }
     this.from ??= { x: w.body.x, y: w.body.y }
     w.stop()
   }
@@ -39,12 +40,15 @@ export class Weld {
   step(dt: number, input: Input, rim: Rim | null, w: Walker, at: Spot): boolean {
     this.fall(dt)
     const { flame } = this
-    if (flame !== null && (rim === null || rim.left === 0 || !(flame.mouse ? input.held : input.down(KEYS.tool[0]) === 1))) {
+    const key = input.down(KEYS.tool[0]) === 1
+    /* Button or key, whichever is still down, keeps it burning; one that walks him only what it lit itself. */
+    const down = input.mouse ? (flame?.mouse === true ? input.held : key) : input.grips || key
+    if (flame !== null && (rim === null || rim.left === 0 || !down)) {
       this.flame = null
       this.idle = 0
       this.back = 0
     } else if (flame !== null && rim !== null) {
-      this.lead(dt, flame, rim, input, at)
+      this.lead(dt, flame, rim, at)
       flame.hot = answerOf(rim, 'heat', flame)
       this.throw(dt, flame, rim)
       this.beside(dt, flame, rim, w)
@@ -54,16 +58,15 @@ export class Weld {
     return false
   }
 
-  private lead(dt: number, flame: Spot & { mouse: boolean }, rim: Rim, i: Input, at: Spot): void {
-    let to: Spot
-    if (flame.mouse) {
-      const near = rim.nearest(at.x, at.y)
-      to = toward(flame, Math.hypot(near.x - at.x, near.y - at.y) < RIM.snap ? near : at, TORCH.hand * dt)
-    } else {
-      to = rim.along(flame, i.down(...KEYS.right) - i.down(...KEYS.left), i.down(...KEYS.astern) - i.down(...KEYS.ahead), TORCH.push * dt)
+  private lead(dt: number, flame: NonNullable<Weld['flame']>, rim: Rim, at: Spot): void {
+    flame.led -= dt
+    if (flame.mouse && Math.hypot(at.x - flame.hand.x, at.y - flame.hand.y) > TORCH.stirs) {
+      flame.hand = { x: at.x, y: at.y }
+      flame.led = TORCH.led
     }
-    flame.x = to.x
-    flame.y = to.y
+    const near = rim.nearest(at.x, at.y, true)
+    const led = flame.led > 0 && Math.hypot(near.x - at.x, near.y - at.y) < RIM.snap
+    Object.assign(flame, led ? toward(flame, near, TORCH.hand * dt) : rim.onward(flame, (rim.way.length / TORCH.takes) * dt))
   }
 
   private beside(dt: number, flame: Spot, rim: Rim, w: Walker): void {

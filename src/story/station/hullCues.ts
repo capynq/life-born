@@ -6,7 +6,7 @@ import type { Lies } from './loads/lying'
 import type { Spot } from './plans/plan'
 import { SETS } from './relay/relay.constants'
 import { FLAME, SOCKET } from './faults/faults.constants'
-import type { Job } from './yard/yard'
+import type { Job } from './loads/jobs'
 import { CUE } from './view/view.constants'
 import { BODY } from './walk/walk.constants'
 import { PLATE } from './yard/yard.constants'
@@ -138,7 +138,7 @@ export class HullCues {
   private work(m: Spot): Cue | null {
     const { yard, errands } = this.at
     const work = yard?.near(m, CUE.work) ?? null
-    return work === null ? null : { ...this.cue(WORK[work.job], work.x, work.y - CUE.over - (work.job === 'pile' ? 0 : PLATE.high)), ...this.to(work.x, errands.there(work.job)), bears: 'iron' }
+    return work === null ? null : { ...this.cue(WORK[work.job], work.x, work.y - CUE.over - (work.job === 'pile' ? 0 : PLATE.high)), ...this.to(work.x, errands.there(work.job)), bears: 'iron', ...(work.job === 'gap' ? { stays: true } : {}) }
   }
 
   /* The bare end of a relay's rod, once he has what belongs there. */

@@ -89,10 +89,11 @@ export class Cut {
     this.run(next, push === 0 ? FLAME.own : FLAME.pushed, dt)
   }
 
-  /* A hand that lies by the seam leads the flame along it; elsewhere on the lump it goes on by itself. */
+  /* A hand that lies by the seam where it still holds leads the flame there; else it goes on by itself. */
   private isBy(to: Spot): boolean {
-    const p = this.lode.line[this.nearest(to)]
-    return Math.hypot(p.x - to.x, p.y - to.y) < FLAME.snap
+    const k = this.nearest(to)
+    const p = this.lode.line[k]
+    return this.open[k] < 1 && Math.hypot(p.x - to.x, p.y - to.y) < FLAME.snap
   }
 
   private byHand(to: Spot, dt: number): void {

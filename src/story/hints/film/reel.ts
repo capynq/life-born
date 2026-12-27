@@ -1,4 +1,4 @@
-import { clamp } from '../../base/math'
+import { clamp, TAU } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { clearOfAll } from '../near/clear'
 import type { Cue } from '../cue'
@@ -11,8 +11,8 @@ import { Stage } from './stage'
 
 const GAP = 4
 const LEAD = 2
-/* So far the drawn mouse goes to each side of its place, and so far up. */
-const AIMS = { x: 6, y: 1.5 } as const
+/* So far the drawn mouse goes to each side of its place, so far down on the way, and so often there and back in one round. */
+const AIMS = { x: 7, y: 1.5, turns: 2 } as const
 
 /* Beside a thing, small and going round: the key going down to the left, and what comes of it to the right. */
 export class Reel {
@@ -53,7 +53,8 @@ export class Reel {
     stage.bears = bears
     stage.makes = makes ?? null
     stage.toward = way.key === 'wasd' || way.and === 'wasd' ? toward : 'd'
-    stage.set(f, this.calm ? 1 : this.t, film.down)
+    stage.draws = way.how === 'pull'
+    stage.set(f, this.calm ? 1 : this.t, stage.draws ? film.pulls ?? film.down : film.down)
     film.play(stage)
     if (stage.toward === 'a') {
       stage.mirror()
@@ -81,9 +82,9 @@ export class Reel {
     /* One press brings the view a part of the way. */
     paintKey(s, key, size, { x, y, a: 1, down: down && (key !== 'zoom' || Math.floor(held * TOWARD.beats) % 2 === 0), only: and === undefined ? only : undefined })
     if (and !== undefined && lead !== null) {
-      /* The mouse is moved along with the pointer. */
-      const off = and === 'aim' ? 1 - 2 * this.stage.away : 0
-      paintKey(s, and, 'small', { x: SHEET.pad + Math.floor((SHEET.key - lead.w) / 2 + off * AIMS.x), y: y + room.h + LEAD + Math.round((1 - off) * AIMS.y), a: 1, down, only })
+      /* The mouse is moved from side to side, all the time the film runs. */
+      const off = and === 'aim' ? Math.sin(f * TAU * AIMS.turns) : 0
+      paintKey(s, and, 'small', { x: SHEET.pad + Math.floor((SHEET.key - lead.w) / 2 + off * AIMS.x), y: y + room.h + LEAD + Math.round((1 - Math.abs(off)) * AIMS.y), a: 1, down, only })
     }
     if (or !== undefined && too !== null) {
       paintKey(s, or, 'small', { x: SHEET.pad + Math.floor((SHEET.key - too.w) / 2), y: y + above + LEAD, a: 1, down, roll: down ? Math.floor(held * TOWARD.rows) : 0 })

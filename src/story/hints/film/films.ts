@@ -31,6 +31,8 @@ export interface Film {
   lasts: number
   /* From which share of it to which the key is down. */
   down: readonly [number, number]
+  /* The same where the mouse draws it there. */
+  pulls?: readonly [number, number]
   /* The two moments that tell it when nothing may move. */
   still: readonly [number, number]
   /* Which of several keys it is just now, where `toward` leads there. */
@@ -47,6 +49,18 @@ function brings(k: Stage, x: number, to: { x: number; y: number }, from = 0.42, 
   hero(k, x, 35, { arms: f === 0 })
   if (f < 1) {
     borne(k, k.load, x + (to.x - x) * f, 35 - BORNE + (to.y - 35 + BORNE) * f - arc(f) * 5)
+  }
+}
+
+/* So he brings it to her: a key sends it there, and the pointer draws it all the way. */
+function bringsHer(k: Stage, to: { x: number; y: number }): void {
+  const [x, y, f] = [9, 35 - BORNE, k.at(0.42, 0.68)]
+  brings(k, x, to)
+  gladness(k, to.x, to.y, (k.f - 0.68) / 0.26)
+  if (k.draws) {
+    k.hand(x, y, (to.x - x) * f, (to.y - y) * f)
+  } else {
+    k.hand(to.x, to.y)
   }
 }
 
@@ -151,7 +165,7 @@ export const FILMS: Record<Act | Variant, Film> = {
     k.hand(43, 30)
   } },
 
-  set: { lasts: 3.4, down: [0.28, 0.4], still: [0.2, 0.8], play: (k) => {
+  set: { lasts: 3.4, down: [0.28, 0.4], pulls: [0.28, 0.7], still: [0.2, 0.8], play: (k) => {
     const done = k.f > 0.68
     const at = { x: 37 + WOUND.x, y: 24 + WOUND.y }
     ground(k)
@@ -159,24 +173,20 @@ export const FILMS: Record<Act | Variant, Film> = {
     if (!done) {
       ring(k, at.x, at.y)
     }
-    brings(k, 9, at)
-    gladness(k, at.x, at.y, (k.f - 0.68) / 0.26)
-    k.hand(at.x, at.y)
+    bringsHer(k, at)
   } },
 
-  stow: { lasts: 3.4, down: [0.28, 0.4], still: [0.2, 0.8], play: (k) => {
+  stow: { lasts: 3.4, down: [0.28, 0.4], pulls: [0.28, 0.7], still: [0.2, 0.8], play: (k) => {
     const at = { x: 37 + HATCH.x, y: 24 + HATCH.y }
     ground(k)
     lander(k, 37, 24, k.f < 0.74 ? 'open' : 'shut')
     if (k.f < 0.66) {
       ring(k, at.x, at.y)
     }
-    brings(k, 9, at)
-    gladness(k, at.x, at.y, (k.f - 0.66) / 0.26)
-    k.hand(at.x, at.y)
+    bringsHer(k, at)
   } },
 
-  weld: { lasts: 4.6, down: [0.12, 0.86], still: [0.3, 0.92], only: (f) => (f < 0.36 ? 's' : f < 0.55 ? 'd' : f < 0.7 ? 'w' : 'a'), play: (k) => {
+  weld: { lasts: 4.6, down: [0.12, 0.86], still: [0.3, 0.92], play: (k) => {
     const at = seam(k)
     if (k.down) {
       flame(k, 3, 39, at.x, at.y)

@@ -36,7 +36,7 @@ Why E surprises today (`src/story/hands/press/empty.ts`): one key takes, scoops,
 | M, Escape, I | map; back one view, never leaves her; the ship |
 | the mouse, moved | aims: F and Q go for what it points at, near enough to it; still for 5 s, the way he looks leads again. A way key pressed while F is held takes over |
 
-The mouse: aims always (2026-12-27); off by default for going and doing; the wheel and the drawn buttons always work. "Mouse control" in the settings turns it on: click goes and does, held goes on with it, right button looks. Hints show the keys only; with the mouse on, both ways stand in one hint, never one after the other.
+The mouse: aims always (2026-12-27); off by default for going; the wheel and the drawn buttons always work. **The work of his hands is the left button's, in every place**: it takes what lies under the pointer, sets it where it is let go, throws it, and welds while it is held; it never walks him. E and F do the same for one who plays by keys, and the sign shows one way: the mouse, or the key after two deeds by keys with no mouse between them. "Mouse control" in the settings turns on the rest: click goes and does, held goes on with it, right button looks.
 
 ## Done when
 

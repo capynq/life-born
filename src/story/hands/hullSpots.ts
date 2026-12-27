@@ -8,7 +8,7 @@ import { SHIP } from '../land/land.constants'
 import { BENT } from '../land/view/ship/lander.constants'
 import { footSpots } from '../land/view/ship/lander'
 import { seenAt, type Bench } from './bench'
-import { ANCHOR } from './hands.constants'
+import { ANCHOR, HERS } from './hands.constants'
 import type { Load } from './things/load'
 import type { Seam, Spot } from './weld/seam'
 import { apart } from '../village/lay/lie'
@@ -20,7 +20,7 @@ export type Goal = 'hatch' | Place
 const HALF = SHIP.len / 2
 /* A part drawn so far up in the picture lies behind her middle: one stands at her side then. */
 const BEHIND = 4
-const STAND = { hatch: 15, front: 16, back: 4, side: 32, wide: 34, reached: 10 } as const
+const STAND = { hatch: 15, front: 16, back: 4, side: 32, wide: 34 } as const
 /* What fits nowhere on her goes to the hatch from further off, and all else to its place rather. */
 const LIKES = { hatch: 8, part: 3 } as const
 
@@ -45,6 +45,17 @@ export class HullSpots {
     const down = footSpots(ship.heading, SHIP.len)[BENT].x < 0 ? -1 : 1
     const slip = x * down * ship.tip + Math.abs(ship.tip) * HALF * 0.35
     return { x: ship.col + x, y: y0 + (u * n + v * c) * HALF * FORE - up + slip }
+  }
+
+  /* He is by her: near enough to work at her. */
+  get by(): boolean {
+    return apart(this.bench.pilot, this.bench.ship) < HERS.by
+  }
+
+  /* Her middle as it is seen. */
+  get middle(): Spot {
+    const { ship, here } = this.bench
+    return { x: ship.col, y: seenAt(here, ship) - ship.z.x - SHIP.leg }
   }
 
   /* Where one stands to reach a part, always where he can be seen. */
@@ -77,21 +88,20 @@ export class HullSpots {
     return isPiece(kind) ? [limbOf(kind)].filter((k) => this.wants(k)) : []
   }
 
-  /* The nearest of them at whose foot he stands, however near the hatch that is. */
-  reached(kind: Load, pilot: Cell): Place | null {
+  /* The nearest of them to where he stands. */
+  nearest(kind: Load, pilot: Cell): Place | null {
     const off = (k: Place): number => apart(this.stand(k), pilot)
-    const near = this.open(kind).filter((k) => off(k) < STAND.reached)
-    return near.sort((a, b) => off(a) - off(b)).at(0) ?? null
+    return this.open(kind).sort((a, b) => off(a) - off(b)).at(0) ?? null
   }
 
-  /* What would take a thing held or falling at a place of the picture. */
+  /* What would take a thing held or falling at a place of the picture. While a part of her waits for it her hatch does not: in there he could not get it back by hand. */
   takes(kind: Load, x: number, y: number, within: number): Goal | null {
     const far = (g: Goal): number => {
       const h = this.at(g)
       return Math.hypot(h.x - x, h.y - y)
     }
     const open = this.open(kind)
-    let best = far('hatch') - (open.length > 0 || kind === 'iron' ? 0 : LIKES.hatch)
+    let best = open.length > 0 ? Infinity : far('hatch') - (kind === 'iron' ? 0 : LIKES.hatch)
     let out: Goal = 'hatch'
     for (const k of open) {
       const d = far(k) - LIKES.part

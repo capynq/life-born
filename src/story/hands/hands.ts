@@ -1,4 +1,3 @@
-import { clamp } from '../base/math'
 import { Answerers } from '../force/answerers'
 import { Either } from '../force/either'
 import { Use } from '../force/use'
@@ -13,26 +12,27 @@ import { don } from '../glove/gloveFind'
 import { isGlove, Palm } from '../glove/palm'
 import { isPiece, type Piece } from '../grow/grown'
 import type { Cell } from '../land/here'
-import { groundAt, seenAt, type Bench } from './bench'
-import { goUse, run, type Errand } from './errands'
+import { seenAt, type Bench } from './bench'
+import { goPut, goUse, run, type Errand } from './errands'
 import { ARM, TORCH } from './hands.constants'
-import { GLAD, WATERY } from './things/inks.constants'
 import { clasp } from '../yonder/clasp'
 import { Held } from './held'
 import { Hold } from './hold'
 import { HullSpots, type Goal } from './hullSpots'
-import { GIVEN, isBall, NO_ID, type Item, type Thing } from './things/load'
+import { NO_ID, type Item, type Thing } from './things/load'
 import { Left } from './things/left'
 import { Loose } from './things/loose'
 import { Nearby } from './things/nearby'
 import { Afar } from './press/afar'
 import { pressEmpty } from './press/empty'
+import { Grip } from './press/grip'
+import { letGo } from './press/letGo'
 import { pressLaden } from './press/laden'
 import { reachOf, type Deed } from './press/reach'
 import { toolDeed } from './press/tool'
 import { Pushed } from './things/pushed'
 import { Flare } from './weld/flare'
-import { Seam, type Reach, type Spot } from './weld/seam'
+import type { Reach, Spot } from './weld/seam'
 import { Torch } from './weld/torch'
 
 /* Taking, putting down, throwing and using gear, each by an own act: a press, a pull or a key, never by standing and waiting. */
@@ -57,6 +57,7 @@ export class Hands {
   readonly palm: Palm
   readonly rod: Rod
   readonly afar = new Afar()
+  readonly grip = new Grip()
   errand: Errand | null = null
   /* Shoots the line on his belt. With the line in hand F does it, save for a seam in reach or what falls on him (`press/tool.ts`). Null while he has none. */
   shoots: (() => void) | null = null
@@ -72,11 +73,13 @@ export class Hands {
   private moved = 0
   fromArms = false
   private from = { x: 0, y: 0 }
+  /* The button has just set him to something. */
+  private begun = false
 
   constructor(readonly bench: Bench) {
     this.spots = new HullSpots(bench)
     this.gear = bench.gear ?? new Gear()
-    this.loose = new Loose(bench, this.spots, (item, to) => this.arrive(item, to), this.answerers, this.gear.table)
+    this.loose = new Loose(bench, this.spots, (item, to) => this.hold.arrive(item, to), this.answerers, this.gear.table)
     this.hold = new Hold(bench, this.spots, this.loose)
     this.held = new Held(bench, this.spots)
     this.nearby = new Nearby(bench)
@@ -130,6 +133,8 @@ export class Hands {
     this.either.clear()
     this.palm.drop()
     this.rod.drop()
+    this.held.grip = false
+    this.grip.clear()
     this.pointer = null
     this.afar.end = null
   }
@@ -182,20 +187,34 @@ export class Hands {
     this.use.begin(held, { force, reach, strength, by: 'pilot' }, this.bench.pilot, at, () => goUse(this, picked, false), keyed)
   }
 
-  /* The button goes down at a place of the picture, over the ship or not. True when the hands have it. */
-  press(x: number, y: number, ship: boolean): boolean {
+  /* A press of the button, and what he was at is over. */
+  begins(x: number, y: number): void {
+    if (this.errand !== null) {
+      this.bench.pilot.goal = null
+    }
     this.pressed = 0
     this.moved = 0
     this.from = { x, y }
     this.errand = null
     this.homeward = false
+    this.begun = true
     this.either.clear()
+  }
+
+  /* The press draws at what it took, and is no click. */
+  get pulled(): boolean {
+    return this.moved >= ARM.still || this.pressed >= ARM.brief
+  }
+
+  /* The button goes down at a place of the picture, over the ship or not. True when the hands have it. */
+  press(x: number, y: number, ship: boolean): boolean {
+    this.begins(x, y)
     return this.held.item === null ? pressEmpty(this, x, y, ship) : pressLaden(this, this.held.item, x, y, ship)
   }
 
-  /* The button comes up: a short press leaves the thing in his arms, or sets it down if it was there; a longer one lets it go as it moves. */
-  private release(): void {
-    const brief = this.pressed < ARM.brief && this.moved < ARM.still
+  /* The button comes up: a short press leaves the thing in his arms, or sets it down if it was there; a longer one lets it go as it moves, or over a place on her that takes it. Nobody let go of what the page `lost`: that stays in his arms. */
+  private release({ x, y, walks, lost = false }: Reach): void {
+    const brief = !this.pulled
     if (brief && this.errand?.what === 'use' && this.errand.ship) {
       this.errand = null
       this.homeward = true
@@ -204,8 +223,16 @@ export class Hands {
       return
     }
     this.held.grip = false
-    if (!brief) {
-      this.letGo(this.held.way.x, this.held.way.y)
+    const { item } = this.held
+    const to = brief || lost || walks === true || item === null || !this.spots.by ? null : this.spots.takes(item.kind, x, y, ARM.near)
+    if (lost) {
+      return
+    }
+    if (to !== null) {
+      goPut(this, to)
+      this.begun = true
+    } else if (!brief) {
+      letGo(this, this.held.way.x, this.held.way.y)
     } else if (this.fromArms) {
       this.hand()
     }
@@ -228,27 +255,7 @@ export class Hands {
   /* Gently, a step before him; `given`: to one of those who live here. */
   lay(given = false): void {
     const { face, left } = this.bench.pilot
-    this.letGo(face === 'side' ? (left ? -38 : 38) : 0, face === 'back' ? -40 : face === 'front' ? 40 : 6, 22, given)
-  }
-
-  private letGo(vx: number, vy: number, up: number | null = null, given = false): void {
-    const { held, bench } = this
-    const { item, feet } = held
-    if (item === null) {
-      return
-    }
-    const { x, y } = held.at
-    const to = this.spots.takes(item.kind, x, y, 15)
-    if (to !== null) {
-      this.send(to)
-      return
-    }
-    const v = Math.hypot(vx, vy)
-    const k = Math.min(1, ARM.swift / (v || 1))
-    const below = y > feet + 3
-    const at = below ? groundAt(bench.here, x, y) : { col: x, row: bench.pilot.row + 1 }
-    held.empty()
-    this.loose.toss(item, at, { z: below ? 2 : Math.max(2, feet - y), vc: vx * k, vr: vy * k * 0.75, vz: up ?? clamp(-vy * k * 0.35 + v * k * 0.2, -40, 70) }, { laid: item.id !== GIVEN, given })
+    letGo(this, face === 'side' ? (left ? -38 : 38) : 0, face === 'back' ? -40 : face === 'front' ? 40 : 6, 22, given)
   }
 
   send(to: Goal): void {
@@ -257,19 +264,7 @@ export class Hands {
       this.held.empty()
       this.errand = null
       this.loose.send(item, at.x, at.y, to)
-    }
-  }
-
-  /* It has come to where it belongs. */
-  private arrive(item: Item, to: Goal): void {
-    const row = this.bench.ship.row + 14
-    this.loose.cheer(this.spots.at(to), row, 9, 26, isBall(item.kind) ? WATERY[0] : GLAD)
-    if (to === 'hatch') {
-      this.hold.keep(item)
-    } else if (this.spots.wants(to)) {
-      this.spots.seams.push(new Seam(to, item))
-    } else {
-      this.hold.keep(item)
+      this.grip.sent(to)
     }
   }
 
@@ -287,12 +282,12 @@ export class Hands {
   get fits(): Goal | null {
     const { bench: { pilot }, spots, held: { item, feet } } = this
     const h = spots.at('hatch')
-    const beside = Math.hypot(h.x - pilot.col, h.y - feet + 8) < TORCH.key
     if (item === null) {
       return null
     }
-    const to = beside ? spots.takes(item.kind, pilot.col, feet - ARM.near, 60) : null
-    return to === null || to === 'hatch' ? (spots.reached(item.kind, pilot) ?? to) : to
+    /* What is open on her comes before her hatch, on whichever side of her it is. */
+    const part = spots.by ? spots.nearest(item.kind, pilot) : null
+    return part ?? (Math.hypot(h.x - pilot.col, h.y - feet + 8) < TORCH.key ? spots.takes(item.kind, pilot.col, feet - ARM.near, 60) : null)
   }
 
   /* E, his hands: the one ringed thing. None is ringed while he is on an errand or sent home, and then it does nothing. */
@@ -302,6 +297,9 @@ export class Hands {
       return false
     }
     this.either.clear()
+    if (deed.aboard !== true && this.pointer === null) {
+      this.gear.habit.did('keys')
+    }
     deed.run()
     return true
   }
@@ -313,7 +311,7 @@ export class Hands {
     this.moved = Math.max(this.moved, Math.hypot(r.x - this.from.x, r.y - this.from.y))
     this.either.step(dt, r, this.moved >= ARM.still)
     if (!r.held) {
-      this.release()
+      this.release(r)
     }
     /* A load in his arms goes before the gear, which waits in its place. */
     if (this.held.item !== null) {
@@ -323,6 +321,8 @@ export class Hands {
       this.gear.choose(r.pick)
     }
     let did = r.pressed && !this.busy && this.deed()
+    did ||= this.begun
+    this.begun = false
     if (r.tooled === true && !this.busy) {
       this.errand = null
       toolDeed(this).run()
@@ -341,6 +341,7 @@ export class Hands {
     run(this, r)
     this.held.step(dt, r, this.pressed)
     this.nearby.step(dt, this.held.item === null && !this.busy)
+    this.grip.step(dt, this, r)
     this.ringed = this.busy || this.errand !== null || this.homeward ? null : reachOf(this)
   }
 

@@ -42,14 +42,15 @@ export class Working {
     }
   }
 
-  /* Held, it works; let go, it is out. `sent`: what this very press sent him to; `key`: the key is his hand here. True when it has just begun. */
-  begin(input: Input, pointer: Spot, sent: Target | null, key: Target | null): boolean {
+  /* Held, it works; let go, it is out. `sent`: what this very press sent him to; `key`: the key is his hand here; `grips`: the button went down for his hands alone. True when it has just begun. */
+  begin(input: Input, pointer: Spot, sent: Target | null, key: Target | null, grips = false): boolean {
     if (this.on !== null) {
       return false
     }
-    const pressed = input.clicked ? (this.at(pointer)?.target ?? null) : null
+    const pressed = input.clicked || grips ? (this.at(pointer)?.target ?? null) : null
     if (pressed !== null && this.near(pressed)) {
       input.click()
+      this.gear.habit.did('mouse')
       return this.start(pressed, pointer, pointer)
     }
     if (sent !== null && input.held && this.near(sent)) {
@@ -58,6 +59,7 @@ export class Working {
     if (key === null || !this.near(key) || !input.took(KEYS.tool[0])) {
       return false
     }
+    this.gear.habit.did('keys')
     /* A pointer that lies elsewhere leads no flame. */
     const led = input.leads ? this.at(pointer)?.target.at : undefined
     const on = led !== undefined && led.col === key.at.col && led.row === key.at.row

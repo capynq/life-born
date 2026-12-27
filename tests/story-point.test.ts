@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
+import type { Look, Sight } from '../src/story/scan/pick'
+import { Ray } from '../src/story/scan/ray'
 import { castTo } from '../src/story/flight/point/cast'
 import { Input } from '../src/story/flight/input'
 import { Pointing } from '../src/story/flight/point/pointing'
@@ -132,4 +134,18 @@ test('a throw goes toward it, no farther than the rope and no nearer than it can
   expect(castTo({ x: 0, y: 0 }, { x: 1000, y: 0 }, 40, 200)).toEqual({ x: 200, y: 0 })
   expect(castTo({ x: 0, y: 0 }, { x: 0, y: -100 }, 40, 200)).toEqual({ x: 0, y: -100 })
   expect(castTo({ x: 0, y: 0 }, { x: -10, y: 0 }, 40, 200)).toEqual({ x: -40, y: 0 })
+})
+
+test('a pointer beyond the scanner\'s light has its mark only over what can be read, never over the empty sky', () => {
+  const far = { id: 'rock', x: 200, y: 0, rx: 6, ry: 6, model: 'rock', seed: 1, c: [200, 200, 200], word: 'rock' } as unknown as Sight
+  const near = ({ x, y, reach }: Look): readonly Sight[] => (Math.hypot(far.x - x, far.y - y) < reach + 10 ? [far] : [])
+  const endFor = (aim: { x: number; y: number }): unknown => {
+    const ray = new Ray({ x: (v) => v, y: (v) => v })
+    for (let k = 0; k < 10; k++) {
+      ray.step(1 / 30, { x: 0, y: 0, dir: 0, aim, reach: 90 }, near)
+    }
+    return ray.end
+  }
+  expect(endFor({ x: 200, y: 0 })).not.toBeNull()
+  expect(endFor({ x: 0, y: 200 })).toBeNull()
 })

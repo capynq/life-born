@@ -280,7 +280,7 @@ export class Picture {
     }
     puffs.paint(p, (c) => here.x(c), (r) => here.flat(r), from, Infinity)
     const whole = !(p instanceof NearScreen)
-    works.over(p, phase === 'foot')
+    works.over(p, phase === 'foot', this.scene.ports.calm)
     glass.over(p)
     if (whole) {
       glass.told(p, this.scene.near)
@@ -333,9 +333,10 @@ export class Picture {
     board.told(p, { x: (hull.x - near.fx) * near.z, y: (hull.y - near.fy) * near.z }, (slot, r) => ports.world?.(slot, r, nowS) ?? null)
     ports.dash.chart.paint(p)
     if (ports.input.seen) {
-      const { px, py, held, shows } = ports.input
-      const isFar = this.scene.glass.scan.ray.end !== null || (this.scene.phase === 'foot' && this.scene.works.beyond !== null)
-      paintPointer(p, px, py, held, shows * (isFar ? OUTREACH.cross : 1))
+      const { px, py, held, grips, shows } = ports.input
+      const { phase, works } = this.scene
+      const isFar = this.scene.glass.scan.ray.end !== null || (phase === 'foot' && works.beyond !== null)
+      paintPointer(p, px, py, held || grips, shows * (isFar ? OUTREACH.cross : 1), phase === 'foot' ? works.hands.grip.kind(works.hands) : undefined)
     }
   }
 

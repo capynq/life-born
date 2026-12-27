@@ -40,6 +40,9 @@ export class Input {
   /* When the last click came that no drawn button has taken: they answer whatever the setting. */
   private tapped = -Infinity
   held = false
+  /* The left button is down, whatever the setting: what his hands work with. Of its own it walks nobody anywhere. */
+  grips = false
+  private gripped = false
   /* The right button is down. */
   aim = false
   clicked = false
@@ -63,13 +66,18 @@ export class Input {
       this.at(e)
       if (e.button === 0) {
         this.tapped = performance.now()
+        this.grips = this.gripped = true
+        this.lost = false
+        this.pointing?.presses()
       }
       if (!this.on) {
+        /* His hands have it, or nothing does: it is answered in either case. */
+        this.tell(e.button === 0 ? BUTTONS[0] : undefined, false)
         return
       }
       if (e.button === 0) {
         this.held = true
-        this.lost = this.strayed = false
+        this.strayed = false
         this.clicked = true
       }
       this.tell(BUTTONS[e.button], false)
@@ -77,7 +85,7 @@ export class Input {
     })
     addEventListener('mouseup', (e: MouseEvent) => {
       if (e.button === 0) {
-        this.held = false
+        this.held = this.grips = false
       }
       if (this.on) {
         this.tell(BUTTONS[e.button], true)
@@ -95,8 +103,8 @@ export class Input {
       this.keys.clear()
       this.stale.clear()
       this.since.clear()
-      this.lost ||= this.held
-      this.held = false
+      this.lose()
+      this.gripped = false
       this.aim = false
       this.pointing?.ends()
     })
@@ -116,7 +124,7 @@ export class Input {
   /* The pointer leads his tools and his looks, whatever the setting: the mouse was moved of late, or what it aims is still held up. */
   get leads(): boolean {
     const { pointing } = this
-    pointing?.aimed(this.held || AIMED.some((k) => this.keys.has(k)))
+    pointing?.aimed(this.held || this.grips || AIMED.some((k) => this.keys.has(k)))
     return pointing?.on === true
   }
 
@@ -140,7 +148,7 @@ export class Input {
       return false
     }
     this.tapped = -Infinity
-    this.clicked = false
+    this.clicked = this.grips = this.gripped = false
     return true
   }
 
@@ -148,6 +156,13 @@ export class Input {
   click(): boolean {
     const was = this.clicked
     this.clicked = false
+    return was
+  }
+
+  /* So for his hands, whatever the setting. */
+  grip(): boolean {
+    const was = this.gripped
+    this.gripped = false
     return was
   }
 
@@ -159,13 +174,14 @@ export class Input {
   /* Nothing pressed for one scene reaches the next. */
   forget(): void {
     this.fresh.clear()
-    this.clicked = false
+    this.clicked = this.gripped = false
     this.tapped = -Infinity
   }
 
   /* The step is over, and a press that nothing took in it is gone: it does nothing later. In another `place` than before, a deed's key still held counts from its next press. */
   lapse(place = ''): void {
     this.fresh.clear()
+    this.gripped = false
     const at = PLACE_OF[place]
     if (at === undefined || at === this.place) {
       return
@@ -184,9 +200,15 @@ export class Input {
   /* So with all that is pressed, the buttons too: nobody let them go, and nobody hears of it. */
   drop(): void {
     this.letGo()
-    this.lost ||= this.held
-    this.held = this.aim = false
+    this.lose()
+    this.aim = false
     this.told.length = 0
+  }
+
+  /* The button is up, and nobody let it go. */
+  private lose(): void {
+    this.lost ||= this.held || this.grips
+    this.held = this.grips = false
   }
 
   private tell(code: string | undefined, up: boolean): void {
@@ -204,6 +226,10 @@ export class Input {
   private readonly at = (e: MouseEvent): void => {
     const x = e.clientX / this.cell()
     const y = e.clientY / this.cell()
+    /* It came up where the page did not hear of it. */
+    if (e.buttons === 0) {
+      this.lose()
+    }
     this.byMouse ||= this.on && Math.abs(x - this.px) + Math.abs(y - this.py) > 1
     this.px = x
     this.py = y

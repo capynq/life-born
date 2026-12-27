@@ -1,8 +1,8 @@
 import { bayer, clamp, hash, mix, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
-import { SEAM, SEAM_WAY, TORCH } from '../hands.constants'
+import { DUE, SEAM, SEAM_WAY } from '../hands.constants'
 import type { Place } from '../hullSpots'
-import { COLD_BEAD, GAP, PLATES } from '../things/inks.constants'
+import { COLD_BEAD, GAP, GLAD, PLATES } from '../things/inks.constants'
 import type { Item } from '../things/load'
 import { nearSeam } from './nearSeam'
 import { paintLoad } from '../things/load'
@@ -17,6 +17,12 @@ export interface Reach {
   x: number
   y: number
   held: boolean
+  /* It is up because the page lost the hand: nobody let go. */
+  lost?: boolean
+  /* False where the button never walks him. */
+  walks?: boolean
+  /* The pointer lies on her. */
+  ship?: boolean
   /* F, the key of the tool: down now, and just pressed. */
   key: boolean
   tooled?: boolean
@@ -95,39 +101,21 @@ export class Seam {
     return out
   }
 
-  /* The open place nearest to a hand: there one begins, and so it is one's own hand that says where the seam will end. */
+  /* The open place nearest to a hand. */
   start(x: number, y: number): Spot {
     return this.way[this.index(x, y, FAR)]
+  }
+
+  /* Where a flame that runs by itself begins: nearest to his hand, but on a whole gap `off` of its length along from there. So it is his own hand, and a little chance, that say where the seam will end. */
+  begins(x: number, y: number, off: number): Spot {
+    const n = this.way.length
+    const q = this.index(x, y, FAR)
+    return this.way[this.left < n ? q : (q + Math.round(off * n) + n) % n]
   }
 
   nearest(x: number, y: number, r: number): Spot | null {
     const k = this.way[this.index(x, y, 1.2)]
     return Math.hypot(k.x - x, k.y - y) < r ? k : null
-  }
-
-  /* `d` cells on from a place under a push (wx, wy): to an open place close by that lies there, else along the seam, whichever way it bends. */
-  along(at: Spot, wx: number, wy: number, d: number): Spot {
-    const { way } = this
-    const open = this.start(at.x, at.y)
-    const far = Math.hypot(open.x - at.x, open.y - at.y)
-    if (this.left > 0 && far < TORCH.snap && (open.x - at.x) * wx + (open.y - at.y) * wy > 0.2 * far) {
-      return toward(at, open, d)
-    }
-    const q = this.index(at.x, at.y, 0)
-    const n = way.length
-    let to = q
-    let most = 0.2
-    for (const e of [-1, 1]) {
-      const next = way[(q + e * 2 + n) % n]
-      const dx = next.x - way[q].x
-      const dy = next.y - way[q].y
-      const v = (dx * wx + dy * wy) / (Math.hypot(dx, dy) || 1)
-      if (v > most) {
-        most = v
-        to = (q + e + n) % n
-      }
-    }
-    return to === q ? at : toward(at, way[to], d)
   }
 
   /* The flame is here; true while there was still something open under it. */
@@ -159,13 +147,32 @@ export class Seam {
     return this.gone > SEAM.gone
   }
 
-  paint(p: Screen, x: number, y: number, t: number): void {
+  /* It has just been closed: a light runs once round it. */
+  private runs(p: Screen, x: number, y: number): void {
+    const f = this.gone / DUE.runS
+    if (this.left > 0 || f >= 1) {
+      return
+    }
+    const n = this.way.length
+    const from = Math.max(0, this.end + f - DUE.runs)
+    for (let k = Math.floor(from * n); k <= (this.end + f) * n; k++) {
+      const at = this.way[k % n]
+      p.glow(x + at.x, y + at.y, 4, GLAD, 0.34, 4)
+      p.add(Math.round(x + at.x), Math.round(y + at.y), 255, 250, 230, 0.8)
+    }
+  }
+
+  /* `calm`: nothing runs. */
+  paint(p: Screen, x: number, y: number, t: number, calm = false): void {
     const show = clamp((SEAM.gone - this.gone) / SEAM.fades)
     if (show > 0.99) {
       paintLoad(p, this.item, x, y + 2, t)
     }
     if (p.fine > 1) {
       nearSeam(p, this.way, this.bead, { x, y, t, show }, beadInk)
+      if (!calm) {
+        this.runs(p, x, y)
+      }
       return
     }
     this.way.forEach((k, q) => {

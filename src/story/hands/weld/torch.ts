@@ -9,8 +9,7 @@ import type { HullSpots } from '../hullSpots'
 import { Melting, type Flame } from './melting'
 import { toward, type Seam, type Spot } from './seam'
 
-
-/* Welding: hold, and go along the seam. By hand the flame follows the pointer, by key the way one pushes. */
+/* Welding: hold, and the flame runs along the seam by itself. A hand that leads it along is only faster. */
 export class Torch implements Answerer {
   private due = 0
   private n = 0
@@ -45,12 +44,17 @@ export class Torch implements Answerer {
     return this.reach(seam) < TORCH.near
   }
 
-  /* The flame at the gap nearest to him, or under the pointer. */
+  /* The flame at the gap under the pointer, or by chance somewhere near him along it. */
   kindle(seam: Seam, { x, y, mouse }: Lead): Flame {
     const h = this.spots.at(seam.part)
     const { pilot, here } = this.bench
-    const s = seam.start(pilot.col + Math.cos(pilot.look) * TORCH.eyes - h.x, seenAt(here, pilot) - ARM.breast + Math.sin(pilot.look) * TORCH.eyes - h.y)
-    return { seam, x: mouse ? x : h.x + s.x, y: mouse ? y : h.y + s.y, hot: false, mouse }
+    const eyes = { x: pilot.col + Math.cos(pilot.look) * TORCH.eyes, y: seenAt(here, pilot) - ARM.breast + Math.sin(pilot.look) * TORCH.eyes }
+    const from = mouse ? { x, y } : eyes
+    const near = seam.start(from.x - h.x, from.y - h.y)
+    const on = mouse && Math.hypot(near.x + h.x - x, near.y + h.y - y) < TORCH.snap
+    const chance = hash(Math.round(pilot.col) * 31 + Math.round(pilot.row) * 7 + seam.cut, 86) - 0.5
+    const s = on ? near : seam.begins(from.x - h.x, from.y - h.y, chance * TORCH.strays)
+    return { seam, x: h.x + s.x, y: h.y + s.y, hot: false, mouse, hand: { x, y }, led: 0 }
   }
 
   /* `keyed`: it burns as long as the key is down, though the pointer leads it. */
@@ -76,18 +80,6 @@ export class Torch implements Answerer {
     return open !== undefined && this.lies(open) ? open : undefined
   }
 
-  /* By the key at that seam; true if there is one. A pointer that leads and lies on her there leads the flame. */
-  strike(pointer: Spot | null = null): boolean {
-    const seam = this.within
-    if (seam === undefined) {
-      return false
-    }
-    const h = this.spots.at(seam.part)
-    const led = pointer !== null && Math.hypot(pointer.x - h.x, pointer.y - h.y) < TORCH.near
-    this.light(seam, led ? pointer : null, true)
-    return true
-  }
-
   burn(w: Flame, by: Lead, dt: number): void {
     const h = this.spots.at(w.seam.part)
     const { pilot } = this.bench
@@ -102,8 +94,15 @@ export class Torch implements Answerer {
 
   private lead(dt: number, w: Flame, h: Spot, by: Lead): void {
     const own = { x: w.x - h.x, y: w.y - h.y }
-    const hand = { x: by.x - h.x, y: by.y - h.y }
-    const to = w.mouse && by.mouse ? toward(own, w.seam.nearest(hand.x, hand.y, TORCH.snap) ?? hand, TORCH.hand * dt) : w.seam.along(own, by.wx, by.wy, TORCH.push * dt)
+    const { x, y } = by
+    w.led -= dt
+    if (w.mouse && by.mouse && Math.hypot(x - w.hand.x, y - w.hand.y) > TORCH.stirs) {
+      w.hand = { x, y }
+      w.led = TORCH.led
+    }
+    const near = w.seam.start(x - h.x, y - h.y)
+    const led = w.led > 0 && Math.hypot(near.x + h.x - x, near.y + h.y - y) < TORCH.snap
+    const to = toward(own, led ? near : w.seam.start(own.x, own.y), (led ? TORCH.hand : TORCH.own) * dt)
     w.x = h.x + to.x
     w.y = h.y + to.y
   }

@@ -28,6 +28,8 @@ export interface OnFoot {
   pull(dx: number, dy: number): void
   /* The left button goes down and is led from place to place, each asked for anew every frame, until `till`. */
   lead(at: () => { x: number; y: number }, seconds: number, till: () => boolean): void
+  /* With "Mouse control" off: the pointer goes to a place of the station, and the left button down or up. */
+  hand(x: number, y: number, down?: boolean): void
   paint(): Screen
 }
 
@@ -36,10 +38,11 @@ export function onFoot(kept = newStation(0), calm = false, more: Partial<Station
   const keys = new Set<string>()
   const fresh = new Set<string>()
   const input = {
-    mx: 0, my: 0, seen: false, byMouse: false, held: false, clicked: false,
+    mx: 0, my: 0, seen: false, byMouse: false, held: false, clicked: false, mouse: true, leads: false, grips: false, gripped: false, lost: false, shows: 1,
     down: (a: string, b = a) => (keys.has(a) || keys.has(b) ? 1 : 0), took: (code: string) => fresh.delete(code),
     click() { const was = this.clicked; this.clicked = false; return was },
-    forget() { fresh.clear(); this.clicked = false },
+    grip() { const was = this.gripped; this.gripped = false; return was },
+    forget() { fresh.clear(); this.clicked = this.gripped = false },
   }
   const given: string[] = []
   const did: string[] = []
@@ -71,6 +74,7 @@ export function onFoot(kept = newStation(0), calm = false, more: Partial<Station
         scene.step(1 / 120)
         /* As the page does: what nothing took in its step is gone. */
         fresh.clear()
+        input.gripped = false
         if (each?.() === true) {
           return
         }
@@ -103,6 +107,11 @@ export function onFoot(kept = newStation(0), calm = false, more: Partial<Station
       }
       input.held = false
       rig.go(0.05)
+    },
+    hand(x, y, down) {
+      point(x, y)
+      const presses = down === true && !input.grips
+      Object.assign(input, { mouse: false, leads: true, grips: down ?? input.grips, gripped: input.gripped || presses, lost: presses ? false : input.lost })
     },
     paint: () => {
       scene.paint(screen, 0)

@@ -1,6 +1,6 @@
 import type { Blow, Target } from '../../force/force'
 import type { Cell } from '../../land/here'
-import type { Seam } from './seam'
+import type { Seam, Spot } from './seam'
 import type { Torch } from './torch'
 
 export interface Flame {
@@ -9,12 +9,16 @@ export interface Flame {
   y: number
   hot: boolean
   mouse: boolean
+  /* Where the hand was last, and how many seconds more it leads. */
+  hand: Spot
+  led: number
 }
 
 /* A seam of her hull, as it answers heat. */
 export class Melting implements Target {
   /* Welding is what a press on a seam has always been. */
   readonly atOnce = true
+  readonly either = true
   flame: Flame | null = null
 
   constructor(private readonly torch: Torch, readonly seam: Seam, readonly stand: Cell, readonly off: number) {}

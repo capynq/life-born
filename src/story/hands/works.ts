@@ -121,12 +121,17 @@ export class Works {
 
   reach(input: Input, wx: number, wy: number): Reach {
     const { view } = this.bench.here
-    return { x: input.mx - view.sx + view.cx, y: input.my - view.sy + view.cy, held: input.held, hovers: input.mouse || input.leads, leads: input.leads, key: input.down(KEYS.tool[0]) === 1, tooled: input.took(KEYS.tool[0]), pressed: input.took(KEYS.hand[0]), wx, wy, pick: KEYS.choose.findIndex((k) => input.took(k)) }
+    return { x: input.mx - view.sx + view.cx, y: input.my - view.sy + view.cy, held: input.held || input.grips, lost: input.lost, walks: input.mouse, hovers: input.mouse || input.leads, leads: input.leads, key: input.down(KEYS.tool[0]) === 1, tooled: input.took(KEYS.tool[0]), pressed: input.took(KEYS.hand[0]), wx, wy, pick: KEYS.choose.findIndex((k) => input.took(k)) }
   }
 
   /* Where his reach ends on the way to what the pointer is on, if that is too far for the tool F is now; else null. */
   get beyond(): { x: number; y: number } | null {
-    const { line, hands: { afar } } = this
+    const { line, hands } = this
+    const { afar } = hands
+    const arm = hands.grip.end(hands)
+    if (arm !== null) {
+      return arm
+    }
     return line.free ? (line.aim.beyond ? line.aim.toward(line.hand) : null) : afar.end
   }
 
@@ -146,8 +151,8 @@ export class Works {
     paintRod(p, this.hands.rod, this.bench, this.hands.t)
   }
 
-  over(p: Screen, afoot: boolean): void {
-    paintOver(p, this.hands, this.bench, afoot)
+  over(p: Screen, afoot: boolean, calm = false): void {
+    paintOver(p, this.hands, this.bench, afoot, calm)
     if (afoot) {
       const { line, beyond, bench: { here } } = this
       paintGroundLine(p, line, here, this.hands.t)

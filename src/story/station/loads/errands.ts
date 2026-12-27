@@ -1,23 +1,29 @@
 import type { Input } from '../../flight/input'
+import type { Habit } from '../../gear/habit'
 import { Passed } from '../../base/passed'
 import type { Fault } from '../faults/faultPlan'
 import type { Faults } from '../faults/faults'
 import type { Plan, Spot } from '../plans/plan'
 import type { Relay } from '../relay/relay'
+import { SOCKET } from '../faults/faults.constants'
 import { SETS } from '../relay/relay.constants'
 import { risesTo } from '../walk/leap'
 import { standAt } from '../walk/roads'
 import { still, type Asked, type Walker } from '../walk/walker'
-import { isJob, type Job, type Yard } from '../yard/yard'
+import { isJob, type Job } from './jobs'
+import type { Yard } from '../yard/yard'
 import type { Carry } from './carry'
 import { ARM, type Load } from './carry.constants'
 import { WEIGHT } from '../weight/weight.constants'
+import type { Place } from '../../flight/point/paintPlaces'
+import { PLACES } from '../../flight/point/pointer.constants'
+import type { Under } from './byHand'
 import type { StationLine } from '../line/stationLine'
 import type { Lies, Lying } from './lying'
 import { KEYS, MOVES } from '../../flight/keys.constants'
 
 /* What his hand goes to: a thing, his ship, the bare end of a rod, a box that wants a cell, a line somebody left, or work at the yard. */
-type Goal = Load | 'line' | 'ship' | 'rod' | 'socket' | Job
+export type Goal = Load | 'line' | 'ship' | 'rod' | 'socket' | Job
 
 interface With {
   walker: Walker
@@ -28,11 +34,15 @@ interface With {
   yard: Yard | null
   faults: Faults | null
   input: Input
+  habit?: Habit
   /* An act the hints show was done. */
   did(act: 'take' | 'set' | 'weld' | 'aboard'): void
   /* He is back in her. */
   done(): void
 }
+
+/* So near a place the pointer is on what lies there, and on what is torn. */
+const POINT = { chart: 14, thing: 11, torn: 15 } as const
 
 const near = (a: Spot, b: Spot, r: number): boolean => Math.hypot(a.x - b.x, a.y - b.y) < r
 
@@ -153,6 +163,7 @@ export class Errands {
   private takes(reach: Goal | null): boolean {
     const { above, at: { walker } } = this
     if (reach !== null) {
+      this.at.habit?.did('keys')
       this.does(reach)
     } else if (above !== null) {
       this.leapFor(above)
@@ -164,21 +175,67 @@ export class Errands {
     return false
   }
 
+  /* What lies under the pointer for his hands or his flame, and whether he reaches it from here; his ship only while he has something for her. */
+  under(at: Spot): Under | null {
+    const { line: { find }, carry, yard, faults, walker } = this.at
+    const box = this.hungry(at, ARM.beside)
+    if (box !== null) {
+      return { what: 'socket', far: !near(box.at, walker.middle, SOCKET.reach), at: box.at }
+    }
+    const torn = faults?.tornAt(at, POINT.torn) ?? null
+    if (torn !== null) {
+      return { what: 'torn', far: faults?.torn(walker) !== torn, at: torn.at }
+    }
+    const thing = this.thingAt(at)
+    if (thing !== undefined) {
+      return { what: thing.load, far: !near(thing, walker.middle, ARM.reach), at: { x: thing.x, y: thing.y } }
+    }
+    const work = yard?.work.over(at)
+    if (work !== undefined) {
+      return { what: work.job, far: !yard?.work.reaches(work, walker), at: { x: work.x, y: work.y } }
+    }
+    if (find.near(at, ARM.beside)) {
+      return { what: 'line', far: !this.there('line'), at: find.reel }
+    }
+    const { wants } = this
+    if (wants !== null && near(wants, at, SETS.point)) {
+      return { what: 'rod', far: !this.byRod, at: wants }
+    }
+    return carry.hers && this.onShip(at) ? { what: 'ship', far: !this.byShip, at: this.plan.dock } : null
+  }
+
+  /* Where what he has with him belongs, as far as he is by it; the open seats of a plate are drawn of themselves. */
+  get takers(): readonly Place[] {
+    const { walker: { middle }, carry } = this.at
+    const box = this.hungry(middle, SOCKET.near)
+    const { wants, plan: { dock } } = this
+    const out = [box?.at, wants !== null && near(wants, middle, SETS.near) ? wants : undefined, carry.hers && this.byShip ? { x: dock.x, y: dock.y, r: PLACES.her } : undefined]
+    return out.filter((k) => k !== undefined)
+  }
+
+  private thingAt(at: Spot): Lies | undefined {
+    return this.at.lying.all.find((k) => near(k, at, k.load === 'chart' ? POINT.chart : POINT.thing))
+  }
+
+  private onShip({ x, y }: Spot): boolean {
+    const { dock } = this.plan
+    return Math.abs(x - dock.x) < 24 && Math.abs(y - dock.y) < 46
+  }
+
   private point(at: Spot): void {
     if (this.hungry(at, ARM.beside) !== null) {
       this.goal = 'socket'
       this.walks(at)
       return
     }
-    const thing = this.at.lying.all.find((k) => near(k, at, k.load === 'chart' ? 14 : 11))
+    const thing = this.thingAt(at)
     const work = thing === undefined ? (this.at.yard?.pointed(at) ?? null) : null
     if (work !== null) {
       this.goal = work.job
       this.at.walker.go(work.stand.x, work.stand.y)
       return
     }
-    const { dock } = this.plan
-    const ship = Math.abs(at.x - dock.x) < 24 && Math.abs(at.y - dock.y) < 46
+    const ship = this.onShip(at)
     const { wants } = this
     const rod = wants !== null && near(wants, at, SETS.point)
     const left = this.at.line.find.near(at, ARM.beside)
@@ -216,10 +273,11 @@ export class Errands {
     }
   }
 
-  private does(what: Goal): void {
+  /* `by`: where he took hold of it, else what is nearest to him. */
+  does(what: Goal, by?: Spot): void {
     const { wants, at: { did, done, carry } } = this
     if (isJob(what)) {
-      this.lends(what)
+      this.lends(what, by)
       return
     }
     if (what === 'socket') {
@@ -244,14 +302,14 @@ export class Errands {
       this.at.line.takes()
       return
     }
-    if (this.at.lying.take(what, this.at.walker.middle)) {
+    if (this.at.lying.take(what, by ?? this.at.walker.middle)) {
       did('take')
     }
   }
 
   /* A hand for the folk of the yard. */
-  private lends(job: Job): void {
-    if (this.at.yard?.does(job, this.at.walker) === true) {
+  private lends(job: Job, by?: Spot): void {
+    if (this.at.yard?.does(job, this.at.walker, by) === true) {
       this.at.did(job === 'gap' ? 'weld' : job === 'seat' ? 'set' : 'take')
     }
   }

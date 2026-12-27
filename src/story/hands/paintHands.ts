@@ -10,6 +10,7 @@ import { FLAME, GLAD, PULL, SHADE, WARM } from './things/inks.constants'
 import type { Hands } from './hands'
 import { isBall, paintLoad, type Thing } from './things/load'
 import { paintPoured } from './things/water'
+import { paintDue } from './weld/paintDue'
 
 /* From the ground's picture to the screen. */
 const right = (here: Here, x: number): number => here.x(x)
@@ -49,12 +50,13 @@ function paintWarm(p: Screen, h: Hands, { here }: Bench): void {
   const r = 7 + breath * 1.5
   const open = h.spots.open(kind)
   for (const k of open.length > 0 || kind === 'iron' ? open : (['hatch'] as const)) {
+    const on = k === h.grip.over
     const at = h.spots.at(k)
     const x = right(here, at.x)
     const y = down(here, at.y)
-    p.glow(x, y, 14, WARM, 0.34 + 0.22 * breath, 5)
+    p.glow(x, y, on ? 19 : 14, WARM, on ? 0.85 : 0.34 + 0.22 * breath, 5)
     if (p.fine > 1) {
-      ringOf(p, { x, y, rx: r, ry: r * 0.8, dashes: 4, much: 0.33, turned: h.t * 0.4 }, WARM, 0.9)
+      ringOf(p, { x, y, rx: r, ry: r * 0.8, dashes: on ? 1 : 4, much: on ? 1 : 0.33, turned: h.t * 0.4 }, WARM, 0.9)
       continue
     }
     for (let a = 0; a < 36; a++) {
@@ -124,7 +126,6 @@ function paintFlame(p: Screen, { flame }: Hands, bench: Bench, feet: number): vo
   p.disc(x, y, flame.hot ? 1 : 0, [255, 253, 240])
 }
 
-/* What is seen over everything that stands there: her seams, what would take a thing, what is on its way, and the flame. */
 /* The one thing E would do, ringed. */
 function paintRinged(p: Screen, { ringed, t }: Hands, { here }: Bench): void {
   if (ringed !== null) {
@@ -134,11 +135,15 @@ function paintRinged(p: Screen, { ringed, t }: Hands, { here }: Bench): void {
   }
 }
 
-export function paintOver(p: Screen, h: Hands, bench: Bench, afoot: boolean): void {
+/* What is seen over everything that stands there: her seams, what would take a thing, what is on its way, and the flame. */
+export function paintOver(p: Screen, h: Hands, bench: Bench, afoot: boolean, calm = false): void {
   const { here, pilot } = bench
+  if (afoot) {
+    paintDue(p, h, here)
+  }
   for (const k of h.spots.seams) {
     const at = h.spots.at(k.part)
-    k.paint(p, right(here, at.x), down(here, at.y), h.t)
+    k.paint(p, right(here, at.x), down(here, at.y), h.t, calm)
   }
   if (h.hold.glad > 0) {
     const at = h.spots.at('hatch')

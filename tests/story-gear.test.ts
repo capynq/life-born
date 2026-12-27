@@ -301,13 +301,14 @@ describe('gear in the hands', () => {
     const ball: Thing = { kind: 'water', shape: 0, id: NO_ID, col: s.pilot.col + 20, row: s.pilot.row, air: null }
     s.works.bench.yard.things.push(ball)
     expect(s.hands.pickAt(ball.col, seenAt(s.here, ball) - 2)).toBeNull()
-    s.hands.spots.seams.push(new Seam('window', { kind: 'iron', shape: 0, id: NO_ID }))
+    const seam = new Seam('window', { kind: 'iron', shape: 0, id: NO_ID })
+    s.hands.spots.seams.push(seam)
     const at = s.hands.spots.at('window')
     const stand = s.hands.spots.stand('window')
     s.pilot.put({ col: stand.col + 60, row: stand.row + 20 }, null)
     s.hands.press(at.x, at.y, false)
     s.run(5, { ...at, held: true })
-    expect(s.hands.busy).toBe(true)
+    expect(seam.left).toBe(0)
     expect(Math.hypot(s.pilot.col - stand.col, s.pilot.row - stand.row)).toBeLessThan(30)
   })
 
@@ -426,7 +427,7 @@ describe('gear in the hands', () => {
     }
   })
 
-  test('with another thing in hand that answers a seam by him is welded unless that thing is at hand', () => {
+  test('a seam by him is welded whatever else answers the thing in his hand', () => {
     const run = (near: boolean, held: number): { seam: boolean; used: boolean } => {
       const s = scene(bar())
       s.hands.spots.seams.push(new Seam('window', { kind: 'iron', shape: 0, id: NO_ID }))
@@ -440,7 +441,7 @@ describe('gear in the hands', () => {
       s.run(held, { key: true })
       return { seam: first || s.hands.use.target instanceof Melting, used }
     }
-    expect(run(true, 1)).toEqual({ seam: false, used: true })
+    expect(run(true, 1)).toEqual({ seam: true, used: false })
     expect(run(false, 1)).toEqual({ seam: true, used: false })
   })
 

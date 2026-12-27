@@ -16,6 +16,8 @@ export class Stage {
   t = 0
   /* It is done with the mouse: its pointer is seen. */
   mouse = false
+  /* It draws the thing along. */
+  draws = false
   /* It is only pointed with, and a key does it. */
   aims = false
   /* What he has in his hands, or is about to take. */

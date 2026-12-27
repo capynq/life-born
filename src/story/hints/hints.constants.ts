@@ -32,11 +32,11 @@ export const MANNERS: Record<Act, Manner> = {
   brake: { mouse: { key: 's', how: 'hold' }, keys: { key: 's', how: 'hold' }, sign: 'rest' },
   walk: { mouse: { key: 'left', how: 'press' }, keys: { key: 'wasd', how: 'press' } },
   take: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'up' },
-  set: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
-  weld: { mouse: { key: 'left', how: 'move' }, keys: { key: 'f', how: 'hold', and: 'wasd' }, sign: 'spark' },
+  set: { mouse: { key: 'left', how: 'pull' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
+  weld: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'f', how: 'hold' }, sign: 'spark' },
   scoop: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'drop' },
   give: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
-  stow: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'ship' },
+  stow: { mouse: { key: 'left', how: 'pull' }, keys: { key: 'e', how: 'press' }, sign: 'ship' },
   aboard: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'ship' },
   sleep: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'space', how: 'hold' }, sign: 'moon' },
   lift: { mouse: { key: 'wasd', how: 'press' }, keys: { key: 'wasd', how: 'press' }, sign: 'ship' },
@@ -63,13 +63,16 @@ export const MANNERS: Record<Act, Manner> = {
   line: { mouse: { key: 'f', how: 'hold', and: 'aim' }, keys: { key: 'f', how: 'hold', and: 'aim' }, sign: 'hook' },
   shock: { mouse: { key: 'f', how: 'hold', and: 'wasd' }, keys: { key: 'f', how: 'hold', and: 'wasd' }, sign: 'bolt' },
   reel: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'hook' },
-  melt: { mouse: { key: 'left', how: 'move' }, keys: { key: 'f', how: 'hold' }, sign: 'spark' },
+  melt: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'f', how: 'hold' }, sign: 'spark' },
   steer: { mouse: { key: 'wasd', how: 'hold' }, keys: { key: 'wasd', how: 'hold' }, sign: 'home' },
   visit: { mouse: { key: 'left', how: 'press' }, keys: { key: 'wasd', how: 'hold' }, sign: 'home' },
   bound: { mouse: { key: 'space', how: 'press' }, keys: { key: 'space', how: 'press' }, sign: 'arc' },
   aside: { mouse: { key: 'wasd', how: 'press' }, keys: { key: 'wasd', how: 'press' }, sign: 'arc' },
   dismount: { mouse: { key: 'e', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
 }
+
+/* The work of his hands. The left button does it whatever the setting, and its sign shows that alone, or the key alone to one who does it by the keys. */
+export const BY_HAND: ReadonlySet<Act> = new Set<Act>(['take', 'set', 'stow', 'weld', 'scoop', 'douse', 'lay', 'melt'])
 
 /* Several keys that are drawn as one. */
 export const TOGETHER: Partial<Record<Key, readonly Key[]>> = { wasd: ['w', 'a', 's', 'd'], ad: ['a', 'd'], zoom: ['minus', 'equal'] }

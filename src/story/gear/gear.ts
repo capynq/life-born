@@ -1,4 +1,5 @@
 import type { Force, Target } from '../force/force'
+import { Habit } from './habit'
 import { PIECES, PILOT_PLACES, ROW, SHIP_PLACES, STAGES, type GearRow, type Place } from './pieces.constants'
 
 /* As a save keeps it. */
@@ -26,6 +27,8 @@ export class Gear {
   private stages: Record<string, number> = {}
   private hatch: string[] = []
   private taken: Place = ROW[0]
+  /* Whether the signs show him the mouse or the key for the work of his hands. */
+  readonly habit = new Habit()
   private changed = false
 
   constructor(readonly table: Readonly<Record<string, GearRow>> = PIECES) {

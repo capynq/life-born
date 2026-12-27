@@ -1,3 +1,4 @@
+import { toward } from '../../hands/weld/seam'
 import type { Spot } from '../plans/plan'
 import type { Make } from '../ships/make'
 import { RIM } from './yard.constants'
@@ -68,21 +69,37 @@ export class Rim {
     return this.way[out]
   }
 
-  /* `d` cells on from a place, the way that lies nearer to a push. */
-  along(at: Spot, wx: number, wy: number, d: number): Spot {
+  /* Which place of the way that is open yet comes next from one, on either side; -1 when all is closed. */
+  private next(from: number): number {
+    let best = -1
+    this.bead.forEach((h, k) => {
+      if (h === 0 && (best < 0 || Math.abs(k - from) < Math.abs(best - from))) {
+        best = k
+      }
+    })
+    return best
+  }
+
+  /* That end of what is open which is nearer to a place: from there one goes along all of it without turning back. */
+  end(x: number, y: number): Spot {
+    const { way, bead } = this
+    const [a, b] = [way[Math.max(0, bead.indexOf(0))], way[Math.max(0, bead.lastIndexOf(0))]]
+    return Math.hypot(a.x - x, a.y - y) <= Math.hypot(b.x - x, b.y - y) ? a : b
+  }
+
+  /* `d` cells on along the way to what is open next. */
+  onward(at: Spot, d: number): Spot {
     const { way } = this
-    const n = way.indexOf(this.nearest(at.x, at.y))
-    const goes = (e: number): number => {
-      const to = way[Math.max(0, Math.min(way.length - 1, n + e * 3))]
-      return to.x === way[n].x && to.y === way[n].y ? 0 : ((to.x - way[n].x) * wx + (to.y - way[n].y) * wy) / Math.hypot(to.x - way[n].x, to.y - way[n].y)
+    let spot = at
+    for (let left = d; left > 0; left--) {
+      const n = way.indexOf(this.nearest(spot.x, spot.y))
+      const to = this.next(n)
+      if (to < 0) {
+        return spot
+      }
+      spot = toward(spot, way[n + Math.sign(to - n) * Math.min(Math.abs(to - n), 2)], Math.min(1, left))
     }
-    const [back, on] = [goes(-1), goes(1)]
-    if (Math.max(back, on) < 0.2) {
-      return at
-    }
-    const to = way[Math.max(0, Math.min(way.length - 1, n + (on >= back ? 2 : -2)))]
-    const far = Math.hypot(to.x - at.x, to.y - at.y) || 1
-    return { x: at.x + ((to.x - at.x) * Math.min(far, d)) / far, y: at.y + ((to.y - at.y) * Math.min(far, d)) / far }
+    return spot
   }
 
   cool(dt: number): void {

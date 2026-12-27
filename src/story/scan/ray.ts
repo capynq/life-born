@@ -2,6 +2,7 @@ import { clamp, mix, smooth, turnTo, type RGB } from '../base/math'
 import type { Screen } from '../base/screen'
 import { Soft } from '../base/soft'
 import { castTo } from '../flight/point/cast'
+import { NEARBY } from '../flight/point/pointing.constants'
 import { paintBeyond } from '../flight/point/paintBeyond'
 import { ROUND_HOLO } from '../grow/grow.constants'
 import { paintBow, paintPlaceOf } from '../grow/sockets'
@@ -16,6 +17,8 @@ import { DONE, GLASS, SIZE, TELLS } from './scan.constants'
 const FAN = { most: 26, none: 20, far: 84, part: 0.62 } as const
 const EDGE = { side: 50, top: 46, foot: 42 } as const
 const SIGN = 13
+/* How often in a second it looks for what lies beyond its light. */
+const ASKS = 10
 
 export interface Spot {
   x: number
@@ -42,6 +45,7 @@ export class Ray {
   age = 0
   t = 0
   private look: Look | null = null
+  private beyond = false
   private readonly x = new Soft(0, 12)
   private readonly y = new Soft(0, 12)
   private readonly a = new Soft(0, 16)
@@ -57,6 +61,7 @@ export class Ray {
     if (look === null) {
       this.sight = null
       this.near = []
+      this.beyond = false
       if (up < 0.03) {
         this.look = null
       }
@@ -66,8 +71,17 @@ export class Ray {
     this.look = look
     this.near = near(look)
     this.take(pick(look, this.near, this.sight?.id ?? ''), dt)
+    if (first || Math.floor(this.t * ASKS) !== Math.floor((this.t - dt) * ASKS)) {
+      this.beyond = this.reads(look, near)
+    }
     this.aim(dt, look, first)
     return true
+  }
+
+  /* Something that can be read lies by a pointer beyond the light. */
+  private reads(l: Look, near: (look: Look) => readonly Sight[]): boolean {
+    const { aim } = l
+    return aim !== null && this.sight === null && Math.hypot(aim.x - l.x, aim.y - l.y) > l.reach && pick(l, near({ ...l, x: aim.x, y: aim.y, reach: NEARBY.reads }), '') !== null
   }
 
   private take(to: Sight | null, dt: number): void {
@@ -100,10 +114,10 @@ export class Ray {
     }
   }
 
-  /* Where the light ends on the way to a pointer that lies too far, with nothing by it that can be read; else null. */
+  /* Where the light ends on the way to what can be read by a pointer that lies too far; null where nothing is there or it is within the light. */
   get end(): Spot | null {
-    const { look, sight } = this
-    return look?.aim == null || sight !== null || Math.hypot(look.aim.x - look.x, look.aim.y - look.y) <= look.reach ? null : castTo(look, look.aim, 0, look.reach)
+    const { look } = this
+    return look?.aim == null || !this.beyond ? null : castTo(look, look.aim, 0, look.reach)
   }
 
   /* `hand`: where on the picture it begins. */

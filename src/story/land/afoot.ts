@@ -2,8 +2,7 @@ import type { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
 import { Passed } from '../base/passed'
 import { MOVES } from '../flight/keys.constants'
-import { groundAt } from '../hands/bench'
-import { ARM } from '../hands/hands.constants'
+import { isIdle } from '../hands/press/idle'
 import type { Works } from '../hands/works'
 import type { Reach } from '../hands/weld/seam'
 import { newGrown } from '../leap/grown'
@@ -100,26 +99,24 @@ export class Afoot {
     const { hands } = works
     this.keeps(will, input, hands)
     const spent = this.pant(dt, works)
-    const asked = works.reach(input, will.x, will.y)
+    const asked = { ...works.reach(input, will.x, will.y), ship: onShip(input.mx, input.my) }
+    const gripped = !input.mouse && input.grip()
     const ship = will.click !== null && onShip(will.click.x, will.click.y)
     this.keyed = asked.pressed ? 0 : this.keyed + dt
     this.later(will, ship, asked)
     const reach = { ...asked, pick: this.picked, held: asked.held && this.wish === null, pressed: this.keyed < CHAIN.early }
     const blocked = (col: number, row: number): boolean => this.blockedBy(works, col, row)
-    this.lined = works.line.step(dt, will, reach, this.springs, door, blocked)
-    if (this.lined || this.springs.step(dt, will, reach, works, will.click !== null && this.takesHold(will.click, works, reach, ship), door, blocked)) {
+    /* The rope and the springs are pulled at only where the setting gives them the button. */
+    const drawn = { ...reach, held: input.held && this.wish === null }
+    this.lined = works.line.step(dt, will, drawn, this.springs, door, blocked)
+    if (this.lined || this.springs.step(dt, will, drawn, works, will.click !== null && this.takesHold(will.click, works, reach, ship), door, blocked)) {
       this.home.stop()
       this.leads = false
       hands.ride(dt)
       return false
     }
     this.keyed = Infinity
-    if (will.click !== null) {
-      this.point(will.click, works, reach, ship)
-    } else if (this.wish !== null) {
-      this.fulfil(works, this.wish)
-    }
-    this.wish = null
+    this.asks(will, works, reach, ship, gripped)
     this.goOn(will)
     /* Without hoops he cannot leap. */
     if (will.act && !pilot.springs && !hands.busy) {
@@ -150,6 +147,20 @@ export class Afoot {
       return true
     }
     return false
+  }
+
+  /* The button went down, or he was told something while he was in the air. */
+  private asks({ click }: Will, works: Works, reach: Reach, ship: boolean, gripped: boolean): void {
+    const { wish } = this
+    const { hands } = works
+    if (click !== null) {
+      this.point(click, works, reach, ship)
+    } else if (gripped) {
+      hands.grip.press(hands, reach.x, reach.y, reach.ship === true)
+    } else if (wish !== null) {
+      this.fulfil(works, wish)
+    }
+    this.wish = null
   }
 
   /* While he is on his way to what E set him to, the keys that were down then do not walk him. The way home sees to its own. */
@@ -307,11 +318,4 @@ export class Afoot {
     }
     return [{ row: this.pilot.row, paint }]
   }
-}
-
-/* There is nothing for the hands just there: nothing that gear answers, no thing on the ground, and he bears none. */
-function isIdle({ bench, hands }: Works, { x, y }: Reach): boolean {
-  const { held, nearby } = hands
-  const free = held.item === null || (held.item.kind === 'gleam' && Math.hypot(x - held.at.x, y - held.at.y) > ARM.own)
-  return free && hands.pickAt(x, y) === null && nearby.at(x, y) === null && bench.water(groundAt(bench.here, x, y)) === null
 }

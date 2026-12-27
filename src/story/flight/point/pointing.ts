@@ -43,6 +43,12 @@ export class Pointing {
     }
   }
 
+  /* A press points too, though the mouse did not move. */
+  presses(): void {
+    this.led = true
+    this.last = this.now()
+  }
+
   ends(): void {
     this.led = false
     this.known = false

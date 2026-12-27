@@ -29,7 +29,7 @@ const onHer = (at: Placing, goal: Goal, aside = 0): Cue => ({ ...at.onHull(goal 
 function toHer({ works: { hands: { fits, spots } } }: LandScene, at: Placing, { kind }: Item): Cue | null {
   const to = fits !== null && fits !== 'hatch' ? fits : (spots.open(kind).at(0) ?? 'hatch')
   const on = onHer(at, to, isPiece(kind) ? OVER.aside : 0)
-  return fits === to ? on : (at.led(on, spots.stand(to), GROUND_CUE.stand) ?? (fits === null ? null : onHer(at, fits)))
+  return fits === to ? (to === 'hatch' ? on : { ...on, stays: true }) : (at.led(on, spots.stand(to), GROUND_CUE.stand) ?? (fits === null ? null : onHer(at, fits)))
 }
 
 /* A house burns: water goes to it, and with anything else he frees his arms first, as the key does it there. */

@@ -6,6 +6,7 @@ import { groundAt } from '../hands/bench'
 import { ARM } from '../hands/hands.constants'
 import { boards } from '../hands/press/reach'
 import { isBall, type Load } from '../hands/things/load'
+import { dueSeam } from '../hands/weld/meant'
 import type { Seam } from '../hands/weld/seam'
 import { MARK } from '../land/aboard/aboard.constants'
 import { LOW } from '../land/land.constants'
@@ -17,7 +18,6 @@ import { LEAP } from '../leap/leap.constants'
 import { apart } from '../village/lay/lie'
 import { bodiesOf, gasps, isLaid, nearestThing, villagerBy } from './near/about'
 import { burden } from './near/burden'
-import { byTool } from './near/byTool'
 import { Irons } from './near/irons'
 import { dam, lead } from '../river/hints/cues'
 import { aside } from '../hunters/hints/cue'
@@ -286,7 +286,7 @@ export class GroundCues {
     }
     /* He is on his way to do it, or at it, or in the air. */
     if (pilot.goal !== null || pilot.aloft || works.hands.busy) {
-      return this.onward()
+      return []
     }
     if (flees(this.land)) {
       return [this.home('now')]
@@ -310,18 +310,13 @@ export class GroundCues {
     return [open === undefined ? null : this.seam(open), walk, leap, ...beside, this.scan(pilot), this.visit(), this.home()]
   }
 
-  /* His flame burns where the seam is closed already: it has to go on along it. */
-  private onward(): Cue[] {
-    const { flame } = this.land.works.hands.torch
-    return flame === null || flame.hot ? [] : [{ ...this.at.onHull('weld', flame.seam.part), far: false }]
-  }
-
-  /* A part is set and not yet welded. Its moving picture is for one who is by her; from farther off only the key leads back. */
+  /* A part is set and not yet welded. By her one of them has its sign, and it stays: he steps to it himself. From farther off only the key leads back. */
   private seam(open: Seam): Cue | null {
     const { hands } = this.land.works
-    const { spots, torch } = hands
-    const weld: Cue = { ...this.at.onHull('weld', open.part), far: false }
-    return open === torch.within ? byTool(hands, weld, ({ does }) => does === 'weld') : this.at.led({ ...weld, way: 'seam', still: apart(this.land.afoot.pilot, this.land.ship) > GROUND_CUE.byHer }, spots.stand(open.part), GROUND_CUE.stand)
+    const { spots } = hands
+    const due = dueSeam(hands)
+    const weld: Cue = { ...this.at.onHull('weld', (due ?? open).part), far: false }
+    return due !== undefined ? { ...weld, stays: true } : this.at.led({ ...weld, way: 'seam', still: apart(this.land.afoot.pilot, this.land.ship) > GROUND_CUE.byHer }, spots.stand(open.part), GROUND_CUE.stand)
   }
 
   /* The hand's key, where it takes him aboard; else he is led to her ladder and up it, from `anywhere` if he needs it. */

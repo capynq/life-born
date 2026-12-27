@@ -5,7 +5,7 @@ import { Still } from '../base/still'
 import type { Lore } from '../lore/lore'
 import type { Act, Cue, Place, ReelSeen, Tells } from './cue'
 import { Reel } from './film/reel'
-import { COMES, FADES, LEADS, LINE, LINES, MANNERS, REEL_SIGN, type Key, type Sign, type Told, type Way } from './hints.constants'
+import { BY_HAND, COMES, FADES, LEADS, LINE, LINES, MANNERS, REEL_SIGN, type Key, type Sign, type Told, type Way } from './hints.constants'
 import { keyWay, mouseWay, signOf } from './manner'
 import { paintHint, paintLine } from './paintHints'
 import { offOf } from './road/beside'
@@ -36,6 +36,8 @@ export class Hints {
   private t = 0
   private dead: Key | null = null
   private tool: Sign = 'spark'
+  /* He works with his hands by the keys. */
+  private byKeys = false
   /* The reel or the light of the tool he holds, if it has one. */
   private wound: Partial<ReelSeen> | null = null
 
@@ -70,7 +72,7 @@ export class Hints {
   }
 
   /* What he needs badly has its key there at once, danger first, however well he knows it. Else it is the key of the nearest thing he stands before: at once until he knows it, later only when he hesitates. */
-  private atHand(cues: readonly Cue[], wants: boolean): Cue | null {
+  private atHand(cues: readonly Cue[], wants: boolean, open: boolean): Cue | null {
     const need = cues.find((k) => k.need === 'now') ?? cues.find((k) => k.need === 'soon')
     if (need !== undefined || !this.road.settled) {
       return need ?? null
@@ -81,16 +83,20 @@ export class Hints {
         return false
       }
       const knows = this.lore.times(act) >= (KNOWS[act] ?? KNOWS.any)
+      /* What he knows well does not come before the sign of what is open. */
+      if (knows && open) {
+        return false
+      }
       return AT_HAND.has(act) && !(knows && DONE_WITH.has(act)) && (this.idle.get(act) ?? 0) >= (knows ? KEY.back : KEY.after)
     }).sort((a, b) => offOf(a, stands) - offOf(b, stands)).at(0) ?? null
   }
-
 
   step(dt: number, scene: Tells): void {
     const { place = 'none' } = scene
     this.t += dt
     this.wound = scene.gear?.reel ?? scene.gear?.charge ?? null
     this.tool = signOf(scene.gear)
+    this.byKeys = scene.gear?.habit?.byKeys === true
     this.dead = scene.idle ?? null
     const cues = scene.cues?.() ?? []
     this.offered = cues
@@ -98,7 +104,8 @@ export class Hints {
     this.road.step(dt, { place, busy: scene.talk?.busy === true, cues, stands: scene.talk?.stands ?? null })
     const { tip } = this.road
     const wants = scene.talk?.wants === true
-    const near = tip ?? this.atHand(cues, wants)
+    const open = cues.find((k) => k.stays === true) ?? null
+    const near = tip ?? this.atHand(cues, wants, open !== null) ?? open
     /* What he has begun and left, and what she lacks, leads him there by its key, while nothing else speaks. */
     const afar = cues.find(({ act, far, asked }) => far === true && (BRINGS.has(act) || asked === true))
     const far = this.far.step(dt, afar ?? null, near === null && !wants && this.road.settled, scene.talk?.stands ?? null)
@@ -135,10 +142,11 @@ export class Hints {
   /* `pressed`: the keys that light up in the line. `gone`: how far the hint gives way to something else. `told`: the keys a place tells of so far. */
   paint(s: Screen, pressed: ReadonlySet<Key> = NONE, gone = 0, told = (place: Place): readonly Told[] => LINES[place]): void {
     const { cue, film } = this
-    const moves = clamp(this.moves.x)
+    /* The one sheet is gone before the other comes. */
+    const [moves, small] = [clamp(this.moves.x * 2 - 1), clamp(1 - this.moves.x * 2)]
     const share = clamp(this.share.x) * (1 - gone)
     if (film !== null) {
-      this.shows = new Set([mouseWay(film), keyWay(film)].flatMap(({ key, and = key }) => [key, and]))
+      this.shows = new Set([this.wayOf(film), keyWay(film)].flatMap(({ key, and = key }) => [key, and]))
     }
     if (this.line.x > 0.03) {
       this.lineOf(s, share * moves, pressed, told(this.place).filter(({ key }) => key !== this.dead))
@@ -149,8 +157,8 @@ export class Hints {
     if (moves > 0.03) {
       this.reel.paint(s, this.afar(cue) ? { ...cue, film: cue.way ?? 'near' } : cue, this.wayOf(cue), share * moves)
     }
-    if (moves < 0.97) {
-      this.one(s, cue, share * (1 - moves))
+    if (small > 0.03) {
+      this.one(s, cue, share * small)
     }
   }
 
@@ -169,6 +177,9 @@ export class Hints {
 
   private wayOf(cue: Cue): Way {
     const way = keyWay(cue)
+    if (cue.far !== true && cue.first === undefined && BY_HAND.has(cue.act)) {
+      return this.byKeys ? way : mouseWay(cue)
+    }
     const { key } = mouseWay(cue)
     /* What is aimed at is aimed at by the mouse in either way: no second button beside it. */
     return this.hand.mouse && way.and !== 'aim' && key !== way.key ? { ...way, or: key } : way

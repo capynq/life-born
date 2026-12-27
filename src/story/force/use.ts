@@ -14,6 +14,8 @@ export interface Press {
   key: boolean
   /* The pointer leads his tools. */
   leads?: boolean
+  /* The button walks him, and is no hand of his. */
+  walks?: boolean
   wx: number
   wy: number
 }
@@ -56,6 +58,9 @@ export class Use {
     const { target, blow, lead } = this
     if (target === null || blow === null) {
       return
+    }
+    if (target.either === true && press.walks !== true && press.key !== press.held) {
+      this.keyed = press.key
     }
     if (!(this.keyed ? press.key : press.held) || target.over?.() === true) {
       this.end()

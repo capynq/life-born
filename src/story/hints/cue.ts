@@ -35,6 +35,8 @@ export interface Cue {
   first?: { key: Key; sign: Sign }
   /* Only its key is shown, never its moving picture. */
   still?: boolean
+  /* It is open and he is by it: its sign stands there as long as that is so, however often it was told, unless what he stands beside is told. */
+  stays?: boolean
   /* He needs it badly: it goes before the road, and with `now` before everything. */
   need?: 'soon' | 'now'
   /* She lacks just this: its key leads there from far off too. */
@@ -79,7 +81,7 @@ export interface Talk {
 export interface Tells {
   readonly place?: Place
   /* The piece of gear the tool's key uses now is the chosen one; `charge`: the light in his rod. */
-  readonly gear?: { readonly chosen: string | null; readonly reel?: ReelSeen | null; readonly charge?: { readonly full: number } | null }
+  readonly gear?: { readonly chosen: string | null; readonly habit?: { readonly byKeys: boolean }; readonly reel?: ReelSeen | null; readonly charge?: { readonly full: number } | null }
   /* A key of the place that does nothing there just now: the line does not tell of it. */
   readonly idle?: Key | null
   /* All that can be done now, the most wanted first. */

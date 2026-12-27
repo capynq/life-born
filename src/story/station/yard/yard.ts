@@ -1,5 +1,6 @@
 import type { Input } from '../../flight/input'
 import { dyesOf } from '../look/yard/inks'
+import type { Flaming } from '../loads/byHand'
 import type { Plan, Spot } from '../plans/plan'
 import { SHIP_BOX, SLIP } from '../plans/yard.constants'
 import { yardPlan } from '../plans/yard'
@@ -11,6 +12,7 @@ import { Crane } from './crane'
 import { Folk, type Reach } from './folk'
 import { changed, grownTo, hullOf, openSeats, type Hull, type YardKept } from './growth'
 import { SLEEPS, WORTH } from './growth.constants'
+import { far, Jobs, type Job, type Work } from '../loads/jobs'
 import { Leaving } from './leaving'
 import { middleOf, Plates } from './plates'
 import { PILE, PLATE, RIM, SEATS } from './yard.constants'
@@ -21,18 +23,10 @@ import { KEYS } from '../../flight/keys.constants'
 /* What is known of the people whose yard it is: their first world by its slot, when they reached the stars, how they build, and what one asked to see of it. */
 export interface Makers { civ: number; slot: number; risen: number; by: Builders; asked?: Asked }
 
-/* What there is to do with one's hands: take a plate from the hook or from the stack, set it on its seat, weld it fast. */
-export type Job = 'hook' | 'pile' | 'seat' | 'gap'
-export interface Work extends Spot { job: Job }
-
-const JOBS: ReadonlySet<string> = new Set<Job>(['hook', 'pile', 'seat', 'gap'])
-export const isJob = (what: string): what is Job => JOBS.has(what)
-
-const far = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.y - b.y)
-
 /* The yard of a living people: the ship that grows there, the folk at work on her, and what the pilot does among them. */
 export class Yard {
   readonly plan: Plan
+  readonly work = new Jobs(this)
   readonly sheets: YardSheets
   readonly far: Faraway
   readonly plates: Plates
@@ -161,8 +155,8 @@ export class Yard {
     return rim !== null && (weld.busy || (!saved && Weld.reaches(rim, walker)))
   }
 
-  /* What he does with his hands on the plate and the flame. True while that has him, and he does not walk. */
-  works(dt: number, input: Input, at: Spot, { walker, saved }: { walker: Walker; saved: boolean }): boolean {
+  /* What he does with his hands on the plate and the flame; `hand` is the button on the open gap. True while that has him, and he does not walk. */
+  works(dt: number, input: Input, at: Spot, { walker, saved, hand }: { walker: Walker; saved: boolean; hand?: Flaming }): boolean {
     const { plates, weld, folk } = this
     if (plates.step(dt, walker.on, walker.middle) && plates.rim !== null) {
       folk.cheer(plates.rim.middle, 90)
@@ -172,7 +166,7 @@ export class Yard {
       weld.light(rim, walker, null)
     }
     const on = rim !== null && far(rim.nearest(at.x, at.y), at) < RIM.press
-    this.pressed = on && (input.clicked || (this.pressed && input.held))
+    this.pressed = hand?.pressed === true || (on && (input.clicked || (this.pressed && input.held)))
     if (rim !== null && this.pressed && weld.flame === null && (weld.busy || Weld.reaches(rim, walker))) {
       input.click()
       weld.light(rim, walker, at)
@@ -233,17 +227,7 @@ export class Yard {
 
   /* Where he can lend a hand now. */
   get jobs(): readonly Work[] {
-    const { plates, crane: { plate }, leaving } = this
-    if (leaving !== null && leaving.t !== null) {
-      return []
-    }
-    if (plates.rim !== null) {
-      return [{ job: 'gap', ...plates.rim.middle }]
-    }
-    if (plates.towed !== null) {
-      return this.seats.map((s) => ({ job: 'seat', ...middleOf(this.how, s) }))
-    }
-    return plates.free ? [...(plate === null ? [] : [{ job: 'hook' as const, ...plate }]), { job: 'pile', x: PILE.x, y: PILE.y - 8 }] : []
+    return this.work.all
   }
 
   /* The open seats of a plate, those next to where they are at work first. */
@@ -253,14 +237,13 @@ export class Yard {
 
   /* The nearest thing to do for one who is there. */
   near(him: Spot, reach?: number): Work | null {
-    const all = this.jobs.filter((k) => far(k, him) < (reach ?? (k.job === 'seat' || k.job === 'gap' ? PLATE.seat : PLATE.reach)))
-    return all.sort((a, b) => far(a, him) - far(b, him))[0] ?? null
+    return this.work.near(him, reach)
   }
 
   /* What he points at, and where he goes for it. */
   pointed(at: Spot): { job: Job; stand: Spot } | null {
-    const k = this.jobs.find((q) => Math.abs(q.x - at.x) < PLATE.wide + 5 && Math.abs(q.y - at.y) < (q.job === 'pile' ? 16 : PLATE.high + 12))
-    this.aimed = k?.job === 'seat' ? (this.seats.find((s) => far(middleOf(this.how, s), k) < 1) ?? null) : null
+    const k = this.work.over(at)
+    this.aimed = k?.job === 'seat' ? this.work.seatAt(k) : null
     return k === undefined ? null : { job: k.job, stand: k.job === 'pile' ? { x: k.x, y: PILE.y } : { x: k.x, y: this.how.ridge(k.x) } }
   }
 
@@ -269,16 +252,17 @@ export class Yard {
     return this.aimed !== null && job === 'seat' ? far(middleOf(this.how, this.aimed), him) < PLATE.seat : this.near(him)?.job === job
   }
 
-  does(job: Job, walker: Walker): boolean {
+  /* `by`: the place of it he took hold of, else what is nearest to him. */
+  does(job: Job, walker: Walker, by?: Spot): boolean {
     const { plates, crane } = this
-    const k = this.near(walker.middle)
+    const k = by === undefined ? this.near(walker.middle) : this.work.that(job, by)
     if (k === null || k.job !== job) {
       return false
     }
     if (job === 'seat') {
-      const s = this.aimed !== null && this.there(job, walker.middle) ? this.aimed : this.seats.find((q) => far(middleOf(this.how, q), k) < 1)
+      const s = this.aimed !== null && this.there(job, walker.middle) ? this.aimed : this.work.seatAt(k)
       this.aimed = null
-      if (s !== undefined) {
+      if (s !== null) {
         plates.set(s)
       }
     } else if (job === 'gap') {

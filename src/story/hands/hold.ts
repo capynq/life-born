@@ -2,11 +2,11 @@ import { LADDER } from '../land/land.constants'
 import { isLimb, isPiece, limbOf } from '../grow/grown'
 import { seenAt, type Bench } from './bench'
 import { GIVES, GREW, PLATE, TORCH } from './hands.constants'
-import type { HullSpots } from './hullSpots'
-import { GLAD, SPARKS } from './things/inks.constants'
+import type { Goal, HullSpots } from './hullSpots'
+import { GLAD, SPARKS, WATERY } from './things/inks.constants'
 import { isBall, NO_ID, type Item, type Load } from './things/load'
 import type { Loose } from './things/loose'
-import type { Seam } from './weld/seam'
+import { Seam } from './weld/seam'
 
 /* What is brought to her goes in here and comes out again: into her tanks, into her hold, or on her as her own. */
 export class Hold {
@@ -17,6 +17,16 @@ export class Hold {
 
   step(dt: number): void {
     this.glad = Math.max(0, this.glad - dt * 0.9)
+  }
+
+  /* It has come to where it belongs: on her, open yet, or into her. */
+  arrive(item: Item, to: Goal): void {
+    this.loose.cheer(this.spots.at(to), this.bench.ship.row + 14, 9, 26, isBall(item.kind) ? WATERY[0] : GLAD)
+    if (to !== 'hatch' && this.spots.wants(to)) {
+      this.spots.seams.push(new Seam(to, item))
+    } else {
+      this.keep(item)
+    }
   }
 
   keep({ kind, shape }: Item): void {

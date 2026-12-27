@@ -13,8 +13,8 @@ export const SEATS = { most: 8, shown: 3, near: 260 } as const
 /* The gap round a plate: how near the flame closes it, how quickly a bead cools, and how long it is seen. */
 export const RIM = { melt: 3.2, cools: 0.45, least: 0.01, snap: 16, press: 13 } as const
 
-/* His torch out there: how quickly the flame goes by hand and by push, how near he has to be, how far from it he floats, and how he gets there and back. */
-export const TORCH = { hand: 66, push: 48, reach: 100, side: 15, over: 3, eager: 5, idles: 0.5, back: 0.55, sparks: 46 } as const
+/* His torch out there: how quickly the flame goes by hand, in how many seconds it runs along a whole gap by itself, how far a hand moves that leads it and for how long it then does, how near he has to be, how far from it he floats, and how he gets there and back. */
+export const TORCH = { hand: 110, takes: 1.6, stirs: 0.8, led: 0.3, reach: 100, side: 15, over: 3, eager: 5, idles: 0.5, back: 0.55, sparks: 46 } as const
 
 /* The folk: how fast they walk, how long they stand still, from where on they look at him, how far off they hop with him, how high and for how long. */
 export const FOLK = { pace: 19, rests: 4.5, looks: 74, cheers: 300, hop: 9, hopS: 1.5 } as const

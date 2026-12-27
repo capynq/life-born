@@ -215,7 +215,7 @@ describe('what he bears', () => {
   })
 })
 
-test('a flame that rests on what is closed already: the way on along the seam is shown, and not while it melts', () => {
+test('a flame that burns on her has no hint: it runs along the seam by itself till it is closed', () => {
   const { scene, hands, input, stand, go, cues } = landed()
   hands.spots.seams.push(new Seam('engine', { kind: 'iron', shape: 2, id: -1 }))
   stand({ col: scene.ship.col, row: scene.ship.row + 24 })
@@ -232,5 +232,24 @@ test('a flame that rests on what is closed already: the way on along the seam is
     return false
   })
   expect(seen).toContain('true ')
-  expect(seen.at(-1)).toBe('false weld')
+  expect(seen.filter((k) => k.includes('weld'))).toEqual([])
+  expect(hands.spots.seams.every((k) => k.left === 0)).toBe(true)
+})
+
+test('the moving picture is gone before the small key of the same deed comes, and never lies under it', () => {
+  const hints = new Hints(new Lore(), { mouse: false })
+  const drawn: string[] = []
+  Object.assign(Reflect.get(hints, 'reel') as object, { paint: () => void drawn.push('film') })
+  Object.assign(hints, { one: () => void drawn.push('key'), cue: { act: 'take', x: 200, y: 200 } })
+  Reflect.get(hints, 'share').put(1)
+  const seen = new Set<string>()
+  const s = new Screen()
+  s.size(400, 300, false)
+  for (let x = 0; x <= 1; x += 0.05) {
+    Reflect.get(hints, 'moves').put(x)
+    drawn.length = 0
+    hints.paint(s)
+    seen.add(drawn.join(' '))
+  }
+  expect([...seen].sort()).toEqual(['', 'film', 'key'])
 })

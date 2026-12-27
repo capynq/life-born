@@ -1,18 +1,36 @@
-import { TAU, type RGB } from '../base/math'
+import { TAU } from '../base/math'
 import type { Screen } from '../base/screen'
+import { POINTER_EDGE as EDGE, POINTER_INK, POINTERS, type PointerKind } from '../flight/point/pointer.constants'
 
-const HAND: RGB = [244, 246, 255]
-const HELD: RGB = [255, 211, 90]
-const EDGE: RGB = [8, 10, 20]
+/* A little picture about the pointer's place, with a dark rim so that it is seen on any ground. */
+function picture(s: Screen, x: number, y: number, kind: Exclude<PointerKind, 'cross'>, lit: boolean, much: number): void {
+  const rows = POINTERS[kind]
+  const on = (i: number, j: number): boolean => rows[j]?.[i] === '#'
+  const [w, h] = [rows[0].length, rows.length]
+  const [x0, y0] = [x - Math.floor(w / 2), y - Math.floor(h / 2)]
+  for (let j = -1; j <= h; j++) {
+    for (let i = -1; i <= w; i++) {
+      if (on(i, j)) {
+        s.ink(x0 + i, y0 + j, POINTER_INK[lit ? 'closed' : kind], 0.95 * much)
+      } else if (on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1)) {
+        s.ink(x0 + i, y0 + j, EDGE, 0.7 * much)
+      }
+    }
+  }
+}
 
-/* The mouse: a small open cross, golden while its button is held. `much`: how much of it is seen, less while it does not lead or is on what is too far. */
-export function paintPointer(s: Screen, x: number, y: number, held: boolean, much = 1): void {
+/* The mouse: a small open cross, golden while its button is held, or what it would do where it lies. `much`: how much of it is seen, less while it does not lead or is on what is too far. */
+export function paintPointer(s: Screen, x: number, y: number, held: boolean, much = 1, kind: PointerKind = 'cross'): void {
   if (much <= 0) {
     return
   }
   const i = Math.floor(x)
   const j = Math.floor(y)
-  const c = held ? HELD : HAND
+  if (kind !== 'cross') {
+    picture(s, i, j, kind, held, much)
+    return
+  }
+  const c = POINTER_INK[held ? 'closed' : 'cross']
   for (let n = 2; n <= 5; n++) {
     const ink = n === 5 ? EDGE : c
     const a = (n === 5 ? 0.6 : 0.9) * much

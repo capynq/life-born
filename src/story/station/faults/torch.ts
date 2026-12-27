@@ -1,6 +1,7 @@
 import type { Input } from '../../flight/input'
 import { KEYS } from '../../flight/keys.constants'
 import { met } from '../../line/wrap'
+import type { Flaming } from '../loads/byHand'
 import type { Spot } from '../plans/plan'
 import type { Walker } from '../walk/walker'
 import { FLAME } from './faults.constants'
@@ -10,10 +11,12 @@ import { crackAt } from './look/fixtures'
 /* He has a hold, and both hands for it. */
 const FAST = new Set(['stand', 'hold', 'mast'])
 
-/* His torch at what is torn: the flame goes along it as long as the key is down, sooner when it is led, and what is done stays done. */
+/* His torch at what is torn: the flame goes along it as long as the key or the button is down, sooner when his hand leads it, and what is done stays done. */
 export class Torch {
   /* Where the flame is just now; null while it is out. */
   flame: Spot | null = null
+  /* It is the button that keeps it burning, and not the key. */
+  private byHand = false
   /* How much of each is closed, 0 to 1. */
   readonly done = new Map<Fault, number>()
 
@@ -23,17 +26,19 @@ export class Torch {
   }
 
   /* What is closed in this step, or null. `at`: what he could put his flame to. */
-  step(dt: number, input: Input, at: Fault | null): Fault | null {
-    if (at !== null && this.flame === null && input.took(KEYS.tool[0])) {
+  step(dt: number, input: Input, at: Fault | null, hand: Flaming = { pressed: false, down: false }): Fault | null {
+    const key = input.down(KEYS.tool[0]) === 1
+    if (at !== null && this.flame === null && (hand.pressed || input.took(KEYS.tool[0]))) {
       this.flame = at.at
     }
-    if (at === null || input.down(KEYS.tool[0]) === 0) {
+    this.byHand = hand.down
+    if (at === null || !(hand.down || key)) {
       this.flame = null
     }
     if (this.flame === null || at === null) {
       return null
     }
-    const led = input.down(...KEYS.right) + input.down(...KEYS.left) + input.down(...KEYS.ahead) + input.down(...KEYS.astern)
+    const led = this.byHand ? 1 : input.down(...KEYS.right) + input.down(...KEYS.left) + input.down(...KEYS.ahead) + input.down(...KEYS.astern)
     const f = (this.done.get(at) ?? 0) + (dt * (led > 0 ? FLAME.eager : 1)) / (at.is === 'cable' ? FLAME.cable : FLAME.air)
     this.done.set(at, f)
     const along = at.is === 'cable' ? { x: 0, y: f * 5 - 2 } : crackAt(f)

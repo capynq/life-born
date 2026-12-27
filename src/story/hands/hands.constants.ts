@@ -6,6 +6,12 @@ import type { Limb } from '../grow/grown'
 /* How far his arms reach from his breast, in cells, and how he takes and lets go. `brief` seconds and `still` cells tell a click from a pull, and `part` how near to a broken part a click sets iron on it. One he goes to and who `strays` so far is followed. */
 export const ARM = { reach: 32, breast: 12, over: 24, brief: 0.28, still: 7, own: 12, thing: 11, pool: 19, near: 14, part: 7, swift: 150, strays: 4 } as const
 
+/* So near to her he works at her, and steps along her by himself; and so near to her middle in the picture the pointer lies on her. */
+export const HERS = { by: 64, about: 44 } as const
+
+/* The left button as his hand: a piece held so long at its place snaps in, and the end of his arm is shown so long after a press beyond it. */
+export const GRIP = { dwell: 0.18, short: 0.8 } as const
+
 /* How eagerly what he holds follows: toward the pointer, and over his head. */
 export const EAGER = 13
 
@@ -29,8 +35,11 @@ export const GLASS = { fills: 0.6 } as const
 /* What is sent to her takes so many seconds. */
 export const SEND_S = 0.3
 
-/* The torch: how far one stands from the seam, how fast the flame goes by hand and by key, how near it finds the seam and how wide it melts. By key it begins at the gap nearest to him, `eyes` cells on the way he looks. */
-export const TORCH = { near: 38, key: 46, seam: 13, hand: 46, push: 26, snap: 6, melt: 2.6, off: 4, eyes: 7, hot: 95, cold: 34, ring: 26 } as const
+/* The torch: how far one stands from the seam, how fast the flame runs along it by itself and after a hand that leads it, how near to the seam that hand has to be, and how wide it melts. A hand leads that moved `stirs` cells, and for `led` seconds after. Else it begins at the gap nearest to him, `eyes` cells on the way he looks. */
+export const TORCH = { near: 38, key: 46, seam: 13, own: 34, hand: 90, ring: 26, snap: 6, stirs: 0.8, led: 0.3, strays: 0.5, melt: 2.6, off: 4, eyes: 7, hot: 95, cold: 34 } as const
+
+/* What waits for its weld glows: how wide, how faint and strong it breathes and how slowly, under the pointer, and so much of it where the sign tells of another. Closed, a light runs once round its bead in `runS`, so much of it at a time. */
+export const DUE = { r: 17, dim: 0.22, lit: 0.42, on: 0.6, others: 0.55, breathS: 2.4, runS: 0.7, runs: 0.16 } as const
 
 /* The torch in the open dark: so far before him and so high it burns, and so many sparks a second fall from it. */
 export const FLARE = { out: 11, up: 15, flat: 0.5, sparks: 16 } as const

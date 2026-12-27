@@ -15,7 +15,6 @@ import { EVERY_WAY, fleet, peopleOf } from './helpers/shipRig'
 import { BY_KEYS, canBeLost, withoutWay } from './helpers/wayHome'
 
 const STAGES = [0.05, 0.12, 0.25, 0.5, 0.9999]
-const KEYS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]] as const
 /* Left of here is the house, with ledges of its own. */
 const SLIPWAY = 545
 
@@ -37,37 +36,32 @@ function paintedIn(make: Make, hull: Hull, box: Frame): Plate {
   return p
 }
 
-/* Every place the keys can take a flame that was lit there once, and all of them hot. */
-function sweeps(rim: Rim, from: Spot): void {
-  const seen = new Set<string>()
-  const all = [from]
-  answerOf(rim, 'heat', from)
-  for (let k = 0; k < all.length && rim.left > 0; k++) {
-    for (const [x, y] of KEYS) {
-      const to = rim.along(all[k], x, y, TORCH.push / 60)
-      const key = `${Math.round(to.x * 4)},${Math.round(to.y * 4)}`
-      if (!seen.has(key)) {
-        seen.add(key)
-        all.push(to)
-        answerOf(rim, 'heat', to)
-      }
-    }
+/* The flame that runs along the gap by itself from where it was lit; how many seconds that takes. */
+function runs(rim: Rim, from: Spot): number {
+  let at = from
+  let t = 0
+  for (; rim.left > 0 && t < 9; t += 1 / 30) {
+    answerOf(rim, 'heat', at)
+    at = rim.onward(at, rim.way.length / TORCH.takes / 30)
   }
+  return t
 }
 
 describe('a pilot on a ship of any people', () => {
-  test('welds a plate on any of her seats in one go', () => {
+  test('welds a plate on any of her seats in one go of less than two seconds, wherever he stands by it', () => {
     const open: string[] = []
     for (const { name, make } of fleet(6, 100)) {
       for (const seat of make.order.filter(make.isBack)) {
-        const rim = new Rim(make, seat)
-        sweeps(rim, rim.nearest(rim.way[0].x, rim.way[0].y, true))
-        if (rim.left > 0) {
-          open.push(`${name} at ${make.seat(seat).x0}: ${rim.left} of ${rim.way.length}`)
+        for (const side of [-60, 60]) {
+          const rim = new Rim(make, seat)
+          const s = runs(rim, rim.end(rim.middle.x + side, rim.middle.y))
+          if (s < 1 || s > 2) {
+            open.push(`${name} at ${make.seat(seat).x0}: ${rim.left} of ${rim.way.length} in ${s.toFixed(1)}`)
+          }
         }
       }
     }
-    expect(open).toEqual([])
+    expect(open.slice(0, 5)).toEqual([])
   }, 60000)
 
   test('gets home from every place on her and under her by the keys alone, however far she is', () => {

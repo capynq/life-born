@@ -113,7 +113,7 @@ const ringed = (r: Rig): void => {
 describe('whatever the hint for F says is what F then does', () => {
   const cases: [string, (r: Rig) => void, Record<Tool, string[]>][] = [
     ['a seam in reach', bySeam, { torch: ['weld f'], glove: ['weld f'], line: ['weld f'], rod: ['weld f'] }],
-    ['a seam in reach, and before him what the glove pushes', (r) => { bySeam(r); pushable(r) }, { torch: ['weld f'], glove: ['weld 1'], line: ['weld f'], rod: ['weld f'] }],
+    ['a seam in reach, and before him what the glove pushes', (r) => { bySeam(r); pushable(r) }, { torch: ['weld f'], glove: ['weld f'], line: ['weld f'], rod: ['weld f'] }],
     ['a stone he can push', stone(false, 14), { torch: ['turn f'], glove: ['turn f'], line: ['turn 1', 'line f'], rod: ['turn 1'] }],
     ['a stone of ice', stone(true, 14), { torch: ['crack f'], glove: ['crack f'], line: ['crack 1', 'line f'], rod: ['crack 1'] }],
     ['what the hook would take', ringed, { torch: [], glove: [], line: ['line f'], rod: [] }],
@@ -170,7 +170,7 @@ describe('whatever the hint for F says is what F then does', () => {
     bySeam(r)
     pushable(r)
     shown(r)
-    expect([r.hands.gear.chosen, toolDeed(r.hands).does]).toEqual(['glove', 'gear'])
+    expect([r.hands.gear.chosen, toolDeed(r.hands).does]).toEqual(['glove', 'weld'])
   })
 })
 

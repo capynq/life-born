@@ -44,6 +44,8 @@ export interface Target {
   harms?: boolean
   /* A press on it has always meant this: it is not waited for whether the press is held. */
   atOnce?: boolean
+  /* Once begun it goes on while either is down, the button or the key, whichever began it. */
+  either?: boolean
   /* How far it reaches about its place, in cells. */
   wide?: number
   /* A spark goes to it before all else, and through it as if it were not there. */

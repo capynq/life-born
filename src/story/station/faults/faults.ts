@@ -1,6 +1,7 @@
 import { clamp } from '../../base/math'
 import type { Input } from '../../flight/input'
 import type { BrokenKept } from '../kept'
+import type { Flaming } from '../loads/byHand'
 import type { Load } from '../loads/carry.constants'
 import type { Lamp } from '../look/lights'
 import { PRIZE_LIGHT } from '../look/prizes'
@@ -233,15 +234,20 @@ export class Faults {
     return this.broken.faults.find((k) => (k.is === 'cable' || k.is === 'air') && !this.mended(k) && Torch.sees(w, k, far)) ?? null
   }
 
+  /* What is torn under a place of the picture. */
+  tornAt(at: Spot, r: number): Fault | null {
+    return this.broken.faults.find((k) => (k.is === 'cable' || k.is === 'air') && !this.mended(k) && Math.hypot(k.at.x - at.x, k.at.y - at.y) < r) ?? null
+  }
+
   /* The key of his tool is the flame's here, unless his hook is out. */
   flames(w: Walker, free: boolean): boolean {
     return free && this.torn(w) !== null
   }
 
-  /* True while the key is the flame's. */
-  works(dt: number, input: Input, w: Walker): boolean {
+  /* True while the key, or the button of his hand, is the flame's. */
+  works(dt: number, input: Input, w: Walker, hand?: Flaming): boolean {
     const { torch, motes } = this
-    const done = torch.step(dt, input, this.harms.stung ? null : this.torn(w))
+    const done = torch.step(dt, input, this.harms.stung ? null : this.torn(w), hand)
     if (torch.flame !== null) {
       w.left = torch.flame.x < w.body.x
       if (Math.floor(this.t * FLAME.sparks) !== Math.floor((this.t - dt) * FLAME.sparks)) {
