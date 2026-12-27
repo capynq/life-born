@@ -28,6 +28,7 @@ import { Works } from '../hands/works'
 import type { Guests } from '../village/folk/day/day'
 import type { Person } from '../village/folk/person'
 import { FolkAnswers } from '../village/meet/answers'
+import { heardOf } from '../village/sight'
 import { Villages } from '../village/villages'
 import { pullOf } from '../leap/gravity'
 import { Glass, type Holder } from '../scan/glass'
@@ -225,7 +226,7 @@ export class LandScene implements Scene {
     this.starless.step(this.news.star === 'burns' ? 0 : 1, dt)
     this.dark = Math.max(0, this.dark - dt / DOOR_S)
     this.follow(dt, this.fall)
-    this.villages.afar.step(dt, this.way.q < 1 ? null : this.news.people, this.near, this.board.sillUp)
+    this.villages.afar.step(dt, this.way.q < 1 ? null : this.news.people, this.near, this.board.sillUp, this.way.q >= 1 && heardOf(this.ports.finds.lore, this.phase === 'low'))
     this.puffs.under(dt, this.ship, this.way.q, this.here)
     this.puffs.step(dt)
     this.tracks.step(dt)

@@ -1,4 +1,4 @@
-import { mix, smooth } from '../../base/math'
+import { smooth } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { Input } from '../../flight/input'
 import { palmOf } from '../../glove/paintGlove'
@@ -46,10 +46,8 @@ import { standOf } from './ship/standOf'
 import { paintClouds, type Rim, type Weather } from './sky/clouds'
 import { VEIL } from './sky/clouds.constants'
 import { paintStarless } from './sky/starless'
-import { COLD } from './sky/starless.constants'
 import type { Tracks } from './tracks'
 import { underLight } from './underLight'
-import { AFAR } from '../../village/village.constants'
 import { paintLeave } from '../../hints/paintHints'
 import type { Leave } from '../../flight/leave'
 
@@ -113,7 +111,6 @@ export class Picture {
       this.world(sheet, fall, nowS)
       resample(sheet, p, near.z, near.fx, near.fy)
       if (way.q >= 1) {
-        this.afar(p)
         this.scene.glass.told(p, near)
       }
     }
@@ -126,15 +123,6 @@ export class Picture {
   private grounds(): Grounds | null {
     const { here: { ground: now }, lands: { was, show } } = this.scene
     return now === null ? null : { now, was, show }
-  }
-
-  /* From near the smoke of those far off comes last: it is as large and as dim as from afar. */
-  private afar(p: Screen): void {
-    const { villages, starless, board: { dream }, t } = this.scene
-    const [r, g, b] = dream.tint
-    const cold = (k: 0 | 1 | 2): number => mix(1, COLD[k], starless.x)
-    underLight(p, [r * cold(0), g * cold(1), b * cold(2)], () => villages.paintAfar(p, t), villages.afar.rows)
-    villages.glowAfar(p, t, dream.night)
   }
 
   private world(p: Screen, fall: Fall, nowS: number): void {
@@ -222,9 +210,6 @@ export class Picture {
     underLight(p, dream.tint, () => this.standing(p, g, low ? stand : null))
     if (way.q >= 1) {
       villages.glow(p, t, dream)
-      if (!(p instanceof NearScreen)) {
-        villages.glowAfar(p, t, dream.night)
-      }
       danger.over(p)
     }
   }
@@ -252,9 +237,6 @@ export class Picture {
     }
     puffs.paint(p, (c) => here.x(c), (r) => here.flat(r), from, Infinity)
     const whole = !(p instanceof NearScreen)
-    if (whole && way.q >= 1) {
-      villages.paintAfar(p, t)
-    }
     works.over(p, phase === 'foot')
     glass.over(p)
     if (whole) {
@@ -296,6 +278,7 @@ export class Picture {
     if (night > 0) {
       paintDark(p, night)
     }
+    this.scene.villages.afar.paint(p)
     ports.dash.narrow.paint(p, ports.needs.breath.want)
     ports.pane(p, (1 - smooth(0, 0.3, way.q)) * (1 - way.dusk))
     board.over(p, ports)
@@ -308,11 +291,11 @@ export class Picture {
     }
   }
 
-  /* The smoke of those far off, pointed at. */
+  /* The mark of those far off, pointed at. */
   private beckons(p: Screen, { mx, my }: Input): void {
     const { way, phase, villages: { afar }, t } = this.scene
     if (way.q >= 1 && CALLED.has(phase) && afar.hit(mx, my)) {
-      paintWay(p, afar.on.x, afar.on.y - AFAR.high - 14, -1, t)
+      paintWay(p, afar.on.x, afar.on.y - 26, -1, t)
     }
   }
 

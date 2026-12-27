@@ -1,10 +1,13 @@
-import type { Cue } from './cue'
-import { HATCH, LEAN_WAY, MANNERS, ON_WORLD, type Way } from './hints.constants'
+import type { Cue, Tells } from './cue'
+import { DOWN_WAY, HATCH, LEAN_WAY, MANNERS, ON_WORLD, TOOL_SIGNS, type Sign, type Way } from './hints.constants'
 
 const hatch = (film: Cue['film']): boolean => film === 'hullOut' || film === 'hullBoard'
 
 /* How the mouse does it: a world in the sky is looked at with the button that also sends her there, all else as the act has it. */
-export const mouseWay = ({ act, film }: Pick<Cue, 'act' | 'film'>): Way => (film === 'sweep' ? ON_WORLD : hatch(film) ? HATCH : MANNERS[act].mouse)
+export const mouseWay = ({ act, film }: Pick<Cue, 'act' | 'film'>): Way => (film === 'sweep' ? ON_WORLD : film === 'aboard' ? MANNERS.aboard.mouse : hatch(film) ? HATCH : MANNERS[act].mouse)
 
 /* And how the keys do. */
-export const keyWay = ({ act, film }: Pick<Cue, 'act' | 'film'>): Way => (hatch(film) ? HATCH : film === 'lean' ? LEAN_WAY : MANNERS[act].keys)
+export const keyWay = ({ act, film }: Pick<Cue, 'act' | 'film'>): Way => (hatch(film) ? HATCH : film === 'lean' ? LEAN_WAY : film === 'down' ? DOWN_WAY : film === 'aboard' ? MANNERS.aboard.keys : MANNERS[act].keys)
+
+/* The picture beside the tool's key; what has a reel is the line. */
+export const signOf = (gear: Tells['gear']): Sign => (gear?.reel == null ? TOOL_SIGNS[gear?.chosen ?? ''] ?? 'spark' : 'hook')

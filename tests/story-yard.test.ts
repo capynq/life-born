@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { CIV_FLAG, CIV_ROW_COLUMNS } from '../src/features/civs/frame'
 import { SHEET } from '../src/story/hints/film/film.constants'
 import { placeOf } from '../src/story/hints/film/reel'
@@ -268,9 +268,18 @@ describe('she comes to a yard', () => {
     return r
   }
 
+  /* A yard is painted a few milliseconds a frame, which on a busy machine is many frames: with the clock stopped it is all there after one. */
+  function paintsAtOnce(r: Rig): void {
+    const clock = spyOn(performance, 'now').mockReturnValue(0)
+    r.tick()
+    clock.mockRestore()
+    expect((postOf(r) as unknown as { whole: boolean }).whole).toBe(true)
+  }
+
   test('sees all of it small, steps out at once while it closes in behind him, back in and away, and nothing ever jumps', () => {
     const r = there(0.6)
     const post = beside(r, 0.02)
+    paintsAtOnce(r)
     const { scene: { flight } } = stayOf(r)
     const { dock } = yardPlan(asFirst, () => post.yard!.hull)
     /* Where the clamp stands in the picture, and how large all of it is. */

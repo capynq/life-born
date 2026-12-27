@@ -91,7 +91,7 @@ describe('the hints while she flies', () => {
     const at = (angle: number, d: number, home: boolean): readonly Cue[] => {
       const ship = { x: world.x - (Math.cos(angle) * d) / z, y: world.y - (Math.sin(angle) * d) / z, main: { x: 0 }, field: { world: home ? world : null } }
       const lens = { px: W / 2, py: H / 2, w: W, h: H, z, x: (x: number) => W / 2 + (x - ship.x) * z, y: (y: number) => H / 2 + (y - ship.y) * z }
-      const flight = { ship, lens, size, system: { ...system, worlds: [world], facts: system.facts }, pilot: { goal: null }, far: { of: () => null }, whole: { open: false } }
+      const flight = { ship, lens, size, system: { ...system, worlds: [world], facts: system.facts }, pilot: { goal: null }, far: { of: () => null }, whole: { open: false }, needs: { air: 1, fuel: 1 } }
       const scene = { flight, share: 1, scout: { share: 1, ray: { up: { x: 0 } } }, voice: null, dash: { chart: { over: false, at: { x: 0, y: 0 } } } }
       return new SkyCues(scene as unknown as FlightScene, new Finds(noFinds(null)), { did: () => undefined, leaps: () => false }).cues()
     }

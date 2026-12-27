@@ -24,13 +24,19 @@ export function bodiesOf(land: LandScene): Body[] {
   return [body(pilot, half, held.item === null ? high : laden), ...(who === null ? [] : [body(who, GROUND_CUE.other.half, GROUND_CUE.other.high)])]
 }
 
+/* It has just left his hands and falls to the ground, given to nobody. */
+export function isLaid({ works }: LandScene, kind: Load): boolean {
+  const last = works.bench.yard.things.at(-1)
+  return last !== undefined && last.kind === kind && last.air !== null && last.given !== true
+}
+
 /* What lies about nearest to a place, but for what those who live here laid down. */
-export function nearestThing({ works, villages }: LandScene, from: Cell): (Cell & { kind: Load }) | null {
-  let best: number = GROUND_CUE.near
+export function nearestThing({ works, villages }: LandScene, from: Cell, within: number = GROUND_CUE.near, fits: (k: Cell & { kind: Load }) => boolean = () => true): (Cell & { kind: Load }) | null {
+  let best = within
   let out: (Cell & { kind: Load }) | null = null
   for (const k of works.bench.yard.things) {
     const d = apart(k, from)
-    if (d < best && k.air === null && !(k.laid === true && villages.folk.among(k))) {
+    if (d < best && k.air === null && fits(k) && !(k.laid === true && villages.folk.among(k))) {
       best = d
       out = k
     }

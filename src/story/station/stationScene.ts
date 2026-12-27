@@ -61,7 +61,7 @@ export interface StationPorts {
   /* What he wears; without it there is no line for him. */
   gear?: Worn
   /* An act the hints show was done. */
-  did(act: 'line' | 'spring' | 'over' | 'take' | 'set' | 'weld' | 'stow' | 'aboard'): void
+  did(act: 'line' | 'reel' | 'rod' | 'spring' | 'over' | 'take' | 'set' | 'weld' | 'stow' | 'aboard'): void
   /* He is back in her. */
   done(): void
 }
@@ -275,7 +275,7 @@ export class StationScene implements Scene {
     if (load === 'small') {
       kept.small = null
     }
-    did(load === 'tip' ? 'set' : 'stow')
+    did(load === 'tip' ? 'rod' : 'stow')
     gives(load)
   }
 

@@ -1,6 +1,15 @@
 import { MAP } from '../land/spot'
+import type { Lore } from '../lore/lore'
 import type { People, Village } from './village'
-import { IN_SIGHT, NEAR_CLICK, ROOMY } from './village.constants'
+import { HEARD_OF, IN_SIGHT, NEAR_CLICK, ROOMY } from './village.constants'
+
+/* He may know that people live where he does not see them: once he flew low over a land, or his road has come so far. */
+export function heardOf(lore: Pick<Lore, 'did' | 'times'>, low: boolean): boolean {
+  if (low && lore.times(HEARD_OF[0]) === 0) {
+    lore.did(HEARD_OF[0])
+  }
+  return HEARD_OF.some((k) => lore.times(k) > 0)
+}
 
 /* Cells of the map from one to another, the short way round the world. */
 export function cellsApart(a: number, b: number): { cols: number; rows: number } {

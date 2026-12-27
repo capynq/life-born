@@ -42,7 +42,7 @@ describe('by the mouse alone', () => {
     expect(r.scene.relay?.awake).toBe(false)
     r.click(socket.x, socket.y)
     expect(till(r, 60, () => r.scene.relay?.awake === true)).toBe(true)
-    expect([r.given, r.did.filter((k) => k !== 'spring' && k !== 'over')]).toEqual([['tip'], ['take', 'set']])
+    expect([r.given, r.did.filter((k) => k !== 'spring' && k !== 'over')]).toEqual([['tip'], ['take', 'rod']])
     expect(r.kept.got).toEqual(['tip'])
     r.click(dock.x, dock.y)
     expect(till(r, 60, () => r.home() > 0)).toBe(true)
@@ -108,18 +108,18 @@ describe('by the keys', () => {
     expect(r.scene.carry.has('tip')).toBe(true)
   }, 60000)
 
-  test('back beside his ship she is what is offered, and soon; at first it is the leap', () => {
+  test('back beside his ship she is what is offered; at first it is the leap', () => {
     const r = relay()
     const cues = new HullCues(r.scene)
     const all = (): readonly Cue[] => cues.all()
     r.go(0.5)
-    expect(all().map((k) => [k.act, k.soon])).toEqual([['aboard', false], ['spring', undefined]])
+    expect(all().map((k) => k.act)).toEqual(['aboard', 'spring'])
     r.scene.walker.put(150, -5)
     r.go(0.5)
     all()
     r.scene.walker.put(dock.out, dock.sole)
     r.go(0.5)
-    expect(all().map((k) => [k.act, k.soon])).toEqual([['aboard', true]])
+    expect(all().map((k) => k.act)).toEqual(['aboard'])
   })
 
   test('he climbs the mast and comes down again', () => {

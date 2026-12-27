@@ -5,7 +5,7 @@ import type { Input } from '../../flight/input'
 import type { Lore } from '../../lore/lore'
 import { paintMark } from '../../paint/pointer'
 import type { Cue, Place, Spot, Tells } from '../cue'
-import { LINE, LINES, MANNERS, type Key } from '../hints.constants'
+import { LINE, LINES, MANNERS, TOGETHER, type Key } from '../hints.constants'
 import { paintKey, roomOf } from '../keycap'
 import { paintBack, paintHint } from '../paintHints'
 import { ALSO, DOERS, DRAWN, ECHO, NAY, STRIKE } from './echo.constants'
@@ -13,7 +13,7 @@ import { paintRefusal } from './refusal'
 
 type Hand = Pick<Input, 'px' | 'py' | 'heard' | 'down'>
 
-const covers = (told: Key, key: Key): boolean => told === key || (told === 'wasd' && 'wasd'.includes(key)) || (told === 'ad' && 'ad'.includes(key))
+export const covers = (told: Key, key: Key): boolean => told === key || TOGETHER[told]?.includes(key) === true
 
 /* Whether a key does something here. */
 export const does = (place: Place, key: Key): boolean => LINES[place].some((k) => covers(k.key, key)) || ALSO[place]?.includes(key) === true

@@ -163,6 +163,14 @@ export class Input {
     this.forget()
   }
 
+  /* So with all that is pressed, the buttons too: nobody let them go, and nobody hears of it. */
+  drop(): void {
+    this.letGo()
+    this.lost ||= this.held
+    this.held = this.aim = false
+    this.told.length = 0
+  }
+
   private tell(code: string | undefined, up: boolean): void {
     if (code === undefined) {
       return

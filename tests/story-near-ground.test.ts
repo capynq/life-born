@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { Screen } from '../src/story/base/screen'
 import type { Ground } from '../src/story/land/ground/ground'
+import { GroundCues } from '../src/story/hints/groundCues'
 import type { Here } from '../src/story/land/here'
 import { Near } from '../src/story/land/near/near'
 import { AHEAD, NEAREST } from '../src/story/land/near/near.constants'
@@ -154,7 +155,7 @@ describe('the ground from near', () => {
   }))
 })
 
-describe('smoke of people far off', () => {
+describe('the mark of people far off', () => {
   test('stands on their side of the picture however near one looks, and is found where it is seen', () => {
     for (const z of [1, 2, 2.6, 3, 7]) {
       const near = settled(z)
@@ -162,16 +163,16 @@ describe('smoke of people far off', () => {
       const here = { ground: FLAT, view, x: (c: number) => c - view.cx + view.sx, flat: (r: number) => r - view.cy + view.sy } as unknown as Here
       const afar = new Afar(here)
       const stands = (col: number, row: number): { x: number; y: number } => {
-        Object.assign(afar, { find: () => ({ hamlet: null, village: { id: 1 }, at: { col, row }, many: 1 }) })
+        Object.assign(afar, { find: () => ({ hamlet: null, village: { id: 1 }, at: { col, row } }) })
         for (let k = 0; k < 60; k++) {
-          afar.step(0.1, null, near, 0)
+          afar.step(0.1, null, near, 0, true)
         }
-        expect(afar.hit(afar.foot.x, afar.foot.y - 30 / near.z)).toBe(true)
-        expect(afar.hit(afar.foot.x, afar.foot.y - 90 / near.z)).toBe(false)
+        expect(afar.hit(afar.foot.x, afar.foot.y - 10 / near.z)).toBe(true)
+        expect(afar.hit(afar.foot.x, afar.foot.y - 20 / near.z)).toBe(false)
         return { x: near.across(afar.foot.x), y: near.down(afar.foot.y) }
       }
       const [north, south, west, east] = [stands(680, -900), stands(680, 1700), stands(-900, 360), stands(2300, 360)]
-      expect(north.y).toBeGreaterThan(60)
+      expect(north.y).toBeGreaterThan(0)
       expect(north.y).toBeLessThan(HIGH / 2 - 60)
       expect(south.y).toBeGreaterThan(HIGH / 2 + 60)
       expect(south.y).toBeLessThan(HIGH)
@@ -180,6 +181,21 @@ describe('smoke of people far off', () => {
       expect(east.x).toBeGreaterThan((WIDE / 4) * 3)
       expect(east.x).toBeLessThan(WIDE)
     }
+  })
+
+  test('is not there while a house stands in the picture, nor for one who never heard of them', () => {
+    const near = settled(1)
+    const view = viewOn(near, 680, 360)
+    const share = (house: { col: number; row: number }, knows: boolean): number => {
+      const hamlets = [{ hearth: { col: 680, row: 1700 }, huts: [{ ...house, r: 8 }] }]
+      const here = { ground: { ...FLAT, hamlets }, view, x: (c: number) => c - view.cx + view.sx, flat: (r: number) => r - view.cy + view.sy } as unknown as Here
+      const afar = new Afar(here)
+      for (let k = 0; k < 60; k++) {
+        afar.step(0.1, null, near, 0, knows)
+      }
+      return afar.share
+    }
+    expect([share({ col: 680, row: 1690 }, true), share({ col: 690, row: 370 }, true), share({ col: 680, row: 1690 }, false)]).toEqual([1, 0, 0])
   })
 })
 
@@ -199,7 +215,11 @@ test('when her world is lost while he looks from near, space has the whole pictu
     scene.phase = 'aboard' as Phase
     go(3)
     expect(scene.near.z).toBe(2)
+    const cues = new GroundCues(scene, input, () => undefined)
+    expect([cues.place, cues.cues().length > 0]).toEqual(['aboard', true])
     says.news = quietNews({ prep: null })
+    go(0.1)
+    expect([scene.phase, cues.place, cues.cues()]).toEqual(['aboard', 'none', []])
     go(5, () => scene.phase === 'none')
     expect(scene.phase).toBe('none')
     expect(scene.near.z).toBe(1)

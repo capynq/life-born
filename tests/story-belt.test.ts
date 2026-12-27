@@ -6,6 +6,7 @@ import { groundOf, standOn } from '../src/story/belt/rock/ground'
 import { Pieces } from '../src/story/belt/rock/pieces'
 import { PASSER } from '../src/story/belt/rock/rock.constants'
 import type { BeltPost } from '../src/story/belt/beltPost'
+import { rockCues } from '../src/story/belt/rock/rockCues'
 import type { RockScene } from '../src/story/belt/rock/rockScene'
 import type { Gear } from '../src/story/gear/gear'
 import { PIECES, type GearRow } from '../src/story/gear/pieces.constants'
@@ -331,6 +332,7 @@ test('the other rock is seen long before it touches; who holds on stays, who doe
     expect(r.until(() => passer.due < PASSER.warnsS, 60 * PASSER.firstS)).toBe(true)
     expect(passer.at).not.toBeNull()
     r.tick()
+    expect(rockCues(rock).map((k) => [k.act, k.need])).toEqual([['cling', 'now']])
     expect(stayOf(r).landings).toBeDefined()
     if (clings) {
       r.keys.add('KeyS')

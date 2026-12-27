@@ -18,8 +18,8 @@ import type { Stage } from './stage'
 import { STATION, type Moored } from './stationFilms'
 import { WAYS, type Led } from './ways'
 
-/* An act that looks another way where it is done elsewhere: from far off, by smoke, from the air, on a station, by fire. */
-export type Variant = 'smoke' | 'down' | 'sweep' | Led | Moored | Turned
+/* An act that looks another way where it is done elsewhere: from far off, from the air, on a station, by fire, or by going aboard first. */
+export type Variant = 'aboard' | 'down' | 'sweep' | Led | Moored | Turned
 
 export interface Film {
   /* Seconds of one round. */
@@ -48,6 +48,8 @@ function brings(k: Stage, x: number, to: { x: number; y: number }, from = 0.42, 
 export const FILMS: Record<Act | Variant, Film> = {
   dock: DOCKS,
   line: SWINGS,
+  reel: STATION.hullTake,
+  lead: RIVER.thaw,
 
   light: { lasts: 3.2, down: [0.22, 0.8], still: [0.1, 0.6], play: (k) => {
     const goes = k.at(0.3, 0.95)
@@ -63,7 +65,7 @@ export const FILMS: Record<Act | Variant, Film> = {
     k.hand(46, 14)
   } },
 
-  smoke: { lasts: 3.6, down: [0.2, 0.32], still: [0.24, 0.66], play: (k) => {
+  visit: { lasts: 3.6, down: [0.2, 0.32], still: [0.24, 0.66], play: (k) => {
     const f = k.at(0.42, 0.92)
     ground(k)
     hut(k, 50, 18)
@@ -297,7 +299,7 @@ export const FILMS: Record<Act | Variant, Film> = {
     pulls(k, 13, 24)
   } },
 
-  whole: { lasts: 3.8, down: [0.2, 0.62], still: [0.08, 0.86], play: (k) => {
+  whole: { lasts: 3.8, down: [0.2, 0.62], still: [0.08, 0.86], only: () => 'minus', play: (k) => {
     const f = k.at(0.22, 0.66)
     const near = 1 - f
     const z = 6 ** near

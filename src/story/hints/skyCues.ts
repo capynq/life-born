@@ -6,7 +6,7 @@ import type { World } from '../system/storySystem'
 import type { Act, Cue, Place } from './cue'
 import { SHEET } from './film/film.constants'
 import { placeOf } from './film/reel'
-import { SKIM, SKY_CUE } from './hints.constants'
+import { NEEDY, SKIM, SKY_CUE } from './hints.constants'
 import { isScan } from './echo/holds'
 import type { Body } from './near/clear'
 import { Looked } from './looked'
@@ -22,6 +22,8 @@ export class SkyCues {
   private readonly looked = new Looked()
   private going = false
   private drew = false
+  /* Seconds her engine burns since it last rested, by his own hand. */
+  private burnt = 0
   /* Seconds she has drunk from a world of gas on her way over it. */
   private drunk = 0
 
@@ -44,6 +46,18 @@ export class SkyCues {
     return w !== null && this.grounded(w) ? w : null
   }
 
+  /* Her fire burns, or she is brought somewhere. */
+  get busy(): boolean {
+    const { share, flight: { ship, pilot } } = this.scene
+    return share < 1 || pilot.goal !== null || ship.main.x > SKY_CUE.idle
+  }
+
+  /* What she lacks badly, and the world that helps with it. */
+  private get helps(): World | null {
+    const { flight: { needs, ship }, voice } = this.scene
+    return Math.min(needs.air, needs.fuel) < NEEDY ? (voice?.marks.wanted(ship.x, ship.y) ?? null) : null
+  }
+
   /* `offer`: a station she can go to. */
   placeBy(offer: Cue | null): Place {
     return this.scene.flight.whole.open ? 'whole' : offer !== null ? 'by' : this.under === null ? 'fly' : 'over'
@@ -55,10 +69,12 @@ export class SkyCues {
       this.ports.did('scan')
     }
     const going = flight.pilot.goal !== null
-    if (going && !this.going) {
+    const burnt = going || flight.ship.main.x <= SKY_CUE.idle ? 0 : this.burnt + dt
+    if ((going && !this.going) || (burnt >= SKY_CUE.flown && this.burnt < SKY_CUE.flown)) {
       this.ports.did('go')
     }
     this.going = going
+    this.burnt = burnt
     this.drink(dt)
     const { open } = flight.whole
     if (open && !this.drew) {
@@ -79,7 +95,7 @@ export class SkyCues {
     }
   }
 
-  /* What the hand's key does comes first: the station that is ringed, or else the ground under her. One thing is told at a time: while a card stands there, nothing but that, clear of the card. */
+  /* What the hand's key does comes first: the station that is ringed, or else the ground under her. One thing is told at a time: while a card stands there, nothing but the key of that, clear of the card. */
   cues(offer: Cue | null = null, card: Body | null = null): readonly Cue[] {
     const { scout, share, flight } = this.scene
     if (share < 1 || flight.whole.open || scout === null || scout.ray.up.x > 0.1) {
@@ -87,7 +103,7 @@ export class SkyCues {
     }
     const deed = offer ?? this.land()
     if (card !== null) {
-      return deed === null ? [] : [this.clear({ ...deed, clear: [card] })]
+      return deed === null ? [] : [this.clear({ ...deed, still: true, clear: [card] })]
     }
     return [deed, this.scan(), this.skim(), this.go(), this.whole(), this.map()].filter((k) => k !== null).map((k) => this.clear(k))
   }
@@ -147,13 +163,13 @@ export class SkyCues {
 
   private land(): Cue | null {
     const w = this.under
-    return w === null ? null : { act: 'land', ...this.onDisc(w) }
+    return w === null ? null : { act: 'land', need: this.helps === w ? 'soon' : undefined, ...this.onDisc(w) }
   }
 
   /* There is no ground under her, but there is something to drink. */
   private skim(): Cue | null {
     const w = this.near
-    return w !== null && w.gas > 0 && this.scene.flight.needs.fuel < SKIM.full ? { act: 'skim', ...this.onDisc(w) } : null
+    return w !== null && w.gas > 0 && this.scene.flight.needs.fuel < SKIM.full ? { act: 'skim', need: this.scene.flight.needs.fuel < NEEDY ? 'soon' : undefined, ...this.onDisc(w) } : null
   }
 
   /* On the disc, clear of herself. */
@@ -177,6 +193,6 @@ export class SkyCues {
       return null
     }
     const light = far.of(w)
-    return light === null ? { act: 'go', ...this.top(w) } : { act: 'go', x: light.x, y: light.y }
+    return { act: 'go', need: this.helps === w ? 'soon' : undefined, ...(light === null ? this.top(w) : { x: light.x, y: light.y }) }
   }
 }

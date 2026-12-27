@@ -106,6 +106,8 @@ export class Answers {
   private told: Need | null = null
   private left = 0
   private quiet: number = ANSWER.waits
+  /* A tip stands before him: it says nothing by itself. */
+  hushed = false
   /* Asked by the keys, and for how much longer. */
   private asked: Asked | null = null
   private stays = 0
@@ -157,7 +159,7 @@ export class Answers {
     this.quiet -= dt
     if (this.left <= 0) {
       this.told = null
-      if (this.quiet <= 0) {
+      if (this.quiet <= 0 && !this.hushed) {
         this.speak()
       }
     }

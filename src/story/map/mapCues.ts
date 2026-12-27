@@ -54,5 +54,5 @@ export function mapCues(on: Pointed | null, standing: Standing, { w, h }: { w: n
     return []
   }
   const spot = beside(on.at)
-  return on.unread ? [{ act: 'read', ...spot, pair: true }, { act: 'leap', ...spot, pair: true }] : [{ act: 'leap', ...spot }]
+  return on.unread ? [{ act: 'read', ...spot }, { act: 'leap', ...spot }] : [{ act: 'leap', ...spot }]
 }

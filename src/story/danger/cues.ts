@@ -23,3 +23,15 @@ export function blaze({ danger, afoot: { pilot } }: LandScene): Hut | null {
 export function douse({ here }: LandScene, hut: Hut, load: Load): Cue {
   return { act: 'douse', load, x: here.x(hut.col), y: here.flat(hut.row) - topOf(hut) - GROUND_CUE.roof }
 }
+
+/* The world is no more, while its ground is still in the picture. */
+export const isGone = ({ news }: LandScene): boolean => news.prep === null
+
+/* So nothing that leads him to her can wait. */
+export const haste = (land: LandScene): Cue['need'] => (isGone(land) ? 'now' : undefined)
+
+/* Then he goes home and nowhere else, once his arms are empty. */
+export const flees = (land: LandScene): boolean => isGone(land) && land.works.hands.held.item === null
+
+/* It is gone from under her: no key does a thing until she is in space. */
+export const isLost = (land: LandScene): boolean => land.phase === 'aboard' && isGone(land)

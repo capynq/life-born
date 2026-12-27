@@ -1,56 +1,64 @@
-import { bayer, clamp, smooth } from '../base/math'
+import { clamp } from '../base/math'
 import type { Screen } from '../base/screen'
 import { SILL } from '../dash/dash.constants'
+import { rowsAt } from '../hints/keycap'
+import { INK, SIGNS } from '../hints/hints.constants'
+import { paintBack } from '../hints/paintHints'
 import type { Cell, Here } from '../land/here'
 import type { Near } from '../land/near/near'
 import { LOW } from '../land/land.constants'
 import { placeOnGround } from '../land/spread'
-import { cloud } from '../land/view/puff'
 import type { Will } from '../land/will'
-import { EMBER } from './folk/folk.constants'
-import { swayOf } from './folk/fires'
-import { paintPlume } from './folk/smoke'
-import { cellsApart, inSight, toVisit } from './sight'
+import { inSight, toVisit } from './sight'
 import type { Hamlet, People, Village } from './village'
 import { AFAR } from './village.constants'
 
-/* Who makes the smoke: a village of this ground that is out of the picture, or one that stands beyond the ground. */
+/* Whose mark it is: a village of this ground that is out of the picture, or one that stands beyond the ground. */
 interface Whose {
   hamlet: Hamlet | null
   village: Village | null
   /* Its place in cells of the ground, however far beyond it. */
   at: Cell
-  /* So many of them stand close together. */
-  many: number
 }
 
-/* The smoke of the nearest people one does not see from here: it stands at the edge of the picture, on the side they live on, and is no larger from near: it is a sign. */
+/* A small mark at the very edge of the picture, on the side where the nearest people live who are not seen from here. None while a house of anybody's is in the picture. */
 export class Afar {
   whose: Whose | null = null
-  /* Its foot on the sheet and in the picture, and how much of it is seen. */
+  /* Its middle on the sheet and in the picture, which way it points, and how much of it is seen. */
   readonly foot = { x: 0, y: 0 }
+  readonly to = { x: 1, y: 0 }
   readonly on = { x: 0, y: 0 }
   share = 0
   /* How large a cell of the sheet is in the picture. */
   private z = 1
-  private up = 0
   private pushed = 0
   private known: { people: People; spot: number; whose: Whose | null } | null = null
 
   constructor(private readonly here: Here) {}
 
-  /* `near` is how one looks, `sill` how far her sill stands in the picture; `people` those the world has now. */
-  step(dt: number, people: People | null, near: Near, sill: number): void {
-    const next = this.find(people)
-    this.up = next === null ? 0 : clamp(this.up + dt / AFAR.rises)
-    this.whose = next
-    this.share = next === null ? 0 : this.up * this.place(next, near, sill)
+  /* `near` is how one looks, `sill` how far her sill stands in the picture; `people` those the world has now; `knows`: he may know of them by now. */
+  step(dt: number, people: People | null, near: Near, sill: number, knows: boolean): void {
+    this.whose = this.find(people)
+    if (this.whose !== null) {
+      this.place(this.whose, near, sill)
+    }
+    this.share = this.whose === null ? 0 : clamp(this.share + (knows && !this.sees(near) ? dt : -dt) / AFAR.comes)
+  }
+
+  /* Something of a house of this ground stands in the picture. */
+  sees(near: Near): boolean {
+    const { here } = this
+    const { picture: { w, h } } = near
+    return (here.ground?.hamlets ?? []).some(({ huts }) => huts.some((k) => {
+      const [x, y] = [near.across(here.x(k.col)), near.down(here.flat(k.row))]
+      const wide = k.r * near.z
+      return x > -wide && y > -wide && x < w + wide && y < h + wide
+    }))
   }
 
   leave(): void {
     this.whose = null
     this.share = 0
-    this.up = 0
   }
 
   private find(people: People | null): Whose | null {
@@ -64,7 +72,7 @@ export class Afar {
       hamlet = hamlet === null || far(h) < far(hamlet) ? h : hamlet
     }
     if (hamlet !== null) {
-      return { hamlet, village: null, at: hamlet.hearth, many: 1 }
+      return { hamlet, village: null, at: hamlet.hearth }
     }
     if (people === null) {
       return null
@@ -76,27 +84,29 @@ export class Afar {
     return this.known.whose
   }
 
-  /* Puts its foot where the way to them leaves the picture; how plainly it is seen from here comes back. */
-  private place({ at, hamlet }: Whose, near: Near, sill: number): number {
-    const { here, foot, on } = this
+  /* Puts it where the way to them leaves the picture, clear of the keys above and of her sill. */
+  private place({ at }: Whose, near: Near, sill: number): void {
+    const { here, foot, on, to } = this
     const { z, fx, fy, picture: { w, h } } = near
+    const { side, corners } = AFAR
     const dx = near.across(here.x(at.col)) - w / 2
     const dy = near.down(here.flat(at.row)) - h / 2
-    const low = h / 2 - AFAR.foot - SILL.high * sill
-    const s = Math.min((w / 2 - AFAR.side) / Math.max(1, Math.abs(dx)), (dy < 0 ? h / 2 - AFAR.top : low) / Math.max(1, Math.abs(dy)))
+    const far = Math.max(1, Math.hypot(dx, dy))
+    const s = Math.min((w / 2 - side) / Math.max(1, Math.abs(dx)), (h / 2 - side - (dy < 0 ? 0 : SILL.high * sill)) / Math.max(1, Math.abs(dy)))
     on.x = Math.round(w / 2 + dx * s)
     on.y = Math.round(h / 2 + dy * s)
+    on.y = Math.max(on.y, on.x < corners.left.w ? corners.left.h : on.x > w - corners.right.w ? corners.right.h : 0)
+    to.x = dx / far
+    to.y = dy / far
     this.z = z
     foot.x = fx + on.x / z
     foot.y = fy + on.y / z
-    return hamlet === null ? 1 : smooth(0, AFAR.near, (Math.hypot(dx, dy) * (1 - s)) / z)
   }
 
-  /* On the smoke, in cells of the sheet. */
+  /* On the mark, in cells of the sheet. */
   hit(x: number, y: number): boolean {
     const { foot, share, z } = this
-    const up = (foot.y - y) * z
-    return share > AFAR.seen && Math.abs(x - foot.x) * z < AFAR.half && up > -AFAR.foot && up < AFAR.high + 6
+    return share > AFAR.seen && Math.max(Math.abs(x - foot.x), Math.abs(y - foot.y)) * z < AFAR.half
   }
 
   /* She is flown on against the edge of the ground, toward them. */
@@ -114,55 +124,31 @@ export class Afar {
     return this.pushed > AFAR.push
   }
 
-  /* The rows of the picture it takes. */
-  get rows(): { from: number; to: number } {
-    return { from: this.on.y - AFAR.high - AFAR.foot, to: this.on.y + AFAR.foot }
-  }
-
-  /* Straight onto the picture, as its light. */
-  paint(p: Screen, t: number): void {
-    const { share, on: { x, y }, whose, here } = this
-    if (whose === null || share <= 0.02) {
+  /* Straight onto the picture: a small house, and a tip that points to where it stands. */
+  paint(p: Screen): void {
+    const { share, on, to } = this
+    if (share <= 0.02) {
       return
     }
-    const seed = whose.village?.id ?? whose.hamlet?.seed ?? 0
-    paintHaze(p, x, y, share, seed + t * AFAR.haze.drifts)
-    AFAR.threads.slice(0, whose.many).forEach(({ off, back, tall }, k) => {
-      paintPlume(p, { x: x + off, y: y - back, high: AFAR.high * tall * share, from: AFAR.from, to: AFAR.to, seed: seed * 7 + k * 31, row: Infinity }, t * AFAR.pace, here)
-    })
-  }
-
-  /* By night their fire is a spark at its foot. */
-  glow(p: Screen, t: number, night: number): void {
-    if (night > 0.05 && this.share > 0.3) {
-      p.glow(this.on.x, this.on.y - 2, AFAR.ember, EMBER, AFAR.lit * night * this.share * swayOf(t, 3), 5)
+    const { rows, c } = SIGNS.home
+    const { back, tip, a } = AFAR
+    paintBack(p, on.x, on.y, back, back, share * a)
+    const [x, y] = [on.x - Math.floor(rows[0].length / 2), on.y - Math.floor(rows.length / 2)]
+    rowsAt(p, rows, x + 1, y + 1, INK.dark, share * a)
+    rowsAt(p, rows, x, y, c, share * a)
+    for (let k = 0; k < tip.long; k++) {
+      for (let i = k + 1 - tip.long; i < tip.long - k; i++) {
+        p.ink(Math.round(on.x + to.x * (tip.from + k) - to.y * i), Math.round(on.y + to.y * (tip.from + k) + to.x * i), c, share * a)
+      }
     }
   }
 }
 
-/* The nearest village that stands beyond a ground, and how many are with it; none while one is to come up on the ground itself. */
+/* The nearest village that stands beyond a ground; none while one is to come up on the ground itself. */
 function beyond(people: People, spot: number): Whose | null {
   const [village] = people.villages.length > 0 ? toVisit(people, spot) : []
   if (village === undefined || inSight(people.villages, spot).length > 0) {
     return null
   }
-  const many = people.villages.filter((v) => {
-    const { cols, rows } = cellsApart(v.cell, village.cell)
-    return Math.hypot(cols, rows) <= AFAR.together
-  }).length
-  return { hamlet: null, village, at: placeOnGround(spot, village.cell), many }
-}
-
-/* What lies at the edge of sight is pale: low streaks of mist the smoke stands in, torn and slowly drifting. */
-function paintHaze(p: Screen, x: number, y: number, share: number, ran: number): void {
-  const { wide, high, dense, thin, swell, fine, tall, ink } = AFAR.haze
-  for (let j = -high; j <= high; j++) {
-    for (let i = -wide; i <= wide; i++) {
-      const round = 1 - (i / wide) ** 2 - (j / high) ** 2
-      const d = round > 0 ? cloud((i + ran) * fine, j * tall) - thin + round * swell : 0
-      if (d > bayer(x + i, y + j) * 0.12) {
-        p.ink(x + i, y + j, ink, (d > 0.2 ? 1 : 0.55) * dense * share)
-      }
-    }
-  }
+  return { hamlet: null, village, at: placeOnGround(spot, village.cell) }
 }

@@ -1,0 +1,74 @@
+import type { Act } from '../cue'
+
+export interface Step {
+  act: Act
+  /* So often he does it until its picture comes no more. */
+  times?: number
+  /* It stands beside the road and holds nothing up: it comes when he first stands before it, once these were told. */
+  beside?: readonly Act[]
+}
+
+/* The one road all is told along, in this order. A step waits for those before it. What stands `beside` it may come once those it names are behind him: a new tool or thing is one row here. */
+export const ROAD: readonly Step[] = [
+  { act: 'light', beside: [] },
+  { act: 'go' },
+  { act: 'land' },
+  { act: 'walk' },
+  { act: 'take' },
+  { act: 'set' },
+  { act: 'weld' },
+  { act: 'aboard' },
+  { act: 'rise' },
+  { act: 'scan' },
+  { act: 'sleep' },
+  { act: 'visit' },
+  { act: 'give' },
+  { act: 'spring' },
+  { act: 'over', times: 2 },
+  { act: 'dock' },
+  { act: 'out' },
+  { act: 'whole' },
+  { act: 'map' },
+  { act: 'leap' },
+  { act: 'fling', beside: [] },
+  { act: 'douse', beside: [] },
+  { act: 'scoop', beside: ['take'] },
+  { act: 'stow', beside: ['take'] },
+  { act: 'lay', beside: ['take'] },
+  { act: 'melt', beside: ['weld'] },
+  { act: 'turn', beside: ['weld', 'scan'] },
+  { act: 'crack', beside: ['weld'] },
+  { act: 'lead', beside: ['scan'] },
+  { act: 'skim', beside: ['scan'] },
+  { act: 'haul', beside: ['out'] },
+  { act: 'cling', beside: ['out'], times: 2 },
+  { act: 'read', beside: ['leap'] },
+  { act: 'rod', beside: ['dock'] },
+  { act: 'reel', beside: ['dock'] },
+  { act: 'line', beside: [], times: 3 },
+]
+
+/* Seconds of quiet: in a new place, after his hands were at something, after a deed that was told of, after one he walked away from, and after one he did not follow. */
+export const QUIET = { place: 2.6, calm: 0.8, done: 4, left: 3, vain: 9 } as const
+/* So long a tip stands there, and so long its thing may be out of sight before it is over; one seen for `told` seconds counts as told, whatever ends it. */
+export const STANDS = { stays: 12, lost: 1.2, told: 2 } as const
+/* What was told and not followed rests so long, twice as long each time, and at the most. One he had only a glimpse of rests a while too. */
+export const RESTS = { first: 25, most: 600, left: 20 } as const
+/* What he needs badly: one who knows the deed and does nothing for so many seconds gets its picture all the same; not followed it rests for `rest`, twice as long each time, and at the `most`; and it is over once it was gone so long. */
+export const NEEDS = { waits: 3, rest: 12, most: 48, over: 20 } as const
+/* So long nothing was told, and a later step need not wait for the ones before it. */
+export const PATIENCE = 45
+
+/* Deeds done at a thing: its key stands there by itself until it was done so often. */
+export const AT_HAND: ReadonlySet<Act> = new Set<Act>(['land', 'take', 'set', 'weld', 'scoop', 'give', 'stow', 'aboard', 'out', 'lay', 'leap', 'read', 'melt', 'haul', 'cling', 'douse', 'fling', 'turn', 'dock', 'reel', 'rod', 'crack', 'lead'])
+export const KNOWS: Partial<Record<Act, number>> & { any: number } = { any: 4, scoop: 1, cling: 8 }
+/* Seconds before the key stands at its thing, and before it comes back to one who knows it and hesitates. */
+export const KEY = { after: 0.45, back: 14 } as const
+/* The key that leads him from far off: it comes `after` he stood so long or got no farther than `gets` cells, slower than `creeps` a second, and `stays`, or until he went `goes` cells its way. Then it rests, twice as long each time, at the `most`; but who stands so long where it left him sees it `again`. */
+export const FAR = { after: 8, gets: 60, creeps: 2, stays: 6, goes: 10, rest: 15, most: 60, again: 15 } as const
+/* What is begun and waits for him: what he bears belongs there, or a part is not welded yet. From far off too its key comes back to him, with the way to go. */
+export const BRINGS: ReadonlySet<Act> = new Set<Act>(['set', 'stow', 'give', 'weld'])
+/* What helps with a need: its key stands there also while she tells of what she needs. */
+export const RELIEF: ReadonlySet<Act> = new Set<Act>(['scoop', 'skim'])
+/* These come back no more. */
+export const DONE_WITH: ReadonlySet<Act> = new Set<Act>(['scoop'])

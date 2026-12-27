@@ -4,7 +4,7 @@ import { Input } from '../src/story/flight/input'
 import { KEYS, LEAVE_S, STEERING } from '../src/story/flight/keys.constants'
 import { Leave } from '../src/story/flight/leave'
 import { DRAWN } from '../src/story/hints/echo/echo.constants'
-import { LINES, MANNERS, type Key } from '../src/story/hints/hints.constants'
+import { LINES, MANNERS, TOGETHER, type Key } from '../src/story/hints/hints.constants'
 import { canLand } from '../src/story/land/ground/groundWorld'
 import { mouseControlOf, parseSettings, updateSettings, loadSettings } from '../src/ui/settingsModel'
 import { openPage, storyAt, wakeStory } from './helpers/storyPage'
@@ -22,16 +22,17 @@ afterAll(() => page.leave())
 /* The codes a drawn cap stands for. */
 const CAPS: Partial<Record<Key, readonly string[]>> = {
   w: [KEYS.ahead[0]], a: [KEYS.left[0]], s: [KEYS.astern[0]], d: [KEYS.right[0]], e: KEYS.hand, f: KEYS.tool, q: KEYS.look,
-  space: KEYS.hop, shift: KEYS.shift, m: KEYS.map, i: KEYS.ship, ad: [KEYS.left[0], KEYS.right[0]],
+  space: KEYS.hop, shift: KEYS.shift, m: KEYS.map, i: KEYS.ship, h: KEYS.keys, ad: [KEYS.left[0], KEYS.right[0]],
+  minus: KEYS.farther, equal: KEYS.nearer, zoom: [...KEYS.farther, ...KEYS.nearer],
   wasd: [KEYS.ahead[0], KEYS.left[0], KEYS.astern[0], KEYS.right[0]],
 }
-const MOUSE: ReadonlySet<Key> = new Set<Key>(['left', 'right'])
+const MOUSE: ReadonlySet<Key> = new Set<Key>(['left', 'right', 'wheel'])
 
 /* What each act does, by the name of its deed. */
 const ACTS: Record<keyof typeof MANNERS, Key> = {
   light: 'w', go: 'wasd', land: 'e', walk: 'wasd', take: 'e', set: 'e', weld: 'f', scoop: 'e', give: 'e', stow: 'e', aboard: 'e',
-  sleep: 'space', rise: 'shift', out: 'e', scan: 'q', spring: 'space', over: 'space', lay: 'e', whole: 'wheel', map: 'm',
-  skim: 'w', leap: 'space', douse: 'e', fling: 'f', read: 'q', haul: 'e', cling: 's', melt: 'f', turn: 'f', dock: 'e', line: 'f',
+  sleep: 'space', rise: 'shift', out: 'e', scan: 'q', spring: 'space', over: 'space', lay: 'e', whole: 'zoom', map: 'm',
+  skim: 'w', leap: 'space', douse: 'e', fling: 'f', read: 'q', haul: 'e', cling: 's', melt: 'f', turn: 'f', dock: 'e', visit: 'wasd', line: 'f', reel: 'e', rod: 'e', crack: 'f', lead: 'f',
 }
 
 describe('the one table of keys', () => {
@@ -39,7 +40,7 @@ describe('the one table of keys', () => {
     for (const [act, { mouse, keys }] of Object.entries(MANNERS)) {
       expect([act, keys.key]).toEqual([act, ACTS[act as keyof typeof MANNERS]])
       expect([act, MOUSE.has(keys.key)]).toEqual([act, false])
-      expect([act, keys.key === 'wheel' || CAPS[keys.key] !== undefined]).toEqual([act, true])
+      expect([act, CAPS[keys.key] !== undefined]).toEqual([act, true])
       expect([act, mouse.key !== undefined]).toEqual([act, true])
     }
     for (const line of Object.values(LINES)) {
@@ -52,7 +53,7 @@ describe('the one table of keys', () => {
 
   test('lights the cap that stands for the key pressed', () => {
     for (const [cap, codes] of Object.entries(CAPS)) {
-      if (cap === 'ad' || cap === 'wasd') {
+      if (TOGETHER[cap as Key] !== undefined) {
         continue
       }
       for (const code of codes ?? []) {

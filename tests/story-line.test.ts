@@ -129,7 +129,7 @@ describe('his line at a station', () => {
     expect(r.scene.line.shot.is).toBe('rests')
     r.go(1.2, [D], () => r.scene.errands.reach === 'line')
     r.go(0.1, [E])
-    expect(r.did).toEqual(['take'])
+    expect(r.did).toEqual(['reel'])
     expect(r.scene.line.worn).toBe(true)
     expect(cues.all().some((k) => k.bears === 'reel')).toBe(false)
     const other = new Gear()

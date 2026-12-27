@@ -6,7 +6,7 @@ import type { Variant } from './film/films'
 import type { Key } from './hints.constants'
 
 /* What a hint can show, each an act of the pilot's own hand. */
-export type Act = 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'give' | 'stow' | 'aboard' | 'sleep' | 'rise' | 'out' | 'scan' | 'spring' | 'over' | 'lay' | 'whole' | 'map' | 'leap' | 'read' | 'melt' | 'haul' | 'cling' | 'douse' | 'fling' | 'skim' | 'turn' | 'dock' | 'line'
+export type Act = 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'give' | 'stow' | 'aboard' | 'sleep' | 'rise' | 'out' | 'scan' | 'spring' | 'over' | 'lay' | 'whole' | 'map' | 'leap' | 'read' | 'melt' | 'haul' | 'cling' | 'douse' | 'fling' | 'skim' | 'turn' | 'dock' | 'visit' | 'line' | 'reel' | 'rod' | 'crack' | 'lead'
 
 /* The one of the four keys that leads there. */
 export type Toward = 'w' | 'a' | 's' | 'd'
@@ -27,10 +27,12 @@ export interface Cue {
   way?: Variant
   /* The key that takes him there, or over; without one it is `d`. */
   toward?: Toward
-  /* Of two such at one thing both are shown side by side, until they are learned. */
-  pair?: boolean
-  /* Of a pair, this one leaves the moving picture to the other and stands by as its key. */
+  /* Only its key is shown, never its moving picture. */
   still?: boolean
+  /* He needs it badly: it goes before the road, and with `now` before everything. */
+  need?: 'soon' | 'now'
+  /* She lacks just this: its key leads there from far off too. */
+  asked?: boolean
   /* The very spot, where the hint itself has to stand off from it. */
   to?: { x: number; y: number }
   /* Those it never hides. */
@@ -41,8 +43,6 @@ export interface Cue {
   load?: Load
   /* On a station: what it is that lies there, or comes along on his cord. */
   bears?: Drawn | 'small'
-  /* What he most likely came for: it is shown without the long wait of its act. */
-  soon?: boolean
   /* It looks another way here than elsewhere. */
   film?: Variant
   /* The moving picture hangs under this, where over the thing it would cover him. */
@@ -59,6 +59,17 @@ export interface ReelSeen {
 }
 
 /* What a scene tells of what can be done in it. */
+export interface Talk {
+  /* His hands or her engines are at something, or something else is told: no tip begins now. */
+  readonly busy: boolean
+  /* She tells of what she needs: only a key that helps with it stands beside a thing. */
+  readonly wants: boolean
+  /* Where he stands, in cells of his ground; without it he is taken to stand still. */
+  readonly stands?: Spot | null
+  /* Whether a tip stands before him, so that nothing else speaks by itself. */
+  tipped(on: boolean): void
+}
+
 export interface Tells {
   readonly place?: Place
   /* The piece of gear the tool's key uses now is the chosen one. */
@@ -67,6 +78,8 @@ export interface Tells {
   readonly idle?: Key | null
   /* All that can be done now, the most wanted first. */
   cues?(): readonly Cue[]
+  /* Where something else than the hints speaks too. */
+  readonly talk?: Talk
   /* What this key does here when it is held; null where a tap is enough or nothing comes of it. */
   holds?(code: string): Cue | null
   /* Where a click just now asked for what cannot be done there: it is told once, and answered with a sign. */

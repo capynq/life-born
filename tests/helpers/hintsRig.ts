@@ -10,7 +10,7 @@ const STEPS = 3
 
 /* He stands before his ship, his hands empty, and nothing lies about; the hints are those of one landing, as in the game. */
 export const landed = () => withWorker((worker) => {
-  const { scene, go, input } = landing(worker)
+  const { scene, says, go, input } = landing(worker)
   go(40, () => scene.phase === 'foot')
   const { afoot, works, here } = scene
   const { pilot, floor } = afoot
@@ -80,5 +80,5 @@ export const landed = () => withWorker((worker) => {
     keys.clear()
     return lit
   }
-  return { scene, go, input, pilot, hands, bench, floor, cues, cue, bears, stand, lay, draw, follow }
+  return { scene, says, go, input, pilot, hands, bench, floor, cues, cue, bears, stand, lay, draw, follow }
 })

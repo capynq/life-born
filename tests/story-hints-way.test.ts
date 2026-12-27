@@ -7,9 +7,12 @@ import type { Act, Cue } from '../src/story/hints/cue'
 import { FILMS } from '../src/story/hints/film/films'
 import { Hints } from '../src/story/hints/hints'
 import { FORE } from '../src/story/land/ground/ground.constants'
+import { BOARDS } from '../src/story/hands/hands.constants'
+import { apart } from '../src/story/village/lay/lie'
 import { Lore } from '../src/story/lore/lore'
 import { HullCues } from '../src/story/station/hullCues'
 import { landed } from './helpers/hintsRig'
+import { quietNews } from './helpers/storyGround'
 import { onFoot } from './helpers/stationRig'
 
 describe('the key that is lit', () => {
@@ -32,6 +35,56 @@ describe('the key that is lit', () => {
       Object.assign(scene, { phase: 'foot' })
     }
     expect(lost).toEqual([])
+  })
+
+  test('is the hand\'s key by the foot of her ladder alone: round about her it is a walking key, and E takes him nowhere', () => {
+    const { scene, stand, go, cue, hands, input, draw, pilot } = landed()
+    draw()
+    const foot = hands.spots.stand('hatch')
+    const wrong: string[] = []
+    for (const far of [8, 24, 40, 70, 120]) {
+      /* Between the ladder and her hull nobody can stand. */
+      for (let k = 0; k < (far < BOARDS ? 5 : 8); k++) {
+        const way = (k / 8) * Math.PI * 2
+        stand({ col: foot.col + Math.cos(way) * far, row: foot.row + Math.sin(way) * far })
+        const told = cue('aboard')
+        const near = apart(pilot, foot) <= BOARDS
+        const fresh = Reflect.get(input, 'fresh') as Set<string>
+        fresh.add('KeyE')
+        go(1.5, () => scene.phase !== 'foot' || hands.homeward)
+        const went = scene.phase !== 'foot' || hands.homeward
+        if ((told !== undefined && (told.far === near || (told.toward === undefined) !== near)) || went !== near) {
+          wrong.push(`${far} ${k} near ${near} went ${went} far ${told?.far} ${told?.toward}`)
+        }
+        go(9, () => scene.phase === (went ? 'aboard' : 'foot'))
+        if (scene.phase !== 'foot') {
+          scene.afoot.out()
+          Object.assign(scene, { phase: 'foot' })
+        }
+        hands.homeward = false
+      }
+    }
+    expect(wrong).toEqual([])
+  })
+
+  test('leads him home from anywhere once the world is no more, with what he bears first to her, and off it when she hangs low', () => {
+    const { scene, says, stand, go, cues, cue, draw, bears, hands, input, follow } = landed()
+    draw()
+    says.news = quietNews({ prep: null })
+    stand({ col: scene.ship.col + 260, row: scene.ship.row + 60 })
+    go(0.2)
+    expect(cue('aboard')).toMatchObject({ need: 'now', far: true, toward: 'a' })
+    expect(cues.cues().map((k) => k.act)).toEqual(['aboard'])
+    bears('iron')
+    expect(cues.cues().map(({ act, need }) => [act, need])).toEqual([['set', 'now']])
+    hands.held.item = null
+    follow('aboard', 30)
+    expect(cue('aboard')).toMatchObject({ need: 'now', far: false })
+    ;(Reflect.get(input, 'fresh') as Set<string>).add('KeyE')
+    go(9, () => scene.phase !== 'foot')
+    expect(scene.phase).toBe('in')
+    Object.assign(scene, { phase: 'low' })
+    expect(cues.cues().map(({ act, need }) => [act, need])).toEqual([['rise', 'now']])
   })
 
   test('leads to a thing on every side of him', () => {
@@ -58,8 +111,10 @@ describe('the key that is lit', () => {
     const paint = (toward: Cue['toward'], byMouse: boolean): number => {
       const s = new Screen()
       s.size(720, 450, false)
-      const hints = new Hints(new Lore(), { mouse: byMouse })
-      for (let t = 0; t < 1.6; t += 1 / 30) {
+      const lore = new Lore()
+      lore.restore({ kinds: [], acts: { go: 1, land: 1, walk: 1 } })
+      const hints = new Hints(lore, { mouse: byMouse })
+      for (let t = 0; t < 4; t += 1 / 30) {
         hints.step(1 / 30, { place: 'foot', cues: () => [{ act: 'take', x: 300, y: 250, far: true, toward }] })
         hints.paint(s)
       }

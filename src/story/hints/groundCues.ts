@@ -1,12 +1,10 @@
-import { blaze, douse, fling } from '../danger/cues'
+import { blaze, flees, fling, isGone, isLost } from '../danger/cues'
 import type { Input } from '../flight/input'
 import { KEYS } from '../flight/keys.constants'
-import { OVER } from '../grow/grow.constants'
-import { isPiece } from '../grow/grown'
 import { groundAt } from '../hands/bench'
 import { ARM } from '../hands/hands.constants'
 import { boards } from '../hands/press/reach'
-import { isBall, type Item, type Load } from '../hands/things/load'
+import { isBall, type Load } from '../hands/things/load'
 import type { Seam } from '../hands/weld/seam'
 import { MARK } from '../land/aboard/aboard.constants'
 import { LOW } from '../land/land.constants'
@@ -16,12 +14,15 @@ import { nearestOf } from '../land/footing'
 import type { Cell } from '../land/here'
 import { LEAP } from '../leap/leap.constants'
 import { apart } from '../village/lay/lie'
-import { bodiesOf, nearestThing, takerOf, villagerBy } from './near/about'
+import { bodiesOf, isLaid, nearestThing, villagerBy } from './near/about'
+import { burden } from './near/burden'
+import { Irons } from './near/irons'
 import { dam, lead } from '../river/hints/cues'
 import type { Act, Cue, Place, Toward } from './cue'
 import { isScan } from './echo/holds'
-import { GROUND_CUE } from './hints.constants'
+import { GROUND_CUE, NEEDY } from './hints.constants'
 import { Looked } from './looked'
+import { Visits } from './road/visits'
 import { Placing } from './placing'
 import { alongOf } from './legs'
 import { isOut, overEdge } from '../yonder/edge'
@@ -51,9 +52,14 @@ export class GroundCues {
   private pushed = 0
   /* How many streams he has set free on this ground: while they are new, no hint for a ball of water lies over them. */
   private streams = 0
+  /* Seconds he has been away from a part that is set and not welded. */
+  private leftS = 0
+  private readonly visits = new Visits()
+  private readonly irons: Irons
 
   constructor(private readonly land: LandScene, private readonly input: Input, private readonly did: (act: Act) => void) {
     this.at = new Placing(land)
+    this.irons = new Irons(land)
   }
 
   get place(): Place {
@@ -63,6 +69,9 @@ export class GroundCues {
     }
     if (phase === 'foot' && this.land.afoot.pilot.springs) {
       return 'sprung'
+    }
+    if (isLost(this.land)) {
+      return 'none'
     }
     return this.asleep ? (this.land.board.sleep.held ? 'asleep' : 'none') : (PLACES[this.land.phase] ?? 'none')
   }
@@ -93,6 +102,9 @@ export class GroundCues {
     if (this.looked.told(land.glass.scan.ray)) {
       this.did('scan')
     }
+    if (this.visits.step(land)) {
+      this.did('visit')
+    }
     this.turned()
     this.hands()
     this.walked()
@@ -102,11 +114,11 @@ export class GroundCues {
     }
   }
 
-  /* One more was set free. */
+  /* One more was set free: out of its lake, whose stone was pushed or cracked, or led by her fire. */
   private turned(): void {
-    const { live } = this.land.rivers
+    const { live, stone } = this.land.rivers
     if (live.length > this.streams) {
-      this.did('turn')
+      this.did(live.at(-1)?.lake == null ? 'lead' : stone?.ice === true ? 'crack' : 'turn')
     }
     this.streams = live.length
   }
@@ -138,8 +150,12 @@ export class GroundCues {
     if (loose.sent.length > this.sent && this.bore !== null && bears === null) {
       this.did(loose.sent.at(-1)?.to === 'hatch' ? 'stow' : 'set')
     }
-    if (!poured && this.bore !== null && bears === null && loose.sent.length === this.sent && this.phase === 'foot' && villagerBy(this.land) !== null) {
-      this.did('give')
+    if (!poured && this.bore !== null && bears === null && loose.sent.length === this.sent && this.phase === 'foot') {
+      if (isLaid(this.land, this.bore)) {
+        this.did('lay')
+      } else if (villagerBy(this.land) !== null) {
+        this.did('give')
+      }
     }
     /* Or it went up the ladder with him. */
     if (this.bore !== null && bears === null && this.phase === 'in') {
@@ -174,11 +190,11 @@ export class GroundCues {
 
   cues(): readonly Cue[] {
     const { phase, glass, danger, board } = this.land
-    if (this.asleep || glass.scan.up.x > 0.1 || (phase === 'aboard' && board.steering.sign.left)) {
+    if (this.asleep || isLost(this.land) || glass.scan.up.x > 0.1 || (phase === 'aboard' && board.steering.sign.left)) {
       return []
     }
     if (phase === 'foot' && danger.alarm) {
-      return fling(this.land).map((k) => ({ ...k, clear: bodiesOf(this.land) }))
+      return fling(this.land).map((k) => ({ ...k, need: 'now', clear: bodiesOf(this.land) }))
     }
     const all = phase === 'foot' ? this.foot() : phase === 'aboard' ? this.aboard() : phase === 'low' ? this.low() : []
     const clear = phase === 'foot' ? bodiesOf(this.land) : undefined
@@ -206,45 +222,44 @@ export class GroundCues {
     if (fire.on) {
       return []
     }
-    return [lead(this.land), this.smoke(), this.scan(ship), { act: 'land', film: 'down', x: here.x(ship.col), y: here.y(ship.row, ship.col) - ship.z.x - GROUND_CUE.ship }]
+    if (isGone(this.land)) {
+      return [{ act: 'rise', need: 'now', x: here.x(ship.col), y: here.y(ship.row, ship.col) - ship.z.x - GROUND_CUE.ship }]
+    }
+    return [lead(this.land), this.visit(), this.scan(ship), { act: 'land', film: 'down', x: here.x(ship.col), y: here.y(ship.row, ship.col) - ship.z.x - GROUND_CUE.ship }]
   }
 
   private aboard(): (Cue | null)[] {
     const { here, ship } = this.land
     const x = here.x(ship.col)
     const y = here.y(ship.row, ship.col)
-    return [this.smoke(), this.sleep, { act: 'rise', x, y: y - MARK.up - 8 }, { act: 'out', x, y: y + GROUND_CUE.out, hang: y + GROUND_CUE.out }]
+    return [this.visit(), this.sleep, { act: 'rise', x, y: y - MARK.up - 8 }, { act: 'out', x, y: y + GROUND_CUE.out, hang: y + GROUND_CUE.out }]
   }
 
   private foot(): (Cue | null)[] {
     const { works, afoot, danger } = this.land
-    const { held, spots } = works.hands
-    const fire = blaze(this.land)
     const { pilot } = afoot
     /* He is on his way to do it, or at it, or in the air. */
     if (pilot.goal !== null || pilot.aloft || works.hands.busy) {
       return this.onward()
     }
-    if (fire !== null) {
-      return held.item === null ? [this.scoop(true)] : isBall(held.item.kind) ? [this.at.toFire(douse(this.land, fire, held.item.kind), fire)] : []
+    if (flees(this.land)) {
+      return [this.home('now')]
     }
-    if (held.item !== null) {
-      const { fits } = works.hands
-      const { item } = held
-      const piece = isPiece(item.kind)
-      const to = fits !== null && fits !== 'hatch' ? fits : (spots.open(item.kind).at(0) ?? 'hatch')
-      const on: Cue = { ...this.at.onHull(to === 'hatch' ? 'stow' : 'set', to, piece ? OVER.aside : 0), far: false, way: 'bear' }
-      const hull = fits === to ? on : this.at.led(on, spots.stand(to), GROUND_CUE.stand)
-      const lay = afoot.springs.vain ? this.at.overHim('lay') : null
-      return [lay, piece || fits !== null ? null : this.give(item), hull].map((k) => k && { ...k, load: item.kind })
+    const { item } = works.hands.held
+    if (item !== null) {
+      return burden(this.land, this.at, item)
+    }
+    const water = blaze(this.land) === null ? null : this.scoop(true)
+    if (water !== null) {
+      return [water]
     }
     const { open } = works.hands.torch
-    if (open !== undefined) {
-      return this.seam(open)
-    }
     const walk = this.walks ? null : this.at.under(this.at.onGround('walk', pilot, -GROUND_CUE.under))
+    if (open !== undefined) {
+      return [this.seam(open), ...(this.leftS < GROUND_CUE.left ? [] : [walk, this.scan(pilot), this.home()])]
+    }
     const leap = afoot.springs.may(works) ? { ...this.at.overHim(this.edge === null ? 'spring' : 'over'), toward: this.edge ?? undefined } : null
-    return [walk, leap, dam(this.land, this.at), this.take(), swing(this.land, this.at), danger.passed ? null : this.scoop(), this.scan(pilot), this.smoke(), this.home()]
+    return [walk, leap, dam(this.land, this.at), this.take(), swing(this.land, this.at), danger.passed ? null : this.scoop(), this.scan(pilot), this.visit(), this.home()]
   }
 
   /* His flame burns where the seam is closed already: it has to go on along it. */
@@ -253,39 +268,31 @@ export class GroundCues {
     return flame === null || flame.hot ? [] : [{ ...this.at.onHull('weld', flame.seam.part), far: false }]
   }
 
-  /* A part is set and not yet welded: that, and beside her, on the other side of the seam, the way home. */
-  private seam(open: Seam): (Cue | null)[] {
+  /* A part is set and not yet welded: that goes before all else, and is all there is until he has long left it. */
+  private seam(open: Seam): Cue | null {
     const { spots, torch } = this.land.works.hands
-    const weld: Cue = { ...this.at.onHull('weld', open.part), far: false, pair: true }
-    const { here, ship } = this.land
-    const home = this.home()
-    const aside = (weld.to?.x ?? 0) > here.x(ship.col) ? -GROUND_CUE.beside : GROUND_CUE.beside
-    const by = home && { ...home, x: home.x + aside, y: here.y(ship.row, ship.col) - GROUND_CUE.byHer, pair: true, still: true }
-    return [open === torch.within ? weld : this.at.led({ ...weld, way: 'seam' }, spots.stand(open.part), GROUND_CUE.stand), by]
+    const weld: Cue = { ...this.at.onHull('weld', open.part), far: false }
+    return open === torch.within ? weld : this.at.led({ ...weld, way: 'seam' }, spots.stand(open.part), GROUND_CUE.stand)
   }
 
-  /* The hand's key, where it takes him aboard; else he is led to her ladder and up it. */
-  private home(): Cue | null {
+  /* The hand's key, where it takes him aboard; else he is led to her ladder and up it, from `anywhere` if he needs it. */
+  private home(need?: Cue['need'], anywhere = need !== undefined): Cue | null {
     const { works: { hands }, afoot: { pilot }, here, ship } = this.land
-    const cue: Cue = { act: 'aboard', way: 'home', far: false, x: here.x(ship.col), y: here.y(ship.row, ship.col) - GROUND_CUE.ship }
-    return boards(hands) ? cue : apart(pilot, ship) < GROUND_CUE.home ? this.at.home(cue) : null
+    const cue: Cue = { act: 'aboard', need, way: 'home', far: false, x: here.x(ship.col), y: here.y(ship.row, ship.col) - GROUND_CUE.ship }
+    return boards(hands) ? cue : anywhere || apart(pilot, ship) < GROUND_CUE.home ? this.at.home(cue) : null
   }
 
-  /* Over his head, and what would come of it. One who waits is gone to by the key itself. */
-  private give(item: Item): Cue | null {
-    const { afoot: { pilot }, ship } = this.land
-    const who = takerOf(this.land, item)
-    if (who === null || who.role === null || apart(pilot, who.at) >= apart(pilot, ship)) {
+  /* The mark at the edge, where someone lives out of sight. On foot he walks to those of this ground; to all others she flies, and he goes to her first. */
+  private visit(): Cue | null {
+    const { villages: { afar }, near, phase } = this.land
+    if (afar.share < 1) {
       return null
     }
-    const cue: Cue = { ...this.at.byThing('give', who.at, GROUND_CUE.folk), makes: who.role, far: false, way: 'bring' }
-    return apart(pilot, who.at) < who.near ? cue : this.at.led(cue, who.at, who.near)
-  }
-
-  /* Smoke far off, where someone lives. */
-  private smoke(): Cue | null {
-    const { afar } = this.land.villages
-    return afar.share < 1 ? null : { act: 'go', film: 'smoke', x: afar.foot.x, y: afar.foot.y - GROUND_CUE.smoke / this.land.near.z }
+    if (phase !== 'foot' || afar.whose?.hamlet !== null) {
+      return { act: 'visit', x: afar.foot.x, y: afar.foot.y - GROUND_CUE.mark / near.z }
+    }
+    const up = this.home(undefined, true)
+    return up && { ...up, act: 'visit', film: 'aboard' }
   }
 
   /* What the pointer is on, in the picture of the ground. */
@@ -297,17 +304,27 @@ export class GroundCues {
   private take(): Cue | null {
     const { nearby } = this.land.works.hands
     const at = this.pointed
-    const thing = nearby.thing ?? (at === null ? null : nearby.at(at.x, at.y)) ?? nearestThing(this.land, this.land.afoot.pilot)
+    const iron = this.irons.next
+    const thing = nearby.thing ?? (at === null ? null : nearby.at(at.x, at.y)) ?? iron ?? nearestThing(this.land, this.land.afoot.pilot)
     if (thing === null) {
       return null
     }
-    const cue: Cue = { ...this.at.byThing('take', thing, 8), load: thing.kind, far: false }
-    return thing === nearby.thing ? cue : this.at.led(cue, thing, ARM.reach)
+    const cue: Cue = { ...this.at.byThing('take', thing, 8), load: thing.kind, far: false, asked: thing === iron }
+    if (thing === nearby.thing) {
+      return cue
+    }
+    const led = this.at.led(cue, thing, ARM.reach)
+    if (led === null && thing === iron && this.at.guide.cut('take')) {
+      this.irons.passes(thing)
+    }
+    return led
   }
 
   /* The water she needs, before he has found his way to it. */
   private seek(dt: number): void {
     const { works, afoot, phase, ports } = this.land
+    const { within, open } = works.hands.torch
+    this.leftS = open === undefined || open === within ? 0 : this.leftS + dt
     this.due -= dt
     if (this.due <= 0) {
       this.due = GROUND_CUE.looks
@@ -320,7 +337,7 @@ export class GroundCues {
 
   /* Not while any of those who live here are about him, or come to him with something, unless a house of theirs burns. */
   private scoop(burns = false): Cue | null {
-    const { works, here, villages: { folk }, afoot: { pilot: him } } = this.land
+    const { works, here, villages: { folk }, afoot: { pilot: him }, ports } = this.land
     if (!burns && (this.streams > 0 || folk.all.some((k) => !k.hidden && (k.bears !== null || apart(k, him) < GROUND_CUE.company)))) {
       return null
     }
@@ -331,7 +348,7 @@ export class GroundCues {
       return null
     }
     const { pilot } = this.land.afoot
-    const by: Cue = { ...this.at.byThing('scoop', pool, 4), load: works.bench.water(pool) ?? undefined, far: false }
+    const by: Cue = { ...this.at.byThing('scoop', pool, 4), load: works.bench.water(pool) ?? undefined, far: false, need: burns ? 'now' : ports.needs.air < NEEDY ? 'soon' : undefined }
     const cue = pool === works.hands.nearby.pool ? by : this.at.led(by, pool, ARM.pool)
     if (cue === null) {
       return null

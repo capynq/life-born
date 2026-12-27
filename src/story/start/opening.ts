@@ -4,6 +4,7 @@ import type { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
 import type { Needs } from '../flight/needs'
 import type { Place } from '../hints/cue'
+import { notchesOf } from '../map/draw'
 import type { Wheel } from '../map/wheel'
 import { paintPointer } from '../paint/pointer'
 import type { Scene } from '../play/scene'
@@ -97,7 +98,7 @@ export class Opening implements Scene {
     this.high = s.h
   }
 
-  /* Only what does something is offered: the wheel while one waits, the keys that turn her once she is awake. */
+  /* Only what does something is offered: the zoom while one waits, the keys that turn her once she is awake. */
   get place(): Place {
     if (this.woke >= WAKES.keysFrom) {
       return 'drift'
@@ -128,7 +129,7 @@ export class Opening implements Scene {
     this.at += dt
     this.dt += dt
     const { input, wheel, calm } = this.ports
-    const notches = wheel.take()
+    const notches = wheel.take() + notchesOf(input)
     if (this.since < 0) {
       this.bursts()
       return

@@ -59,6 +59,11 @@ export class Voice {
     return { x: x + SHEET.w / 2, y: y + SHEET.h + FRAME.tail, half, high: SHEET.h + FRAME.tail * 2 }
   }
 
+  /* She says nothing by herself while something else is told. */
+  hush(on: boolean): void {
+    this.answers.hushed = on
+  }
+
   /* She is not before him now, and comes back silent. */
   rest(): void {
     this.answers.rest()

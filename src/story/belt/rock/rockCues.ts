@@ -11,7 +11,7 @@ export function rockCues(at: RockScene): readonly Cue[] {
   const { dock } = at.ground.plan
   const cue = (act: Act, x: number, y: number): Cue => ({ act, x: X + x, y: Y + y })
   if (perils.warns && !fetcher.has && !cord.aloft) {
-    return [cue('cling', m.x, m.y - CUES.him)]
+    return [{ ...cue('cling', m.x, m.y - CUES.him), need: 'now' }]
   }
   if (walker.bound || hands.pull !== null || fetcher.has || working.on !== null) {
     return []

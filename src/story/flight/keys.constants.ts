@@ -13,6 +13,7 @@ export const KEYS = {
   map: ['KeyM'],
   back: ['Escape'],
   ship: ['KeyI'],
+  keys: ['KeyH'],
   farther: ['Minus'],
   nearer: ['Equal'],
 } as const

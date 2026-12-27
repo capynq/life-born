@@ -13,7 +13,7 @@ import { PLATE } from './yard/yard.constants'
 const WORK: Record<Job, Act> = { hook: 'take', pile: 'take', seat: 'set', gap: 'weld' }
 const FOOTED = new Set(['stand', 'mast'])
 /* How each act looks out here. */
-const FILM: Partial<Record<Act, Moored>> = { take: 'hullTake', set: 'plate', stow: 'hullStow', aboard: 'hullBoard', spring: 'hullSpring', over: 'hullOver', line: 'hullLine' }
+const FILM: Partial<Record<Act, Moored>> = { take: 'hullTake', reel: 'hullTake', set: 'plate', stow: 'hullStow', aboard: 'hullBoard', spring: 'hullSpring', over: 'hullOver', line: 'hullLine' }
 
 /* What can be done now on a dark station, each beside the thing it is about. */
 export class HullCues {
@@ -39,7 +39,7 @@ export class HullCues {
     }
     const home = Math.abs(m.x - dock.x) < CUE.ship
     if (home) {
-      out.push({ ...this.cue(carry.hers ? 'stow' : 'aboard', dock.x, dock.y - dock.len / 2 - CUE.over), ...this.to(dock.x, errands.there('ship')), way: 'hullShip', bears: carry.first, soon: this.been })
+      out.push({ ...this.cue(carry.hers ? 'stow' : 'aboard', dock.x, dock.y - dock.len / 2 - CUE.over), ...this.to(dock.x, errands.there('ship')), way: 'hullShip', bears: carry.first })
     }
     this.been ||= !home
     if (!walker.inside && !(home && this.been)) {
@@ -51,9 +51,9 @@ export class HullCues {
   }
 
   /* What is ringed for his hook; out of his depth it is all he has. */
-  private line(m: Spot, soon: boolean): Cue | null {
+  private line(m: Spot, lost: boolean): Cue | null {
     const { ringed } = this.at.line
-    return ringed === null ? null : { ...this.cue('line', m.x, m.y - CUE.him), clear: [], soon }
+    return ringed === null ? null : { ...this.cue('line', m.x, m.y - CUE.him), clear: [], need: lost ? 'now' : undefined }
   }
 
   /* Under him, or where the picture ends too soon for that, at his side: so his ship stays in sight. */
@@ -67,7 +67,7 @@ export class HullCues {
   private left(m: Spot): Cue | null {
     const { line: { find }, errands } = this.at
     const { reel, bit } = find
-    return find.near(m, CUE.near) ? { ...this.cue('take', reel.x, reel.y - CUE.over), ...this.to(bit.x, errands.there('line')), bears: 'reel', soon: true } : null
+    return find.near(m, CUE.near) ? { ...this.cue('reel', reel.x, reel.y - CUE.over), ...this.to(bit.x, errands.there('line')), bears: 'reel' } : null
   }
 
   /* What lies there, also when it is up the mast he stands by. */
@@ -110,7 +110,7 @@ export class HullCues {
   private rod(m: Spot): Cue | null {
     const { errands } = this.at
     const { wants } = errands
-    return wants === null || Math.hypot(wants.x - m.x, wants.y - m.y) >= SETS.near ? null : { ...this.cue('set', wants.x, wants.y - CUE.over), ...this.to(wants.x, errands.there('rod')), film: 'rod', bears: 'tip' }
+    return wants === null || Math.hypot(wants.x - m.x, wants.y - m.y) >= SETS.near ? null : { ...this.cue('rod', wants.x, wants.y - CUE.over), ...this.to(wants.x, errands.there('rod')), bears: 'tip' }
   }
 
   private to(x: number, there: boolean): { far: boolean; way: Moored; toward: Toward } {

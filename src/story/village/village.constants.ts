@@ -99,15 +99,15 @@ export const ASIDE = { more: 120, most: 215, over: 90, step: 9, ways: 32, lean: 
 /* Where there is no room by a village she comes down on the nearest land beyond: rings so far apart, and how far out they go. */
 export const BEYOND = { step: 14, most: 1200 } as const
 
-/* How long she waits over a world for word of its villages, and he in his sleep; and how long he sleeps on, at the most while one comes up about him, and while smoke rises far off. */
+/* How long she waits over a world for word of its villages, and he in his sleep; and how long he sleeps on, at the most while one comes up about him, and while people live far off. */
 export const PATIENCE = { landing: 3, waking: 9, raising: 26, afar: 5 } as const
 
-/* Smoke of a people beyond the picture: how far from its edges its foot stands, how high and wide it is and how long it takes to rise; `threads` are the columns of villages that stand within so many cells of the map `together`. From nearer than `near` cells one sees the village itself. By keys she must be held against the edge of the land for `push` seconds, within `toward` of the way there. */
+/* The mark of a people beyond the picture: how far from its edges its middle stands, and how low in the upper corners, where the keys and the small buttons are; the shade behind it, its tip, how far about it a click counts, and the seconds it takes to come. By keys she must be held against the edge of the land for `push` seconds, within `toward` of the way there. */
 export const AFAR = {
-  side: 34, top: 88, foot: 14, high: 66, from: 1.2, to: 6.5, half: 22, seen: 0.5, near: 60, rises: 3.6, pace: 0.7, together: 9, push: 0.45, toward: 0.7, ember: 15, lit: 0.55,
-  threads: [{ off: 0, back: 0, tall: 1 }, { off: 15, back: 3, tall: 0.72 }, { off: -13, back: 2, tall: 0.58 }],
-  haze: { wide: 62, high: 13, dense: 0.34, thin: 0.68, swell: 0.36, fine: 1.1, tall: 6, drifts: 0.6, ink: [206, 212, 228] },
-} as const satisfies Record<string, unknown>
+  side: 17, corners: { left: { w: 250, h: 58 }, right: { w: 76, h: 40 } }, back: 13, tip: { from: 9, long: 4 }, a: 0.9, half: 14, seen: 0.5, comes: 0.6, push: 0.45, toward: 0.7,
+} as const
+/* He may know of people he does not see once he did one of these: he flew low, or his road has come so far. */
+export const HEARD_OF: readonly string[] = ['low', 'sleep', 'vain/sleep']
 
 /* Firewood by a house, a rack with cloth on it, a stack of what they cut. */
 export const WOODPILE = { off: 5, hw: 4.5, hd: 2, wall: 5 } as const

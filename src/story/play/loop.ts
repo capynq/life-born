@@ -9,6 +9,8 @@ import type { Stage } from './stage'
 export interface Over {
   /* Before the scene steps. */
   first?(dt: number): void
+  /* He looks at something that covers the game: it is held meanwhile. */
+  readonly holds?: boolean
   step(dt: number, scene: Scene): void
   paint(s: Screen): void
 }
@@ -52,6 +54,9 @@ export class Loop {
     }
     this.left = Math.max(0, this.left - dt)
     this.over.first?.(dt)
+    if (this.over.holds === true) {
+      return
+    }
     this.before(dt)
     const parts = Math.max(1, Math.ceil(dt / STEP.part))
     for (let k = 0; k < parts; k++) {

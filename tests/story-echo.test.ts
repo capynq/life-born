@@ -10,7 +10,7 @@ import { Seam } from '../src/story/hands/weld/seam'
 import type { Cue, Place, Tells } from '../src/story/hints/cue'
 import { does, Echo } from '../src/story/hints/echo/echo'
 import { ECHO } from '../src/story/hints/echo/echo.constants'
-import { GROUND_CUE, LINES } from '../src/story/hints/hints.constants'
+import { LINES } from '../src/story/hints/hints.constants'
 import { pinned } from '../src/story/hints/placing'
 import { Here } from '../src/story/land/here'
 import { Near } from '../src/story/land/near/near'
@@ -179,17 +179,14 @@ describe('on a ground', () => {
       expect([phase, LINES[cues.place].length > 0]).toEqual([phase, true])
     }
   })
-  test('with a part set and not welded, from behind her too, the welding and the way aboard are shown together', () => {
+  test('with a part set and not welded, from behind her too, only the welding is told of', () => {
     const { cue, cues, scene, hands, stand } = landed()
     hands.spots.seams.push(new Seam('engine', { kind: 'iron', shape: 2, id: -1 }))
     for (const [x, y] of [[0, -20], [0, 40], [34, 2], [-34, 2], [6, -60]]) {
       stand({ col: scene.ship.col + x, row: scene.ship.row + y })
       cue('weld')
       const now = cues.cues()
-      expect([x, y, ...now.map((k) => k.act)]).toEqual([x, y, 'weld', 'aboard'])
-      expect(now.every((k) => k.pair === true)).toBe(true)
-      expect(now.map((k) => k.still === true)).toEqual([false, true])
-      expect(Math.abs(now[1].x - scene.here.x(scene.ship.col))).toBe(GROUND_CUE.beside)
+      expect([x, y, ...now.map((k) => k.act)]).toEqual([x, y, 'weld'])
     }
   })
 })

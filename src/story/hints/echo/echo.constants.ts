@@ -5,7 +5,7 @@ import type { Key } from '../hints.constants'
 /* What a pressed key or button is called on the drawn ones. */
 export const DRAWN: Readonly<Record<string, Key>> = {
   KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', ArrowUp: 'w', ArrowLeft: 'a', ArrowDown: 's', ArrowRight: 'd',
-  KeyE: 'e', KeyF: 'f', KeyQ: 'q', KeyI: 'i', KeyM: 'm', Space: 'space', ShiftLeft: 'shift', ShiftRight: 'shift', Left: 'left', Right: 'right',
+  KeyE: 'e', KeyF: 'f', KeyQ: 'q', KeyI: 'i', KeyM: 'm', KeyH: 'h', Minus: 'minus', Equal: 'equal', Space: 'space', ShiftLeft: 'shift', ShiftRight: 'shift', Left: 'left', Right: 'right',
 }
 
 /* These say that they do nothing where they do nothing. */
@@ -22,7 +22,13 @@ export const ALSO: Partial<Record<Place, readonly Key[]>> = {
 export const GROWS: ReadonlySet<Place> = new Set<Place>(['fly', 'over', 'by', 'foot', 'sprung'])
 const LOW = ['air/low', 'fuel/low', 'hull/low'] as const
 export const JOINS: Partial<Record<Key, readonly string[]>> = {
-  shift: ['go', 'land'], q: ['scan', ...LOW], i: LOW, wheel: ['whole', 'walk'], m: ['whole'], e: ['take', 'scoop', 'land', 'dock'], f: ['weld', 'melt', 'fling', 'douse'], space: ['key/shift', 'spring'],
+  shift: ['go', 'land'], q: ['scan', ...LOW], i: LOW, zoom: ['whole', 'walk'], m: ['whole'], e: ['take', 'scoop', 'land', 'dock'], f: ['weld', 'melt', 'fling', 'douse', 'line', 'crack', 'lead'], space: ['key/shift', 'spring'],
+}
+/* So many keys stand in the line at once. One that serves by what is before him stays so many seconds longer; one pressed so often he knows well, and it gives way to the others. */
+export const FEW = { most: 3, stays: 4, well: 8 } as const
+/* These keys stand in the line only where there is something for them: always in these places, else while one of the acts of the key is offered. */
+export const SERVES: Partial<Record<Key, readonly Place[]>> = {
+  e: ['over', 'by', 'held', 'aboard', 'asleep'], f: ['low', 'hull', 'mast'], q: ['map', 'stars'], m: ['whole', 'map', 'stars', 'gaze', 'held'], zoom: ['waits', 'whole', 'held', 'foot', 'sprung', 'low', 'aboard', 'hull'],
 }
 /* So long one that joins is lit. */
 export const JOINED_S = 1.2

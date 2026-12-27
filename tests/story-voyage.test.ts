@@ -489,7 +489,7 @@ describe('the map', () => {
     expect(acts()).toEqual(['leap'])
     pointAt(r, to)
     expect(acts()).toEqual(['read', 'leap'])
-    expect(map.cues().every((k) => k.pair === true && Math.abs(k.x - map.at(to).x) < 1)).toBe(true)
+    expect(map.cues().every((k) => Math.abs(k.x - map.at(to).x) < 1)).toBe(true)
     r.keys.add('KeyQ')
     expect(r.until(() => r.journey.voyage.chart.of(to.id) !== undefined, 200)).toBe(true)
     r.keys.delete('KeyQ')

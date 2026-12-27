@@ -3,7 +3,7 @@ import { ringOf } from '../land/near/rings'
 import type { Screen } from '../base/screen'
 import { clearOfAll } from './near/clear'
 import type { Cue, Place } from './cue'
-import { INK, LEAVE_RING, LINE, LINES, REEL_SIGN, SIGNS, SMALL, type Key, type Sign, type Told, type Way } from './hints.constants'
+import { INK, LEAVE_RING, LINE, LINES, REEL_SIGN, SIGNS, SMALL, TOGETHER, type Key, type Sign, type Told, type Way } from './hints.constants'
 import { paintKey, roomOf, rowsAt } from './keycap'
 
 /* Seconds of one press, one hold and one stroke, and how far the hand goes in it. */
@@ -30,7 +30,7 @@ export function smallWord(p: Screen, word: string, x: number, y: number, a: numb
 }
 
 /* The one that is pressed of a key, or of several that are drawn as one. */
-const partOf = (key: Key, pressed: ReadonlySet<Key>): Key | null => (pressed.has(key) ? key : key === 'wasd' || key === 'ad' ? ((['w', 'a', 's', 'd'] as const).find((k) => key.includes(k) && pressed.has(k)) ?? null) : null)
+const partOf = (key: Key, pressed: ReadonlySet<Key>): Key | null => (pressed.has(key) ? key : TOGETHER[key]?.find((k) => pressed.has(k)) ?? null)
 
 /* What stands beside the keys: the mouse's buttons where it is on, and the tool in hand. */
 export interface Beside {
@@ -125,7 +125,7 @@ function paintSign(p: Screen, { rows, c }: (typeof SIGNS)[Sign], x: number, y: n
 }
 
 /* The key, how it is used, and a little picture of what comes of it, over the thing it is about. */
-export function paintHint(p: Screen, { x, y, to, clear = [] }: Cue, { key, how, and, or }: Way, sign: Sign | undefined, a: number, t: number): void {
+export function paintHint(p: Screen, { x, y, to, far = false, toward, clear = [] }: Cue, { key, how, and, or }: Way, sign: Sign | undefined, a: number, t: number): void {
   const room = roomOf(key, 'large')
   const mark = sign === undefined ? null : SIGNS[sign]
   const lead = and === undefined ? null : roomOf(and, 'small')
@@ -148,7 +148,7 @@ export function paintHint(p: Screen, { x, y, to, clear = [] }: Cue, { key, how, 
   if (how === 'pull') {
     pulled(p, x0 + Math.floor(room.w / 2), y0 + room.h + 3, dx, down, a)
   }
-  paintKey(p, key, 'large', { x: x0 + dx, y: y0, a, down })
+  paintKey(p, key, 'large', { x: x0 + dx, y: y0, a, down, only: far ? toward : undefined })
   if (how === 'hold') {
     for (let i = 0; i < room.w; i++) {
       p.ink(x0 + i, y0 + room.h + 2, i < full * room.w ? INK.lit : INK.side, a)

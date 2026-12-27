@@ -111,16 +111,16 @@ describe('a moving hint', () => {
       }
     }
   })
-  test('of two at one thing the films take turns', () => {
+  test('of two at one thing only one film is shown', () => {
     const hints = new Hints(new Lore(), { mouse: true })
     const s = screen()
     const acts = new Set<Act | undefined>()
     for (let t = 0; t < 9; t += 1 / 30) {
-      hints.step(1 / 30, { place: 'map', cues: () => [cue('read', { pair: true }), cue('leap', { pair: true })] })
+      hints.step(1 / 30, { place: 'map', cues: () => [cue('leap'), cue('read')] })
       hints.paint(s)
       acts.add(hints.film?.act)
     }
-    expect(acts.has('read') && acts.has('leap')).toBe(true)
+    expect(acts.has('read') && acts.has('leap')).toBe(false)
   })
 })
 

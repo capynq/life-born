@@ -250,6 +250,7 @@ function openingRig(more: Partial<OpeningPorts> = {}) {
   const pace: (string | number)[] = []
   const left: Left[] = []
   const keys = new Set<string>()
+  const taps = new Set<string>()
   let notches = 0
   let asked = 0
   const matter = new Matter()
@@ -258,7 +259,7 @@ function openingRig(more: Partial<OpeningPorts> = {}) {
     link: { matter, seed, get frame() { return { ...frame, worldYear: world.year, runTo } }, get age() { return world.age }, client: { command: (c: { type: string }) => sent.push(c.type) }, tempo: { plain: () => pace.push('plain'), sleep: (year: number) => { runTo = year; pace.push(year) }, rest: () => pace.push('rest') } },
     universe: { paint: () => undefined },
     burst: { meet: () => undefined, paint: () => undefined },
-    input: { mx: 0, my: 0, seen: false, held: false, down: (...codes: string[]) => (codes.some((c) => keys.has(c)) ? 1 : 0), took: () => false, letGo: () => keys.clear() },
+    input: { mx: 0, my: 0, seen: false, held: false, down: (...codes: string[]) => (codes.some((c) => keys.has(c)) ? 1 : 0), took: (code: string) => taps.delete(code), letGo: () => keys.clear() },
     wheel: { take: () => { const n = notches; notches = 0; return n } },
     needs: new Needs(),
     calm: false,
@@ -281,7 +282,7 @@ function openingRig(more: Partial<OpeningPorts> = {}) {
     world.age = 0
     run(0.05)
   }
-  return { opening, link: ports.link, sent, pace, left, world, keys, run, burst, asked: () => asked, turn: (n: number) => { notches = n } }
+  return { opening, link: ports.link, sent, pace, left, world, keys, run, burst, asked: () => asked, turn: (n: number) => { notches = n }, tap: (code: string) => { taps.add(code) } }
 }
 
 test('a key held when the keys become hers counts from its next press', () => {
@@ -332,7 +333,7 @@ describe('from the touch to the first star', () => {
     expect(rig.pace.filter((p) => p === 'rest').length).toBe(1)
   })
 
-  test('until her star is found no key is offered and none does anything; the wheel is, and does', async () => {
+  test('until her star is found no key is offered and none does anything; the wheel and the keys that zoom are, and do', async () => {
     const drift = async (...held: string[]) => {
       const rig = openingRig()
       held.forEach((k) => rig.keys.add(k))
@@ -354,6 +355,14 @@ describe('from the touch to the first star', () => {
     rig.turn(-3)
     rig.run(1)
     expect(rig.opening.zoom.share).toBeGreaterThan(was * 1.3)
+    const wheeled = rig.opening.zoom.share
+    rig.tap('Minus')
+    rig.run(1)
+    const farther = rig.opening.zoom.share
+    expect(farther).toBeLessThan(wheeled * 0.8)
+    rig.tap('Equal')
+    rig.run(1)
+    expect(rig.opening.zoom.share).toBeGreaterThan(farther * 1.2)
     rig.world.year = 1e9
     rig.run(0.1)
     await Bun.sleep(0)

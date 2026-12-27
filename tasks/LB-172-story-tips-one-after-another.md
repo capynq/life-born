@@ -2,14 +2,14 @@
 id: LB-172
 title: Story: tips one after another, and smoke that is a real village's
 kind: task
-status: next
+status: done
 priority: P0
 size: M
 area: [ui]
 depends: [LB-169]
-owner:
+owner: claude
 created: 2026-12-26
-done:
+done: 2026-12-27
 ---
 ## Why
 
@@ -19,15 +19,15 @@ Today any deed that is possible may speak: a hint waits only for its own act to 
 
 ## Done when
 
-- [ ] **One tip at a time.** A moving picture or nothing; while it shows, nothing else asks for attention. The next comes only after the last was done or has rested, and never while he is busy with something.
-- [ ] **A road of tips**, one list in one file. A step waits for those before it:
+- [x] **One tip at a time.** A moving picture or nothing; while it shows, nothing else asks for attention. The next comes only after the last was done or has rested, and never while he is busy with something.
+- [x] **A road of tips**, one list in one file. A step waits for those before it:
   1. fly (W, A/D) 2. land (E) 3. walk 4. pick a thing up (E) 5. bring it home and mend her with the tool (F) 6. board (E) and rise 7. scan (Q) 8. sleep (Space) 9. a village: give (E) 10. leap 11. dock at a station (E), step out 12. the whole system (wheel), then the map (M) and the leap to a star. The rest (glove, rivers, ore, relay) comes when he first stands before it and the road is behind him that far.
-- [ ] **Need goes first.** What is urgent (air low: water; fuel low; danger) may break in, alone, and the road goes on after it.
-- [ ] A step done unasked counts as learned. Known deeds have no moving picture again: the ring and its one key by the thing are enough.
-- [ ] The line above shows three keys at most: those that serve right here. All keys are found in one place when he asks.
-- [ ] A new player is followed from the start for ten minutes: the tips seen, written down with their times, are never two at once and follow the road.
-- [ ] **Smoke is a real village's.** It rises from the hearth itself, in the land's own measure, and grows with the zoom. Nothing is painted on ground where nobody lives. No sign while any house of a village is in the picture. For one out of sight a small mark at the very edge of the picture shows the way, once he can fly low (LB-166).
-- [ ] No tip speaks of a click unless the mouse is switched on (LB-169).
+- [x] **Need goes first.** What is urgent (air low: water; fuel low; danger) may break in, alone, and the road goes on after it.
+- [x] A step done unasked counts as learned. Known deeds have no moving picture again: the ring and its one key by the thing are enough.
+- [x] The line above shows three keys at most: those that serve right here. All keys are found in one place when he asks.
+- [x] A new player is followed from the start for ten minutes: the tips seen, written down with their times, are never two at once and follow the road.
+- [x] **Smoke is a real village's.** It rises from the hearth itself, in the land's own measure, and grows with the zoom. Nothing is painted on ground where nobody lives. No sign while any house of a village is in the picture. For one out of sight a small mark at the very edge of the picture shows the way, once he can fly low (LB-166).
+- [x] No tip speaks of a click unless the mouse is switched on (LB-169).
 
 ## Notes
 

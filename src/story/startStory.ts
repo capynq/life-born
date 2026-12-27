@@ -51,6 +51,14 @@ function shown(env: StartEnv): void {
   requestAnimationFrame(() => env.onFirstFrame?.())
 }
 
+function loreOf(): Lore {
+  const lore = new Lore()
+  if (import.meta.env.DEV) {
+    lore.grown.springs = new URLSearchParams(location.search).has('springs')
+  }
+  return lore
+}
+
 /* What Story is made of, a piece for a frame of the scene before it, so that none of its frames waits. What comes back lets the universe begin. */
 function* pieces(plan: BootPlan, env: StartEnv, touch: Touch | null, sought: Sought | null): Generator<'idle' | undefined, () => void> {
   const resumed = plan.kind === 'resume' ? plan.record : null
@@ -83,11 +91,9 @@ function* pieces(plan: BootPlan, env: StartEnv, touch: Touch | null, sought: Sou
     link.tempo.rest()
   }
   yield
-  const lore = new Lore()
-  if (import.meta.env.DEV) {
-    lore.grown.springs = new URLSearchParams(location.search).has('springs')
-  }
-  const over = new Overlay(lore, input, calm, browserStorage())
+  const lore = loreOf()
+  const wheel = new Wheel(stage.canvas)
+  const over = new Overlay(lore, input, calm, browserStorage(), (on) => (link.tempo.hold(on), void wheel.take()))
   const maker = new Maker()
   const loop = new Loop(stage, (dt) => {
     link.step(dt)
@@ -108,7 +114,7 @@ function* pieces(plan: BootPlan, env: StartEnv, touch: Touch | null, sought: Sou
   }
   const sky = new Universe(link.matter)
   yield
-  const journey = new Journey({ loop, stage, input, wheel: new Wheel(stage.canvas), link, sky, globes, needs: new Needs(calm), lore, did: over.hints.did, burst, thrown, calm, universe: { seed, options, resumed }, env, begins })
+  const journey = new Journey({ loop, stage, input, wheel, link, sky, globes, needs: new Needs(calm), lore, did: over.hints.did, burst, thrown, calm, universe: { seed, options, resumed }, env, begins })
   syncSeedUrl(seed)
   yield
   if (import.meta.env.DEV) {

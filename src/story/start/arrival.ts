@@ -57,6 +57,7 @@ export class Arrival implements Scene {
     this.wasShip = { ...ship }
     this.lasts = ports.lastsS === 0 ? 0.001 : ports.calm ? CALM_S : ports.lastsS
     ports.flight.hands = ports.castaway === undefined ? RESTING : coldHands(ports.input)
+    ports.flight.voice?.hush(ports.castaway !== undefined)
     ports.flight.share = ports.coming === undefined ? 0 : 1
     ports.flight.sky = (s) => {
       ports.universe.paint(s, this.view, this.at, this.bright)

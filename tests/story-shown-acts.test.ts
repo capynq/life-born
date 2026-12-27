@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import { Screen } from '../src/story/base/screen'
 import { Marks } from '../src/story/dash/answer/marks'
+import { ANSWER } from '../src/story/dash/answer/answer.constants'
 import { rowOf } from '../src/story/dash/answer/row'
+import { Wanted } from '../src/story/dash/answer/wanted'
 import type { Needs } from '../src/story/flight/needs'
 import { Pilot } from '../src/story/flight/pilot'
 import { rigPrepsOf } from '../src/story/globes/rigPreps'
@@ -10,9 +12,9 @@ import { Finds, noFinds } from '../src/story/hands/finds'
 import { GLASS } from '../src/story/hands/hands.constants'
 import { paintLoad } from '../src/story/hands/things/load'
 import { Echo } from '../src/story/hints/echo/echo'
-import { ECHO, GROWS, JOINED_S, JOINS } from '../src/story/hints/echo/echo.constants'
+import { ECHO, FEW, JOINED_S, JOINS } from '../src/story/hints/echo/echo.constants'
 import { Joins } from '../src/story/hints/echo/joins'
-import type { Act, Tells } from '../src/story/hints/cue'
+import type { Act, Place, Tells } from '../src/story/hints/cue'
 import { LINES, MANNERS, SKIM, type Key } from '../src/story/hints/hints.constants'
 import { mouseWay } from '../src/story/hints/manner'
 import { SkyCues } from '../src/story/hints/skyCues'
@@ -65,6 +67,30 @@ describe('what helps her', () => {
     expect(rowOf(['scan'], guide).map((k) => k.is)).toEqual(['key', 'picture'])
     expect(rowOf(['scan'], { ...guide, key: () => null }).map((k) => k.is)).toEqual(['picture'])
     expect(rowOf(['flask', 'from', 'drop'], guide).map((k) => k.is)).toEqual(['picture', 'picture', 'picture', 'world'])
+  })
+})
+
+describe('the row of what she lacks', () => {
+  test('waits at first, but not when air or fuel runs low, and says it anew when it was well in between', () => {
+    const needs = { fuel: 0.9, air: 0.9, parts: {}, hurt: () => false } as unknown as Needs
+    const wanted = new Wanted(needs, new Lore(), () => [], { key: () => null, where: () => null })
+    const stands = (s: number): boolean => {
+      for (let t = 0; t < s; t += DT) {
+        wanted.step(DT, false)
+      }
+      return wanted.stands
+    }
+    expect(stands(2)).toBe(false)
+    Object.assign(needs, { air: 0.29 })
+    expect(stands(1)).toBe(true)
+    expect(stands(ANSWER.shows + 1)).toBe(false)
+    Object.assign(needs, { fuel: 0.2 })
+    expect(stands(1)).toBe(true)
+    expect(stands(ANSWER.shows + 1)).toBe(false)
+    Object.assign(needs, { fuel: 0.9 })
+    expect(stands(1)).toBe(false)
+    Object.assign(needs, { fuel: 0.2 })
+    expect(stands(1)).toBe(true)
   })
 })
 
@@ -231,21 +257,38 @@ describe('the line of keys', () => {
     lore.did('go')
     expect(keys(joins)).toContain('shift')
   })
-  test('keeps a key once it was used, after a save too, and ends whole', () => {
+  test('keeps a key once it was used, after a save too', () => {
     const lore = new Lore()
-    new Joins(lore).step(DT, 'fly', new Set<Key>(['m']), null)
+    expect(keys(new Joins(lore))).not.toContain('shift')
+    new Joins(lore).step(DT, 'fly', new Set<Key>(['shift']), null)
     const again = new Lore()
     again.restore(lore.state)
-    expect(keys(new Joins(again))).toEqual(['wasd', 'm'])
-    Object.keys(JOINS).forEach((key) => again.did(`key/${key}`))
-    for (const place of GROWS) {
-      expect(new Joins(again).line(place)).toEqual(LINES[place])
-    }
+    expect(keys(new Joins(again))).toContain('shift')
   })
-  test('tells a short place whole from the first', () => {
-    const joins = new Joins(new Lore())
-    expect(joins.line('low')).toBe(LINES.low)
-    expect(joins.line('map')).toBe(LINES.map)
+  test('is never longer than three, and shows those that serve now', () => {
+    const lore = new Lore()
+    Object.keys(JOINS).forEach((key) => lore.did(`key/${key}`))
+    const joins = new Joins(lore)
+    for (const place of Object.keys(LINES) as Place[]) {
+      expect([place, joins.line(place).length <= FEW.most]).toEqual([place, true])
+    }
+    const foot = (): Key[] => joins.line('foot').map((k) => k.key)
+    expect(foot()).not.toContain('f')
+    joins.step(DT, 'foot', NOTHING, null, [{ act: 'weld', x: 0, y: 0 }])
+    expect(foot()).toContain('f')
+    joins.step(FEW.stays + DT, 'foot', NOTHING, null)
+    expect(foot()).not.toContain('f')
+  })
+  test('gives the room of a key he knows well to one he does not', () => {
+    const lore = new Lore()
+    const joins = new Joins(lore)
+    const aboard = (): Key[] => joins.line('aboard').map((k) => k.key)
+    expect(aboard()).toEqual(['e', 'shift', 'space'])
+    for (let k = 0; k < FEW.well; k++) {
+      joins.step(DT, 'aboard', new Set<Key>(['e']), null)
+      joins.step(DT, 'aboard', NOTHING, null)
+    }
+    expect(aboard()).toEqual(['shift', 'space', 'wasd'])
   })
 })
 

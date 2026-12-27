@@ -142,7 +142,7 @@ describe('a sleep in which a people rises', () => {
     expect(calls).toEqual(['rest'])
   })
 
-  test('goes on for a while under the smoke of those who live elsewhere, and never for ever', () => {
+  test('goes on for a while under the mark of those who live elsewhere, and never for ever', () => {
     const far = night()
     far.lands.people = town
     const seconds = far.hear(60, { ...risen, people: town })
@@ -307,11 +307,12 @@ describe('the ground she stands on', () => {
     })
   })
 
-  test('takes a sleeper to the smoke of others over the cloud, and sets her down beside them', () => {
+  test('takes a sleeper to others over the cloud, by the mark at the edge, and sets her down beside them', () => {
     withWorker((worker) => {
       const { scene, says, go, board, spot, click } = ashore(worker)
       const cell = spot + 18
       says.news = lives(peopleWith([farming(cell)]))
+      scene.ports.finds.lore.did('low')
       board()
       go(5)
       const { needs, yard } = scene.works.bench
@@ -320,7 +321,7 @@ describe('the ground she stands on', () => {
       const { afar } = scene.villages
       expect(afar.whose?.village?.id).toBe(3)
       expect(afar.foot.x).toBeGreaterThan(scene.w / 2)
-      click(afar.foot.x, afar.foot.y - 20)
+      click(afar.foot.x, afar.foot.y)
       go(3, () => scene.phase === 'hop')
       expect(scene.phase).toBe('hop')
       go(60, () => scene.phase === 'down')
@@ -366,7 +367,7 @@ describe('word of a new village while the ground is still being made', () => {
   })
 })
 
-describe('smoke beyond the picture', () => {
+describe('the mark of those beyond the picture', () => {
   const EMPTY = bakeGround({ prep: greenPrep, cell: 30 * MAP.cols + 60, find: true, people: null, light: { x: 0.9, y: 0.4 }, time: 100, turn: 0 })
   const SIZE = { w: 720, h: 450 }
   function sees(people: People) {
@@ -375,7 +376,7 @@ describe('smoke beyond the picture', () => {
     Object.assign(here.view, { cx: MIDDLE.col, cy: MIDDLE.row, sx: 360, sy: 225, z: 1 })
     const afar = new Afar(here)
     for (let k = 0; k < 60; k++) {
-      afar.step(0.1, people, new Near(), 0)
+      afar.step(0.1, people, new Near(), 0, true)
     }
     return { here, afar }
   }
@@ -395,7 +396,7 @@ describe('smoke beyond the picture', () => {
 
   test('is found by a click on it and by flying on against the edge toward it, and by nothing else', () => {
     const { afar } = sees(peopleWith([farming(EMPTY.spot + 14)]))
-    expect(afar.hit(afar.foot.x, afar.foot.y - AFAR.high / 2)).toBe(true)
+    expect(afar.hit(afar.foot.x, afar.foot.y)).toBe(true)
     expect(afar.hit(afar.foot.x - AFAR.half * 2, afar.foot.y)).toBe(false)
     const push = (x: number, col: number): boolean => {
       const will: Will = { x, y: 0, keys: true, click: null, held: false, act: false, rest: false, rise: false }

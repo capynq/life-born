@@ -98,6 +98,25 @@ describe('water that comes to a village', () => {
   })
 })
 
+describe('a river set free', () => {
+  test('is a deed of its own by each way: his push, his spark on the ice, her fire from the air', () => withWorker((worker) => {
+    const { scene, go, input } = landing(worker)
+    go(20, () => scene.phase === 'foot')
+    const did: string[] = []
+    const cues = new GroundCues(scene, input, (act) => void did.push(act))
+    const { rivers } = scene
+    const frees = (lake: object | null, ice: boolean): string[] => {
+      did.length = 0
+      Object.assign(rivers, { stone: { ice } })
+      rivers.live.push({ lake } as never)
+      cues.step(1 / 30)
+      return did.filter((k) => k !== 'walk')
+    }
+    expect([frees({}, false), frees({}, true), frees(null, true)]).toEqual([['turn'], ['crack'], ['lead']])
+    rivers.live.length = 0
+  }))
+})
+
 describe('the hint of her fire', () => {
   test('is drawn under her over ice alone, and goes while she burns', () => withWorker((worker) => {
     const { scene, go, input } = landing(worker)
@@ -105,9 +124,9 @@ describe('the hint of her fire', () => {
     scene.phase = 'low'
     const cues = new GroundCues(scene, input, () => undefined)
     const acts = (): string[] => cues.cues().map((k) => k.act)
-    expect(acts()).not.toContain('turn')
+    expect(acts()).not.toContain('lead')
     Object.assign(scene.rivers, { overIce: () => true })
-    expect(acts()[0]).toBe('turn')
+    expect(acts()[0]).toBe('lead')
     Object.assign(scene.fire, { on: true })
     expect(acts()).toEqual([])
   }))

@@ -2,7 +2,7 @@ import { clamp } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { clearOfAll } from '../near/clear'
 import type { Cue } from '../cue'
-import { INK, type Way } from '../hints.constants'
+import { INK, TOGETHER, type Way } from '../hints.constants'
 import { paintKey, roomOf } from '../keycap'
 import { CALM_S, FRAME, SHEET, TOWARD } from './film.constants'
 import { FILMS, type Film } from './films'
@@ -65,29 +65,31 @@ export class Reel {
     const { s } = this.sheet
     const { down, held, toward } = this.stage
     const only = way?.(f, toward)
-    const room = roomOf(key, key === 'wasd' ? 'small' : 'film')
+    const size = TOGETHER[key] === undefined ? 'film' : 'small'
+    const room = roomOf(key, size)
     const lead = and === undefined ? null : roomOf(and, 'small')
-    const wheel = key === 'wheel'
-    const bar = wheel ? TOWARD.high : how === 'hold' && and === undefined ? GAP + 2 : 0
+    const wheel = or === 'wheel'
+    const bar = how === 'hold' && and === undefined ? GAP + 2 : 0
     const too = or === undefined ? null : roomOf(or, 'small')
     const above = room.h + (lead === null ? bar : lead.h + LEAD)
-    const high = above + (too === null ? 0 : too.h + LEAD)
+    const high = above + (too === null ? 0 : too.h + LEAD + (wheel ? TOWARD.high : 0))
     const x = SHEET.pad + Math.floor((SHEET.key - room.w) / 2)
     const y = Math.floor((s.h - high) / 2)
-    paintKey(s, key, key === 'wasd' ? 'small' : 'film', { x, y, a: 1, down, only, roll: down ? Math.floor(held * TOWARD.rows) : 0 })
+    /* One press brings the view a part of the way. */
+    paintKey(s, key, size, { x, y, a: 1, down: down && (key !== 'zoom' || Math.floor(held * TOWARD.beats) % 2 === 0), only })
     if (and !== undefined && lead !== null) {
       paintKey(s, and, 'small', { x: SHEET.pad + Math.floor((SHEET.key - lead.w) / 2), y: y + room.h + LEAD, a: 1, down, only })
     }
     if (or !== undefined && too !== null) {
-      paintKey(s, or, 'small', { x: SHEET.pad + Math.floor((SHEET.key - too.w) / 2), y: y + above + LEAD, a: 1, down, only })
+      paintKey(s, or, 'small', { x: SHEET.pad + Math.floor((SHEET.key - too.w) / 2), y: y + above + LEAD, a: 1, down, roll: down ? Math.floor(held * TOWARD.rows) : 0 })
     }
-    for (let i = 0; i < room.w && bar > 0 && !wheel; i++) {
+    for (let i = 0; i < room.w && bar > 0; i++) {
       const c = down && i < held * room.w ? INK.lit : INK.side
       s.ink(x + i, y + room.h + GAP, c)
       s.ink(x + i, y + room.h + GAP + 1, c)
     }
     if (wheel) {
-      this.toward(x + (room.w - 1) / 2, y + room.h + GAP - 1, down)
+      this.toward(SHEET.pad + Math.floor(SHEET.key / 2), y + high - TOWARD.high + GAP - 1, down)
     }
   }
 

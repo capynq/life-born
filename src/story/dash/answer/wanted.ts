@@ -12,22 +12,55 @@ import type { Guide } from './guide'
 import { nameOf, paintRow, rowOf, wideOf, type Small } from './row'
 import { wantOf } from './want'
 
-/* The lowest of her needs and what helps it, in small pictures: over its gauge where her sill is up, else at the foot of the picture. It stands there quietly for as long as something is low. */
+const TANKS = ['air', 'fuel'] as const
+
+/* The lowest of her needs and what helps it, in small pictures: over its gauge where her sill is up, else at the foot of the picture. It comes for a while, and again later for as long as something is low. */
 export class Wanted {
   private now: Asked | null = null
   private row: readonly Small[] = []
+  /* Seconds it still stands, or stays away. */
+  private left: number = ANSWER.first
+  private on = false
+  /* What ran low and was told of, until there is enough of it again. */
+  private readonly low = new Set<'air' | 'fuel'>()
   private readonly share = new Soft(0, ANSWER.eager)
   private readonly quiet = new Still()
 
   /* `set`: the parts a plate lies on, not welded yet. */
   constructor(private readonly needs: Needs, private readonly lore: Lore, private readonly set: () => readonly Part[], private readonly guide: Guide) {}
 
+  /* It stands before him. */
+  get stands(): boolean {
+    return this.on && this.share.x > 0.05
+  }
+
+  /* Air or fuel that runs low does not wait for its turn. */
+  private alarm(): void {
+    for (const of of TANKS) {
+      const left = this.needs[of]
+      if (left < ANSWER.low && !this.low.has(of)) {
+        this.low.add(of)
+        this.on = false
+        this.left = 0
+      } else if (left >= ANSWER.well) {
+        this.low.delete(of)
+      }
+    }
+  }
+
   /* `quiet`: something else speaks now. */
   step(dt: number, quiet: boolean): void {
     const { needs, lore } = this
+    this.alarm()
     const want = wantOf(needs, this.set())
     const same = want?.of === this.now?.of && want?.part === this.now?.part && want?.weld === this.now?.weld
-    this.share.step(want !== null && same && !quiet ? 1 : 0, dt)
+    /* Its time runs only while nothing else speaks: what it broke off it says again. */
+    this.left -= want === null || (this.on && quiet) ? 0 : dt
+    if (this.left <= 0 && !quiet) {
+      this.on = !this.on
+      this.left = this.on ? ANSWER.shows : ANSWER.away
+    }
+    this.share.step(want !== null && same && !quiet && this.on ? 1 : 0, dt)
     if (!same && this.share.x < 0.05) {
       this.now = want
     }

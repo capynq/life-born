@@ -18,6 +18,8 @@ interface Course {
   near: number
   clear: Clear
   legs: readonly Leg[]
+  /* It was looked for, and no way leads there. */
+  cut: boolean
   /* Seconds since it was looked at. */
   since: number
   /* Seconds since a hint asked for it: there may be many steps between two pictures. */
@@ -42,12 +44,17 @@ export class Guide {
     const to = { col, row }
     let course = this.courses.get(act)
     if (course === undefined || apart(course.to, to) > LEGS.other) {
-      course = { to, end: to, near, clear: this.clearFor(act), legs: [], since: 0, idle: 0 }
+      course = { to, end: to, near, clear: this.clearFor(act), legs: [], cut: false, since: 0, idle: 0 }
       this.courses.set(act, course)
       this.look(course)
     }
     Object.assign(course, { to, near, idle: 0 })
     return course.legs.at(0)?.key ?? null
+  }
+
+  /* Where that hint is about lies cut off from him, as far as one knows. */
+  cut(act: Act): boolean {
+    return this.courses.get(act)?.cut === true
   }
 
   /* One way is looked for at a time, a little in each frame. */
@@ -108,6 +115,7 @@ export class Guide {
     const plain = bend(clear, from, to, legs.at(0)?.key ?? null)
     if (plain !== null) {
       course.legs = plain
+      course.cut = false
     } else if (this.sought === null) {
       this.way.scout(from, to, course.near)
       this.sought = { course, from }
@@ -127,6 +135,7 @@ export class Guide {
     const end = corners.at(-1)
     const leads = end !== undefined && apart(end, course.end) <= course.near && (corners.length > 1 || floor.line(from, end) < Infinity)
     course.legs = leads ? legsOf(course.clear, from, corners, course.legs.at(0)?.key ?? null) : []
+    course.cut = !leads
   }
 }
 

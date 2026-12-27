@@ -5,7 +5,7 @@ import { oldWorldOf } from '../glint/oldWorld'
 import { GROWTHS } from '../grow/grow.constants'
 import type { Input } from '../flight/input'
 import { RESTING } from '../flight/pilot'
-import type { Act, Cue, Place, Spot, Tells } from '../hints/cue'
+import type { Act, Cue, Place, Spot, Talk, Tells } from '../hints/cue'
 import type { Key } from '../hints/hints.constants'
 import { Touch } from '../touch/touch'
 import type { Near } from '../land/near/near'
@@ -63,6 +63,7 @@ export interface LandingPorts {
 export class Landings implements Scene {
   readonly land: LandScene
   private readonly told: Telling
+  readonly talk: Talk
   private readonly touch: Touch
   private world: World | null = null
   private time = 0
@@ -95,7 +96,7 @@ export class Landings implements Scene {
       done: (over) => this.rise(over),
       worldOf: (limb) => (GROWTHS[limb].old ? ports.scene.glint : ports.scene.rift)?.face(this.nowS) ?? null,
     })
-    this.told = new Telling(this, ports)
+    this.told = this.talk = new Telling(this, ports)
     this.touch = new Touch(flight, input, ports.globes, calm)
   }
 

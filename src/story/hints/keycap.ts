@@ -1,6 +1,6 @@
 import type { RGB } from '../base/math'
 import type { Screen } from '../base/screen'
-import { INK, LARGE, SHIFT_MARK, SMALL, SPACE_MARK, type Key } from './hints.constants'
+import { INK, LARGE, MARKS, SMALL, TOGETHER, type Key } from './hints.constants'
 
 export interface Drawn {
   x: number
@@ -17,7 +17,7 @@ export interface Drawn {
 
 export type Size = 'small' | 'large' | 'film'
 const KEY = { small: { w: 9, h: 9 }, large: { w: 13, h: 13 }, film: { w: 17, h: 16 } } as const
-const WIDE: Record<Size, Partial<Record<Key, number>>> = { small: { shift: 13, space: 17 }, large: { shift: 17, space: 27 }, film: { shift: 21, space: 29 } }
+const WIDE: Record<Size, Partial<Record<Key, number>>> = { small: { shift: 13, space: 17, choose: 17, esc: 17 }, large: { shift: 17, space: 27, choose: 21, esc: 21 }, film: { shift: 21, space: 29 } }
 /* The mouse: how wide and high, how far down its buttons go, and how many cells its rounded rows lack at each side. */
 const SMALL_MOUSE = { w: 11, h: 15, split: 6, cuts: [3, 1] } as const
 const FILM_MOUSE = { w: 17, h: 24, split: 10, cuts: [5, 3, 2, 1, 1] } as const
@@ -36,7 +36,7 @@ export function rowsAt(p: Screen, rows: readonly string[], x: number, y: number,
   })
 }
 
-const markOf = (key: Key, size: Size): readonly string[] => (key === 'shift' ? SHIFT_MARK : key === 'space' ? SPACE_MARK : (size === 'small' ? SMALL : LARGE)[key])
+const markOf = (key: Key, size: Size): readonly string[] => MARKS[key] ?? (size === 'small' ? SMALL : LARGE)[key]
 
 /* One key seen a little from the front: pressed, it goes down and lights up. */
 function cap(p: Screen, key: Key, size: Size, { x, y, a, down }: Drawn): void {
@@ -99,7 +99,7 @@ export function roomOf(key: Key, size: Size): { w: number; h: number } {
   if (key === 'wasd') {
     return { w: w * 3 + GAP * 2, h: h * 2 + 4 }
   }
-  return { w: key === 'ad' ? w * 2 + GAP : (WIDE[size][key] ?? w), h: h + 2 }
+  return { w: TOGETHER[key] === undefined ? (WIDE[size][key] ?? w) : w * 2 + GAP, h: h + 2 }
 }
 
 export function paintKey(p: Screen, key: Key, size: Size, at: Drawn): void {
@@ -110,13 +110,10 @@ export function paintKey(p: Screen, key: Key, size: Size, at: Drawn): void {
     if (key === 'wheel') {
       wheel(p, size, at)
     }
-  } else if (key === 'ad') {
-    one('a', at.x, at.y)
-    one('d', at.x + w + GAP, at.y)
   } else if (key === 'wasd') {
     one('w', at.x + w + GAP, at.y)
     ;(['a', 's', 'd'] as const).forEach((k, n) => one(k, at.x + n * (w + GAP), at.y + h + 2))
   } else {
-    cap(p, key, size, at)
+    (TOGETHER[key] ?? [key]).forEach((k, n) => one(k, at.x + n * (w + GAP), at.y))
   }
 }

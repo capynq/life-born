@@ -6,7 +6,8 @@ import { GroundCard } from '../dash/card/groundCard'
 import type { Input } from '../flight/input'
 import { PARTS } from '../flight/ship.constants'
 import type { Finds } from '../hands/finds'
-import type { Act, Cue, Place, Spot } from '../hints/cue'
+import type { Act, Cue, Place, Spot, Talk } from '../hints/cue'
+import { FORE } from '../land/ground/ground.constants'
 import { GroundCues } from '../hints/groundCues'
 import { pinned, seenFrom } from '../hints/placing'
 import { SkyCues } from '../hints/skyCues'
@@ -16,6 +17,7 @@ import type { FlightScene } from './flightScene'
 
 /* She is on her way, or out in space. */
 const QUIET: ReadonlySet<Phase> = new Set(['none', 'down', 'up', 'hop'])
+const PASSING: ReadonlySet<Phase> = new Set([...QUIET, 'set', 'in'])
 
 /* Where he is just now. */
 interface Where {
@@ -40,11 +42,12 @@ interface TellingPorts {
 }
 
 /* What is told of the flight and of a ground, without words: what can be done now, her card, and what she wants most. */
-export class Telling {
+export class Telling implements Talk {
   private readonly sky: SkyCues
   private readonly ground: GroundCues
   private readonly card: GroundCard
   private readonly wanted: Wanted
+  private tip = false
 
   constructor(private readonly at: Where, private readonly ports: TellingPorts) {
     const { scene, input, finds, calm } = ports
@@ -97,8 +100,43 @@ export class Telling {
     return down ? pinned(land.near, land.here, x, y) : () => ({ x, y })
   }
 
+  /* She tells of herself: what she wants most, or the answer of one of her gauges. */
+  get wants(): boolean {
+    return this.wanted.stands || (!this.at.down && (this.ports.scene.voice?.card.open ?? 0) > 0.05)
+  }
+
+  get stands(): Spot | null {
+    const { land: { afoot: { pilot }, phase }, stop } = this.at
+    if (stop === null) {
+      return phase === 'foot' ? { x: pilot.col, y: pilot.row / FORE } : null
+    }
+    return stop.out ? (('station' in stop ? stop.station : stop.rock)?.walker.middle ?? null) : null
+  }
+
+  /* His hands or her engines are at something, or something is told already. */
+  get busy(): boolean {
+    const { at: { land, stop, down, whole }, ports: { scene } } = this
+    if (this.wanted.stands) {
+      return true
+    }
+    if (!down) {
+      return !whole && stop === null && (this.sky.busy || (scene.voice?.answers.of ?? null) !== null)
+    }
+    const { works: { hands }, afoot: { pilot }, glass, phase } = land
+    return hands.busy || pilot.aloft || glass.scan.up.x > 0.1 || this.card.card.open > 0.05 || PASSING.has(phase)
+  }
+
+  /* While a tip stands nothing else speaks by itself. */
+  tipped(on: boolean): void {
+    this.tip = on
+    this.ports.scene.voice?.hush(on)
+  }
+
   /* Something else is before him than what she wants. */
   private get speaks(): boolean {
+    if (this.tip) {
+      return true
+    }
     const { at: { land, stop, down, asleep, whole }, ports: { scene } } = this
     return down ? asleep || land.danger.alarm || this.card.card.open > 0.05 || QUIET.has(land.phase) : stop !== null || whole || scene.share < 1 || (scene.voice?.card.open ?? 0) > 0.05
   }

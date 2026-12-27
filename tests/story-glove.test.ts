@@ -5,7 +5,6 @@ import type { Rock } from '../src/story/danger/rock'
 import { HELD_S } from '../src/story/base/press.constants'
 import { BLOWS } from '../src/story/force/force.constants'
 import { Hints } from '../src/story/hints/hints'
-import { AFTER } from '../src/story/hints/hints.constants'
 import { Lore } from '../src/story/lore/lore'
 import { Deeds } from '../src/story/deeds/deeds'
 import { BURNS, RAIN, REBUILT } from '../src/story/fire/fire.constants'
@@ -483,9 +482,9 @@ describe('the hint beside the rock', () => {
     const lore = new Lore()
     const hints = new Hints(lore, { mouse: true })
     const cues = new GroundCues(l.scene, l.input, hints.did)
-    const { rock } = rockOver(l, AFTER.fling! + 1.6)
+    const { rock } = rockOver(l, 3.6)
     const out = new Set<string>()
-    l.go(AFTER.fling! + 1, () => {
+    l.go(3, () => {
       cues.step(1 / 30)
       hints.step(1 / 30, { place: 'foot', cues: () => cues.cues() })
       if (hints.cue !== null) {
@@ -496,8 +495,31 @@ describe('the hint beside the rock', () => {
     return [...out]
   }
 
-  test('comes once he has stood there for three seconds and done nothing, and nothing else is hinted at', () => {
-    byVillage((l) => expect(shown(l)).toEqual(['fling late']))
+  test('comes at once, whatever else there is, and nothing else is hinted at', () => {
+    byVillage((l) => expect(shown(l)).toEqual(['fling soon', 'fling late']))
+  })
+
+  test('is danger: its picture stands in its first moment, in a place he has only come to', () => {
+    byVillage((l) => {
+      const hints = new Hints(new Lore(), { mouse: false })
+      const cues = new GroundCues(l.scene, l.input, hints.did)
+      rockOver(l, 3.6)
+      l.go(1, () => cues.cues().length > 0)
+      expect(cues.cues().map((k) => [k.act, k.need])).toEqual([['fling', 'now']])
+      hints.step(1 / 30, { place: 'foot', cues: () => cues.cues(), talk: { busy: true, wants: true, tipped: () => undefined } })
+      expect(hints.film?.act).toBe('fling')
+    })
+  })
+
+  test('a village he came to unasked is a visit, once', () => {
+    byVillage((l) => {
+      const { acts, cues } = withWater(l, huts(l)[0])
+      l.go(4, () => {
+        cues.step(1 / 30)
+        return false
+      })
+      expect(acts.filter((k) => k === 'visit')).toEqual(['visit'])
+    })
   })
 
   /* He stands before a house, water in his arms; what was done is written down. */

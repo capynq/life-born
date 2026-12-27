@@ -6,6 +6,11 @@ type Clock = Pick<SimClient, 'setSpeed' | 'setPace' | 'setRest' | 'runTo'>
 export class Tempo {
   constructor(private readonly client: Clock) {}
 
+  /* The world's clock stands still for as long as the game is held, whatever its pace. */
+  hold(on: boolean): void {
+    this.client.setSpeed(on ? 0 : 1)
+  }
+
   /* The burst at its own pace: a second is one of the game's own. */
   plain(): void {
     this.client.setSpeed(1)

@@ -28,7 +28,7 @@ interface With {
   sees(x: number, y: number, r: number): boolean
   /* The key is the flame's just now. */
   flames(): boolean
-  did(act: 'take' | 'line'): void
+  did(act: 'take' | 'reel' | 'line'): void
 }
 
 /* His line out in space: he shoots it at what is ringed, hangs on it with all his speed, draws himself in or lets himself out, and flies straight on where he lets go. */
@@ -85,7 +85,7 @@ export class StationLine {
     rope.whip(-0.5, reel, 1.6)
     shot.winds(bit)
     bits.throw(bit, -Math.PI / 2, 1.2, BITS.breaks, INK.spark)
-    did('take')
+    did('reel')
   }
 
   /* It may still bring him back: nobody else has to come yet. */
