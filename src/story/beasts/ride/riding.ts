@@ -14,7 +14,7 @@ import type { Beasts } from '../beasts'
 import { BeastBody } from '../body/beastBody'
 import { backOf } from '../body/kind'
 import type { Beast, Led } from '../herd/beast'
-import { stands, steps, wayRound, type Land } from '../herd/footing'
+import { isOff, stands, steps, wayRound, type Land } from '../herd/footing'
 import type { Herd } from '../herd/herd'
 import { FRIGHT, HABITS, MOVES } from '../herd/herd.constants'
 import { MOUNT, OFF, RIDES, SEAT } from './ride.constants'
@@ -38,7 +38,7 @@ export class Riding {
 
   /* The nearest that would have him. */
   private near(): (Deed & { at: Cell }) | null {
-    const { beasts: { herds }, afoot, works } = this
+    const { beasts: { herds, land }, afoot, works } = this
     if (this.who !== null || herds.length === 0 || !isFree(afoot, works)) {
       return null
     }
@@ -49,7 +49,7 @@ export class Riding {
         const far = apart(who, afoot.pilot)
         const back = backOf(who.kind)
         const free = who.led === null || who.led.is === 'comes' || who.led.is === 'rest'
-        if (who.tame && !who.young && free && back >= MOUNT.least && far < least) {
+        if (who.tame && !who.young && free && back >= MOUNT.least && far < least && !isOff(land, who)) {
           least = far
           out = { at: who, x: who.col, y: seenAt(works.bench.here, who) - back, run: () => this.mounts(herd, who) }
         }

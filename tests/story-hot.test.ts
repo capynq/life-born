@@ -144,7 +144,7 @@ describe('a living world that will grow too hot', () => {
     const page = openPage()
     try {
       const here = new Here()
-      const lands = new Lands(here, { landed: () => undefined, slept: () => undefined, dried: () => undefined, rivers: () => [] })
+      const lands = new Lands(here, { landed: () => undefined, slept: () => undefined, dried: () => undefined, rivers: () => [], worked: () => [] })
       const fall = { prep: greenPrep, light: { x: 0.8, y: 0.6 }, time: 100, turn: 0 } as never as Fall
       lands.open(fall, 30 * 128 + 60, { find: true }, quietNews({ turn: SLEEP.brink }))
       answerGround()

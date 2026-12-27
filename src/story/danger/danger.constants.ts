@@ -27,8 +27,8 @@ export const WHEN = { from: 30, more: 60, one: 3, near: 240 } as const
 /* It comes down on the house whose way from him is nearest to this. */
 export const RUN = 165
 
-/* The scar: its half width, how long the stone in it glows, and where the numbers of such stones begin. */
-export const SCAR = { r: 18, hot: 240, embers: 45, id: 5000 } as const
+/* The scar: its half width, how long the stone in it glows, and where the numbers of such stones begin: past those of the iron by the villages (`STREWN_ID` and four for each cell of the map). */
+export const SCAR = { r: 18, hot: 240, embers: 45, id: 50_000 } as const
 
 /* Its smoke: one ball every so many cells of its way, so many at the most, for so many seconds; its size against the rock's, how much it grows and at the most; how far it reaches back at first; and how much of what thins it are lumps, the rest being fine grain. */
 export const TRAIL = { gap: 6, most: 96, s: 6.5, size: 0.62, grows: 2.1, wide: 15, back: 190, lumps: 0.62 } as const

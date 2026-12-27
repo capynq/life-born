@@ -3,6 +3,7 @@ import type { Screen } from '../../base/screen'
 import type { Palm } from '../../glove/palm'
 import type { Wave } from '../../glove/wave'
 import type { Bench } from '../../hands/bench'
+import { moved } from '../../land/edge/moved'
 import type { Cell } from '../../land/here'
 import { DAWN } from '../danger.constants'
 import type { Rock } from '../rock'
@@ -34,6 +35,19 @@ export class Show {
     this.gusts.clear()
     this.lit = 0
     this.ring = null
+  }
+
+  /* All of it over the ground she flies on to, that lies `by` from this one. */
+  carry(rock: Rock | null, by: Cell): void {
+    this.trail.carry(by)
+    this.gusts.carry(by)
+    this.at = { x: this.at.x - by.col, y: this.at.y - by.row }
+    if (this.ring !== null) {
+      this.ring.at = moved(this.ring.at, by)
+    }
+    if (rock !== null && this.bench.here.ground !== null) {
+      this.shadows.begin(this.bench.here.ground, rock.to)
+    }
   }
 
   begin(rock: Rock): void {

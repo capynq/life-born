@@ -7,6 +7,8 @@ export const MIDDLE = { col: 680, row: 350 } as const
 /* The land of the cities is this much wider under the boots: one cell of the world's map is CELL_PX of the picture. */
 export const WIDER = 1.7
 export const CELL_PX = 52 * WIDER
+/* Over so many cells the end of the round passes over into its beginning. */
+export const SEAM = 260
 export const HIGHER = 1.2
 
 /* A row of the picture is this share of a column on the ground. */
@@ -19,8 +21,9 @@ export const WET = { land: 0, shallow: 1, knee: 2, deep: 3 } as const
 /* Where the water changes its colour, by distance from the shore. */
 export const SHELVES = { shallow: 5, near: 15, sea: 34 } as const
 
-export const STONES = { draws: 640, from: 0.52, free: 34, small: 1.6, big: 7.5, wide: 5, wideFree: 60 } as const
-export const TREES = { step: 11, from: 0.3, free: 40, off: 5 } as const
+/* Stones and trees stand by the world, so many in a row once round it. */
+export const STONES = { round: { cols: 290, rows: 218 }, from: 0.52, free: 34, small: 1.6, big: 7.5, wide: 5, wideFree: 60 } as const
+export const TREES = { round: 1029, from: 0.3, free: 40, off: 5 } as const
 
 /* The sun a landing is lit by never stands lower than this: at night she comes down at first light. */
 export const SUN_UP = { least: 0.26, most: 0.72 } as const

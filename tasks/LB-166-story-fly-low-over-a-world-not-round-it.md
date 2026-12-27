@@ -2,14 +2,14 @@
 id: LB-166
 title: Story: fly low over a world, not round it
 kind: task
-status: next
+status: done
 priority: P0
 size: M
 area: [ui]
 depends: []
-owner:
+owner: claude
 created: 2026-12-26
-done:
+done: 2026-12-27
 ---
 ## Why
 

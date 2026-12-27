@@ -306,12 +306,12 @@ describe('the line of keys', () => {
     const lore = new Lore()
     const joins = new Joins(lore)
     const aboard = (): Key[] => joins.line('aboard').map((k) => k.key)
-    expect(aboard()).toEqual(['e', 'shift', 'space'])
+    expect(aboard()).toEqual(['wasd', 'e', 'shift'])
     for (let k = 0; k < FEW.well; k++) {
       joins.step(DT, 'aboard', new Set<Key>(['e']), null)
       joins.step(DT, 'aboard', NOTHING, null)
     }
-    expect(aboard()).toEqual(['shift', 'space', 'wasd'])
+    expect(aboard()).toEqual(['wasd', 'shift', 'space'])
   })
 })
 

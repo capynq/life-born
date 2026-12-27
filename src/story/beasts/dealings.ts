@@ -15,6 +15,8 @@ import { Kept } from './tools/kept'
 import { Ropes } from './tools/rope'
 import { FELT, GOURDS } from './tools/tools.constants'
 
+const NONE: ReadonlySet<number> = new Set()
+
 /* All that goes on between him and the beasts. `year`: the one it is there; `minds`: a village that lived by the herd holds it against him. */
 export class Dealings {
   readonly riding: Riding
@@ -44,15 +46,21 @@ export class Dealings {
     this.fruits(this.ripens())
   }
 
-  /* So long after it last grew here that what was taken is back. */
-  private ripens(): boolean {
-    const { finds, yard: { key } } = this.works.bench
-    return key !== null && this.beasts.herds.length > 0 && finds.ripens(key, this.year(), GOURDS.ripens)
+  /* She has flown on: the fruit grows where it grew. */
+  crossed(): void {
+    this.fruits(this.ripens())
   }
 
-  private fruits(ripe: boolean): void {
-    const { beasts, kept, works: { bench, hands: { held } } } = this
-    grows(bench, beasts, kept, { ripe, bears: held.item?.id ?? null })
+  /* The spots by whose herds it last grew so long ago that what was taken is back. */
+  private ripens(): ReadonlySet<number> {
+    const { finds, yard: { key } } = this.works.bench
+    const spots = key === null ? [] : [...new Set(this.beasts.herds.map((k) => k.spot))]
+    return new Set(spots.filter((spot) => key !== null && finds.ripens({ ...key, spot }, this.year(), GOURDS.ripens)))
+  }
+
+  private fruits(ripe: ReadonlySet<number>): void {
+    const { beasts, kept, works: { bench, hands: { held, left } } } = this
+    grows(bench, beasts, kept, { ripe, isKept: (id) => id === held.item?.id || left.has(id) })
   }
 
   leave(): void {
@@ -68,10 +76,16 @@ export class Dealings {
   /* After the beasts have moved. `asleep`: the years run, and what they bring is there when he wakes. */
   step(dt: number, asleep = false): void {
     this.riding.sits(dt)
-    if (!asleep && this.ripens()) {
-      this.fruits(true)
+    const { came } = this.beasts
+    if (came.length > 0) {
+      this.kept.recalls(came.splice(0))
+      this.crossed()
     }
     if (this.beasts.herds.length > 0) {
+      const ripe = asleep ? NONE : this.ripens()
+      if (ripe.size > 0) {
+        this.fruits(ripe)
+      }
       this.feeding.step(dt)
       this.friends.step()
     }

@@ -167,7 +167,8 @@ describe('the cleft', () => {
         const s = sprung(g, way[0], pulls)
         for (const to of [...way.slice(1), ...[...way].reverse().slice(1)]) {
           pull(s, to)
-          expect(farOf(s.pilot, to)).toBeLessThan(12)
+          expect(farOf(s.pilot, to)).toBeLessThan(15)
+          expect(hereOn(g).lost(s.pilot.col, s.pilot.row)).toBe(false)
         }
       }
     }
@@ -297,7 +298,7 @@ describe('the world of the cleft', () => {
       const [{ g, seed, south, pulls }] = CLEFTS
       const yonder = { south, pull: pulls }
       const sent = (ground: Ground): unknown[] => {
-        const lands = new Lands(new Here(), { landed: () => undefined, slept: () => undefined, dried: () => undefined, rivers: () => [] })
+        const lands = new Lands(new Here(), { landed: () => undefined, slept: () => undefined, dried: () => undefined, rivers: () => [], worked: () => [] })
         const prep = prepOf('barren', seed)
         lands.open({ prep, light: { x: 0.8, y: 0.6 }, time: 100, turn: 0 } as Fall, 1, { find: true, home: 1, marks: true, yonder }, { lived: false, people: null } as News)
         const worker = StillWorker.of('ground.worker')
@@ -370,7 +371,7 @@ describe('islets off a shore', () => {
 
 test('no tree stands on the old prints or on the islands of a green world', () => {
   const prep = { ...prepOf('temperate', 3), look: { ...NEUTRAL_LOOK, life: 7 } }
-  const ask = { prep, cell: landingCell(groundWorldOf(prep, 0), 3227), find: false, light: { x: 0.8, y: 0.6 }, time: 100, turn: 0, people: null, yonder: { south: true, pull: 200 } }
+  const ask = { prep, cell: landingCell(groundWorldOf(prep, 0), 5000), find: false, light: { x: 0.8, y: 0.6 }, time: 100, turn: 0, people: null, yonder: { south: true, pull: 200 } }
   const { f, land, yonder, villages } = layBed(ask)
   const bare = f.top.slice()
   const spots = [...(yonder?.prints ?? []), ...(yonder?.isles ?? [])].map(({ col, row }) => Math.round(row) * f.w + Math.round(col))

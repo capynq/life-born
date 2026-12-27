@@ -4,14 +4,15 @@ import { hash } from '../../base/math'
 import { FORE } from '../../land/ground/ground.constants'
 import type { Taken } from '../../village/lay/layVillages'
 import type { Cell } from '../../land/here'
+import type { Barred } from '../../land/edge/lots'
 import { BANKS } from '../../village/village.constants'
 import { SITE } from '../river.constants'
 import { lakeAt } from '../run/shore'
-import { longOf, shortOf, type Held, type KeptRiver } from './course'
+import { isWithin, longOf, shortOf, type Held, type KeptRiver } from './course'
 import { digTarn, isSnowy } from './digTarn'
 import { layPool, layRivers, type Bed } from './layRivers'
 import { tarnSite, wound } from './tarnSite'
-import { layTrail } from './trail'
+import { layTrail, seepOf } from './trail'
 
 /* The water of a ground beside its seas: the rivers he made, and a lake that is still held back. */
 export interface Waters {
@@ -36,14 +37,15 @@ interface How {
   noise: TableNoise
   /* The lake is laid with the ground; else it is only told where it lies, for one who may let it out. */
   whole: boolean
+  barred: Barred
 }
 
 /* The lake up in the hills that a stone holds back, always the same for the same ground, whatever has run there since. */
-function lakeOf({ f, far, wet }: Bed, { lakes, key, noise }: How): Held | null {
+function lakeOf({ f, far, wet }: Bed, { lakes, key, noise, barred }: How): Held | null {
   if (lakes === 'none' || hash(key, SITE.salt) > SITE.share) {
     return null
   }
-  const site = tarnSite({ w: f.w, rows: f.h, floor: f.top, wet }, far, hash(key, SITE.salt + 1) * SITE.salt)
+  const site = tarnSite({ w: f.w, rows: f.h, floor: f.top, wet }, far, hash(key, SITE.salt + 1) * SITE.salt, barred)
   if (site === null) {
     return null
   }
@@ -57,7 +59,7 @@ function lakeOf({ f, far, wet }: Bed, { lakes, key, noise }: How): Held | null {
 
 /* Whether something so large would stand in the lake, on its rim or in what seeps from it, whether it still lies there or has run out. */
 function clearOf(lake: Held, trail: readonly Cell[]): Taken {
-  const clear = [lake, lake.mouth, ...trail.filter((_, k) => k % SITE.clears === 0 && k < SITE.far)]
+  const clear = [lake, lake.mouth, ...trail.filter((_, k) => k % SITE.clears === 0)]
   return (col, row, r) => clear.some((k, n) => Math.hypot(k.col - col, (k.row - row) / FORE) < r + (n === 0 ? SITE.r + SITE.more : SITE.clears))
 }
 
@@ -65,7 +67,7 @@ export function layWaters(bed: Bed, how: How): Waters {
   const { f, wet } = bed
   const { rivers, whole } = how
   const was = wet.slice()
-  const banks = rivers.flatMap((k) => k.course.legs.flatMap((leg) => longOf(leg).filter((_, n) => n % BANKS.every === 0)))
+  const banks = rivers.flatMap((k) => k.course.legs.flatMap((leg) => longOf(leg).filter((at, n) => n % BANKS.every === 0 && isWithin(f, at))))
   const held = lakeOf(bed, how)
   const isOut = rivers.some((k) => k.course.lake)
   const own = held !== null && isOut ? withLake(was, lakeAt({ w: f.w, rows: f.h, floor: f.top, wet }, held)) : was
@@ -73,12 +75,12 @@ export function layWaters(bed: Bed, how: How): Waters {
   if (held === null) {
     return { lake: null, wet, own, banks, taken: rivers.length === 0 ? () => false : (col, row, r) => comes(f, wet, was, col, row, r) }
   }
-  const trail = longOf(held.trail)
-  const isBy = clearOf(held, trail)
+  const seep = seepOf(longOf(held.trail))
+  const isBy = clearOf(held, seep.way)
   if (isOut) {
     return { lake: null, wet, own, banks, taken: (col, row, r) => comes(f, wet, was, col, row, r) || isBy(col, row, r) }
   }
-  layTrail(bed, trail)
+  layTrail(bed, seep)
   const cells = whole ? layPool(bed, held) : lakeAt({ w: f.w, rows: f.h, floor: f.top, wet }, held)
   const all = withLake(wet, cells)
   return { lake: held, wet: all, own: withLake(was, cells), banks, taken: (col, row, r) => comes(f, all, was, col, row, r) || isBy(col, row, r) }

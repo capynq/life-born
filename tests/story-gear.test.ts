@@ -15,6 +15,7 @@ import { Finds, noFinds } from '../src/story/hands/finds'
 import { NO_ID, type Thing } from '../src/story/hands/things/load'
 import { Seam, type Reach } from '../src/story/hands/weld/seam'
 import { Works } from '../src/story/hands/works'
+import { pass, quit } from '../src/story/hands/things/parting'
 import { Melting } from '../src/story/hands/weld/melting'
 import { noYard } from '../src/story/hands/yard/yard'
 import { Puffs } from '../src/story/land/craft/puffs'
@@ -463,7 +464,7 @@ describe('gear in the hands', () => {
   }
 
   test('what he works at is let go when his hands are taken up otherwise', () => {
-    for (const end of [(h: Hands) => h.drop(), (h: Hands) => h.stow(), (h: Hands) => h.clear(), (h: Hands) => h.halt()]) {
+    for (const end of [(h: Hands) => h.drop(), (h: Hands) => h.stow(), quit, pass, (h: Hands) => h.halt()]) {
       const s = scene()
       working(s.hands, { col: s.pilot.col, row: s.pilot.row })
       end(s.hands)
@@ -510,7 +511,7 @@ describe('gear in the hands', () => {
     s.run(0.1)
     expect(s.hands.held.item?.kind).toBe('iron')
     expect(s.hands.gear.chosen).toBe('bar')
-    s.hands.clear()
+    quit(s.hands)
     expect(s.hands.gear.chosen).toBe('bar')
   })
 

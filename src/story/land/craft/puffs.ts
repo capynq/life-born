@@ -2,7 +2,7 @@ import { hash, smooth, TAU, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { SPRAY } from '../land.constants'
 import { FORE } from '../ground/ground.constants'
-import type { Here } from '../here'
+import type { Cell, Here } from '../here'
 import type { Shuttle } from './shuttle'
 
 const MOST = 420
@@ -39,6 +39,14 @@ export class Puffs {
 
   clear(): void {
     this.all.length = 0
+  }
+
+  /* They stay where they are as the ground under them is another that lies `by` from it. */
+  carry(by: Cell): void {
+    for (const p of this.all) {
+      p.x -= by.col
+      p.y -= by.row
+    }
   }
 
   add(p: Puff): void {

@@ -15,8 +15,9 @@ import { Steam } from './answer/steam'
 import { Stone } from './answer/stone'
 import { FLOODS } from './folk/shores.constants'
 import type { RiverBook, Told } from './keep/book'
-import { outOf, shortOf, type Course, type Pool, type Rolled } from './keep/course'
+import { isWithin, outOf, shortOf, type Course, type Pool, type Rolled } from './keep/course'
 import type { Run, World } from './keep/log'
+import { seenFrom } from './keep/seenFrom'
 import { stillOf } from './keep/still'
 import { paintStream } from './paint/paintRiver'
 import { paintStone } from './paint/paintStone'
@@ -94,9 +95,9 @@ export class Rivers {
     const brush = new Brush(g)
     const bed = { drain: new Drain(g, MIDDLE), brush, soak: new Soak(brush) }
     this.bed = bed
-    const rest = this.book.of(key).filter((k) => laid.has(k.id)).map((k) => k.course)
+    const rest = seenFrom(this.book.of(key).filter((k) => laid.has(k.id)), key.spot).map((k) => k.course)
     this.still = rest.map((k) => stillOf(g, k))
-    this.rolled = rest.flatMap((k) => k.stone ?? [])
+    this.rolled = rest.flatMap((k) => k.stone ?? []).filter((k) => isWithin(g, k))
     this.book.settle(key, g)
     const { lake } = g
     if (lake !== undefined) {

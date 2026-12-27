@@ -3,12 +3,12 @@ import type { Beast } from '../herd/beast'
 import type { Herd } from '../herd/herd'
 import { KEPT } from './tools.constants'
 
-/* What a ground remembers of its beasts, by the numbers of what was found there: which are dead, and how often each was fed. */
+/* What a world remembers of its beasts, by the numbers of what was found there: which are dead, and how often each was fed. */
 export class Kept {
   constructor(private readonly bench: Pick<Bench, 'finds' | 'yard'>) {}
 
-  idOf(what: number, { which }: Herd, n: number): number {
-    return what + which * KEPT.herd + n
+  idOf(what: number, { spot, which }: Herd, n: number): number {
+    return what + spot * KEPT.spot + which * KEPT.herd + n
   }
 
   is(id: number): boolean {
@@ -19,7 +19,7 @@ export class Kept {
   notes(id: number, on = true): void {
     const { finds, yard: { key } } = this.bench
     if (key !== null) {
-      finds[on ? 'take' : 'back'](key, id)
+      finds[on ? 'take' : 'frees'](key, id)
     }
   }
 

@@ -14,6 +14,9 @@ export interface Land {
   readonly wreck: Wreck | null
 }
 
+/* Over the end of this ground it stands still. */
+export const isOff = ({ here }: Land, at: Cell): boolean => here.at(at.col, at.row) < 0
+
 /* Whether a beast could be there at all: on the ground, out of deep water and of every house. */
 export function stands({ here, ship, wreck }: Land, at: Cell): boolean {
   const g = here.ground

@@ -9,6 +9,7 @@ import { GLOW } from '../../beasts/paint/paint.constants'
 import { paintKnobs } from '../../knob/paintKnobs'
 import type { Danger } from '../../danger/danger'
 import type { Villages } from '../../village/villages'
+import type { Landfall } from '../craft/landfall'
 import { paintPointer } from '../../paint/pointer'
 import { newWear, readWear } from '../../paint/shipWear'
 import type { Glass } from '../../scan/glass'
@@ -20,7 +21,7 @@ import type { Puffs } from '../craft/puffs'
 import type { Shuttle } from '../craft/shuttle'
 import { FORE } from '../ground/ground.constants'
 import type { Ground } from '../ground/ground'
-import type { Cell, Here } from '../here'
+import type { Here } from '../here'
 import { ALOFT, LADDER, SHIP } from '../land.constants'
 import type { Lands } from '../lands'
 import { makeAhead } from '../near/makeAhead'
@@ -79,7 +80,7 @@ export interface Seen {
   readonly afoot: Afoot
   readonly near: Near
   readonly ports: LandPorts
-  even(at: Cell): Cell
+  readonly landfall: Landfall
 }
 
 /* When one may answer the smoke of others. */
@@ -124,8 +125,8 @@ export class Picture {
   }
 
   private grounds(): Grounds | null {
-    const { here: { ground: now }, lands: { was, show } } = this.scene
-    return now === null ? null : { now, was, show }
+    const { here: { ground: now }, lands: { was, show, from } } = this.scene
+    return now === null ? null : { now, was, show, from }
   }
 
   private world(p: Screen, fall: Fall, nowS: number): void {
@@ -140,7 +141,7 @@ export class Picture {
     }
     if (g !== null && show > 0) {
       if (board.dream.share < 1) {
-        this.ground(p, { now: g, was: lands.was, show: lands.show }, life, show)
+        this.ground(p, { now: g, was: lands.was, show: lands.show, from: lands.from }, life, show)
       }
       board.dream.paint(p, here.view)
     }
@@ -283,6 +284,7 @@ export class Picture {
       paintDark(p, night)
     }
     this.scene.villages.afar.paint(p)
+    this.scene.landfall.paint(p)
     ports.dash.narrow.paint(p, ports.needs.breath.want)
     ports.pane(p, (1 - smooth(0, 0.3, way.q)) * (1 - way.dusk))
     board.over(p, ports)
@@ -313,8 +315,8 @@ export class Picture {
     if (way.q >= 1 && (low || phase === 'foot') && this.scene.ship.isAt(this.scene.here, mx, my)) {
       paintWay(p, here.x(ship.col), here.y(ship.row, ship.col) - ship.z.x - 45, low ? 1 : -1, t)
     } else if (way.q >= 1 && low) {
-      const at = this.scene.even(here.under(mx, my))
-      paintFeet(p, footSpots(ship.heading, SHIP.len).map((f) => ({ x: here.x(at.col + f.x), y: here.y(at.row + f.y * FORE, at.col + f.x) })))
+      const at = this.scene.landfall.shore(here.under(mx, my))
+      paintFeet(p, at === null ? [] : footSpots(ship.heading, SHIP.len).map((f) => ({ x: here.x(at.col + f.x), y: here.y(at.row + f.y * FORE, at.col + f.x) })))
     }
   }
 }

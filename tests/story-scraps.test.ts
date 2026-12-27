@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { RigPrep } from '../src/render/closeBodyRig'
 import { Finds, noFinds } from '../src/story/hands/finds'
+import { isLoose } from '../src/story/hands/things/strewn'
 import { furnish, type Yard } from '../src/story/hands/yard/yard'
 import { Needs } from '../src/story/flight/needs'
 import { nearestShallow } from '../src/story/land/footing'
@@ -37,7 +38,7 @@ interface Lived {
 }
 
 const keyOf = (g: Ground) => ({ sysId: 1, slot: 0, moon: -1, spot: g.spot })
-const iron = ({ things }: Yard) => things.filter((k) => k.kind === 'iron' && k.id >= 1000)
+const iron = ({ things }: Yard) => things.filter((k) => k.kind === 'iron' && k.id >= 1000 && !isLoose(k.id))
 
 function lived(n: number): Lived {
   const prep: RigPrep = { planet: samplePlanet('temperate', 4000 + n), cls: 'temperate', starSeed: 4000 + n, seedIndex: 1, tempK: 288, look: LIVELY }
@@ -114,13 +115,25 @@ describe('iron by a village', () => {
     expect(iron(furnish(ground, prep, keyOf(ground), new Finds(finds.state), new Needs().grown))).toEqual(rest)
   })
 
+  test('is known by its number and its place once it was seen, and new finds of a village keep to numbers of their own', () => {
+    const { ground, prep } = ALL[2]
+    const finds = new Finds(noFinds(null))
+    const key = keyOf(ground)
+    const first = iron(furnish(ground, prep, key, finds, new Needs().grown))
+    expect(finds.state.strewn?.map(({ id, col, row, spot }) => ({ id, col, row, spot }))).toEqual(first.map(({ id, col, row }) => ({ id, col, row, spot: ground.spot })))
+    const again = new Finds(finds.state)
+    again.back(key, { ...first[0], col: first[0].col + 9 })
+    expect(iron(furnish(ground, prep, key, again, new Needs().grown)).map((k) => [k.id, k.col]).sort()).toEqual(first.map((k, n) => [k.id, k.col + (n === 0 ? 9 : 0)]).sort())
+    expect(new Set(ALL.slice(0, 20).flatMap(({ yard }) => iron(yard).map((k) => k.id))).size).toBe(ALL.slice(0, 20).flatMap(({ yard }) => iron(yard)).length)
+  })
+
   test('lies on this side of a wall of rock that nobody can climb', () => {
     let found = 0
     for (const { ground, prep } of ALL.slice(0, 8)) {
       const { hearth, reach } = ground.hamlets[0]
       const far = Math.max(reach + 24, 90)
       const off = (o: number): number => Math.hypot((o % ground.w) - hearth.col, (Math.floor(o / ground.w) - hearth.row) / FORE)
-      const walled = { ...ground, top: ground.top.map((h, o) => (off(o) > far ? h + 40 : h)) }
+      const walled = { ...ground, strolls: undefined, top: ground.top.map((h, o) => (off(o) > far ? h + 40 : h)) }
       const lies = iron(furnish(walled, prep, keyOf(ground), new Finds(noFinds(null)), new Needs().grown))
       expect(lies.filter((q) => apart(q, hearth) > far + 3)).toEqual([])
       found += lies.length

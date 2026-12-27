@@ -17,6 +17,7 @@ import { Held } from './held'
 import { Hold } from './hold'
 import { HullSpots, type Goal } from './hullSpots'
 import { GIVEN, isBall, NO_ID, type Item, type Thing } from './things/load'
+import { Left } from './things/left'
 import { Loose } from './things/loose'
 import { Nearby } from './things/nearby'
 import { pressEmpty } from './press/empty'
@@ -34,6 +35,7 @@ export class Hands {
   t = 0
   readonly spots: HullSpots
   readonly loose: Loose
+  readonly left = new Left()
   readonly torch: Torch
   readonly held: Held
   readonly nearby: Nearby
@@ -82,8 +84,8 @@ export class Hands {
 
   /* What is hers and not in her hold: in his hands, in the air, lying about, in an open seam, or on its way to one who has not got it yet. */
   private get out(): Item[] {
-    const { spots, loose, held, bench: { folk } } = this
-    return [...folk.flying(), ...loose.astray, ...spots.seams.filter((k) => k.left > 0).map((k) => k.item), ...loose.sent.map((k) => k.item), ...(held.item === null ? [] : [held.item])]
+    const { spots, loose, left, held, bench: { folk } } = this
+    return [...folk.flying(), ...loose.astray, ...left.hers, ...spots.seams.filter((k) => k.left > 0).map((k) => k.item), ...loose.sent.map((k) => k.item), ...(held.item === null ? [] : [held.item])]
   }
 
   /* Every plate that is hers, wherever it is now. */
@@ -94,25 +96,6 @@ export class Hands {
   /* And every piece she can grow with. */
   get pieces(): Piece[] {
     return [...this.bench.needs.grown.pieces, ...this.out.map((k) => k.kind).filter(isPiece)]
-  }
-
-  /* Another ground: what was not welded yet goes back into her hold. */
-  clear(): void {
-    const { spots, loose } = this
-    this.stow()
-    for (const k of loose.astray) {
-      loose.drop(k)
-      this.hold.keep(k)
-    }
-    spots.seams.splice(0).forEach((k) => this.hold.undo(k))
-    for (const { item } of loose.sent.splice(0)) {
-      this.hold.keep(item)
-    }
-    this.errand = null
-    this.halt()
-    this.palm.clear()
-    this.answerers.clear()
-    this.nearby.clear()
   }
 
   /* He has other things to do now. */

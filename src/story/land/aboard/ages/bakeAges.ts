@@ -58,12 +58,12 @@ function light(f: Field, p: Picture, hours: readonly Hour[], out: Uint32Array): 
 }
 
 /* How cold the land is, read a few cells apart: high and northern ground keeps its snow the longest. */
-function coldOf({ land }: Bed): (col: number, row: number, grain: number) => number {
+function coldOf({ land, f: { frame } }: Bed): (col: number, row: number, grain: number) => number {
   const cols = Math.ceil(FRAME.w / COLD.block) + 1
   const rows = Math.ceil((FRAME.h + 40) / COLD.block) + 1
   const kept = Float32Array.from({ length: cols * rows }, (_, k) => {
-    const x = (k % cols) * COLD.block - FRAME.ox
-    const y = (Math.floor(k / cols) * COLD.block - FRAME.oy) / FORE
+    const x = (k % cols) * COLD.block - frame.ox
+    const y = (Math.floor(k / cols) * COLD.block - frame.oy) / FORE
     return land.cold(x, y) * COLD.frost + land.height(x, y) * COLD.high + (land.noise.fbm(x / 40 + 9, y / 40) - 0.2) * COLD.chance
   })
   return (col, row, grain) => {
@@ -135,7 +135,7 @@ export function bakeAges(ask: Omit<AgesAsk, 'key'>): Ages {
   let was = { f: bed.f, p }
   let place: Uint32Array = new Uint32Array(0)
   stages[kind].forEach((grow, k) => {
-    const f = makeField(FRAME)
+    const f = makeField(bed.f.frame)
     const shown = kind === 'homes' ? makePicture(FRAME.w, FRAME.h) : p
     copyField(k === 0 ? wild.f : bed.f, f)
     grow(f)

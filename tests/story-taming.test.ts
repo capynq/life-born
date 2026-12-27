@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { Blow } from '../src/story/force/force'
-import { HABITS } from '../src/story/beasts/herd/herd.constants'
+import { FOOTING, HABITS } from '../src/story/beasts/herd/herd.constants'
 import { BLOWN, GOURDS } from '../src/story/beasts/tools/tools.constants'
 import { Finds } from '../src/story/hands/finds'
 import { reachOf } from '../src/story/hands/press/reach'
@@ -415,6 +415,21 @@ describe('riding', () => {
     expect(r.who.col - from).toBeGreaterThan(HABITS[r.who.kind.plan].run)
     r.run(2.5, { x: -1 })
     expect(Math.cos(r.who.yaw)).toBeLessThan(-0.9)
+  })
+
+  test('it carries him no farther than he could walk: neither at a run nor in a leap over the end of the ground', () => {
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const r = mounted()
+      const { w, h } = r.here.ground!
+      r.run(1, { x, y })
+      for (let k = 0; k < 60; k++) {
+        r.run(0.5, { x, y, act: k % 3 === 0 })
+        const { col, row } = r.who
+        expect(col > FOOTING.rim && col < w - FOOTING.rim && row > FOOTING.top && row < h - FOOTING.rim).toBe(true)
+      }
+      const { col, row } = r.who
+      expect(Math.min(...(x === 0 ? [row - FOOTING.top, h - FOOTING.rim - row] : [col - FOOTING.rim, w - FOOTING.rim - col]))).toBeLessThan(30)
+    }
   })
 
   test('it leaps over deep water that it will not walk into', () => {

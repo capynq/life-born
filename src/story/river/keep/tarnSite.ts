@@ -1,4 +1,6 @@
 import { hash, TAU } from '../../base/math'
+import { isOwn } from '../../land/edge/core'
+import type { Barred } from '../../land/edge/lots'
 import { FORE, MIDDLE } from '../../land/ground/ground.constants'
 import type { Cell } from '../../land/here'
 import { DRAIN, SITE } from '../river.constants'
@@ -49,7 +51,7 @@ export function wound(way: readonly Cell[]): Cell[] {
 /* Whether the ground is even enough about a place, and dry. */
 function isFit(g: Relief, far: Float32Array, { col, row }: Cell, r: number): boolean {
   const wide = r + SITE.rim
-  if (col < wide * 2 || row < wide * 2 || col > g.w - wide * 2 || row > g.rows - wide * 2 || far[row * g.w + col] < wide + SITE.shore || g.wet[row * g.w + col] > 0) {
+  if (!isOwn({ col, row }) || far[row * g.w + col] < wide + SITE.shore || g.wet[row * g.w + col] > 0) {
     return false
   }
   let low = Infinity
@@ -64,7 +66,7 @@ function isFit(g: Relief, far: Float32Array, { col, row }: Cell, r: number): boo
 }
 
 /* The best of a few places about her landing: the water of a tarn there would run toward her and pass by her. */
-export function tarnSite(g: Relief, far: Float32Array, key: number): TarnSite | null {
+export function tarnSite(g: Relief, far: Float32Array, key: number, barred: Barred): TarnSite | null {
   const drain = new Drain(g)
   drain.step(Infinity)
   let best: TarnSite | null = null
@@ -74,14 +76,14 @@ export function tarnSite(g: Relief, far: Float32Array, key: number): TarnSite | 
     const d = SITE.near + (SITE.far - SITE.near) * hash(key + k, 502)
     const r = SITE.r + SITE.more * hash(key + k, 503)
     const at = { col: Math.round(MIDDLE.col + Math.cos(a) * d), row: Math.round(MIDDLE.row + Math.sin(a) * d * FORE) }
-    if (!isFit(g, far, at, r)) {
+    if (!isFit(g, far, at, r) || barred(at, r)) {
       continue
     }
     const way = wayFrom(drain, at)
     const out = way.findIndex((q) => between(q, at) > r)
     const runs = way.slice(out)
     const trail = awayFrom(at, runs)
-    if (out < 0 || trail.length * DRAIN.side < SITE.long) {
+    if (out < 0 || trail.length * DRAIN.side < SITE.long || trail.some((q) => barred(q, 0))) {
       continue
     }
     const by = runs.reduce((n, q) => Math.min(n, between(q, MIDDLE)), Infinity)

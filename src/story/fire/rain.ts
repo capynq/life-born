@@ -31,6 +31,15 @@ export class Rain {
     this.beat = 0
   }
 
+  /* The same village on the ground she flies on to, or none if it does not lie there. */
+  carry(home: Hamlet | null): void {
+    if (home === null) {
+      this.clear()
+    } else {
+      this.home = home
+    }
+  }
+
   /* Whether one comes to this village this time. */
   private comes({ seed }: Hamlet): boolean {
     return this.bench.here.ground?.dry === false && hash(seed, Math.floor(this.year()) % 9973) * RAIN.one < 1

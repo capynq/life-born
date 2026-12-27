@@ -5,6 +5,8 @@ import { FORE, MIDDLE, WET } from './ground/ground.constants'
 const RIM = { side: 40, top: 60 }
 const EVEN = 3
 const FARTHEST = 170
+/* Over the open sea she looks for a shore further out, on rings so far apart. */
+const SHORE = { step: 7, most: 1600 } as const
 
 /* On an islet that a village fills she makes do with less and less of the room she would like. */
 const SHARES = [1, 0.8, 0.6, 0.4] as const
@@ -45,18 +47,21 @@ function search(at: Cell, step: number, most: number, good: (c: Cell) => boolean
 }
 
 /* Whether anything there needs its place, when she keeps a `share` of the room she would like from it. */
-type Full = (col: number, row: number, share: number) => boolean
+export type Full = (col: number, row: number, share: number) => boolean
 
-/* The nearest place she can stand on. */
-export function nearestEven(here: Here, at: Cell, feet: readonly { x: number; y: number }[], full: Full): Cell {
+/* The nearest place she can stand on, however far off the shore is; null where there is only sea. */
+export function nearestShore(here: Here, at: Cell, feet: readonly { x: number; y: number }[], full: Full): Cell | null {
   for (const share of SHARES) {
     const place = search(at, 3, FARTHEST, (c) => even(here, c, feet, (col, row) => full(col, row, share)))
     if (place !== null) {
       return place
     }
   }
-  return { ...MIDDLE }
+  return search(at, SHORE.step, SHORE.most, (c) => even(here, c, feet, (col, row) => full(col, row, 1)))
 }
+
+/* The same where she has to come down whatever there is. */
+export const nearestEven = (here: Here, at: Cell, feet: readonly { x: number; y: number }[], full: Full): Cell => nearestShore(here, at, feet, full) ?? { ...MIDDLE }
 
 /* So far in from an edge a thing comes to lie. */
 const EDGE_IN = 10

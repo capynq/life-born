@@ -81,7 +81,7 @@ export const COMES = {
 /* So far beyond the picture a village still sends something into it: light to the sides and above, smoke from below. */
 export const AIR = { side: 60, top: 30, foot: 170 } as const
 
-/* What is left of a town that fell: at the most so many on one ground; which share of the wall's pieces still stands, how high at the most and how long each is; posts, black from the fire, a beam that came down, and the share of the ways one can still make out. */
+/* What is left of a town that fell: at the most so many near one another; which share of the wall's pieces still stands, how high at the most and how long each is; posts, black from the fire, a beam that came down, and the share of the ways one can still make out. */
 export const RUINS = { most: 3, stands: 0.62, high: 8, piece: 2.4, thick: 1.3, posts: 5, post: 0.75, beam: { half: 7, thick: 0.8, off: 0.7 }, char: { from: 0.32, ash: 0.5, edge: 0.45 }, patch: 6, rubble: 0.05, spill: 1.35, left: 0.42 } as const
 
 /* From a click this near to a village, in cells of the world's map, she comes down beside it. */
@@ -93,6 +93,9 @@ export const ROOMY = { cols: 2, rows: 2, worth: 24 } as const
 /* The cells of the map the made ground reaches to either side and up and down. */
 export const IN_SIGHT = { cols: 7, rows: 4 } as const
 
+/* The cells from which a village may still send houses, fields, felled wood or boats on to that ground, and how far from its fire those can be, in cells of the picture. */
+export const SENDS = { cols: 13, rows: 11, far: 440 } as const
+
 /* What hides the fire from there: trees so near to the way to it, more of them the farther on, each this much of a house; a house nearer than `crowds` in his view crowds it; how much worse it is to have deep water between, to be round the side or farther off. She sets down this far to the side of straight before it, so far beyond the outermost houses, and never nearer than this to a house, the hearth or a field; a thing on the ground keeps `thing` clear of a wall. */
 export const ASIDE = { more: 120, most: 215, over: 90, step: 9, ways: 32, lean: 0.9, sight: 1, crown: 7, cone: 0.12, leaf: 0.12, view: 0.7, crowds: 110, crowd: 2, swims: 50, turned: 0.25, farther: 0.004, hut: 34, hearth: 46, field: 42, thing: 6 } as const
 
@@ -102,9 +105,9 @@ export const BEYOND = { step: 14, most: 1200 } as const
 /* How long she waits over a world for word of its villages, and he in his sleep; and how long he sleeps on, at the most while one comes up about him, and while people live far off. */
 export const PATIENCE = { landing: 3, waking: 9, raising: 26, afar: 5 } as const
 
-/* The mark of a people beyond the picture: how far from its edges its middle stands, and how low in the upper corners, where the keys and the small buttons are; the shade behind it, its tip, how far about it a click counts, and the seconds it takes to come. By keys she must be held against the edge of the land for `push` seconds, within `toward` of the way there. */
+/* The mark of a people beyond the picture: how far from its edges its middle stands, and how low in the upper corners, where the keys and the small buttons are; the shade behind it, its tip, how far about it a click counts, and the seconds it takes to come. */
 export const AFAR = {
-  side: 17, corners: { left: { w: 250, h: 58 }, right: { w: 76, h: 40 } }, back: 13, tip: { from: 9, long: 4 }, a: 0.9, half: 14, seen: 0.5, comes: 0.6, push: 0.45, toward: 0.7,
+  side: 17, corners: { left: { w: 250, h: 58 }, right: { w: 76, h: 40 } }, back: 13, tip: { from: 9, long: 4 }, a: 0.9, half: 14, seen: 0.5, comes: 0.6,
 } as const
 /* He may know of people he does not see once he did one of these: he flew low, or his road has come so far. */
 export const HEARD_OF: readonly string[] = ['low', 'sleep', 'vain/sleep']

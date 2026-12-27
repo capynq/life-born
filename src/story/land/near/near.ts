@@ -1,4 +1,5 @@
 import { clamp, smooth } from '../../base/math'
+import { BOTH } from '../edge/edge.constants'
 import { BETWEEN, CLINGS, FINE_FROM, LAGS, MARGIN, NEAR, NEAREST, UNFITTED } from './near.constants'
 
 const MOST = Math.log(NEAREST.foot)
@@ -49,8 +50,8 @@ export class Near {
     }
   }
 
-  /* `most`: how near it may be now, and `shows` how near it is to be at the most by itself; what one wished for is kept until it may again. */
-  step(dt: number, most: number, shows = Infinity): void {
+  /* `most`: how near it may be now, and `shows` how near it is to be at the most by itself; what one wished for is kept until it may again. `least`: no further off than that, where `most` lets it. */
+  step(dt: number, most: number, shows = Infinity, least = 1): void {
     this.own &&= shows < Infinity
     this.yields = shows < Infinity ? Math.max(1, Math.min(this.yields, shows)) : Infinity
     const held = clamp(this.to, 0, MOST)
@@ -61,7 +62,7 @@ export class Near {
       this.to = Math.log(clamp(this.rung(Math.exp(this.to)), 1, NEAREST.foot))
       this.way = 0
     }
-    const goal = Math.min(this.to, Math.log(this.own ? most : Math.min(most, this.yields)))
+    const goal = Math.min(Math.log(most), Math.max(Math.log(least), Math.min(this.to, this.own ? Infinity : Math.log(this.yields))))
     const fastest = NEAR.fastest * dt
     const was = this.now
     this.now += clamp((goal - this.now) * (1 - Math.exp(-dt * NEAR.eager)), -fastest, fastest)
@@ -111,6 +112,16 @@ export class Near {
   /* Half of what is seen, in cells. */
   get half(): { x: number; y: number } {
     return { x: this.wide / this.z / 2, y: this.high / this.z / 2 }
+  }
+
+  /* The same at another nearness. */
+  halfAt(z: number): { x: number; y: number } {
+    return { x: this.wide / z / 2, y: this.high / z / 2 }
+  }
+
+  /* As near as one has to be for all of the picture to lie on two grounds as she goes from one to the other, as far as one can come. */
+  get whole(): number {
+    return Math.min(NEAREST.foot, Math.ceil(Math.max(this.wide / BOTH.w, this.high / BOTH.h)))
   }
 
   /* How far the view may lie between two cells. */

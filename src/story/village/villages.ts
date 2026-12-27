@@ -39,6 +39,12 @@ export class Villages {
     this.folk.arrive(ground, this.lands.people)
   }
 
+  /* She flies on to a ground that lies `by` from this one, and those who are seen from both go on with their day. */
+  carry(by: Cell): void {
+    this.folk.carry(by)
+    this.afar.carry(by)
+  }
+
   /* She goes to another ground. */
   leave(): void {
     this.folk.leave()

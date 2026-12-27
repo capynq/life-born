@@ -1,5 +1,6 @@
 import type { By, Dir } from '../force/force'
 import { FORE } from '../land/ground/ground.constants'
+import { moved } from '../land/edge/moved'
 import type { Cell } from '../land/here'
 import { COMES, FLASH, FLUNG, TURNED } from './danger.constants'
 
@@ -110,6 +111,17 @@ export class Rock implements Cell {
       this.flight.t = 0
     } else {
       this.held = TURNED.holds
+    }
+  }
+
+  /* The same fall on a ground that lies `by` from this one. */
+  carry(by: Cell): void {
+    this.col -= by.col
+    this.row -= by.row
+    this.to = moved(this.to, by)
+    this.aim = moved(this.aim, by)
+    if (this.flight !== null) {
+      this.flight.from = moved(this.flight.from, by)
     }
   }
 

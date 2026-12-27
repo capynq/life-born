@@ -8,10 +8,17 @@ import { inHomes, overHomes } from '../../village/homes'
 import { apart, cellOf, lengthOf } from '../../village/lay/lie'
 import type { Hamlet } from '../../village/village'
 import { LUMPS, PLATES, SHAPES } from '../things/inks.constants'
+import type { Finds, GroundKey } from '../finds'
+import { lieOn } from '../things/lieOn'
 import type { Thing } from '../things/load'
+import { isLoose, STREWN_ID } from '../things/strewn'
 
-/* By each village: the first id, how many ids each has and how many pieces lie there at least; how far one walks to them from its fire and how much the near ones are liked better; how far they lie from each other and from a tree that would hide them. */
-const SCRAPS = { id: 1000, each: 4, least: 2, from: 60, to: 420, near: 0.8, apart: 44, tree: 13 } as const
+/* By each village: how many ids each has and how many pieces lie there at least; how far one walks to them from its fire and how much the near ones are liked better; how far they lie from each other, from a loose lump and from a tree that would hide them. */
+const SCRAPS = { each: 4, least: 2, from: 60, to: 420, near: 0.8, apart: 44, loose: 24, tree: 13 } as const
+
+export interface Stroll extends Cell {
+  far: number
+}
 
 const PROBE = PLATES + LUMPS
 
@@ -30,7 +37,7 @@ function walks(g: Ground, a: Cell, b: Cell): boolean {
 }
 
 /* All squares one can walk to from a village, and how far it is. */
-function strollFrom(g: Ground, { huts, hearth }: Hamlet): (Cell & { far: number })[] {
+export function strollFrom(g: Ground, { huts, hearth }: Hamlet): Stroll[] {
   /* Where the land had no room for a house, the fire is all there is. */
   const { col, row } = huts.at(0)?.out ?? hearth
   const first = { col: Math.round(col), row: Math.round(row), far: 0 }
@@ -50,21 +57,27 @@ function strollFrom(g: Ground, { huts, hearth }: Hamlet): (Cell & { far: number 
   return out
 }
 
-/* What fell from the sky near a village, a lump and the shreds of a probe: on open ground, where one walks to it on dry feet or nearly so. The same places are liked whatever else is there, so a piece lies where it lay when the village has grown. */
-export function scrapsOf(g: Ground, seed: number, open: (at: Cell) => boolean): Thing[] {
-  return g.hamlets.flatMap((home) => {
+/* What fell from the sky near a village, a lump and the shreds of a probe: on open ground, where one walks to it on dry feet or nearly so. Once it was seen it lies there for the whole world (`finds.strewn`); this lays only what was not seen yet, and nothing of it on the ground about `from`, off which she comes: there one would see it appear. */
+export function scrapsOf(g: Ground, key: GroundKey, finds: Finds, open: (at: Cell) => boolean, from?: number): Thing[] {
+  const lying = finds.strewn.on(key)
+  const isNew = (at: Cell): boolean => from === undefined || lieOn(g.spot, at, from) === null
+  return g.hamlets.flatMap((home, n) => {
+    const ids = Array.from({ length: SCRAPS.least + (home.seed & 1) }, (_, k) => STREWN_ID + home.cell * SCRAPS.each + k)
+    const wants = ids.filter((id) => !finds.strewn.has(key, id))
     const found: Thing[] = []
-    const many = SCRAPS.least + (home.seed & 1)
-    const liked = strollFrom(g, home).filter((k) => k.far > SCRAPS.from).map((at) => ({ at, worth: hash(at.col, at.row + seed) + (at.far / SCRAPS.to) * SCRAPS.near })).sort((a, b) => a.worth - b.worth)
+    const liked = wants.length === 0 ? [] : (g.strolls?.[n] ?? strollFrom(g, home)).filter((k) => k.far > SCRAPS.from).map((at) => ({ at, worth: hash(at.col, at.row + key.spot) + (at.far / SCRAPS.to) * SCRAPS.near })).sort((a, b) => a.worth - b.worth)
     for (const { at } of liked) {
-      if (found.length === many) {
+      if (found.length === wants.length) {
         break
       }
-      if (found.every((k) => apart(k, at) > SCRAPS.apart) && open(at) && !overHomes(g.hamlets, at) && g.trees.every((k) => apart(k, at) > SCRAPS.tree)) {
-        const n = found.length
-        found.push({ kind: 'iron', col: at.col, row: at.row, id: SCRAPS.id + home.id * SCRAPS.each + n, shape: n === 0 ? PLATES + (home.seed % LUMPS) : PROBE + ((n - 1) % (SHAPES.length - PROBE)), air: null })
+      if ([...lying, ...found].every((k) => apart(k, at) > (isLoose(k.id) ? SCRAPS.loose : SCRAPS.apart)) && isNew(at) && open(at) && !overHomes(g.hamlets, at) && g.trees.every((k) => apart(k, at) > SCRAPS.tree)) {
+        const id = wants[found.length]
+        const k = ids.indexOf(id)
+        found.push({ kind: 'iron', col: at.col, row: at.row, id, shape: k === 0 ? PLATES + (home.seed % LUMPS) : PROBE + ((k - 1) % (SHAPES.length - PROBE)), air: null })
       }
     }
-    return found
+    const left = found.filter((k) => !finds.gone(key, k.id))
+    left.forEach((k) => finds.strewn.put(key, k))
+    return left
   })
 }

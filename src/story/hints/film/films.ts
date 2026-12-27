@@ -246,6 +246,13 @@ export const FILMS: Record<Act | Variant, Film> = {
     k.hand(33, 24)
   } },
 
+  lift: { lasts: 3.8, down: [0.16, 0.8], still: [0.1, 0.72], only: () => 'd', play: (k) => {
+    const over = k.at(0.18, 0.92) ** 1.4
+    ground(k)
+    pool(k, 34, 31, 13, 8)
+    lander(k, 11 + over * 40, 29, 'shut', k.at(0.16, 0.4) * 12, k.at(0.12, 0.22))
+  } },
+
   rise: { lasts: 3.2, down: [0.2, 0.32], still: [0.12, 0.72], play: (k) => {
     ground(k)
     lander(k, 30, 29, 'shut', k.at(0.34, 1) ** 2 * 34, k.at(0.26, 0.4))

@@ -5,6 +5,7 @@ import { paintGlove } from '../glove/paintGlove'
 import { paintOldKnob } from '../knob/oldKnob'
 import type { Ground } from '../land/ground/ground'
 import { nearestOf } from '../land/footing'
+import { WET } from '../land/ground/ground.constants'
 import type { Standing } from '../land/here'
 import { RARE } from '../scan/scan.constants'
 import { paintGems } from '../yonder/paint/paintGems'
@@ -16,6 +17,9 @@ import type { Hamlet } from '../village/village'
 import type { Bench } from './bench'
 import type { GroundKey } from './finds'
 import { Hands } from './hands'
+import { NO_ID, type Thing } from './things/load'
+import { isStrewn } from './things/strewn'
+import { pass, quit } from './things/parting'
 import { lying, paintBorne, paintOver } from './paintHands'
 import type { Reach } from './weld/seam'
 import { Hulk } from './yard/hulk'
@@ -45,9 +49,7 @@ export class Works {
   rebuilt(homes: readonly Hamlet[]): void {
     this.homes = homes
     const { here, yard: { things, wreck } } = this.bench
-    for (const k of things.filter((q) => overHouse(homes, q))) {
-      Object.assign(k, nearestOf(k, CLEAR.seek, (at) => here.at(at.col, at.row) >= 0 && here.wet(at.col, at.row) === 0 && !overHouse(homes, at) && !inWreck(wreck, at.col, at.row)))
-    }
+    this.clears(things.filter((q) => overHouse(homes, q)))
     if (here.ground !== null && !things.some((k) => k.kind === 'glove')) {
       things.push(...gloveOf(here.ground, wreck, things, this.bench.gear))
     }
@@ -56,17 +58,49 @@ export class Works {
     }
   }
 
+  /* What cannot lie where it does comes to the nearest place that is free, for good. */
+  private clears(things: readonly Thing[]): void {
+    const { bench: { here, finds, yard: { wreck, key } }, homes } = this
+    for (const k of things) {
+      Object.assign(k, nearestOf(k, CLEAR.seek, (at) => here.at(at.col, at.row) >= 0 && here.wet(at.col, at.row) === 0 && !overHouse(homes, at) && !inWreck(wreck, at.col, at.row)))
+      if (key !== null && k.air === null && isStrewn(k.id)) {
+        finds.strewn.put(key, k)
+      }
+    }
+  }
+
   leave(): void {
     this.line.clear()
-    this.hands.clear()
+    this.line.drifts.forget()
+    quit(this.hands)
+    this.empty()
+  }
+
+  /* She flies on over the edge of this ground. */
+  pass(): void {
+    this.line.clear()
+    pass(this.hands)
+    this.empty()
+  }
+
+  private empty(): void {
     this.bench.yard = noYard()
     this.homes = []
   }
 
-  arrive(g: Ground, prep: RigPrep, key: GroundKey): void {
-    this.bench.yard = furnish(g, prep, key, this.bench.finds, this.bench.needs.grown, this.bench.gear)
+  /* `from`: the spot of the ground she flies on from. */
+  arrive(g: Ground, prep: RigPrep, key: GroundKey, from?: number): void {
+    const { here } = this.bench
+    this.bench.yard = furnish(g, prep, key, this.bench.finds, this.bench.needs.grown, this.bench.gear, from)
     this.homes = g.hamlets
-    const { wreck } = this.bench.yard
+    const { wreck, things } = this.bench.yard
+    /* Years may have gone by since it was laid there. */
+    this.clears(things.filter((k) => isStrewn(k.id) && (overHouse(g.hamlets, k) || here.wet(k.col, k.row) >= WET.deep)))
+    for (const k of this.hands.left.on(g.spot)) {
+      const found = things.findIndex((q) => q.id === k.id && k.id !== NO_ID)
+      things.splice(found < 0 ? things.length : found, 1, k)
+    }
+    this.line.drifts.look()
     if (wreck !== null) {
       this.hulk.prepare(wreck, g)
     }

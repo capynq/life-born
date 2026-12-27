@@ -21,7 +21,6 @@ import { Here } from '../src/story/land/here'
 import { MAP } from '../src/story/land/spot'
 import { placeOnGround } from '../src/story/land/spread'
 import type { Fall } from '../src/story/land/ports'
-import type { Will } from '../src/story/land/will'
 import { STAGE } from '../src/systems/civ/config'
 import { traitsOf } from '../src/systems/civ/draws'
 import { NONE, WORLD } from '../src/systems/world/config'
@@ -263,11 +262,11 @@ describe('the ground she stands on', () => {
       expect(overHomes(scene.here.ground?.hamlets ?? [], hut)).toBe(false)
       let more = 0
       for (const cell of [spot + 1, spot - 1, spot + 2, spot - 2, spot + MAP.cols, spot - MAP.cols]) {
-        says.news = lives(peopleWith([...grown, farming(cell, { id: 8 })]))
+        says.news = lives(peopleWith([...grown, farming(cell, { id: 8 + (cell - spot) + MAP.cols })]))
         go(3)
         const all = scene.here.ground?.hamlets ?? []
-        expect(all[0].hearth).toEqual(first.hearth)
-        for (const { hearth } of all.slice(1)) {
+        expect(all.find((k) => k.id === first.id)?.hearth).toEqual(first.hearth)
+        for (const { hearth } of all.filter((k) => k.id !== first.id)) {
           more++
           expect(apart(hearth, hut)).toBeGreaterThan(HEARTH_SEEK.berth)
         }
@@ -394,21 +393,26 @@ describe('the mark of those beyond the picture', () => {
     }
   })
 
-  test('is found by a click on it and by flying on against the edge toward it, and by nothing else', () => {
+  test('is found by a click on it, and by nothing beside it', () => {
     const { afar } = sees(peopleWith([farming(EMPTY.spot + 14)]))
     expect(afar.hit(afar.foot.x, afar.foot.y)).toBe(true)
     expect(afar.hit(afar.foot.x - AFAR.half * 2, afar.foot.y)).toBe(false)
-    const push = (x: number, col: number): boolean => {
-      const will: Will = { x, y: 0, keys: true, click: null, held: false, act: false, rest: false, rise: false }
-      let on = false
-      for (let k = 0; k < 20; k++) {
-        on = afar.isPushed(0.05, { col, row: MIDDLE.row }, will)
-      }
-      return on
+  })
+
+  test('of others fades before theirs comes, and never leaps', () => {
+    const { afar } = sees(peopleWith([farming(EMPTY.spot + 14)]))
+    const was = afar.foot.x
+    const others = peopleWith([farming(EMPTY.spot - 14, { id: 5 })])
+    let { share } = afar
+    for (let k = 0; k < 200; k++) {
+      const { x } = afar.foot
+      afar.step(0.02, others, new Near(), 0, true)
+      expect(Math.abs(afar.share - share)).toBeLessThan(0.05)
+      expect(afar.foot.x === x || share < 0.05).toBe(true)
+      share = afar.share
     }
-    expect(push(1, EMPTY.w)).toBe(true)
-    expect(push(1, MIDDLE.col)).toBe(false)
-    expect(push(-1, 0)).toBe(false)
+    expect(afar.foot.x).toBeLessThan(was)
+    expect(share).toBe(1)
   })
 
   test('there is none where nobody lives, nor while a village is to come up on this very ground', () => {

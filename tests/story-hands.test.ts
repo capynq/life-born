@@ -133,7 +133,9 @@ describe('taking and putting', () => {
 
   test('the key takes and lays down again, and the ground has it back', () => {
     const s = scene()
-    s.pilot.put({ col: s.yard.things[0].col - 8, row: s.yard.things[0].row }, null)
+    /* Beside his ship it would go into her hold. */
+    const [far] = s.yard.things.filter((k) => k.kind === 'iron').sort((a, b) => apart(b, s.ship) - apart(a, s.ship))
+    s.pilot.put({ col: far.col - 8, row: far.row }, null)
     s.run(0.1)
     s.run(0.1, { key: true, pressed: true })
     expect(s.hands.held.item).not.toBeNull()

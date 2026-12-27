@@ -5,6 +5,8 @@ import { TAU } from '../base/math'
 import { livingSeed } from '../system/sown'
 import { CELL_PX, FORE, MAT_LEAST, MIDDLE } from './ground/ground.constants'
 import { rungOf } from './ground/groundWorld'
+import { moved } from './edge/moved'
+import { apartBy, colOf, realCell, rowOf, shiftOf, spotAt, wayTo } from './edge/spots'
 import type { Cell } from './here'
 import type { News } from './ports'
 import { MAP } from './spot'
@@ -23,15 +25,20 @@ const WET: ReadonlySet<string> = new Set(['temperate', 'ocean'])
 
 /* The cell of the world's map under a place of the ground made about the cell `spot`. */
 export function cellUnder(spot: number, at: Cell): number {
-  const col = (spot % MAP.cols) + Math.round((at.col - MIDDLE.col) / CELL_PX)
-  const row = Math.floor(spot / MAP.cols) + Math.round((at.row - MIDDLE.row) / FORE / CELL_PX)
-  return Math.min(MAP.rows - 1, Math.max(0, row)) * MAP.cols + ((col + MAP.cols) % MAP.cols)
+  return realCell(spotAt(colOf(spot) + Math.round((at.col - MIDDLE.col) / CELL_PX), rowOf(spot) + Math.round((at.row - MIDDLE.row) / FORE / CELL_PX)))
 }
 
 /* The middle of a cell of the map on that ground, the short way round the world. */
 export function placeOnGround(spot: number, cell: number): Cell {
-  const turn = ((cell % MAP.cols) - (spot % MAP.cols) + MAP.cols * 1.5) % MAP.cols
-  return { col: MIDDLE.col + (turn - MAP.cols / 2) * CELL_PX, row: MIDDLE.row + (Math.floor(cell / MAP.cols) - Math.floor(spot / MAP.cols)) * CELL_PX * FORE }
+  const { cols, rows } = wayTo(spot, cell)
+  return { col: MIDDLE.col + cols * CELL_PX, row: MIDDLE.row + rows * CELL_PX * FORE }
+}
+
+/* A place on one ground as it is called on another: the grounds lie side by side, and only over a pole it is as far as the map says. */
+function besideOf({ at, spot: from, cell }: Sown, spot: number): Cell {
+  const way = wayTo(spot, cell)
+  const { cols, rows } = apartBy(spot, cell)
+  return way.cols === cols && way.rows === rows ? moved(at, shiftOf(from, spot)) : placeOnGround(spot, cell)
 }
 
 interface Sown {
@@ -137,8 +144,8 @@ export class Spread {
       return
     }
     const cell = this.living(news)?.cell ?? this.sown.at(-1)?.cell ?? spot
-    const stood = [...this.sown].reverse().find((k) => k.sysId === sysId && k.slot === slot && k.cell === cell && k.spot === spot)
-    const at = stood?.at ?? placeOnGround(spot, cell)
+    const stood = [...this.sown].reverse().find((k) => k.sysId === sysId && k.slot === slot && k.cell === cell)
+    const at = stood === undefined ? placeOnGround(spot, cell) : besideOf(stood, spot)
     const to = seedReach(rung) * RADIAN
     this.r += (to - this.r) * (1 - Math.exp(-dt / (asleep ? GROWS.asleep : GROWS.awake)))
     this.patches[0] = { col: at.col, row: at.row, r: this.r }

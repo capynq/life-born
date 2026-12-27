@@ -5,9 +5,10 @@ import type { Cell } from '../../land/here'
 import { apart, offBy, ringSearch } from '../../village/lay/lie'
 import type { Kind } from '../body/kind'
 import { Beast, wayTo } from './beast'
-import { isOpen, isPasture, stands, steps, wayRound, type Land } from './footing'
+import { isOff, isOpen, isPasture, stands, steps, wayRound, type Land } from './footing'
 import { dreadOf, nerveOf, trustOf, type Threat } from './fright'
 import { FOOTING, FRIGHT, HABITS, HERD, ODDS, SPELLS, USED, WARY, WINS } from './herd.constants'
+import { halts } from './moved'
 import { corner, leads, type Trail, type Trails } from './trail'
 import { asideOf, beside, escape, leadOf, letGo, saves, shoreTo } from './ways'
 
@@ -25,8 +26,16 @@ interface Worst {
   dread: number
 }
 
+/* The spot by which it was found first, and which of the herds there it is. */
+interface Born {
+  readonly spot: number
+  readonly which: number
+}
+
 /* A herd: it grazes about its home, goes to drink, minds what comes near, runs as one and comes back. */
 export class Herd {
+  readonly spot: number
+  readonly which: number
   readonly beasts: Beast[]
   /* Those that are dead, where they fell. */
   readonly lost: Beast[] = []
@@ -45,10 +54,16 @@ export class Herd {
   private stays: number
   away = 0
   /* The way all of them go to a place no straight line leads to, and the place it is asked for. */
-  private road: Trail | null = null
-  private next: { place: Cell; drinks: boolean } | null = null
+  road: Trail | null = null
+  next: { place: Cell; drinks: boolean } | null = null
+  /* Its true home, while that is not on this ground. */
+  root: Cell | null = null
+  /* Where its fruit grows, by number. */
+  readonly fruit = new Map<number, Cell | null>()
 
-  constructor(readonly kind: Kind, public home: Cell, seed: number, many: number, young: number, land: Land, readonly which = 0) {
+  constructor(readonly kind: Kind, public home: Cell, seed: number, many: number, young: number, land: Land, from: Born = { spot: 0, which: 0 }) {
+    this.spot = from.spot
+    this.which = from.which
     this.draws = new Draws(Math.floor(hash(seed, 221) * 4294967296))
     this.nature = nerveOf(kind)
     this.place = home
@@ -170,7 +185,7 @@ export class Herd {
   }
 
   /* The nearest place to graze at from where they are. */
-  private about(land: Land): Cell {
+  about(land: Land): Cell {
     const lead = leadOf(this.beasts, this.middle())
     return ringSearch(lead, 8, HERD.water, (c) => isPasture(land, c)) ?? { col: lead.col, row: lead.row }
   }
@@ -179,8 +194,7 @@ export class Herd {
   settles(land: Land): void {
     this.home = this.place = this.about(land)
     this.drinks = false
-    this.next = null
-    this.road = null
+    this.root = this.next = this.road = null
   }
 
   /* Where they are, all together. */
@@ -256,9 +270,7 @@ export class Herd {
 
   /* The ground is made anew: no way it knew holds, and a place it was to go to may be gone. */
   renews(land: Land): void {
-    this.next = null
-    this.road = null
-    letGo(this.beasts)
+    halts(this)
     if (this.beasts.length === 0) {
       return
     }
@@ -271,6 +283,9 @@ export class Herd {
   }
 
   private lives(dt: number, who: Beast, land: Land, worst: Worst | null, trails: Trails): void {
+    if (isOff(land, who)) {
+      return
+    }
     if ((who.round.s -= dt) <= 0) {
       who.round.side = who.round.turn = 0
     }

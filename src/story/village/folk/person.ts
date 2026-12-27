@@ -1,5 +1,6 @@
 import type { Draws } from '../../../render/closer/draws'
 import type { Hurt } from '../../force/hurt'
+import { moved } from '../../land/edge/moved'
 import { pastRound } from '../../land/footing'
 import { FORE, WET } from '../../land/ground/ground.constants'
 import type { Cell, Here } from '../../land/here'
@@ -80,6 +81,17 @@ export class Person implements Cell {
   put(at: Cell): void {
     this.col = at.col
     this.row = at.row
+  }
+
+  /* All he has before him lies `by` from where it was called before. */
+  carry(by: Cell): void {
+    const { home: { hamlet, hut }, role, called } = this
+    this.put(moved(this, by))
+    this.home = { hamlet, hut: { ...hut, ...moved(hut, by), out: moved(hut.out, by), door: moved(hut.door, by) } }
+    this.via = null
+    this.points = null
+    this.todo = role !== null || called ? [] : this.todo.map((k) => ({ ...k, at: moved(k.at, by), ...(k.to === undefined ? {} : { to: moved(k.to, by) }) }))
+    this.called = false
   }
 
   /* Seconds before he is on his feet again after a blow. */

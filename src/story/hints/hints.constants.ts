@@ -16,7 +16,7 @@ export interface Way {
   or?: Key
 }
 
-export type Sign = 'drop' | 'spark' | 'moon' | 'up' | 'down' | 'eye' | 'ship' | 'flame' | 'arc' | 'rounds' | 'stars' | 'leap' | 'hammer' | 'flower' | 'wave' | 'flask' | 'home' | 'man' | 'hook' | 'plate'
+export type Sign = 'drop' | 'spark' | 'moon' | 'up' | 'down' | 'eye' | 'ship' | 'flame' | 'arc' | 'rounds' | 'stars' | 'leap' | 'hammer' | 'flower' | 'wave' | 'flask' | 'home' | 'isle' | 'man' | 'hook' | 'plate'
 
 export interface Manner {
   mouse: Way
@@ -38,6 +38,7 @@ export const MANNERS: Record<Act, Manner> = {
   stow: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'ship' },
   aboard: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'ship' },
   sleep: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'space', how: 'hold' }, sign: 'moon' },
+  lift: { mouse: { key: 'wasd', how: 'press' }, keys: { key: 'wasd', how: 'press' }, sign: 'ship' },
   rise: { mouse: { key: 'left', how: 'press' }, keys: { key: 'shift', how: 'hold' }, sign: 'up' },
   out: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
   scan: { mouse: { key: 'right', how: 'hold' }, keys: { key: 'q', how: 'hold' }, sign: 'eye' },
@@ -114,7 +115,7 @@ export const LINES: Record<Place, readonly Told[]> = {
   low: [{ key: 'wasd', word: 'fly', mouse: 'left' }, { key: 'space', word: 'land' }, { key: 'shift', word: 'up' }, { key: 'f', word: 'fire' }, { key: 'q', word: 'scan', mouse: 'right' }, { key: 'zoom', word: '', mouse: 'wheel' }],
   foot: [{ key: 'wasd', word: 'walk', mouse: 'left' }, { key: 'e', word: 'hand', mouse: 'left' }, { key: 'f', word: '' }, { key: 'q', word: 'scan', mouse: 'right' }, { key: 'zoom', word: '', mouse: 'wheel' }, { key: 'i', word: 'ship' }],
   sprung: [{ key: 'wasd', word: 'walk', mouse: 'left' }, { key: 'space', word: 'leap', mouse: 'left' }, { key: 'e', word: 'hand', mouse: 'left' }, { key: 'f', word: '' }, { key: 'q', word: 'scan', mouse: 'right' }, { key: 'zoom', word: '', mouse: 'wheel' }, { key: 'i', word: 'ship' }],
-  aboard: [{ key: 'e', word: 'out', mouse: 'left' }, { key: 'shift', word: 'up', mouse: 'left' }, { key: 'space', word: 'sleep', mouse: 'left' }, { key: 'wasd', word: 'lift' }, { key: 'zoom', word: '', mouse: 'wheel' }],
+  aboard: [{ key: 'wasd', word: 'lift' }, { key: 'e', word: 'out', mouse: 'left' }, { key: 'shift', word: 'up', mouse: 'left' }, { key: 'space', word: 'sleep', mouse: 'left' }, { key: 'zoom', word: '', mouse: 'wheel' }],
   asleep: [{ key: 'space', word: '' }, { key: 'e', word: 'wake' }],
   whole: [{ key: 'wasd', word: 'fly', mouse: 'left' }, { key: 'zoom', word: 'back', mouse: 'wheel' }, { key: 'm', word: 'stars' }],
   map: [{ key: 'ad', word: 'turn' }, { key: 'space', word: 'leap', mouse: 'left' }, { key: 'q', word: 'read', mouse: 'right' }, { key: 'm', word: 'back' }],
@@ -179,6 +180,7 @@ export const SIGNS: Record<Sign, { rows: readonly string[]; c: RGB }> = {
   wave: { rows: ['#....#...##..', '.#....#..####', '..#....#.####', '..#....#.####', '..#....#.####', '.#....#..####', '#....#...##..'], c: [150, 236, 246] },
   hook: { rows: ['.......##', '......##.', '.....##..', '#...##...', '#..##....', '#.##....#', '###....##', '.######..', '..####...'], c: [255, 206, 112] },
   home: { rows: ['.....#...', '......#..', '.....#...', '...##....', '..####...', '.######..', '########.', '.##..##..', '.##..##..'], c: [255, 214, 140] },
+  isle: { rows: ['..##.##..', '.#.###.#.', '....#....', '....#....', '...###...', '.#######.', '.........', '##..##..#', '..##..##.'], c: [190, 232, 132] },
   leap: { rows: ['........#..', '........#..', '###...#####', '.......###.', '####...###.', '......##.##', '.###.......'], c: [255, 232, 170] },
 }
 

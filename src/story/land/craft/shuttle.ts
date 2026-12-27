@@ -1,6 +1,7 @@
 import { clamp, mix, smooth, turnTo } from '../../base/math'
 import { Soft } from '../../base/soft'
 import { FORE, MIDDLE } from '../ground/ground.constants'
+import { moved } from '../edge/moved'
 import type { Cell, Here } from '../here'
 import { MARK } from '../aboard/aboard.constants'
 import { HOP, LEAN, LOW, SHIP } from '../land.constants'
@@ -55,6 +56,13 @@ export class Shuttle implements Cell {
     this.tip = 0
     this.tipV = 0
     this.shake = 0
+  }
+
+  /* She is where she was, on a ground that lies `by` from the one before. */
+  carry(by: Cell): void {
+    this.col -= by.col
+    this.row -= by.row
+    this.goal = this.goal === null ? null : moved(this.goal, by)
   }
 
   still(dt: number, ease: number): void {

@@ -1,6 +1,7 @@
 import type { RigPrep } from '../../../../render/closeBodyRig'
 import type { Given } from '../../../village/gifts'
 import type { People, Rooted } from '../../../village/village'
+import type { Lit } from '../../ground/ground'
 import type { Cell } from '../../here'
 import type { KeptRiver } from '../../../river/keep/course'
 import type { YonderAsk } from '../../../yonder/yonder'
@@ -21,6 +22,12 @@ export interface AgesAsk {
   known?: readonly Rooted[]
   stood?: Cell | null
   from: Cell
+  isle?: number | null
+  /* The spots of this world where he did what lasts: from every ground the land there is as it was then. */
+  worked?: readonly number[]
+  /* The villages she knew before this ground was first made, as they lie on it. */
+  before?: readonly Rooted[]
+  sun?: Lit | null
   yonder?: YonderAsk
   /* The rivers that were made on this world. */
   rivers?: readonly KeptRiver[]

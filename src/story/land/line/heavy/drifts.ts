@@ -2,16 +2,21 @@ import { hash } from '../../../base/math'
 import { apart, offBy } from '../../../village/lay/lie'
 import { inHomes } from '../../../village/homes'
 import type { Ground } from '../../ground/ground'
+import { CORE } from '../../edge/edge.constants'
 import { FORE, MIDDLE } from '../../ground/ground.constants'
 import type { Cell, Here } from '../../here'
 import { Drift } from './drift'
 
-const LAID = { log: 4, lump: 3, tries: 90, from: 46, to: 330, free: 34, apart: 60, level: 3 } as const
+const LAID = { log: 4, lump: 3, tries: 90, from: 46, to: 330, beside: 40, apart: 60, level: 3 } as const
 
-/* The heavy things that lie about on a ground, the same ones whenever he comes. */
+/* No one sees them from the ground beside: they never come or go within the picture. */
+const inCore = ({ col, row }: Cell, by = 0): boolean => col >= CORE.left - by && col <= CORE.right + by && row >= CORE.top - by && row <= CORE.bottom + by
+
+/* The heavy things that lie about on a ground, the same ones whenever he comes, and where he drew them to while he is on this world. */
 export class Drifts {
   all: Drift[] = []
   private of: Ground | null = null
+  private readonly left = new Map<number, Drift[]>()
 
   constructor(private readonly here: Here, private readonly taken: (at: Cell) => boolean) {}
 
@@ -20,13 +25,24 @@ export class Drifts {
     if (g === this.of) {
       return
     }
+    if (this.of !== null) {
+      this.left.set(this.of.spot, this.all)
+    }
+    const known = g === null || g.spot === this.of?.spot ? undefined : this.left.get(g.spot)
     this.of = g
-    this.all = g === null ? [] : [...this.lay(g, 'log'), ...this.lay(g, 'lump')]
+    this.all = known ?? (g === null ? [] : [...this.lay(g, 'log'), ...this.lay(g, 'lump')])
+  }
+
+  /* She leaves this world. */
+  forget(): void {
+    this.left.clear()
+    this.of = null
+    this.all = []
   }
 
   /* Trunks lie where trees stand, boulders where stones are. */
   private lay(g: Ground, is: Drift['is']): Drift[] {
-    const by = is === 'log' ? g.trees.filter((k) => k.high > 9) : g.stones.filter((k) => k.r > 3)
+    const by = (is === 'log' ? g.trees.filter((k) => k.high > 9) : g.stones.filter((k) => k.r > 3)).filter((k) => inCore(k, LAID.beside))
     const out: Drift[] = []
     const salt = Math.round(g.w * 7 + g.trees.length * 13 + g.stones.length * 5) + (is === 'log' ? 0 : 400)
     for (let n = 0; n < LAID.tries && by.length > 0 && out.length < LAID[is]; n++) {
@@ -44,7 +60,7 @@ export class Drifts {
   private open(at: Cell): boolean {
     const { here } = this
     const g = here.ground
-    if (g === null || at.col < LAID.free || at.row < LAID.free || at.col > g.w - LAID.free || at.row > g.h - LAID.free || inHomes(g.hamlets, at) || this.taken(at)) {
+    if (g === null || !inCore(at) || inHomes(g.hamlets, at) || this.taken(at)) {
       return false
     }
     const h = here.height(at.col, at.row)

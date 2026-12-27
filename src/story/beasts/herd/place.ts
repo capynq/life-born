@@ -34,8 +34,8 @@ function leafyAbout({ here }: Land, at: Cell): number {
   return under / SIDES / HOME.open.length
 }
 
-/* Open ground for a herd, of all there is about a place from `near` to `far` that which the seed likes best; the wider and evener, the better. */
-function pasture(land: Land, g: Ground, about: Cell, [near, far]: readonly [number, number], seed: number, taken: readonly Cell[]): Cell | null {
+/* Open ground for a herd, of all there is about a place from `near` to `far` that which the seed likes best; the wider and evener, the better. It stops after each round of places. */
+function* pasture(land: Land, g: Ground, about: Cell, [near, far]: readonly [number, number], seed: number, taken: readonly Cell[], free: (at: Cell) => boolean): Generator<undefined, Cell | null> {
   const lie = { w: g.w, h: g.rows, top: g.floor, wet: g.wet }
   let best: Cell | null = null
   let most = 0
@@ -43,7 +43,7 @@ function pasture(land: Land, g: Ground, about: Cell, [near, far]: readonly [numb
     for (let k = 0; k < HOME.ways; k++) {
       const a = (k / HOME.ways) * TAU + d
       const at = offBy(about, Math.cos(a) * d, Math.sin(a) * d)
-      if (!isPasture(land, at) || g.hamlets.some((h) => apart(h.hearth, at) < HOME.hearth) || taken.some((q) => apart(q, at) < HOME.apart)) {
+      if (!isPasture(land, at) || !free(at) || g.hamlets.some((h) => apart(h.hearth, at) < HOME.hearth) || taken.some((q) => apart(q, at) < HOME.apart)) {
         continue
       }
       const room = HOME.round.findIndex((r, i) => isEven(lie, at, r, HOME.even[i]))
@@ -57,30 +57,49 @@ function pasture(land: Land, g: Ground, about: Cell, [near, far]: readonly [numb
         best = at
       }
     }
+    yield
   }
   return best
 }
 
-/* The herds of a piece of ground, one within sight of where he comes down, and on some a second farther off. */
-export function herdsOn(land: Land, about: Cell, world: number, spot: number): Herd[] {
+/* She only flies on to a ground: herds live there where it is `free`, apart from those that are there. */
+interface Onward {
+  readonly free: (at: Cell) => boolean
+  readonly others: readonly Herd[]
+}
+
+/* The herds of a piece of ground, one within sight of where he comes down, and on some a second farther off; looked for a little at a time. */
+export function* seekHerds(land: Land, about: Cell, world: number, spot: number, onward?: Onward): Generator<undefined, Herd[]> {
   const g = land.here.ground
   if (g === null || g.bears !== true || g.airless || g.molten) {
     return []
   }
   const kinds = kindsOf(world)
   const out: Herd[] = []
-  const add = (range: readonly [number, number], which: number): void => {
+  const add = function* (range: readonly [number, number], which: number): Generator<undefined, void> {
     const seed = spot * 7 + which
-    const home = pasture(land, g, about, range, seed, out.map((k) => k.home))
+    const home = yield* pasture(land, g, about, range, seed, [...(onward?.others ?? []), ...out].map((k) => k.home), onward?.free ?? (() => true))
     if (home !== null) {
       const kind = kinds[(Math.floor(hash(spot, 236) * kinds.length) + which) % kinds.length]
       const { many, young } = HABITS[kind.plan]
-      out.push(new Herd(kind, home, seed, whole(many, hash(seed, 237)), whole(young, hash(seed, 238)), land, which))
+      out.push(new Herd(kind, home, seed, whole(many, hash(seed, 237)), whole(young, hash(seed, 238)), land, { spot, which }))
     }
   }
-  add([HOME.near, HOME.far], 0)
+  const near = onward === undefined ? HOME.near : 0
+  yield* add([near, onward === undefined ? HOME.far : HOME.farther], 0)
   if (kinds.length > 1 || hash(spot, 239) < HOME.second) {
-    add([HOME.near, HOME.farther], 1)
+    yield* add([near, HOME.farther], 1)
   }
   return out
+}
+
+/* All of them at once. */
+export function herdsOn(land: Land, about: Cell, world: number, spot: number): Herd[] {
+  const seek = seekHerds(land, about, world, spot)
+  for (;;) {
+    const { done, value } = seek.next()
+    if (done === true) {
+      return value
+    }
+  }
 }

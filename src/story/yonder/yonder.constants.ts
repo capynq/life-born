@@ -46,7 +46,7 @@ export const PEBBLE = { near: 9, walks: 8, often: 0.16, seldom: 1.5, looks: 0.1,
 export const TRAIL = { from: 34, stride: 10, half: 2, strays: 16, ends: 17, along: 78, low: 0.8, ink: [38, 26, 34] as RGB, a: 0.78, rim: [236, 226, 214] as RGB, rimA: 0.3 } as const
 
 /* Islets off a shore: how many, how far from what is dry already, how large and how high. Every so many bears a rare stone and no iron. */
-export const ISLETS = { most: 3, draws: 220, from: 52, to: 66, r: 15, high: 4, apart: 90, side: 60, top: 70, gem: 0.4 } as const
+export const ISLETS = { most: 3, draws: 220, from: 52, to: 66, r: 15, high: 4, apart: 90, gem: 0.4 } as const
 
 /* The form of an islet: its size varies so, and from the shore up come wet sand, sand, and rock. */
 export const BEACH = { least: 0.776, varies: 0.42, turns: 1.8, steep: 1.7, rough: 0.7, wet: 0.24, sand: 0.5 } as const

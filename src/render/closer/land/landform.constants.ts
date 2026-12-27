@@ -20,6 +20,8 @@ export const BEND = 118
 /* The ground kept dry and fairly level round the middle of a town. */
 export const KEEP = 46
 export const LEVEL = [55, 170] as const
+/* The same where the land goes on into the next one: it ends before that one is seen. */
+export const LEVEL_PLACED = [40, 90] as const
 
 /* How much of the ground its trees cover, by biome. */
 export const WOODED: Readonly<Float32Array> = (() => {
@@ -50,3 +52,5 @@ export const SANDY: Readonly<Float32Array> = (() => {
 })()
 /* How thick the weed stands on the floor of a sea under ice. */
 export const WEEDS = 0.3
+/* In so many cells the land of a whole world passes over into where its round began. */
+export const PASSES = 5

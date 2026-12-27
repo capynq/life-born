@@ -1,5 +1,6 @@
 import type { Screen } from '../../base/screen'
 import type { Ground, Tree } from '../../land/ground/ground'
+import { moved } from '../../land/edge/moved'
 import type { Cell, Here } from '../../land/here'
 import { NEAREST } from '../../land/near/near.constants'
 import { apart } from '../../village/lay/lie'
@@ -24,6 +25,10 @@ export class Gusts {
 
   clear(): void {
     this.list = []
+  }
+
+  carry(by: Cell): void {
+    this.list.forEach((k) => (k.at = moved(k.at, by)))
   }
 
   step(dt: number): void {

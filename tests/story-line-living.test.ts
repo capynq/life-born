@@ -43,6 +43,15 @@ function visit() {
   const swimmer = (): Person | undefined => folk.all.find((k) => k.swims)
   return { ...r, folk, faces, swimmer }
 }
+
+/* One boat of theirs, on the water, and no other that lies beside it. */
+function only({ folk, here }: ReturnType<typeof visit>) {
+  const { boats } = folk.places[0]
+  const boat = boats.find((k) => here.wet(k.col, k.row) >= WET.deep) ?? boats[0]
+  boats.splice(0, boats.length, boat)
+  return boat
+}
+
 const dry = (here: Here, { col, row }: Cell): boolean => here.wet(col, row) < WET.deep
 
 describe('the line and those who live there', () => {
@@ -154,7 +163,7 @@ describe('the line and those who live there', () => {
   test('a boat comes over the water to him, stays afloat, and is let go again', () => {
     const r = visit()
     r.swimmer()!.swims = false
-    const boat = r.folk.places[0].boats.find((k) => r.here.wet(k.col, k.row) >= WET.deep) ?? r.folk.places[0].boats[0]
+    const boat = only(r)
     r.faces(boat, 60)
     const { ringed } = r.line
     expect(ringed?.is === 'haul' && ringed.haul.what === boat).toBe(true)
@@ -172,8 +181,7 @@ describe('the line and those who live there', () => {
   const tows = () => {
     const r = visit()
     r.swimmer()!.swims = false
-    const { boats } = r.folk.places[0]
-    const boat = boats.find((k) => r.here.wet(k.col, k.row) >= WET.deep) ?? boats[0]
+    const boat = only(r)
     r.faces(boat, 60)
     r.run(1.2, {}, true)
     expect(boat.towed).toBe(true)

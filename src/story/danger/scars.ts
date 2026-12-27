@@ -2,7 +2,7 @@ import type { By } from '../force/force'
 import { bayer, hash } from '../base/math'
 import type { Screen } from '../base/screen'
 import { DEEDS } from '../deeds/deeds.constants'
-import type { Deeds } from '../deeds/deeds'
+import type { Deed, Deeds } from '../deeds/deeds'
 import type { Bench } from '../hands/bench'
 import { PLATES, SHAPES } from '../hands/things/inks.constants'
 import { FORE } from '../land/ground/ground.constants'
@@ -14,6 +14,9 @@ import { CHAR, FIRE_INK, ROCK_INK, SCAR } from './danger.constants'
 import { NearScar, nearStone } from './view/near/nearScar'
 
 interface Scar extends Cell {
+  /* The number of its stone, and what its look is drawn from: the same from every ground it is seen from. */
+  readonly id: number
+  readonly seed: number
   /* Seconds the stone still glows, and the embers about it. */
   hot: number
   embers: number
@@ -21,7 +24,11 @@ interface Scar extends Cell {
   readonly near: NearScar
 }
 
-const idOf = ({ col, row }: Cell): number => SCAR.id + row * 2048 + col
+const idOf = ({ ground: { spot }, col, row }: Pick<Deed, 'ground' | 'col' | 'row'>): number => SCAR.id + (spot * 2048 + row) * 2048 + col
+
+const isOn = ({ w, h }: { w: number; h: number }, { col, row }: Cell): boolean => col >= 0 && row >= 0 && col < w && row < h
+
+const scarOf = (id: number, { col, row }: Cell): Scar => ({ id, seed: col + row, col, row, hot: 0, embers: 0, near: new NearScar(col + row) })
 
 /* Where rocks came down: a burnt hollow each, with the stone of iron in it until he takes it. Kept as deeds. */
 export class Scars {
@@ -29,10 +36,14 @@ export class Scars {
 
   constructor(private readonly bench: Bench, private readonly deeds: Deeds) {}
 
-  /* Those of the ground he comes to. */
+  /* Those of the ground he comes to. One he has just seen from the ground beside goes on glowing. */
   arrive(): void {
     const { yard: { key }, here: { ground } } = this.bench
-    this.list = key === null || ground === null ? [] : this.deeds.at(key, { col: ground.w / 2, row: ground.h / 2 }, ground.w * 2).filter((k) => k.what === 'scar').map(({ col, row }) => ({ col, row, hot: 0, embers: 0, near: new NearScar(col + row) }))
+    const were = new Map(this.list.map((k) => [k.id, k]))
+    this.list = key === null || ground === null ? [] : this.deeds.at(key, { col: ground.w / 2, row: ground.h / 2 }, ground.w * 2).filter((k) => k.what === 'scar' && isOn(ground, k)).map(({ col, row, deed }) => {
+      const id = idOf(deed)
+      return { ...(were.get(id) ?? scarOf(id, deed)), col, row }
+    })
     this.list.forEach((k) => this.lay(k))
   }
 
@@ -43,18 +54,20 @@ export class Scars {
   add(at: Cell, by: By, year: number): void {
     const { yard: { key } } = this.bench
     const [col, row] = [Math.round(at.col), Math.round(at.row)]
-    const scar = { col, row, hot: SCAR.hot, embers: SCAR.embers, near: new NearScar(col + row) }
-    if (key !== null) {
-      this.deeds.add({ ground: key, col, row, what: 'scar', by, year, size: DEEDS.scar })
+    if (key === null) {
+      return
     }
+    const deed: Deed = { ground: key, col, row, what: 'scar', by, year, size: DEEDS.scar }
+    this.deeds.add(deed)
+    const scar = { ...scarOf(idOf(deed), deed), hot: SCAR.hot, embers: SCAR.embers }
     this.list.push(scar)
     this.lay(scar)
   }
 
-  private lay(at: Cell): void {
+  /* Its stone, unless it was taken or lies elsewhere by now. */
+  private lay({ id, ...at }: Scar): void {
     const { yard: { key, things }, finds } = this.bench
-    const id = idOf(at)
-    if (key !== null && !finds.gone(key, id) && !things.some((k) => k.id === id)) {
+    if (key !== null && !finds.gone(key, id) && !finds.strewn.has(key, id) && !things.some((k) => k.id === id)) {
       things.push({ kind: 'iron', col: at.col, row: at.row, id, shape: PLATES + (id % (SHAPES.length - PLATES)), air: null })
     }
   }
@@ -73,7 +86,7 @@ export class Scars {
 
   /* On the ground, under all that stands there: a dark hollow, its far rim in shade and its near one lit, and streaks of soot thrown out of it. */
   paint(p: Screen): void {
-    for (const { x, y, col, row, embers, near } of this.seen(p)) {
+    for (const { x, y, seed, embers, near } of this.seen(p)) {
       if (p instanceof NearScreen && p.fine > 1) {
         near.paint(p, x, y, embers / SCAR.embers)
         continue
@@ -84,10 +97,10 @@ export class Scars {
         for (let i = Math.ceil(-most); i <= most; i++) {
           const d = Math.hypot(i, j / FORE)
           const a = Math.atan2(j / FORE, i)
-          const ray = r * (1.12 + 0.75 * hash(Math.floor(((a + Math.PI) / (Math.PI * 2)) * 17), col + row))
+          const ray = r * (1.12 + 0.75 * hash(Math.floor(((a + Math.PI) / (Math.PI * 2)) * 17), seed))
           if (d < r * 0.82) {
             /* Embers in its cracks, that go out one by one. */
-            const crack = hash(Math.floor((i + 64) / 2) * 7 + Math.floor((j + i * 0.5 + 96) / 2), col + row)
+            const crack = hash(Math.floor((i + 64) / 2) * 7 + Math.floor((j + i * 0.5 + 96) / 2), seed)
             const left = (embers / SCAR.embers) * (1.05 - (d / r) * 0.7)
             const lit = crack < left * 0.55
             p.ink(x + i, y + j, lit ? FIRE_INK[crack < left * 0.14 ? 1 : crack < left * 0.34 ? 2 : 3] : CHAR[d < r * 0.5 ? 0 : 1], lit ? 1 : 0.92)
@@ -104,7 +117,7 @@ export class Scars {
   /* The stone in it, plain to see until he takes it: a lump with hot veins. */
   standing(p: Screen, t: number): Standing[] {
     const { things } = this.bench.yard
-    return this.seen(p).filter((k) => k.hot > 0 && things.some((q) => q.id === idOf(k) && q.air === null)).map(({ x, y, row, hot }) => ({ row: row + 0.6, paint: () => stone(p, x, y, Math.min(1, hot / 40), t) }))
+    return this.seen(p).filter((k) => k.hot > 0 && things.some((q) => q.id === k.id && q.air === null)).map(({ x, y, row, hot }) => ({ row: row + 0.6, paint: () => stone(p, x, y, Math.min(1, hot / 40), t) }))
   }
 
   /* The stone glows until it is cold, or gone. */
@@ -112,7 +125,7 @@ export class Scars {
     const { things } = this.bench.yard
     for (const k of this.seen(p)) {
       const { x, y, hot, embers } = k
-      const there = things.some((q) => q.id === idOf(k))
+      const there = things.some((q) => q.id === k.id)
       const f = there ? Math.min(1, hot / 60) : embers / SCAR.embers
       if (f > 0) {
         const breath = 0.8 + 0.2 * Math.sin(t * 2.1)

@@ -2,7 +2,7 @@ import type { Field } from '../../../render/closer/land/field'
 import { M, WATERS } from '../../../render/closer/mats.constants'
 import { HEAT } from '../land.constants'
 import type { Ground } from './ground'
-import { FORE, FRAME, SHELVES, WADE, WET } from './ground.constants'
+import { FORE, SHELVES, WADE, WET } from './ground.constants'
 import type { WideLand } from './wideLand'
 
 const FAR = 999
@@ -48,8 +48,11 @@ function nearer(d: Float32Array, o: number, w: number, way: 1 | -1): number {
   return v
 }
 
+/* What is read of a field for that. */
+type Floored = Pick<Field, 'w' | 'matTop'> & { frame: Pick<Field['frame'], 'ox' | 'oy'> }
+
 /* The floor falls away slowly: a wide pale shelf, a bluer one, the deep, each edge ragged. Gives how deep one stands at each cell. */
-export function layShelves(f: Field, land: WideLand, far: Float32Array, molten: boolean): Uint8Array {
+export function layShelves(f: Floored, land: WideLand, far: Float32Array, molten: boolean): Uint8Array {
   const wet = new Uint8Array(far.length)
   const { noise } = land
   for (let o = 0; o < far.length; o++) {
@@ -57,9 +60,11 @@ export function layShelves(f: Field, land: WideLand, far: Float32Array, molten: 
       continue
     }
     const i = o % f.w
-    const x = i - FRAME.ox
-    const y = ((o - i) / f.w - FRAME.oy) / FORE
-    const d = far[o] * (0.7 + 0.9 * noise.fbm(x / 40 + 3, y / 40)) + (noise.at(x / 3, y / 3) - 0.5) * 3
+    const x = i - f.frame.ox
+    const y = ((o - i) / f.w - f.frame.oy) / FORE
+    const u = land.grain.x(x, y)
+    const v = land.grain.y(x, y)
+    const d = far[o] * (0.7 + 0.9 * noise.fbm(u / 40 + 3, v / 40)) + (noise.at(u / 3, v / 3) - 0.5) * 3
     wet[o] = molten || d >= WADE.knee ? WET.deep : d < WADE.shallow ? WET.shallow : WET.knee
     f.matTop[o] = d < SHELVES.shallow ? M.shallow : d < SHELVES.near ? M.river : d < SHELVES.sea ? M.sea : M.deep
   }

@@ -1,6 +1,7 @@
 import { clamp, mix, smooth } from '../../base/math'
 import { Soft } from '../../base/soft'
 import { jolt } from './descent'
+import { moved } from '../edge/moved'
 import { MIDDLE } from '../ground/ground.constants'
 import type { Cell, Here } from '../here'
 import type { Near } from '../near/near'
@@ -33,6 +34,18 @@ export class Camera {
     this.cy.put(at.row)
     this.loose = 0
     this.back = false
+  }
+
+  /* The middle of what is seen of the ground. */
+  middle({ w, h }: { w: number; h: number }, { half }: Near): Cell {
+    return { col: within(this.cx.x, half.x, w), row: within(this.cy.x, half.y, h) }
+  }
+
+  /* The same picture on a ground that lies `by` from this one: `at` was its middle. */
+  carry(at: Cell, by: Cell): void {
+    this.cx.x = at.col - by.col
+    this.cy.x = at.row - by.row
+    this.on = moved(this.on, by)
   }
 
   /* How near it may be now, `high` as she stands: while it goes to a `glance` at what woke him, and until it is with her again, never so near that she is out of the picture. It never draws back for that. */

@@ -8,7 +8,7 @@ import { bake } from './helpers/storyRiver'
 /* Grounds that once came back other than he left them. */
 const LEFT: readonly (readonly [World, number])[] = [
   ['frozen', 962], ['frozen', 5650], ['frozen', 5233], ['frozen', 6893],
-  ['temperate', 862], ['temperate', 1618], ['temperate', 2149],
+  ['temperate', 862], ['temperate', 1618], ['temperate', 2162],
 ]
 /* Those whose beds once climbed; nobody lives on them. */
 const CLIMBED = [1287, 8614]

@@ -306,7 +306,7 @@ export class Journey {
     })
     if (this.rockFirst) {
       this.gear.wear(GLOVE, GLOVE_PLACE)
-      landings.land.danger.soon = true
+      landings.land.danger.dues.soon = true
     }
     if (this.lineFirst) {
       this.gear.wear(LINE, LINE_PLACE)

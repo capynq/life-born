@@ -189,7 +189,7 @@ export class Loose {
     const { finds, yard } = this.bench
     k.air = null
     if (yard.key !== null) {
-      finds.back(yard.key, k.id)
+      finds.back(yard.key, k)
     }
   }
 

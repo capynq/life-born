@@ -1,7 +1,7 @@
 import type { Screen } from '../../base/screen'
 import type { Place } from '../cue'
 import { does } from '../echo/echo'
-import { INK, LINES, SIGNS, TOGETHER, type Sign } from '../hints.constants'
+import { INK, LINES, SIGNS, TOGETHER, type Key, type Sign } from '../hints.constants'
 import { paintKey, roomOf, rowsAt } from '../keycap'
 import { smallWord } from '../paintHints'
 import { ALL, ALWAYS, PAGE, WORDS, type Row } from './all.constants'
@@ -10,6 +10,8 @@ import { ALL, ALWAYS, PAGE, WORDS, type Row } from './all.constants'
 interface Look {
   place: Place
   tool: Sign
+  /* The key that does nothing here just now. */
+  idle: Key | null
   byMouse: boolean
   a: number
 }
@@ -20,9 +22,9 @@ const HIGH = PAGE.row * ALL[0].length + PAGE.rim * 2
 /* The rows of the picture it takes. */
 export const rowsOfPage = (): [number, number] => [PAGE.top - PAGE.rim, PAGE.top - PAGE.rim + HIGH]
 
-function paintRow(p: Screen, { key, word, sign, mouse }: Row, x: number, y: number, { place, tool, byMouse, a }: Look): void {
+function paintRow(p: Screen, { key, word, sign, mouse }: Row, x: number, y: number, { place, tool, idle, byMouse, a }: Look): void {
   const told = LINES[place].find((k) => k.key === key || (key === 'wasd' && k.key === 'ad'))?.word || word
-  const here = ALWAYS.has(key) || (key === 'choose' ? does(place, 'f') : key === 'zoom' ? does(place, 'minus') : does(place, key === 'wasd' ? 'a' : key))
+  const here = key !== idle && (ALWAYS.has(key) || (key === 'choose' ? does(place, 'f') : key === 'zoom' ? does(place, 'minus') : does(place, key === 'wasd' ? 'a' : key)))
   const much = a * (here ? PAGE.on : PAGE.off)
   const mark = SIGNS[key === 'f' ? tool : (WORDS[told] ?? sign ?? tool)]
   const size = TOGETHER[key] === undefined ? 'large' : 'small'

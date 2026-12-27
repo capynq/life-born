@@ -15,19 +15,21 @@ function waterMat(wet: number, stream: number, dither: number): number {
 /* The floor of the sea under the ice: silt in long ripples, weed in its hollows, and here and there a crack where the deep heat glows. */
 function seaFloor(land: Landform, x: number, y: number, steep: number, dither: number): number {
   const { noise } = land
-  const n = noise.fbm(x / 23, y / 23)
-  const crack = noise.fbm(x / 70 + 5, y / 70 + 60)
-  if (Math.abs(crack - 0.5) < 0.0045 && noise.fbm(x / 48 + 90, y / 48) > 0.55) {
+  const u = land.grain.x(x, y)
+  const v = land.grain.y(x, y)
+  const n = noise.fbm(u / 23, v / 23)
+  const crack = noise.fbm(u / 70 + 5, v / 70 + 60)
+  if (Math.abs(crack - 0.5) < 0.0045 && noise.fbm(u / 48 + 90, v / 48) > 0.55) {
     return dither > 0.4 ? M.ember : M.fire
   }
   if (steep > 0.6 + (dither - 0.5) * 0.3 || Math.abs(crack - 0.5) < 0.016) {
     return n > 0.56 ? M.rockA : n > 0.42 ? M.rockB : M.rockC
   }
-  const weed = noise.fbm(x / 36 + 31, y / 36) + (dither - 0.5) * 0.12
+  const weed = noise.fbm(u / 36 + 31, v / 36) + (dither - 0.5) * 0.12
   if (weed > 0.56) {
     return weed > 0.64 ? M.grassC : weed > 0.6 ? M.grassB : M.grassA
   }
-  const wave = noise.at(x / 30 + 8, y / 8 + noise.at(x / 50, y / 30 + 12) * 3)
+  const wave = noise.at(u / 30 + 8, v / 8 + noise.at(u / 50, v / 30 + 12) * 3)
   return Math.abs(wave - 0.5) < 0.05 && dither > 0.34 ? M.snowDark : n > 0.62 ? M.mud : M.snow
 }
 
@@ -43,7 +45,9 @@ interface Lie {
 function groundMat(land: Landform, x: number, y: number, lie: Lie): number {
   const { wet, stream, steep, high, dither } = lie
   const { noise } = land
-  const n = noise.fbm(x / 23, y / 23)
+  const u = land.grain.x(x, y)
+  const v = land.grain.y(x, y)
+  const n = noise.fbm(u / 23, v / 23)
   const cold = land.cold(x, y) * 0.86 + (n - 0.5) * 0.5 + high * 0.01
   if (steep > 0.85 + (dither - 0.5) * 0.3) {
     return n > 0.56 ? M.rockA : n > 0.42 ? M.rockB : M.rockC
@@ -51,7 +55,7 @@ function groundMat(land: Landform, x: number, y: number, lie: Lie): number {
   if (cold > 0.66 + (dither - 0.5) * 0.2) {
     return n + dither * 0.16 > 0.62 ? M.snowDark : M.snow
   }
-  const beach = wet > SHORE - BEACH * (0.6 + n) || (stream < 1.6 && noise.at(x / 13, y / 13) > 0.55)
+  const beach = wet > SHORE - BEACH * (0.6 + n) || (stream < 1.6 && noise.at(u / 13, v / 13) > 0.55)
   if (beach && steep < 0.5) {
     return wet > SHORE - BEACH * 0.3 ? M.wetSand : M.sand
   }
@@ -59,13 +63,13 @@ function groundMat(land: Landform, x: number, y: number, lie: Lie): number {
   const sandy = land.sandy(x, y) + (n - 0.5) * 0.9 - 0.55 * Math.max(0, 1 - stream / 26)
   if (sandy > 0.5 + (dither - 0.5) * 0.14) {
     /* The wind lays the sand in long low waves: a line of shade behind each crest, broken here and there. */
-    const wave = noise.at(x / 34 + 8, y / 9 + noise.at(x / 50, y / 30 + 12) * 3)
+    const wave = noise.at(u / 34 + 8, v / 9 + noise.at(u / 50, v / 30 + 12) * 3)
     return Math.abs(wave - 0.5) < 0.03 + n * 0.03 && dither > 0.34 ? M.sandDark : M.sand
   }
   if (sandy > 0.3 + (dither - 0.5) * 0.16) {
     return M.dry
   }
-  const g = n + (dither - 0.5) * 0.1 + (noise.at(x / 6, y / 6) - 0.5) * 0.12
+  const g = n + (dither - 0.5) * 0.1 + (noise.at(u / 6, v / 6) - 0.5) * 0.12
   return g > 0.6 ? M.grassC : g > 0.47 ? M.grassB : g > 0.4 ? M.grassA : M.meadow
 }
 
@@ -78,7 +82,9 @@ export function layGround(f: Field, land: Landform): void {
       const x = i - ox
       const wet = land.water(x, y)
       const stream = land.river(x, y)
-      const dither = land.noise.at(x / 4.6 + 30, y / 4.6) * 0.7 + land.noise.at(x / 1.9, y / 1.9 + 50) * 0.3
+      const u = land.grain.x(x, y)
+      const v = land.grain.y(x, y)
+      const dither = land.noise.at(u / 4.6 + 30, v / 4.6) * 0.7 + land.noise.at(u / 1.9, v / 1.9 + 50) * 0.3
       const water = wet > SHORE || stream < 0
       const high = land.height(x, y)
       const dx = land.height(x + 2, y) - land.height(x - 2, y)

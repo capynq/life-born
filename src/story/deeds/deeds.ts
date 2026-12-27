@@ -1,5 +1,6 @@
 import type { By } from '../force/force'
 import type { GroundKey } from '../hands/finds'
+import { placeOn } from '../land/edge/spots'
 import type { Cell } from '../land/here'
 import { apart } from '../village/lay/lie'
 import { DEEDS } from './deeds.constants'
@@ -7,7 +8,7 @@ import { DEEDS } from './deeds.constants'
 /* `met`: he was with them before; `scar`, `burnt`: where a rock came down, and a house it took; `saved`: he turned one from them. */
 export type DeedKind = 'hurt' | 'met' | 'scar' | 'burnt' | 'saved'
 
-/* Something done on a ground that no sleep wipes. A place is kept by its cell. */
+/* Something done on a world that no sleep wipes. Its place is kept by its cell on the ground it was done from. */
 export interface Deed extends Cell {
   ground: GroundKey
   what: DeedKind
@@ -17,7 +18,12 @@ export interface Deed extends Cell {
   size: number
 }
 
-const sameGround = (a: GroundKey, b: GroundKey): boolean => a.sysId === b.sysId && a.slot === b.slot && a.moon === b.moon && a.spot === b.spot
+/* One of them as it lies on the ground it is seen from. */
+export interface SeenDeed extends Deed {
+  deed: Deed
+  /* From beyond a pole. */
+  over: boolean
+}
 
 /* What was done since the story began, the smallest and then the oldest let go first. */
 export class Deeds {
@@ -31,9 +37,9 @@ export class Deeds {
     }
   }
 
-  /* What was done on this ground within `reach` cells of a place. */
-  at(ground: GroundKey, place: Cell, reach: number): readonly Deed[] {
-    return this.list.filter((k) => sameGround(k.ground, ground) && apart(k, place) <= reach)
+  /* What was done within `reach` cells of a place of this ground, whichever ground of its world it was done from. */
+  at(ground: GroundKey, place: Cell, reach: number): readonly SeenDeed[] {
+    return this.on(ground).map((deed) => ({ ...deed, ...placeOn(deed.ground.spot, deed, ground.spot), deed })).filter((k) => apart(k, place) <= reach)
   }
 
   /* What was done on any ground of a world. */

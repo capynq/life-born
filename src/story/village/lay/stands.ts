@@ -1,7 +1,7 @@
 import { FORE } from '../../land/ground/ground.constants'
 import type { Cell } from '../../land/here'
 import type { Hamlet, Hut, Rooted } from '../village'
-import { apart, cellOf, type Lie } from './lie'
+import { apart, isWetAt, type Lie } from './lie'
 
 const WAYS = 12
 
@@ -10,24 +10,22 @@ export const rootedOf = ({ id, hearth, keepsakes, stands, plots }: Hamlet): Root
 
 /* Whether no water has come to something so large that stands there. */
 export function isDry(lie: Lie, at: Cell, r: number): boolean {
-  const wet = (c: number): boolean => c < 0 || lie.wet[c] > 0
   for (let k = 0; k < WAYS; k++) {
     const a = (k / WAYS) * Math.PI * 2
     for (const d of [r / 2, r]) {
-      if (wet(cellOf(lie, at.col + Math.cos(a) * d, at.row + Math.sin(a) * d * FORE))) {
+      if (isWetAt(lie, at.col + Math.cos(a) * d, at.row + Math.sin(a) * d * FORE)) {
         return false
       }
     }
   }
-  return !wet(cellOf(lie, at.col, at.row))
+  return !isWetAt(lie, at.col, at.row)
 }
 
 /* Whether no water at all lies under something round; `isDry` only feels about for it, and a stream slips through. */
 export function isUnwet(lie: Lie, at: Cell, r: number): boolean {
   for (let j = -Math.ceil(r * FORE); j <= r * FORE; j++) {
     for (let i = -Math.ceil(r); i <= r; i++) {
-      const c = cellOf(lie, at.col + i, at.row + j)
-      if (Math.hypot(i, j / FORE) <= r && (c < 0 || lie.wet[c] > 0)) {
+      if (Math.hypot(i, j / FORE) <= r && isWetAt(lie, at.col + i, at.row + j)) {
         return false
       }
     }

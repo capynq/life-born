@@ -1,5 +1,6 @@
 import type { Person } from '../../village/folk/person'
 import { apart, offBy, ringSearch } from '../../village/lay/lie'
+import { moved } from '../edge/moved'
 import { FORE, WET } from '../ground/ground.constants'
 import type { Cell, Here } from '../here'
 import type { Tracks } from '../view/tracks'
@@ -17,16 +18,16 @@ export class Souls {
 
   constructor(private readonly here: Here, private readonly tracks: Tracks, private readonly cheers: (who: Person) => void = () => undefined) {}
 
-  /* She comes to a ground, still high over it: one of the grown ones may be out there already. Never later, when one would see him put there. */
-  arrive(folk: readonly Person[]): void {
+  /* She comes to a ground, still high over it or over its edge: one of the grown ones may be out there already, if that is out of sight. Never later, when one would see him put there. */
+  arrive(folk: readonly Person[], unseen: (at: Cell) => boolean = () => true): void {
     this.spun.clear()
     this.towed = null
     const who = folk.find((k) => !k.looks.child && k.role === null && !k.called)
-    if (who === undefined) {
+    if (who === undefined || !unseen(who) || folk.some((k) => k.swims)) {
       return
     }
     const at = this.deepBy(who.home.hamlet.hearth)
-    if (at === null) {
+    if (at === null || !unseen(at)) {
       return
     }
     who.set([])
@@ -34,6 +35,11 @@ export class Souls {
     who.swims = true
     this.waited = 0
     this.home = null
+  }
+
+  /* The ground she flies on to lies `by` from this one. */
+  carry(by: Cell): void {
+    this.home = this.home && moved(this.home, by)
   }
 
   /* Out of his depth, but no farther from where one stands than a shot of the line. */

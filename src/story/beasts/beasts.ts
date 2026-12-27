@@ -3,20 +3,26 @@ import type { Puffs } from '../land/craft/puffs'
 import type { Wreck } from '../hands/yard/yard'
 import type { Item } from '../hands/things/load'
 import type { Cell, Here, Standing } from '../land/here'
+import type { Ground } from '../land/ground/ground'
 import { FORE } from '../land/ground/ground.constants'
 import type { Tracks } from '../land/view/tracks'
 import { apart, ringSearch } from '../village/lay/lie'
 import type { Company } from './company'
 import type { Beast } from './herd/beast'
-import { isPasture, stands, sunkIn, type Land } from './herd/footing'
+import { isOff, isPasture, stands, sunkIn, type Land } from './herd/footing'
 import type { Threat } from './herd/fright'
 import type { Herd } from './herd/herd'
-import { AFAR, DUST, FOOTING, PACE_MOST, SMOOTH, USED, WARY, WINS } from './herd/herd.constants'
-import { herdsOn } from './herd/place'
+import { AFAR, DUST, FOOTING, PACE_MOST, RIMS, SMOOTH, USED, WARY, WINS } from './herd/herd.constants'
+import { carry, roots, trailsOf } from './herd/moved'
+import { herdsOn, seekHerds } from './herd/place'
 import { Trails } from './herd/trail'
+import { Wilds } from './herd/wilds'
 import { glowBeast, paintBeast, turnsOf } from './paint/paintBeast'
 import { SEEN } from './paint/paint.constants'
 import { isFood } from './tools/feeding'
+
+/* The middle of what a ground has that the one before had not. */
+const ahead = ({ w, h }: Ground, by: Cell): Cell => ({ col: by.col === 0 ? w / 2 : by.col > 0 ? w - by.col / 2 : -by.col / 2, row: by.row === 0 ? h / 2 : by.row > 0 ? h - by.row / 2 : -by.row / 2 })
 
 /* The beasts of the ground he is on. */
 export class Beasts {
@@ -35,6 +41,14 @@ export class Beasts {
   wreck: () => Wreck | null = () => null
   land: Land
   private readonly trails: Trails
+  /* He and his ship: they go where they go. */
+  private live: readonly (Cell | null)[] = []
+  private readonly wilds = new Wilds()
+  /* Those of a ground she has just come to are looked for, and those that were found and nobody has told yet what he did to them. */
+  private seek: ReturnType<typeof seekHerds> | null = null
+  readonly came: Herd[] = []
+  /* Whether life was on this ground when it was last looked at. */
+  private bore = false
 
   constructor(private readonly here: Here, private readonly puffs: Puffs, private readonly tracks: Tracks) {
     this.land = this.landOf(null)
@@ -54,11 +68,53 @@ export class Beasts {
   arrive(world: number, spot: number, about: Cell): void {
     this.world = world
     this.spot = spot
+    this.bore = this.here.ground?.bears === true
     this.trails.clear()
+    this.leave()
+    this.wilds.comes(spot)
     this.herds = herdsOn(this.landOf(about), { col: about.col, row: about.row }, world, spot)
-    this.all.forEach((k) => {
+    this.stand(this.herds)
+  }
+
+  private stand(herds: readonly Herd[]): void {
+    herds.flatMap((k) => k.all).forEach((k) => {
       k.high = this.here.height(k.col, k.row)
     })
+  }
+
+  /* She flies on to the ground that lies `by` from the one before: every herd stays where it is on its world and at what it is at. */
+  crossed(spot: number, by: Cell): void {
+    const { wilds, trails, here: { ground } } = this
+    this.spot = spot
+    this.last = null
+    this.seek = null
+    this.bore = ground?.bears === true
+    if (ground === null || !this.bore) {
+      this.leave()
+      return
+    }
+    const land = this.landOf(null)
+    this.land = land
+    this.herds.forEach((k) => carry(k, by, this.live))
+    this.herds = wilds.parts(this.herds, spot)
+    trails.carry(new Set(this.herds.flatMap(trailsOf)))
+    this.herds.forEach((k) => roots(k, land))
+    this.seek = !wilds.comes(spot) || this.herds.length >= RIMS.most ? null : seekHerds(land, ahead(ground, by), this.world, spot, { free: (at) => wilds.isNew(spot, at), others: this.herds })
+  }
+
+  /* Whoever lives on the ground she has come to, before it is in the picture. */
+  private seeks(): void {
+    const { seek } = this
+    for (let k = 0; k < RIMS.rounds && seek !== null; k++) {
+      const { done, value } = seek.next()
+      if (done === true) {
+        this.seek = null
+        this.stand(value)
+        this.herds.push(...value)
+        this.came.push(...value)
+        return
+      }
+    }
   }
 
   private landOf(ship: Cell | null): Land {
@@ -67,7 +123,7 @@ export class Beasts {
 
   /* The same ground made anew: they stay where they are, but for those whose place is gone. After a sleep that brought life there are some, after one that ended it none. */
   rebuilt(ship: Cell): void {
-    if (this.herds.length === 0 || this.here.ground?.bears !== true) {
+    if (!this.bore || this.here.ground?.bears !== true) {
       this.arrive(this.world, this.spot, ship)
       return
     }
@@ -75,7 +131,7 @@ export class Beasts {
     this.trails.clear()
     for (const herd of this.herds) {
       for (const who of herd.beasts) {
-        const at = stands(land, who) ? null : ringSearch(who, 3, FOOTING.refuge, (c) => isPasture(land, c))
+        const at = stands(land, who) || isOff(land, who) ? null : ringSearch(who, 3, FOOTING.refuge, (c) => isPasture(land, c))
         if (at !== null) {
           who.col = at.col
           who.row = at.row
@@ -89,6 +145,9 @@ export class Beasts {
 
   leave(): void {
     this.herds = []
+    this.came.length = 0
+    this.seek = null
+    this.wilds.clear()
   }
 
   step(dt: number, company: Company): void {
@@ -96,8 +155,10 @@ export class Beasts {
     const land = this.landOf(company.aloft ? null : company.ship)
     this.land = land
     this.pilot = company.pilot
+    this.live = [company.pilot, company.ship]
     this.bears = company.bears ?? null
     this.paces(dt, company.pilot)
+    this.seeks()
     if (this.herds.length === 0) {
       return
     }
@@ -106,9 +167,12 @@ export class Beasts {
     const { ridden } = this
     const others = threats.filter((k) => k.him !== true)
     for (const herd of this.herds) {
+      if (herd.beasts.every((k) => isOff(land, k))) {
+        continue
+      }
       const far = this.isFar(herd)
       herd.step(dt, land, herd === ridden ? others : threats, this.trails)
-      for (const who of herd.all) {
+      for (const who of herd.all.filter((k) => !isOff(land, k))) {
         this.stood(who, dt, far)
       }
     }

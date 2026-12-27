@@ -3,6 +3,7 @@ import { hash32 } from '../../../sim/rng'
 import { turnTo } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { FORE, WET } from '../../land/ground/ground.constants'
+import { moved } from '../../land/edge/moved'
 import type { Cell, Here, Standing } from '../../land/here'
 import type { Tracks } from '../../land/view/tracks'
 import { apart, footway, offBy } from '../lay/lie'
@@ -26,7 +27,7 @@ export class Boat implements Cell {
   private rests: number
   private ring = 0
 
-  constructor(private readonly spots: readonly Cell[], readonly looks: Looks, private readonly draws: Draws) {
+  constructor(private spots: readonly Cell[], readonly looks: Looks, private readonly draws: Draws) {
     const at = spots[Math.floor(draws.next() * spots.length)]
     this.col = at.col
     this.row = at.row
@@ -43,6 +44,13 @@ export class Boat implements Cell {
     if (this.pace > 2) {
       this.way += turnTo(this.way, Math.atan2(vy, vx)) * Math.min(1, dt * BOAT.turns * 3)
     }
+  }
+
+  carry(by: Cell): void {
+    this.spots = this.spots.map((k) => moved(k, by))
+    this.to = moved(this.to, by)
+    this.col -= by.col
+    this.row -= by.row
   }
 
   /* `looks`: she is overhead, and nobody paddles on. */

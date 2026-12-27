@@ -34,7 +34,14 @@ const CELLS = MAP.cols * MAP.rows
 const land: People['land'] = { mode: MODE.surface, habList: [], temp: new Float32Array(CELLS).fill(0.55), area: new Float32Array(CELLS), hab: new Uint8Array(CELLS), habCells: 0 } as unknown as People['land']
 const peopled = (cell: number, lean = 0): People => ({ seed: 4242, hue: 12, lean, land, villages: [{ id: 3, cell, size: 0.03, era: 1, purpose: 1 }], ruins: [] })
 const at = (cell: number, people: People | null): Ground => bakeGround({ prep, cell, find: true, people, light: { x: 0.9, y: 0.4 }, time: 100, turn: 0 })
-const EMPTY = at(30 * MAP.cols + 60, null)
+/* A place whose village has a field: some have none. */
+const EMPTY = Array.from({ length: 12 }, (_, k) => 30 * MAP.cols + 60 + k * 4).reduce<Ground | null>((found, cell) => {
+  if (found !== null) {
+    return found
+  }
+  const empty = at(cell, null)
+  return at(empty.spot, peopled(empty.spot)).hamlets.some((k) => k.plots.length > 0) ? empty : null
+}, null)!
 const GROUND = at(EMPTY.spot, peopled(EMPTY.spot))
 const HOME = GROUND.hamlets[0]
 const AWAY = { col: HOME.hearth.col, row: HOME.hearth.row + 900 }

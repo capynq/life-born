@@ -7,7 +7,7 @@ import type { Hut, Rooted, Village } from '../village'
 import { BODIES, HOUSES, KEEPSAKES, STAND } from '../village.constants'
 import { farFromBank } from './banks'
 import { onKeepsakes } from './keepsakes'
-import { apart, cellOf, isEven, offBy, type Lie } from './lie'
+import { apart, isEven, offBy, topAt, type Lie } from './lie'
 import { isUnwet, roomFor } from './stands'
 
 type Body = (typeof BODIES)[keyof typeof BODIES]
@@ -37,7 +37,7 @@ function houseAt(lie: Lie, at: Cell, hearth: Cell, body: Body, [turnX, turnY, si
   const hd = body.hd * grown
   const deep = hd === 0 ? hw : hd
   return {
-    col: at.col, row: at.row, hw, hd, ux: way.y, uy: -way.x, r: hd === 0 ? hw + 3 : (hw + hd) / 2 + 5, posts: body.posts, wall: body.wall, rise: body.rise, floor: lie.top[cellOf(lie, at.col, at.row)],
+    col: at.col, row: at.row, hw, hd, ux: way.y, uy: -way.x, r: hd === 0 ? hw + 3 : (hw + hd) / 2 + 5, posts: body.posts, wall: body.wall, rise: body.rise, floor: topAt(lie, at.col, at.row),
     way, door: offBy(at, way.x * deep, way.y * deep), out: offBy(at, way.x * (deep + STAND.step), way.y * (deep + STAND.step)),
   }
 }

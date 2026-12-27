@@ -25,6 +25,8 @@ const TURNS = Float32Array.from({ length: TILE * TILE }, (_, k) => hash(k, 47))
 /* What lies under the view: the ground, and while it is made anew the one it was, of which `show` is gone. */
 export interface Grounds {
   now: Ground
+  /* The one beside it that she has come from: where both lie they look the same. */
+  from?: Ground | null
   was: Ground | null
   show: number
 }
@@ -37,7 +39,7 @@ export interface Part {
   h: number
 }
 
-/* A part of the ground at one fineness: the cells it has, their rims ragged, and what grows and lies on it. Each cell keeps its place modulo the size, and each row knows what of it is laid: only what is missing is laid anew. */
+/* A part of the ground at one fineness: the cells it has, their rims ragged, and what grows and lies on it. Cells are counted over the whole world, so that they stay where they are as she flies on to the next ground. Each keeps its place modulo the size, and each row knows what of it is laid: only what is missing is laid anew. */
 export class FineSheet {
   fine = 0
   w = 0
@@ -81,8 +83,10 @@ export class FineSheet {
   }
 
   /* Another ground: where it is the same place made anew, what was laid of the old one is turned cell by cell. */
-  private take({ now, was }: Grounds): void {
-    if (this.of !== was || was === null) {
+  private take({ now, was, from }: Grounds): void {
+    if (was === null && from != null && this.of === from) {
+      this.shown.fill(1)
+    } else if (this.of !== was || was === null) {
       this.rows.fill(NOWHERE)
     } else {
       this.shown.fill(0)
@@ -103,8 +107,8 @@ export class FineSheet {
     if (on.was === null) {
       this.inks.was = null
     }
-    this.left = part.left
-    this.top = part.top
+    this.left = part.left + on.now.at.col
+    this.top = part.top + on.now.at.row
     this.whole = false
     for (let row = this.top; row < this.top + this.h; row++) {
       if (this.row(on, row) && performance.now() > until) {
@@ -116,7 +120,8 @@ export class FineSheet {
 
   /* Rows whose clouds, waves or green have moved. */
   sweep(on: Grounds, from: number, to: number): void {
-    for (let row = Math.max(from, this.top); row < Math.min(to, this.top + this.h); row++) {
+    const { row: down } = on.now.at
+    for (let row = Math.max(from + down, this.top); row < Math.min(to + down, this.top + this.h); row++) {
       this.cells(on, row, this.left, this.left + this.w)
     }
   }
@@ -162,14 +167,17 @@ export class FineSheet {
     const side = TILE * fine
     const base = wrap(row, this.h) * fine * w * fine
     const down = (row & MASK) * fine * side
-    const r = clamp(row, 0, now.h - 1)
-    const inside = row > 0 && row < now.h - 1
+    const { at } = now
+    const y = row - at.row
+    const r = clamp(y, 0, now.h - 1)
+    const inside = y > 0 && y < now.h - 1
     for (let col = c0; col < c1; col++) {
-      const c = clamp(col, 0, now.w - 1)
+      const x = col - at.col
+      const c = clamp(x, 0, now.w - 1)
       const old = was !== null && TURNS[(row & MASK) * TILE + (col & MASK)] >= show
       const g = old ? was : now
       const o = r * now.w + c
-      const about = inside && col > 0 && col < now.w - 1 ? beside : this.rimAt(now, r, c)
+      const about = inside && x > 0 && x < now.w - 1 ? beside : this.rimAt(now, r, c)
       const under = g.cell[o]
       /* The bed the water has left keeps the colours of the sea in its tones, not its ripples. */
       const bed = g.wet[under] === 0 && (g.sea?.[under] ?? 0) !== 0
@@ -211,10 +219,11 @@ export class FineSheet {
     const { px, fine } = this
     const out = new Int32Array(px32.buffer, px32.byteOffset, px32.length)
     const side = this.w * fine
-    const from = wrap(left, this.w) * fine
+    const at = this.of?.at ?? { col: 0, row: 0 }
+    const from = wrap(left + at.col, this.w) * fine
     const one = Math.min(wide, side - from)
     for (let j = 0; j < h; j++) {
-      const row = wrap(top + j, this.h) * fine
+      const row = wrap(top + at.row + j, this.h) * fine
       for (let y = 0; y < fine; y++) {
         const o = (row + y) * side
         const d = (j * fine + y) * w * fine

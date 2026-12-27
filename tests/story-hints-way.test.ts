@@ -6,7 +6,7 @@ import { Seam } from '../src/story/hands/weld/seam'
 import type { Act, Cue } from '../src/story/hints/cue'
 import { FILMS } from '../src/story/hints/film/films'
 import { Hints } from '../src/story/hints/hints'
-import { FORE } from '../src/story/land/ground/ground.constants'
+import { FORE, WET } from '../src/story/land/ground/ground.constants'
 import { BOARDS } from '../src/story/hands/hands.constants'
 import { apart } from '../src/story/village/lay/lie'
 import { Lore } from '../src/story/lore/lore'
@@ -19,9 +19,15 @@ describe('the key that is lit', () => {
   test('brings him near his ship from wherever he stands, and there the key of the hand takes him up her ladder', () => {
     const { scene, stand, follow, go, cue, input } = landed()
     const lost: string[] = []
+    let stood = 0
     for (let k = 0; k < 12; k++) {
       const way = (k / 12) * Math.PI * 2
-      stand({ col: scene.ship.col + Math.cos(way) * 100, row: scene.ship.row + Math.sin(way) * 100 * FORE })
+      const at = { col: scene.ship.col + Math.cos(way) * 100, row: scene.ship.row + Math.sin(way) * 100 * FORE }
+      if (scene.here.wet(at.col, at.row) >= WET.deep) {
+        continue
+      }
+      stood++
+      stand(at)
       const lit = follow('aboard', 12)
       const near = cue('aboard')?.far === false
       const fresh = Reflect.get(input, 'fresh') as Set<string>
@@ -35,6 +41,7 @@ describe('the key that is lit', () => {
       Object.assign(scene, { phase: 'foot' })
     }
     expect(lost).toEqual([])
+    expect(stood).toBeGreaterThan(8)
   })
 
   test('is the hand\'s key by the foot of her ladder alone: round about her it is a walking key, and E takes him nowhere', () => {

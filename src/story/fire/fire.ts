@@ -3,12 +3,15 @@ import type { Deeds } from '../deeds/deeds'
 import type { Answerer, Blow, By, Force, Target } from '../force/force'
 import type { Answerers } from '../force/answerers'
 import type { Bench } from '../hands/bench'
+import type { GroundKey } from '../hands/finds'
 import type { Cell } from '../land/here'
 import { inHut } from '../village/homes'
 import { apart, offBy } from '../village/lay/lie'
 import { topOf } from '../village/folk/fires'
 import type { Person } from '../village/folk/person'
 import type { Hamlet, Hut } from '../village/village'
+import { Away } from './away'
+import { carryBurns, hutOf } from './carried'
 import { hiss } from './hiss'
 import { BURNS, DOUSE, LOSES, REBUILT } from './fire.constants'
 
@@ -42,6 +45,11 @@ export class Fire implements Answerer {
   /* Those that are lost, and how long ago: seconds, or Infinity from before he came. */
   readonly lost = new Map<Hut, number>()
   private readonly warm = new Map<Hut, Warmth>()
+  private readonly burnt = (ground: GroundKey, { col, row }: Cell, { lit: { by } }: Blaze): void => {
+    this.deeds.add({ ground, col, row, what: 'burnt', by, year: this.year(), size: DEEDS.burnt })
+  }
+  /* Those that burn beyond the ground she is over. */
+  readonly away = new Away(this.burnt)
 
   constructor(private readonly bench: Bench, private readonly deeds: Deeds, private readonly blows: Answerers, private readonly year: () => number) {}
 
@@ -52,21 +60,41 @@ export class Fire implements Answerer {
   /* What was lost here in the last years is not built up yet. */
   arrive(): void {
     this.leave()
+    this.settle()
+  }
+
+  private settle(): void {
     const { yard: { key } } = this.bench
     if (key === null) {
       return
     }
     for (const home of this.homes) {
-      const burnt = this.deeds.at(key, home.hearth, home.reach + 20).filter((k) => k.what === 'burnt' && this.year() - k.year < REBUILT)
-      for (const hut of home.huts) {
-        if (burnt.some((k) => apart(k, hut) < hut.r)) {
+      for (const k of this.deeds.at(key, home.hearth, home.reach + 20)) {
+        const hut = k.what === 'burnt' && this.year() - k.year < REBUILT ? hutOf(home.huts, k) : undefined
+        if (hut !== undefined) {
           this.lost.set(hut, Infinity)
         }
       }
     }
   }
 
+  /* On the ground that lies `by` from the one before the same houses burn on. One that does not stand there burns on out of sight. */
+  carry(by: Cell): void {
+    const { yard: { key } } = this.bench
+    const was = { blazes: [...this.blazes], lost: new Map(this.lost), warm: new Map(this.warm) }
+    this.clear()
+    this.settle()
+    if (key !== null) {
+      carryBurns(was, { blazes: this.blazes, lost: this.lost, warm: this.warm }, this.homes, key, by, this.away)
+    }
+  }
+
   leave(): void {
+    this.away.leave()
+    this.clear()
+  }
+
+  private clear(): void {
     this.blazes.length = 0
     this.lost.clear()
     this.warm.clear()
@@ -168,15 +196,16 @@ export class Fire implements Answerer {
     }
   }
 
-  private lose({ hut, lit: { by } }: Blaze): void {
+  private lose(k: Blaze): void {
     const { yard: { key } } = this.bench
-    this.lost.set(hut, 0)
+    this.lost.set(k.hut, 0)
     if (key !== null) {
-      this.deeds.add({ ground: key, col: hut.col, row: hut.row, what: 'burnt', by, year: this.year(), size: DEEDS.burnt })
+      this.burnt(key, k.hut, k)
     }
   }
 
   rest(dt: number): void {
+    this.away.rest(dt)
     for (const [hut, k] of this.warm) {
       k.heat -= BURNS.cools * dt
       if (k.heat <= 0) {

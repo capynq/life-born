@@ -32,6 +32,7 @@ export const ROAD: readonly Step[] = [
   { act: 'whole' },
   { act: 'map' },
   { act: 'leap' },
+  { act: 'lift', beside: ['rise'] },
   { act: 'fling', beside: [] },
   { act: 'douse', beside: [] },
   { act: 'scoop', beside: ['take'] },

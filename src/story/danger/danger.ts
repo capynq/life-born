@@ -7,16 +7,17 @@ import { glowFire, standingFire } from '../fire/paintFire'
 import { paintRain } from '../fire/paintRain'
 import { Rain } from '../fire/rain'
 import type { Blow } from '../force/force'
-import { GLOVE } from '../glove/glove.constants'
 import { paintPushes } from '../glove/paintWaves'
 import { seenAt } from '../hands/bench'
 import type { Works } from '../hands/works'
+import { moved } from '../land/edge/moved'
 import type { Cell, Standing } from '../land/here'
 import type { Person } from '../village/folk/person'
 import { topOf } from '../village/folk/fires'
 import { apart } from '../village/lay/lie'
 import type { Hamlet } from '../village/village'
-import { BLINK, COMES, JOLT, LEAN, RUN, WHEN } from './danger.constants'
+import { BLINK, COMES, JOLT, LEAN, RUN } from './danger.constants'
+import { Dues } from './dues'
 import { Minds } from './fear/minds'
 import { chips, strike } from './impact'
 import { leanOf, type Lean, type Sight } from './lean'
@@ -43,17 +44,13 @@ export class Danger {
   readonly scars: Scars
   readonly rain: Rain
   readonly regard: Regard
+  readonly dues: Dues
   private readonly mind: Minds
   private readonly show: Show
-  /* One comes a few seconds after he steps out, for tests and tools. */
-  soon = false
   /* The village it falls on. */
   home: Hamlet | null = null
   t = 0
   private blink = 0
-  /* Seconds until one comes; null: none does this time. */
-  private due: number | null = null
-  private noted = false
   /* Where it came down last and how long ago. */
   fell: { at: Cell; ago: number } | null = null
   /* Where the picture leans to, and for how long after there is nothing more to see. */
@@ -64,6 +61,7 @@ export class Danger {
     this.fire = new Fire(bench, deeds, answerers, year)
     this.rain = new Rain(bench, answerers, year)
     this.regard = new Regard(bench, deeds, year)
+    this.dues = new Dues(bench, deeds, year)
     this.mind = new Minds(bench, answerers, this.fire, this.regard)
     this.scars = new Scars(bench, deeds)
     this.show = new Show(bench, calm)
@@ -80,25 +78,45 @@ export class Danger {
     this.leave()
     this.scars.arrive()
     this.fire.arrive()
-    const { here: { ground }, yard: { key } } = this.bench
-    const home = ground?.hamlets[0]
-    if (home === undefined || key === null) {
-      return
-    }
-    const { deeds, year } = this.ports
-    this.noted = deeds.at(key, home.hearth, WHEN.near).some((k) => k.what === 'met')
-    const lot = Math.floor(year()) % 9973
-    if (this.soon) {
-      this.due = 3
-    } else if (this.noted && hash(key.spot, lot) * WHEN.one < 1) {
-      this.due = WHEN.from + WHEN.more * hash(key.spot, lot + 1)
+    this.dues.arrive()
+  }
+
+  /* Before she goes over to a ground that lies `by` from this one: what comes down beyond its end does so now. */
+  parts(by: Cell): void {
+    const { rock, bench: { here: { ground } } } = this
+    this.dues.parts()
+    if (rock !== null && ground !== null) {
+      const { col, row } = moved(rock.to, by)
+      if (col < 0 || row < 0 || col >= ground.w || row >= ground.h) {
+        this.down(rock)
+      }
     }
   }
 
-  /* The same ground made anew while he slept. */
-  rebuilt(): void {
+  /* She has gone over: all that burns and falls goes on. */
+  carry(by: Cell): void {
+    const same = (home: Hamlet | null): Hamlet | null => (home === null ? null : (this.bench.here.ground?.hamlets.find((k) => apart(k.hearth, moved(home.hearth, by)) < 1) ?? null))
+    this.home = same(this.home)
+    this.fell = this.fell === null ? null : { ...this.fell, at: moved(this.fell.at, by) }
+    this.leans = null
+    this.rock?.carry(by)
     this.scars.arrive()
-    this.fire.arrive()
+    this.fire.carry(by)
+    this.rain.carry(same(this.rain.home))
+    this.regard.carry(same(this.regard.home))
+    this.show.carry(this.rock, by)
+    this.dues.arrive()
+  }
+
+  /* The same ground made anew: while he slept nothing burns on, else the same houses do, here and far off. */
+  rebuilt(): void {
+    this.scars.leave()
+    this.scars.arrive()
+    if (this.fire.away.slept) {
+      this.fire.arrive()
+    } else {
+      this.fire.carry({ col: 0, row: 0 })
+    }
     this.regard.clear()
     this.mind.clear()
     this.rain.clear()
@@ -107,7 +125,7 @@ export class Danger {
   leave(): void {
     this.rock = null
     this.home = null
-    this.due = null
+    this.dues.leave()
     this.fell = null
     this.blink = 0
     this.shake = 0
@@ -174,6 +192,7 @@ export class Danger {
     const { rock } = this
     const { palm } = this.ports.works.hands
     this.t += dt
+    this.fire.away.slept &&= !onFoot
     this.shake = Math.max(0, this.shake - dt * JOLT.calms)
     this.scars.step(dt)
     this.regard.step(dt, onFoot)
@@ -185,7 +204,10 @@ export class Danger {
       this.falls(rock, dt * (palm.waves.some((w) => !w.struck && w.target.at === rock.to) ? BLINK.waits : 1))
       this.leansTo(onFoot, sight)
     } else if (onFoot) {
-      this.wait(dt)
+      const home = this.dues.step(dt)
+      if (home !== null) {
+        this.call(home)
+      }
     }
     if (this.rock === null && this.leans !== null) {
       this.leans.s -= dt
@@ -211,25 +233,6 @@ export class Danger {
       this.leans = null
     } else if (this.rock !== null) {
       this.leans = { to: leanOf({ x: pilot.col, y: seenAt(here, pilot) }, this.rock, sight), s: LEAN.stays }
-    }
-  }
-
-  private wait(dt: number): void {
-    const { here: { ground }, yard: { key }, pilot, gear } = this.bench
-    const home = ground?.hamlets[0]
-    if (home === undefined || key === null || apart(pilot, home.hearth) > WHEN.near) {
-      return
-    }
-    if (!this.noted) {
-      this.noted = true
-      this.ports.deeds.add({ ground: key, ...home.hearth, what: 'met', by: 'pilot', year: this.ports.year(), size: DEEDS.met })
-    }
-    if (this.due !== null && gear?.wears(GLOVE) === true) {
-      this.due -= dt
-      if (this.due <= 0) {
-        this.due = null
-        this.call(home)
-      }
     }
   }
 

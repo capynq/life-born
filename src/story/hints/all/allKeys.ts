@@ -5,7 +5,7 @@ import { Still } from '../../base/still'
 import type { Input } from '../../flight/input'
 import { KEYS } from '../../flight/keys.constants'
 import type { Place, Tells } from '../cue'
-import type { Sign } from '../hints.constants'
+import type { Key, Sign } from '../hints.constants'
 import { paintKey, roomOf } from '../keycap'
 import { signOf } from '../manner'
 import { OPENER, PAGE } from './all.constants'
@@ -18,6 +18,7 @@ export class AllKeys {
   open = false
   private place: Place = 'none'
   private tool: Sign = 'spark'
+  private idle: Key | null = null
   private wide = 0
   private readonly shows = new Soft(0, PAGE.eager)
   private readonly lit = new Soft(0, OPENER.eager)
@@ -59,9 +60,10 @@ export class AllKeys {
     this.held(on)
   }
 
-  see({ place = 'none', gear }: Tells): void {
+  see({ place = 'none', gear, idle = null }: Tells): void {
     this.place = place
     this.tool = signOf(gear)
+    this.idle = idle
   }
 
   paint(p: Screen): void {
@@ -70,10 +72,10 @@ export class AllKeys {
       const { w, h } = roomOf('h', 'small')
       paintKey(p, 'h', 'small', { x: Math.round(p.w - OPENER.right - w / 2), y: Math.round(OPENER.top - h / 2), a: OPENER.rest + (1 - OPENER.rest) * Math.max(this.lit.x, this.share), down: this.open })
     }
-    const { place, tool, input: { mouse: byMouse } } = this
+    const { place, tool, idle, input: { mouse: byMouse } } = this
     const a = Math.round(this.share * PAGE.steps) / PAGE.steps
     if (a > 0) {
-      this.quiet.paint(p, `${place}|${tool}|${byMouse}|${a}`, rowsOfPage(), (s) => paintPage(s, { place, tool, byMouse, a }))
+      this.quiet.paint(p, `${place}|${tool}|${idle}|${byMouse}|${a}`, rowsOfPage(), (s) => paintPage(s, { place, tool, idle, byMouse, a }))
     }
   }
 }

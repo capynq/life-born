@@ -4,7 +4,7 @@ A burning rock now and then over a village he knows, and the glove that answers 
 
 ## The rock
 
-- `danger.ts` says when one comes (`WHEN`: never on a first visit, only with the glove on) and where, and puts the rest together. `&rock` in the address brings one a few seconds after he steps out, the glove on (dev only).
+- `dues.ts` says when one comes (`WHEN`: never on a first visit, only with the glove on; kept for each village while she is on its world, so that flying off and back spares it nothing), `danger.ts` where, and puts the rest together. `&rock` in the address brings one a few seconds after he steps out, the glove on (dev only).
 - `rock.ts` is the fall alone. Pushed within `FLUNG` seconds of the ground it goes off in a high arc and comes down clear of houses; pushed earlier or later it is only turned (`TURNED`). The rim of the spot turns the colour of the glove's light while a push flings it.
 - `rockAnswers.ts` answers PUSH from beside the spot, wherever on the rock or its way the press is. It is `atOnce`: no press is waited for. `Target.seen` is where it is in the picture, `goes` where a blow would send it: that is the bow of dots he sees before he lets go.
 - `impact.ts` sends HEAT and PUSH by whoever sent the rock there. A house it hits unpushed is nobody's deed; one he pushed it on is his.
@@ -23,7 +23,7 @@ A burning rock now and then over a village he knows, and the glove that answers 
 
 - A house that burns hands on the very blow that lit it, so the core weakens it, ends it and keeps whose doing it is. Beside that `LOSES` bounds what a village can lose.
 - WATER puts it out, wherever it comes from: his ball (`douse.ts`), their jars (`buckets.ts`), a shower (`rain.ts`, only where the world has water in its air, and not every time). Put out before `BURNS.saved` seconds the house stands.
-- Scars and lost houses are deeds (`scar`, `burnt`); houses are built up again after `REBUILT` years.
+- Scars and lost houses are deeds (`scar`, `burnt`); houses are built up again after `REBUILT` years. A house that burns when she flies on over the edge burns on by its time (`away.ts`): he can come back and save it. A ground made anew under her changes nothing of that; only a sleep ends every fire (`Away.sleeps`).
 
 ## The glove (`src/story/glove`)
 

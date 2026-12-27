@@ -20,7 +20,7 @@ import { HOLLOW, PLUG, SNOWS } from '../src/story/river/river.constants'
 import { farming, landing, peopleWith, withWorker } from './helpers/storyGround'
 import { at, bake, bowl, groundWhere, hangs, keyOf, leaves, shove, wetOf, wild } from './helpers/storyRiver'
 
-const LAKED = groundWhere(6666, (g) => g.lake !== undefined && !g.lake.ice)
+const LAKED = groundWhere(6925, (g) => g.lake !== undefined && !g.lake.ice)
 const DRY = groundWhere(6211, (g) => g.lake === undefined)
 /* His river out of the lake, run to its end. */
 function flooded() {
@@ -253,9 +253,11 @@ describe('a river that is kept', () => {
     expect(100 * 95).toBeGreaterThan(HOLLOW.most)
     expect(layPool(bed, { col: 60, row: 60, level: 24 })).toHaveLength(100 * 95)
   })
-  test('stays on its own ground of a world', () => {
+  test('goes on over the grounds beside its own, and is on none that it does not come to', () => {
     const { spot } = FLOODED.g
-    expect(wetOf(bake(LAKED, { rivers: [{ ...kept(0), spot: spot + 1 }] }))).toBe(wetOf(bake(LAKED)))
+    const dry = wetOf(bake(LAKED))
+    expect(wetOf(bake(LAKED, { rivers: [{ ...kept(0), spot: spot + 1 }] }))).not.toBe(dry)
+    expect(wetOf(bake(LAKED, { rivers: [{ ...kept(0), spot: spot + 40 }] }))).toBe(dry)
   })
   test('still parts where her fire goes from the water it lies in', () => {
     const g = bake(LAKED, { rivers: [kept(0)] })

@@ -3,6 +3,7 @@ import { LENS_ID, RICH } from '../../grow/grow.constants'
 import type { RigPrep } from '../../../render/closeBodyRig'
 import type { Ground } from '../../land/ground/ground'
 import { FORE, MIDDLE } from '../../land/ground/ground.constants'
+import { isOwn } from '../../land/edge/core'
 import type { Cell } from '../../land/here'
 import { isPiece, type Grown } from '../../grow/grown'
 import { overHomes } from '../../village/homes'
@@ -12,7 +13,9 @@ import { gloveThing } from '../../glove/gloveFind'
 import type { Gear } from '../../gear/gear'
 import type { Finds, GroundKey } from '../finds'
 import { LUMPS, PLATES } from '../things/inks.constants'
+import { lieOn } from '../things/lieOn'
 import type { Thing } from '../things/load'
+import { looseId } from '../things/strewn'
 import { lumpsOf } from './lumps'
 import { scrapsOf } from './scraps'
 import { HULK, LENS_AT } from './wreck.constants'
@@ -33,6 +36,8 @@ export interface Yard {
 
 const NEAR = { lumps: 60, lumpsOver: 100, plates: 46, platesOver: 46, free: 46, apart: 24, draws: 400 } as const
 const EVEN = 2
+/* How far her hull reaches over her middle and under it, in rows, and how much worse a place is where one would see that from the ground beside. */
+const HULL = { over: 46, under: 25, seen: 1e4 } as const
 
 export const noYard = (): Yard => ({ key: null, things: [], wreck: null })
 
@@ -66,7 +71,7 @@ function layWreck(g: Ground): Wreck {
     const side = k % 2 === 0 ? 1 : -1
     const a = HULK.way + side * Math.ceil(k / 2) * (TAU / HULK.tries)
     const at = { col: Math.round(MIDDLE.col + Math.cos(a) * HULK.far), row: Math.round(MIDDLE.row + Math.sin(a) * HULK.far * FORE) }
-    const rough = roughness(g, at) + k * 1.5
+    const rough = roughness(g, at) + k * 1.5 + (isOwn(at, HULL.over, HULL.under) ? 0 : HULL.seen)
     if (rough < best) {
       best = rough
       out = { ...at, heading: HULK.at.heading }
@@ -103,12 +108,21 @@ function scatter(g: Ground, about: Cell, n: number, seed: number, wreck: Wreck |
     const d = near + hash(k + seed, 302) * over
     const col = Math.round(about.col + Math.cos(a) * d)
     const row = Math.round(about.row + Math.sin(a) * d * FORE)
-    if (isOpen(g, col, row) && !inWreck(wreck, col, row, 8) && !overHomes(g.hamlets, { col, row }) && out.every((q) => Math.hypot(q.col - col, q.row - row) > NEAR.apart)) {
+    if (isOwn({ col, row }) && isOpen(g, col, row) && !inWreck(wreck, col, row, 8) && !overHomes(g.hamlets, { col, row }) && out.every((q) => Math.hypot(q.col - col, q.row - row) > NEAR.apart)) {
       const id = out.length
       out.push({ kind: 'iron', col, row, id, shape: from + ((id + seed) % (from === 0 ? PLATES : LUMPS)), air: null })
     }
   }
   return out
+}
+
+/* The loose lumps of this ground. Once seen, each has one place on its world until he takes it: of those not seen yet none is laid where one saw bare land from the ground about `from`. One that is gone still keeps its place free. */
+function looseOf(g: Ground, prep: Pick<RigPrep, 'look'>, key: GroundKey, finds: Finds, from?: number): Thing[] {
+  const all = scatter(g, MIDDLE, lumpsOf(prep, g.airless) + (g.holds === 'iron' ? RICH : 0), key.spot, null).map((k) => ({ ...k, id: looseId(key.spot, k.id) }))
+  const gone = all.filter((k) => finds.gone(key, k.id))
+  const out = all.filter((k) => !gone.includes(k) && !finds.strewn.has(key, k.id) && (from === undefined || lieOn(g.spot, k, from) === null))
+  out.forEach((k) => finds.strewn.put(key, k))
+  return [...out, ...gone]
 }
 
 /* What is left of her eye lies in the sand before her nose, or on the nearest open ground about her. */
@@ -127,12 +141,14 @@ function lensOf(g: Ground, wreck: Wreck, plates: readonly Cell[]): Thing {
   return { kind: 'lens', ...on, id: LENS_ID, shape: 0, air: null }
 }
 
-/* All that lies on a ground, less what was taken from it. A piece of her that was taken and is hers no more lies where it was found. */
-export function furnish(g: Ground, prep: Pick<RigPrep, 'look'>, key: GroundKey, finds: Finds, grown: Grown, gear?: Gear): Yard {
+/* All that lies on a ground, less what was taken from it; `from` is the spot of the ground she flies on from. A piece of her that was taken and is hers no more lies where it was found. */
+export function furnish(g: Ground, prep: Pick<RigPrep, 'look'>, key: GroundKey, finds: Finds, grown: Grown, gear?: Gear, from?: number): Yard {
   const wreck = finds.hasWreck(key) ? layWreck(g) : null
-  const iron = wreck === null ? scatter(g, MIDDLE, lumpsOf(prep, g.airless) + (g.holds === 'iron' ? RICH : 0), key.spot, null) : scatter(g, wreck, HULK.plates, key.spot, wreck)
+  const strewn = finds.strewn.on(key)
+  const iron = wreck === null ? looseOf(g, prep, key, finds, from) : scatter(g, wreck, HULK.plates, key.spot, wreck)
   const things = wreck === null ? iron : [...iron, lensOf(g, wreck, iron)]
-  const left = [...things, ...yonderThings(g, key.spot, finds.lore.grown), ...scrapsOf(g, key.spot, (at) => isOpen(g, at.col, at.row) && !inWreck(wreck, at.col, at.row, 8) && things.every((k) => apart(k, at) > NEAR.apart))].filter((k) => (isPiece(k.kind) ? !grown.owns(k.kind) : !finds.gone(key, k.id)))
+  const scraps = scrapsOf(g, key, finds, (at) => isOpen(g, at.col, at.row) && !inWreck(wreck, at.col, at.row, 8) && things.every((k) => apart(k, at) > NEAR.apart), from)
+  const left = [...things, ...yonderThings(g, key.spot, finds.lore.grown), ...strewn, ...scraps].filter((k) => (isPiece(k.kind) ? !grown.owns(k.kind) : !finds.gone(key, k.id)))
   const both = [...left, ...gloveOf(g, wreck, left, gear)]
   return { key, wreck, things: [...both, ...lineOf(g, wreck, both, gear)] }
 }

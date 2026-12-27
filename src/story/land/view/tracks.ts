@@ -24,6 +24,13 @@ export class Tracks {
     this.soaks.length = 0
   }
 
+  carry(by: Cell): void {
+    for (const k of [...this.prints, ...this.rings, ...this.soaks]) {
+      k.col -= by.col
+      k.row -= by.row
+    }
+  }
+
   print(col: number, row: number): void {
     this.prints.push({ col, row, age: 0 })
     if (this.prints.length > LASTS.prints) {

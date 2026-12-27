@@ -129,7 +129,7 @@ test('no boulder comes to lie on the rim of a lake that has run out', () => {
 test('the pictures of a sleep have the river that still runs, and are asked for again once it is at rest', () => withWorker((worker) => {
   const runs = { deed: 1, spot: 0, years: 0, course: { legs: [], pools: [] } } as unknown as KeptRiver
   let rests = false
-  const lands = new Lands(new Here(), { landed: () => undefined, slept: () => undefined, dried: () => undefined, rivers: (_, all) => (all || rests ? [runs] : []) })
+  const lands = new Lands(new Here(), { landed: () => undefined, slept: () => undefined, dried: () => undefined, rivers: (_, all) => (all || rests ? [runs] : []), worked: () => [] })
   lands.open(FALL, 1, { find: true, home: 1, marks: true }, quietNews())
   const desk = worker()
   desk.answer()

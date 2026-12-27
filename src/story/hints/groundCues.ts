@@ -31,7 +31,7 @@ import { isOut, overEdge } from '../yonder/edge'
 
 const PLACES: Partial<Record<Phase, Place>> = { down: 'down', low: 'low', foot: 'foot', aboard: 'aboard', hop: 'down', in: 'aboard', up: 'fly' }
 /* What was done when she went from one of these to the other. */
-const STEPS: Record<string, Act> = { 'foot>in': 'aboard', 'aboard>up': 'rise', 'down>up': 'rise', 'aboard>set': 'out', 'low>up': 'rise', 'aboard>hop': 'go', 'low>hop': 'go' }
+const STEPS: Record<string, Act> = { 'foot>in': 'aboard', 'aboard>up': 'rise', 'down>up': 'rise', 'aboard>set': 'out', 'aboard>low': 'lift', 'low>up': 'rise', 'aboard>hop': 'go', 'low>hop': 'go' }
 
 /* What can be done now on a ground and aboard, and what of it was done; read off the landing as it stands. */
 export class GroundCues {
@@ -227,21 +227,21 @@ export class GroundCues {
   }
 
   private low(): (Cue | null)[] {
-    const { here, ship, fire } = this.land
+    const { here, ship, fire, landfall } = this.land
     if (fire.on) {
       return []
     }
     if (isGone(this.land)) {
       return [{ act: 'rise', need: 'now', x: here.x(ship.col), y: here.y(ship.row, ship.col) - ship.z.x - GROUND_CUE.ship }]
     }
-    return [lead(this.land), this.visit(), this.scan(ship), { act: 'land', film: 'down', x: here.x(ship.col), y: here.y(ship.row, ship.col) - ship.z.x - GROUND_CUE.ship }]
+    return [lead(this.land), this.visit(), this.scan(ship), landfall.atSea ? null : { act: 'land', film: 'down', x: here.x(ship.col), y: here.y(ship.row, ship.col) - ship.z.x - GROUND_CUE.ship }]
   }
 
   private aboard(): (Cue | null)[] {
     const { here, ship } = this.land
     const x = here.x(ship.col)
     const y = here.y(ship.row, ship.col)
-    return [this.visit(), this.sleep, { act: 'rise', x, y: y - MARK.up - 8 }, { act: 'out', x, y: y + GROUND_CUE.out, hang: y + GROUND_CUE.out }]
+    return [this.visit(), this.sleep, { act: 'lift', x: x - GROUND_CUE.beside, y: y - 8, hang: y + GROUND_CUE.out }, { act: 'rise', x, y: y - MARK.up - 8 }, { act: 'out', x, y: y + GROUND_CUE.out, hang: y + GROUND_CUE.out }]
   }
 
   private foot(): (Cue | null)[] {

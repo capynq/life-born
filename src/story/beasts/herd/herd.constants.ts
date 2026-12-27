@@ -73,6 +73,9 @@ export const AFAR = { cols: 430, rows: 290 } as const
 /* Where a herd lives: how far from where he comes down, how much even ground it needs, how clear of houses and trees: of so many rings about it at most a share lies under leaves, and the clearer the better. */
 export const HOME = { near: 105, far: 215, step: 11, ways: 26, round: [26, 17, 11], even: [5, 8, 12], hearth: 92, trees: 3, tree: 15, open: [14, 28, 42], leafy: 0.12, clear: 3, apart: 130, second: 0.55, farther: 340 } as const
 
+/* Over the end of a ground: a herd stays behind once all of it is so far beyond, a new one lives so far from all that was seen, and only where there are fewer than so many. In each frame it is looked for in so many `rounds`. */
+export const RIMS = { leaves: 30, fresh: 95, most: 3, rounds: 3 } as const
+
 /* How many kinds a world has. */
 export const KINDS = { two: 0.3, three: 0.75 } as const
 

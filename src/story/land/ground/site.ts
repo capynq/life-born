@@ -2,6 +2,7 @@ import { PATCH_COLS, PATCH_ROWS, type CloserSite } from '../../../render/closer/
 import { hash32 } from '../../../sim/rng'
 import { BIOME } from '../../../surface/biomes'
 import { TERRAIN } from '../../../surface/terrain'
+import { colOf, realCell, rowOf, spotAt } from '../edge/spots'
 import { isPool, type GroundWorld } from './groundWorld'
 
 const RIVER_FROM = 2
@@ -17,39 +18,48 @@ function coldOf(terrain: number, biome: number): number {
 
 const isSandy = (terrain: number, biome: number): boolean => terrain === TERRAIN.dune || terrain === TERRAIN.beach || biome === BIOME.hotDesert
 
+/* Whether so much water makes a river one sees. */
+export const carries = (river: number): boolean => river >= RIVER_FROM
+
+/* How many cells of the map, over and down; both odd. */
+interface Size {
+  cols: number
+  rows: number
+}
+
+const TOWN: Size = { cols: PATCH_COLS, rows: PATCH_ROWS }
+
+/* The spots about one, row by row. */
+export function spotsAbout(spot: number, { cols, rows }: Size): Int32Array {
+  return Int32Array.from({ length: cols * rows }, (_, p) => spotAt(colOf(spot) + (p % cols) - (cols >> 1), rowOf(spot) + Math.floor(p / cols) - (rows >> 1)))
+}
+
+/* The cell of the patch a river flows on to from another, or -1. */
+function onTo(cells: Int32Array, cols: number, p: number, next: number): number {
+  for (let k = 0; k < 9; k++) {
+    const i = (p % cols) + (k % 3) - 1
+    const q = p + (Math.floor(k / 3) - 1) * cols + (k % 3) - 1
+    if (i >= 0 && i < cols && q >= 0 && q < cells.length && cells[q] === next) {
+      return q
+    }
+  }
+  return -1
+}
+
 /* The world's own cells about a place, in the words the game's near ground is made from. */
-export function siteAt(world: GroundWorld, cell: number): CloserSite {
-  const { surface, climate } = world
-  const { cols, rows, terrain } = surface
-  const n = PATCH_COLS * PATCH_ROWS
-  const site: CloserSite = { key: hash32(surface.seed, cell), water: new Float32Array(n), rough: new Float32Array(n), river: new Uint8Array(n), cold: new Float32Array(n), sand: new Float32Array(n), shallow: new Float32Array(n), biome: new Uint8Array(n), down: new Int16Array(n).fill(-1) }
-  const c0 = cell % cols
-  const r0 = (cell - c0) / cols
-  const index = new Map<number, number>()
-  for (let p = 0; p < n; p++) {
-    const i = p % PATCH_COLS
-    const at = r0 + (p - i) / PATCH_COLS - (PATCH_ROWS >> 1)
-    const row = Math.max(0, Math.min(rows - 1, at))
-    const c = row * cols + ((((c0 + i - (PATCH_COLS >> 1)) % cols) + cols) % cols)
-    if (row === at) {
-      index.set(c, p)
-    }
-    const t = terrain[c]
-    const pool = isPool(world, c)
-    site.water[p] = pool ? 1 : 0
-    site.shallow[p] = t === TERRAIN.shallowWater ? 1 : 0
-    site.biome[p] = climate.biome[c]
-    site.rough[p] = pool ? 0 : (ROUGH[t] ?? 0.1)
-    site.river[p] = row === at && climate.river[c] >= RIVER_FROM ? 1 : 0
-    site.cold[p] = coldOf(t, climate.biome[c])
-    site.sand[p] = isSandy(t, climate.biome[c]) ? 1 : 0
+export function siteAt(world: GroundWorld, spot: number, size = TOWN): CloserSite {
+  const { surface: { terrain, seed }, climate: { biome, river, downstream } } = world
+  const cells = spotsAbout(spot, size).map(realCell)
+  const pools = Array.from(cells, (c) => isPool(world, c))
+  return {
+    key: hash32(seed, spot),
+    water: Float32Array.from(pools, (pool) => (pool ? 1 : 0)),
+    shallow: Float32Array.from(cells, (c) => (terrain[c] === TERRAIN.shallowWater ? 1 : 0)),
+    biome: Uint8Array.from(cells, (c) => biome[c]),
+    rough: Float32Array.from(cells, (c, p) => (pools[p] ? 0 : (ROUGH[terrain[c]] ?? 0.1))),
+    river: Uint8Array.from(cells, (c) => (carries(river[c]) ? 1 : 0)),
+    cold: Float32Array.from(cells, (c) => coldOf(terrain[c], biome[c])),
+    sand: Float32Array.from(cells, (c) => (isSandy(terrain[c], biome[c]) ? 1 : 0)),
+    down: Int16Array.from(cells, (c, p) => (carries(river[c]) && downstream[c] >= 0 ? onTo(cells, size.cols, p, downstream[c]) : -1)),
   }
-  for (const [c, p] of index) {
-    const next = climate.downstream[c]
-    const q = next >= 0 ? index.get(next) : undefined
-    if (site.river[p] === 1 && q !== undefined) {
-      site.down[p] = q
-    }
-  }
-  return site
 }

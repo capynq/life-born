@@ -24,7 +24,7 @@ import { NEUTRAL_LOOK } from '../src/surface/look'
 import { MODE } from '../src/systems/world/config'
 
 const prep: RigPrep = { planet: samplePlanet('temperate', 4242), cls: 'temperate', starSeed: 4242, seedIndex: 1, tempK: 288, look: { ...NEUTRAL_LOOK, life: LAND_RUNG } }
-const bake = (life: number): Ground => bakeGround({ prep: { ...prep, look: { ...NEUTRAL_LOOK, life } }, cell: 30 * MAP.cols + 60, find: true, people: null, light: { x: 0.9, y: 0.4 }, time: 100, turn: 0 })
+const bake = (life: number, col = 60): Ground => bakeGround({ prep: { ...prep, look: { ...NEUTRAL_LOOK, life } }, cell: 30 * MAP.cols + col, find: true, people: null, light: { x: 0.9, y: 0.4 }, time: 100, turn: 0 })
 const FROM = { col: MIDDLE.col - 60, row: MIDDLE.row }
 const aged = (life: number): Ages => bakeAges({ prep: { ...prep, look: { ...NEUTRAL_LOOK, life } }, cell: bake(life).spot, people: null, light: { x: 0.9, y: 0.4 }, time: 100, turn: 0, ship: MIDDLE, from: FROM })
 const BARE = aged(0)
@@ -215,7 +215,8 @@ test('asleep the ground has the green it has awake, the shores own and a patch f
 test('a village on land without life hides no green in a sleep, and one on living land needs none', () => {
   const cells = MAP.cols * MAP.rows
   const land = { mode: MODE.surface, habList: [], temp: new Float32Array(cells).fill(0.55), area: new Float32Array(cells), hab: new Uint8Array(cells), habCells: 0 } as unknown as People['land']
-  const cell = bake(0).spot
+  /* Where no lake lies: the ground leaves it to the page to fill, a sleep has it full. */
+  const cell = [60, 71, 82, 93, 104].map((col) => bake(0, col)).find((g) => g.lake === undefined)!.spot
   const people: People = { seed: 4242, hue: 12, lean: 0, land, villages: [{ id: 3, cell, size: 0.03, era: 1, purpose: 1 }], ruins: [] }
   const shown: readonly Patch[] = [{ col: 0, row: 0, r: Infinity, least: MAT_LEAST }]
   const VILLAGE = (life: number): Ages => bakeAges({ prep: { ...prep, look: { ...NEUTRAL_LOOK, life } }, cell, people, light: { x: 0.9, y: 0.4 }, time: 100, turn: 0, ship: MIDDLE, from: MIDDLE })

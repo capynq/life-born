@@ -1,7 +1,7 @@
 import type { Cell } from '../../land/here'
 import { BANKS, HEARTH_SEEK, PLOTS } from '../village.constants'
 import { WET } from '../../land/ground/ground.constants'
-import { apart, cellOf, footway, lengthOf, offBy, type Lie } from './lie'
+import { apart, footway, lengthOf, offBy, wetAt, type Lie } from './lie'
 
 type Shored = Pick<Lie, 'banks'>
 
@@ -41,7 +41,7 @@ export function hasBank(lie: Lie, at: Cell): boolean {
   }
   const k = Math.min(1, BANKS.edge / (apart(bank, at) || 1))
   const edge = { col: bank.col + (at.col - bank.col) * k, row: bank.row + (at.row - bank.row) * k }
-  return footway((col, row) => lie.wet[cellOf(lie, col, row)], at, edge, WET.knee)
+  return footway((col, row) => wetAt(lie, col, row), at, edge, WET.knee)
 }
 
 /* How much less a place for a house is worth, the further it lies from the river; nothing where none runs. */

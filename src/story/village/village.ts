@@ -78,8 +78,12 @@ export interface Keepsakes {
 /* A village as it stands on the ground, in the ground's columns and rows. */
 export interface Hamlet {
   id: number
+  /* The cell of the world's map it stands on, the same from every ground. */
+  cell: number
   seed: number
   hearth: Cell
+  /* How high the ground is there. */
+  floor: number
   /* How far its houses reach from the hearth. */
   reach: number
   huts: Hut[]

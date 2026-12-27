@@ -1,5 +1,5 @@
 import { DEEDS } from '../deeds/deeds.constants'
-import type { Deed, Deeds } from '../deeds/deeds'
+import type { Deed, Deeds, SeenDeed } from '../deeds/deeds'
 import type { Bench } from '../hands/bench'
 import type { Cell } from '../land/here'
 import { apart } from '../village/lay/lie'
@@ -28,6 +28,16 @@ export class Regard {
     this.unasked = 0
   }
 
+  /* The same village on the ground she flies on to; `home`: null if it does not lie there. */
+  carry(home: Hamlet | null): void {
+    const { told } = this
+    if (home === null) {
+      this.clear()
+    }
+    this.home = home
+    this.told = told
+  }
+
   step(dt: number, onFoot: boolean): void {
     this.glad = Math.max(0, this.glad - dt)
     this.shut = Math.max(0, this.shut - dt)
@@ -45,17 +55,17 @@ export class Regard {
     const off = ({ hearth }: { hearth: Cell }): number => apart(hearth, pilot)
     const home = (ground?.hamlets ?? []).reduce<Hamlet | null>((best, k) => (off(k) < (best === null ? WHEN.near : off(best)) ? k : best), null)
     const last = home === null ? null : this.last(home)
-    if (home === null || last === null || last === this.told) {
+    if (home === null || last === null || last.deed === this.told) {
       return
     }
-    this.told = last
+    this.told = last.deed
     this.home = home
     this.glad = last.what === 'saved' ? AFTER.dances : 0
     this.shut = last.what !== 'saved' && this.year() - last.year < REGARD.years ? REGARD.shut : 0
   }
 
   /* The last good or bad that he did there on purpose. */
-  private last({ hearth, reach }: Hamlet): Deed | null {
+  private last({ hearth, reach }: Hamlet): SeenDeed | null {
     const { yard: { key } } = this.bench
     return key === null ? null : (this.deeds.at(key, hearth, reach + 20).filter((k) => k.by === 'pilot' && (k.what === 'saved' || isHarm(k))).at(-1) ?? null)
   }

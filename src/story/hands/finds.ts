@@ -2,6 +2,8 @@ import { Lore } from '../lore/lore'
 import { Giftbook, type Fresh, type Given } from '../village/gifts'
 import type { CleftPlace } from '../yonder/yonder'
 import { copyOf, type StationKept } from '../station/kept'
+import type { Thing } from './things/load'
+import { isStrewn, isWorldly, Strewn, type Lying } from './things/strewn'
 
 /* A ground she has come down on: the world and the cell of its map. `moon` is -1 for the planet itself. */
 export interface GroundKey {
@@ -44,6 +46,8 @@ export interface FindsState {
   station?: StationKept
   /* Where the ground is broken open. */
   cleft?: CleftPlace
+  /* Where the iron lies that is one on its whole world. */
+  strewn?: Lying[]
   /* What villages were given before he slept, and what since. */
   given?: Given
   fresh?: Fresh
@@ -55,6 +59,9 @@ export const noFinds = (wreck: WreckPlace | null): FindsState => ({ taken: [], w
 
 const same = (a: GroundKey, b: GroundKey): boolean => a.sysId === b.sysId && a.slot === b.slot && a.moon === b.moon && a.spot === b.spot
 
+/* What is one on its whole world is the same wherever it is seen from. */
+const sameThing = (a: GroundKey, b: GroundKey, id: number): boolean => same(isWorldly(id) ? { ...a, spot: b.spot } : a, b)
+
 /* What was found and taken, for as long as the story lasts: what is gone from a ground stays gone. */
 export class Finds {
   private readonly taken: Taken<Set<number>>[]
@@ -65,12 +72,14 @@ export class Finds {
   known: boolean
   station: StationKept | undefined
   readonly gifts: Giftbook
+  readonly strewn: Strewn
 
   constructor(kept: FindsState, readonly lore = new Lore()) {
     this.taken = kept.taken.map((k) => ({ ...k, ids: new Set(k.ids) }))
     this.wreck = kept.wreck === null ? null : { ...kept.wreck }
     this.parts = new Set(kept.told)
     this.known = kept.known
+    this.strewn = new Strewn(kept.strewn)
     this.gifts = new Giftbook(kept.given, kept.fresh, kept.thanked)
     this.cleft = kept.cleft === undefined ? undefined : { ...kept.cleft }
     this.seen = (kept.seen ?? []).map((k) => ({ ...k }))
@@ -78,6 +87,7 @@ export class Finds {
   }
 
   get state(): FindsState {
+    const strewn = this.strewn.state
     return {
       taken: this.taken.filter((k) => k.ids.size > 0).map((k) => ({ ...k, ids: [...k.ids].sort((a, b) => a - b) })),
       wreck: this.wreck === null ? null : { ...this.wreck },
@@ -85,6 +95,7 @@ export class Finds {
       known: this.known,
       seen: this.seen.map((k) => ({ ...k })),
       ...(this.station === undefined ? {} : { station: copyOf(this.station) }),
+      ...(strewn === undefined ? {} : { strewn }),
       ...this.gifts.state,
       ...(this.cleft === undefined ? {} : { cleft: { ...this.cleft } }),
     }
@@ -153,13 +164,14 @@ export class Finds {
   }
 
   gone(key: GroundKey, id: number): boolean {
-    return this.taken.some((k) => same(k, key) && k.ids.has(id))
+    return this.taken.some((k) => k.ids.has(id) && sameThing(k, key, id))
   }
 
   take(key: GroundKey, id: number): void {
     if (id < 0) {
       return
     }
+    this.strewn.drop(key, id)
     this.of(key).ids.add(id)
   }
 
@@ -182,9 +194,17 @@ export class Finds {
     return ripe
   }
 
-  /* It lies on that ground again. */
-  back(key: GroundKey, id: number): void {
-    this.taken.find((k) => same(k, key))?.ids.delete(id)
+  /* It is not gone any more. */
+  frees(key: GroundKey, id: number): void {
+    this.taken.filter((k) => sameThing(k, key, id)).forEach((k) => k.ids.delete(id))
+  }
+
+  /* It lies on that ground again, and the iron that is one on its world lies there for good. */
+  back(key: GroundKey, thing: Thing): void {
+    this.frees(key, thing.id)
+    if (isStrewn(thing.id)) {
+      this.strewn.put(key, thing)
+    }
   }
 }
 

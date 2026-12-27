@@ -8,7 +8,7 @@ import { countOf, type Kin, type Role } from '../roles/role'
 import type { Hamlet, Keepsakes, Plot, Well } from '../village'
 import { BED, FORGE, HEARTH, KEEPSAKES, STAND, STONE, WELL } from '../village.constants'
 import { clearOf, onPlot } from './plot'
-import { apart, cellOf, isEven, offBy, xOf, yOf, type Lie } from './lie'
+import { apart, cellOf, isEven, offBy, xOf, yOf, type Floor, type Lie } from './lie'
 
 const steps = (n: number, { most }: { most: number }): number => Math.min(n, most) - 1
 const wellOf = (at: Cell, k: number): Well => ({ col: at.col, row: at.row, r: WELL.r + k * WELL.more })
@@ -114,11 +114,11 @@ export function withKeepsakes(lie: Lie, h: Hamlet, kin: Kin | undefined, stood: 
 }
 
 /* Stone walls under a low roof and a flue beside it. */
-export function raiseForge(f: Field, { keepsakes }: Hamlet, owner: number): void {
+export function raiseForge(f: Field, { keepsakes }: Hamlet, owner: number, over: Floor): void {
   const forge = keepsakes?.forge ?? null
   if (forge !== null) {
-    const [x, y] = [xOf(forge), yOf(forge)]
-    const floor = f.ground[cellAt(f, x, y)]
+    const [x, y] = [xOf(f, forge), yOf(f, forge)]
+    const floor = over(forge)
     stampPrism(f, { x, y, ux: 1, uy: 0, hw: FORGE.hw, hd: FORGE.hd, floor, wall: FORGE.wall, roof: ROOF.gable, rise: FORGE.rise, matWall: M.stoneB, matTop: M.shingle, matGable: M.stoneB, owner })
     stampRound(f, { x: x + FORGE.flue.off, y: y - 1, r: FORGE.flue.r, floor, wall: FORGE.wall + FORGE.flue.over, cap: CAP.flat, rise: 0, matWall: M.stoneA, matTop: M.char, owner: owner + 1 })
   }
@@ -136,7 +136,7 @@ export function plantGarden(f: Field, wet: Uint8Array, { keepsakes }: Hamlet, le
       const at = onPlot(garden, a, b)
       const c = cellOf(f, at.col, at.row)
       if (c >= 0 && wet[c] === 0 && f.owner[c] === 0) {
-        const [col, row] = [c % f.w, Math.floor(c / f.w)]
+        const [col, row] = [Math.round(at.col) - Math.round(garden.col), Math.round(at.row) - Math.round(garden.row)]
         const rim = Math.abs(a) > long - 1.2 || Math.abs(b) > wide - 1.2
         const n = hash(col + seed % 97, row)
         const line = Math.floor((b + wide) / BED.strip)
@@ -147,11 +147,11 @@ export function plantGarden(f: Field, wet: Uint8Array, { keepsakes }: Hamlet, le
 }
 
 /* A ring of stones with water in it, and low stakes about the garden. Of a village that fell the well is still there. */
-export function raiseKeepsakes(f: Field, { keepsakes, seed }: Hamlet, owner: number, lives = true): void {
+export function raiseKeepsakes(f: Field, { keepsakes, seed }: Hamlet, owner: number, over: Floor, lives = true): void {
   if (keepsakes?.well != null) {
     const { r, ...at } = keepsakes.well
-    const [x, y] = [xOf(at), yOf(at)]
-    const floor = f.ground[cellAt(f, x, y)]
+    const [x, y] = [xOf(f, at), yOf(f, at)]
+    const floor = over(at)
     stampRound(f, { x, y, r, floor, wall: WELL.wall, cap: CAP.flat, rise: 0, matWall: M.stoneB, matTop: lives ? M.stoneA : M.moss, owner })
     for (let j = -Math.ceil(r); j <= r; j++) {
       for (let i = -Math.ceil(r); i <= r; i++) {
@@ -170,7 +170,7 @@ export function raiseKeepsakes(f: Field, { keepsakes, seed }: Hamlet, owner: num
       const at = onPlot(keepsakes.garden, a, b)
       const c = cellOf(f, at.col, at.row)
       if (c >= 0 && f.owner[c] === 0) {
-        stampPole(f, { x: xOf(at), y: yOf(at), floor: f.ground[c] }, BED.stake, M.timber, owner + 1)
+        stampPole(f, { x: xOf(f, at), y: yOf(f, at), floor: f.ground[c] }, BED.stake, M.timber, owner + 1)
       }
     }
   }

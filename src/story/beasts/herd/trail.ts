@@ -79,6 +79,13 @@ export class Trails {
     return out
   }
 
+  /* The ground is another, and those who look for these ways are still there. */
+  carry(those: ReadonlySet<Trail>): void {
+    this.asked.splice(0, Infinity, ...this.asked.filter((k) => those.has(k)))
+    this.begun = false
+    this.floor.forget()
+  }
+
   /* It goes no more. */
   drops(trail: Trail | null): void {
     const k = trail === null ? -1 : this.asked.indexOf(trail)
@@ -100,6 +107,9 @@ export class Trails {
     return null
   }
 }
+
+/* All the places of a way. */
+export const pathOf = (trail: Trail | null): Cell[] => (trail === null ? [] : [trail.from, trail.to, ...(trail.corners ?? [])])
 
 /* Whether a way ends where it was meant to. */
 export const leads = ({ corners, to }: Trail): boolean => corners !== null && corners.length > 0 && apart(corners[corners.length - 1], to) < TRAIL.meets

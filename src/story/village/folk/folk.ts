@@ -5,6 +5,7 @@ import type { Item } from '../../hands/things/load'
 import type { Ground } from '../../land/ground/ground'
 import type { Cell, Here, Standing } from '../../land/here'
 import type { Tracks } from '../../land/view/tracks'
+import { moved } from '../../land/edge/moved'
 import { apart } from '../lay/lie'
 import { Giftbook, keyOf } from '../gifts'
 import type { Hamlet, People } from '../village'
@@ -68,6 +69,19 @@ export class Folk {
         const ways = { g, people, here, sparks, kin: () => this.gifts.kin(key) }
         return was === undefined ? settle(h, memory, ways) : renew(was, h, ways)
       }))
+    }
+  }
+
+  /* The same people on a ground that lies `by` from this one: what they are at with their hands they begin anew. */
+  carry(by: Cell): void {
+    this.offered = null
+    for (const place of this.places) {
+      place.greeting.leave()
+      place.giving.leave()
+      place.crafts.clear()
+      place.hamlet = { ...place.hamlet, hearth: moved(place.hamlet.hearth, by) }
+      place.folk.forEach((k) => k.carry(by))
+      place.boats.forEach((k) => k.carry(by))
     }
   }
 

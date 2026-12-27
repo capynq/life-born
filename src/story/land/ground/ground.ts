@@ -1,3 +1,4 @@
+import type { Stroll } from '../../hands/yard/scraps'
 import type { RigPrep } from '../../../render/closeBodyRig'
 import type { AgesAsk } from '../aboard/ages/ages'
 import type { PlaceKind } from '../../grow/places'
@@ -29,6 +30,11 @@ export interface SunWay {
   z: number
 }
 
+export interface Lit {
+  side: number
+  up: number
+}
+
 /* The ground under the boots, made once in a worker from the world's own cells about the place she lands on. */
 export interface Ground {
   w: number
@@ -52,7 +58,11 @@ export interface Ground {
   soon: Uint8Array
   /* The cell of the world's map she stands on. */
   spot: number
+  /* Where its corner lies in the picture of the whole world; what is laid by a pattern goes by that, and goes on from ground to ground. */
+  at: Cell
   sun: SunWay
+  /* The sun it was lit by: its way over the ground and its height. */
+  light: Lit
   dust: readonly [number, number, number]
   dry: boolean
   airless: boolean
@@ -63,6 +73,8 @@ export interface Ground {
   hamlets: Hamlet[]
   /* What is left of those that fell. */
   ruins: Hamlet[]
+  /* Where one can walk to from each village, in the order of `hamlets`: found with the ground, for it takes long. */
+  strolls?: Stroll[][]
   /* The cleft and what lies about it, where there is one. */
   yonder?: Yonder
   /* Small islands off the shores. */
@@ -80,6 +92,8 @@ export interface Ground {
   /* Once that heat has drawn the water back: how deep it lay before, and how far it has gone, in the measure of `shore`. */
   sea?: Uint8Array
   ebb?: number
+  /* Where its middle lies in the sea: the cell of the world with the nearest shore. */
+  landfall?: number
 }
 
 export interface GroundAsk {
@@ -109,13 +123,29 @@ export interface GroundAsk {
   yonder?: YonderAsk
   /* The rivers that were made on this world, each with its ground. */
   rivers?: readonly KeptRiver[]
+  /* The spot she came down on: even in the open sea a little of it is dry, from every ground. Where none is told it is this one. */
+  isle?: number | null
+  /* The spots of this world where he did what lasts: from every ground the land there is as it was then. */
+  worked?: readonly number[]
+  /* The villages she knew before this ground was first made, as they lie on it. */
+  before?: readonly Rooted[]
+  /* The sun it is lit by, where it goes on from another ground. */
+  sun?: Lit | null
 }
 
 /* All that can be asked of the worker. */
-export type DeskAsk = (GroundAsk & { kind: 'ground' }) | (AgesAsk & { kind: 'ages' })
+export type DeskAsk = (GroundAsk & { kind: 'ground' | 'beside' }) | (AgesAsk & { kind: 'ages' })
 
+/* It cannot be made. */
+export interface GroundLost {
+  kind: 'lost'
+  of: DeskAsk['kind']
+  key: number
+}
+
+/* `beside`: not the one under her, but the next she flies to. */
 export interface GroundMade {
-  kind: 'ground'
+  kind: 'ground' | 'beside'
   key: number
   ground: Ground
 }

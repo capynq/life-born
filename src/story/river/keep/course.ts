@@ -51,6 +51,9 @@ export interface KeptRiver {
   homes?: readonly Rooted[]
 }
 
+/* Whether a place lies on a ground: a river may go on over the end of it. */
+export const isWithin = ({ w, h }: { w: number; h: number }, { col, row }: Cell): boolean => Math.round(col) >= 0 && Math.round(row) >= 0 && Math.round(col) < w && Math.round(row) < h
+
 /* How old a river looks, 0 to 1: a young one changes soon, an old one hardly any more. */
 export const ageOf = (years: number): number => Math.min(1, Math.log10(1 + Math.max(0, years)) / AGED.decades)
 

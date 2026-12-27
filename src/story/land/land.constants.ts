@@ -4,8 +4,11 @@ import { GLOBE_MOST } from '../globes/globes.constants'
 /* How long she is on the ground, and how high she hangs over it before she sets down. */
 export const SHIP = { len: 62, hover: 24, leg: 9, shade: 14, sway: 1.2, swayPace: 1.3 } as const
 
-/* What her engines give over the ground, in cells and seconds. */
-export const LOW = { push: 150, fast: 110, gentle: 60, ease: 1.5, gain: 3, idle: 1.7, drag: 1.1, turn: 2.2, near: 2, slow: 9, free: 6, rim: { x: 60, top: 90, foot: 50 } } as const
+/* What her engines give over the ground, in cells and seconds; `dips` is how she says that there is no shore to come down on; `unseen` is so far beyond the picture. */
+export const LOW = { push: 150, fast: 110, gentle: 60, ease: 1.5, gain: 3, idle: 1.7, drag: 1.1, turn: 2.2, near: 2, slow: 9, free: 6, burns: 0.1, dips: 60, unseen: 24, rim: { x: 44, top: 64, foot: 44 } } as const
+
+/* How soon over a new ground she looks for a shore to set down on, and how often from then on, in seconds. */
+export const LANDFALL = { first: 0.3, every: 2 } as const
 
 /* The way down and up, 0 out in space to 1 over the ground. `wait` is as far as she goes before the ground is made; `dusk` is how many seconds it takes to grow dark where nothing may rush by. */
 export const FALL = { down: 0.34, up: 0.42, wait: 0.05, turn: 0.6, rest: 14, dusk: 0.8 } as const
@@ -18,6 +21,8 @@ export const SOFTLY = { shut: 0.35, hot: 0.3, stops: 4, aims: 5 } as const
 
 /* The world as it swells under her: what lies before it passes from `parts` on, and its picture is asked for anew each time it has grown by `step`, up to `most`, and `deep` is its size when the clouds take it. */
 export const FACE = { most: GLOBE_MOST, step: 1.4, slack: 1.15, deep: 1100, far: 0.42, parts: 0.24 } as const
+/* Where she rises from the far side of a world: so near to the rim of its disc, in its radii. */
+export const LIMB = 0.92
 
 /* The world is as large as it grows this far of the way down. */
 export const SWELLS = 0.68

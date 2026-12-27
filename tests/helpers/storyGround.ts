@@ -35,8 +35,10 @@ export class SlowWorker {
     SlowWorker.last = this
   }
 
-  addEventListener(_: string, hear: (e: { data: unknown }) => void): void {
-    this.hear = hear
+  addEventListener(what: string, hear: (e: { data: unknown }) => void): void {
+    if (what === 'message') {
+      this.hear = hear
+    }
   }
 
   postMessage(ask: DeskAsk): void {
@@ -46,11 +48,19 @@ export class SlowWorker {
     }
   }
 
-  answer(): void {
-    for (const ask of this.asked.splice(0)) {
-      if (ask.kind === 'ground') {
-        this.hear({ data: { kind: 'ground', key: ask.key, ground: bakeGround(ask) } })
+  /* `most`: only so many, the oldest first. */
+  answer(most = Infinity): void {
+    for (const ask of this.asked.splice(0, most)) {
+      if (ask.kind !== 'ages') {
+        this.hear({ data: { kind: ask.kind, key: ask.key, ground: bakeGround(ask) } })
       }
+    }
+  }
+
+  /* Nothing that is asked for can be made. */
+  fail(): void {
+    for (const { kind, key } of this.asked.splice(0)) {
+      this.hear({ data: { kind: 'lost', of: kind, key } })
     }
   }
 
@@ -80,12 +90,12 @@ export const FALL: Fall = {
 const step = 1 / 30
 
 /* A landing as the page runs it, without a picture: `news` is what the sim says from now on. */
-export function landing(worker: () => SlowWorker) {
+export function landing(worker: () => SlowWorker, first: News = quietNews(), fall: Fall = FALL) {
   const input: Input = Object.assign(Object.create(Input.prototype), { mx: 0, my: 0, held: false, aim: false, clicked: false, seen: true, byMouse: true, fresh: new Set<string>(), keys: new Set<string>() })
-  const says = { news: quietNews(), ran: [] as (number | null)[] }
+  const says = { news: first, ran: [] as (number | null)[] }
   const ports = { input, needs: new Needs(), dash: { step: () => undefined }, finds: new Finds(noFinds(null)), calm: true, face: () => null, behind: () => undefined, before: () => undefined, pane: () => undefined, sow: () => undefined, runTo: (year: number | null) => void says.ran.push(year), news: () => says.news, done: () => undefined, oldWorld: () => null } as unknown as LandPorts
   const scene = new LandScene(ports)
-  scene.begin(FALL)
+  scene.begin(fall)
   const desk = worker()
   const go = (seconds: number, until: () => boolean = () => false): void => {
     for (let t = 0; t < seconds && !until(); t += step) {

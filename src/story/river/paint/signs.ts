@@ -1,20 +1,20 @@
 import { hash, packed, TAU } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { FORE } from '../../land/ground/ground.constants'
-import type { Cell, Here, Standing } from '../../land/here'
+import type { Here, Standing } from '../../land/here'
 import type { NearScreen } from '../../land/near/nearScreen'
 import { longOf, type Held } from '../keep/course'
-import { lastsAt } from '../keep/trail'
+import { lastsAt, seepOf, type Seep } from '../keep/trail'
 import type { Brush } from '../run/brush'
 import type { Tarn } from '../run/tarn'
 import { BIRD, BIRDS, FOAM, GLEAM, GLINTS, SEEP, SEEPS, SHADE } from './paint.constants'
 
 /* What tells from afar of a lake that is held back: a thread of water that seeps down from it, glints on its face, and birds that wheel over it where life is. */
 export class Signs {
-  private readonly trail: readonly Cell[]
+  private readonly drip: Seep
 
   constructor(private readonly here: Here, private readonly lake: Held, private readonly tarn: Tarn, private readonly seed: number) {
-    this.trail = longOf(lake.trail).filter((_, k) => lastsAt(k) > 0)
+    this.drip = seepOf(longOf(lake.trail))
   }
 
   paint(p: Screen, t: number): void {
@@ -24,7 +24,8 @@ export class Signs {
 
   /* As wide as a cell, or as a thread of one from near; light runs down along it. */
   private seep(p: Screen, t: number): void {
-    const { here, trail } = this
+    const { here, drip } = this
+    const trail = drip.way
     const near = p.fine > 1 ? (p as NearScreen) : null
     const parts = near === null ? 1 : Math.ceil(p.fine / 2)
     for (let k = 0; k + 1 < trail.length; k++) {
@@ -39,13 +40,13 @@ export class Signs {
       for (let q = 0; q < parts; q++) {
         const f = q / parts
         const run = Math.max(0, Math.sin((k + f) * SEEPS.every - t * SEEPS.pace)) ** 3
-        const show = (SEEPS.least + (1 - SEEPS.least) * run) * Math.sqrt(lastsAt(k))
+        const show = (SEEPS.least + (1 - SEEPS.least) * run) * Math.sqrt(lastsAt(k, drip))
         const c = run > 0.5 ? GLEAM : SEEP
         if (near === null) {
           p.ink(x, y, c, show)
           continue
         }
-        const wide = Math.max(1, Math.round(near.fine * (0.35 + 0.35 * lastsAt(k))))
+        const wide = Math.max(1, Math.round(near.fine * (0.35 + 0.35 * lastsAt(k, drip))))
         near.block(Math.round(near.across(x + (b.col - a.col) * f + 0.5)), Math.round(near.down(y + (next - y) * f + 0.5) - wide / 2), Math.ceil(near.fine / parts), wide, packed(c[0], c[1], c[2]), show)
       }
     }

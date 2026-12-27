@@ -11,7 +11,7 @@ import type { Relief } from '../run/relief'
 import { beyondOf, depthAt, hollowAt, lakeAt, withinOf } from '../run/shore'
 import { besideOf, wetTo } from '../run/soak'
 import { lean } from './digTarn'
-import { ageOf, bankAt, longOf, type Course, type KeptRiver, type Pool } from './course'
+import { ageOf, bankAt, isWithin, longOf, type Course, type KeptRiver, type Pool } from './course'
 
 /* The ground that rivers are laid on: what it is made of, the way to the next water, and how deep one stands. */
 export interface Bed {
@@ -43,7 +43,7 @@ export function layPool(bed: Bed, pool: Pool, full = fullOf(bed, pool)): Int32Ar
   const { f, wet } = bed
   const from = Math.round(pool.row) * f.w + Math.round(pool.col)
   const level = Math.ceil(pool.level)
-  if (f.top[from] >= level || wet[from] > 0) {
+  if (!isWithin(f, pool) || f.top[from] >= level || wet[from] > 0) {
     return new Int32Array(0)
   }
   const { mouth } = pool
@@ -68,6 +68,9 @@ function flow(bed: Bed, seeds: ReadonlyMap<number, number>): void {
     const d = off.get(o) ?? 0
     for (const [step, far] of besideOf(f.w)) {
       const j = o + step
+      if (Math.abs((j % f.w) - (o % f.w)) > 1) {
+        continue
+      }
       const to = wetTo(f.top, f.w, o, j, far, d)
       if (to <= 0 && to < (off.get(j) ?? Infinity) - 0.4) {
         off.set(j, to)
@@ -124,6 +127,10 @@ function layWater(bed: Bed, { legs, pools, flood }: Course): void {
     let low = n === 0 ? Infinity : (hollows[n - 1]?.level ?? Infinity)
     const mouth = n === 0 && lake?.mouth !== undefined ? nearest(way, lake.mouth) : -1
     way.forEach((at, k) => {
+      if (!isWithin(f, at)) {
+        long++
+        return
+      }
       low = Math.min(low, floorAt(Math.round(at.row) * f.w + Math.round(at.col)))
       const reach = { at, back: way[Math.max(0, k - RUN.back)], low, r: bankAt(long++, flood) + 1 }
       cutAt(relief, reach, level)
@@ -169,7 +176,9 @@ export function layRivers(bed: Bed, rivers: readonly KeptRiver[]): void {
     course.legs.forEach((leg, n) => longOf(leg).forEach((at, k) => {
       const r = bankAt(long++, course.flood) + age * AGED.wider * Math.min(1, long / AGED.from)
       const o = Math.round(at.row) * f.w + Math.round(at.col)
-      seeds.set(o, Math.max(seeds.get(o) ?? 0, n + k === 0 ? Math.max(r, course.pond) : r))
+      if (isWithin(f, at)) {
+        seeds.set(o, Math.max(seeds.get(o) ?? 0, n + k === 0 ? Math.max(r, course.pond) : r))
+      }
       bank(f, at, n + k === 0 ? Math.max(r, course.pond) : r, wide, near)
     }))
     flow(bed, seeds)

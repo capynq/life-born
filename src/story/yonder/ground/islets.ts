@@ -4,6 +4,8 @@ import { wallFacing } from '../../../render/closer/light/normals'
 import { M, WATERS } from '../../../render/closer/mats.constants'
 import { hash32 } from '../../../sim/rng'
 import { hash } from '../../base/math'
+import { CORE } from '../../land/edge/edge.constants'
+import type { Barred } from '../../land/edge/lots'
 import { FORE, MIDDLE } from '../../land/ground/ground.constants'
 import type { Islet } from '../yonder'
 import { BEACH, ISLETS } from '../yonder.constants'
@@ -38,12 +40,13 @@ function raise(f: Field, noise: TableNoise, isle: Islet): void {
 }
 
 /* Small islands off the shores, a leap from where one can still stand, the nearest to the landing first. `far` is how far each cell lies from the shore. */
-export function layIslets(f: Field, noise: TableNoise, far: Float32Array, seed: number): Islet[] {
+export function layIslets(f: Field, noise: TableNoise, far: Float32Array, seed: number, barred: Barred): Islet[] {
   const key = hash32(seed, SALT) & 0xffff
-  const { from, to, r, side, top, apart, most, draws, gem } = ISLETS
+  const { from, to, r, apart, most, draws, gem } = ISLETS
+  const { left, right, top, bottom } = CORE
   const away = ({ col, row }: Islet): number => Math.hypot(col - MIDDLE.col, (row - MIDDLE.row) / FORE)
-  const spots = Array.from({ length: draws }, (_, k): Islet => ({ col: Math.round(side + hash(key + k, 401) * (f.w - side * 2)), row: Math.round(top + hash(key + k, 402) * (f.h - top - side * 2)), gem: false }))
-    .filter(({ col, row }) => WATERS.has(f.matTop[row * f.w + col]) && far[row * f.w + col] > from + r && far[row * f.w + col] < to + r)
+  const spots = Array.from({ length: draws }, (_, k): Islet => ({ col: Math.round(left + hash(key + k, 401) * (right - left)), row: Math.round(top + hash(key + k, 402) * (bottom - top)), gem: false }))
+    .filter(({ col, row }) => WATERS.has(f.matTop[row * f.w + col]) && far[row * f.w + col] > from + r && far[row * f.w + col] < to + r && !barred({ col, row }, r))
     .sort((a, b) => away(a) - away(b))
   const out: Islet[] = []
   for (const k of spots) {

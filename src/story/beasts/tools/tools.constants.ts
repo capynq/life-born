@@ -1,3 +1,5 @@
+import { BEASTLY } from '../../hands/things/strewn'
+
 /* A push throws it `fast` cells a second, the less the heavier it is by `weighs`, and it slides to a stand; for its last `rises` seconds it gets up. */
 export const BLOWN = { fast: 128, weighs: 0.4, slows: 2.4, hops: 40, rises: 0.9, young: 0.4, least: 3 } as const
 
@@ -10,8 +12,8 @@ export const FOOD = { every: 0.3, smells: 135, shy: 31, less: 0.34, bold: 0.65, 
 /* The fruit that grows by a herd: how many, how far from its home, how far from everything else, and in how many years what was taken has grown again. */
 export const GOURDS = { many: 4, near: 24, far: 74, clear: 17, tries: 14, ripens: 1e5 } as const
 
-/* The numbers under which a ground remembers its beasts: for each herd so many, for each beast so many. */
-export const KEPT = { dead: 20000, fed: 30000, gourd: 40000, dug: 50000, iron: 60000, herd: 1000, each: 10, most: 4 } as const
+/* The numbers under which a world remembers its beasts: for the herds of each spot so many, for each herd so many, for each beast so many. The iron one dug out is iron like any other. */
+export const KEPT = { dead: BEASTLY, fed: BEASTLY * 2, gourd: BEASTLY * 3, dug: BEASTLY * 4, iron: 1e11, spot: 2000, herd: 1000, each: 10, most: 4 } as const
 
 /* One that knows him comes to him now and then, stands a while and goes again; one of a kind that follows stays by him. */
 export const TAME = { sees: 150, every: [16, 34], stays: [4, 8], beside: 15, heels: 21, room: 9, run: 60 } as const

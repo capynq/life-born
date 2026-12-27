@@ -1,6 +1,6 @@
 import { BAYER, blended, hash, packed, smooth, TAU } from '../../base/math'
 import type { Screen } from '../../base/screen'
-import type { Here } from '../../land/here'
+import type { Cell, Here } from '../../land/here'
 import { BURST, SMOKE_INK, TRAIL } from '../danger.constants'
 import type { Rock } from '../rock'
 
@@ -45,6 +45,14 @@ export class Trail {
   clear(): void {
     this.balls = []
     this.last = null
+  }
+
+  /* The same smoke over a ground that lies `by` from this one. */
+  carry(by: Cell): void {
+    for (const k of this.last === null ? this.balls : [...this.balls, this.last]) {
+      k.x -= by.col
+      k.y -= by.row
+    }
   }
 
   /* It came from far: its smoke is there already. */

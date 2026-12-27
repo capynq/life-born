@@ -82,7 +82,9 @@ describe('a village with a well and a garden', () => {
         expectFree(last)
         const [now] = last.hamlets
         if (now.huts.length === was.huts.length) {
-          expect({ ...now, keepsakes: undefined }).toEqual({ ...was, keepsakes: undefined })
+          /* A larger one may ask for more houses than there is room for. */
+          const same = (h: Hamlet) => ({ ...h, keepsakes: undefined, stands: h.stands.filter((k) => k !== null) })
+          expect(same(now)).toEqual(same(was))
         }
         expect(whole(now).garden.long).toBeGreaterThanOrEqual(whole(was).garden.long)
       }
@@ -104,14 +106,15 @@ describe('a village with a well and a garden', () => {
   })
 
   test('has no field and no stone where they are, wherever those were to go', () => {
-    const [h] = RICH.hamlets
+    const even = { ...HERE, cell: SPOT + 1 }
+    const [h] = bake(even, gifts(1, 1, 1)).hamlets
     const { plots: [field], stone } = h
     if (field === undefined || stone === null) {
       throw new Error('nothing to stand on')
     }
     for (const at of [field, stone]) {
       const known = { ...rooted(h), keepsakes: { well: null, forge: null, iron: 0, garden: { ...garden, col: at.col, row: at.row } } }
-      const now = bake(HERE, undefined, { known: [known] })
+      const now = bake(even, undefined, { known: [known] })
       const bed = now.hamlets[0].keepsakes?.garden
       expect(bed).toMatchObject({ col: at.col, row: at.row })
       expect(now.hamlets[0].plots.every((p) => bed != null && clearOf(p, bed, bed.wide))).toBe(true)
@@ -307,7 +310,7 @@ describe('a gift', () => {
     go(20, { pilot, bears: iron, table }, () => folk.waits(iron) !== null)
     const first = folk.waits(iron)?.at ?? pilot
     folk.take(iron, first, { x: first.col, y: first.row })
-    const fetching = (): Person | undefined => folk.all.find((k) => k.called && k.role === null && k.todo.some((q) => q.does === 'inside') && !k.hidden)
+    const fetching = (): Person | undefined => folk.all.find((k) => k.called && k.role === null && k.todo.some((q) => q.does === 'inside') && !k.hidden && folk.places[0].giving.flight === null)
     go(20, { pilot, table }, () => fetching() !== undefined)
     const who = fetching() as Person
     go(0.05, { pilot: { col: who.col + 4, row: who.row + 3 }, bears: water, aims: who, table })
