@@ -1,6 +1,9 @@
 import { clamp, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { BODY, GLASS_LIGHT, LEGS } from '../../land/pilot/pilot.constants'
+import { markedOnce } from '../../hurt/look'
+import { paintMoment, paintSign } from '../../hurt/paint/moment'
+import { SPENT } from '../../land/pilot/winded.constants'
 import { shaken } from '../../land/pilot/nay'
 import { paintFigure } from '../look/figure'
 import { FLOAT, SMALL, type SmallFigure } from '../look/figures.constants'
@@ -17,14 +20,19 @@ const TROUSERS: RGB = [150, 158, 180]
 /* His rows on his feet, the knees bent by `bent` rows of his legs. */
 const STANDING = LEGS.side.map((legs) => [0, 1, 2, 3].map((bent) => [...BODY.side.slice(0, 14 - Math.max(0, bent - 2)), ...legs.slice(Math.min(2, bent))]))
 
-function rowsOf(w: Walker): readonly string[] {
+const rowsOf = (w: Walker): readonly string[] => markedOnce(wholeRows(w), 'side', w.hurts?.seen ?? null)
+
+function wholeRows(w: Walker): readonly string[] {
   const { mode, x, y, vy } = w.body
   if (w.roped !== null) {
     return FLOAT.hang
   }
+  if (w.limp) {
+    return mode === 'stand' ? SPENT.side : FLOAT.hang
+  }
   if (mode === 'stand') {
     const frame = Math.abs(w.body.vx) > 3 ? Math.floor(w.gait * 4) % 4 : 0
-    return shaken(STANDING[frame][Math.round(clamp(w.crouch) * 3)], w.nay)
+    return shaken(STANDING[frame][Math.round(clamp(Math.max(w.crouch, w.hurts?.flinch ?? 0)) * 3)], w.nay)
   }
   if (mode === 'hold' || mode === 'mast') {
     return FLOAT.land
@@ -47,6 +55,11 @@ export function paintPilot(s: Screen, w: Walker, X: number, Y: number): void {
   const [c, n] = [Math.cos(w.turn), Math.sin(w.turn)]
   s.glow(cx + hx * c - hy * n, cy + hx * n + hy * c, 8, GLASS_LIGHT, 0.38, 4)
   paintSoles(s, w, X, Y)
+  if (w.hurts !== null) {
+    const at = { x: Math.round(cx), y: Math.round(cy + rows.length / 2), out: w.left ? 1 : -1 }
+    paintMoment(s, w.hurts, at)
+    paintSign(s, w.hurts, at)
+  }
 }
 
 /* Which way he is drawn from afar: on his feet, in his stride, or afloat. */

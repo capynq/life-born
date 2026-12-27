@@ -21,6 +21,7 @@ import { Dressed } from './look/dressed'
 import { layAll } from './look/fixtures'
 import { Motes } from './look/motes'
 import { Torch } from './torch'
+import type { Hurts } from '../../hurt/hurts'
 import { Unease } from '../unease/unease'
 
 interface With {
@@ -29,6 +30,8 @@ interface With {
   calm: boolean
   /* It costs him so much of his air. */
   airs?: (much: number) => void
+  /* What blows leave on him. */
+  hurts?: Hurts
   /* An act the hints show was done. */
   did(act: 'weld'): void
 }

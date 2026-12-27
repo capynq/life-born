@@ -33,7 +33,8 @@ export class Glass {
   /* `by` is null where nobody can hold it. */
   step(dt: number, by: Holder | null): void {
     const { input } = this
-    this.after = input.took(KEY) ? LINGERS : Math.max(0, this.after - dt)
+    const tapped = input.took(KEY) && by !== null
+    this.after = tapped ? LINGERS : Math.max(0, this.after - dt)
     const on = by !== null && (input.aim || input.down(KEY) === 1 || this.after > 0)
     this.by = by ?? this.by
     this.scan.step(dt, on ? this.look(this.by) : null)

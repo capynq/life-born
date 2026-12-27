@@ -16,7 +16,7 @@ export interface Way {
   or?: Key
 }
 
-export type Sign = 'drop' | 'spark' | 'moon' | 'up' | 'down' | 'eye' | 'ship' | 'flame' | 'arc' | 'rounds' | 'stars' | 'leap' | 'hammer' | 'flower' | 'wave' | 'flask' | 'home' | 'isle' | 'man' | 'hook' | 'plate' | 'rest' | 'bolt'
+export type Sign = 'drop' | 'spark' | 'moon' | 'up' | 'down' | 'eye' | 'ship' | 'flame' | 'arc' | 'rounds' | 'stars' | 'leap' | 'hammer' | 'flower' | 'wave' | 'flask' | 'home' | 'isle' | 'man' | 'hook' | 'plate' | 'rest' | 'bolt' | 'well'
 
 export interface Manner {
   mouse: Way
@@ -68,6 +68,7 @@ export const MANNERS: Record<Act, Manner> = {
   visit: { mouse: { key: 'left', how: 'press' }, keys: { key: 'wasd', how: 'hold' }, sign: 'home' },
   bound: { mouse: { key: 'space', how: 'press' }, keys: { key: 'space', how: 'press' }, sign: 'arc' },
   aside: { mouse: { key: 'wasd', how: 'press' }, keys: { key: 'wasd', how: 'press' }, sign: 'arc' },
+  mend: { mouse: { key: 'e', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'well' },
   dismount: { mouse: { key: 'e', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
 }
 
@@ -192,6 +193,7 @@ export const SIGNS: Record<Sign, { rows: readonly string[]; c: RGB }> = {
   wave: { rows: ['#....#...##..', '.#....#..####', '..#....#.####', '..#....#.####', '..#....#.####', '.#....#..####', '#....#...##..'], c: [150, 236, 246] },
   hook: { rows: ['.......##', '......##.', '.....##..', '#...##...', '#..##....', '#.##....#', '###....##', '.######..', '..####...'], c: [255, 206, 112] },
   bolt: { rows: ['....###', '...###.', '..###..', '.######', '....##.', '...##..', '..##...', '.##....', '.#.....'], c: [186, 170, 255] },
+  well: { rows: ['.##...##.', '####.####', '#########', '#########', '.#######.', '..#####..', '...###...', '....#....'], c: [255, 128, 128] },
   home: { rows: ['.....#...', '......#..', '.....#...', '...##....', '..####...', '.######..', '########.', '.##..##..', '.##..##..'], c: [255, 214, 140] },
   isle: { rows: ['..##.##..', '.#.###.#.', '....#....', '....#....', '...###...', '.#######.', '.........', '##..##..#', '..##..##.'], c: [190, 232, 132] },
   leap: { rows: ['........#..', '........#..', '###...#####', '.......###.', '####...###.', '......##.##', '.###.......'], c: [255, 232, 170] },

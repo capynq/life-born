@@ -1,4 +1,5 @@
 import { clamp } from '../../base/math'
+import { HARD } from '../../hurt/hurt.constants'
 import { inBox } from '../plans/plan'
 import type { Walker } from '../walk/walker'
 import type { Fault } from './faultPlan'
@@ -69,6 +70,7 @@ export class Harms {
     this.dimS = STING.dimS
     this.of.motes.sparks({ x, y }, 16, 50)
     this.of.at.airs?.(STING.air)
+    this.of.at.hurts?.struck('cable', HARD.cable)
   }
 
   /* The weight came while he was high up. */
@@ -80,6 +82,7 @@ export class Harms {
     if (body.mode === 'stand' && this.fell > FALLS.hard) {
       this.of.motes.dust({ x0: body.x - 8, y0: body.y - 4, x1: body.x + 8, y1: body.y }, 14)
       this.of.at.airs?.(FALLS.air)
+      this.of.at.hurts?.struck('fall', HARD.tumble)
     }
     this.fell = 0
   }

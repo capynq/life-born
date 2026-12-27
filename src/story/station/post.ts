@@ -106,6 +106,7 @@ export class Post {
       world: (r, nowS) => globes.world(world.id, r, Math.atan2(-world.y, -world.x), globeTime(since, flight.t), nowS),
       ship: (s, X, Y, g) => scene.lying(s, X + this.plan.dock.x * g, Y + this.plan.dock.y * g, { size: g }),
       airs: (much) => scene.flight.needs.give({ air: -much, fuel: 0 }),
+      hurts: scene.flight.needs.hurts,
       done: () => this.boards(),
     })
     this.seen = { plan: this.plan, berth: this.berth, station: this.station, lens: ports.scene.flight.lens }
@@ -298,6 +299,8 @@ export class Post {
 
   private boards(): void {
     this.out = false
+    /* Aboard she tends to him. */
+    this.ports.scene.flight.needs.hurts.mend()
     this.lies()
     /* The flight stood still while he was out, and the picture may have closed in since. */
     this.ports.scene.flight.view(0, this.station.w, this.station.h)

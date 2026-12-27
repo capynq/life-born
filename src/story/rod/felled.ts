@@ -1,19 +1,29 @@
 import { mix } from '../base/math'
 import type { Hands } from '../hands/hands'
+import type { Thing } from '../hands/things/load'
 import { FELLED } from './rod.constants'
 
-/* It goes through him: he falls, and what he bears falls from his arms. */
-export function felled(hands: Hands, much: number): void {
-  const { pilot } = hands.bench
+/* What he bears falls from his arms: the thing as it lies there now, or null. */
+export function lets(hands: Hands): Thing | null {
+  const { things } = hands.bench.yard
+  const n = things.length
   hands.drop()
   if (hands.held.item !== null) {
     hands.lay()
   }
+  return things[n] ?? null
+}
+
+/* It goes through him: he falls, and so does what he bears, which comes back. */
+export function felled(hands: Hands, much: number): Thing | null {
+  const { pilot } = hands.bench
+  const fell = lets(hands)
   pilot.stop()
   pilot.goal = null
   if (!pilot.sits) {
     pilot.down = Math.max(pilot.down, mix(FELLED.least, FELLED.most, much))
   }
+  return fell
 }
 
 /* True while he lies there: neither legs nor hands do anything. In the air he comes down first. */

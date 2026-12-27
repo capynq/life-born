@@ -4,7 +4,7 @@ import { Use } from '../force/use'
 import { Gear, type Picked } from '../gear/gear'
 import { takesLine } from '../land/line/find/find'
 import { Arcs } from '../rod/arcs/arcs'
-import { felled } from '../rod/felled'
+import { struckBy } from '../hurt/blow'
 import { Rod } from '../rod/rod'
 import { ROD } from '../rod/rod.constants'
 import { takesRod } from '../rod/storm/takesRod'
@@ -63,6 +63,8 @@ export class Hands {
   shoots: (() => void) | null = null
   /* What lives here and lets him up on its back. Null where there is none. */
   mounts: (() => (Deed & { at: Cell }) | null) | null = null
+  /* What makes him whole again, where he is hurt and it is at hand. */
+  mends: (() => Deed | null) | null = null
   /* Where the pointer lies in the picture of the ground while it leads his tools, else null. */
   pointer: { x: number; y: number } | null = null
   /* What E would do now. */
@@ -72,6 +74,8 @@ export class Hands {
   pressed = 0
   private moved = 0
   fromArms = false
+  /* What the last blow knocked out of his arms. */
+  fell: Thing | null = null
   private from = { x: 0, y: 0 }
   /* The button has just set him to something. */
   private begun = false
@@ -88,7 +92,7 @@ export class Hands {
       bench.pilot.goal = null
     })
     this.palm = new Palm(bench, this.gear, this.answerers)
-    this.rod = new Rod(bench, this.gear, new Arcs(bench, this.answerers, (much) => felled(this, much)))
+    this.rod = new Rod(bench, this.gear, new Arcs(bench, this.answerers, (much) => struckBy(this, much)))
     this.torch = new Torch(bench, this.spots, (seam) => this.hold.closed(seam), this.use, this.gear.table)
     this.flare = new Flare(bench, this.use, this.gear, () => this.pointer)
     this.answerers.add(this.torch)

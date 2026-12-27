@@ -1,5 +1,6 @@
 import { clamp, smooth, TAU, turnTo } from '../../base/math'
 import { afloat, climb, fly, gone, hold, mount, swung, walk, type Body } from './body'
+import type { Hurts } from '../../hurt/hurts'
 import { NAY } from '../../land/pilot/pilot.constants'
 import type { Pull } from '../../leap/pull'
 import { alongMast, hangs } from './holds'
@@ -40,6 +41,10 @@ export class Walker {
   turn = 0
   /* How far his knees are bent, 0 to 1. */
   crouch = 0
+  /* What blows have left on him. */
+  hurts: Hurts | null = null
+  /* They were too many, and he sinks down where he is. */
+  limp = false
   /* How far he has walked, in strides. */
   gait = 0
   /* Where he last stood outside or in, to be brought back to. */

@@ -53,6 +53,7 @@ export const ROAD: readonly Step[] = [
   { act: 'line', beside: ['weld'], times: 3 },
   { act: 'shock', beside: ['weld'], times: 3 },
   { act: 'aside', beside: [], times: 2 },
+  { act: 'mend', beside: [], times: 2 },
   { act: 'bound', beside: [], times: 2 },
   { act: 'dismount', beside: ['bound'], times: 2 },
 ]
@@ -73,7 +74,7 @@ export const BEACON = { eager: 3, over: 1.45, nearer: 0.3, long: 10, tips: 3, of
 export const PATIENCE = 45
 
 /* Deeds done at a thing: its key stands there by itself until it was done so often. */
-export const AT_HAND: ReadonlySet<Act> = new Set<Act>(['land', 'take', 'set', 'weld', 'scoop', 'give', 'stow', 'aboard', 'out', 'lay', 'leap', 'read', 'melt', 'haul', 'cling', 'douse', 'fling', 'turn', 'dock', 'reel', 'rod', 'crack', 'lead'])
+export const AT_HAND: ReadonlySet<Act> = new Set<Act>(['land', 'take', 'set', 'weld', 'scoop', 'give', 'stow', 'aboard', 'out', 'lay', 'leap', 'read', 'melt', 'haul', 'cling', 'douse', 'fling', 'turn', 'dock', 'reel', 'rod', 'crack', 'lead', 'mend'])
 /* The one he came by is always beside him at first: it is told of once he was away from it, or where nothing earlier on the road is to be done. */
 export const DOORS: ReadonlySet<Act> = new Set<Act>(['aboard', 'out'])
 export const KNOWS: Partial<Record<Act, number>> & { any: number } = { any: 4, scoop: 1, cling: 8 }

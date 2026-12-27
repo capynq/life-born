@@ -20,6 +20,7 @@ import { bodiesOf, gasps, isLaid, nearestThing, villagerBy } from './near/about'
 import { burden } from './near/burden'
 import { Irons } from './near/irons'
 import { dam, lead } from '../river/hints/cues'
+import { mend } from '../hurt/hints/cue'
 import { aside } from '../hunters/hints/cue'
 import { wakes } from '../rod/hints/cue'
 import type { Act, Cue, Place, Toward } from './cue'
@@ -139,6 +140,10 @@ export class GroundCues {
       land.hunters.dodged = false
       this.did('aside')
     }
+    if (land.ashore.care.done) {
+      land.ashore.care.done = false
+      this.did('mend')
+    }
   }
 
   /* One more was set free: out of its lake, whose stone was pushed or cracked, or led by her fire. */
@@ -231,7 +236,7 @@ export class GroundCues {
 
   cues(): readonly Cue[] {
     const { phase, glass, danger, board } = this.land
-    if (this.asleep || isLost(this.land) || glass.scan.up.x > 0.1 || (phase === 'aboard' && board.steering.sign.left)) {
+    if (this.asleep || this.land.ashore.falling.on || isLost(this.land) || glass.scan.up.x > 0.1 || (phase === 'aboard' && board.steering.sign.left)) {
       return []
     }
     if (phase === 'foot' && danger.alarm) {
@@ -292,12 +297,16 @@ export class GroundCues {
       return [this.home('now')]
     }
     const { item } = works.hands.held
+    const well = mend(this.land, this.at, () => this.home('soon'))
     if (item !== null) {
-      return burden(this.land, this.at, item, gasps(this.land) ? this.shore : null)
+      return well !== null ? [well] : burden(this.land, this.at, item, gasps(this.land) ? this.shore : null)
     }
     const water = blaze(this.land) === null ? null : this.scoop(true)
     if (water !== null) {
       return [water]
+    }
+    if (well !== null && well.far !== true) {
+      return [well]
     }
     const { open } = works.hands.torch
     const beside = [dam(this.land, this.at), this.take(), swing(this.land, this.at), wakes(this.land, this.at), danger.passed ? null : this.scoop()]
@@ -307,7 +316,7 @@ export class GroundCues {
     }
     const walk = this.walks ? null : this.at.under(this.at.onGround('walk', pilot, -GROUND_CUE.under))
     const leap = afoot.springs.may(works) ? { ...this.at.overHim(this.edge === null ? 'spring' : 'over'), toward: this.edge ?? undefined } : null
-    return [open === undefined ? null : this.seam(open), walk, leap, ...beside, this.scan(pilot), this.visit(), this.home()]
+    return [well, open === undefined ? null : this.seam(open), walk, leap, ...beside, this.scan(pilot), this.visit(), this.home()]
   }
 
   /* A part is set and not yet welded. By her one of them has its sign, and it stays: he steps to it himself. From farther off only the key leads back. */
@@ -348,18 +357,23 @@ export class GroundCues {
   private take(): Cue | null {
     const { nearby } = this.land.works.hands
     const at = this.pointed
+    const { dropped } = this.land.ashore
     const iron = this.irons.next
-    const thing = nearby.thing ?? (at === null ? null : nearby.at(at.x, at.y)) ?? iron ?? nearestThing(this.land, this.land.afoot.pilot)
+    const thing = nearby.thing ?? (at === null ? null : nearby.at(at.x, at.y)) ?? dropped ?? iron ?? nearestThing(this.land, this.land.afoot.pilot)
     if (thing === null) {
       return null
     }
-    const cue: Cue = { ...this.at.byThing('take', thing, 8), load: thing.kind, far: false, asked: thing === iron }
+    const cue: Cue = { ...this.at.byThing('take', thing, 8), load: thing.kind, far: false, asked: thing === iron || thing === dropped }
     if (thing === nearby.thing) {
       return cue
     }
     const led = this.at.led(cue, thing, ARM.reach)
-    if (led === null && thing === iron && this.at.guide.cut('take')) {
-      this.irons.passes(thing)
+    if (led === null && this.at.guide.cut('take')) {
+      if (thing === dropped) {
+        this.land.ashore.leaves()
+      } else if (thing === iron) {
+        this.irons.passes(thing)
+      }
     }
     return led
   }

@@ -36,6 +36,7 @@ export const STUFF = {
   steel: stuffOf([hex('#22283e'), hex('#3a4260'), hex('#5a6484'), hex('#8791b0'), hex('#c3cae0')]),
   copper: stuffOf([hex('#7c3c2a'), hex('#b05c3a'), hex('#e88e52'), hex('#ffb478'), hex('#ffdcae')]),
   cyan: stuffOf([hex('#4fb4c8'), hex('#7fd8e6'), hex('#96ecf6'), hex('#c8f8fc'), hex('#ffffff')]),
+  raw: stuffOf([hex('#8c1026'), hex('#b8182e'), hex('#e0203c'), hex('#f0405a'), hex('#ff7a8c')]),
   white: stuffOf([hex('#c8f8fc'), hex('#ffffff'), hex('#ffffff'), hex('#ffffff'), hex('#ffffff')]),
   rope: stuffOf([hex('#5e4c3a'), hex('#76624a'), hex('#a48c68'), hex('#c2ac80'), hex('#d6c496')]),
   drum: stuffOf([hex('#1c1a28'), hex('#24222f'), hex('#2c283a'), hex('#3a3650'), hex('#4a4664')]),

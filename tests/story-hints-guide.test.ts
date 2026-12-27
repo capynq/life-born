@@ -45,6 +45,8 @@ describe('one who follows the lit key', () => {
   test('comes to things on every side of his ship, and it changes only at a corner', () => {
     const rig = landed()
     rig.draw()
+    /* He walks into the dark, and hurt he would be led to his ship first. */
+    rig.bench.needs.hurts.struck = () => false
     const all = Array.from({ length: 24 }, (_, k) => [6, 9, 12, 15, 18].flatMap((on) => [0, 8].flatMap((late) => faults(rig, round(k, 34), round(k + on, 70), late))))
     expect(all.flat()).toEqual([])
   })

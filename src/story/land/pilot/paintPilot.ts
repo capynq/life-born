@@ -3,6 +3,9 @@ import type { Screen } from '../../base/screen'
 import type { SunWay } from '../ground/ground'
 import { airLegs, leanOf } from '../../leap/airPose'
 import { paintDrop, springRows } from '../../leap/paintSprings'
+import { GLAD } from '../../hurt/hurt.constants'
+import { marked } from '../../hurt/look'
+import { struckOn, thrown } from '../../hurt/paint/moment'
 import { FORE } from '../ground/ground.constants'
 import type { Here } from '../here'
 import { paintHero, taken } from '../near/figure/fineHero'
@@ -54,8 +57,12 @@ function inkOf(q: Pilot, rows: readonly string[], sunk: number): Ink {
 }
 
 function rowsOf(q: Pilot, legs: readonly string[], bent: boolean): string[] {
-  return q.spent || q.down > 0 ? [...spentOf(q)] : [...shaken(BODY[q.face], q.nay), ...legs.slice(bent ? 2 : 0)]
+  const seen = q.hurts?.seen ?? null
+  return q.spent || q.down > 0 ? [...marked(spentOf(q), q.face, seen, true)] : [...marked([...shaken(BODY[q.face], q.nay), ...legs.slice(bent ? 2 : 0)], q.face, seen)]
 }
+
+/* He bends over something, or a blow throws him together. */
+const isBent = (q: Pilot): boolean => Math.round(Math.max(q.bend, q.hurts?.flinch ?? 0) * 4) > 2
 
 function shadow(p: Screen, x: number, y: number, sun: SunWay): void {
   for (let k = 1; k < 17; k++) {
@@ -75,18 +82,20 @@ export function paintPilot(p: Screen, q: Pilot, here: Here, t: number, hold: Hol
   if (g === null) {
     return
   }
-  const X = here.x(q.col)
+  const X = here.x(q.col) + thrown(q)
   const Y = here.y(q.row, q.col) - q.climb
   const row = Math.round(q.row)
   const sunk = q.climb > 0 ? 0 : SUNK[here.wet(q.col, q.row)]
-  const bent = Math.round(q.bend * 4) > 2
+  const bent = isBent(q)
   const legs = q.sits ? ASTRIDE[q.face === 'side' ? 'side' : 'front'] : q.aloft ? airLegs(q) : LEGS[q.face === 'side' ? 'side' : 'front'][Math.floor(q.gait * 4) % 4]
   const tucked = STILL_LEGS - legs.length
   const rows = rowsOf(q, legs, bent)
   if (q.springs && !q.sits) {
     rows.push(...springRows(rows[rows.length - 1], q))
   }
-  const bob = q.gait > 0 && Math.floor(q.gait * 4) % 2 === 1 ? 1 : 0
+  const frame = Math.floor(q.gait * 4) % 4
+  /* Over the hurt leg he sinks. */
+  const bob = frame === 1 ? 1 : frame === 3 ? (q.lame > 0 ? -1 : 1) : 0
   const x = Math.round(X) - 5
   const y = Math.round(Y) - rows.length + 1 - tucked - bob + sunk + (bent ? 1 : 0)
   const share = p instanceof NearScreen && p.fine > 1 ? taken(p.close) : 0
@@ -94,7 +103,8 @@ export function paintPilot(p: Screen, q: Pilot, here: Here, t: number, hold: Hol
     if (share < 1) {
       shadow(p, X, Y, g.sun)
     }
-    pool(p, x + 5, y + rows.length - sunk - 2, 24, LANTERN, 0.3)
+    const well = q.hurts?.well ?? 0
+    pool(p, x + 5, y + rows.length - sunk - 2, 24 + GLAD.wide * well, LANTERN, 0.3 + GLAD.light * well)
   } else if (q.aloft) {
     paintDrop(p, q, here)
   }
@@ -104,6 +114,7 @@ export function paintPilot(p: Screen, q: Pilot, here: Here, t: number, hold: Hol
   if (p instanceof NearScreen && share > 0) {
     paintHero(p, q, here, g.sun, { x: Math.round(X), y: Math.round(Y), sunk, share, t, hold })
   }
+  struckOn(p, q, Math.round(X), Math.round(Y) + sunk)
   if (q.face !== 'back') {
     p.glow(x + 5 + (q.face === 'side' ? (q.left ? -3 : 3) : 0), y + 4, 9, GLASS_LIGHT, 0.42 * (1 - 0.6 * q.fog) * (1 - 0.6 * share), 4)
   }

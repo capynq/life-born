@@ -1,5 +1,6 @@
 import type { Hands } from '../../hands/hands'
 import type { Reach } from '../../hands/weld/seam'
+import { dashes } from '../../hurt/blow'
 import { otherTool, toolTaken } from '../../hands/press/tool'
 import { isBall } from '../../hands/things/load'
 import { seenAt } from '../../hands/bench'
@@ -64,7 +65,11 @@ export class GroundLine {
     this.ride = new Ride(bench.here, bench.pilot, {
       skips: (hard) => trail.wets(8 + Math.min(10, hard / 14)),
       scrapes: (fast) => trail.dusts(fast),
-      lands: (hard) => this.hands.loose.dust(bench.pilot, 3 + Math.min(7, Math.round(hard / 30))),
+      lands: (hard) => {
+        this.hands.loose.dust(bench.pilot, 3 + Math.min(7, Math.round(hard / 30)))
+        dashes(hands, 'fall', hard)
+      },
+      hits: (fast) => dashes(hands, 'wall', fast),
     })
   }
 

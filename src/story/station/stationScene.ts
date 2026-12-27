@@ -4,6 +4,8 @@ import type { Into } from '../dash/dash.constants'
 import { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
 import type { Sheet } from '../globes/globeClient'
+import { Afloat } from '../hurt/afloat'
+import type { Hurts } from '../hurt/hurts'
 import { OUTREACH } from '../flight/point/pointing.constants'
 import { paintPointer } from '../paint/pointer'
 import { paintPlaces } from '../flight/point/paintPlaces'
@@ -67,6 +69,8 @@ export interface StationPorts {
   around(): readonly Nearby[]
   /* It costs him so much of his air. */
   airs?: (much: number) => void
+  /* What blows leave on him. */
+  hurts?: Hurts
   /* What has been set where it belongs; where on her sill that is to be seen comes back. */
   gives(load: Load): readonly Into[] | void
   /* What he wears; without it there is no line for him. */
@@ -88,6 +92,7 @@ export class StationScene implements Scene {
   readonly loose: Loose
   readonly carry: Carry
   readonly gifts = new Gifts()
+  readonly afloat: Afloat
   readonly fetcher: Fetcher
   readonly led: Led
   readonly lying: Lying
@@ -126,7 +131,7 @@ export class StationScene implements Scene {
 
   constructor(private readonly ports: StationPorts) {
     const { kept, calm } = ports
-    this.faults = kept.broken === undefined ? null : new Faults(ports.sheets, { kept: kept.broken, got: kept.got, calm, airs: ports.airs, did: ports.did })
+    this.faults = kept.broken === undefined ? null : new Faults(ports.sheets, { kept: kept.broken, got: kept.got, calm, airs: ports.airs, hurts: ports.hurts, did: ports.did })
     this.sheets = this.faults?.laid ?? ports.sheets
     const { faults, sheets: { plan } } = this
     const on = Solid.of(plan)
@@ -146,6 +151,7 @@ export class StationScene implements Scene {
     this.eyes = new Eyes(plan, calm, ports.zoom)
     this.relay = plan.calls === undefined ? null : new Relay(plan.calls, kept, ports.around)
     const { walker, lying, carry, relay } = this
+    this.afloat = new Afloat({ walker, line: this.line, lying, hurts: ports.hurts ?? null, calm, done: ports.done })
     this.errands = new Errands({ walker, line: this.line, lying, carry, relay, yard: ports.yard, faults, input: ports.input, habit: ports.gear?.habit, did: ports.did, done: ports.done }, plan)
     const { errands } = this
     this.byHand = new ByHand({ input: ports.input, walker, gear: ports.gear, under: (at) => errands.under(at), does: (what, at) => errands.does(what, at) })
@@ -218,16 +224,17 @@ export class StationScene implements Scene {
   }
 
   step(dt: number): void {
-    const { walker, hands, fetcher, loose, eyes, carry, line, ports, faults } = this
+    const { walker, hands, fetcher, loose, eyes, carry, line, ports, faults, errands } = this
     this.t += dt
     eyes.zoom.step(dt)
     ports.yard?.step(dt, walker.middle)
     faults?.step(dt, walker)
-    this.byHand.step(this.pointer, !fetcher.has)
+    const down = this.afloat.step(dt, fetcher.has)
+    this.byHand.step(this.pointer, !fetcher.has && !down)
     const { flame: hand } = this.byHand
-    const burns = faults !== null && !fetcher.has && !line.shot.goes && faults.works(dt, ports.input, walker, hand)
-    const welds = burns || ports.yard?.works(dt, ports.input, this.pointer, { walker, saved: line.rescues, hand }) === true
-    const asked = welds ? still() : hands.read(dt, this.pointer, walker, this.lying.all)
+    const burns = !down && faults !== null && !fetcher.has && !line.shot.goes && faults.works(dt, ports.input, walker, hand)
+    const welds = burns || (!down && ports.yard?.works(dt, ports.input, this.pointer, { walker, saved: line.rescues, hand }) === true)
+    const asked = down || welds ? still() : hands.read(dt, this.pointer, walker, this.lying.all)
     if (welds) {
       hands.pull = null
       line.stops(dt)
@@ -238,6 +245,12 @@ export class StationScene implements Scene {
       hands.pull = null
       line.stops(dt)
       walker.right(dt)
+    } else if (down) {
+      /* Neither his hands nor his line do anything, and nobody waits for him at her door. */
+      hands.pull = null
+      errands.goal = null
+      line.stops(dt)
+      walker.step(dt, still())
     } else {
       this.goes(dt, asked)
     }
@@ -456,6 +469,9 @@ export class StationScene implements Scene {
 
   /* What lies over her sill too: the light of what went into her, and the pointer. */
   over(s: Screen): void {
+    if (this.manned) {
+      this.afloat.paint(s)
+    }
     const { plan: { dock }, ports: { input } } = this
     this.gifts.paint(s, this.onPicture(dock.x, dock.y))
     const { byHand, errands, line, eyes, faults, yard } = this

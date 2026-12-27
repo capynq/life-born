@@ -19,23 +19,26 @@ const DOWN = 160
 /* What still lies there for him to take, looked over once a step. */
 export class Lying {
   readonly all: Lies[] = []
+  /* What he bore as he went down, where it was then. */
+  private readonly fell: Lies[] = []
 
   constructor(private readonly on: Solid, private readonly loads: Plan['loads'], private readonly kept: StationKept, private readonly carry: Carry, private readonly faults: Faults | null = null) {}
 
   see(t: number): void {
-    const { all, kept, carry } = this
+    const { all, fell, kept, carry } = this
     all.length = 0
+    all.push(...fell)
     for (const load of ALL) {
       const at = this.loads[load]
-      if (at !== undefined && !kept.got.includes(load) && !carry.has(load)) {
+      if (at !== undefined && !kept.got.includes(load) && !carry.has(load) && !this.has(load, fell)) {
         all.push(this.lies(load, at, t))
       }
     }
-    if (kept.small !== null && !carry.has('small')) {
+    if (kept.small !== null && !carry.has('small') && !this.has('small', fell)) {
       all.push({ load: 'small', ...kept.small })
     }
     for (const k of this.faults?.cells.lies ?? []) {
-      if (k.load === 'cell' || !carry.has(k.load)) {
+      if (k.load === 'cell' || (!carry.has(k.load) && !this.has(k.load, fell))) {
         all.push(k)
       }
     }
@@ -76,10 +79,16 @@ export class Lying {
       this.faults.cells.lifts()
     }
     this.all.splice(this.all.indexOf(k), 1)
+    this.fell.splice(0, Infinity, ...this.fell.filter((q) => q !== k))
     return true
   }
 
-  has(load: Load): boolean {
-    return this.all.some((k) => k.load === load)
+  /* All that is on his cord stays where it is. */
+  drops(): void {
+    this.fell.push(...this.carry.behind.splice(0).map(({ load, x, y }) => ({ load, x, y })))
+  }
+
+  has(load: Load, among: readonly Lies[] = this.all): boolean {
+    return among.some((k) => k.load === load)
   }
 }

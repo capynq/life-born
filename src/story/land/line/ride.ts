@@ -16,6 +16,8 @@ export interface Trail {
   skips(hard: number): void
   scrapes(fast: number): void
   lands(hard: number): void
+  /* A wall stops him, so fast. */
+  hits(fast: number): void
 }
 
 /* How it ended: on his feet, in deep water, or over the cleft with nothing under him. */
@@ -174,6 +176,7 @@ export class Ride {
       me.y = y
       return true
     }
+    const was = { x: me.vx, y: me.vy }
     if (this.free(x, me.y, blocked)) {
       me.x = x
       me.vy = 0
@@ -184,6 +187,7 @@ export class Ride {
       me.vx = 0
       me.vy = 0
     }
+    this.trail.hits(Math.hypot(was.x - me.vx, was.y - me.vy))
     return false
   }
 

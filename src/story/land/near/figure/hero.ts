@@ -1,4 +1,5 @@
 import { mix, TAU } from '../../../base/math'
+import { crackAt, tornAt } from '../../../hurt/paint/near'
 import type { Pilot } from '../../pilot/pilot'
 import { BUILT, EASE, GAIT, SHINE, SLANT, STUFF, VISOR } from './figure.constants'
 import type { Pose } from './pose'
@@ -33,7 +34,7 @@ export class Hero {
     this.n = Math.sin(yaw)
     this.lift = q.springs && !q.sits ? (q.aloft ? 3 : 2 - q.bend) : 0
     this.bow = pose.bend * 1.05 + pose.spent * 0.75 + (q.aloft ? 0.18 * pose.trail : 0) + 0.07 * walks
-    this.drop = pose.bend * 1.6 + pose.spent * 1.1 - Math.abs(swing) * -GAIT.bob * walks * 0.6 - (1 - Math.abs(swing)) * GAIT.bob * walks
+    this.drop = pose.bend * 1.6 + pose.spent * 1.1 - Math.abs(swing) * -GAIT.bob * walks * 0.6 - (1 - Math.abs(swing)) * GAIT.bob * walks + Math.max(0, Math.sin(pose.phase * TAU - Math.PI / 2)) * q.lame * 1.1 * walks
     this.legs(k, q, pose, walks)
     this.trunk(k, pose)
     if (q.reel !== null) {
@@ -65,7 +66,7 @@ export class Hero {
     for (const side of [1, -1]) {
       const a = pose.phase * TAU + (side > 0 ? 0 : Math.PI)
       const ahead = Math.sin(a) * GAIT.stride * walks - pose.trail * (pose.trail > 0 ? 2.4 : -0.6) * (side > 0 ? 1 : 0.55) + pose.tuck * 1.5
-      const raised = Math.max(0, Math.cos(a)) * GAIT.lift * walks + pose.tuck * 2.3 + (climbs ? (Math.sin(q.gait * TAU) * side + 1) * CLIMBS : 0)
+      const raised = Math.max(0, Math.cos(a)) * GAIT.lift * walks * (side === RIGHT ? 1 - 0.8 * q.lame : 1) + pose.tuck * 2.3 + (climbs ? (Math.sin(q.gait * TAU) * side + 1) * CLIMBS : 0)
       const wide = side * (hips + 0.15 + 0.5 * Math.max(0, -pose.trail) + 0.5 * pose.spent + 0.3 * pose.bend)
       const from = this.over(side * hips, hip, 0)
       const foot = this.at(wide, boot + raised, ahead)
@@ -74,7 +75,7 @@ export class Hero {
       knee.x += out * this.c
       knee.d += out * this.n
       k.limb(from, knee, leg + 0.15, leg, STUFF.suit)
-      k.limb(knee, { ...foot, u: foot.u + 0.7 }, leg, leg - 0.15, STUFF.suit)
+      k.limb(knee, { ...foot, u: foot.u + 0.7 }, leg, leg - 0.15, STUFF.suit, side === RIGHT ? tornAt(q.hurts?.seen.marks.leg ?? 0) : undefined)
       const tip = Math.max(0, -Math.sin(a)) * walks * 0.5
       const heel = this.at(wide, boot + raised + tip, ahead - 0.45)
       const toe = this.at(wide, boot * 0.92 + raised - tip * 0.3, ahead + 1.15)
@@ -190,7 +191,7 @@ export class Hero {
       const mid = this.over(side * shoulders, shoulder - 3, 0)
       elbow.x += (out.x - mid.x) * slack * 0.7
       elbow.d += (out.d - mid.d) * slack * 0.7
-      k.limb(from, elbow, arm + 0.2, arm, STUFF.suit)
+      k.limb(from, elbow, arm + 0.2, arm, STUFF.suit, side !== RIGHT ? tornAt(q.hurts?.seen.marks.sleeve ?? 0) : undefined)
       k.limb(elbow, to, arm, arm - 0.12, STUFF.suit)
       if (side === RIGHT && q.gloved) {
         gauntlet(k, elbow, to, q.lit)
@@ -208,6 +209,7 @@ export class Hero {
     const yaw = Math.atan2(this.n, this.c) + pose.head
     const nod = this.bow * 0.35 - pose.bend * 0.1
     const [c, n] = [Math.cos(yaw), Math.sin(yaw)]
+    const cracked = q.hurts?.seen.marks.glass ?? 0
     const mist = q.fog * (1 + 0.12 * pose.breath)
     const [cn, sn] = [Math.cos(nod), Math.sin(nod)]
     const face = (x: number, up: number, d: number): ReturnType<Mark> => {
@@ -217,7 +219,11 @@ export class Hero {
       const u = up * cn + ahead * sn
       const out = (l / VISOR.side) ** 2 + ((u - VISOR.u) / VISOR.up) ** 2
       if (f > VISOR.from && out < VISOR.frame) {
-        return out > 1 ? STUFF.rim : glass(x, up, l, u, out, mist)
+        return out > 1 ? STUFF.rim : (crackAt(l, u, cracked) ?? glass(x, up, l, u, out, mist))
+      }
+      const split = f < -VISOR.from ? crackAt(l, u, cracked, true) : null
+      if (split !== null) {
+        return split
       }
       if (Math.abs(l) > 0.86) {
         return Math.abs(l) > 0.94 ? STUFF.band : STUFF.pack

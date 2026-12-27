@@ -29,7 +29,7 @@ export class HullCues {
     if (fetcher.has && !errands.homeward) {
       return [this.steer(walker.middle)]
     }
-    if (walker.bound || walker.roped !== null || yard?.weld.busy === true || hands.pull !== null || fetcher.has || !eyes.zoom.rests) {
+    if (walker.bound || walker.roped !== null || yard?.weld.busy === true || hands.pull !== null || fetcher.has || !eyes.zoom.rests || this.at.afloat.lies) {
       return []
     }
     const m = walker.middle

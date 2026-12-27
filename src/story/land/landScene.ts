@@ -8,6 +8,7 @@ import { Danger } from '../danger/danger'
 import { Currents } from '../rod/currents'
 import { Hunters } from '../hunters/hunters'
 import { lies } from '../rod/felled'
+import { Ashore } from '../hurt/ashore'
 import { Deeds } from '../deeds/deeds'
 import { DEEDS } from '../deeds/deeds.constants'
 import type { By } from '../force/force'
@@ -82,6 +83,7 @@ export class LandScene implements Scene {
   readonly rivers: Rivers
   private readonly book: RiverBook
   private readonly lean = new Lean(this.here)
+  readonly ashore: Ashore
   readonly fire: Fire
   readonly shores: Shores
   fall: Fall | null = null
@@ -142,9 +144,10 @@ export class LandScene implements Scene {
     this.currents = new Currents({ works: this.works, calm: ports.calm, herds: () => this.beasts.herds, sunny: () => this.news.star === 'burns' && (this.here.ground?.sun.z ?? 0) > 0 })
     const { folk } = this.villages
     this.hunters = new Hunters({ works: this.works, beasts: this.beasts, danger: this.danger, deeds: this.deeds, gear, folk: () => folk.all, year: () => this.news.year, sunny: () => this.news.star === 'burns' })
-    folk.minds = (dt, who) => this.works.line.souls.minds(dt, who) || this.danger.minds(dt, who) || this.hunters.minds(dt, who)
+    folk.minds = (dt, who) => this.works.line.souls.minds(dt, who) || this.danger.minds(dt, who) || this.hunters.minds(dt, who) || this.ashore.minds(dt, who)
     this.works.line.living = { folk: () => folk.all, boats: () => folk.places.flatMap((k) => k.boats), beasts: () => [...this.dealings.ropes.all(), ...this.hunters.hauls()] }
     this.dealings = new Dealings(this.beasts, this.works, this.afoot, () => this.news.year, (hearth, by) => this.remembers(hearth, by, false))
+    this.ashore = new Ashore(this)
   }
 
   /* Harm to one who lives here, or lives by them, is the village's to remember, by its fire. */
@@ -252,7 +255,7 @@ export class LandScene implements Scene {
     this.danger.step(dt, this.phase === 'foot', this.near)
     this.currents.step(dt, this.phase === 'foot')
     this.hunters.step(dt, { guests: this.guests, asleep: this.board.sleep.asleep, there: this.way.q >= 1 })
-    this.glass.step(dt, HOLDERS[this.phase] ?? null)
+    this.glass.step(dt, this.phase === 'foot' && this.afoot.pilot.down > 0 ? null : (HOLDERS[this.phase] ?? null))
   }
 
   private get guests(): Guests {
@@ -375,8 +378,11 @@ export class LandScene implements Scene {
   }
 
   private foot(dt: number, told: Will): Trim {
+    if (this.ashore.step(dt) || lies(dt, this.works.hands)) {
+      return { ...STILL, door: 1 }
+    }
     const will = this.voyage.seeks(told) ? { ...told, click: null } : told
-    if (lies(dt, this.works.hands) || this.dealings.rides(will, this.ports.input)) {
+    if (this.dealings.rides(will, this.ports.input)) {
       return { ...STILL, door: 1 }
     }
     if (isFree(this.afoot, this.works) && this.lean.step(dt, this.rivers.stone, will, this.ports.input, this.afoot.pilot)) {
@@ -400,6 +406,7 @@ export class LandScene implements Scene {
       this.works.hands.stow()
     }
     if (this.wait > LADDER.climb) {
+      this.ashore.care.heals()
       this.phase = 'aboard'
       this.wait = 0
       this.ports.input.forget()

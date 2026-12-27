@@ -7,7 +7,7 @@ The first who are after him. They come out at dusk, go after him, a herd or a vi
 - One knows it before it comes. Eyes in the dark (`paint/eyes.ts`), grass that moves (`paint/grass.ts`), prints, a herd that draws together (`Pack.threats`), then a crouch of `LEAP.winds` seconds over a place it has chosen already. It flies to that place whatever he does meanwhile, so a step aside is always enough.
 - Never at once: not in the first `STALK.out` seconds he is out, not in the first `STALK.least` of a hunt, not while he lies or sits, not where a flame, a mount or a friend is by him (`Stalk.may`). After a leap that caught him they go home and stay in for `NIGHTS.caught` nights, so two never chain him down.
 - No evening before he has something that answers them, under a dead sun, or where neither a pack nor a people is (`Hunters.dims`). No hunt begins while she is aloft, and none for him while he is aboard (`waits` in `ways/plan.ts`). About a quarter of the worlds have none (`LOTS.some`), and some nights they stay in (`NIGHTS.none`).
-- `ways/caught.ts` is the one place for what a leap does to him. Whatever hurts him more (LB-175 step 3) belongs there and nowhere else.
+- `ways/caught.ts` is the one place for what a leap does to him. The mark it leaves, and where he wakes when it was one too many, are in `hurt/` (`hurt/CLAUDE.md`).
 - They have no life to lose. All that answers them takes `pluck` (`PLUCK`); at 0 they give it up. No gore: what they bring down lies in the grass.
 - Kin of the world's own beasts (`kin.ts`): the colours of the first herd gone dark, the build of a cat or a hound, long and low. Drawn by the same `Beast` and the same sheets, through `beasts.strays`.
 - By `hash` of world, spot and night only.

@@ -16,7 +16,7 @@ export interface Deed {
   run(): void
 }
 
-export const reachOf = (h: Hands): Deed | null => (h.held.item === null ? empty(h) : laden(h))
+export const reachOf = (h: Hands): Deed | null => h.mends?.() ?? (h.held.item === null ? empty(h) : laden(h))
 
 /* Whether E would take him aboard now: by the foot of her ladder, with nothing else meant. */
 export const boards = (h: Hands): boolean => reachOf(h)?.aboard === true

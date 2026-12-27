@@ -2,6 +2,8 @@ import { clamp, smooth } from '../base/math'
 import { Soft } from '../base/soft'
 import { Grown, type GrownState } from '../grow/grown'
 import { calls, spend, type Spare } from '../grow/spares'
+import { COSTS } from '../hurt/hurt.constants'
+import { Hurts } from '../hurt/hurts'
 import { Breath } from './breath'
 import { WEAK } from './breath.constants'
 import { LAST, PARTS, SOUND, SPARE, START } from './ship.constants'
@@ -53,6 +55,7 @@ export class Needs {
   readonly grown = new Grown()
   /* How the want of air is felt; a save does not keep it. */
   readonly breath: Breath
+  readonly hurts = new Hurts()
   private t = 0
 
   constructor(calm = false) {
@@ -73,6 +76,8 @@ export class Needs {
     this.hold.splice(0, Infinity, ...(kept.hold ?? []))
     this.spare.splice(0, Infinity, ...(kept.spare ?? []))
     this.grown.restore(kept.grown ?? { limbs: [], pieces: [] })
+    /* He goes on aboard, and there he is whole. */
+    this.hurts.forget()
     this.shown.fuel.put(kept.fuel)
     this.shown.air.put(kept.air)
     for (const k of PARTS) {
@@ -118,7 +123,8 @@ export class Needs {
   step(dt: number, burn: number, near: number, breath = 1): void {
     this.t += dt
     this.fuel = clamp(this.fuel - (burn * dt) / LAST.tank)
-    this.air = clamp(this.air - (dt / LAST.breath) * breath * (1 + 1.8 * (1 - this.parts.window)))
+    this.air = clamp(this.air - (dt / LAST.breath) * breath * (1 + 1.8 * (1 - this.parts.window)) * (1 + COSTS.leaks * this.hurts.marks.sleeve))
+    this.hurts.step(dt)
     this.breath.step(dt, this.air)
     this.spends(dt)
     this.pace += (1 - 0.9 * near - this.pace) * Math.min(1, dt * 1.5)

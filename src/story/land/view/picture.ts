@@ -59,6 +59,7 @@ import { VEIL } from './sky/clouds.constants'
 import { paintStarless } from './sky/starless'
 import type { Tracks } from './tracks'
 import { underLight } from './underLight'
+import { signOver } from '../../hurt/paint/moment'
 import { paintLeave } from '../../hints/paintHints'
 import type { Leave } from '../../flight/leave'
 
@@ -175,6 +176,9 @@ export class Picture {
     }
     if (q >= 1 && g !== null) {
       this.evening(p)
+    }
+    if (q >= 1 && phase === 'foot') {
+      signOver(p, this.scene.afoot.pilot, here)
     }
     board.window(p, { ...stand, home: stand.home * (1 + cold * 0.7) })
     const hull = { x: here.x(ship.col), y: here.y(ship.row, ship.col) - ship.z.x }

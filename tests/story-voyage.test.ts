@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { Kind } from '../src/sim/bodies'
+import type { Needs } from '../src/story/flight/needs'
 import { Journey } from '../src/story/journey'
 import { FUEL } from '../src/story/jump/jump.constants'
 import { CHART_KEY, PLACE_KEY, PLACE_S } from '../src/story/keep/keep.constants'
@@ -37,6 +38,16 @@ function begun(more: Partial<StoryState> = {}, calm = false): Rig {
   expect(r.until(() => free(r))).toBe(true)
   return r
 }
+
+test('a story one comes back to has him aboard, and whole', () => {
+  const r = storyRig(false)
+  const { hurts } = (r.journey as unknown as { ports: { needs: Needs } }).ports.needs
+  Object.assign(hurts.marks, { glass: 0.9, sleeve: 0.9, leg: 0.9 })
+  hurts.down = true
+  const story = keptAt(r)
+  expect(inside(r.journey).resume({ ...story, needs: JSON.parse(JSON.stringify({ ...story.needs, hurts: { glass: 0, sleeve: 0.9, leg: 0 } })) }, 0)).toBe(true)
+  expect([hurts.any, hurts.down]).toEqual([false, false])
+})
 
 function openMap(r: Rig): MapScene {
   r.press('KeyM')

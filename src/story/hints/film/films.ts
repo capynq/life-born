@@ -11,6 +11,7 @@ import { DANGER } from './dangerFilms'
 import { DEAD, type Dead } from './dead/deadFilms'
 import { RIVER, type Turned } from '../../river/hints/films'
 import { BORNE_ON } from '../../beasts/hints/film'
+import { MENDS, TENDS } from '../../hurt/hints/film'
 import { LUNGES } from '../../hunters/hints/film'
 import { LEAPS_ON } from '../../rod/hints/film'
 import { SWINGS } from '../../land/line/hints/film'
@@ -24,7 +25,7 @@ import { STATION, type Moored } from './stationFilms'
 import { WAYS, type Led } from './ways'
 
 /* An act that looks another way where it is done elsewhere: from far off, from the air, on a station, in a dead one, by fire, or by going aboard first. */
-export type Variant = 'aboard' | 'down' | 'sweep' | Led | Moored | Dead | Turned
+export type Variant = 'aboard' | 'down' | 'sweep' | Led | Moored | Dead | Turned | 'tended'
 
 export interface Film {
   /* Seconds of one round. */
@@ -71,6 +72,8 @@ export const FILMS: Record<Act | Variant, Film> = {
   line: SWINGS,
   shock: LEAPS_ON,
   aside: LUNGES,
+  mend: MENDS,
+  tended: TENDS,
   reel: STATION.hullTake,
   lead: RIVER.thaw,
 

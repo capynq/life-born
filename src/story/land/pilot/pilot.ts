@@ -1,7 +1,10 @@
+import { TAU } from '../../base/math'
 import type { RodSeen } from '../../rod/rod'
 import type { Blocked } from '../footing'
 import { FORE, WET } from '../ground/ground.constants'
 import type { Cell, Here } from '../here'
+import { COSTS } from '../../hurt/hurt.constants'
+import type { Hurts } from '../../hurt/hurts'
 import { CLIMB, EDGE, PACE, STEP_UP, type Facing } from './pilot.constants'
 
 const WAYS = [0.35, 0.7, 1.05, 1.4, 1.8]
@@ -39,6 +42,8 @@ export class Pilot implements Cell {
   reel: { readonly full: number } | null = null
   /* The spark rod: whether it is in his hand, how full it is, and how much light leaves it. */
   rod: RodSeen | null = null
+  /* What blows have left on him. */
+  hurts: Hurts | null = null
   /* Seconds he lies felled. */
   down = 0
   aloft = false
@@ -72,6 +77,11 @@ export class Pilot implements Cell {
     this.face = 'front'
   }
 
+  /* How much he limps. */
+  get lame(): number {
+    return this.hurts?.marks.leg ?? 0
+  }
+
   stop(): void {
     this.vx = 0
     this.vy = 0
@@ -87,7 +97,7 @@ export class Pilot implements Cell {
     }
     const way = keys ? { x: wx, y: wy } : this.wayTo(here)
     const wade = here.wet(this.col, this.row)
-    const top = (wade === WET.land ? PACE.land : wade === WET.shallow ? PACE.shallow : PACE.knee) * (this.laden ? PACE.laden : 1) * this.pace
+    const top = (wade === WET.land ? PACE.land : wade === WET.shallow ? PACE.shallow : PACE.knee) * (this.laden ? PACE.laden : 1) * this.pace * (1 - COSTS.pace * this.lame)
     const ease = 1 - Math.exp(-dt * PACE.ease)
     this.vx += (way.x * top - this.vx) * ease
     this.vy += (way.y * top - this.vy) * ease
@@ -173,7 +183,8 @@ export class Pilot implements Cell {
     }
     this.turn(this.vx, this.vy * FORE)
     const was = Math.floor(this.gait * 2)
-    this.gait += (dt * v) / PACE.stride
+    /* He is longer on the leg that is whole. */
+    this.gait += ((dt * v) / PACE.stride) * (1 + COSTS.limps * this.lame * Math.sin(this.gait * TAU))
     return Math.floor(this.gait * 2) !== was
   }
 

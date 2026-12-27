@@ -68,7 +68,8 @@ export class Afoot {
     this.floor.forget()
   }
 
-  out(to: Cell | null = null): void {
+  /* Down her ladder, and on to where he was sent; or he is `at` another place, and nothing is asked of him. */
+  out(to: Cell | null = null, at: Cell | null = null): void {
     const { door } = this
     this.next = to === null ? null : nearestShallow(this.here, to)
     this.home.stop()
@@ -80,7 +81,7 @@ export class Afoot {
     this.picked = -1
     this.springs.clear()
     this.lined = false
-    this.pilot.put({ col: door.col, row: door.row - 1 }, { col: door.col + LADDER.out.col, row: door.row + LADDER.out.row })
+    this.pilot.put(at ?? { col: door.col, row: door.row - 1 }, at === null ? { col: door.col + LADDER.out.col, row: door.row + LADDER.out.row } : null)
   }
 
   /* He does not walk through her, but for the way to the ladder. */
