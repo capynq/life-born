@@ -4,6 +4,8 @@ import type { Input } from '../../flight/input'
 import { palmOf } from '../../glove/paintGlove'
 import type { Works } from '../../hands/works'
 import type { Rivers } from '../../river/rivers'
+import type { Beasts } from '../../beasts/beasts'
+import { GLOW } from '../../beasts/paint/paint.constants'
 import { paintKnobs } from '../../knob/paintKnobs'
 import type { Danger } from '../../danger/danger'
 import type { Villages } from '../../village/villages'
@@ -71,6 +73,7 @@ export interface Seen {
   readonly leave: Leave
   readonly villages: Villages
   readonly danger: Danger
+  readonly beasts: Beasts
   readonly rivers: Rivers
   readonly glass: Glass
   readonly afoot: Afoot
@@ -205,18 +208,19 @@ export class Picture {
 
   /* What stands on the ground in the light of the hour, her shadow before it and her own small light after it. While there is cloud she is above it and they are below: `low` is whether she is among them. */
   private stood(p: Screen, g: Ground, stand: Stand, low: boolean): void {
-    const { ship, way, board: { dream }, villages, danger, t } = this.scene
+    const { ship, way, board: { dream }, villages, danger, beasts, starless, t } = this.scene
     paintShade(p, stand, Math.max(ship.z.x, dream.share * SHIP.shade) + (way.q < 1 ? stand.z - SHIP.leg : 0), dream.sun ?? g.sun, smooth(0.62, 0.78, way.q))
     underLight(p, dream.tint, () => this.standing(p, g, low ? stand : null))
     if (way.q >= 1) {
       villages.glow(p, t, dream)
+      beasts.glow(p, dream, Math.max(starless.x, dream.night, GLOW.dusk - g.sun.z))
       danger.over(p)
     }
   }
 
   /* All that stands on the ground, from the furthest row to the nearest. */
   private standing(p: Screen, g: Ground, stand: Stand | null): void {
-    const { here, ship, puffs, way, phase, wait, tracks, works, afoot, glass, villages, danger, rivers, board, t } = this.scene
+    const { here, ship, puffs, way, phase, wait, tracks, works, afoot, glass, villages, danger, rivers, beasts, board, t } = this.scene
     if (p instanceof NearScreen && p.fine > 1) {
       paintPebbles(p, here, g)
     }
@@ -228,7 +232,7 @@ export class Picture {
       danger.under(p)
     }
     const out = phase === 'foot' || (phase === 'in' && wait < LADDER.seen)
-    const things = [...(stand === null ? [] : [{ row: ship.row, paint: () => p.carry(stand.x, stand.y - stand.z, () => this.craft(p, stand)) }]), ...works.standing(p, g), ...rivers.standing(p), ...villages.standing(p, t, board.dream), ...(board.dream.share > 0 ? [] : danger.standing(p)), ...(out ? afoot.things(p, t, this.holds(), () => this.borne(p)) : [])].sort((a, b) => a.row - b.row)
+    const things = [...(stand === null ? [] : [{ row: ship.row, paint: () => p.carry(stand.x, stand.y - stand.z, () => this.craft(p, stand)) }]), ...works.standing(p, g), ...rivers.standing(p), ...beasts.standing(p, board.dream.share), ...villages.standing(p, t, board.dream), ...(board.dream.share > 0 ? [] : danger.standing(p)), ...(out ? afoot.things(p, t, this.holds(), () => this.borne(p)) : [])].sort((a, b) => a.row - b.row)
     let from = -Infinity
     for (const k of things) {
       puffs.paint(p, (c) => here.x(c), (r) => here.flat(r), from, k.row)

@@ -46,6 +46,8 @@ export class Afoot {
   /* Asked for while he was off the ground, and done when he is down again: the key of the hands, by how many seconds ago, and where he goes. */
   private keyed = Infinity
   private wish: Wish | null = null
+  /* The number of a tool pressed there; none is under 0. */
+  private picked = -1
   /* Where he goes once he is off the ladder. */
   private next: Cell | null = null
 
@@ -76,6 +78,7 @@ export class Afoot {
     this.floor.forget()
     this.keyed = Infinity
     this.wish = null
+    this.picked = -1
     this.springs.clear()
     this.lined = false
     this.pilot.put({ col: door.col, row: door.row - 1 }, { col: door.col + LADDER.out.col, row: door.row + LADDER.out.row })
@@ -101,7 +104,7 @@ export class Afoot {
     const ship = will.click !== null && onShip(will.click.x, will.click.y)
     this.keyed = asked.pressed ? 0 : this.keyed + dt
     this.later(will, ship, asked)
-    const reach = { ...asked, held: asked.held && this.wish === null, pressed: this.keyed < CHAIN.early }
+    const reach = { ...asked, pick: this.picked, held: asked.held && this.wish === null, pressed: this.keyed < CHAIN.early }
     const blocked = (col: number, row: number): boolean => this.blockedBy(works, col, row)
     this.lined = works.line.step(dt, will, reach, this.springs, door, blocked)
     if (this.lined || this.springs.step(dt, will, reach, works, will.click !== null && this.takesHold(will.click, works, reach, ship), door, blocked)) {
@@ -127,6 +130,7 @@ export class Afoot {
       pilot.goal = nearestShallow(here, here.under(input.mx, input.my))
     }
     hands.step(dt, reach)
+    this.picked = -1
     this.sets(will, input, hands)
     const waits = hands.held.item !== null && hands.spots.open(hands.held.item.kind).length > 0
     this.turnHome(dt, will, works, waits)
@@ -163,8 +167,11 @@ export class Afoot {
     }
   }
 
-  /* A click while he is off the ground is kept until he is down. */
-  private later(will: Will, ship: boolean, { x, y }: Reach): void {
+  /* A click or a number while he is off the ground is kept until he is down. */
+  private later(will: Will, ship: boolean, { x, y, pick = -1 }: Reach): void {
+    if (pick >= 0) {
+      this.picked = pick
+    }
     if (will.click !== null && this.springs.away) {
       this.wish = ship ? { x, y } : null
     }

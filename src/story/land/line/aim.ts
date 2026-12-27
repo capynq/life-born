@@ -10,6 +10,7 @@ import type { Drifts } from './heavy/drifts'
 import { boatHaul, driftHaul, loadHaul, soulHaul, type Haul } from './haul'
 import { LOST } from '../../yonder/yonder.constants'
 import { AIM, LINE, WORTH } from './line.constants'
+import type { Souls } from './souls'
 
 interface Push { x: number; y: number }
 
@@ -27,7 +28,7 @@ export class Aim {
   now: Ringed | null = null
   private due = 0
 
-  constructor(private readonly here: Here, private readonly hands: Hands, private readonly drifts: Drifts, private readonly living: Living, private readonly saved: (who: Person) => void, private readonly frame: { w: number; h: number }) {}
+  constructor(private readonly here: Here, private readonly hands: Hands, private readonly drifts: Drifts, private readonly living: Living, private readonly souls: Souls, private readonly frame: { w: number; h: number }) {}
 
   /* `aloft`: only what stands is any use. `reach`: farther from where he could not get away. */
   step(dt: number, push: Push, aloft: boolean, reach: number): void {
@@ -118,7 +119,7 @@ export class Aim {
     }
     for (const who of living.folk()) {
       if (who.swims) {
-        yield { haul: soulHaul(here, who, () => this.saved(who)), worth: WORTH.soul }
+        yield { haul: soulHaul(here, who, this.souls), worth: WORTH.soul }
       }
     }
   }

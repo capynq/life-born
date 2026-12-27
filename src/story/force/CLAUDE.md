@@ -14,7 +14,7 @@ A class in a file of its own, beside what it speaks for, added with `hands.answe
 
 ## A press
 
-Where the mouse's press already means something (take, ask, give, scoop, home, lift, the torch's seam), that is the short press, and gear has the thing only held past `HELD_S` (`base/press.constants.ts`; `either.ts`, `hands/press/empty.ts`). Else gear answers at once. The living are aimed at only by the piece he took in hand by its number.
+Where the mouse's press already means something (take, ask, give, scoop, home, lift, the torch's seam), that is the short press, and gear has the thing only held past `HELD_S` (`base/press.constants.ts`; `either.ts`, `hands/press/empty.ts`). Else gear answers at once. The living are aimed at only by the piece in his hand.
 
 A use ends when the target gets out of reach by more than `BLOWS.slack`; by the mouse he walks after it, unless it lives. `Hands.halt` ends it wherever he leaves off.
 

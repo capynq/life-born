@@ -245,7 +245,7 @@ describe('F is the line\'s only when he has it in hand', () => {
     r.run(0.2)
     r.step({}, true)
     expect([r.line.ringed, r.line.shot.goes]).toEqual([null, false])
-    r.gear.choose(0)
+    r.gear.choose(2)
     r.run(0.1)
     r.run(1, {}, true, () => r.line.ride.is === 'roped')
     r.run(0.3, {}, true)

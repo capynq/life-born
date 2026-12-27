@@ -11,8 +11,8 @@ export interface Place {
   d: number
 }
 
-/* What is seen where a surface leans (x right, u up, d toward the viewer), `at` so high; null: the stuff it is made of. */
-export type Mark = (x: number, u: number, d: number, at: number) => Stuff | null
+/* What is seen where a surface leans (x right, u up, d toward the viewer), `at` so high and so far along its limb, 0 to 1; null: the stuff it is made of. */
+export type Mark = (x: number, u: number, d: number, at: number, along: number) => Stuff | null
 
 const FAR = -1e6
 
@@ -105,7 +105,7 @@ export class Puppet implements Sheet {
           continue
         }
         deep[o] = z
-        const inks = mark?.(nx, nu, nd, a.u + (b.u - a.u) * t + nu * r * flat) ?? stuff
+        const inks = mark?.(nx, nu, nd, a.u + (b.u - a.u) * t + nu * r * flat, s) ?? stuff
         const tone = Math.floor((nx * sun.x + nu * sun.u + nd * sun.d) * TONE.k + TONE.from + BAYER[((j & 3) << 2) | (i & 3)] * TONE.dither)
         cells[o] = inks[tone < 0 ? 0 : tone >= inks.length ? inks.length - 1 : tone]
       }

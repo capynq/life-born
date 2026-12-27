@@ -9,7 +9,6 @@ import { Shot } from '../../line/shot'
 import { Swing, type End } from '../../line/swing'
 import type { Springs } from '../../leap/springs'
 import { Bits } from '../../station/line/bits'
-import type { Person } from '../../village/folk/person'
 import type { Blocked } from '../footing'
 import { FORE, WET } from '../ground/ground.constants'
 import type { Cell } from '../here'
@@ -59,8 +58,8 @@ export class GroundLine {
     const living: Living = { folk: () => this.living.folk(), boats: () => this.living.boats() }
     this.drag = new Drag(hands)
     this.drifts = new Drifts(bench.here, (at) => bench.yard.things.some((k) => Math.abs(k.col - at.col) < 26 && Math.abs(k.row - at.row) < 20))
-    this.souls = new Souls(bench.here, bench.tracks)
-    this.aim = new Aim(bench.here, hands, this.drifts, living, (who) => this.saves(who), this.frame)
+    this.souls = new Souls(bench.here, bench.tracks, (who) => this.hands.loose.cheer({ x: who.col, y: seenAt(bench.here, who) - 9 }, who.row + 1, 10, 28, INK.own))
+    this.aim = new Aim(bench.here, hands, this.drifts, living, this.souls, this.frame)
     this.ride = new Ride(bench.here, bench.pilot, {
       skips: (hard) => this.wets(8 + Math.min(10, hard / 14)),
       scrapes: (fast) => this.dusts(fast),
@@ -355,12 +354,6 @@ export class GroundLine {
     const straight = Math.hypot(shot.tip.x - hand.x, shot.tip.y - hand.y)
     const slack = held === null ? 1.04 : 1 + Math.max(0, 1 - held.swing.tight) * 0.6
     this.rope.step(dt, shot.tip, hand, straight * slack, 160, held === null ? 0.25 : Math.max(0, (held.swing.tight - 0.9) * 10))
-  }
-
-  private saves(who: Person): void {
-    this.souls.saved(who)
-    const { here } = this.hands.bench
-    this.hands.loose.cheer({ x: who.col, y: seenAt(here, who) - 9 }, who.row + 1, 10, 28, INK.own)
   }
 
   private wets(n: number): void {

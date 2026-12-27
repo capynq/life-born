@@ -99,26 +99,15 @@ function pickAhead(h: Hands): Picked | null {
   return null
 }
 
-/* He has chosen another tool than the line: F is that one's. */
-export const otherTool = ({ gear: { chosen } }: Hands): boolean => chosen !== null && chosen !== LINE
+/* F is another tool's than the line's: that one is in his hand. */
+export const otherTool = ({ gear }: Hands): boolean => gear.chosen !== LINE
 
-/* Whether F is for something else than the line now: with the line in hand only a seam or what falls on him; else whatever other gear answers. */
+/* Whether F is for something else than the line now: with the line in hand only a seam or what falls on him. */
 export function toolTaken(h: Hands): boolean {
   if (h.busy || otherTool(h)) {
     return true
   }
-  const { gear, torch, bench: { pilot, ship } } = h
-  const now = pickNow(h)
-  if (gear.chosen === LINE) {
-    return now?.target.atOnce === true || (h.held.item === null && torch.within !== undefined)
-  }
-  if (now !== null) {
-    return true
-  }
-  if (h.held.item !== null) {
-    return false
-  }
-  return pickAhead(h)?.target.near(pilot) === true || torch.within !== undefined || (torch.open !== undefined && apart(pilot, ship) <= HOME)
+  return pickNow(h)?.target.atOnce === true || (h.held.item === null && h.torch.within !== undefined)
 }
 
 /* F, the tool he holds: the gear for what is where he stands or looks. A seam within reach of the torch is welded first, unless the tool in hand answers another thing; near her, it goes to a seam that is open. */

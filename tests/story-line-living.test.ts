@@ -28,6 +28,7 @@ function visit() {
   const r = lineOn(SHORE, SHORE.hamlets[0].hearth)
   const folk = new Folk(r.here, new Tracks(), new Giftbook())
   folk.arrive(SHORE, PEOPLE)
+  folk.minds = (dt, who) => r.line.souls.minds(dt, who)
   r.line.souls.arrive(folk.all)
   const { line } = r
   line.living = { folk: () => folk.all, boats: () => folk.places.flatMap((k) => k.boats) }
@@ -59,11 +60,27 @@ describe('the line and those who live there', () => {
     expect(who.heed).toBeGreaterThan(0)
   })
 
+  test('drawn from afar he has ground under his feet long before he is at hand, and thanks him all the same', () => {
+    const r = visit()
+    const who = r.swimmer()!
+    r.faces(who, 100)
+    const cheers: number[] = []
+    Object.assign(r.works.hands.loose, { cheer: () => void cheers.push(apart(who, r.pilot)) })
+    const step = (): boolean => {
+      r.folk.minds?.(DT, who)
+      return !who.swims
+    }
+    r.run(9, {}, true, step)
+    expect(who.swims).toBe(false)
+    expect(cheers).toHaveLength(1)
+    expect(cheers[0]).toBeGreaterThan(SOUL.off / 4)
+  })
+
   test('he is out there before one sees the place: nobody is put into the water by the line being worn, nor on a ground made anew', () => {
     const r = visit()
     const who = r.swimmer()!
     const at = { col: who.col, row: who.row }
-    r.gear.putAway()
+    r.gear.choose(0)
     r.here.ground = { ...SHORE }
     r.run(0.5)
     expect(r.folk.all.filter((k) => k.swims)).toEqual([who])

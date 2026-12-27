@@ -49,17 +49,50 @@ const aims = (some: Partial<Record<string, Partial<Target>>>) => (force: string)
 
 describe('what he wears', () => {
   test('answers with the piece for the nearest thing, and with the one in hand if that answers at all', () => {
-    const gear = bar()
-    expect(gear.pick(aims({ heat: { off: 5 }, push: { off: 2 } }))?.use.piece).toBe('bar')
-    expect(gear.pick(aims({ heat: { off: 1 }, push: { off: 2 } }))?.use.piece).toBe('torch')
+    const gear = new Gear({ ...TABLE, saw: { forces: ['cut'], reach: 4, strength: 1 }, pick: { forces: ['pull'], reach: 4, strength: 1 } })
+    gear.wear('bar', 'belt1')
+    gear.wear('saw', 'belt2')
+    gear.wear('pick', 'belt3')
+    expect(gear.pick(aims({ cut: { off: 5 }, push: { off: 2 } }))?.use.piece).toBe('bar')
+    expect(gear.pick(aims({ cut: { off: 1 }, push: { off: 2 } }))?.use.piece).toBe('saw')
     gear.choose(1)
-    expect(gear.pick(aims({ heat: { off: 1 }, push: { off: 2 } }))?.use.piece).toBe('bar')
-    expect(gear.pick(aims({ heat: { off: 1 } }))?.use.piece).toBe('torch')
-    gear.choose(1)
-    expect(gear.chosen).toBeNull()
-    gear.choose(3)
-    expect(gear.chosen).toBeNull()
+    expect(gear.pick(aims({ cut: { off: 1 }, push: { off: 2 } }))?.use.piece).toBe('bar')
+    expect(gear.pick(aims({ cut: { off: 1 } }))?.use.piece).toBe('saw')
     expect(gear.pick(aims({}))).toBeNull()
+  })
+
+  test('something is always in his hand: the torch at first, then what he found last, until he takes another', () => {
+    const gear = new Gear(TABLE)
+    expect(gear.chosen).toBe('torch')
+    gear.choose(1)
+    expect(gear.chosen).toBe('torch')
+    gear.wear('bar', 'belt1')
+    expect(gear.chosen).toBe('bar')
+    gear.choose(1)
+    gear.choose(3)
+    expect(gear.chosen).toBe('bar')
+    gear.wear('bar', 'belt2')
+    expect(gear.chosen).toBe('bar')
+    gear.choose(0)
+    gear.wear('bar', 'belt2')
+    expect(gear.chosen).toBe('torch')
+    gear.choose(2)
+    gear.wear('bar', 'back')
+    expect(gear.chosen).toBe('torch')
+  })
+
+  test('what is in his hand is kept with the rest', () => {
+    const gear = bar()
+    for (const [n, piece] of [[1, 'bar'], [0, 'torch']] as const) {
+      gear.choose(n)
+      const again = new Gear(TABLE)
+      again.restore(structuredClone(gear.state))
+      expect(again.chosen).toBe(piece)
+      expect(again.state).toEqual(gear.state)
+    }
+    const other = new Gear(TABLE)
+    other.restore({ worn: {}, stage: {}, hatch: [], inHand: 'belt1' })
+    expect(other.chosen).toBe('torch')
   })
 
   test('the torch is not turned on the living, nor does one of them stand in its way', () => {
@@ -70,7 +103,6 @@ describe('what he wears', () => {
     const pick = (gear: Gear): Target | undefined => gear.pick((force, spare) => all.aim(force, 0, 0, spare))?.target
     expect(pick(new Gear())).toBeUndefined()
     const gear = bar()
-    expect(pick(gear)).toBeUndefined()
     gear.choose(0)
     expect(pick(gear)).toBeUndefined()
     gear.choose(1)
@@ -305,10 +337,7 @@ describe('gear in the hands', () => {
     Object.assign(s.works.bench.folk, { owed: () => ({ at: who, near: 40 }), ask: () => asked++ })
     s.hands.answerers.add({ aim: (force) => (force === 'push' ? { at: who, off: 0, stand: who, near: () => true, harms: true, hit: () => struck++ } : null) })
     const press = (held: number, taken: boolean): number[] => {
-      s.hands.gear.putAway()
-      if (taken) {
-        s.hands.gear.choose(1)
-      }
+      s.hands.gear.choose(taken ? 1 : 0)
       asked = 0
       struck = 0
       s.hands.press(at.x, at.y, false)
@@ -469,18 +498,20 @@ describe('gear in the hands', () => {
     expect(works.hands.busy).toBe(false)
   })
 
-  test('a number takes a piece in hand, and a load in his arms puts it away', () => {
-    const s = scene()
+  test('a number takes a piece in hand, and it stays there through a load in his arms and when he leaves', () => {
+    const s = scene(bar())
     s.run(0.1, { pick: 0 })
     expect(s.hands.gear.chosen).toBe('torch')
-    s.run(0.1, { pick: 0 })
-    expect(s.hands.gear.chosen).toBeNull()
-    s.run(0.1, { pick: 0 })
+    s.run(0.1, { pick: 1 })
+    s.run(0.1, { pick: 1 })
+    expect(s.hands.gear.chosen).toBe('bar')
     const k = s.iron(20)
     s.run(0.1, s.press(k))
     s.run(0.1)
     expect(s.hands.held.item?.kind).toBe('iron')
-    expect(s.hands.gear.chosen).toBeNull()
+    expect(s.hands.gear.chosen).toBe('bar')
+    s.hands.clear()
+    expect(s.hands.gear.chosen).toBe('bar')
   })
 
   test('the keys 1 to 4 are read as numbers from 0', () => {

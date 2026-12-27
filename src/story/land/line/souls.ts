@@ -11,13 +11,16 @@ export class Souls {
   private waited = 0
   private rings = 0
   private home: Cell | null = null
+  /* Who is on the rope, or was drawn by it last and still treads water. */
+  private towed: Person | null = null
   private readonly spun = new Map<Person, number>()
 
-  constructor(private readonly here: Here, private readonly tracks: Tracks) {}
+  constructor(private readonly here: Here, private readonly tracks: Tracks, private readonly cheers: (who: Person) => void = () => undefined) {}
 
   /* She comes to a ground, still high over it: one of the grown ones may be out there already. Never later, when one would see him put there. */
   arrive(folk: readonly Person[]): void {
     this.spun.clear()
+    this.towed = null
     const who = folk.find((k) => !k.looks.child && k.role === null && !k.called)
     if (who === undefined) {
       return
@@ -49,8 +52,22 @@ export class Souls {
     this.spun.set(who, SOUL.spins)
   }
 
+  /* The rope has him: he waits for it, and paddles nowhere. */
+  tows(who: Person): void {
+    this.towed = who
+    this.waited = 0
+    this.home = null
+  }
+
+  /* On his feet again because he was drawn out. */
+  rescued(who: Person): void {
+    this.saved(who)
+    this.cheers(who)
+  }
+
   /* On his feet again. */
   saved(who: Person): void {
+    this.towed = null
     who.swims = false
     who.waves = false
     who.set([])
@@ -91,12 +108,17 @@ export class Souls {
       this.tracks.ring(who.col, who.row)
     }
     if (here.wet(who.col, who.row) < WET.knee) {
-      this.saved(who)
+      if (this.towed === who) {
+        this.rescued(who)
+      } else {
+        this.saved(who)
+      }
       return
     }
     if (this.waited < SOUL.waits) {
       return
     }
+    this.towed = null
     this.home ??= nearestShallow(here, who)
     const d = apart(who, this.home) || 1
     who.put({ col: who.col + ((this.home.col - who.col) / d) * SOUL.paddles * dt, row: who.row + ((this.home.row - who.row) / d) * SOUL.paddles * dt })

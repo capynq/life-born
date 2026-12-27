@@ -214,6 +214,7 @@ describe('the push glove', () => {
       go(10, () => scene.villages.folk.all.some((k) => !k.hidden))
       const who = scene.villages.folk.all.find((k) => !k.hidden)!
       const at = () => hands.pickAt(who.col, seenAt(scene.here, who) - 8)
+      bench.gear!.choose(0)
       expect(at()).toBeNull()
       bench.gear!.choose(1)
       expect(at()?.target.harms).toBe(true)

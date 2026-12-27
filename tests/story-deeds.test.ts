@@ -77,6 +77,7 @@ describe('harm to one who lives here', () => {
     expect(new Gear().pick((force, spare) => all.aim(force, who.col, seenAt(here, who) - WHO.up, spare))).toBeNull()
     const gear = new Gear({ ...PIECES, bar: { forces: ['push'], reach: 4, strength: 60 } })
     gear.wear('bar', 'belt1')
+    gear.choose(0)
     const pick = () => gear.pick((force, spare) => all.aim(force, who.col, seenAt(here, who) - WHO.up, spare))
     expect(pick()).toBeNull()
     gear.choose(1)

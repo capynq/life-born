@@ -1,3 +1,4 @@
+import { seekBeasts } from './beasts/devBeasts'
 import type { Input } from './flight/input'
 import type { Link } from './start/link'
 import type { Hints } from './hints/hints'
@@ -71,6 +72,9 @@ const besideBelt: Journey['first'] = {
   },
 }
 
+/* `&beasts` in the address: life has come on land already, and she comes down where a herd lives. */
+const BEASTS_PARAM = 'beasts'
+
 /* `&rock` in the address: he wears the push glove, and a burning rock comes soon after he steps out. */
 const ROCK_PARAM = 'rock'
 
@@ -91,6 +95,9 @@ export function wireDevStory(ports: Ports): void {
   journey.first = params.has(BELT_PARAM) ? besideBelt : null
   journey.rockFirst = params.has(ROCK_PARAM)
   journey.lineFirst = params.has(LINE_PARAM)
+  if (params.has(BEASTS_PARAM)) {
+    seekBeasts()
+  }
   const river = params.get(RIVER_PARAM)
   if (river !== null) {
     seekRivers(river)

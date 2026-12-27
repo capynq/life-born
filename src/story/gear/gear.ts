@@ -8,6 +8,8 @@ export interface GearState {
   stage: Record<string, number>
   /* What hangs in her open hatch. */
   hatch: string[]
+  /* The place of what he has in hand; the first where nothing is said. */
+  inHand?: Place
 }
 
 export interface Picked {
@@ -23,7 +25,7 @@ export class Gear {
   private worn: Partial<Record<Place, string>> = {}
   private stages: Record<string, number> = {}
   private hatch: string[] = []
-  private taken: Place | null = null
+  private taken: Place = ROW[0]
   private changed = false
 
   constructor(readonly table: Readonly<Record<string, GearRow>> = PIECES) {
@@ -55,29 +57,20 @@ export class Gear {
     return this.hatch
   }
 
-  /* What he has taken in hand over the choice of the thing pressed. */
+  /* What he has in hand: always something, once he has anything, over worlds, sleep and stations. */
   get chosen(): string | null {
-    return this.taken === null ? null : this.at(this.taken)
+    return this.at(this.taken)
   }
 
-  /* By its number in the row; the same again puts it away. */
+  /* By its number in the row. */
   choose(n: number): void {
     const place = ROW[n]
     if (place !== undefined && this.at(place) !== null) {
-      this.taken = this.taken === place ? null : place
+      this.taken = place
     }
   }
 
-  /* He has it in hand now. */
-  take(place: Place): void {
-    this.taken = place
-  }
-
-  putAway(): void {
-    this.taken = null
-  }
-
-  /* On to a place, from the hatch or from another place; what was there hangs in the hatch. False: it cannot be. */
+  /* On to a place, from the hatch or from another place, and what is new there goes into his hand; what was there hangs in the hatch. False: it cannot be. */
   wear(piece: string, place: Place): boolean {
     const row = this.table[piece]
     const there = this.at(place)
@@ -93,7 +86,13 @@ export class Gear {
     if (there !== null && there !== piece) {
       this.hatch.push(there)
     }
+    if (there !== piece && ROW.includes(place)) {
+      this.taken = place
+    }
     this.worn[place] = piece
+    if (this.at(this.taken) === null) {
+      this.taken = ROW[0]
+    }
     this.changed = true
     return true
   }
@@ -152,7 +151,7 @@ export class Gear {
         delete worn[place]
       }
     }
-    return { worn, stage: { ...this.stages }, hatch: [...this.hatch] }
+    return { worn, stage: { ...this.stages }, hatch: [...this.hatch], ...(this.taken === ROW[0] ? {} : { inHand: this.taken }) }
   }
 
   restore(kept: GearState | undefined): void {
@@ -160,7 +159,8 @@ export class Gear {
     this.worn = { ...kept?.worn }
     this.stages = { ...kept?.stage }
     this.hatch = [...(kept?.hatch ?? [])]
-    this.taken = null
     this.dress()
+    const { inHand } = kept ?? {}
+    this.taken = inHand !== undefined && this.at(inHand) !== null ? inHand : ROW[0]
   }
 }

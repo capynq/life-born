@@ -202,6 +202,25 @@ export class NearScreen extends Screen {
     }
   }
 
+  /* A sheet made for `from` points a cell, laid down in as many as there are now. Its corner is in its own points, from the point `ax`, `ay` of that cell. */
+  stretch(x: number, y: number, [ax, ay]: readonly [number, number], [left, top]: readonly [number, number], { w, h, cells, box }: Sheet, from: number, share = 1): void {
+    this.flush()
+    const { fine, wide, high, px32 } = this
+    const [i0, j0, k] = [x * fine + this.dx + ax, y * fine + this.dy + ay, from / fine]
+    const to = Math.min(wide, i0 + Math.ceil(((box?.i1 ?? w) + left) / k))
+    const end = Math.min(high, j0 + Math.ceil(((box?.j1 ?? h) + top) / k))
+    for (let j = Math.max(0, j0 + Math.floor(((box?.j0 ?? 0) + top) / k)); j < end; j++) {
+      const v = Math.floor((j - j0 + 0.5) * k) - top
+      for (let i = Math.max(0, i0 + Math.floor(((box?.i0 ?? 0) + left) / k)); i < to; i++) {
+        const u = Math.floor((i - i0 + 0.5) * k) - left
+        const c = u < 0 || v < 0 || u >= w || v >= h ? 0 : cells[v * w + u]
+        if (c !== 0) {
+          px32[j * wide + i] = blended(px32[j * wide + i], c, Math.round((c >>> 24) * Math.min(1, share)))
+        }
+      }
+    }
+  }
+
   /* `ink` on so many points, clipped at the rim. */
   block(i: number, j: number, w: number, h: number, ink: number, a: number): void {
     const { wide, px32 } = this

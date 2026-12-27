@@ -27,4 +27,4 @@ A burning rock now and then over a village he knows, and the glove that answers 
 
 ## The glove (`src/story/glove`)
 
-A row in `gear/pieces.constants.ts`; it lies before the first village until he takes it (`gloveFind.ts`). `palm.ts` holds the press: the core's `Use` grips a stand-in for the thing, light gathers (`charge`), and full or let go it leaves as a `wave.ts`, which strikes when it gets there. People are pushed only when he took it in hand by its number, after the core's wind-up.
+A row in `gear/pieces.constants.ts`; it lies before the first village until he takes it (`gloveFind.ts`). `palm.ts` holds the press: the core's `Use` grips a stand-in for the thing, light gathers (`charge`), and full or let go it leaves as a `wave.ts`, which strikes when it gets there. People are pushed only while it is in his hand, by a held press and after the core's wind-up.

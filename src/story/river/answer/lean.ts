@@ -1,6 +1,8 @@
 import { TAU } from '../../base/math'
 import type { Input } from '../../flight/input'
 import { KEYS } from '../../flight/keys.constants'
+import type { Works } from '../../hands/works'
+import type { Afoot } from '../../land/afoot'
 import { FORE } from '../../land/ground/ground.constants'
 import type { Cell, Here } from '../../land/here'
 import type { Pilot } from '../../land/pilot/pilot'
@@ -8,6 +10,9 @@ import type { Will } from '../../land/will'
 import { apart } from '../../village/lay/lie'
 import { LEAN, PLUG } from '../river.constants'
 import type { Stone } from './stone'
+
+/* Whether he can lean on a thing: with both feet on the ground, and nothing in his arms or on his rope. */
+export const isFree = ({ springs }: Pick<Afoot, 'springs'>, { hands, line }: Works): boolean => hands.held.item === null && !line.ride.on && !springs.away && line.held === null
 
 /* His bare shoulder: walking into the stone, or a press held on it, pushes it. With the glove on it is the glove that does, and ice wants the torch: the tool's key then only turns him to it, so that they find it. */
 export class Lean {

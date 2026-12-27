@@ -1,6 +1,8 @@
 import type { Screen } from '../base/screen'
 import { mix, smooth } from '../base/math'
 import { Soft } from '../base/soft'
+import { Beasts } from '../beasts/beasts'
+import { companyOf } from '../beasts/company'
 import { Danger } from '../danger/danger'
 import { Deeds } from '../deeds/deeds'
 import { DEEDS } from '../deeds/deeds.constants'
@@ -33,7 +35,7 @@ import { Villages } from '../village/villages'
 import { pullOf } from '../leap/gravity'
 import { Glass, type Holder } from '../scan/glass'
 import { noYard } from '../hands/yard/yard'
-import { Lean } from '../river/answer/lean'
+import { isFree, Lean } from '../river/answer/lean'
 import { RiverAnswers } from '../river/answer/riverAnswers'
 import { RiverBook } from '../river/keep/book'
 import { RiverLog } from '../river/keep/log'
@@ -90,6 +92,7 @@ export class LandScene implements Scene {
   fall: Fall | null = null
   readonly puffs = new Puffs()
   readonly tracks = new Tracks()
+  readonly beasts = new Beasts(this.here, this.puffs, this.tracks)
   readonly lands: Lands
   readonly villages: Villages
   readonly voyage: Voyage
@@ -130,6 +133,7 @@ export class LandScene implements Scene {
     this.fire = new Fire(this.here, this.ship, ports.input)
     const { here, ship, puffs, tracks, spread } = this
     this.works = new Works({ here, ship, puffs, tracks, needs, finds, gear, pilot: this.afoot.pilot, yard: noYard(), water: (at) => waterAt(here, spread.patches, this.news, at), sow: (at) => spread.wade(at, this.news), worldOf: (limb) => ports.worldOf(limb), folk: this.villages.folk })
+    this.beasts.wreck = () => this.works.bench.yard.wreck
     this.table = new HandTable(this.works.bench, this.works.hands.loose)
     this.glass = new Glass(this.works, ports.input)
     this.shores = new Shores(this.here, this.villages.folk, (who, by) => this.wrong(who, by, true))
@@ -224,6 +228,7 @@ export class LandScene implements Scene {
     }
     this.lands.step(dt, this.news.prep, this.ship, this.news.turn)
     this.villages.step(dt, this.guests, this.board.dream, this.board.sleep.asleep)
+    this.beasts.step(dt, companyOf(this.guests, this.danger))
     this.rivers.step(dt, this.spread.shown(this.news), this.phase === 'foot' ? this.afoot.pilot : null)
     this.shores.step(dt, this.rivers.live)
     this.starless.step(this.news.star === 'burns' ? 0 : 1, dt)
@@ -360,7 +365,7 @@ export class LandScene implements Scene {
 
   private foot(dt: number, told: Will): Trim {
     const will = this.voyage.seeks(told) ? { ...told, click: null } : told
-    if (this.works.hands.held.item === null && this.lean.step(dt, this.rivers.stone, will, this.ports.input, this.afoot.pilot)) {
+    if (isFree(this.afoot, this.works) && this.lean.step(dt, this.rivers.stone, will, this.ports.input, this.afoot.pilot)) {
       this.works.hands.drop()
       return { ...STILL, door: 1 }
     }

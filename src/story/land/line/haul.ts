@@ -7,6 +7,7 @@ import { FORE, WET } from '../ground/ground.constants'
 import type { Cell, Here } from '../here'
 import type { Drift } from './heavy/drift'
 import { HAUL, MASS } from './line.constants'
+import type { Souls } from './souls'
 
 /* Something the rope draws to him, whatever it is: how heavy, how wide, how high the hook sits on it, and where it may go. */
 export interface Haul {
@@ -110,7 +111,7 @@ export function driftHaul(here: Here, k: Drift): Haul {
 }
 
 /* One who treads water, and is let go of where he can stand. */
-export function soulHaul(here: Here, who: Person, saved: () => void): Haul {
+export function soulHaul(here: Here, who: Person, souls: Pick<Souls, 'tows' | 'rescued'>): Haul {
   return {
     what: who,
     mass: MASS.soul,
@@ -125,9 +126,9 @@ export function soulHaul(here: Here, who: Person, saved: () => void): Haul {
       }
     },
     lasts: () => who.swims,
-    begins: () => undefined,
+    begins: () => souls.tows(who),
     comes() {
-      saved()
+      souls.rescued(who)
       return true
     },
     ends: () => undefined,

@@ -5,7 +5,6 @@ import { Use } from '../force/use'
 import { Gear, type Picked } from '../gear/gear'
 import { takesLine } from '../land/line/find/find'
 import { don } from '../glove/gloveFind'
-import { LINE } from '../line/line.constants'
 import { isGlove, Palm } from '../glove/palm'
 import { isPiece, type Piece } from '../grow/grown'
 import type { Cell } from '../land/here'
@@ -110,7 +109,6 @@ export class Hands {
     this.halt()
     this.palm.clear()
     this.answerers.clear()
-    this.gear.putAway()
     this.nearby.clear()
   }
 
@@ -307,13 +305,11 @@ export class Hands {
     if (!r.held) {
       this.release()
     }
-    /* A load in his arms puts gear away, but for the line, which hangs at his hip. */
+    /* A load in his arms goes before the gear, which waits in its place. */
     if (this.held.item !== null) {
-      if (this.gear.chosen !== LINE) {
-        this.gear.putAway()
-      }
       this.use.end()
-    } else if (r.pick !== undefined && r.pick >= 0) {
+    }
+    if (r.pick !== undefined && r.pick >= 0) {
       this.gear.choose(r.pick)
     }
     let did = r.pressed && !this.busy && this.deed()
