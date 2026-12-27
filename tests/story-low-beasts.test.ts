@@ -7,12 +7,9 @@ import { apart } from '../src/story/village/lay/lie'
 import { BEASTLY } from '../src/story/hands/things/strewn'
 import { amongBeasts, MEADOW } from './helpers/storyBeasts'
 import { withWorker } from './helpers/storyGround'
-import { aboard } from './helpers/storyLow'
+import { aboard, flies, inWorld, WAYS } from './helpers/storyLow'
 import { changes, seenOf } from './helpers/storySeen'
 
-const WAYS = [['KeyD', 'KeyA'], ['KeyA', 'KeyD'], ['KeyW', 'KeyS'], ['KeyS', 'KeyW']] as const
-
-const inWorld = ({ here }: LandScene, { col, row }: { col: number; row: number }) => ({ col: col + here.ground!.at.col, row: row + here.ground!.at.row })
 const names = (herds: readonly Herd[]): string[] => herds.map((k) => `${k.spot}/${k.which}`).sort()
 
 /* Whether that place of the world is in the picture. */
@@ -21,22 +18,6 @@ function isSeen({ here, near, camera }: LandScene, { col, row }: { col: number; 
   const eye = camera.middle(here.ground!, near)
   const half = near.halfAt(near.whole)
   return Math.abs(col - at.col - eye.col) < half.x && Math.abs(row - at.row - eye.row) < half.y
-}
-
-/* She flies until `spots` other grounds were under her; `each` is asked in every frame, with whether she has just crossed. */
-function flies({ scene, go, press, free }: ReturnType<typeof aboard>, code: string, spots: number, each: (crossed: boolean) => void = () => undefined): void {
-  free()
-  press(code)
-  let on = scene.here.ground!.spot
-  let n = 0
-  go(60, () => {
-    const now = scene.here.ground!.spot
-    n += now === on ? 0 : 1
-    each(now !== on)
-    on = now
-    return n >= spots
-  })
-  expect(n).toBe(spots)
 }
 
 describe('herds as she flies over the end of a ground', () => {

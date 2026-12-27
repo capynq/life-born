@@ -3,7 +3,7 @@ import type { Screen } from '../../base/screen'
 import { airLegs } from '../../leap/airPose'
 import { springRows } from '../../leap/paintSprings'
 import type { Pilot } from '../../land/pilot/pilot'
-import { BODY, GLASS_LIGHT, INKS, LEGS, OUTLINE, type Facing } from '../../land/pilot/pilot.constants'
+import { ASTRIDE, BODY, GLASS_LIGHT, INKS, LEGS, OUTLINE, type Facing } from '../../land/pilot/pilot.constants'
 import { EDGE, FOOT, GROWN, HAIR, LEG, LEGS as STEPS, PLAIN, SKINS } from '../../village/folk/folk.constants'
 import { paintRole } from '../../village/roles/paintRole'
 import type { Role } from '../../village/roles/role'
@@ -22,6 +22,8 @@ interface Pose {
   springs?: boolean
   /* Bent down on his knees. */
   bent?: boolean
+  /* On the back of a beast. */
+  sits?: boolean
 }
 
 /* The rows of a figure with his feet at y, in an outline. */
@@ -58,18 +60,19 @@ function raised(rows: readonly string[], side: boolean): string[] {
 }
 
 /* The pilot himself, his feet at x, y. */
-export function hero({ s }: Stage, x: number, y: number, { face = 'side', gait = 0, left = false, arms = false, lift, springs = false, bent = false }: Pose = {}): void {
+export function hero({ s }: Stage, x: number, y: number, { face = 'side', gait = 0, left = false, arms = false, lift, springs = false, bent = false, sits = false }: Pose = {}): void {
   const kind = face === 'side' ? 'side' : 'front'
   const step = Math.floor(gait * 4) % 4
-  const legs = lift === undefined ? LEGS[kind][step] : airLegs({ face, lift } as Pilot)
+  const legs = sits ? ASTRIDE[kind] : lift === undefined ? LEGS[kind][step] : airLegs({ face, lift } as Pilot)
   const rows = [...BODY[face], ...legs.slice(bent ? 2 : 0)]
   if (springs) {
     rows.push(...springRows(rows[rows.length - 1], { aloft: lift !== undefined, bend: bent ? 1 : 0 } as Pilot))
   }
   const up = gait > 0 && step % 2 === 1 ? 1 : 0
-  rowsOn(s, arms ? raised(rows, face === 'side') : rows, INKS, OUTLINE, x, y - up, left)
+  const tucked = sits ? LEGS[kind][0].length - legs.length : 0
+  rowsOn(s, arms ? raised(rows, face === 'side') : rows, INKS, OUTLINE, x, y - up - tucked, left)
   if (face !== 'back') {
-    s.glow(x + (face === 'side' ? (left ? -3 : 3) : 0), y - rows.length + 5 - up, 9, GLASS_LIGHT, 0.4, 4)
+    s.glow(x + (face === 'side' ? (left ? -3 : 3) : 0), y - rows.length + 5 - up - tucked, 9, GLASS_LIGHT, 0.4, 4)
   }
 }
 

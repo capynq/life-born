@@ -2,6 +2,7 @@ import type { Picked } from '../../gear/gear'
 import { FORE } from '../../land/ground/ground.constants'
 import { NAY } from '../../land/pilot/pilot.constants'
 import { LINE } from '../../line/line.constants'
+import { ROD } from '../../rod/rod.constants'
 import { apart } from '../../village/lay/lie'
 import { seenAt } from '../bench'
 import { goWeld } from '../errands'
@@ -12,7 +13,7 @@ import { Melting } from '../weld/melting'
 /* What F would do now, with the tool he holds: the hints ask it, and the key runs it. */
 export interface ToolDeed {
   /* `goes`: he only walks to an open seam. */
-  does: 'line' | 'gear' | 'weld' | 'goes' | 'nothing'
+  does: 'line' | 'rod' | 'gear' | 'weld' | 'goes' | 'nothing'
   /* Which gear, and on what. */
   got?: Picked
   run(): void
@@ -40,7 +41,7 @@ export const otherTool = ({ gear }: Hands): boolean => gear.chosen !== LINE
 /* Whether F is for something else than the line now: with the line in hand only a seam or what falls on him. */
 export const toolTaken = (h: Hands): boolean => h.busy || otherTool(h) || toolDeed(h).does !== 'line'
 
-/* The gear for what is where he stands or looks. A seam within reach of the torch is welded first, unless the tool in hand answers another thing; near her, it goes to a seam that is open. The line is shot save where a seam is in reach or something falls on him. */
+/* The gear for what is where he stands or looks. A seam within reach of the torch is welded first, unless the tool in hand answers another thing; near her, it goes to a seam that is open. The line is shot and the rod raised save where a seam is in reach or something falls on him. */
 export function toolDeed(h: Hands, look = h.bench.pilot.look): ToolDeed {
   const { gear, torch, shoots, held, bench: { pilot } } = h
   const laden = held.item !== null
@@ -48,6 +49,14 @@ export function toolDeed(h: Hands, look = h.bench.pilot.look): ToolDeed {
   const seam = laden ? undefined : torch.within
   if (shoots !== null && !otherTool(h) && now?.target.atOnce !== true && seam === undefined) {
     return { does: 'line', run: shoots }
+  }
+  if (gear.chosen === ROD && now?.target.atOnce !== true && seam === undefined) {
+    return { does: 'rod', run: () => {
+      if (laden && h.rod.ready) {
+        h.lay()
+      }
+      h.rod.raise(h.use)
+    } }
   }
   if (now !== null) {
     return { does: 'gear', got: now, run: () => {

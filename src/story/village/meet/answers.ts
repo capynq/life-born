@@ -6,11 +6,12 @@ import type { Cell, Here } from '../../land/here'
 import { apart } from '../lay/lie'
 import type { Folk } from '../folk/folk'
 import type { Person } from '../folk/person'
+import { STUNS } from '../../rod/rod.constants'
 import { WHO } from './meet.constants'
 
-const answered = (force: Force): boolean => force === 'push' || force === 'heat'
+const answered = (force: Force): boolean => force === 'push' || force === 'heat' || force === 'shock'
 
-/* The people, as they answer a push and heat: they live, so only the core strikes them. */
+/* The people, as they answer a push, heat and a shock: they live, so only the core strikes them. */
 export class FolkAnswers implements Answerer {
   constructor(private readonly here: Here, private readonly folk: Pick<Folk, 'places'>, private readonly wronged: (who: Person, by: By, careless: boolean) => void) {}
 
@@ -54,6 +55,9 @@ export class FolkAnswers implements Answerer {
 
   /* Noted once for what is done to him, once more where the stranger adds to what the world did, and once more where his hand follows what was only careless. */
   private strike(who: Person, blow: Blow, dt: number): void {
+    if (blow.force === 'shock' && blow.strength < STUNS) {
+      return
+    }
     const was = who.hurt
     if (was === undefined || (was.by === 'world' && blow.by !== 'world') || (isMeant(blow) && was.meant !== true)) {
       this.wronged(who, blow.by, blow.by !== 'world' && !isMeant(blow))

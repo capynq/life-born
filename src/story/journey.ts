@@ -21,6 +21,7 @@ import { GLOVE, GLOVE_PLACE } from './glove/glove.constants'
 import type { Act } from './hints/cue'
 import { Beacon } from './hints/road/beacon'
 import { LINE, LINE_PLACE } from './line/line.constants'
+import { ROD, ROD_PLACE } from './rod/rod.constants'
 import type { Input } from './flight/input'
 import { Flight } from './flight/flight'
 import type { Needs } from './flight/needs'
@@ -116,6 +117,8 @@ export class Journey {
   rockFirst = false
   /* He wears his line from the start. */
   lineFirst = false
+  /* And the spark rod with it. */
+  rodFirst = false
   /* The people of a star that has a yard. */
   makersOf: (sysId: number) => Makers | null
   readonly voyage: Voyage
@@ -310,6 +313,9 @@ export class Journey {
     }
     if (this.lineFirst) {
       this.gear.wear(LINE, LINE_PLACE)
+    }
+    if (this.rodFirst) {
+      this.gear.wear(ROD, ROD_PLACE)
     }
     const wet = wetWorldOf(system, cradle.wet)
     this.stay = { cradle, since, turn: () => (wet === undefined ? null : globes.turnOf(wet.id)), scene, landings, watch, finds, news, backdrop: new Backdrop() }

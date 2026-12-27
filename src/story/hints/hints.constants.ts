@@ -16,7 +16,7 @@ export interface Way {
   or?: Key
 }
 
-export type Sign = 'drop' | 'spark' | 'moon' | 'up' | 'down' | 'eye' | 'ship' | 'flame' | 'arc' | 'rounds' | 'stars' | 'leap' | 'hammer' | 'flower' | 'wave' | 'flask' | 'home' | 'isle' | 'man' | 'hook' | 'plate' | 'rest'
+export type Sign = 'drop' | 'spark' | 'moon' | 'up' | 'down' | 'eye' | 'ship' | 'flame' | 'arc' | 'rounds' | 'stars' | 'leap' | 'hammer' | 'flower' | 'wave' | 'flask' | 'home' | 'isle' | 'man' | 'hook' | 'plate' | 'rest' | 'bolt'
 
 export interface Manner {
   mouse: Way
@@ -61,10 +61,13 @@ export const MANNERS: Record<Act, Manner> = {
   cling: { mouse: { key: 's', how: 'hold' }, keys: { key: 's', how: 'hold' }, sign: 'down' },
   dock: { mouse: { key: 'e', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'ship' },
   line: { mouse: { key: 'f', how: 'hold', and: 'wasd' }, keys: { key: 'f', how: 'hold', and: 'wasd' }, sign: 'hook' },
+  shock: { mouse: { key: 'f', how: 'hold', and: 'wasd' }, keys: { key: 'f', how: 'hold', and: 'wasd' }, sign: 'bolt' },
   reel: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'hook' },
   melt: { mouse: { key: 'left', how: 'move' }, keys: { key: 'f', how: 'hold' }, sign: 'spark' },
   steer: { mouse: { key: 'wasd', how: 'hold' }, keys: { key: 'wasd', how: 'hold' }, sign: 'home' },
   visit: { mouse: { key: 'left', how: 'press' }, keys: { key: 'wasd', how: 'hold' }, sign: 'home' },
+  bound: { mouse: { key: 'space', how: 'press' }, keys: { key: 'space', how: 'press' }, sign: 'arc' },
+  dismount: { mouse: { key: 'e', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
 }
 
 /* Several keys that are drawn as one. */
@@ -74,7 +77,7 @@ export const TOGETHER: Partial<Record<Key, readonly Key[]>> = { wasd: ['w', 'a',
 export const NUMBERS = ['1', '2', '3', '4'] as const satisfies readonly Key[]
 
 /* The tool he holds, as it stands beside its key. */
-export const TOOL_SIGNS: Readonly<Partial<Record<string, Sign>>> = { torch: 'spark', glove: 'wave', ball: 'drop' }
+export const TOOL_SIGNS: Readonly<Partial<Record<string, Sign>>> = { torch: 'spark', glove: 'wave', ball: 'drop', rod: 'bolt' }
 
 /* Held on a world she flies there and looks at it on the way. */
 export const ON_WORLD: Way = { key: 'left', how: 'hold' }
@@ -116,6 +119,7 @@ export const LINES: Record<Place, readonly Told[]> = {
   low: [{ key: 'wasd', word: 'fly', mouse: 'left' }, { key: 'space', word: 'land' }, { key: 'shift', word: 'up' }, { key: 'f', word: 'fire' }, { key: 'q', word: 'scan', mouse: 'right' }, { key: 'zoom', word: '', mouse: 'wheel' }],
   foot: [{ key: 'wasd', word: 'walk', mouse: 'left' }, { key: 'e', word: 'hand', mouse: 'left' }, { key: 'f', word: '' }, { key: 'q', word: 'scan', mouse: 'right' }, { key: 'zoom', word: '', mouse: 'wheel' }, { key: 'i', word: 'ship' }],
   sprung: [{ key: 'wasd', word: 'walk', mouse: 'left' }, { key: 'space', word: 'leap', mouse: 'left' }, { key: 'e', word: 'hand', mouse: 'left' }, { key: 'f', word: '' }, { key: 'q', word: 'scan', mouse: 'right' }, { key: 'zoom', word: '', mouse: 'wheel' }, { key: 'i', word: 'ship' }],
+  rides: [{ key: 'wasd', word: 'ride' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'off' }, { key: 'q', word: 'scan', mouse: 'right' }, { key: 'zoom', word: '', mouse: 'wheel' }, { key: 'i', word: 'ship' }],
   aboard: [{ key: 'wasd', word: 'lift' }, { key: 'e', word: 'out', mouse: 'left' }, { key: 'shift', word: 'up', mouse: 'left' }, { key: 'space', word: 'sleep', mouse: 'left' }, { key: 'zoom', word: '', mouse: 'wheel' }],
   asleep: [{ key: 'space', word: '' }, { key: 'e', word: 'wake' }],
   whole: [{ key: 'wasd', word: 'fly', mouse: 'left' }, { key: 'zoom', word: 'back', mouse: 'wheel' }, { key: 'm', word: 'stars' }],
@@ -183,6 +187,7 @@ export const SIGNS: Record<Sign, { rows: readonly string[]; c: RGB }> = {
   rest: { rows: ['###.###', '###.###', '###.###', '###.###', '###.###', '###.###', '###.###'], c: [130, 236, 232] },
   wave: { rows: ['#....#...##..', '.#....#..####', '..#....#.####', '..#....#.####', '..#....#.####', '.#....#..####', '#....#...##..'], c: [150, 236, 246] },
   hook: { rows: ['.......##', '......##.', '.....##..', '#...##...', '#..##....', '#.##....#', '###....##', '.######..', '..####...'], c: [255, 206, 112] },
+  bolt: { rows: ['....###', '...###.', '..###..', '.######', '....##.', '...##..', '..##...', '.##....', '.#.....'], c: [186, 170, 255] },
   home: { rows: ['.....#...', '......#..', '.....#...', '...##....', '..####...', '.######..', '########.', '.##..##..', '.##..##..'], c: [255, 214, 140] },
   isle: { rows: ['..##.##..', '.#.###.#.', '....#....', '....#....', '...###...', '.#######.', '.........', '##..##..#', '..##..##.'], c: [190, 232, 132] },
   leap: { rows: ['........#..', '........#..', '###...#####', '.......###.', '####...###.', '......##.##', '.###.......'], c: [255, 232, 170] },

@@ -54,7 +54,7 @@ function inkOf(q: Pilot, rows: readonly string[], sunk: number): Ink {
 }
 
 function rowsOf(q: Pilot, legs: readonly string[], bent: boolean): string[] {
-  return q.spent ? [...spentOf(q)] : [...shaken(BODY[q.face], q.nay), ...legs.slice(bent ? 2 : 0)]
+  return q.spent || q.down > 0 ? [...spentOf(q)] : [...shaken(BODY[q.face], q.nay), ...legs.slice(bent ? 2 : 0)]
 }
 
 function shadow(p: Screen, x: number, y: number, sun: SunWay): void {

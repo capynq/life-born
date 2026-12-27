@@ -15,20 +15,20 @@ export const DOERS: ReadonlySet<Key> = new Set<Key>(['e', 'f', 'q', 'i', 'm', 's
 const ALL: readonly Key[] = [...DOERS]
 export const ALSO: Partial<Record<Place, readonly Key[]>> = {
   none: ALL, waits: ALL, asleep: ALL, drift: ['w' as const, 'shift', 'space'], cold: ['shift', 'space'],
-  down: ['m'], low: ['m', 'i'], foot: ['m'], sprung: ['m'], aboard: ['m', 'i'], whole: ['space', 'shift', 'i'], held: ['i', 'q'], map: ['space'],
+  down: ['m'], low: ['m', 'i'], foot: ['m'], sprung: ['m'], rides: ['m'], aboard: ['m', 'i'], whole: ['space', 'shift', 'i'], held: ['i', 'q'], map: ['space'],
 }
 
 /* The long lines begin short: which of their keys wait, and after which of these acts they come if they were not used or shown before. */
 export const GROWS: ReadonlySet<Place> = new Set<Place>(['fly', 'over', 'by', 'foot', 'sprung'])
 const LOW = ['air/low', 'fuel/low', 'hull/low'] as const
 export const JOINS: Partial<Record<Key, readonly string[]>> = {
-  shift: ['go', 'land'], q: ['scan', ...LOW], i: LOW, zoom: ['whole', 'walk'], m: ['whole'], e: ['take', 'scoop', 'land', 'dock'], f: ['weld', 'melt', 'fling', 'douse', 'line', 'crack', 'lead'], space: ['key/shift', 'spring'],
+  shift: ['go', 'land'], q: ['scan', ...LOW], i: LOW, zoom: ['whole', 'walk'], m: ['whole'], e: ['take', 'scoop', 'land', 'dock'], f: ['weld', 'melt', 'fling', 'douse', 'line', 'crack', 'lead', 'shock'], space: ['key/shift', 'spring'],
 }
 /* So many keys stand in the line at once. One that serves by what is before him stays so many seconds longer; one pressed so often he knows well, and it gives way to the others. */
 export const FEW = { most: 3, stays: 4, well: 8 } as const
 /* These keys stand in the line only where there is something for them: always in these places, else while one of the acts of the key is offered. */
 export const SERVES: Partial<Record<Key, readonly Place[]>> = {
-  e: ['over', 'by', 'held', 'aboard', 'asleep'], f: ['low', 'hull', 'mast'], q: ['map', 'stars'], m: ['whole', 'map', 'stars', 'gaze', 'held'], zoom: ['waits', 'whole', 'held', 'foot', 'sprung', 'low', 'aboard', 'hull', 'drawn'],
+  e: ['over', 'by', 'held', 'aboard', 'asleep', 'rides'], f: ['low', 'hull', 'mast'], q: ['map', 'stars'], m: ['whole', 'map', 'stars', 'gaze', 'held'], zoom: ['waits', 'whole', 'held', 'foot', 'sprung', 'rides', 'low', 'aboard', 'hull', 'drawn'],
 }
 /* So long one that joins is lit. */
 export const JOINED_S = 1.2

@@ -9,6 +9,8 @@ import { seam } from './closeUp'
 import { BORNE, hero, person } from './figures'
 import { DANGER } from './dangerFilms'
 import { RIVER, type Turned } from '../../river/hints/films'
+import { BORNE_ON } from '../../beasts/hints/film'
+import { LEAPS_ON } from '../../rod/hints/film'
 import { SWINGS } from '../../land/line/hints/film'
 import { BRAKES } from './sky/brake'
 import { DOCKS } from './sky/dock'
@@ -51,6 +53,7 @@ export const FILMS: Record<Act | Variant, Film> = {
   brake: BRAKES,
   steer: STATION.hullSteer,
   line: SWINGS,
+  shock: LEAPS_ON,
   reel: STATION.hullTake,
   lead: RIVER.thaw,
 
@@ -117,6 +120,7 @@ export const FILMS: Record<Act | Variant, Film> = {
   ...SKIM,
   ...RIVER,
   ...STATION,
+  ...BORNE_ON,
 
   take: { lasts: 3, down: [0.26, 0.38], still: [0.2, 0.75], play: (k) => {
     const f = k.at(0.34, 0.6)

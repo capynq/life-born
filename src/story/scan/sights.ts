@@ -31,7 +31,7 @@ const poolSight = (at: { x: number; y: number }, kind: Pool, cover: Sight['cover
 })
 
 /* What is in it. */
-const HOLDS: Record<Exclude<Load, 'iron' | 'hoops' | 'glove' | 'line' | Piece>, Pool> = { water: 'water', jar: 'water', green: 'green', sheaf: 'green', gourd: 'green' }
+const HOLDS: Record<Exclude<Load, 'iron' | 'hoops' | 'glove' | 'line' | 'rod' | Piece>, Pool> = { water: 'water', jar: 'water', green: 'green', sheaf: 'green', gourd: 'green' }
 
 function thingSight(k: Thing, y: number): Sight {
   const at = { x: k.col, y: y - (k.air?.z ?? 0) - 2 }
@@ -43,6 +43,9 @@ function thingSight(k: Thing, y: number): Sight {
   }
   if (k.kind === 'line') {
     return { ...at, id: 'line', rx: 9, ry: 7, model: 'pod', seed: 0, c: GLASS, word: WORDS.line }
+  }
+  if (k.kind === 'rod') {
+    return { ...at, y: at.y - 10, id: 'rod', rx: 7, ry: 13, model: 'pod', seed: 0, c: GLASS, word: WORDS.rod }
   }
   if (isPiece(k.kind)) {
     return { ...at, id: `piece-${k.kind}`, rx: 9, ry: 8, model: k.kind, seed: 0, c: GLASS, word: WORDS[k.kind] }

@@ -1,3 +1,4 @@
+import type { Gear } from '../../src/story/gear/gear'
 import type { RigPrep } from '../../src/render/closeBodyRig'
 import { Input } from '../../src/story/flight/input'
 import { Needs } from '../../src/story/flight/needs'
@@ -90,10 +91,10 @@ export const FALL: Fall = {
 const step = 1 / 30
 
 /* A landing as the page runs it, without a picture: `news` is what the sim says from now on. */
-export function landing(worker: () => SlowWorker, first: News = quietNews(), fall: Fall = FALL) {
+export function landing(worker: () => SlowWorker, first: News = quietNews(), fall: Fall = FALL, gear?: Gear) {
   const input: Input = Object.assign(Object.create(Input.prototype), { mx: 0, my: 0, held: false, aim: false, clicked: false, seen: true, byMouse: true, fresh: new Set<string>(), keys: new Set<string>() })
   const says = { news: first, ran: [] as (number | null)[] }
-  const ports = { input, needs: new Needs(), dash: { step: () => undefined }, finds: new Finds(noFinds(null)), calm: true, face: () => null, behind: () => undefined, before: () => undefined, pane: () => undefined, sow: () => undefined, runTo: (year: number | null) => void says.ran.push(year), news: () => says.news, done: () => undefined, oldWorld: () => null } as unknown as LandPorts
+  const ports = { input, gear, needs: new Needs(), dash: { step: () => undefined }, finds: new Finds(noFinds(null)), calm: true, face: () => null, behind: () => undefined, before: () => undefined, pane: () => undefined, sow: () => undefined, runTo: (year: number | null) => void says.ran.push(year), news: () => says.news, done: () => undefined, oldWorld: () => null } as unknown as LandPorts
   const scene = new LandScene(ports)
   scene.begin(fall)
   const desk = worker()

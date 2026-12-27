@@ -19,38 +19,13 @@ import { HAND } from '../src/story/village/roles/roles.constants'
 import { offeredTo, takerOf } from '../src/story/village/meet/offer'
 import { apart } from '../src/story/village/lay/lie'
 import type { Hut } from '../src/story/village/village'
-import { farming, landing, peopleWith, quietNews, withWorker } from './helpers/storyGround'
-
-type Landing = ReturnType<typeof landing>
+import { standsBy, type Landing } from './helpers/storyByVillage'
 
 const keys = ({ input }: Landing): Set<string> => (input as unknown as { keys: Set<string> }).keys
 const scarsOf = ({ scene }: Landing): number => (scene.danger.scars as unknown as { list: unknown[] }).list.length
 
 /* He stands by a village, the glove on. */
-function byVillage(what: (l: Landing) => void, worn = true): void {
-  withWorker((worker) => {
-    const l = landing(worker)
-    const { scene, says, go } = l
-    go(40, () => scene.phase === 'foot')
-    const { spot } = scene.here.ground!
-    says.news = quietNews({ people: peopleWith([farming(spot)]), peopled: true, lived: true })
-    scene.afoot.send(null)
-    go(20, () => scene.phase === 'aboard')
-    go(4)
-    go(60, () => scene.here.ground!.hamlets.length > 0 && scene.villages.folk.all.length > 0)
-    /* Out again beside her, by E. */
-    ;(l.input as unknown as { fresh: Set<string> }).fresh.add('KeyE')
-    go(8, () => scene.phase === 'foot')
-    go(1)
-    expect([scene.phase, scene.here.ground!.hamlets.length > 0]).toEqual(['foot', true])
-    const { bench, hands } = scene.works
-    bench.gear = hands.gear
-    if (worn) {
-      hands.gear.wear(GLOVE, GLOVE_PLACE)
-    }
-    what(l)
-  })
-}
+const byVillage = (what: (l: Landing) => void, worn = true): void => standsBy(what, worn ? [GLOVE, GLOVE_PLACE] : null)
 
 /* The pointer goes down on a cell of the picture and stays. */
 function hold({ scene, input }: Landing, x: number, y: number): void {

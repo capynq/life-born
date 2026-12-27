@@ -1,3 +1,4 @@
+import type { RodSeen } from '../../rod/rod'
 import type { Blocked } from '../footing'
 import { FORE, WET } from '../ground/ground.constants'
 import type { Cell, Here } from '../here'
@@ -36,6 +37,10 @@ export class Pilot implements Cell {
   lit = 0
   /* The reel of the line at his hip: how much of the rope is on it. */
   reel: { readonly full: number } | null = null
+  /* The spark rod: whether it is in his hand, how full it is, and how much light leaves it. */
+  rod: RodSeen | null = null
+  /* Seconds he lies felled. */
+  down = 0
   aloft = false
   /* He is on the back of something that goes for him, `climb` over the ground. */
   sits = false
@@ -61,6 +66,7 @@ export class Pilot implements Cell {
     this.nay = 0
     this.bend = 0
     this.spent = false
+    this.down = 0
     this.aloft = false
     this.sits = false
     this.face = 'front'

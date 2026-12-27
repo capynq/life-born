@@ -8,7 +8,7 @@ export interface Seen {
 }
 
 /* All that lies, stands or floats in the picture, by its place in the world, whatever ground is under her; `rim`: what is nearer to the end of the picture is left out. */
-export function seenOf({ here, near, camera, villages, works, beasts }: LandScene, rim = 0): Seen[] {
+export function seenOf({ here, near, camera, villages, works, beasts, currents }: LandScene, rim = 0): Seen[] {
   const g = here.ground!
   const eye = camera.middle(g, near)
   const half = near.halfAt(near.whole)
@@ -26,6 +26,8 @@ export function seenOf({ here, near, camera, villages, works, beasts }: LandScen
     ...all('folk', villages.folk.all.filter((k) => !k.hidden)),
     ...things.flatMap((k) => all(`${k.kind} ${k.id}`, [k])),
     ...beasts.herds.flatMap((h) => h.all.flatMap((k) => all(`beast ${h.spot}/${h.which}/${k.id}${k.dead ? ' dead' : ''}`, [k]))),
+    ...all('lamp', currents.lamps),
+    ...all('scar', currents.burns.scars.map((k) => k.at)),
     ...all('tree', g.trees),
     ...all('boulder', g.stones),
     ...all('islet', g.isles ?? []),

@@ -9,6 +9,8 @@ import { isPiece, type Grown } from '../../grow/grown'
 import { overHomes } from '../../village/homes'
 import { apart } from '../../village/lay/lie'
 import { lineThing } from '../../land/line/find/find'
+import { rodThing } from '../../rod/storm/site'
+import { SITE } from '../../rod/storm/storm.constants'
 import { gloveThing } from '../../glove/gloveFind'
 import type { Gear } from '../../gear/gear'
 import type { Finds, GroundKey } from '../finds'
@@ -150,7 +152,8 @@ export function furnish(g: Ground, prep: Pick<RigPrep, 'look'>, key: GroundKey, 
   const scraps = scrapsOf(g, key, finds, (at) => isOpen(g, at.col, at.row) && !inWreck(wreck, at.col, at.row, 8) && things.every((k) => apart(k, at) > NEAR.apart), from)
   const left = [...things, ...yonderThings(g, key.spot, finds.lore.grown), ...strewn, ...scraps].filter((k) => (isPiece(k.kind) ? !grown.owns(k.kind) : !finds.gone(key, k.id)))
   const both = [...left, ...gloveOf(g, wreck, left, gear)]
-  return { key, wreck, things: [...both, ...lineOf(g, wreck, both, gear)] }
+  const all = [...both, ...lineOf(g, wreck, both, gear)]
+  return { key, wreck, things: [...all, ...(finds.gone(key, SITE.id) ? [] : rodThing(g, key.spot, gear, clearOf(g, wreck, all), from !== undefined))] }
 }
 
 /* Open ground, clear of houses and of all else that lies there. */

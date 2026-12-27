@@ -12,6 +12,7 @@ import { NearScreen } from '../src/story/land/near/nearScreen'
 import { resample } from '../src/story/land/near/resample'
 import { paintLoad, type Load } from '../src/story/hands/things/load'
 import type { Phase } from '../src/story/land/landScene'
+import { CloudShade } from '../src/story/rod/paint/dimmed'
 import type { View } from '../src/story/land/view/groundView'
 import { Afar } from '../src/story/village/afar'
 import { landing, quietNews, withWorker } from './helpers/storyGround'
@@ -82,6 +83,36 @@ describe('the ground from near', () => {
         expect(out.px32.every(isBlue)).toBe(true)
       }
     }
+  })
+
+  test('lies in the shade of a cloud, which goes on with it and goes with it', () => {
+    const near = settled(5)
+    const view = viewOn(near, 400, 300)
+    const on = alone(plain(BLUE))
+    const cloud = (col: number): Grounds => ({ ...on, shade: new CloudShade().under([{ col: col + FLAT.at.col, row: 300 + FLAT.at.row, whole: 1 }]) })
+    const lit = sheetFor(near)
+    new FineGround().lay(lit, on, view, near, [HELD])
+    const ground = new FineGround()
+    const sheet = sheetFor(near)
+    const same = (want: Grounds): boolean => {
+      const other = sheetFor(near)
+      new FineGround().lay(other, want, view, near, [HELD])
+      return sheet.px32.every((c, k) => c === other.px32[k])
+    }
+    const lays = (what: Grounds, frames: number): void => {
+      for (let k = 0; k < frames; k++) {
+        ground.lay(sheet, what, view, near, [HELD])
+      }
+    }
+    lays(cloud(400), 1)
+    const mid = ((near.h * near.fine) >> 1) * sheet.wide + (sheet.wide >> 1)
+    expect((sheet.px32[mid] >>> 8) & 255).toBeLessThan(((lit.px32[mid] >>> 8) & 255) * 0.8)
+    lays(cloud(430), 3)
+    expect(same(cloud(430))).toBe(false)
+    lays(cloud(430), 30)
+    expect(same(cloud(430))).toBe(true)
+    lays(on, 30)
+    expect(same(on)).toBe(true)
   })
 
   test('that is made anew comes cell by cell through the old one, and is never coarse', () => {

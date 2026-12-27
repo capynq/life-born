@@ -1,3 +1,4 @@
+import { hash } from '../base/math'
 import { DEEDS } from '../deeds/deeds.constants'
 import type { Deeds } from '../deeds/deeds'
 import type { Answerer, Blow, By, Force, Target } from '../force/force'
@@ -13,7 +14,7 @@ import type { Hamlet, Hut } from '../village/village'
 import { Away } from './away'
 import { carryBurns, hutOf } from './carried'
 import { hiss } from './hiss'
-import { BURNS, DOUSE, LOSES, REBUILT } from './fire.constants'
+import { BURNS, DOUSE, LOSES, REBUILT, THATCH } from './fire.constants'
 
 export interface Blaze {
   hut: Hut
@@ -139,8 +140,7 @@ export class Fire implements Answerer {
     if (force !== 'water') {
       return null
     }
-    const offOf = ({ hut }: Blaze): number => Math.max(Math.abs(x - hut.col) - hut.hw, Math.abs(y - hut.row + topOf(hut) * 0.7) - topOf(hut) * 0.7)
-    return this.toDouse((k) => offOf(k), DOUSE.round)
+    return this.toDouse(({ hut }) => Math.max(Math.abs(x - hut.col) - hut.hw, Math.abs(y - hut.row + topOf(hut) * 0.7) - topOf(hut) * 0.7), DOUSE.round)
   }
 
   ahead(force: Force, from: Cell): Target | null {
@@ -155,6 +155,9 @@ export class Fire implements Answerer {
   around(force: Force, at: Cell, reach: number): Target[] {
     if (force === 'water') {
       return this.burning.filter(({ hut }) => apart(hut, at) <= reach + hut.r).map((k) => this.target(k.hut, (blow) => this.quench(k, blow.strength)))
+    }
+    if (force === 'shock') {
+      return this.homes.flatMap((home) => home.huts.filter((k) => apart(k, at) <= reach + k.r && !this.lost.has(k)).map((hut) => ({ ...this.target(hut, (blow) => this.sparks(hut, home, blow)), wide: hut.r, poor: true })))
     }
     if (force !== 'heat') {
       return []
@@ -181,6 +184,18 @@ export class Fire implements Answerer {
     this.warm.set(hut, { heat, lit: first })
     if (heat >= 1) {
       this.light(hut, home, first.by, first)
+    }
+  }
+
+  /* A strong spark sets dry thatch alight at once, and only warms the rest. A storm by itself burns nobody's home. */
+  private sparks(hut: Hut, home: Hamlet, blow: Blow): void {
+    if (blow.by === 'world') {
+      return
+    }
+    if (blow.strength >= THATCH.least && hash(hut.seed, 71) < THATCH.dry) {
+      this.light(hut, home, blow.by)
+    } else {
+      this.heat(hut, home, blow, blow.strength > 0 ? THATCH.warms : 0)
     }
   }
 

@@ -17,6 +17,7 @@ function rest(h: Hands): void {
 export function quit(h: Hands): void {
   const { spots, loose, left, hold } = h
   rest(h)
+  h.rod.clear()
   for (const k of [...loose.astray, ...left.gather()]) {
     hold.keep(k)
   }

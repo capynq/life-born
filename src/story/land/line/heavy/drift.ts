@@ -9,6 +9,8 @@ export class Drift implements Cell {
   turn: number
   /* How far it has rolled. */
   roll = 0
+  /* How far it is burnt, 0 to 1. */
+  char = 0
 
   constructor(public col: number, public row: number, readonly is: 'log' | 'lump', readonly r: number, readonly seed: number) {
     this.turn = hash(seed, 3) * TAU

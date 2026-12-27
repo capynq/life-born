@@ -6,7 +6,7 @@ import type { Variant } from './film/films'
 import type { Key, Sign } from './hints.constants'
 
 /* What a hint can show, each an act of the pilot's own hand. */
-export type Act = 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'give' | 'stow' | 'aboard' | 'sleep' | 'lift' | 'rise' | 'out' | 'scan' | 'spring' | 'over' | 'lay' | 'whole' | 'map' | 'leap' | 'read' | 'melt' | 'haul' | 'cling' | 'douse' | 'fling' | 'skim' | 'turn' | 'dock' | 'visit' | 'line' | 'reel' | 'rod' | 'crack' | 'lead' | 'steer' | 'brake'
+export type Act = 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'give' | 'stow' | 'aboard' | 'sleep' | 'lift' | 'rise' | 'out' | 'scan' | 'spring' | 'over' | 'lay' | 'whole' | 'map' | 'leap' | 'read' | 'melt' | 'haul' | 'cling' | 'douse' | 'fling' | 'skim' | 'turn' | 'dock' | 'visit' | 'line' | 'reel' | 'rod' | 'crack' | 'lead' | 'steer' | 'brake' | 'bound' | 'dismount' | 'shock'
 
 /* The one of the four keys that leads there. */
 export type Toward = 'w' | 'a' | 's' | 'd'
@@ -51,8 +51,8 @@ export interface Cue {
   hang?: number
 }
 
-/* Where one is, as far as the keys are concerned; `none` has no keys to show. `whole` is the view of her whole system, `map` the stars with a leap in hand, `stars` without one, `gaze` from the ground. `by`: a station is in her reach; `held`: she lies at a dark station; `hull`: he is out on it, `mast`: on its mast, and `drawn`: a drone has him and he leads it. */
-export type Place = 'none' | 'waits' | 'drift' | 'cold' | 'fly' | 'over' | 'by' | 'down' | 'low' | 'foot' | 'sprung' | 'aboard' | 'asleep' | 'whole' | 'map' | 'stars' | 'gaze' | 'held' | 'hull' | 'mast' | 'drawn'
+/* Where one is, as far as the keys are concerned; `none` has no keys to show. `whole` is the view of her whole system, `map` the stars with a leap in hand, `stars` without one, `gaze` from the ground. `by`: a station is in her reach; `held`: she lies at a dark station; `hull`: he is out on it, `mast`: on its mast, and `drawn`: a drone has him and he leads it; `rides`: a beast bears him. */
+export type Place = 'none' | 'waits' | 'drift' | 'cold' | 'fly' | 'over' | 'by' | 'down' | 'low' | 'foot' | 'sprung' | 'rides' | 'aboard' | 'asleep' | 'whole' | 'map' | 'stars' | 'gaze' | 'held' | 'hull' | 'mast' | 'drawn'
 
 /* The reel of his line: how much of it is wound up, and whether a press too early has just clicked. */
 export interface ReelSeen {
@@ -74,8 +74,8 @@ export interface Talk {
 
 export interface Tells {
   readonly place?: Place
-  /* The piece of gear the tool's key uses now is the chosen one. */
-  readonly gear?: { readonly chosen: string | null; readonly reel?: ReelSeen | null }
+  /* The piece of gear the tool's key uses now is the chosen one; `charge`: the light in his rod. */
+  readonly gear?: { readonly chosen: string | null; readonly reel?: ReelSeen | null; readonly charge?: { readonly full: number } | null }
   /* A key of the place that does nothing there just now: the line does not tell of it. */
   readonly idle?: Key | null
   /* All that can be done now, the most wanted first. */

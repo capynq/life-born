@@ -51,6 +51,9 @@ export const ROAD: readonly Step[] = [
   { act: 'reel', beside: ['dock'] },
   { act: 'steer', beside: [], times: 2 },
   { act: 'line', beside: ['weld'], times: 3 },
+  { act: 'shock', beside: ['weld'], times: 3 },
+  { act: 'bound', beside: [], times: 2 },
+  { act: 'dismount', beside: ['bound'], times: 2 },
 ]
 
 /* Seconds of quiet: in a new place, after his hands were at something, after a deed that was told of, after one he walked away from, and after one he did not follow. */

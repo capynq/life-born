@@ -44,6 +44,12 @@ export interface Target {
   harms?: boolean
   /* A press on it has always meant this: it is not waited for whether the press is held. */
   atOnce?: boolean
+  /* How far it reaches about its place, in cells. */
+  wide?: number
+  /* A spark goes to it before all else, and through it as if it were not there. */
+  metal?: boolean
+  /* A spark goes there only where nothing better is near. */
+  poor?: boolean
   /* Where it is seen in the ground's picture, for what does not stand on the ground. */
   seen?(): { x: number; y: number }
   /* Where a blow would send it. */

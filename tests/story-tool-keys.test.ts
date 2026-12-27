@@ -11,13 +11,14 @@ import { LINES, MANNERS, NUMBERS } from '../src/story/hints/hints.constants'
 import { keyWay } from '../src/story/hints/manner'
 import { QUIET } from '../src/story/hints/road/road.constants'
 import { Puffs } from '../src/story/land/craft/puffs'
+import { WET } from '../src/story/land/ground/ground.constants'
 import type { Shot } from '../src/story/line/shot'
 import { Lore } from '../src/story/lore/lore'
 import { Stone } from '../src/story/river/answer/stone'
 import { landed } from './helpers/hintsRig'
 
 const DT = 1 / 30
-const TOOLS = ['torch', 'glove', 'line'] as const
+const TOOLS = ['torch', 'glove', 'line', 'rod'] as const
 type Tool = (typeof TOOLS)[number]
 type Rig = ReturnType<typeof landed>
 const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4']
@@ -27,6 +28,7 @@ const inHand = (tool: Tool): Rig => {
   const { gear } = r.hands
   gear.wear('glove', 'belt1')
   gear.wear('line', 'belt2')
+  gear.wear('rod', 'belt3')
   gear.choose(ROW.findIndex((place) => gear.at(place) === tool))
   r.pilot.look = Math.PI / 2
   r.go(DT)
@@ -37,7 +39,7 @@ const shotOf = ({ scene }: Rig): Shot => Reflect.get(scene.works.line, 'shot') a
 
 /* What has him now. */
 const doing = (r: Rig): Act | null => {
-  const { torch, use } = r.hands
+  const { torch, use, rod } = r.hands
   const { stone } = r.scene.rivers
   if (torch.flame !== null) {
     return 'weld'
@@ -45,7 +47,7 @@ const doing = (r: Rig): Act | null => {
   if (stone !== null && use.target?.at === stone.at) {
     return stone.ice ? 'crack' : 'turn'
   }
-  return shotOf(r).goes ? 'line' : null
+  return rod.gather !== null ? 'shock' : shotOf(r).goes ? 'line' : null
 }
 
 const press = (r: Rig, code: string): void => {
@@ -98,6 +100,11 @@ const stone = (ice: boolean, away: number) => (r: Rig): void => {
   r.stand({ col: at.col - away, row: at.row })
   r.pilot.look = Math.PI
 }
+const lampBy = (off: number, lit = 0) => (r: Rig): void => {
+  r.stand({ col: r.scene.ship.col + 110, row: r.scene.ship.row + 60 })
+  r.scene.currents.lamps = [{ col: r.pilot.col + off, row: r.pilot.row, high: 25, seed: 1, lit }]
+  r.scene.here.wet = () => WET.land
+}
 const ringed = (r: Rig): void => {
   r.stand({ col: r.scene.ship.col + 110, row: r.scene.ship.row + 60 })
   Object.defineProperty(r.scene.works.line, 'ringed', { get: () => ({ is: 'fast', col: 0, row: 0, up: 0 }), configurable: true })
@@ -105,11 +112,17 @@ const ringed = (r: Rig): void => {
 
 describe('whatever the hint for F says is what F then does', () => {
   const cases: [string, (r: Rig) => void, Record<Tool, string[]>][] = [
-    ['a seam in reach', bySeam, { torch: ['weld f'], glove: ['weld f'], line: ['weld f'] }],
-    ['a seam in reach, and before him what the glove pushes', (r) => { bySeam(r); pushable(r) }, { torch: ['weld f'], glove: ['weld 1'], line: ['weld f'] }],
-    ['a stone he can push', stone(false, 14), { torch: ['turn f'], glove: ['turn f'], line: ['turn 1', 'line f'] }],
-    ['a stone of ice', stone(true, 14), { torch: ['crack f'], glove: ['crack f'], line: ['crack 1', 'line f'] }],
-    ['what the hook would take', ringed, { torch: [], glove: [], line: ['line f'] }],
+    ['a seam in reach', bySeam, { torch: ['weld f'], glove: ['weld f'], line: ['weld f'], rod: ['weld f'] }],
+    ['a seam in reach, and before him what the glove pushes', (r) => { bySeam(r); pushable(r) }, { torch: ['weld f'], glove: ['weld 1'], line: ['weld f'], rod: ['weld f'] }],
+    ['a stone he can push', stone(false, 14), { torch: ['turn f'], glove: ['turn f'], line: ['turn 1', 'line f'], rod: ['turn 1'] }],
+    ['a stone of ice', stone(true, 14), { torch: ['crack f'], glove: ['crack f'], line: ['crack 1', 'line f'], rod: ['crack 1'] }],
+    ['what the hook would take', ringed, { torch: [], glove: [], line: ['line f'], rod: [] }],
+    ['a dead lamp', lampBy(35), { torch: [], glove: [], line: ['line f'], rod: ['shock f'] }],
+    ['a dead lamp whose iron would strike him', lampBy(10), { torch: [], glove: [], line: ['line f'], rod: [] }],
+    ['a dead lamp, and another one beside him', (r) => { lampBy(35)(r); r.scene.currents.lamps = [...r.scene.currents.lamps, { ...r.scene.currents.lamps[0], col: r.pilot.col - 8 }] }, { torch: [], glove: [], line: ['line f'], rod: [] }],
+    ['a dead lamp, and iron beside him that burns already', (r) => { lampBy(35)(r); r.scene.currents.lamps = [...r.scene.currents.lamps, { ...r.scene.currents.lamps[0], col: r.pilot.col - 8, lit: 40 }] }, { torch: [], glove: [], line: ['line f'], rod: [] }],
+    ['a dead lamp, and he in the water', (r) => { lampBy(35)(r); r.scene.here.wet = () => WET.shallow }, { torch: [], glove: [], line: ['line f'], rod: [] }],
+    ['a lamp that burns', lampBy(35, 40), { torch: [], glove: [], line: ['line f'], rod: [] }],
   ]
   for (const [name, lay, keys] of cases) {
     test.each(TOOLS)(`${name}, in his hand the %s`, (tool) => {
@@ -131,7 +144,7 @@ describe('whatever the hint for F says is what F then does', () => {
       expect(r.cue('weld')?.far).toBe(true)
       expect(shown(r)).toEqual(['weld wasd'])
       press(r, 'KeyF')
-      expect(doing(r)).toBe(tool === 'line' ? 'line' : null)
+      expect(doing(r)).toBe(tool === 'line' ? 'line' : tool === 'rod' ? 'shock' : null)
     }
   })
 
@@ -139,6 +152,17 @@ describe('whatever the hint for F says is what F then does', () => {
     const r = inHand('line')
     stone(ice, 45)(r)
     expect(shown(r).filter((k) => k.startsWith(act))).toEqual([`${act} wasd`])
+  })
+
+  test('with the line in hand F goes to what falls on him, and to nothing else about him', () => {
+    for (const atOnce of [true, false]) {
+      const r = inHand('line')
+      const at = { col: r.pilot.col, row: r.pilot.row - 60 }
+      const falls = { at, off: 0, stand: at, near: () => true, atOnce, hit: () => undefined }
+      r.hands.answerers.add({ aim: () => null, ahead: (force) => (force === 'push' ? falls : null) })
+      const deed = toolDeed(r.hands)
+      expect([atOnce, deed.does, deed.got?.use.piece]).toEqual(atOnce ? [true, 'gear', 'glove'] : [false, 'line', undefined])
+    }
   })
 
   test('to ask what F would do with another tool leaves the one in his hand', () => {

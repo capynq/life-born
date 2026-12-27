@@ -10,13 +10,15 @@ import { backOf } from '../body/kind'
 import type { Beast } from '../herd/beast'
 import type { Herd } from '../herd/herd'
 import { FRIGHT } from '../herd/herd.constants'
+import { stunned } from '../../rod/answers/stun'
+import { STUNS } from '../../rod/rod.constants'
 import { blown } from './blown'
 import type { Kept } from './kept'
 import { FELT } from './tools.constants'
 
-const answered = (force: Force): boolean => force === 'push' || force === 'heat' || force === 'water'
+const answered = (force: Force): boolean => force === 'push' || force === 'heat' || force === 'water' || force === 'shock'
 
-/* The beasts, as they answer a push, heat and water: they live, so only the core strikes them. */
+/* The beasts, as they answer a push, heat, a shock and water: they live, so only the core strikes them. */
 export class BeastAnswers implements Answerer {
   constructor(private readonly here: Here, private readonly field: { readonly herds: readonly Herd[] }, private readonly kept: Kept, private readonly loose: Loose, private readonly died: (at: Cell, by: By) => void) {}
 
@@ -69,10 +71,14 @@ export class BeastAnswers implements Answerer {
       this.wets(herd, who)
       return
     }
-    who.hurt = hurtBy(who.hurt, blow, dt)
     herd.scare(blow.at, FRIGHT.lasts)
-    if (blow.force === 'push' && !who.down) {
-      who.led = blown(who, blow, PIECES.glove.strength)
+    if (blow.force === 'shock' && blow.strength < STUNS) {
+      this.loose.dust(who, 3)
+      return
+    }
+    who.hurt = hurtBy(who.hurt, blow, dt)
+    if ((blow.force === 'push' || blow.force === 'shock') && !who.down) {
+      who.led = blow.force === 'shock' ? stunned(who) : blown(who, blow, PIECES.glove.strength)
       this.loose.dust(who, 7)
       if (blow.by === 'pilot') {
         this.kept.feeds(herd, who, -FELT.forgets)

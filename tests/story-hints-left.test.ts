@@ -11,6 +11,7 @@ import { GROUND_CUE, INK, LEADS } from '../src/story/hints/hints.constants'
 import { keyWay } from '../src/story/hints/manner'
 import { paintHint } from '../src/story/hints/paintHints'
 import { BRINGS, FAR, ROAD } from '../src/story/hints/road/road.constants'
+import { Road } from '../src/story/hints/road/road'
 import { FORE } from '../src/story/land/ground/ground.constants'
 import { MAP } from '../src/story/land/spot'
 import { Lore } from '../src/story/lore/lore'
@@ -195,12 +196,63 @@ test('what he lays down was laid down, with someone near too, and what he hands 
   expect(part(() => hands.lay(true))).toEqual(['give'])
 })
 
-test('no tip is for his own legs and hands while a beast bears him', () => {
-  const { scene, input, pilot } = landed()
-  const acts = (): Act[] => new GroundCues(scene, input, () => undefined).cues().map((k) => k.act)
-  expect(acts().length).toBeGreaterThan(0)
-  pilot.sits = true
-  expect(acts()).toEqual([])
+describe('while a beast bears him', () => {
+  const mounted = () => {
+    const r = landed()
+    const who = { aloft: false }
+    r.pilot.sits = true
+    Object.assign(r.scene.dealings.riding, { who })
+    const did: Act[] = []
+    const cues = new GroundCues(r.scene, r.input, (act) => did.push(act))
+    return { ...r, who, did, cues, told: () => cues.cues().map((k) => [k.act, k.need, keyWay(k).key]) }
+  }
+
+  test('he is told that it leaps and how he gets off, and nothing for his own legs and hands', () => {
+    const { told, who } = mounted()
+    expect(told()).toEqual([['bound', undefined, 'space'], ['dismount', undefined, 'e']])
+    who.aloft = true
+    expect(told()).toEqual([])
+  })
+
+  test('both are done once for each leap and each time he gets off, and after two their pictures come no more', () => {
+    const { cues, who, did, pilot } = mounted()
+    for (const aloft of [false, true, true, false, false]) {
+      who.aloft = aloft
+      cues.step(DT)
+    }
+    expect(did.filter((k) => k !== 'land')).toEqual(['bound'])
+    pilot.sits = false
+    cues.step(DT)
+    cues.step(DT)
+    expect(did.filter((k) => k !== 'land')).toEqual(['bound', 'dismount'])
+    const lore = new Lore()
+    const road = new Road(lore)
+    const known = (act: Act, n: number): boolean => {
+      for (let k = 0; k < n; k++) {
+        lore.did(act)
+      }
+      return road.learned(act)
+    }
+    expect([known('bound', 1), known('bound', 1), known('dismount', 1), known('dismount', 1)]).toEqual([false, true, false, true])
+  })
+
+  test('when the world ends he is led to her, and at her ladder told to get off, which is what E does', () => {
+    const { scene, told, says, pilot, cues, hands } = mounted()
+    says.news = { ...says.news, prep: null }
+    Object.defineProperty(scene, 'news', { get: () => says.news, configurable: true })
+    const at = (to: { col: number; row: number }): ReturnType<typeof told> => {
+      Object.assign(pilot, to)
+      for (let k = 0; k < 30; k++) {
+        cues.step(DT)
+        cues.cues()
+      }
+      return told()
+    }
+    expect(at({ col: scene.ship.col + 90, row: scene.ship.row + 50 })).toEqual([['aboard', 'now', 'wasd']])
+    expect(at(hands.spots.stand('hatch'))).toEqual([['dismount', 'now', 'e']])
+    pilot.sits = false
+    expect(told()).toEqual([['aboard', 'now', 'e']])
+  })
 })
 
 test('people beyond this ground: on foot he is led aboard, to those of this ground he walks', () => {

@@ -30,3 +30,5 @@ export const RAIN = { one: 2, after: 21, s: 17, comes: 3.5, beat: 0.8, strength:
 
 /* As it is seen: so many drops, how long and how slanted each is, how fast they fall, how strong, and how much darker the land is under it. */
 export const DROPS = { most: 260, long: 9, slant: 0.28, pace: 520, a: 0.34, splash: 90, dims: 0.2, ink: [176, 206, 232] as RGB, dusk: [30, 40, 66] as RGB } as const
+/* A spark on a roof: how strong it must be, how many roofs are dry enough, and what it warms the others. */
+export const THATCH = { least: 0.5, dry: 0.45, warms: 0.55 } as const

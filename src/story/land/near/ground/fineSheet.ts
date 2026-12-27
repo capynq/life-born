@@ -1,10 +1,12 @@
 import { MAT_AT } from '../../../../render/closer/light/lut'
 import { M } from '../../../../render/closer/mats.constants'
 import { clamp, hash, wrap } from '../../../base/math'
+import { mixes } from '../../../base/mixes'
 import type { Ground } from '../../ground/ground'
 import type { NearScreen } from '../nearScreen'
 import { CELL_BITS, LIGHT_MID } from './detail'
 import { DARK, LIGHT, TILE } from './detail.constants'
+import { Dims, type Shade } from './dims'
 import { STUFF_OF, tiles } from './tiles'
 
 const BED = STUFF_OF[M.wetSand]
@@ -29,6 +31,7 @@ export interface Grounds {
   from?: Ground | null
   was: Ground | null
   show: number
+  shade?: Shade | null
 }
 
 /* So many cells of a ground from (left, top) on. */
@@ -56,6 +59,7 @@ export class FineSheet {
   private rows = new Int32Array(0)
   private cols = new Int32Array(0)
   private shown = new Float32Array(0)
+  private readonly dims = new Dims()
   private readonly beside = new Int32Array(9)
   private readonly rim = new Int32Array(9)
 
@@ -80,6 +84,7 @@ export class FineSheet {
     this.rows = new Int32Array(h).fill(NOWHERE)
     this.cols = new Int32Array(h)
     this.shown = new Float32Array(h)
+    this.dims.size(w, h)
   }
 
   /* Another ground: where it is the same place made anew, what was laid of the old one is turned cell by cell. */
@@ -126,6 +131,11 @@ export class FineSheet {
     }
   }
 
+  /* What hangs over it has moved: a few rows a frame follow. */
+  dim(on: Grounds): void {
+    this.dims.sweep(on.shade ?? null, this.left, this.top, (row, c0, c1) => this.cells(on, row, c0, c1))
+  }
+
   /* One row as it is wanted; true if there was much to do. */
   private row(on: Grounds, row: number): boolean {
     const { left, w, rows, cols, shown } = this
@@ -161,7 +171,7 @@ export class FineSheet {
   }
 
   /* Beyond the ground its outermost cells go on. */
-  private cells({ now, was, show }: Grounds, row: number, c0: number, c1: number): void {
+  private cells({ now, was, show, shade }: Grounds, row: number, c0: number, c1: number): void {
     const { fine, w, beside, inks } = this
     const all = tiles.of(fine)
     const side = TILE * fine
@@ -171,6 +181,7 @@ export class FineSheet {
     const y = row - at.row
     const r = clamp(y, 0, now.h - 1)
     const inside = y > 0 && y < now.h - 1
+    const steps = this.dims.of(shade ?? null, row, c0, c1)
     for (let col = c0; col < c1; col++) {
       const x = col - at.col
       const c = clamp(x, 0, now.w - 1)
@@ -183,7 +194,11 @@ export class FineSheet {
       const bed = g.wet[under] === 0 && (g.sea?.[under] ?? 0) !== 0
       const tex = all[bed ? BED : STUFF_OF[g.tones[o] >> MAT_AT]]
       if (tex !== null) {
-        this.cell((old ? inks.was : null) ?? inks.now, o, about, { tex, t: down + (col & MASK) * fine, d: base + wrap(col, w) * fine })
+        const d = base + wrap(col, w) * fine
+        this.cell((old ? inks.was : null) ?? inks.now, o, about, { tex, t: down + (col & MASK) * fine, d })
+        for (let y = 0; y < fine && steps[col - c0] > 0; y++) {
+          mixes(this.px, d + y * w * fine, d + y * w * fine + fine, shade!.gives[steps[col - c0]])
+        }
       }
     }
   }

@@ -13,11 +13,14 @@ import { SAVE_INTERVAL_MS } from '../src/save/persist'
 import { Kind } from '../src/sim/bodies'
 import { PLACE_KEY } from '../src/story/keep/keep.constants'
 import type { StoryState } from '../src/story/keep/storyState'
+import { Joins } from '../src/story/hints/echo/joins'
 import { GroundCues } from '../src/story/hints/groundCues'
+import { LINES } from '../src/story/hints/hints.constants'
 import { DrySpark } from '../src/story/adrift/drySpark'
 import { Kindle } from '../src/story/adrift/kindle'
 import { KINDLE } from '../src/story/adrift/adrift.constants'
 import { Seam } from '../src/story/hands/weld/seam'
+import { Lore } from '../src/story/lore/lore'
 import { Landings } from '../src/story/play/landings'
 import { Opening } from '../src/story/start/opening'
 import { TELLS } from '../src/story/scan/scan.constants'
@@ -88,17 +91,20 @@ function landed(speed = 0) {
   return { ...s, landings, land: landings.land, fast, ground }
 }
 
-test('on the back of a beast the key of what he wears is left out of the keys', () => {
+test('on the back of a beast the keys are those of riding: it leaps, he gets off, and there is none for what he wears', () => {
   const s = landed()
   const { land, landings } = s
+  const keys = (): string[] => LINES[landings.place].map((k) => k.key)
   s.step(0.1)
-  expect([land.afoot.pilot.sits, landings.idle]).toEqual([false, null])
+  expect([landings.place, keys().includes('f'), keys().includes('space')]).toEqual(['foot', true, false])
   land.afoot.pilot.sits = true
   landings.step(1 / 60)
-  expect(landings.idle).toBe('f')
+  expect(landings.place).toBe('rides')
+  expect(new Joins(new Lore()).line('rides').map((k) => k.key)).toEqual(['wasd', 'space', 'e'])
+  expect(keys()).not.toContain('f')
   land.afoot.pilot.sits = false
   landings.step(1 / 60)
-  expect(landings.idle).toBeNull()
+  expect(landings.place).toBe('foot')
 })
 
 describe('what her gauges tell in flight', () => {

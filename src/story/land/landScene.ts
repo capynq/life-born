@@ -5,6 +5,8 @@ import { Beasts } from '../beasts/beasts'
 import { companyOf } from '../beasts/company'
 import { Dealings } from '../beasts/dealings'
 import { Danger } from '../danger/danger'
+import { Currents } from '../rod/currents'
+import { lies } from '../rod/felled'
 import { Deeds } from '../deeds/deeds'
 import { DEEDS } from '../deeds/deeds.constants'
 import type { By } from '../force/force'
@@ -86,6 +88,7 @@ export class LandScene implements Scene {
   readonly glass: Glass
   readonly deeds: Deeds
   readonly danger: Danger
+  readonly currents: Currents
   readonly rivers: Rivers
   private readonly book: RiverBook
   private readonly lean = new Lean(this.here)
@@ -146,6 +149,7 @@ export class LandScene implements Scene {
     this.works.hands.answerers.add(new RiverAnswers(this.here, this.rivers, this.lean))
     this.works.hands.answerers.add(new FolkAnswers(this.here, this.villages.folk, ({ home }, by, careless) => this.remembers(home.hamlet.hearth, by, careless)))
     this.danger = new Danger({ works: this.works, deeds: this.deeds, calm: ports.calm, year: () => this.news.year, folk: () => this.villages.folk.all })
+    this.currents = new Currents({ works: this.works, calm: ports.calm, herds: () => this.beasts.herds, sunny: () => this.news.star === 'burns' && (this.here.ground?.sun.z ?? 0) > 0 })
     const { folk } = this.villages
     folk.minds = (dt, who) => this.works.line.souls.minds(dt, who) || this.danger.minds(dt, who)
     this.works.line.living = { folk: () => folk.all, boats: () => folk.places.flatMap((k) => k.boats), beasts: () => this.dealings.ropes.all() }
@@ -255,6 +259,7 @@ export class LandScene implements Scene {
       this.danger.fire.away.sleeps()
     }
     this.danger.step(dt, this.phase === 'foot', this.near)
+    this.currents.step(dt, this.phase === 'foot')
     this.glass.step(dt, HOLDERS[this.phase] ?? null)
   }
 
@@ -379,7 +384,7 @@ export class LandScene implements Scene {
 
   private foot(dt: number, told: Will): Trim {
     const will = this.voyage.seeks(told) ? { ...told, click: null } : told
-    if (this.dealings.rides(will, this.ports.input)) {
+    if (lies(dt, this.works.hands) || this.dealings.rides(will, this.ports.input)) {
       return { ...STILL, door: 1 }
     }
     if (isFree(this.afoot, this.works) && this.lean.step(dt, this.rivers.stone, will, this.ports.input, this.afoot.pilot)) {

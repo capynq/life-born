@@ -1,3 +1,4 @@
+import { astride } from '../beasts/hints/cue'
 import { blaze, flees, fling, isGone, isLost } from '../danger/cues'
 import type { Input } from '../flight/input'
 import { KEYS } from '../flight/keys.constants'
@@ -19,6 +20,7 @@ import { burden } from './near/burden'
 import { byTool } from './near/byTool'
 import { Irons } from './near/irons'
 import { dam, lead } from '../river/hints/cues'
+import { wakes } from '../rod/hints/cue'
 import type { Act, Cue, Place, Toward } from './cue'
 import { isScan } from './echo/holds'
 import { ANSWER } from '../dash/answer/answer.constants'
@@ -45,6 +47,9 @@ export class GroundCues {
   /* She came down and he has not stood there yet. */
   private comes = false
   private crossed = false
+  /* A beast bears him, and it is in the air. */
+  private sat = false
+  private bounds = false
   private hot: { left: number } | null = null
   private from: Cell | null = null
   private walks = false
@@ -70,6 +75,9 @@ export class GroundCues {
     const { phase, ship } = this.land
     if (phase === 'set') {
       return ship.z.x > LOW.free ? 'low' : 'foot'
+    }
+    if (phase === 'foot' && this.land.afoot.pilot.sits) {
+      return 'rides'
     }
     if (phase === 'foot' && this.land.afoot.pilot.springs) {
       return 'sprung'
@@ -118,8 +126,12 @@ export class GroundCues {
     this.hands()
     this.walked()
     this.leaps()
+    this.borne()
     if (land.works.line.bit) {
       this.did('line')
+    }
+    if (land.works.hands.rod.blew) {
+      this.did('shock')
     }
   }
 
@@ -130,6 +142,20 @@ export class GroundCues {
       this.did(live.at(-1)?.lake == null ? 'lead' : stone?.ice === true ? 'crack' : 'turn')
     }
     this.streams = live.length
+  }
+
+  /* Borne by a beast that leapt, or whose back he has just left. */
+  private borne(): void {
+    const { afoot: { pilot: { sits } }, dealings: { riding: { who } } } = this.land
+    const bounds = who?.aloft === true
+    if (bounds && !this.bounds) {
+      this.did('bound')
+    }
+    if (this.sat && !sits && this.phase === 'foot') {
+      this.did('dismount')
+    }
+    this.bounds = bounds
+    this.sat = sits
   }
 
   /* Up and down again, and over something he could not have walked. */
@@ -203,7 +229,7 @@ export class GroundCues {
       return []
     }
     if (phase === 'foot' && danger.alarm) {
-      return fling(this.land).map((k) => ({ ...k, need: 'now', clear: bodiesOf(this.land) }))
+      return this.land.afoot.pilot.sits ? [] : fling(this.land).map((k) => ({ ...k, need: 'now', clear: bodiesOf(this.land) }))
     }
     const all = phase === 'foot' ? this.foot() : phase === 'aboard' ? this.aboard() : phase === 'low' ? this.low() : []
     const clear = phase === 'foot' ? bodiesOf(this.land) : undefined
@@ -247,16 +273,16 @@ export class GroundCues {
   private foot(): (Cue | null)[] {
     const { works, afoot, danger } = this.land
     const { pilot } = afoot
+    /* On a beast's back the keys are the beast's. */
+    if (pilot.sits) {
+      return astride(this.land, this.at, () => this.home('now'))
+    }
     /* He is on his way to do it, or at it, or in the air. */
     if (pilot.goal !== null || pilot.aloft || works.hands.busy) {
       return this.onward()
     }
     if (flees(this.land)) {
       return [this.home('now')]
-    }
-    /* On a beast's back the keys are the beast's. */
-    if (pilot.sits) {
-      return []
     }
     const { item } = works.hands.held
     if (item !== null) {
@@ -272,7 +298,7 @@ export class GroundCues {
       return [this.seam(open), ...(this.leftS < GROUND_CUE.left ? [] : [walk, this.scan(pilot), this.home()])]
     }
     const leap = afoot.springs.may(works) ? { ...this.at.overHim(this.edge === null ? 'spring' : 'over'), toward: this.edge ?? undefined } : null
-    return [walk, leap, dam(this.land, this.at), this.take(), swing(this.land, this.at), danger.passed ? null : this.scoop(), this.scan(pilot), this.visit(), this.home()]
+    return [walk, leap, dam(this.land, this.at), this.take(), swing(this.land, this.at), wakes(this.land, this.at), danger.passed ? null : this.scoop(), this.scan(pilot), this.visit(), this.home()]
   }
 
   /* His flame burns where the seam is closed already: it has to go on along it. */

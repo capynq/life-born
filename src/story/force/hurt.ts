@@ -16,11 +16,11 @@ export interface Hurt {
 /* By hand, by one who is not the world: a wind-up went before it. */
 export const isMeant = ({ by, hop }: Blow): boolean => by !== 'world' && hop === undefined
 
-/* A push knocks over and no more; heat burns. */
+/* A push and a shock knock over and no more; heat burns. */
 export function hurtBy(was: Hurt | undefined, blow: Blow, dt: number): Hurt {
   const { force, strength, by } = blow
   const hurt = was ?? { down: 0, pain: 0, by }
-  if (force === 'push') {
+  if (force === 'push' || force === 'shock') {
     hurt.down = HURT.down
   } else {
     hurt.pain = Math.min(1, hurt.pain + strength * HURT.burn * dt)

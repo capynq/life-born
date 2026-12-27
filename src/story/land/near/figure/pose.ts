@@ -42,7 +42,7 @@ export class Pose {
     }
     this.breath = Math.sin(t * EASE.breath) * (1 - q.fog) + (q.heave - 0.5) * 2 * q.fog
     this.bend = to(this.bend, q.bend, 14)
-    this.spent = to(this.spent, q.spent ? 1 : 0, 9)
+    this.spent = to(this.spent, q.spent || q.down > 0 ? 1 : 0, 9)
     this.up = to(this.up, q.arms ? 1 : 0, 12)
     this.reach = to(this.reach, hold === null ? 0 : 1, 14)
     if (hold !== null) {

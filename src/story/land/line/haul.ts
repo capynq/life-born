@@ -40,7 +40,7 @@ const even = (here: Here, from: Cell, col: number, row: number): boolean => insi
 export function loadHaul(hands: Hands, k: Thing): Haul {
   const { bench } = hands
   const { here } = bench
-  const small = k.kind === 'glove' || k.kind === 'hoops' || k.kind === 'line'
+  const small = k.kind === 'glove' || k.kind === 'rod' || k.kind === 'hoops' || k.kind === 'line'
   return {
     what: k,
     mass: k.kind === 'iron' ? MASS.iron : isBall(k.kind) ? MASS.ball : MASS.small,

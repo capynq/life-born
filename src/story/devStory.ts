@@ -81,6 +81,9 @@ const ROCK_PARAM = 'rock'
 /* `&line` in the address: he wears his line from the start. */
 const LINE_PARAM = 'line'
 
+/* `&rod` in the address: the spark rod besides; with `&line` alone it stands in its storm. */
+const ROD_PARAM = 'rod'
+
 /* `&river` in the address: she comes down by a lake, with `&river=ice` on snow. */
 const RIVER_PARAM = 'river'
 
@@ -94,7 +97,8 @@ export function wireDevStory(ports: Ports): void {
   journey.stationFirst = params.has(STATION_PARAM) && params.get(STATION_PARAM) !== YARD
   journey.first = params.has(BELT_PARAM) ? besideBelt : null
   journey.rockFirst = params.has(ROCK_PARAM)
-  journey.lineFirst = params.has(LINE_PARAM)
+  journey.lineFirst = params.has(LINE_PARAM) || params.has(ROD_PARAM)
+  journey.rodFirst = params.has(ROD_PARAM)
   if (params.has(BEASTS_PARAM)) {
     seekBeasts()
   }

@@ -35,8 +35,8 @@ export class Hints {
   private t = 0
   private dead: Key | null = null
   private tool: Sign = 'spark'
-  /* The reel of the tool he holds, if it has one. */
-  private wound: ReelSeen | null = null
+  /* The reel or the light of the tool he holds, if it has one. */
+  private wound: Partial<ReelSeen> | null = null
 
   /* `hand` tells whether the mouse steers now, or the keys; `calm` asks for still pictures. */
   constructor(private readonly lore: Lore, private readonly hand: { mouse: boolean }, calm = false) {
@@ -87,7 +87,7 @@ export class Hints {
   step(dt: number, scene: Tells): void {
     const { place = 'none' } = scene
     this.t += dt
-    this.wound = scene.gear?.reel ?? null
+    this.wound = scene.gear?.reel ?? scene.gear?.charge ?? null
     this.tool = signOf(scene.gear)
     this.dead = scene.idle ?? null
     const cues = scene.cues?.() ?? []
@@ -153,7 +153,7 @@ export class Hints {
   private lineOf(s: Screen, gone: number, pressed: ReadonlySet<Key>, line: readonly Told[]): void {
     const { place, shows } = this
     const [share, less] = [clamp(this.line.x), gone].map((k) => Math.round(k * LINE.steps) / LINE.steps)
-    const { full, clicks } = this.wound ?? { full: 1, clicks: 0 }
+    const { full = 1, clicks = 0 } = this.wound ?? {}
     const beside = { line, mouse: this.hand.mouse, tool: this.tool, full: Math.floor(full * REEL_SIGN.steps) / REEL_SIGN.steps, aside: clicks > 0 ? Math.round(Math.sin(clicks * REEL_SIGN.shakes) * REEL_SIGN.far) : 0 }
     this.quiet.paint(s, `${place}|${this.hand.mouse}|${this.tool}|${beside.full}|${beside.aside}|${line.map((k) => k.key).join()}|${share}|${less}|${[...shows].join()}|${[...pressed].join()}`, [0, LINE.rows], (p) => paintLine(p, place, share, shows, less, pressed, beside))
   }

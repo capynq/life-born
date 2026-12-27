@@ -4,6 +4,11 @@ import { Either } from '../force/either'
 import { Use } from '../force/use'
 import { Gear, type Picked } from '../gear/gear'
 import { takesLine } from '../land/line/find/find'
+import { Arcs } from '../rod/arcs/arcs'
+import { felled } from '../rod/felled'
+import { Rod } from '../rod/rod'
+import { ROD } from '../rod/rod.constants'
+import { takesRod } from '../rod/storm/takesRod'
 import { don } from '../glove/gloveFind'
 import { isGlove, Palm } from '../glove/palm'
 import { isPiece, type Piece } from '../grow/grown'
@@ -47,6 +52,7 @@ export class Hands {
   /* A press on what has an answer without gear too: not yet known to be short or held. */
   readonly either = new Either()
   readonly palm: Palm
+  readonly rod: Rod
   errand: Errand | null = null
   /* Shoots the line on his belt. With the line in hand F does it, save for a seam in reach or what falls on him (`press/tool.ts`). Null while he has none. */
   shoots: (() => void) | null = null
@@ -73,6 +79,7 @@ export class Hands {
       bench.pilot.goal = null
     })
     this.palm = new Palm(bench, this.gear, this.answerers)
+    this.rod = new Rod(bench, this.gear, new Arcs(bench, this.answerers, (much) => felled(this, much)))
     this.torch = new Torch(bench, this.spots, (seam) => this.hold.closed(seam), this.use, this.gear.table)
     this.answerers.add(this.torch)
     this.answerers.add(new Pushed(bench, this.loose))
@@ -110,6 +117,7 @@ export class Hands {
     this.use.end()
     this.either.clear()
     this.palm.drop()
+    this.rod.drop()
   }
 
   lift(k: Thing): void {
@@ -125,6 +133,10 @@ export class Hands {
     }
     if (k.kind === 'line') {
       takesLine(this.gear, this.bench, this.loose, { x: k.col, y: seenAt(here, k) - 2 })
+      return
+    }
+    if (k.kind === ROD) {
+      takesRod(this.gear, this.bench, this.loose, { x: k.col, y: seenAt(here, k) - 2 })
       return
     }
     this.held.raise({ kind: k.kind, shape: k.shape, id: k.id }, k.col, seenAt(here, k) - (k.air?.z ?? 0))
@@ -306,6 +318,7 @@ export class Hands {
     }
     this.use.step(dt, r)
     this.palm.step(dt, r, this.use.target)
+    this.rod.step(dt, r, this.use.target)
     this.palm.looks(dt, r.hovers !== false && this.held.item === null && !this.busy ? () => this.pickAt(r.x, r.y) : null)
     this.sent = did && (this.errand !== null || this.homeward)
     /* The walking keys that were down already call nothing off. */
@@ -330,6 +343,7 @@ export class Hands {
     this.loose.step(dt)
     this.answerers.step(dt)
     this.palm.rest(dt)
+    this.rod.rest(dt)
     this.spots.step(dt)
   }
 }

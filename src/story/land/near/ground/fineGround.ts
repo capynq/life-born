@@ -83,6 +83,7 @@ export class FineGround {
         seen.sweep(on, r0 - 1, r0 + end - r1)
       }
     }
+    seen.dim(on)
     seen.copy(p, Math.floor(v.cx - v.sx), Math.floor(v.cy - v.sy))
   }
 }

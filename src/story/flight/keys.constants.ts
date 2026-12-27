@@ -35,6 +35,6 @@ export const DEED_KEYS: readonly string[] = [...KEYS.hand, ...KEYS.tool, ...KEYS
 /* The places that are one for a held key, by the name the hints know them by; one that is not named here changes nothing. */
 export const PLACE_OF: Readonly<Partial<Record<string, string>>> = {
   waits: 'sky', drift: 'sky', cold: 'sky', fly: 'sky', over: 'sky', by: 'sky', whole: 'sky',
-  down: 'air', low: 'air', aboard: 'aboard', asleep: 'aboard', foot: 'ground', sprung: 'ground',
+  down: 'air', low: 'air', aboard: 'aboard', asleep: 'aboard', foot: 'ground', sprung: 'ground', rides: 'ground',
   held: 'held', hull: 'hull', mast: 'hull', drawn: 'hull', map: 'map', stars: 'map',
 }

@@ -194,9 +194,9 @@ export class Landings implements Scene {
   step(dt: number): void {
     const { stop, ports: { scene, input, post, belt, gear } } = this
     const out = post?.out === true
-    const tool = out ? toolOut(post) : this.land.phase === 'foot' ? this.land.works.line.tool : null
+    const tool = out ? toolOut(post) : this.land.phase === 'foot' ? (this.land.works.line.tool ?? this.land.works.hands.rod.tool) : null
     this.gear = tool ?? gear
-    this.idle = out ? (tool === null ? 'f' : null) : this.land.afoot.pilot.sits ? 'f' : this.land.landfall.atSea ? 'space' : null
+    this.idle = out ? (tool === null ? 'f' : null) : this.land.landfall.atSea ? 'space' : null
     this.told.step(dt)
     if (this.world !== null) {
       this.ports.scene.voice?.rest()

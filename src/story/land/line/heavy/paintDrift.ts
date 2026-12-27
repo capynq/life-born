@@ -1,5 +1,6 @@
 import { clamp, hash, packed, type RGB } from '../../../base/math'
 import type { Screen } from '../../../base/screen'
+import { between } from '../../../base/tint'
 import { FORE, WET } from '../../ground/ground.constants'
 import type { Here } from '../../here'
 import { NearScreen, type Sheet } from '../../near/nearScreen'
@@ -10,6 +11,9 @@ const RINGS: readonly RGB[] = [[196, 150, 100], [150, 104, 66]]
 const ROCK: readonly RGB[] = [[52, 46, 62], [84, 76, 92], [122, 112, 124], [166, 156, 158]]
 const RIM: RGB = [24, 16, 28]
 const SHADE: RGB = [18, 14, 26]
+/* Burned wood, and in how many steps it turns black. */
+const CHAR: RGB = [26, 21, 28]
+const CHARS = { steps: 8, most: 0.86 } as const
 const LOG = { half: 13, r: 4.4, sunk: 2.2 } as const
 
 /* How dark its shadow is. */
@@ -54,7 +58,7 @@ export function paintDrift(p: Screen, k: Drift, here: Here): void {
 const formOf = (k: Drift, wet: boolean): Form => (k.is === 'log' ? trunk(k, wet) : boulder(k, wet))
 
 function lyingOf(k: Drift, wet: boolean, fine: number): Lying {
-  const key = `${k.turn} ${k.roll} ${wet} ${fine}`
+  const key = `${k.turn} ${k.roll} ${wet} ${fine} ${Math.round(k.char * CHARS.steps)}`
   const had = lying.get(k)
   if (had?.key === key) {
     return had
@@ -74,7 +78,9 @@ function lyingOf(k: Drift, wet: boolean, fine: number): Lying {
   return now
 }
 
-function trunk({ turn, seed, roll }: Drift, wet: boolean): Form {
+function trunk({ turn, seed, roll, char }: Drift, wet: boolean): Form {
+  const burned = (Math.round(char * CHARS.steps) / CHARS.steps) * CHARS.most
+  const skin = (c: RGB): RGB => between(c, CHAR, burned)
   const [c, s] = [Math.cos(turn), Math.sin(turn) * FORE]
   const d = Math.hypot(c, s)
   const [ux, uy] = [c / d, s / d]
@@ -94,7 +100,7 @@ function trunk({ turn, seed, roll }: Drift, wet: boolean): Form {
     /* The sawn end that looks at us. */
     const end = Math.hypot(near / flat, over)
     if (end < r) {
-      return end > r - 1 ? BARK[1] : RINGS[Math.floor(end * 0.9) % 2]
+      return skin(end > r - 1 ? BARK[1] : RINGS[Math.floor(end * 0.9) % 2])
     }
     /* Past its ends it is round. */
     const round = near > 0 ? end : near < -2 * half ? Math.hypot((near + 2 * half) / flat, over) : Math.abs(over)
@@ -103,7 +109,7 @@ function trunk({ turn, seed, roll }: Drift, wet: boolean): Form {
     }
     const lit = 0.5 - (ux >= 0 ? over : -over) / (2 * r)
     const bark = hash(Math.floor(along * 0.45 + seed), Math.floor(over * 0.9 + roll * 2)) - 0.5
-    return step(BARK, clamp(lit * 0.8 + 0.12 + bark * 0.34))
+    return skin(step(BARK, clamp(lit * 0.8 + 0.12 + bark * 0.34)))
   }
   return { wide: Math.ceil(LOG.half + r * 2) + 3, ink, shaded: (x, y) => !wet && inRod(x, y - 1.5, ux, uy, half, r) < 1 }
 }

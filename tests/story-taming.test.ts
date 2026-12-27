@@ -466,6 +466,20 @@ describe('riding', () => {
     expect(apart(r.pilot, r.who)).toBeLessThan(40)
   })
 
+  test('once he is off it leads the herd no more: they eat what he lays down for them', () => {
+    const r = mounted()
+    expect(r.herd.leader).toBe(r.who)
+    r.run(1, { x: 1 })
+    r.hand()
+    things(r).length = 0
+    r.herd.beasts.forEach((k) => Object.assign(k, { fed: k.needs }))
+    const [other] = r.herd.beasts.filter((k) => k !== r.who)
+    lay(r, offBy(other, 20, 0), 900)
+    r.stand(offBy(other, 0, -200))
+    r.run(30, {}, false, () => gourdsOf(r).length === 0)
+    expect(gourdsOf(r)).toEqual([])
+  })
+
   test('the ground made anew under them leaves him in the saddle, also when it was the last of its herd', () => {
     const r = mounted()
     r.herd.beasts.splice(0, Infinity, ...r.herd.beasts.filter((k) => k === r.who))

@@ -14,7 +14,8 @@ import { hangOf, placeOf } from './spot'
 import { footSpots } from './view/ship/lander'
 
 /* Nothing of the ground she leaves comes with her. */
-export function leave({ works, villages, puffs, tracks, danger, rivers, shores, beasts, dealings }: LandScene): void {
+export function leave({ works, villages, puffs, tracks, danger, rivers, shores, beasts, dealings, currents }: LandScene): void {
+  currents.leave()
   dealings.leave()
   beasts.leave()
   rivers.leave()
@@ -28,7 +29,7 @@ export function leave({ works, villages, puffs, tracks, danger, rivers, shores, 
 
 /* On a ground she has just come to she is put beside its village; where she stands already, nothing moves her. */
 export function take(scene: LandScene, ground: Ground, fresh: boolean): void {
-  const { fall, ship, villages, works, danger } = scene
+  const { fall, ship, villages, works, danger, currents } = scene
   if (fall === null) {
     return
   }
@@ -43,6 +44,7 @@ export function take(scene: LandScene, ground: Ground, fresh: boolean): void {
     arrive(scene, ground, fall)
     works.line.souls.arrive(villages.folk.all)
     danger.arrive()
+    currents.arrive()
     const { col, row } = beside(scene, ground.hamlets[0] ?? ground.ruins[0]) ?? middle(scene)
     scene.camera.put({ col, row })
     ship.col = col
@@ -63,7 +65,7 @@ function settleBeasts({ beasts, ship, news }: LandScene, { spot }: Ground, fall:
 
 /* She has flown on to the ground that lies `by` from the one before, with all that is about her: only what lies there and lives there is another. `at` is the middle of the picture on the one before. */
 export function crossed(scene: LandScene, ground: Ground, by: Cell, at: Cell): void {
-  const { fall, ship, villages, works, danger, puffs, tracks, camera, here, rivers } = scene
+  const { fall, ship, villages, works, danger, puffs, tracks, camera, here, rivers, currents } = scene
   if (fall === null) {
     return
   }
@@ -85,6 +87,7 @@ export function crossed(scene: LandScene, ground: Ground, by: Cell, at: Cell): v
   danger.carry(by)
   scene.beasts.crossed(ground.spot, by)
   scene.dealings.crossed()
+  currents.crossed(by)
   if (works.bench.yard.key !== null) {
     rivers.arrive(ground, works.bench.yard.key, true)
   }

@@ -32,7 +32,7 @@ const MOUSE: ReadonlySet<Key> = new Set<Key>(['left', 'right', 'wheel'])
 const ACTS: Record<keyof typeof MANNERS, Key> = {
   light: 'w', go: 'wasd', land: 'e', walk: 'wasd', take: 'e', set: 'e', weld: 'f', scoop: 'e', give: 'e', stow: 'e', aboard: 'e',
   sleep: 'space', lift: 'wasd', rise: 'shift', out: 'e', scan: 'q', spring: 'space', over: 'space', lay: 'e', whole: 'zoom', map: 'm',
-  skim: 'w', leap: 'space', douse: 'e', fling: 'f', read: 'q', haul: 'e', cling: 's', melt: 'f', turn: 'f', dock: 'e', visit: 'wasd', line: 'f', reel: 'e', rod: 'e', crack: 'f', lead: 'f', steer: 'wasd', brake: 's',
+  skim: 'w', leap: 'space', douse: 'e', fling: 'f', read: 'q', haul: 'e', cling: 's', melt: 'f', turn: 'f', dock: 'e', visit: 'wasd', line: 'f', reel: 'e', rod: 'e', crack: 'f', lead: 'f', steer: 'wasd', brake: 's', bound: 'space', dismount: 'e', shock: 'f',
 }
 
 describe('the one table of keys', () => {

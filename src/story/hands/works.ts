@@ -7,6 +7,9 @@ import type { Ground } from '../land/ground/ground'
 import { nearestOf } from '../land/footing'
 import { WET } from '../land/ground/ground.constants'
 import type { Standing } from '../land/here'
+import { paintRod } from '../rod/paint/paintRod'
+import { ROD } from '../rod/rod.constants'
+import { ownsRod } from '../rod/storm/site'
 import { RARE } from '../scan/scan.constants'
 import { paintGems } from '../yonder/paint/paintGems'
 import { rareOf } from '../yonder/yonderSights'
@@ -96,7 +99,7 @@ export class Works {
     const { wreck, things } = this.bench.yard
     /* Years may have gone by since it was laid there. */
     this.clears(things.filter((k) => isStrewn(k.id) && (overHouse(g.hamlets, k) || here.wet(k.col, k.row) >= WET.deep)))
-    for (const k of this.hands.left.on(g.spot)) {
+    for (const k of this.hands.left.on(g.spot).filter((q) => q.kind !== ROD || !ownsRod(this.bench.gear))) {
       const found = things.findIndex((q) => q.id === k.id && k.id !== NO_ID)
       things.splice(found < 0 ? things.length : found, 1, k)
     }
@@ -133,6 +136,7 @@ export class Works {
     paintBorne(p, this.hands, this.bench)
     paintGlove(p, this.hands.palm, this.bench)
     paintHip(p, this.line)
+    paintRod(p, this.hands.rod, this.bench, this.hands.t)
   }
 
   over(p: Screen, afoot: boolean): void {
