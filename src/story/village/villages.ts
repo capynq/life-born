@@ -88,7 +88,7 @@ export class Villages {
   }
 
   /* What glows by itself, whatever the hour. */
-  glow(p: Screen, t: number, dream: Dream): void {
+  glow(p: Screen, t: number, dream: Pick<Dream, 'homes' | 'night'>): void {
     this.fires.glow(p, this.homes, t * this.pace, { grown: dream.homes, night: dream.night })
   }
 }

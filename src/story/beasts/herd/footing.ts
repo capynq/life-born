@@ -12,15 +12,18 @@ export interface Land {
   readonly here: Here
   readonly ship: Cell | null
   readonly wreck: Wreck | null
+  /* The deepest water it goes into; without it, all that is not deep. */
+  readonly wades?: number
 }
 
 /* Over the end of this ground it stands still. */
 export const isOff = ({ here }: Land, at: Cell): boolean => here.at(at.col, at.row) < 0
 
 /* Whether a beast could be there at all: on the ground, out of deep water and of every house. */
-export function stands({ here, ship, wreck }: Land, at: Cell): boolean {
+export function stands({ here, ship, wreck, wades }: Land, at: Cell): boolean {
   const g = here.ground
-  return g !== null && at.col > FOOTING.rim && at.row > FOOTING.top && at.col < g.w - FOOTING.rim && at.row < g.h - FOOTING.rim && here.wet(at.col, at.row) < WET.deep && !here.lost(at.col, at.row) && !inHomes(g.hamlets, at) && !inWreck(wreck, at.col, at.row, FOOTING.wreck) && (ship === null || apart(at, ship) > FOOTING.ship)
+  const wet = here.wet(at.col, at.row)
+  return g !== null && at.col > FOOTING.rim && at.row > FOOTING.top && at.col < g.w - FOOTING.rim && at.row < g.h - FOOTING.rim && (wades === undefined ? wet < WET.deep : wet <= wades) && !here.lost(at.col, at.row) && !inHomes(g.hamlets, at) && !inWreck(wreck, at.col, at.row, FOOTING.wreck) && (ship === null || apart(at, ship) > FOOTING.ship)
 }
 
 /* Whether it is a place to graze at: dry, clear of all that is sown, and not under a tree where no one sees it. */

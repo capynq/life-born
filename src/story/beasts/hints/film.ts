@@ -2,40 +2,21 @@ import { gap, ground } from '../../hints/film/cast'
 import { hero } from '../../hints/film/figures'
 import type { Film } from '../../hints/film/films'
 import type { Stage } from '../../hints/film/stage'
-import { shadeInk } from '../../land/near/figure/cast'
-import { Puppet } from '../../land/near/figure/puppet'
-import { EDGE } from '../../village/folk/folk.constants'
-import { BeastBody } from '../body/beastBody'
-import { ROOM } from '../body/body.constants'
 import { kindOf } from '../body/kinds'
 import { poseOf, type Pose } from '../body/pose'
-import { DRAWN } from '../paint/paint.constants'
 import { SEAT } from '../ride/ride.constants'
+import { drawn, seatOf } from './drawn'
 import { FILMED, RUNS } from './hints.constants'
 
-const LINE = shadeInk(EDGE, DRAWN.line)
 const KIND = kindOf(FILMED.seed, FILMED.plan)
-const body = new BeastBody()
-const puppet = new Puppet()
 const arc = (f: number): number => Math.sin(f * Math.PI)
 
-/* The game's own beast, its feet at x, y, with him on its back if he is. */
+/* Its feet at x, y, with him on its back if he is. */
 function beast(k: Stage, x: number, y: number, pose: Partial<Pose>, sits: boolean): void {
   const held = poseOf({ yaw: 0.12, ...pose })
-  puppet.begin(1, ROOM.wide, ROOM.high, ROOM.low, FILMED.sun)
-  body.draw(puppet, KIND, held)
-  puppet.finish(LINE)
-  const { cells, w, box, left, top } = puppet
-  for (let j = box.j0; j < box.j1; j++) {
-    for (let i = box.i0; i < box.i1; i++) {
-      const c = cells[j * w + i]
-      if (c !== 0) {
-        k.s.ink(Math.round(x) + left + i, Math.round(y) + top + j, [c & 255, (c >>> 8) & 255, (c >>> 16) & 255], (c >>> 24) / 255)
-      }
-    }
-  }
+  drawn(k, KIND, held, x, y)
   if (sits) {
-    const seat = body.seat(KIND, held)
+    const seat = seatOf(KIND, held)
     hero(k, x + seat.x, y - seat.u + SEAT.hips - SEAT.above, { sits })
   }
 }

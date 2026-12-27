@@ -27,6 +27,8 @@ const ahead = ({ w, h }: Ground, by: Cell): Cell => ({ col: by.col === 0 ? w / 2
 /* The beasts of the ground he is on. */
 export class Beasts {
   herds: Herd[] = []
+  /* Others that go about here and are of no herd: whoever leads them steps them, and they are seen as all beasts are. */
+  strays: readonly Beast[] = []
   private world = 0
   private spot = 0
   private t = 0
@@ -159,6 +161,7 @@ export class Beasts {
     this.bears = company.bears ?? null
     this.paces(dt, company.pilot)
     this.seeks()
+    this.strays.filter((k) => !isOff(land, k)).forEach((k) => this.stood(k, dt, false))
     if (this.herds.length === 0) {
       return
     }
@@ -187,7 +190,7 @@ export class Beasts {
     this.last = at === null ? null : { col: at.col, row: at.row }
   }
 
-  private threats({ pilot, ship, aloft, fires, torch }: Company): Threat[] {
+  private threats({ pilot, ship, aloft, fires, torch, foes }: Company): Threat[] {
     const { bears, speed } = this
     const much = this.ridden !== null ? WINS.rides : bears !== null && isFood(bears) && speed < USED.still ? WINS.food : 1
     return [
@@ -195,6 +198,7 @@ export class Beasts {
       ...(pilot !== null && torch === true ? [{ at: pilot, speed: 10, much: WARY.torch }] : []),
       ...(aloft ? [{ at: ship, speed: 10, much: WARY.ship }] : []),
       ...fires.map((at) => ({ at, speed: 10, much: WARY.fire / WARY.flees })),
+      ...(foes ?? []),
     ]
   }
 
@@ -209,8 +213,10 @@ export class Beasts {
     const { here } = this
     const wet = here.wet(who.col, who.row)
     who.holds(dt, { high: here.height(who.col, who.row), sunk: sunkIn(wet, who.kind.built.leg * (who.young ? 0.6 : 1)) })
-    who.dust += dt * who.pose.going
-    if (far || who.pose.going < 0.4 || who.dust < (wet > 0 ? DUST.ring : DUST.every)) {
+    /* One that stands in the water stirs it too, or it would seem to float. */
+    const stirs = Math.max(who.pose.going, wet > 0 ? DUST.still : 0)
+    who.dust += dt * stirs
+    if (far || stirs < 0.4 || who.dust < (wet > 0 ? DUST.ring : DUST.every)) {
       return
     }
     who.dust = 0
@@ -226,7 +232,7 @@ export class Beasts {
   /* `sleep`: how much of a sleep lies over the land; they go from it one after the other. */
   standing(p: Screen, sleep: number): Standing[] {
     const { here } = this
-    const seen = this.all.filter((who) => {
+    const seen = [...this.all, ...this.strays].filter((who) => {
       const x = here.x(who.col)
       const y = here.flat(who.row) - who.high * here.view.z
       return x > -SEEN.edge && x < p.w + SEEN.edge && y > -SEEN.edge && y < p.h + SEEN.below && ((who.id * 37) % 100) / 100 >= sleep

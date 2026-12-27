@@ -12,8 +12,8 @@ import { Melting } from '../weld/melting'
 
 /* What F would do now, with the tool he holds: the hints ask it, and the key runs it. */
 export interface ToolDeed {
-  /* `goes`: he only walks to an open seam. */
-  does: 'line' | 'rod' | 'gear' | 'weld' | 'goes' | 'nothing'
+  /* `light`: the torch, held up in the dark. `goes`: he only walks to an open seam. */
+  does: 'line' | 'rod' | 'gear' | 'weld' | 'light' | 'goes' | 'nothing'
   /* Which gear, and on what. */
   got?: Picked
   run(): void
@@ -48,7 +48,7 @@ export const toolTaken = (h: Hands): boolean => h.busy || otherTool(h) || toolDe
 
 /* The gear for what is where he stands or looks. A seam within reach of the torch is welded first, unless the tool in hand answers another thing; near her, it goes to a seam that is open. The line is shot and the rod raised save where a seam is in reach or something falls on him. */
 export function toolDeed(h: Hands, look = h.bench.pilot.look): ToolDeed {
-  const { gear, torch, shoots, held, bench: { pilot } } = h
+  const { gear, torch, flare, shoots, held, bench: { pilot } } = h
   const laden = held.item !== null
   const now = pickNow(h)
   const seam = laden ? undefined : torch.within
@@ -85,7 +85,11 @@ export function toolDeed(h: Hands, look = h.bench.pilot.look): ToolDeed {
       }
     } }
   }
-  return seam === undefined ? toOpen(h) : { does: 'weld', run: () => {
+  if (seam === undefined) {
+    const open = toOpen(h)
+    return open.does === 'nothing' && flare.may ? { does: 'light', run: () => flare.light() } : open
+  }
+  return { does: 'weld', run: () => {
     torch.strike(h.pointer)
     pilot.stop()
   } }

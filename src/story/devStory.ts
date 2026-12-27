@@ -1,3 +1,5 @@
+import { Evening } from './evening/evening'
+import { SOON } from './evening/evening.constants'
 import { seekBeasts } from './beasts/devBeasts'
 import type { Input } from './flight/input'
 import type { Link } from './start/link'
@@ -75,6 +77,9 @@ const besideBelt: Journey['first'] = {
 /* `&beasts` in the address: life has come on land already, and she comes down where a herd lives. */
 const BEASTS_PARAM = 'beasts'
 
+/* `&dusk` in the address: the evening comes soon after he steps out, and this world has hunters. */
+const DUSK_PARAM = 'dusk'
+
 /* `&rock` in the address: he wears the push glove, and a burning rock comes soon after he steps out. */
 const ROCK_PARAM = 'rock'
 
@@ -102,6 +107,7 @@ export function wireDevStory(ports: Ports): void {
   if (params.has(BEASTS_PARAM)) {
     seekBeasts()
   }
+  Evening.soon = params.has(DUSK_PARAM) ? SOON : null
   const river = params.get(RIVER_PARAM)
   if (river !== null) {
     seekRivers(river)

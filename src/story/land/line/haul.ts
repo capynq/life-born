@@ -25,6 +25,8 @@ export interface Haul {
   goes(col: number, row: number, vx: number, vy: number, dt: number): void
   /* Whether it is still there to be held. */
   lasts(): boolean
+  /* It has torn itself loose: the rope snaps back. */
+  readonly broke?: boolean
   begins(): void
   /* He has it near him: true when that is all there was to do. */
   comes(): boolean

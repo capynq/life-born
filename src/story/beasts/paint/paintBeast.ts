@@ -18,6 +18,12 @@ function drawingOf(who: Beast, known: WeakMap<Beast, Drawing>): Drawing {
   return one
 }
 
+/* Where its head is as it was last drawn, from its feet; null: it is not in the picture. */
+export function faceOf(who: Beast): Drawing['face'] | null {
+  const one = [inPoints.get(who), inCells.get(who)].find((k) => k !== undefined && k.fine > 0)
+  return one?.face ?? null
+}
+
 const finely = (p: Screen): number => (p instanceof NearScreen ? taken(p.close) : 0)
 
 /* Which of those in the picture are drawn anew in this frame: the few that have moved most since they were. */

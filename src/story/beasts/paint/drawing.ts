@@ -23,6 +23,8 @@ export class Drawing {
   readonly print = new Print()
   /* For how many points a cell it was drawn; 0: not yet, or too long ago. */
   fine = 0
+  /* The middle of its head then: right of its feet, over them, and toward the viewer. */
+  face: Readonly<BeastBody['face']> = { x: 0, u: 0, d: 0 }
   private inFine = 0
   private inUp = 0
   private age = 0
@@ -53,6 +55,7 @@ export class Drawing {
     this.held = { ...who.pose }
     puppet.begin(fine, ROOM.wide, ROOM.high, ROOM.low, { x: sun.x * 0.75, u: 0.85, d: sun.y * 0.45 + 0.6 })
     body.draw(puppet, who.kind, who.pose)
+    this.face = { ...body.face }
     puppet.finish(LINE)
     shade.cast(fine, body, who.kind, sun, SHADED)
     this.cut(who, here, x, low)

@@ -6,6 +6,7 @@ import { companyOf } from '../beasts/company'
 import { Dealings } from '../beasts/dealings'
 import { Danger } from '../danger/danger'
 import { Currents } from '../rod/currents'
+import { Hunters } from '../hunters/hunters'
 import { lies } from '../rod/felled'
 import { Deeds } from '../deeds/deeds'
 import { DEEDS } from '../deeds/deeds.constants'
@@ -27,6 +28,7 @@ import type { Fall, LandPorts, News } from './ports'
 import { Puffs } from './craft/puffs'
 import { Shuttle, type Trim } from './craft/shuttle'
 import { waterAt } from './pilot/scoop'
+import { ABOARD, HOLDERS, LEAVES, NEARS, STILL, type Phase } from './craft/phases'
 import { beside, leave, setDown, take } from './settle'
 import { cellOn, hangOf } from './spot'
 import { Spread } from './spread'
@@ -37,7 +39,7 @@ import { FolkAnswers } from '../village/meet/answers'
 import { heardOf } from '../village/sight'
 import { Villages } from '../village/villages'
 import { pullOf } from '../leap/gravity'
-import { Glass, type Holder } from '../scan/glass'
+import { Glass } from '../scan/glass'
 import { noYard } from '../hands/yard/yard'
 import { isFree, Lean } from '../river/answer/lean'
 import { RiverAnswers } from '../river/answer/riverAnswers'
@@ -60,20 +62,7 @@ import { glanceAt } from './aboard/steer/glance'
 import type { Lean as Leans } from '../danger/lean'
 import { NearOmens } from './aboard/steer/nearOmens'
 
-export type Phase = 'none' | 'down' | 'low' | 'set' | 'foot' | 'in' | 'aboard' | 'hop' | 'up'
-
-/* Who can hold the scanner, and when. */
-const HOLDERS: Partial<Record<Phase, Holder>> = { foot: 'foot', low: 'low' }
-
-/* When he is in her, and her sill is before him. */
-const ABOARD: ReadonlySet<Phase> = new Set(['down', 'low', 'aboard', 'hop', 'up'])
-/* Where a held Shift takes her up. */
-const LEAVES: ReadonlySet<Phase> = new Set(['down', 'low', 'aboard', 'hop'])
-
-/* How near one may look at him, or at her. */
-const NEARS: Partial<Record<Phase, number>> = { foot: NEAREST.foot, in: NEAREST.ship, aboard: NEAREST.ship, set: NEAREST.ship, low: NEAREST.ship }
-
-const STILL: Trim = { high: 0, power: 0, legs: 1, door: 0 }
+export type { Phase } from './craft/phases'
 
 /* Coming down on a world, being there on foot, and going up again. The page keeps one, and shows it while she is away from space. */
 export class LandScene implements Scene {
@@ -89,6 +78,7 @@ export class LandScene implements Scene {
   readonly deeds: Deeds
   readonly danger: Danger
   readonly currents: Currents
+  readonly hunters: Hunters
   readonly rivers: Rivers
   private readonly book: RiverBook
   private readonly lean = new Lean(this.here)
@@ -151,8 +141,9 @@ export class LandScene implements Scene {
     this.danger = new Danger({ works: this.works, deeds: this.deeds, calm: ports.calm, year: () => this.news.year, folk: () => this.villages.folk.all })
     this.currents = new Currents({ works: this.works, calm: ports.calm, herds: () => this.beasts.herds, sunny: () => this.news.star === 'burns' && (this.here.ground?.sun.z ?? 0) > 0 })
     const { folk } = this.villages
-    folk.minds = (dt, who) => this.works.line.souls.minds(dt, who) || this.danger.minds(dt, who)
-    this.works.line.living = { folk: () => folk.all, boats: () => folk.places.flatMap((k) => k.boats), beasts: () => this.dealings.ropes.all() }
+    this.hunters = new Hunters({ works: this.works, beasts: this.beasts, danger: this.danger, deeds: this.deeds, gear, folk: () => folk.all, year: () => this.news.year, sunny: () => this.news.star === 'burns' })
+    folk.minds = (dt, who) => this.works.line.souls.minds(dt, who) || this.danger.minds(dt, who) || this.hunters.minds(dt, who)
+    this.works.line.living = { folk: () => folk.all, boats: () => folk.places.flatMap((k) => k.boats), beasts: () => [...this.dealings.ropes.all(), ...this.hunters.hauls()] }
     this.dealings = new Dealings(this.beasts, this.works, this.afoot, () => this.news.year, (hearth, by) => this.remembers(hearth, by, false))
   }
 
@@ -241,7 +232,7 @@ export class LandScene implements Scene {
     }
     this.lands.step(dt, this.news.prep, this.ship, this.news.turn)
     this.villages.step(dt, this.guests, this.board.dream, this.board.sleep.asleep)
-    this.beasts.step(dt, companyOf(this.guests, this.danger, this.works.hands.torch.flame !== null))
+    this.beasts.step(dt, companyOf(this.guests, this.danger, this.works.hands.flame !== null, this.hunters.threats))
     this.dealings.step(dt, this.board.sleep.asleep)
     this.rivers.step(dt, this.spread.shown(this.news), this.phase === 'foot' ? this.afoot.pilot : null)
     this.shores.step(dt, this.rivers.live)
@@ -260,6 +251,7 @@ export class LandScene implements Scene {
     }
     this.danger.step(dt, this.phase === 'foot', this.near)
     this.currents.step(dt, this.phase === 'foot')
+    this.hunters.step(dt, { guests: this.guests, asleep: this.board.sleep.asleep, there: this.way.q >= 1 })
     this.glass.step(dt, HOLDERS[this.phase] ?? null)
   }
 

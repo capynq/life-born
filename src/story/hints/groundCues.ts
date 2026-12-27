@@ -20,6 +20,7 @@ import { burden } from './near/burden'
 import { byTool } from './near/byTool'
 import { Irons } from './near/irons'
 import { dam, lead } from '../river/hints/cues'
+import { aside } from '../hunters/hints/cue'
 import { wakes } from '../rod/hints/cue'
 import type { Act, Cue, Place, Toward } from './cue'
 import { isScan } from './echo/holds'
@@ -129,8 +130,14 @@ export class GroundCues {
     if (land.works.line.bit) {
       this.did('line')
     }
-    if (land.works.hands.rod.blew) {
+    const { hands: { rod } } = land.works
+    if (rod.blew) {
+      rod.blew = false
       this.did('shock')
+    }
+    if (land.hunters.dodged) {
+      land.hunters.dodged = false
+      this.did('aside')
     }
   }
 
@@ -230,7 +237,8 @@ export class GroundCues {
     if (phase === 'foot' && danger.alarm) {
       return this.land.afoot.pilot.sits ? [] : fling(this.land).map((k) => ({ ...k, need: 'now', clear: bodiesOf(this.land) }))
     }
-    const all = phase === 'foot' ? this.foot() : phase === 'aboard' ? this.aboard() : phase === 'low' ? this.low() : []
+    /* While one comes at him nothing else is told. */
+    const all = phase === 'foot' && this.land.hunters.near !== null ? [aside(this.land, this.at)] : phase === 'foot' ? this.foot() : phase === 'aboard' ? this.aboard() : phase === 'low' ? this.low() : []
     const clear = phase === 'foot' ? bodiesOf(this.land) : undefined
     return all.filter((k) => k !== null).map((k) => (clear === undefined ? k : { ...k, clear }))
   }

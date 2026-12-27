@@ -10,7 +10,7 @@ import { dreadOf, nerveOf, trustOf, type Threat } from './fright'
 import { FOOTING, FRIGHT, HABITS, HERD, ODDS, SPELLS, USED, WARY, WINS } from './herd.constants'
 import { halts } from './moved'
 import { corner, leads, type Trail, type Trails } from './trail'
-import { asideOf, beside, escape, leadOf, letGo, saves, shoreTo } from './ways'
+import { asideOf, beside, escape, gathers, leadOf, letGo, saves, shoreTo } from './ways'
 
 const GOLDEN = 2.399963
 
@@ -159,7 +159,7 @@ export class Herd {
       }
     }
     if (worst !== null && worst.dread >= 1) {
-      this.scare(worst.threat.at, FRIGHT.lasts, worst.threat.him)
+      this.scare(worst.threat.at, FRIGHT.lasts, worst.threat.him === true || worst.threat.foe === true)
     }
     return worst !== null && worst.dread * WARY.sees >= WARY.flees ? worst : null
   }
@@ -320,7 +320,7 @@ export class Herd {
         who.bears = wayRound(land, who, this.flight === null ? who.yaw : escape(who, this.flight.from, this.middle(), this.beasts), FOOTING.ahead * 2)
       }
     } else if (worst !== null && this.eyes(who, worst.threat, treks)) {
-      who.aside()
+      pace = worst.threat.foe === true ? gathers(who, this.middle(), land, walk) : 0
     } else {
       if (who.does === 'watch' && who.lasts > 0 && !treks) {
         who.aside()

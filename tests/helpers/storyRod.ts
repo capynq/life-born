@@ -1,3 +1,4 @@
+import type { Company } from '../../src/story/beasts/company'
 import { Currents } from '../../src/story/rod/currents'
 import { felled, lies } from '../../src/story/rod/felled'
 import { BLOW, ROD, ROD_PLACE } from '../../src/story/rod/rod.constants'
@@ -11,8 +12,8 @@ import { amongBeasts, MEADOW } from './storyBeasts'
 export { felled }
 
 /* He among a herd with the rod in his hand, and all on that ground that answers it. */
-export function sparked(ground: Ground = MEADOW, sunny = false, calm = false) {
-  const r = amongBeasts(ground)
+export function sparked(ground: Ground = MEADOW, sunny = false, calm = false, company: Partial<Company> = {}) {
+  const r = amongBeasts(ground, 23, company)
   const { works, pilot, gear } = r
   gear.wear(ROD, ROD_PLACE)
   const { rod } = works.hands

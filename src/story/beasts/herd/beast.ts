@@ -58,6 +58,9 @@ export class Beast implements Cell {
   /* How fast it turns: that has weight too. */
   private spin = 0
   dust = 0
+  /* How low it goes, to be seen by none, 0 to 1; how far it went since its last print. */
+  crouch = 0
+  trod = 0
   led: Led | null = null
   /* How often it was fed or outlasted: from `needs` on it knows him. */
   fed = 0
@@ -126,6 +129,16 @@ export class Beast implements Cell {
   begin(does: Does, lasts: number): void {
     this.does = does
     this.lasts = lasts
+  }
+
+  /* Whoever has it moves it, till he lets it go: false once it is its own again. */
+  goesLed(dt: number, land: Land): boolean {
+    if (this.led?.step(dt, land) === true) {
+      return true
+    }
+    this.led = null
+    this.down = false
+    return false
   }
 
   /* It stands so that one sees it from the side, a little toward the viewer or away. */
@@ -208,6 +221,7 @@ export class Beast implements Cell {
     pose.lies = near(pose.lies, does === 'lie' ? 1 : 0, dt * MOVES.lies)
     const down = does === 'graze' || does === 'drink' ? 1 : does === 'lie' && this.lasts < 9 ? 0.55 : 0
     pose.low = near(pose.low, down, dt * (down > pose.low ? MOVES.low : MOVES.up))
+    pose.crouch = near(pose.crouch, this.crouch, dt * MOVES.crouches)
     pose.look += (this.turned() - pose.look) * (1 - Math.exp(-dt * MOVES.look))
     pose.breath = Math.sin(this.t * (1.6 + pose.run * 5 + (1 - this.wind) * 6)) * (this.dead ? 0 : 1 + (1 - this.wind) * 1.6)
     pose.chews = down === 1 && !this.dead ? Math.max(0, Math.sin(this.t * 7 * this.beat)) : 0

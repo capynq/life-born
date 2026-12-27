@@ -14,7 +14,8 @@ import { hangOf, placeOf } from './spot'
 import { footSpots } from './view/ship/lander'
 
 /* Nothing of the ground she leaves comes with her. */
-export function leave({ works, villages, puffs, tracks, danger, rivers, shores, beasts, dealings, currents }: LandScene): void {
+export function leave({ works, villages, puffs, tracks, danger, rivers, shores, beasts, dealings, currents, hunters }: LandScene): void {
+  hunters.leave()
   currents.leave()
   dealings.leave()
   beasts.leave()
@@ -39,6 +40,7 @@ export function take(scene: LandScene, ground: Ground, fresh: boolean): void {
     works.rebuilt(ground.hamlets)
     danger.rebuilt()
     scene.beasts.rebuilt(ship)
+    scene.hunters.rebuilt(ship)
     scene.dealings.settles()
   } else {
     arrive(scene, ground, fall)
@@ -58,9 +60,11 @@ export function take(scene: LandScene, ground: Ground, fresh: boolean): void {
 }
 
 /* The beasts are those of the world, wherever on it she comes down. */
-function settleBeasts({ beasts, ship, news }: LandScene, { spot }: Ground, fall: Fall): void {
+function settleBeasts({ beasts, hunters, ship, news, ports: { finds: { lore } } }: LandScene, { spot }: Ground, fall: Fall): void {
   const { starSeed, seedIndex } = news.prep ?? fall.prep
-  beasts.arrive(planetSeed(starSeed, seedIndex), spot, ship)
+  const world = planetSeed(starSeed, seedIndex)
+  beasts.arrive(world, spot, ship)
+  hunters.arrive(world, spot, ship, { time: fall.time, first: lore.times('land') === 0 })
 }
 
 /* She has flown on to the ground that lies `by` from the one before, with all that is about her: only what lies there and lives there is another. `at` is the middle of the picture on the one before. */
@@ -87,6 +91,7 @@ export function crossed(scene: LandScene, ground: Ground, by: Cell, at: Cell): v
   danger.carry(by)
   scene.beasts.crossed(ground.spot, by)
   scene.dealings.crossed()
+  scene.hunters.crossed(ground.spot, by, ship)
   currents.crossed(by)
   if (works.bench.yard.key !== null) {
     rivers.arrive(ground, works.bench.yard.key, true)

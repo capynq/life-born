@@ -98,6 +98,7 @@ export class Rod {
 
   clear(): void {
     this.drop()
+    this.blew = false
     this.arcs.clear()
   }
 
@@ -110,7 +111,6 @@ export class Rod {
   /* `grips`: what the hands hold on to now. Let go of, it cracks. */
   step(dt: number, press: Press, grips: Target | null): void {
     this.rests = Math.max(0, this.rests - dt)
-    this.blew = false
     const g = this.gather
     if (g === null) {
       return

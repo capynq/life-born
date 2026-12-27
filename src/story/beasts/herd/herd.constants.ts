@@ -24,7 +24,7 @@ export const HABITS: Readonly<Record<PlanName, Habit>> = {
 }
 
 /* How soon a beast turns, walking and running, in radians a second; how soon it falls into a pace and out of it; how soon it gets up or lies down, and its head goes to the grass and up again. */
-export const MOVES = { turn: 2.4, turnRun: 5.2, starts: 2.6, stops: 4, lies: 1.5, low: 2.6, up: 6, look: 5, rises: 13, swings: 9, crawls: 1.5, falls: 5, stands: 1.7, shakes: 34, pull: 230, winds: 0.12 } as const
+export const MOVES = { turn: 2.4, turnRun: 5.2, starts: 2.6, stops: 4, lies: 1.5, low: 2.6, up: 6, look: 5, rises: 13, swings: 9, crawls: 1.5, falls: 5, stands: 1.7, shakes: 34, pull: 230, winds: 0.12, crouches: 3.4 } as const
 
 /* So far from side-on one stands at most, in radians. */
 export const STANDS = 0.42
@@ -44,7 +44,7 @@ export const TURNS_S = 3
 export const ODDS = { look: 0.42, lie: 0.09, play: 0.2 } as const
 
 /* The herd: how long it stays at a place, how far from its home it goes, how wide it stands, how often it goes to drink, how far water may be for that; from how far off it goes to its place without a stop. */
-export const HERD = { stays: [24, 50], roams: [24, 85], wide: 15, more: 5.5, drinks: 0.3, water: 190, room: 1.15, beside: 6.5, trek: 55, walks: 60, closer: [1, 0.7, 0.45, 0.25] } as const
+export const HERD = { stays: [24, 50], roams: [24, 85], wide: 15, more: 5.5, drinks: 0.3, water: 190, room: 1.15, beside: 6.5, trek: 55, walks: 60, closer: [1, 0.7, 0.45, 0.25], huddles: 11 } as const
 
 /* Cells: from where it lifts its head at one who walks up, from where it runs; how much farther if he runs or a ship is in the air, how much less if he stands still. */
 export const WARY = { sees: 74, flees: 40, runs: 1.5, still: 0.62, ship: 3.6, fire: 90, torch: 1.7, bold: 0.6, keen: 1.4, home: 1.7, varies: 0.15, close: 0.82 } as const
@@ -80,7 +80,7 @@ export const RIMS = { leaves: 30, fresh: 95, most: 3, rounds: 3 } as const
 export const KINDS = { two: 0.3, three: 0.75 } as const
 
 /* The dust under a run, the drops of one that wades. */
-export const DUST = { every: 0.11, r: 1.1, grow: 4.4, a: 0.3, life: 0.75, ring: 0.7 } as const
+export const DUST = { every: 0.11, r: 1.1, grow: 4.4, a: 0.3, life: 0.75, ring: 0.7, still: 0.55 } as const
 
 /* He never goes faster than this; a leap from one place to another is no pace. */
 export const PACE_MOST = 110

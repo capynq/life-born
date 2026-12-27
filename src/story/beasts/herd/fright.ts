@@ -15,6 +15,8 @@ export interface Threat {
   readonly way?: { readonly x: number; readonly y: number }
   /* It is he: one that knows him does not mind. */
   readonly him?: true
+  /* It hunts them: they draw together, and one that knows him stands its ground. */
+  readonly foe?: true
 }
 
 /* From how far this kind minds a thing: bold ones less than others, wary ones more. */
@@ -24,8 +26,8 @@ export function nerveOf({ quirk, seed }: Kind): number {
 }
 
 /* How much a threat weighs on one who stands there: 1 and more sends it running, from `sees` on it looks up. */
-export function dreadOf({ at, speed, much, him, way }: Threat, who: Beast, nerve: number): number {
-  if (who.led !== null || (him === true && who.tame)) {
+export function dreadOf({ at, speed, much, him, foe, way }: Threat, who: Beast, nerve: number): number {
+  if (who.led !== null || ((him === true || foe === true) && who.tame)) {
     return 0
   }
   const leaves = way !== undefined && way.x * (who.col - at.col) + (way.y * (who.row - at.row)) / FORE < 0

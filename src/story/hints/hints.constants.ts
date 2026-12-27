@@ -67,6 +67,7 @@ export const MANNERS: Record<Act, Manner> = {
   steer: { mouse: { key: 'wasd', how: 'hold' }, keys: { key: 'wasd', how: 'hold' }, sign: 'home' },
   visit: { mouse: { key: 'left', how: 'press' }, keys: { key: 'wasd', how: 'hold' }, sign: 'home' },
   bound: { mouse: { key: 'space', how: 'press' }, keys: { key: 'space', how: 'press' }, sign: 'arc' },
+  aside: { mouse: { key: 'wasd', how: 'press' }, keys: { key: 'wasd', how: 'press' }, sign: 'arc' },
   dismount: { mouse: { key: 'e', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
 }
 

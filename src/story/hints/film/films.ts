@@ -11,6 +11,7 @@ import { DANGER } from './dangerFilms'
 import { DEAD, type Dead } from './dead/deadFilms'
 import { RIVER, type Turned } from '../../river/hints/films'
 import { BORNE_ON } from '../../beasts/hints/film'
+import { LUNGES } from '../../hunters/hints/film'
 import { LEAPS_ON } from '../../rod/hints/film'
 import { SWINGS } from '../../land/line/hints/film'
 import { BRAKES } from './sky/brake'
@@ -55,6 +56,7 @@ export const FILMS: Record<Act | Variant, Film> = {
   steer: STATION.hullSteer,
   line: SWINGS,
   shock: LEAPS_ON,
+  aside: LUNGES,
   reel: STATION.hullTake,
   lead: RIVER.thaw,
 

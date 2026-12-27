@@ -31,7 +31,8 @@ import { pressLaden } from './press/laden'
 import { reachOf, type Deed } from './press/reach'
 import { toolDeed } from './press/tool'
 import { Pushed } from './things/pushed'
-import { Seam, type Reach } from './weld/seam'
+import { Flare } from './weld/flare'
+import { Seam, type Reach, type Spot } from './weld/seam'
 import { Torch } from './weld/torch'
 
 /* Taking, putting down, throwing and using gear, each by an own act: a press, a pull or a key, never by standing and waiting. */
@@ -43,6 +44,7 @@ export class Hands {
   readonly loose: Loose
   readonly left = new Left()
   readonly torch: Torch
+  readonly flare: Flare
   readonly held: Held
   readonly nearby: Nearby
   readonly hold: Hold
@@ -85,8 +87,14 @@ export class Hands {
     this.palm = new Palm(bench, this.gear, this.answerers)
     this.rod = new Rod(bench, this.gear, new Arcs(bench, this.answerers, (much) => felled(this, much)))
     this.torch = new Torch(bench, this.spots, (seam) => this.hold.closed(seam), this.use, this.gear.table)
+    this.flare = new Flare(bench, this.use, this.gear, () => this.pointer)
     this.answerers.add(this.torch)
     this.answerers.add(new Pushed(bench, this.loose))
+  }
+
+  /* What burns at his torch, on a seam or in the dark. */
+  get flame(): (Spot & { readonly hot: boolean }) | null {
+    return this.torch.flame ?? this.flare.flame
   }
 
   get busy(): boolean {

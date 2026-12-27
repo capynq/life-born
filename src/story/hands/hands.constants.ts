@@ -32,6 +32,9 @@ export const SEND_S = 0.3
 /* The torch: how far one stands from the seam, how fast the flame goes by hand and by key, how near it finds the seam and how wide it melts. By key it begins at the gap nearest to him, `eyes` cells on the way he looks. */
 export const TORCH = { near: 38, key: 46, seam: 13, hand: 46, push: 26, snap: 6, melt: 2.6, off: 4, eyes: 7, hot: 95, cold: 34, ring: 26 } as const
 
+/* The torch in the open dark: so far before him and so high it burns, and so many sparks a second fall from it. */
+export const FLARE = { out: 11, up: 15, flat: 0.5, sparks: 16 } as const
+
 /* Where each part of her is mended, or grows: along her, across her, and how high, in half lengths and cells. */
 export const ANCHOR: Record<Part | Limb, readonly [number, number, number]> = { eye: GROWTHS.eye.at, jump: GROWTHS.jump.at, engine: [-0.6, 0.02, 7], fins: [-0.38, 0.62, 5], window: [0.4, 0, 9], legs: [-0.6, -0.66, -1] }
 

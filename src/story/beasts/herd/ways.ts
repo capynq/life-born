@@ -2,7 +2,7 @@ import { smooth } from '../../base/math'
 import type { Cell } from '../../land/here'
 import { apart, offBy, ringSearch } from '../../village/lay/lie'
 import { wayTo, type Beast } from './beast'
-import { isOpen, stands, type Land } from './footing'
+import { isOpen, stands, wayRound, type Land } from './footing'
 import { wayOff } from './fright'
 import { FOOTING, HERD, TURNS_S } from './herd.constants'
 
@@ -86,4 +86,16 @@ export function saves(dt: number, who: Beast, land: Land, run: number): void {
   who.heeds = null
   who.bears = who.refuge === null ? null : wayTo(who, who.refuge)
   who.go(dt, run * 0.6, () => true)
+}
+
+/* All close together about their middle, heads up, before what hunts them. Gives the pace it goes at. */
+export function gathers(who: Beast, mid: Cell, land: Land, walk: number): number {
+  if (apart(who, mid) < HERD.huddles) {
+    who.aside()
+    return 0
+  }
+  if (who.thinks <= 0) {
+    who.bears = wayRound(land, who, wayTo(who, mid), FOOTING.ahead)
+  }
+  return walk * 1.5
 }

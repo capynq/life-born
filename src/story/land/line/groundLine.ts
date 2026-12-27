@@ -21,6 +21,7 @@ import type { Haul } from './haul'
 import { EDGED, HAND, HAUL, LINE, STRUGGLE } from './line.constants'
 import { Ride } from './ride'
 import { Souls } from './souls'
+import { Trail } from './trail'
 
 interface Spot { x: number; y: number }
 interface Held { what: Ringed; swing: Swing; reel: number; body: End }
@@ -46,7 +47,6 @@ export class GroundLine {
   private readonly drag: Drag
   /* Seconds since he asked for it too early. */
   private asked = Infinity
-  private marks = 0
   private edged = 0
   private on = false
   private readonly shown = { chosen: PIECE, reel: this.shot }
@@ -60,9 +60,10 @@ export class GroundLine {
     this.drifts = new Drifts(bench.here, (at) => bench.yard.things.some((k) => Math.abs(k.col - at.col) < 26 && Math.abs(k.row - at.row) < 20))
     this.souls = new Souls(bench.here, bench.tracks, (who) => this.hands.loose.cheer({ x: who.col, y: seenAt(bench.here, who) - 9 }, who.row + 1, 10, 28, INK.own))
     this.aim = new Aim(bench.here, hands, this.drifts, living, this.souls, this.frame)
+    const trail = new Trail(hands)
     this.ride = new Ride(bench.here, bench.pilot, {
-      skips: (hard) => this.wets(8 + Math.min(10, hard / 14)),
-      scrapes: (fast) => this.dusts(fast),
+      skips: (hard) => trail.wets(8 + Math.min(10, hard / 14)),
+      scrapes: (fast) => trail.dusts(fast),
       lands: (hard) => this.hands.loose.dust(bench.pilot, 3 + Math.min(7, Math.round(hard / 30))),
     })
   }
@@ -233,6 +234,9 @@ export class GroundLine {
       this.bites(this.flies, springs)
       this.flies = null
     } else if (held !== null && ((held.what.is === 'haul' && !held.what.haul.lasts()) || (held.what.is === 'fast' && this.ride.is !== 'roped'))) {
+      if (held.what.is === 'haul' && held.what.haul.broke === true) {
+        this.snaps()
+      }
       this.lets()
     }
     if (shot.is === 'winds' || shot.is === 'rests') {
@@ -240,11 +244,16 @@ export class GroundLine {
     }
   }
 
+  /* Sparks at the hook and a whip in the rope: it took hold, or was torn off. */
+  private snaps(): void {
+    this.bits.throw(this.shot.tip, this.shot.way + Math.PI, 1.2, 9, INK.spark)
+    this.rope.whip(this.shot.way, this.hand, 0.5)
+  }
+
   private bites(what: Ringed, springs: Springs): void {
     const { bench: { pilot, here } } = this.hands
     this.bit = true
-    this.bits.throw(this.shot.tip, this.shot.way + Math.PI, 1.2, 9, INK.spark)
-    this.rope.whip(this.shot.way, this.hand, 0.5)
+    this.snaps()
     if (what.is === 'folk') {
       this.souls.spin(what.who)
       this.shot.loose()
@@ -369,26 +378,6 @@ export class GroundLine {
     const straight = Math.hypot(shot.tip.x - hand.x, shot.tip.y - hand.y)
     const slack = held === null ? 1.04 : 1 + Math.max(0, 1 - held.swing.tight) * 0.6
     this.rope.step(dt, shot.tip, hand, straight * slack, 160, held === null ? 0.25 : Math.max(0, (held.swing.tight - 0.9) * 10))
-  }
-
-  private wets(n: number): void {
-    const { pilot, tracks } = this.hands.bench
-    tracks.ring(pilot.col, pilot.row)
-    this.hands.loose.spray(pilot, 'water', Math.round(n))
-  }
-
-  private dusts(fast: number): void {
-    this.marks += fast / 60
-    if (this.marks > 7) {
-      this.marks = 0
-      const { pilot, tracks, here } = this.hands.bench
-      if (here.wet(pilot.col, pilot.row) > WET.land) {
-        this.wets(5)
-      } else {
-        tracks.print(pilot.col, pilot.row)
-        this.hands.loose.dust(pilot, 2)
-      }
-    }
   }
 }
 

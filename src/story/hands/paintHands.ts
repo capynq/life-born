@@ -10,7 +10,6 @@ import { FLAME, GLAD, PULL, SHADE, WARM } from './things/inks.constants'
 import type { Hands } from './hands'
 import { isBall, paintLoad, type Thing } from './things/load'
 import { paintPoured } from './things/water'
-import type { Torch } from './weld/torch'
 
 /* From the ground's picture to the screen. */
 const right = (here: Here, x: number): number => here.x(x)
@@ -113,7 +112,7 @@ function paintThread(p: Screen, { x0, y0, x1, y1 }: Line, t: number): void {
   p.glow(x0, y0, 6, PULL, 0.6, 4)
 }
 
-function paintFlame(p: Screen, { flame }: Torch, bench: Bench, feet: number): void {
+function paintFlame(p: Screen, { flame }: Hands, bench: Bench, feet: number): void {
   if (flame === null) {
     return
   }
@@ -165,5 +164,5 @@ export function paintOver(p: Screen, h: Hands, bench: Bench, afoot: boolean): vo
     const f = smooth(0, 1, k.t)
     paintLoad(p, k.item, right(here, k.x + (to.x - k.x) * f), down(here, k.y + (to.y - k.y) * f) - Math.sin(f * Math.PI) * 7, h.t)
   }
-  paintFlame(p, h.torch, bench, h.held.feet)
+  paintFlame(p, h, bench, h.held.feet)
 }
