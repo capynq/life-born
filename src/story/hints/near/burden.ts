@@ -1,8 +1,10 @@
 import { blaze, douse, haste, isGone } from '../../danger/cues'
 import { OVER } from '../../grow/grow.constants'
 import { isPiece } from '../../grow/grown'
+import { ARM } from '../../hands/hands.constants'
 import type { Goal } from '../../hands/hullSpots'
 import { isBall, type Item } from '../../hands/things/load'
+import type { Cell } from '../../land/here'
 import type { LandScene } from '../../land/landScene'
 import { apart } from '../../village/lay/lie'
 import type { Cue } from '../cue'
@@ -40,12 +42,18 @@ function toFire(land: LandScene, at: Placing, { kind }: Item): Cue | null {
   return isBall(kind) ? at.toFire(douse(land, fire, kind), fire) : fits === null ? at.overHim('lay') : onHer(at, fits)
 }
 
-/* What can be done with what he bears. */
-export function burden(land: LandScene, at: Placing, item: Item): (Cue | null)[] {
+/* She has next to no air and he stands by water with his arms full of something else: he frees them first, as the key does it there. */
+const isInTheWay = ({ afoot: { pilot }, works: { hands: { fits } }, villages: { folk } }: LandScene, { kind }: Item, water: Cell | null): boolean => water !== null && !isBall(kind) && fits === null && folk.waiting() === null && apart(pilot, water) <= ARM.pool
+
+/* What can be done with what he bears; `water`: the nearest, while she needs it badly. */
+export function burden(land: LandScene, at: Placing, item: Item, water: Cell | null = null): (Cue | null)[] {
   const { kind: load } = item
   const fire = toFire(land, at, item)
   if (fire !== null) {
     return [{ ...fire, load, need: 'now' }]
+  }
+  if (isInTheWay(land, item, water)) {
+    return [{ ...at.overHim('lay'), load, need: 'soon' }]
   }
   const { afoot: { springs }, works: { hands: { fits } } } = land
   const lay = springs.vain ? at.overHim('lay') : null

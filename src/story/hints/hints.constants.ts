@@ -139,8 +139,8 @@ export const SKY_CUE = { over: 2.5, high: 0.3, clear: 48, disc: 0.8, self: 26, b
 export const PASSES = { from: 7, fast: 55, soon: 2.2, stays: 3.2, slow: 34, pressed: 0.3, times: 3 } as const
 /* Over a great world of gas: until her tank is so full it is told that she can drink there, and so fast for so many seconds it was done. */
 export const SKIM = { full: 0.95, fast: 40, s: 1.5 } as const
-/* On a ground: how far over things a hint stands, how far one has walked when one can, and how near a thing, water or the ship is to be offered; water is so while her air is below `thirst`, and it is looked for every so many seconds. A moving picture that would come over her or him, so near to its thing, hangs under it. */
-export const GROUND_CUE = { ship: 40, pilot: 32, beside: 50, out: 34, walked: 30, left: 14, near: 110, sees: 190, anew: 60, home: 190, water: 200, thirst: 0.6, looks: 0.5, under: 36, folk: 17, stand: 6, mark: 14, company: 75, fire: 420, roof: 30, rock: 34, dam: 18, body: { half: 8, high: 27, laden: 40 }, other: { half: 6, high: 17 }, sheet: { x: 72, y: 84, hang: 22 } } as const
+/* On a ground: how far over things a hint stands, how far one has walked when one can, and how near a thing, water or the ship is to be offered; so little beyond his reach he still stands beside it, and `byHer` he is by the ship; water is so while her air is below `thirst`, and it is looked for every so many seconds. A moving picture that would come over her or him, so near to its thing, hangs under it. */
+export const GROUND_CUE = { ship: 40, pilot: 32, beside: 50, out: 34, walked: 30, left: 14, near: 110, close: 12, byHer: 60, sees: 190, anew: 60, home: 190, water: 200, thirst: 0.6, looks: 0.5, under: 36, folk: 17, stand: 6, mark: 14, company: 75, fire: 420, roof: 30, rock: 34, dam: 18, body: { half: 8, high: 27, laden: 40 }, other: { half: 6, high: 17 }, sheet: { x: 72, y: 84, hang: 22 } } as const
 /* Below this her air or her fuel goes before the road. */
 export const NEEDY = 0.15
 

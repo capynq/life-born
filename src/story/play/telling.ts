@@ -112,9 +112,10 @@ export class Telling implements Talk {
   }
 
   get stands(): Spot | null {
-    const { land: { afoot: { pilot }, phase }, stop } = this.at
+    const { land: { afoot: { pilot }, ship, phase }, stop } = this.at
     if (stop === null) {
-      return phase === 'foot' ? { x: pilot.col, y: pilot.row / FORE } : null
+      const at = phase === 'foot' ? pilot : phase === 'low' ? ship : null
+      return at && { x: at.col, y: at.row / FORE }
     }
     return stop.out ? (('station' in stop ? stop.station : stop.rock)?.walker.middle ?? null) : null
   }

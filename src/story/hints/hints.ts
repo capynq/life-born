@@ -8,6 +8,7 @@ import { Reel } from './film/reel'
 import { COMES, FADES, LEADS, LINE, LINES, MANNERS, REEL_SIGN, type Key, type Sign, type Told, type Way } from './hints.constants'
 import { keyWay, mouseWay, signOf } from './manner'
 import { paintHint, paintLine } from './paintHints'
+import { offOf } from './road/beside'
 import { AT_HAND, BRINGS, DONE_WITH, KEY, KNOWS, RELIEF } from './road/road.constants'
 import { Far } from './road/far'
 import { Road } from './road/road'
@@ -68,19 +69,20 @@ export class Hints {
     }
   }
 
-  /* What he needs badly has its key there at once, danger first, however well he knows it. Else it is the key of the first deed he stands before: at once until he knows it, later only when he hesitates. */
+  /* What he needs badly has its key there at once, danger first, however well he knows it. Else it is the key of the nearest thing he stands before: at once until he knows it, later only when he hesitates. */
   private atHand(cues: readonly Cue[], wants: boolean): Cue | null {
     const need = cues.find((k) => k.need === 'now') ?? cues.find((k) => k.need === 'soon')
     if (need !== undefined || !this.road.settled) {
       return need ?? null
     }
-    return cues.find(({ act, far }) => {
+    const stands = this.cue?.act ?? null
+    return cues.filter(({ act, far }) => {
       if (far === true || (wants && !RELIEF.has(act))) {
         return false
       }
       const knows = this.lore.times(act) >= (KNOWS[act] ?? KNOWS.any)
       return AT_HAND.has(act) && !(knows && DONE_WITH.has(act)) && (this.idle.get(act) ?? 0) >= (knows ? KEY.back : KEY.after)
-    }) ?? null
+    }).sort((a, b) => offOf(a, stands) - offOf(b, stands)).at(0) ?? null
   }
 
 
@@ -93,7 +95,7 @@ export class Hints {
     const cues = scene.cues?.() ?? []
     this.offered = cues
     this.count(dt, cues)
-    this.road.step(dt, { place, busy: scene.talk?.busy === true, cues })
+    this.road.step(dt, { place, busy: scene.talk?.busy === true, cues, stands: scene.talk?.stands ?? null })
     const { tip } = this.road
     const wants = scene.talk?.wants === true
     const near = tip ?? this.atHand(cues, wants)

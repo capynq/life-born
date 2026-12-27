@@ -1,7 +1,6 @@
 import type { Act, Cue, Spot, Toward } from '../cue'
+import { AHEAD } from './pace'
 import { BRINGS, FAR } from './road.constants'
-
-const AHEAD: Record<Toward, Spot> = { w: { x: 0, y: -1 }, a: { x: -1, y: 0 }, s: { x: 0, y: 1 }, d: { x: 1, y: 0 } }
 
 /* The key that leads him from far off. It comes to one who stands or gets nowhere, stays a while or until he goes the way it shows, and rests then, longer each time; who walks on purpose never sees it begin. */
 export class Far {

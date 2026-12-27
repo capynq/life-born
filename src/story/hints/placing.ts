@@ -2,6 +2,7 @@ import { DOUSE } from '../fire/fire.constants'
 import type { Goal } from '../hands/hullSpots'
 import { seenAt } from '../hands/bench'
 import type { Cell, Here } from '../land/here'
+import { FORE } from '../land/ground/ground.constants'
 import { LADDER } from '../land/land.constants'
 import type { LandScene } from '../land/landScene'
 import type { Near } from '../land/near/near'
@@ -10,6 +11,7 @@ import type { Hut } from '../village/village'
 import type { Act, Cue, Spot } from './cue'
 import { GROUND_CUE } from './hints.constants'
 import { Guide } from './guide'
+import { alongOf } from './legs'
 
 /* A hint is no larger from near, but stays at the thing it is about, and beside those it must not hide: they have grown. */
 export function seenFrom(near: Near, cue: Cue): Cue {
@@ -49,7 +51,7 @@ export class Placing {
     const { here, works, ship } = this.land
     const at = works.hands.spots.at(goal)
     const to = { x: here.x(at.x), y: here.flat(at.y) }
-    return { act, x: to.x + aside, y: Math.min(to.y - 6, here.y(ship.row, ship.col) - GROUND_CUE.ship), to }
+    return { act, off: apart(this.land.afoot.pilot, works.hands.spots.stand(goal)), x: to.x + aside, y: Math.min(to.y - 6, here.y(ship.row, ship.col) - GROUND_CUE.ship), to }
   }
 
   onGround(act: Act, at: Cell, over: number): Cue {
@@ -62,7 +64,7 @@ export class Placing {
     const { here, ship, afoot, near } = this.land
     const { sheet } = GROUND_CUE
     const [aside, high] = [sheet.x / near.z, sheet.y / near.z]
-    const cue = this.onGround(act, at, over)
+    const cue: Cue = { ...this.onGround(act, at, over), off: apart(afoot.pilot, at) }
     const covers = [ship, afoot.pilot].some((k) => k !== at && Math.abs(here.x(k.col) - cue.x) < aside && cue.y - here.y(k.row, k.col) > 0 && cue.y - here.y(k.row, k.col) < high)
     return covers ? { ...cue, hang: cue.y + over + sheet.hang - GROUND_CUE.under / 2 } : cue
   }
@@ -71,10 +73,14 @@ export class Placing {
     return { ...cue, hang: cue.y - GROUND_CUE.under / 2 }
   }
 
-  /* The same hint while the thing is too far off, with the key that leads to within `near` of it; none where no way does. */
+  /* The same hint while the thing is too far off, with the key that leads to within `near` of it; none where no way does. The last step is too short for a way: that key points straight at it. */
   led(cue: Cue, to: Cell, near: number): Cue | null {
-    const toward = this.guide.toward(cue.act, to, near)
-    return toward === null ? null : { ...cue, far: true, toward }
+    const { pilot } = this.land.afoot
+    const off = apart(pilot, to)
+    const way = this.guide.toward(cue.act, to, near)
+    const close = off < near + GROUND_CUE.close && !this.guide.cut(cue.act)
+    const toward = way ?? (close ? alongOf(to.col - pilot.col, (to.row - pilot.row) / FORE) : null)
+    return toward === null ? null : { ...cue, far: true, close, toward, off: cue.off ?? off }
   }
 
   /* As near to a burning house as the water flies. */

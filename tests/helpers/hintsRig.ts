@@ -2,6 +2,7 @@ import type { Load } from '../../src/story/hands/things/load'
 import type { Act, Cue } from '../../src/story/hints/cue'
 import { GroundCues } from '../../src/story/hints/groundCues'
 import type { Cell } from '../../src/story/land/here'
+import type { Fall } from '../../src/story/land/ports'
 import { landing, withWorker } from './storyGround'
 
 const CODES = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD' } as const
@@ -9,8 +10,8 @@ const STEP = 1 / 30
 const STEPS = 3
 
 /* He stands before his ship, his hands empty, and nothing lies about; the hints are those of one landing, as in the game. */
-export const landed = () => withWorker((worker) => {
-  const { scene, says, go, input } = landing(worker)
+export const landed = (fall?: Fall) => withWorker((worker) => {
+  const { scene, says, go, input } = landing(worker, undefined, fall)
   go(40, () => scene.phase === 'foot')
   const { afoot, works, here } = scene
   const { pilot, floor } = afoot

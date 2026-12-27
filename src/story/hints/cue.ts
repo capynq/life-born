@@ -23,6 +23,10 @@ export interface Cue {
   y: number
   /* Too far off for his arms: the keys take him there first. */
   far?: boolean
+  /* It is, but by a step or two only: he stands beside it already. */
+  close?: boolean
+  /* How far off it is from him, in cells; without it, it goes along with him. */
+  off?: number
   /* The moving picture of that way, where it does not lead to a thing. */
   way?: Variant
   /* The key that takes him there, or over; without one it is `d`. */

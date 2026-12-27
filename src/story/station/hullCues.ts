@@ -148,8 +148,9 @@ export class HullCues {
     return wants === null || Math.hypot(wants.x - m.x, wants.y - m.y) >= SETS.near ? null : { ...this.cue('rod', wants.x, wants.y - CUE.over), ...this.to(wants.x, errands.there('rod')), bears: 'tip' }
   }
 
-  private to(x: number, there: boolean): { far: boolean; way: Variant; toward: Toward } {
-    return { far: !there, way: 'hullNear', toward: x < this.at.walker.middle.x ? 'a' : 'd' }
+  private to(x: number, there: boolean): { far: boolean; off: number; way: Variant; toward: Toward } {
+    const by = x - this.at.walker.middle.x
+    return { far: !there, off: Math.abs(by), way: 'hullNear', toward: by < 0 ? 'a' : 'd' }
   }
 
   private onPicture(x: number, y: number): Spot {

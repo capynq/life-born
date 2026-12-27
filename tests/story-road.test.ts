@@ -66,7 +66,7 @@ describe('the road', () => {
 
   test('is told in its order, one at a time, whatever is offered, with quiet between', () => {
     const { road, did, go } = walk()
-    const offered = [...steps].reverse().map((k) => at(k))
+    const offered = [...steps].reverse().map((k) => at(k, { far: true }))
     const told: Act[] = []
     for (const _ of steps) {
       const [next] = go(QUIET.place + QUIET.done + 1, ...offered)
@@ -110,14 +110,15 @@ describe('the road', () => {
 
   test('waits for the steps before one, but not for good where they cannot be done', () => {
     const { go } = walk()
-    const [first] = go(PATIENCE + 10, at('weld'))
+    const [first] = go(PATIENCE + 10, at('weld', { far: true }))
     expect(first.act).toBe('weld')
     expect(first.at).toBeGreaterThan(PATIENCE - 1)
   })
 
-  test('a thing beside the road waits only for what it names', () => {
-    expect(walk(known('go')).go(10, at('stow'))).toEqual([])
-    expect(walk(known('take')).go(10, at('stow')).map((k) => k.act)).toEqual(['stow'])
+  test('a thing beside the road waits only for what it names, and for nothing once he stands before it', () => {
+    expect(walk(known('go')).go(10, at('stow', { far: true }))).toEqual([])
+    expect(walk(known('take')).go(10, at('stow', { far: true })).map((k) => k.act)).toEqual(['stow'])
+    expect(walk(known('go')).go(10, at('stow')).map((k) => k.act)).toEqual(['stow'])
   })
 
   test('lets what he needs badly in first, alone, and goes on after it', () => {
@@ -147,7 +148,7 @@ describe('the road', () => {
   })
 
   test('leaves quiet after a tip, however it ended', () => {
-    const next = at('stow')
+    const next = at('stow', { far: true })
     const done = walk(known('go', 'land', 'take'))
     done.go(QUIET.place + 1, at('walk'))
     done.did('walk')
@@ -161,6 +162,10 @@ describe('the road', () => {
     const later = walk(known('go', 'land', 'take')).go(60, at('walk'), next)
     expect(later[1].act).toBe('stow')
     expect(later[1].at - later[0].at).toBeCloseTo(STANDS.stays + QUIET.vain, 0)
+    const near = walk(known('go', 'land', 'take'))
+    near.go(QUIET.place + 1, at('walk'))
+    near.did('walk')
+    expect(near.go(20, at('stow'))[0].at).toBeCloseTo(QUIET.near, 0)
   })
 
   test('is kept with the Story: what was learned and what was in vain', () => {
@@ -185,34 +190,35 @@ describe('a tip whose thing he left', () => {
 })
 
 describe('a tip cut short', () => {
-  test('counts as told once he could see it, rests longer each time, and all of that is kept', () => {
+  test('is not told, but rests longer each time while its thing comes and goes, and holds nothing up', () => {
     const lore = known('go', 'land')
     const { go } = walk(lore)
     const tellings: number[] = []
     /* Its thing is there for three seconds and then gone for three. */
     for (let t = 0; t < 500; t += 6) {
-      const before = lore.times('vain/walk')
-      go(3, at('walk'))
-      if (lore.times('vain/walk') > before) {
-        tellings.push(t)
-      }
+      tellings.push(...go(3, at('walk')).map(() => t))
       go(3)
     }
     const apart = tellings.slice(1).map((s, n) => s - tellings[n])
-    expect(tellings.length).toBeLessThanOrEqual(5)
-    expect(tellings.length).toBeGreaterThanOrEqual(3)
+    expect(tellings.length).toBeLessThanOrEqual(8)
+    expect(tellings.length).toBeGreaterThanOrEqual(4)
     expect(apart.at(-1)!).toBeGreaterThan(apart[0] * 3)
-    const again = new Lore()
-    again.restore(lore.state)
-    expect(walk(again).go(RESTS.first * 2, at('walk'))).toEqual([])
+    expect(lore.times('vain/walk')).toBe(0)
+    expect(go(RESTS.far, at('walk'), at('take', { far: true })).map((k) => k.act)).toContain('take')
   })
 
-  test('is told already when the game is left in the middle of it', () => {
+  test('lets the road go on though it was only seen, long before patience ends', () => {
+    const { go } = walk(known('go', 'land'))
+    go(QUIET.place + STANDS.told + 0.5, at('walk'))
+    expect(go(10, at('take', { far: true })).map((k) => k.act)).toEqual(['take'])
+  })
+
+  test('is told anew when the game is left in the middle of it', () => {
     const lore = known('go', 'land')
     walk(lore).go(QUIET.place + STANDS.told + 0.5, at('walk'))
     const again = new Lore()
     again.restore(lore.state)
-    expect(walk(again).go(RESTS.first - 2, at('walk'))).toEqual([])
+    expect(walk(again).go(QUIET.place + 0.2, at('walk')).map((k) => k.act)).toEqual(['walk'])
   })
 
   test('was only a glimpse before that, and is no telling', () => {

@@ -1,10 +1,14 @@
+import { ANSWER } from '../../dash/answer/answer.constants'
 import type { Item, Load } from '../../hands/things/load'
 import type { LandScene } from '../../land/landScene'
 import type { Cell } from '../../land/here'
 import { apart } from '../../village/lay/lie'
 import type { Taker } from '../../village/meet/offer'
 import type { Body } from './clear'
-import { GROUND_CUE } from '../hints.constants'
+import { GROUND_CUE, NEEDY } from '../hints.constants'
+
+/* She has next to no air; until he first welded that is not before it is all but gone. */
+export const gasps = ({ ports: { needs, finds: { lore } } }: LandScene): boolean => needs.air < (lore.times('weld') > 0 ? NEEDY : ANSWER.bare)
 
 /* The nearest of those who live here, if one is near. */
 export function villagerBy({ villages, afoot }: LandScene): Cell | null {

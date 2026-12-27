@@ -10,7 +10,7 @@ export interface Step {
   leads?: true
 }
 
-/* The one road all is told along, in this order. A step waits for those before it. What stands `beside` it may come once those it names are behind him: a new tool or thing is one row here. */
+/* The one road all is told along, in this order. A step waits for those before it. What stands `beside` it may come once those it names are behind him: a new tool or thing is one row here. A deed at a thing within his reach (`AT_HAND`) waits for none of them. */
 export const ROAD: readonly Step[] = [
   { act: 'light', beside: [], leads: true },
   { act: 'go' },
@@ -56,12 +56,14 @@ export const ROAD: readonly Step[] = [
   { act: 'dismount', beside: ['bound'], times: 2 },
 ]
 
-/* Seconds of quiet: in a new place, after his hands were at something, after a deed that was told of, after one he walked away from, and after one he did not follow. */
-export const QUIET = { place: 2.6, calm: 0.8, done: 4, left: 3, vain: 9 } as const
-/* So long a tip stands there, and so long its thing may be out of sight before it is over, `yields` while danger or the moment of another waits; one seen for `told` seconds counts as told, whatever ends it. */
-export const STANDS = { stays: 12, lost: 1.2, yields: 0.3, told: 2 } as const
-/* What was told and not followed rests so long, twice as long each time, and at the most. One he had only a glimpse of rests a while too. */
-export const RESTS = { first: 25, most: 600, left: 20 } as const
+/* Seconds of quiet: in a new place, after his hands were at something, after a deed that was told of, after one he walked away from, after one he did not follow, and after any before a thing he stands beside. */
+export const QUIET = { place: 2.6, calm: 0.8, done: 4, left: 3, vain: 9, near: 1.5 } as const
+/* So long a tip stands there, and so long its thing may be out of sight before it is over, `yields` while danger or the moment of another waits, or he walks `away` from it; after `told` seconds he has seen it, and the road goes on after it. */
+export const STANDS = { stays: 12, lost: 1.2, yields: 0.3, away: 0.7, told: 2 } as const
+/* What he had before him for its whole time and did not do rests so long, twice as long each time, and at the most. What he turned away from, or was only led to, rests from `left` on, twice as long each time up to `far`, and none of it where he stands beside its thing, until he has turned from it `again` and again there. */
+export const RESTS = { first: 25, most: 600, left: 20, far: 120 } as const
+/* What he stands beside is told `after` so many seconds of going slower than `slow` cells a second. The one that is told `keeps` its place until another is so much nearer, and a door comes after all else. How fast his speed is evened out, and the `most` that counts. */
+export const NEAR = { after: 0.5, slow: 16, keeps: 6, door: 1000, evens: 10, most: 100, again: 2 } as const
 /* What he needs badly: one who knows the deed and does nothing for so many seconds gets its picture all the same; not followed it rests for `rest`, twice as long each time, and at the `most`; and it is over once it was gone so long. */
 export const NEEDS = { waits: 3, rest: 12, most: 48, over: 20 } as const
 /* The ring round the first world to go to: it is gone where she is within `over` of its middle, in its own half widths, and goes over to another only when that was so much `nearer` for so `long`, in seconds. The tips that run toward it: how many, how far from it and from each other, not over her, how long they take and how long their arms are. */
@@ -71,6 +73,8 @@ export const PATIENCE = 45
 
 /* Deeds done at a thing: its key stands there by itself until it was done so often. */
 export const AT_HAND: ReadonlySet<Act> = new Set<Act>(['land', 'take', 'set', 'weld', 'scoop', 'give', 'stow', 'aboard', 'out', 'lay', 'leap', 'read', 'melt', 'haul', 'cling', 'douse', 'fling', 'turn', 'dock', 'reel', 'rod', 'crack', 'lead'])
+/* The one he came by is always beside him at first: it is told of once he was away from it, or where nothing earlier on the road is to be done. */
+export const DOORS: ReadonlySet<Act> = new Set<Act>(['aboard', 'out'])
 export const KNOWS: Partial<Record<Act, number>> & { any: number } = { any: 4, scoop: 1, cling: 8 }
 /* Seconds before the key stands at its thing, and before it comes back to one who knows it and hesitates. */
 export const KEY = { after: 0.45, back: 14 } as const

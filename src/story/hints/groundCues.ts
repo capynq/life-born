@@ -15,7 +15,7 @@ import { nearestOf } from '../land/footing'
 import type { Cell } from '../land/here'
 import { LEAP } from '../leap/leap.constants'
 import { apart } from '../village/lay/lie'
-import { bodiesOf, isLaid, nearestThing, villagerBy } from './near/about'
+import { bodiesOf, gasps, isLaid, nearestThing, villagerBy } from './near/about'
 import { burden } from './near/burden'
 import { byTool } from './near/byTool'
 import { Irons } from './near/irons'
@@ -23,8 +23,7 @@ import { dam, lead } from '../river/hints/cues'
 import { wakes } from '../rod/hints/cue'
 import type { Act, Cue, Place, Toward } from './cue'
 import { isScan } from './echo/holds'
-import { ANSWER } from '../dash/answer/answer.constants'
-import { GROUND_CUE, NEEDY } from './hints.constants'
+import { GROUND_CUE } from './hints.constants'
 import { Looked } from './looked'
 import { Visits } from './road/visits'
 import { Placing } from './placing'
@@ -286,19 +285,21 @@ export class GroundCues {
     }
     const { item } = works.hands.held
     if (item !== null) {
-      return burden(this.land, this.at, item)
+      return burden(this.land, this.at, item, gasps(this.land) ? this.shore : null)
     }
     const water = blaze(this.land) === null ? null : this.scoop(true)
     if (water !== null) {
       return [water]
     }
     const { open } = works.hands.torch
-    const walk = this.walks ? null : this.at.under(this.at.onGround('walk', pilot, -GROUND_CUE.under))
-    if (open !== undefined) {
-      return [this.seam(open), ...(this.leftS < GROUND_CUE.left ? [] : [walk, this.scan(pilot), this.home()])]
+    const beside = [dam(this.land, this.at), this.take(), swing(this.land, this.at), wakes(this.land, this.at), danger.passed ? null : this.scoop()]
+    /* A part that is set and not welded hides nothing he stands beside, only what leads him elsewhere, and that not for long. */
+    if (open !== undefined && this.leftS < GROUND_CUE.left) {
+      return [this.seam(open), ...beside.filter((k) => k?.far !== true || k.close === true)]
     }
+    const walk = this.walks ? null : this.at.under(this.at.onGround('walk', pilot, -GROUND_CUE.under))
     const leap = afoot.springs.may(works) ? { ...this.at.overHim(this.edge === null ? 'spring' : 'over'), toward: this.edge ?? undefined } : null
-    return [walk, leap, dam(this.land, this.at), this.take(), swing(this.land, this.at), wakes(this.land, this.at), danger.passed ? null : this.scoop(), this.scan(pilot), this.visit(), this.home()]
+    return [open === undefined ? null : this.seam(open), walk, leap, ...beside, this.scan(pilot), this.visit(), this.home()]
   }
 
   /* His flame burns where the seam is closed already: it has to go on along it. */
@@ -307,18 +308,18 @@ export class GroundCues {
     return flame === null || flame.hot ? [] : [{ ...this.at.onHull('weld', flame.seam.part), far: false }]
   }
 
-  /* A part is set and not yet welded: that goes before all else, and is all there is until he has long left it. */
+  /* A part is set and not yet welded. Its moving picture is for one who is by her; from farther off only the key leads back. */
   private seam(open: Seam): Cue | null {
     const { hands } = this.land.works
     const { spots, torch } = hands
     const weld: Cue = { ...this.at.onHull('weld', open.part), far: false }
-    return open === torch.within ? byTool(hands, weld, ({ does }) => does === 'weld') : this.at.led({ ...weld, way: 'seam' }, spots.stand(open.part), GROUND_CUE.stand)
+    return open === torch.within ? byTool(hands, weld, ({ does }) => does === 'weld') : this.at.led({ ...weld, way: 'seam', still: apart(this.land.afoot.pilot, this.land.ship) > GROUND_CUE.byHer }, spots.stand(open.part), GROUND_CUE.stand)
   }
 
   /* The hand's key, where it takes him aboard; else he is led to her ladder and up it, from `anywhere` if he needs it. */
   private home(need?: Cue['need'], anywhere = need !== undefined): Cue | null {
-    const { works: { hands }, afoot: { pilot }, here, ship } = this.land
-    const cue: Cue = { act: 'aboard', need, way: 'home', far: false, x: here.x(ship.col), y: here.y(ship.row, ship.col) - GROUND_CUE.ship }
+    const { works: { hands }, afoot: { pilot, door }, here, ship } = this.land
+    const cue: Cue = { act: 'aboard', need, way: 'home', far: false, off: apart(pilot, door), x: here.x(ship.col), y: here.y(ship.row, ship.col) - GROUND_CUE.ship }
     return boards(hands) ? cue : anywhere || apart(pilot, ship) < GROUND_CUE.home ? this.at.home(cue) : null
   }
 
@@ -377,7 +378,7 @@ export class GroundCues {
 
   /* Until he first mended her the iron goes before the water, unless her air is all but gone. Not while any of those who live here are about him, or come to him with something, unless a house of theirs burns. */
   private scoop(burns = false): Cue | null {
-    const { works, here, villages: { folk }, afoot: { pilot: him }, ports } = this.land
+    const { works, here, villages: { folk }, afoot: { pilot: him } } = this.land
     if (!burns && (this.streams > 0 || folk.all.some((k) => !k.hidden && (k.bears !== null || apart(k, him) < GROUND_CUE.company)))) {
       return null
     }
@@ -388,7 +389,7 @@ export class GroundCues {
       return null
     }
     const { pilot } = this.land.afoot
-    const by: Cue = { ...this.at.byThing('scoop', pool, 4), load: works.bench.water(pool) ?? undefined, far: false, need: burns ? 'now' : ports.needs.air < (ports.finds.lore.times('weld') > 0 ? NEEDY : ANSWER.bare) ? 'soon' : undefined }
+    const by: Cue = { ...this.at.byThing('scoop', pool, 4), load: works.bench.water(pool) ?? undefined, far: false, need: burns ? 'now' : gasps(this.land) ? 'soon' : undefined }
     const cue = pool === works.hands.nearby.pool ? by : this.at.led(by, pool, ARM.pool)
     if (cue === null) {
       return null

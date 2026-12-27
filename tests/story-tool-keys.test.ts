@@ -136,13 +136,13 @@ describe('whatever the hint for F says is what F then does', () => {
     })
   }
 
-  test.each(TOOLS)('an open seam out of reach, near her and far: only the keys to walk by are shown, in his hand the %s', (tool) => {
+  test.each(TOOLS)('an open seam out of reach, near her and far: the keys to walk by are shown first, and F only for what the hook would take, in his hand the %s', (tool) => {
     for (const off of [70, 150]) {
       const r = inHand(tool)
       seam(r)
       r.stand({ col: r.scene.ship.col + off, row: r.scene.ship.row + 40 })
       expect(r.cue('weld')?.far).toBe(true)
-      expect(shown(r)).toEqual(['weld wasd'])
+      expect(shown(r)).toEqual(tool === 'line' ? ['weld wasd', 'line f'] : ['weld wasd'])
       press(r, 'KeyF')
       expect(doing(r)).toBe(tool === 'line' ? 'line' : tool === 'rod' ? 'shock' : null)
     }
