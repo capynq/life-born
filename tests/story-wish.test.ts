@@ -1,0 +1,321 @@
+import { describe, expect, test } from 'bun:test'
+import { Screen } from '../src/story/base/screen'
+import type { Act } from '../src/story/hints/cue'
+import { GLAD, PLACE, SPELLS, THINKS } from '../src/story/wish/wish.constants'
+import { isFirstMending } from '../src/story/wish/firstMending'
+import { Spells } from '../src/story/wish/spells'
+import { Trodden } from '../src/story/hands/yard/trodden'
+import { SIGN } from '../src/story/wish/sign'
+import { SILL } from '../src/story/dash/dash.constants'
+import { liesOf } from '../src/story/wish/where/goal'
+import { Wishing } from '../src/story/wish/wish'
+import { Ready } from '../src/story/wish/thought/ready'
+import { leadsTo, TANKS, wishBy, WISHES, wishOf, type Known, type WishId } from '../src/story/wish/wishes'
+
+const known = (acts: readonly string[] = [], k: Partial<Known> = {}): Known => ({
+  times: (act) => acts.filter((a) => a === act).length,
+  air: 0.24, fuel: 0.52, hurt: 4, flies: false, iron: 'guess', water: true, down: false, people: false, old: false, eye: false, station: 'none', yard: false, cleft: false, leaps: false, fresh: true, looked: false, ...k,
+})
+const well = { air: 0.9, fuel: 0.9, hurt: 0 }
+
+describe('what he wishes for', () => {
+  test('leads from the first world to another star', () => {
+    const road: WishId[] = []
+    const step = (k: Known): void => void road.push(wishOf(k, road.at(-1) ?? null).id)
+    step(known())
+    step(known(['land'], { down: true }))
+    step(known(['land', 'weld'], { down: true, hurt: 3 }))
+    step(known(['land', 'weld'], { down: true, hurt: 0 }))
+    step(known(['land', 'weld'], { down: true, ...well }))
+    step(known(['land', 'weld', 'rise'], { down: true, people: true, ...well }))
+    const up = ['land', 'weld', 'rise', 'visit']
+    step(known(up, { old: true, ...well }))
+    step(known(up, { eye: true, station: 'seen', cleft: true, ...well }))
+    step(known(up, { eye: true, station: 'had', cleft: true, ...well }))
+    step(known(up, { eye: true, leaps: true, ...well }))
+    step(known([...up, 'leap'], { eye: true, leaps: true, ...well }))
+    step(known([...up, 'leap'], { eye: true, leaps: true, station: 'seen', yard: true, ...well }))
+    step(known([...up, 'leap'], { eye: true, leaps: true, fresh: false, ...well }))
+    expect(road).toEqual(['ground', 'mend', 'mend', 'air', 'up', 'people', 'old', 'station', 'leap', 'star', 'look', 'yard', 'star'])
+  })
+  test('passes over what is done and what cannot be had here', () => {
+    expect(wishOf(known(['land', 'rise'], { ...well }))?.id).toBe('look')
+    expect(wishOf(known(['land', 'rise'], { ...well, people: true }))?.id).toBe('look')
+    expect(wishOf(known(['land', 'rise'], { ...well, cleft: true }))?.id).toBe('look')
+    expect(wishOf(known(['land', 'rise', 'visit'], { ...well, station: 'had', leaps: true }))?.id).toBe('star')
+  })
+  test('is a tank that runs low before all else, and stays with it until there is enough', () => {
+    const up = ['land', 'weld', 'rise']
+    expect(wishOf(known(['land'], { air: 0.02 }))?.id).toBe('air')
+    expect(wishOf(known(['land'], { air: 0.2 }))?.id).toBe('mend')
+    expect(wishOf(known(up, { air: 0.33 }), 'air')?.id).toBe('air')
+    expect(wishOf(known(up, { air: 0.33 }), 'mend')?.id).toBe('mend')
+    expect(wishOf(known(up, { air: 0.2, fuel: 0.15 }), 'air')?.id).toBe('air')
+    expect(wishOf(known(up, { air: 0.2, fuel: 0.05 }), 'air')?.id).toBe('fuel')
+  })
+  test('is all of her whole at his first ground, then air: only a tank all but empty goes before', () => {
+    const at = (acts: string[], hurt: number, air: number): WishId | undefined => wishOf(known(['land', ...acts], { down: true, hurt, air }), 'mend')?.id
+    expect([at([], 4, 0.2), at(['weld'], 2, 0.2), at(['weld'], 0, 0.2)]).toEqual(['mend', 'mend', 'air'])
+    expect([at(['weld'], 2, 0.05), at(['weld'], 2, 0.02)]).toEqual(['mend', 'air'])
+    expect(at(['weld', 'rise'], 2, 0.2)).toBe('air')
+  })
+  test('is to mend her while she can not fly on or iron lies before him, else after the others, and never where there is none', () => {
+    const up = ['land', 'weld', 'rise']
+    const at = (k: Partial<Known>): WishId | undefined => wishOf(known(up, { ...well, hurt: 2, station: 'seen', ...k }))?.id
+    expect(at({ iron: 'guess' })).toBe('mend')
+    expect(at({ iron: 'none' })).toBe('station')
+    expect(at({ flies: true, iron: 'sight' })).toBe('mend')
+    expect(at({ flies: true, iron: 'known' })).toBe('station')
+    expect(at({ flies: true, iron: 'known', station: 'had' })).toBe('mend')
+    expect(at({ flies: true, iron: 'guess', station: 'had' })).toBe('look')
+  })
+  test('is to look on while a world is unread, then another star, else what would open the way there', () => {
+    const up = ['land', 'weld', 'rise']
+    expect(wishOf(known(up, { ...well, air: 0.1, water: false })).id).toBe('look')
+    expect(wishOf(known(up, { ...well, fresh: false })).id).toBe('old')
+    expect(wishOf(known(up, { ...well, fresh: false, eye: true })).id).toBe('leap')
+    expect(wishOf(known([...up, 'leap'], { ...well, eye: true, leaps: true })).id).toBe('look')
+    expect(wishOf(known([...up, 'leap'], { ...well, eye: true, leaps: true, fresh: false })).id).toBe('star')
+  })
+  test('is always there, and not yet done, in every state of a play', () => {
+    const ways: Partial<Known>[] = [{}]
+    const all = <K extends keyof Known>(key: K, of: readonly Known[K][]): void => void ways.splice(0, Infinity, ...ways.flatMap((k) => of.map((v) => ({ ...k, [key]: v }))))
+    for (const key of ['water', 'down', 'people', 'old', 'yard', 'cleft', 'fresh', 'looked'] as const) {
+      all(key, [true, false])
+    }
+    all('air', [0, 1])
+    all('fuel', [0, 1])
+    all('station', ['none', 'seen', 'had'])
+    all('iron', ['sight', 'known', 'guess', 'none'])
+    const bad: string[] = []
+    for (const acts of [[], ['land'], ['land', 'weld', 'rise'], ['land', 'weld', 'rise', 'visit', 'leap']]) {
+      for (const [hurt, flies] of [[0, true], [2, true], [4, false]] as const) {
+        for (const [eye, leaps] of [[false, false], [true, false], [true, true]] as const) {
+          for (const k of ways) {
+            const now = known(acts, { hurt, flies, eye, leaps, ...k })
+            const wish = wishOf(now) as { id: WishId; done(k: Known): boolean } | null
+            if (wish === null || (wish.done(now) && !now.looked)) {
+              bad.push(JSON.stringify(now))
+            }
+          }
+        }
+      }
+    }
+    expect(bad).toEqual([])
+    expect(Object.keys(TANKS)).toEqual(['air', 'fuel'])
+  })
+  test('spares his first ground alone: the thrift is over once he rose or the last part is whole', () => {
+    const thrift = (acts: string[], hurt: number): boolean => isFirstMending((act) => acts.filter((k) => k === act).length, hurt > 0)
+    expect([thrift(['land'], 4), thrift(['land', 'weld', 'weld'], 1), thrift(['land', 'weld'], 0), thrift(['land', 'rise'], 4), thrift(['land', 'rise', 'land'], 4)]).toEqual([true, true, false, false, false])
+  })
+  test('is one of each kind', () => {
+    expect(new Set(WISHES.map((k) => k.id)).size).toBe(WISHES.length)
+  })
+})
+
+describe('a tip', () => {
+  const free = (id: WishId, where: { down: boolean; here: boolean }): Act[] => (['go', 'land', 'aboard', 'rise', 'weld', 'visit', 'dock', 'leap'] as const).filter((k) => leadsTo(wishBy(id), k, where))
+  test('sends him only where his wish is, and up again when it cannot be had there', () => {
+    expect(free('mend', { down: true, here: true })).toEqual(['weld'])
+    expect(free('mend', { down: true, here: false })).toEqual(['aboard', 'rise', 'weld'])
+    expect(free('mend', { down: false, here: false })).toEqual(['go', 'land', 'weld'])
+    expect(free('station', { down: false, here: false })).toEqual(['dock'])
+    expect(free('people', { down: true, here: true })).toEqual(['visit'])
+  })
+  test('for a thing that sends him nowhere is always free', () => {
+    for (const { id } of WISHES) {
+      expect(leadsTo(wishBy(id), 'scoop', { down: true, here: true })).toBe(true)
+      expect(leadsTo(wishBy(id), 'fling', { down: true, here: true })).toBe(true)
+    }
+  })
+})
+
+describe('his thought', () => {
+  const DT = 1 / 20
+  function thinks(acts: string[] = [], k: Partial<Known> = {}) {
+    const lore = { times: (act: string) => acts.filter((a) => a === act).length, did: (act: string) => void acts.push(act) }
+    const wish = new Wishing(lore, () => ({ ...known(acts, k), times: lore.times }), true)
+    const run = (s: number, m = {}): void => {
+      for (let t = 0; t < s; t += DT) {
+        wish.step(DT, { quiet: true, breaks: false, hides: false, ...m })
+      }
+    }
+    return { acts, wish, run }
+  }
+  const HIM = { x: 100, y: 100, half: 10 }
+
+  test('comes once in a quiet moment, and its sign stands from then on', () => {
+    const { acts, wish, run } = thinks()
+    run(2, { quiet: false })
+    expect([wish.id, wish.thinking, wish.speaks]).toEqual(['ground', false, true])
+    run(DT)
+    expect(wish.thinking).toBe(true)
+    run(THINKS.s + 0.2)
+    expect([wish.thinking, wish.speaks, acts]).toEqual([false, false, ['wish/ground']])
+    run(20)
+    expect(wish.thinking).toBe(false)
+    const s = new Screen()
+    s.size(720, 450, false)
+    wish.paint(s, HIM)
+    expect(s.px.some((c, k) => k % 4 !== 3 && c > 0)).toBe(true)
+  })
+  test('is over at once where danger breaks in, and comes again if he had no time to see it', () => {
+    const { acts, wish, run } = thinks()
+    run(1)
+    run(DT, { breaks: true, quiet: false })
+    expect([wish.thinking, wish.speaks, acts]).toEqual([false, true, []])
+  })
+  test('is glad of what came true though his hands are at work, and the next one is thought of before any tip', () => {
+    const { acts, wish, run } = thinks(['wish/ground'], { hurt: 3 })
+    run(1)
+    acts.push('land')
+    run(GLAD + 1, { quiet: false, works: true })
+    expect([wish.id, wish.speaks]).toEqual(['mend', true])
+    run(DT * 2)
+    expect(wish.thinking).toBe(true)
+  })
+
+  test('gives way to the next with a short joy', () => {
+    const { acts, wish, run } = thinks()
+    run(THINKS.s + 1)
+    acts.push('land')
+    run(0.4)
+    expect([wish.id, wish.glad]).toEqual(['ground', true])
+    run(GLAD + 0.2)
+    expect([wish.id, wish.glad, wish.thinking]).toEqual(['mend', false, true])
+  })
+  test('stays in its place while he is at work, until the next one can come up or has waited long', () => {
+    const acts = ['land', 'wish/ground', 'wish/mend']
+    const { wish, run } = thinks(acts, { hurt: 3 })
+    run(1)
+    expect(wish.id).toBe('mend')
+    const low = thinks(acts, { hurt: 3, air: 0.02 })
+    const now = low.wish as unknown as { wish: unknown; share: { put(x: number): void } }
+    now.wish = wish.now
+    now.share.put(1)
+    low.run(20, { quiet: false, works: true })
+    expect([low.wish.id, low.wish.speaks]).toEqual(['mend', true])
+    low.run(THINKS.needs - 0.5, { quiet: false })
+    expect(low.wish.id).toBe('mend')
+    low.run(3, { quiet: false })
+    expect([low.wish.id, low.wish.thinking]).toEqual(['air', false])
+    low.run(DT * 2)
+    expect(low.wish.thinking).toBe(true)
+  })
+  test('shows her rise first where the ground has nothing for it, and the thing again once it is in sight', () => {
+    const { wish, run } = thinks(['land', 'weld', 'wish/mend'], { hurt: 2, down: true })
+    const sign = (away: boolean): number[][] => {
+      run(3, { away })
+      const s = new Screen()
+      s.size(720, 450, false)
+      wish.paint(s, HIM)
+      const side = (from: number, to: number): number[] => [...s.px].filter((_, k) => Math.floor(k / 4) % 720 >= from && Math.floor(k / 4) % 720 < to)
+      return [side(0, 60), side(64, 130)]
+    }
+    const [iron, whole] = sign(false)
+    const [rises, still] = sign(true)
+    expect(wish.id).toBe('mend')
+    expect(rises).not.toEqual(iron)
+    expect(still).toEqual(whole)
+    expect(sign(false)).toEqual([iron, whole])
+  })
+  test('of another star is glad when he comes there', () => {
+    const { acts, wish, run } = thinks(['land', 'rise', 'leap'], { ...well, leaps: true })
+    run(DT * 2)
+    expect([wish.id, wish.glad]).toEqual(['star', true])
+    run(GLAD + 0.5)
+    expect([wish.id, acts.filter((k) => k === 'joy/star').length]).toEqual(['look', 1])
+  })
+})
+
+test('all that his thoughts are painted with is made ahead, one step at a time', () => {
+  const ready = new Ready()
+  ready.step(1 / 60)
+  expect(ready.done).toBe(false)
+  for (let s = 0; s < 2.5; s += 1 / 60) {
+    ready.step(1 / 60)
+  }
+  expect(ready.done).toBe(true)
+})
+
+describe('a wish without an end of its own', () => {
+  test('to look about is over once something new was read, and begins anew at once', () => {
+    const k = new Spells()
+    k.step(1, 'look', 4, false, true)
+    expect(k.looked).toBe(false)
+    k.step(1, 'look', 5, false, true)
+    expect(k.looked).toBe(true)
+    k.step(1, null, 5, false, true)
+    expect(k.looked).toBe(false)
+    k.step(1, 'look', 5, false, true)
+    expect(k.looked).toBe(false)
+    k.step(1, 'look', 6, false, true)
+    expect(k.looked).toBe(true)
+  })
+  test('for what stands at a star steps back when he flies elsewhere, and is there again when he is near', () => {
+    const k = new Spells()
+    k.step(SPELLS.away - 1, 'station', 0, false, true)
+    k.step(100, 'station', 0, false, false)
+    expect(k.passed).toBe(false)
+    k.step(2, 'station', 0, false, true)
+    expect(k.passed).toBe(true)
+    k.step(1, 'look', 0, false, true)
+    expect(k.passed).toBe(true)
+    k.step(1, 'look', 0, true, true)
+    expect(k.passed).toBe(false)
+  })
+})
+
+test('he remembers the grounds he stood on, what they had none of, and the newest only', () => {
+  const at = (spot: number) => ({ sysId: 1, slot: 2, moon: -1, spot })
+  const first = new Trodden()
+  expect(first.state).toBeUndefined()
+  first.marks(at(5), 'iron', true)
+  first.marks(at(5), 'water', true)
+  first.marks(at(5), 'iron', false)
+  const again = new Trodden(JSON.parse(JSON.stringify(first.state)))
+  expect(again.on(2, -1)).toEqual([{ ...at(5), has: ['iron'], bare: ['water'] }])
+  for (let k = 10; k < 400; k++) {
+    again.stands(at(k))
+  }
+  expect([again.on(2, -1).length, again.on(2, -1).some((k) => k.spot === 5), again.on(2, 0).length]).toEqual([160, false, 0])
+})
+
+test('he forgets what he knew of a world that became another while he slept', () => {
+  const at = { sysId: 1, slot: 2, moon: -1, spot: 5 }
+  const grounds = new Trodden()
+  grounds.marks(at, 'water', true, 'desert/0')
+  grounds.stands({ ...at, moon: 0 }, 'rock/0')
+  expect([grounds.on(2, -1, 'desert/0').length, grounds.since(2, -1)]).toEqual([1, 0])
+  expect([grounds.on(2, -1, 'ocean/1').length, grounds.since(2, -1), grounds.on(2, 0, 'rock/0').length]).toEqual([0, -1, 1])
+  expect(grounds.stands(at, 'ocean/1')).toEqual({ ...at, kind: 'ocean/1' })
+})
+
+test('a piece he has not seen has no place, though it lies on this ground', () => {
+  const ship = { col: 1, row: 1 }
+  const piece = { col: 90, row: 40 }
+  const land = (wreck: object | null) => ({ land: { ship, here: { ground: null }, ports: { finds: {}, needs: { hold: [], grown: { owns: () => false } } }, villages: { afar: { whose: null } }, works: { hands: { held: { item: null }, spots: { seams: [] } }, bench: { yard: { wreck } } } } }) as never
+  const none = { shore: null, iron: null, piece: null }
+  expect(liesOf('old', land({}), none)).toEqual({ cell: null, here: true })
+  expect(liesOf('old', land({}), { ...none, piece })).toEqual({ cell: piece, here: true })
+  expect(liesOf('old', land(null), none)).toEqual({ cell: ship, here: false })
+  expect(liesOf('leap', land({}), none)).toEqual({ cell: ship, here: false })
+})
+
+test('in a narrow picture the sign stands over her gauges', () => {
+  expect(PLACE.over).toBeGreaterThan(SILL.high + SIGN.high / 2)
+  const acts = ['wish/ground']
+  const lore = { times: (act: string) => acts.filter((a) => a === act).length, did: () => undefined }
+  const lowest = (w: number): number => {
+    const wish = new Wishing(lore, () => ({ ...known(), times: lore.times }), true)
+    for (let t = 0; t < 3; t += 0.05) {
+      wish.step(0.05, { quiet: true, breaks: false, hides: false })
+    }
+    const s = new Screen()
+    s.size(w, 300, false)
+    wish.paint(s, { x: 100, y: 100, half: 10 })
+    return [...s.px].reduce((low, c, k) => (k % 4 !== 3 && c > 0 ? Math.floor(k / 4 / w) : low), 0)
+  }
+  expect(lowest(360)).toBeLessThan(300 - SILL.high)
+  expect(lowest(720)).toBeGreaterThan(300 - SILL.high)
+})

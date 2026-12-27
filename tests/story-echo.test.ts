@@ -1,11 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { Heard } from '../src/story/flight/input'
-import { Needs, type Part } from '../src/story/flight/needs'
-import { PARTS } from '../src/story/flight/ship.constants'
-import { ANSWER } from '../src/story/dash/answer/answer.constants'
-import { wantOf } from '../src/story/dash/answer/want'
-import { answerOf } from '../src/story/dash/answer/answers'
-import type { Lore } from '../src/story/lore/lore'
+import { Screen } from '../src/story/base/screen'
 import { Seam } from '../src/story/hands/weld/seam'
 import type { Cue, Place, Tells } from '../src/story/hints/cue'
 import { does, Echo } from '../src/story/hints/echo/echo'
@@ -130,6 +125,28 @@ describe('a key refused', () => {
   })
 })
 
+test('a key that came to nothing shakes over him, and under the line where he is not in the picture', () => {
+  const { echo, scene, tap } = heardIn('foot', 0, true)
+  const box = (): number[] => {
+    const s = new Screen()
+    s.size(300, 200, false)
+    echo.paint(s)
+    const lit = Array.from({ length: 300 * 200 }, (_, k) => k).filter((k) => s.px[k * 4] + s.px[k * 4 + 1] + s.px[k * 4 + 2] > 0)
+    return [Math.min(...lit.map((k) => k % 300)), Math.max(...lit.map((k) => Math.floor(k / 300)))]
+  }
+  const talk = { dull: (key: string) => key === 'e', him: { x: 200, y: 150, half: 12 } as { x: number; y: number; half: number } | null }
+  Object.assign(scene, { talk })
+  tap('KeyF')
+  expect(echo.nay).toBeNull()
+  tap('KeyE')
+  expect(echo.nay).toBe('e')
+  const [left, low] = box()
+  expect(left).toBeGreaterThan(170)
+  expect(low).toBeLessThan(150 - 12)
+  talk.him = null
+  expect(box()[0]).toBeLessThan(20)
+})
+
 describe('the drawn hold', () => {
   const shown = () => {
     const rig = heardIn('foot')
@@ -188,45 +205,5 @@ describe('on a ground', () => {
       const now = cues.cues()
       expect([x, y, ...now.map((k) => k.act)]).toEqual([x, y, 'weld'])
     }
-  })
-})
-
-describe('what she wants most', () => {
-  test('is the lower of air and fuel, then her worst part, then nothing', () => {
-    const needs = new Needs()
-    Object.assign(needs, { air: 0.2, fuel: 0.1 })
-    expect(wantOf(needs)).toEqual({ of: 'fuel', part: null })
-    needs.air = 0.05
-    expect(wantOf(needs)?.of).toBe('air')
-    Object.assign(needs, { air: ANSWER.low + 0.1, fuel: 1 })
-    expect(wantOf(needs)).toEqual({ of: 'hull', part: 'engine' })
-    PARTS.forEach((k) => (needs.parts[k] = 1))
-    expect(wantOf(needs)).toBeNull()
-  })
-  test('is the welding where a plate is set and its seam open', () => {
-    const needs = new Needs()
-    Object.assign(needs, { air: 1, fuel: 1 })
-    Object.assign(needs.parts, { engine: 0.2, fins: 0.6 })
-    const lore = { knows: () => true, times: () => 1 } as unknown as Lore
-    const shows = (set: readonly Part[]): readonly string[] => {
-      const want = wantOf(needs, { set })
-      return want === null ? [] : answerOf(needs, lore, want.of, want.part, want.weld).pictures
-    }
-    expect(shows([])).toEqual(['sputter', 'from', 'plate'])
-    expect(shows(['fins'])).toEqual(['bend', 'from', 'weld'])
-    needs.parts.fins = 1
-    expect(shows(['fins'])).toEqual(['sputter', 'from', 'plate'])
-    needs.air = 0.1
-    expect(wantOf(needs, { set: ['engine'] })?.of).toBe('air')
-  })
-  test('is silent where what helps it is in his hands', () => {
-    const needs = new Needs()
-    Object.assign(needs, { air: 0.2, fuel: 0.1 })
-    expect(wantOf(needs, { bears: 'water' })).toBeNull()
-    expect(wantOf(needs, { bears: 'green' })?.of).toBe('fuel')
-    expect(wantOf(needs, { bears: 'iron' })?.of).toBe('fuel')
-    Object.assign(needs, { air: 1, fuel: 1 })
-    expect(wantOf(needs, { bears: 'iron' })).toBeNull()
-    expect(wantOf(needs)?.of).toBe('hull')
   })
 })

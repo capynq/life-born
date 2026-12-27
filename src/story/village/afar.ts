@@ -21,6 +21,8 @@ const idOf = ({ village, hamlet }: Whose): number => village?.id ?? hamlet?.id ?
 /* A small mark at the very edge of the picture, on the side where the nearest people live who are not seen from here. None while a house of anybody's is in the picture. The mark of others fades before theirs comes: it never leaps from one side to the other. */
 export class Afar extends EdgeMark {
   whose: Whose | null = null
+  /* Another mark stands at the edge: this one goes. */
+  quiet = false
   private known: { people: People; spot: number; whose: Whose | null } | null = null
 
   constructor(here: Here) {
@@ -37,7 +39,7 @@ export class Afar extends EdgeMark {
     if (this.whose !== null) {
       this.place(this.whose.at, near, sill)
     }
-    this.share = this.whose === null ? 0 : clamp(this.share + (knows && !fades && !this.sees(near) ? dt : -dt) / AFAR.comes)
+    this.share = this.whose === null ? 0 : clamp(this.share + (knows && !this.quiet && !fades && !this.sees(near) ? dt : -dt) / AFAR.comes)
   }
 
   /* Something of a house of this ground stands in the picture. */

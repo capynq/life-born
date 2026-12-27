@@ -54,7 +54,8 @@ export class GroundCues {
   private hot: { left: number } | null = null
   private from: Cell | null = null
   private walks = false
-  private shore: Cell | null = null
+  /* The nearest water, while his air is no longer full. */
+  shore: Cell | null = null
   private due = 0
   /* He stands where only a leap goes on, and that way it goes. */
   private edge: Toward | null = null

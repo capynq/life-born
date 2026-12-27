@@ -94,6 +94,8 @@ export class Hull {
   private readonly fine = new FineHull()
   /* The layer she is seen at in each cell, from her middle. */
   private readonly tops = new Int8Array(SIDE * SIDE)
+  /* The rows and columns she and her rim lie in. */
+  private readonly box = { left: 0, right: 0, top: 0, low: 0 }
 
   paint(p: Screen, f: Frame, wear: Wear): void {
     const { shape, key } = keysOf(f, wear)
@@ -104,8 +106,9 @@ export class Hull {
     if (p instanceof NearScreen && p.fine > 1 && close.fill(ROWS) && this.close(p, f, wear, shape, key)) {
       return
     }
-    for (let j = 0; j < SIDE; j++) {
-      for (let i = 0; i < SIDE; i++) {
+    const { left, right, top, low } = this.box
+    for (let j = top; j <= low; j++) {
+      for (let i = left; i <= right; i++) {
         const v = this.cells[j * SIDE + i]
         const x = f.x + i - HALF
         const y = f.y + j - HALF
@@ -163,6 +166,7 @@ export class Hull {
     const top = Math.ceil(f.thick * 1.4)
     cells.fill(0)
     this.tops.fill(NOWHERE)
+    let [first, last] = [SIDE, 0]
     for (let j = -reach - top; j <= reach * f.fore + top * 0.6; j++) {
       for (let i = -reach; i <= reach; i++) {
         const row = j + slip(f, i)
@@ -173,12 +177,22 @@ export class Hull {
             this.tops[(j + HALF) * SIDE + i + HALF] = spot.z
           }
           cells[(row + HALF) * SIDE + i + HALF] = packed(ink[0], ink[1], ink[2])
+          first = Math.min(first, row + HALF)
+          last = Math.max(last, row + HALF)
         }
       }
     }
-    for (let o = SIDE; o < cells.length - SIDE; o++) {
-      if (cells[o] === 0 && (cells[o - 1] > RIM || cells[o + 1] > RIM || cells[o - SIDE] > RIM || cells[o + SIDE] > RIM)) {
-        cells[o] = RIM
+    this.rim(reach + 1, first, last)
+  }
+
+  private rim(half: number, first: number, last: number): void {
+    const { cells, box } = this
+    Object.assign(box, { left: Math.max(0, HALF - half), right: Math.min(SIDE - 1, HALF + half), top: Math.max(1, first - 1), low: Math.min(SIDE - 2, last + 1) })
+    for (let j = box.top; j <= box.low; j++) {
+      for (let o = j * SIDE + box.left; o <= j * SIDE + box.right; o++) {
+        if (cells[o] === 0 && (cells[o - 1] > RIM || cells[o + 1] > RIM || cells[o - SIDE] > RIM || cells[o + SIDE] > RIM)) {
+          cells[o] = RIM
+        }
       }
     }
   }

@@ -11,7 +11,7 @@ import { ASK } from './answer.constants'
 import { Answers, gaugeAt, type Told } from './answers'
 import type { Guide } from './guide'
 import { Marks } from './marks'
-import { paintLit, paintMarks, paintStir } from './paintAnswer'
+import { paintLit, paintMarks } from './paintAnswer'
 
 /* All that her gauges tell while she flies. */
 export class Voice {
@@ -52,11 +52,6 @@ export class Voice {
     return { x: x + SHEET.w / 2, y: y + SHEET.h + FRAME.tail, half, high: SHEET.h + FRAME.tail * 2 }
   }
 
-  /* She says nothing by herself while something else is told. */
-  hush(on: boolean): void {
-    this.answers.hushed = on
-  }
-
   /* She is not before him now, and comes back silent. */
   rest(): void {
     this.answers.rest()
@@ -80,16 +75,13 @@ export class Voice {
 
   paint(p: Screen): void {
     const { answers, flight, card } = this
-    const { over, calls } = answers
+    const { over } = answers
     const asked = over === 'clock' ? null : over
     const marks = this.marks.all(flight.lens, flight.far, asked)
     if (asked !== null) {
       paintLit(p, marks.filter((k) => k.need === asked), this.t, card.open)
     }
     paintMarks(p, marks)
-    if (calls !== null) {
-      paintStir(p, calls, card.open)
-    }
     card.paint(p, this.foot(p))
   }
 }

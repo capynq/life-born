@@ -1,7 +1,7 @@
-import { clamp, TAU } from '../../base/math'
+import { clamp, TAU, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { rowsAt } from '../../hints/keycap'
-import { PLACES, SILL } from '../dash.constants'
+import { SILL } from '../dash.constants'
 import { ANSWER, PICTURES, type Picture } from './answer.constants'
 import type { Mark } from './marks'
 
@@ -27,24 +27,29 @@ export function paintMarks(p: Screen, marks: readonly Mark[]): void {
   }
 }
 
-/* What helps the gauge that is asked about is lit where it is: a calm ring goes round it. */
-export function paintLit(p: Screen, marks: readonly Pick<Mark, 'x' | 'y' | 'r'>[], t: number, a: number): void {
+/* What helps the gauge that is asked about is lit where it is: a calm ring goes round it. `bold`: twice as wide, with a dark edge, for one that lies on sand or snow. */
+export function paintLit(p: Screen, marks: readonly Pick<Mark, 'x' | 'y' | 'r'>[], t: number, a: number, bold = false): void {
   for (const { x, y, r } of marks) {
     const wide = clamp(r + RING.over, RING.least, RING.most)
     const cy = r > 0 ? y + r : y
     p.glow(x, cy, wide * 1.5, LIT, a * (0.22 + 0.08 * Math.sin(t * 2)), 5)
-    const dots = Math.ceil(wide * 5)
-    for (let k = 0; k < dots; k++) {
-      const turn = k / dots
-      if ((turn * 8) % 1 < 0.6) {
-        const b = turn * TAU + t * 0.3
-        p.ink(Math.round(x + Math.cos(b) * wide), Math.round(cy + Math.sin(b) * wide), LIT, a)
+    if (bold) {
+      for (const off of [-1.4, 0, 1, 2.4]) {
+        dots(p, x, cy, wide + off, t, off < 0 || off > 2 ? DARK : LIT, a)
       }
+    } else {
+      dots(p, x, cy, wide, t, LIT, a)
     }
   }
 }
 
-/* The gauge that speaks by itself stands in a light that swells once and sinks. */
-export function paintStir(p: Screen, of: keyof typeof PLACES, a: number): void {
-  p.glow(Math.round(p.w / 2) + PLACES[of], p.h - SILL.high + SILL.row, SILL.r * 2.4, [255, 214, 130], a * 0.4, 6)
+function dots(p: Screen, x: number, y: number, r: number, t: number, c: RGB, a: number): void {
+  const n = Math.ceil(r * 6.3)
+  for (let k = 0; k < n; k++) {
+    const turn = k / n
+    if ((turn * 8) % 1 < 0.6) {
+      const b = turn * TAU + t * 0.3
+      p.ink(Math.round(x + Math.cos(b) * r), Math.round(y + Math.sin(b) * r), c, a)
+    }
+  }
 }

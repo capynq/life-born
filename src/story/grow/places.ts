@@ -17,7 +17,7 @@ export interface Place {
 }
 
 /* How far two cells lie apart; the map goes round. */
-function apart(a: number, b: number, cols: number): number {
+export function mapWay(a: number, b: number, cols: number): number {
   const across = Math.abs((a % cols) - (b % cols))
   return Math.hypot(Math.min(across, cols - across), Math.floor(a / cols) - Math.floor(b / cols))
 }
@@ -28,7 +28,7 @@ function scatter({ surface: { cols, rows, seed } }: Pick<GroundWorld, 'surface'>
   for (let k = 0; k < PLACE.tries && out.length < n; k++) {
     const row = Math.floor(rows * (PLACE.from + (PLACE.to - PLACE.from) * hash(seed + k, salt)))
     const cell = good(row * cols + Math.floor(hash(seed + k, salt + 1) * cols))
-    if (cell !== null && out.every((q) => apart(q, cell, cols) > PLACE.apart)) {
+    if (cell !== null && out.every((q) => mapWay(q, cell, cols) > PLACE.apart)) {
       out.push(cell)
     }
   }
@@ -42,7 +42,7 @@ export function placesOf(world: Pick<GroundWorld, 'surface' | 'climate'>, prep: 
   const wet = terrain.some((_, cell) => isOpenWater(world, cell))
   const water = !wet ? [] : scatter(world, 521, PLACE.water, (asked) => {
     const cell = landingCell(world, asked)
-    return [1, -1, cols, -cols].some((d) => isOpenWater(world, cell + d)) && iron.every((q) => apart(q, cell, cols) > PLACE.near) ? cell : null
+    return [1, -1, cols, -cols].some((d) => isOpenWater(world, cell + d)) && iron.every((q) => mapWay(q, cell, cols) > PLACE.near) ? cell : null
   })
   return [...iron.map((cell): Place => ({ kind: 'iron', cell })), ...water.map((cell): Place => ({ kind: 'water', cell }))]
 }
@@ -52,12 +52,12 @@ export const bedsOf = (world: Pick<GroundWorld, 'surface' | 'climate'>): number[
 
 /* The place that lies nearest to a cell, no further off than `within`. */
 export function placeBy(places: readonly Place[], cell: number, cols: number, within: number = PLACE.near): Place | null {
-  const near = places.filter((k) => apart(k.cell, cell, cols) <= within)
-  return near.reduce<Place | null>((best, k) => (best === null || apart(k.cell, cell, cols) < apart(best.cell, cell, cols) ? k : best), null)
+  const near = places.filter((k) => mapWay(k.cell, cell, cols) <= within)
+  return near.reduce<Place | null>((best, k) => (best === null || mapWay(k.cell, cell, cols) < mapWay(best.cell, cell, cols) ? k : best), null)
 }
 
 /* Where a click on a marked disc comes down: by the mark that is meant, unless `home` lies nearer still; null where no mark is. */
 export function markBy(places: readonly Place[], cell: number, cols: number, home: number | null): number | null {
   const place = placeBy(places, cell, cols)
-  return place === null || (home !== null && apart(home, cell, cols) <= apart(place.cell, cell, cols)) ? null : place.cell
+  return place === null || (home !== null && mapWay(home, cell, cols) <= mapWay(place.cell, cell, cols)) ? null : place.cell
 }

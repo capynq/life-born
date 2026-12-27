@@ -17,6 +17,7 @@ import { paintPilot } from './pilot/paintPilot'
 import { Pilot } from './pilot/pilot'
 import { CLIMB, NAY } from './pilot/pilot.constants'
 import { Winded } from './pilot/winded'
+import { Rungs } from './pilot/rungs'
 import type { Puffs } from './craft/puffs'
 import type { Shuttle } from './craft/shuttle'
 import type { Tracks } from './view/tracks'
@@ -39,6 +40,7 @@ export class Afoot {
   private readonly home = new Homeward()
   private readonly passed = new Passed(MOVES)
   private leads = false
+  private readonly rungs: Rungs
   /* The rope has him, or the flight after it. */
   lined = false
   private held = 0
@@ -56,6 +58,7 @@ export class Afoot {
     this.floor = new Floor(here, { wet: WET.knee, step: CLIMB.up })
     this.way = new Way(this.floor)
     this.winded = new Winded(puffs)
+    this.rungs = new Rungs(this.pilot)
   }
 
   /* The foot of her ladder. */
@@ -74,6 +77,7 @@ export class Afoot {
     this.next = to === null ? null : nearestShallow(this.here, to)
     this.home.stop()
     this.leads = false
+    this.rungs.stop()
     this.held = 0
     this.floor.forget()
     this.keyed = Infinity
@@ -82,6 +86,9 @@ export class Afoot {
     this.springs.clear()
     this.lined = false
     this.pilot.put(at ?? { col: door.col, row: door.row - 1 }, at === null ? { col: door.col + LADDER.out.col, row: door.row + LADDER.out.row } : null)
+    if (at === null) {
+      this.rungs.start()
+    }
   }
 
   /* He does not walk through her, but for the way to the ladder. */
@@ -98,6 +105,9 @@ export class Afoot {
   step(dt: number, will: Will, input: Input, works: Works, onShip: (x: number, y: number) => boolean): boolean {
     const { pilot, here, door } = this
     const { hands } = works
+    if (this.rungs.step(dt, hands.held)) {
+      return false
+    }
     this.keeps(will, input, hands)
     const spent = this.pant(dt, works)
     const asked = { ...works.reach(input, will.x, will.y), ship: onShip(input.mx, input.my) }
@@ -118,11 +128,7 @@ export class Afoot {
     }
     this.keyed = Infinity
     this.asks(will, works, reach, ship, gripped)
-    this.goOn(will)
-    /* Without hoops he cannot leap. */
-    if (will.act && !pilot.springs && !hands.busy) {
-      pilot.nay = NAY.s
-    }
+    this.goOn(will, hands)
     this.held = input.held && this.leads ? this.held + dt : 0
     if (this.held > LEAD_S && !onShip(input.mx, input.my)) {
       pilot.goal = nearestShallow(here, here.under(input.mx, input.my))
@@ -214,7 +220,11 @@ export class Afoot {
     return this.winded.step(dt, pilot, needs.breath, free)
   }
 
-  private goOn(will: Will): void {
+  private goOn(will: Will, { busy }: Works['hands']): void {
+    /* Without hoops he cannot leap. */
+    if (will.act && !this.pilot.springs && !busy) {
+      this.pilot.nay = NAY.s
+    }
     if (will.keys || will.click !== null) {
       this.next = null
     } else if (this.pilot.goal === null && this.next !== null) {

@@ -1,6 +1,7 @@
+import type { RGB } from '../base/math'
 import type { Screen } from '../base/screen'
 import { SILL } from '../dash/dash.constants'
-import { INK, SIGNS } from '../hints/hints.constants'
+import { INK, SIGNS, type Sign } from '../hints/hints.constants'
 import { rowsAt } from '../hints/keycap'
 import { paintBack } from '../hints/paintHints'
 import type { Cell, Here } from '../land/here'
@@ -17,7 +18,12 @@ export class EdgeMark {
   /* How large a cell of the sheet is in the picture. */
   private z = 1
 
-  constructor(protected readonly here: Here, private readonly sign: 'home' | 'isle') {}
+  constructor(protected readonly here: Here, private readonly sign: Sign) {}
+
+  /* What is drawn on it, and how large its back is. */
+  protected get look(): { rows: readonly string[]; c: RGB; size: number } {
+    return { ...SIGNS[this.sign], size: 1 }
+  }
 
   /* Puts it where the way to that place leaves the picture, clear of the keys above and of her sill. */
   protected place(at: Cell, near: Near, sill: number): void {
@@ -50,15 +56,15 @@ export class EdgeMark {
     if (share <= 0.02) {
       return
     }
-    const { rows, c } = SIGNS[this.sign]
+    const { rows, c, size } = this.look
     const { back, tip, a } = AFAR
-    paintBack(p, on.x, on.y, back, back, share * a)
+    paintBack(p, on.x, on.y, back * size, back * size, share * a)
     const [x, y] = [on.x - Math.floor(rows[0].length / 2), on.y - Math.floor(rows.length / 2)]
     rowsAt(p, rows, x + 1, y + 1, INK.dark, share * a)
     rowsAt(p, rows, x, y, c, share * a)
     for (let k = 0; k < tip.long; k++) {
       for (let i = k + 1 - tip.long; i < tip.long - k; i++) {
-        p.ink(Math.round(on.x + to.x * (tip.from + k) - to.y * i), Math.round(on.y + to.y * (tip.from + k) + to.x * i), c, share * a)
+        p.ink(Math.round(on.x + to.x * (tip.from * size + k) - to.y * i), Math.round(on.y + to.y * (tip.from * size + k) + to.x * i), c, share * a)
       }
     }
   }

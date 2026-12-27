@@ -72,7 +72,7 @@ export class Post {
   readonly yard: Yard | null
   private readonly view: YardView | null
   private readonly plan: Plan
-  private readonly seen: Lies
+  readonly seen: Lies
   private readonly standing: Standing
   readonly made: Making
   private readonly cue: HullCues

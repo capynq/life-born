@@ -135,7 +135,7 @@ describe('what her gauges tell in flight', () => {
     const voice = told(s)
     const { landings } = s.stay
     const ports = Reflect.get(landings, 'ports') as object
-    const station = { walker: {}, line: { shot: { goes: false }, rescues: false, tool: null } }
+    const station = { walker: {}, afloat: { lies: false }, line: { shot: { goes: false }, rescues: false, tool: null } }
     Reflect.set(landings, 'ports', { ...ports, post: { busy: true, out: true, step: () => undefined, station, yard: null } })
     landings.step(1 / 60)
     expect([voice.answers.of, voice.card.open]).toEqual([null, 0])
@@ -643,10 +643,13 @@ test('on foot the nearest water is shown from afar once her air is low, and only
   expect(seen(0.9)).toBeUndefined()
   const cue = seen(0.3)
   expect(cue?.far).toBe(true)
-  /* It asks for him only once he mended something of her, or with his last air. */
+  /* It asks for him only once his first mending is over, or with his last air. */
   expect(seen(0.12)?.need).toBeUndefined()
-  expect(seen(0.05)?.need).toBe('soon')
+  expect(seen(0.05)?.need).toBeUndefined()
+  expect(seen(0.02)?.need).toBe('soon')
   s.lore.did('weld')
+  expect(seen(0.12)?.need).toBeUndefined()
+  s.lore.did('rise')
   expect(seen(0.12)?.need).toBe('soon')
   const { here } = s.land
   expect(Math.hypot((cue?.x ?? 0) - here.x(pilot.col), (cue?.y ?? 0) - here.y(pilot.row, pilot.col))).toBeGreaterThan(10)

@@ -39,6 +39,8 @@ export interface Fall {
   slide: { x: number; y: number }
   /* How hard she comes down, 0 a landing to 1 a fall. */
   fast?: number
+  /* The cell of its map he is brought down on, whatever place was pointed at. */
+  place?: number
   /* Which moon of the planet it is, -1 for the planet itself. */
   moon: number
 }

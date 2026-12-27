@@ -4,6 +4,7 @@ import type { CleftPlace } from '../yonder/yonder'
 import { copyOf, type StationKept } from '../station/kept'
 import type { Thing } from './things/load'
 import { isStrewn, isWorldly, Strewn, type Lying } from './things/strewn'
+import { Trodden, type Stood } from './yard/trodden'
 
 /* A ground she has come down on: the world and the cell of its map. `moon` is -1 for the planet itself. */
 export interface GroundKey {
@@ -48,6 +49,8 @@ export interface FindsState {
   cleft?: CleftPlace
   /* Where the iron lies that is one on its whole world. */
   strewn?: Lying[]
+  /* The grounds he stood on. */
+  stood?: Stood[]
   /* What villages were given before he slept, and what since. */
   given?: Given
   fresh?: Fresh
@@ -73,6 +76,7 @@ export class Finds {
   station: StationKept | undefined
   readonly gifts: Giftbook
   readonly strewn: Strewn
+  readonly trodden: Trodden
 
   constructor(kept: FindsState, readonly lore = new Lore()) {
     this.taken = kept.taken.map((k) => ({ ...k, ids: new Set(k.ids) }))
@@ -80,6 +84,7 @@ export class Finds {
     this.parts = new Set(kept.told)
     this.known = kept.known
     this.strewn = new Strewn(kept.strewn)
+    this.trodden = new Trodden(kept.stood)
     this.gifts = new Giftbook(kept.given, kept.fresh, kept.thanked)
     this.cleft = kept.cleft === undefined ? undefined : { ...kept.cleft }
     this.seen = (kept.seen ?? []).map((k) => ({ ...k }))
@@ -88,6 +93,7 @@ export class Finds {
 
   get state(): FindsState {
     const strewn = this.strewn.state
+    const stood = this.trodden.state
     return {
       taken: this.taken.filter((k) => k.ids.size > 0).map((k) => ({ ...k, ids: [...k.ids].sort((a, b) => a - b) })),
       wreck: this.wreck === null ? null : { ...this.wreck },
@@ -96,6 +102,7 @@ export class Finds {
       seen: this.seen.map((k) => ({ ...k })),
       ...(this.station === undefined ? {} : { station: copyOf(this.station) }),
       ...(strewn === undefined ? {} : { strewn }),
+      ...(stood === undefined ? {} : { stood }),
       ...this.gifts.state,
       ...(this.cleft === undefined ? {} : { cleft: { ...this.cleft } }),
     }
@@ -106,6 +113,11 @@ export class Finds {
     if (!this.scanned(slot, moon)) {
       this.seen.push({ slot, moon })
     }
+  }
+
+  /* How much of this star was read. */
+  get reads(): number {
+    return this.seen.length
   }
 
   scanned(slot: number | null, moon: number): boolean {

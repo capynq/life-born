@@ -57,6 +57,8 @@ import { Picture } from './view/picture'
 import { Tracks } from './view/tracks'
 import { readWill, type Will } from './will'
 import { KEYS } from '../flight/keys.constants'
+import { THRIFT } from '../flight/ship.constants'
+import { mendsFirst } from '../wish/firstMending'
 import { Leave } from '../flight/leave'
 import { NO_HAND, readHand, type Hand } from './aboard/steer/hand'
 import { glanceAt } from './aboard/steer/glance'
@@ -185,7 +187,7 @@ export class LandScene implements Scene {
   begin(fall: Fall): void {
     this.news = this.ports.news()
     const hang = hangOf(fall.prep, fall.light, fall.time, fall.turn)
-    const cell = Math.max(0, cellOn(hang, fall.u, fall.v))
+    const cell = fall.place ?? Math.max(0, cellOn(hang, fall.u, fall.v))
     this.fall = fall
     this.phase = 'down'
     this.wait = 0
@@ -201,7 +203,7 @@ export class LandScene implements Scene {
     const { finds } = this.ports
     const cleft = finds.cleftOn(fall.slot, fall.moon)
     const yonder = cleft === null ? undefined : { south: cleft.south, pull: pullOf(fall.prep) }
-    this.lands.open(fall, cell, { find: true, home: finds.spotOn(fall.slot, fall.moon), marks: this.ports.needs.grown.has('eye'), yonder }, this.news)
+    this.lands.open(fall, cell, { find: true, home: finds.spotOn(fall.slot, fall.moon), marks: fall.place !== undefined || this.ports.needs.grown.has('eye'), yonder }, this.news)
     this.way.look(this.here, this.ship, fall, this.w, this.h, true)
     this.starless.put(this.news.star === 'burns' ? 0 : 1)
     this.ports.input.forget()
@@ -225,7 +227,7 @@ export class LandScene implements Scene {
     const trim = this[this.phase](dt, will, hand)
     const { needs, dash } = this.ports
     const inside = ABOARD.has(this.phase)
-    needs.step(dt, trim.power * (this.phase === 'low' ? LOW.burns : 0.4), this.board.near)
+    needs.step(dt, trim.power * (this.phase === 'low' ? LOW.burns : 0.4), this.board.near, mendsFirst(this.ports.finds.lore, needs) ? THRIFT.first : 1)
     this.ship.step(dt, trim, 1 - needs.parts.legs)
     this.spread.step(dt, this.news, this.board.sleep.asleep)
     this.board.live(dt, inside, this.phase === 'up' || this.phase === 'low' || this.phase === 'hop', this.spread.shown(this.news), this.news, dash)

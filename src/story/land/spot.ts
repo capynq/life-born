@@ -48,6 +48,21 @@ export function placeOf(hang: Hang, cell: number, out: Projected = { x: 0, y: 0,
   return out
 }
 
+const TURNS = 64
+const nearest = new Map<number, number>()
+
+/* How near to the middle of the disc a cell comes while its world turns, in radii. One by a pole never leaves the rim. */
+export function comesTo(cell: number): number {
+  const first = cell - (cell % MAP.cols)
+  let least = nearest.get(first)
+  if (least === undefined) {
+    const at = Array.from({ length: TURNS }, (_, k) => placeOf({ spin: (k / TURNS) * TAU, light: { x: 0, y: 0, z: 1 }, season: 0 }, first))
+    least = Math.min(...at.filter((k) => k.front).map((k) => Math.hypot(k.x, k.y)))
+    nearest.set(first, least)
+  }
+  return least
+}
+
 /* Where the sun stands for one who stands on a cell: its way over the ground (0 east, a quarter turn south) and the sine of its height. */
 export function sunOver(hang: Hang, cell: number): { side: number; up: number } {
   const col = cell % MAP.cols

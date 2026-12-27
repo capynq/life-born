@@ -72,8 +72,16 @@ export interface Talk {
   readonly busy: boolean
   /* She tells of what she needs: only a key that helps with it stands beside a thing. */
   readonly wants: boolean
+  /* A thought of his is about to come: only a deed at a thing he stands beside goes before it. */
+  readonly waits?: boolean
+  /* Whether that deed is on the way to what he goes for; without it every one is. */
+  serves?(act: Act): boolean
   /* Where he stands, in cells of his ground; without it he is taken to stand still. */
   readonly stands?: Spot | null
+  /* Whether this key, pressed just now, came to nothing. */
+  dull?(key: Key): boolean
+  /* He, or she he is in, in the picture, and half as high. */
+  readonly him?: (Spot & { half: number }) | null
   /* Whether a tip stands before him, so that nothing else speaks by itself. */
   tipped(on: boolean): void
 }

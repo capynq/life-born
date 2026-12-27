@@ -34,7 +34,6 @@ export class Kindle implements Scene {
   constructor(private readonly ports: KindlePorts) {
     ports.input.forget()
     ports.flight.hands = coldHands(ports.input)
-    ports.flight.voice?.hush(true)
   }
 
   /* Where the engine is on the picture, while it waits to be asked. */

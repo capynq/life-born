@@ -19,7 +19,7 @@ export function standsBy(what: (l: Landing) => void, worn: [piece: string, place
     /* Out again beside her, by E. */
     ;(l.input as unknown as { fresh: Set<string> }).fresh.add('KeyE')
     go(8, () => scene.phase === 'foot')
-    go(1)
+    go(2.2)
     expect([scene.phase, scene.here.ground!.hamlets.length > 0]).toEqual(['foot', true])
     const { bench, hands } = scene.works
     bench.gear = hands.gear

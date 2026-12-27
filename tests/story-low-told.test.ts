@@ -45,6 +45,7 @@ describe('what is told of the low flight', () => {
         free()
         return spot
       }
+      scene.afoot.pilot.climb = 0
       phase('foot')
       stands(20)
       const [first, once] = [lands(), looks]

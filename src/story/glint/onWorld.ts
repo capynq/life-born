@@ -2,6 +2,7 @@ import type { Flight } from '../flight/flight'
 import type { GlobeClient } from '../globes/globeClient'
 import { rigPrepsOf } from '../globes/rigPreps'
 import type { Finds } from '../hands/finds'
+import type { Sights } from '../hints/road/beacon'
 import { hangOf, placeOf, type Hang } from '../land/spot'
 import { globeTime, type World } from '../system/storySystem'
 import { PLACED } from './glint.constants'
@@ -24,13 +25,25 @@ export interface Shown {
 }
 
 /* How a world hangs before her, now or so many of its own seconds later. */
-export function hangNow({ flight, globes, since }: Pick<GlintPorts, 'flight' | 'globes' | 'since'>, w: World, later = 0): Hang {
+export function hangNow({ flight, globes, since }: Pick<GlintPorts, 'flight' | 'since'> & { globes: Pick<GlobeClient, 'turnOf'> }, w: World, later = 0): Hang {
   const far = Math.hypot(w.x, w.y) || 1
   return hangOf(rigPrepsOf(flight.system)[w.id].prep, { x: -w.x / far, y: -w.y / far }, globeTime(since, flight.t) + later, globes.turnOf(w.id) ?? 0)
 }
 
 /* Near enough that its places can be told apart. */
 export const isNear = ({ flight: { lens } }: GlintPorts, w: World): boolean => lens.wr(w) >= PLACED.from && lens.has(w, 0)
+
+/* The point of its rim over which a place comes round that is turned away; null while it can be seen, or the disc is too small. */
+export function rimAt(ports: GlintPorts, w: World, spot: number): Shown | null {
+  const { lens } = ports.flight
+  const r = lens.wr(w)
+  if (r < PLACED.from || spot < 0 || !lens.has(w)) {
+    return null
+  }
+  const { x, y, front } = placeOf(hangNow(ports, w), spot)
+  const far = Math.hypot(x, y) || 1
+  return front && far < PLACED.rim ? null : { x: lens.wx(w) + (x / far) * r, y: lens.wy(w) + (y / far) * r, r, lit: 1 }
+}
 
 /* Null where one cannot see it. */
 export function shownAt(ports: GlintPorts, w: World, spot: number): Shown | null {
@@ -47,3 +60,10 @@ export function shownAt(ports: GlintPorts, w: World, spot: number): Shown | null
   const on = placeOf(hangNow(ports, w), spot)
   return on.front && Math.hypot(on.x, on.y) < PLACED.rim ? { x: x + on.x * r, y: y + on.y * r, r, lit: on.lit } : null
 }
+
+/* What her beacon asks of the picture; `chart`: the button of the star map. */
+export const sightsOf = (ports: GlintPorts, chart: { readonly at: Sights['map'] }): Sights => ({
+  place: (w, cell) => shownAt(ports, w, cell),
+  rim: (w, cell) => rimAt(ports, w, cell),
+  get map() { return chart.at },
+})

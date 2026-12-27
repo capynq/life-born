@@ -3,7 +3,7 @@ import type { Lore } from '../../lore/lore'
 import type { Act, Cue, Place, Spot } from '../cue'
 import { Beside, isNear } from './beside'
 import { Pace } from './pace'
-import { NEAR, PATIENCE, QUIET, RESTS, ROAD, STANDS } from './road.constants'
+import { NEAR, PATIENCE, QUIET, RESTS, ROAD, STANDS, THOUGHT } from './road.constants'
 import { rankOf, Urges } from './urges'
 
 /* What he sees now. */
@@ -14,6 +14,9 @@ export interface Now {
   cues: readonly Cue[]
   /* Where he stands; without it he is taken to stand still. */
   stands?: Spot | null
+  /* His own thought is about to come, and what is on the way to what he goes for. */
+  waits?: boolean
+  serves?(act: Act): boolean
 }
 
 /* The tip that stands, also while its thing is out of sight for a moment. */
@@ -220,25 +223,25 @@ export class Road {
       return null
     }
     if (most === 1) {
-      return open.at(0) ?? null
+      return open.find((k) => now.waits !== true || !THOUGHT.has(k.act)) ?? null
     }
     const by = this.pause <= 0 || this.alone >= QUIET.near ? this.byHim(now) : null
-    return by ?? (this.pause > 0 ? null : this.along(open))
+    return by ?? (this.pause > 0 || now.waits === true ? null : this.along(open, now.serves))
   }
 
-  /* The first step of the road that can be done here, once those before it are behind him: done, or seen and not followed. */
-  private along(open: readonly Cue[]): Cue | null {
+  /* The first step of the road that can be done here and does not lead away from what he goes for, once those before it are behind him: done, or seen and not followed. */
+  private along(open: readonly Cue[], serves: (act: Act) => boolean = () => true): Cue | null {
     for (const { act } of ROAD) {
-      const cue = open.find((k) => k.act === act)
-      if (cue !== undefined && (this.alone >= PATIENCE || this.reached(act))) {
+      const cue = open.find((k) => k.act === act && serves(act))
+      if (cue !== undefined && (this.alone >= PATIENCE || this.reached(act, serves))) {
         return cue
       }
     }
     return null
   }
 
-  /* All that comes before it was told. */
-  reached(act: Act): boolean {
-    return (BEFORE.get(act) ?? []).every((k) => this.learned(k) || this.lore.times(vainly(k)) > 0 || (this.seen.get(k) ?? 0) > 0)
+  /* All that comes before it was told, or leads elsewhere now. */
+  reached(act: Act, serves: (act: Act) => boolean = () => true): boolean {
+    return (BEFORE.get(act) ?? []).every((k) => !serves(k) || this.learned(k) || this.lore.times(vainly(k)) > 0 || (this.seen.get(k) ?? 0) > 0)
   }
 }

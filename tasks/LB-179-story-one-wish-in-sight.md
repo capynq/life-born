@@ -1,0 +1,28 @@
+---
+id: LB-179
+title: Story: one wish always in sight
+kind: task
+status: doing
+priority: P0
+size: M
+area: [ui]
+depends: [LB-172]
+owner: claude
+created: 2026-12-27
+done:
+---
+## Why
+
+The owner, playing (2026-12-27): "there are feelings of not smooth and clear gameplay... still unclear game path for player since start." Three strangers played alone the same day, and their pictures show the same: the tips teach keys and never say what for. After the landing one carried a plate and a bottle about and did not know why; one stood by the spark rod while the tip sent him to water; one flew by a station for his whole play and never saw that it was there.
+
+## Done when
+
+- [x] **One wish, always in sight**, told by pictures alone: what he goes for, and what it will do (a plate, and her torn wing whole; water, and air to breathe; the station's lamp, and a chart of stars). It stands small and still in one fixed place, on the ground, in space and at a station alike, and never beside a second one.
+- [x] **It is his own thought.** A new wish comes up beside him or her, big enough to be understood, once, and goes to its place. Done, it is seen to be done (a short joy), and the next one comes up. No window, no sentence, no number but a count of small marks.
+- [x] **One list in one file** says the wishes in order, from the first world to the leap to another star, as the acts of `docs/design/2026-12-25-story-pilot.md` want: down to the ringed world, mend her, air and fuel, up again, the sign of others (a village, the old ship), the station, the ring to leap with, another star. One that is done already is skipped, one that cannot be had here is not wished.
+- [x] **Where it is.** When its thing is out of sight, a mark at the very edge of the picture shows the side, and says how far by its size; no line, no pull. Only things he has seen or could know of. There is one ring in space, round what is wished, and none round anything else at the same time.
+- [x] **The tip serves the wish.** What the road of tips (LB-172) tells is what the wish needs next, or what he stands beside; it never sends him another way. A deed at a new tool or weapon he stands beside goes before a want that is not urgent.
+- [x] He need not follow it: nothing waits, nothing is lost, and the wish stands there when he comes back to it.
+- [x] **No sudden cuts where it begins.** He climbs down her ladder when he steps out; the rings on her parts come one after another, only the one that is wished stays.
+- [x] **A key that does nothing here answers** by a small sign on him or her, each key that is his in that place.
+- [ ] A stranger who plays from the start for ten minutes can say after each minute what he is after.

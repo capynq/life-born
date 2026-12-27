@@ -46,3 +46,6 @@ export const CRAFT = { c: hex('#d0704f'), d: hex('#924e37') } as const satisfies
 
 /* The big ship of the films on the ground: her length in cells and how she stands there; the sunlight on her. */
 export const LANDER = { len: 33, w: 50, h: 46, heading: -0.42, sun: { x: -0.45, y: -0.35, z: 0.8 } } as const
+/* Where her hatch is, and her hurt engine. */
+export const HATCH = { x: 0, y: -3 } as const
+export const WOUND = { x: -11, y: -5 } as const

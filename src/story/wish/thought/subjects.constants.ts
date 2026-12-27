@@ -1,0 +1,20 @@
+import type { RGB } from '../../base/math'
+import type { Sign } from '../../hints/hints.constants'
+
+/* The round of the ground she leaves: the height of its top, and how round it is. */
+export const LIMB = { y: 28, r: 42 } as const
+export const UP = { high: 15, head: 6, stem: 1 } as const
+/* The hole in her side. */
+export const WOUNDED = { x: 16, y: 21, w: 9, h: 7 } as const
+export const HAMMER = { w: 4, h: 6, long: 17 } as const
+/* Her back that is not done yet reaches so far. */
+export const RIBS = { till: 25, c: [214, 150, 96] as RGB } as const
+export const AFAR = { sun: [120, 210, 255] as RGB, ground: [[74, 40, 84], [112, 58, 112], [216, 130, 170]] as readonly RGB[] } as const
+export const SEEN: readonly { x: number; y: number; is: Sign }[] = [{ x: 8, y: 12, is: 'drop' }, { x: 22, y: 8, is: 'flower' }, { x: 36, y: 12, is: 'home' }]
+/* Her round window, and the green behind it. */
+export const PANE = { x: 28, y: 17, r: 13 } as const
+export const GROWN: RGB = [130, 230, 130]
+/* The maker and he, and the way of the hammer from one hand to the other. */
+export const GIVEN = { him: 12, maker: 32, y: 17, from: 26, to: 19 } as const
+/* She on her legs: her middle, how long she is, how far from it the legs begin and end, and the height of the ground. */
+export const STANDS = { x: 22, y: 16, len: 23, hips: 3, feet: 12, foot: 30, ink: [206, 214, 232] as RGB, dark: [92, 102, 128] as RGB, dust: [168, 150, 150] as RGB } as const

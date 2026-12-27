@@ -195,6 +195,12 @@ export class Berth implements Anchor {
     return { x: this.x - dock.x * g, y: this.y - dock.y * g }
   }
 
+  /* All of what stands there: its middle in space, and how far it reaches in the picture. */
+  about(zoom: number): { x: number; y: number; r: number } {
+    const { box } = this.plan
+    return { ...this.middle(zoom), r: (Math.hypot(box.w, box.h) / 2) * this.size(zoom) }
+  }
+
   aimed(x: number, y: number, zoom: number, bare = Infinity): { x: number; y: number } | null {
     const gap = this.gap(x, y, zoom)
     return gap < Infinity && gap <= bare ? this : null

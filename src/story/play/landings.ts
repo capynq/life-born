@@ -23,6 +23,7 @@ import type { Screen } from '../base/screen'
 import type { FlightScene } from './flightScene'
 import type { Scene } from './scene'
 import { sideWorld } from './night/sideWorld'
+import { leadsOf, meantOn } from '../wish/where/meant'
 import { Telling } from './telling'
 
 /* Come down on at a dash she lands hard, and her legs take it: from this speed on, in cells a second, and as hard as it gets. A click that flies her there brings her slowly. */
@@ -64,7 +65,7 @@ export class Landings implements Scene {
   readonly land: LandScene
   private readonly told: Telling
   readonly talk: Talk
-  private readonly touch: Touch
+  readonly touch: Touch
   private world: World | null = null
   private time = 0
   private light = 0
@@ -97,7 +98,7 @@ export class Landings implements Scene {
       worldOf: (limb) => (GROWTHS[limb].old ? ports.scene.glint : ports.scene.rift)?.face(this.nowS) ?? null,
     })
     this.told = this.talk = new Telling(this, ports)
-    this.touch = new Touch(flight, input, ports.globes, calm, finds.lore, () => ports.scene.beacon?.to ?? null)
+    this.touch = new Touch(flight, input, ports.globes, calm, finds.lore, leadsOf(ports))
   }
 
   get flight(): Flight {
@@ -240,7 +241,7 @@ export class Landings implements Scene {
 
   begin(w: World, u: number, v: number): void {
     this.touch.drop()
-    const { flight, since, globes } = this.ports
+    const { flight, since, globes, scene } = this.ports
     const { lens, ship, system } = flight
     const planet = system.facts.planets[w.planet]
     this.world = w
@@ -255,6 +256,7 @@ export class Landings implements Scene {
       air: FAR_INK[w.cls],
       glow: glowOf(w),
       fast: smooth(DASH.from, DASH.most, ship.speed),
+      place: meantOn(this.ports, scene.beacon?.aim ?? null, w, u, v),
     }
     this.land.begin(fall)
     flight.whole.rest()
@@ -312,6 +314,9 @@ export class Landings implements Scene {
     const flown = belt?.shows === true ? belt : post?.shows === true ? post : scene
     const on = this.world === null ? flown : this.land
     this.nowS = nowS
+    if (scene.beacon !== null) {
+      scene.beacon.joined = this.touch.led !== null
+    }
     on.paint(s, nowS)
     post?.atop(s)
     this.touch.paint(s)

@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { Kindle, type KindlePorts } from '../src/story/adrift/kindle'
 import { Screen } from '../src/story/base/screen'
 import { AllKeys } from '../src/story/hints/all/allKeys'
 import { ALL } from '../src/story/hints/all/all.constants'
@@ -276,13 +275,6 @@ describe('what he needs badly', () => {
 })
 
 describe('while a tip stands', () => {
-  test('she tells nothing of herself while her engine is still out', () => {
-    let hushed = false
-    const flight = { voice: { hush: (on: boolean) => { hushed = on } } }
-    new Kindle({ flight, input: { forget: () => {} } } as unknown as KindlePorts)
-    expect(hushed).toBe(true)
-  })
-
   test('all else is told to be silent, and may speak again later', () => {
     const lore = new Lore()
     const hints = new Hints(lore, { mouse: false })
@@ -300,7 +292,7 @@ describe('while a tip stands', () => {
     expect(said.at(-1)).toBe(false)
   })
 
-  test('the key of what he needs is there at once and her own row waits for it', () => {
+  test('the key of what he needs is there at once and his thought waits for what is urgent', () => {
     const said: boolean[] = []
     const talk = { busy: true, wants: true, tipped: (on: boolean) => void said.push(on) }
     const hints = new Hints(known('land'), { mouse: false })
@@ -309,20 +301,23 @@ describe('while a tip stands', () => {
       return [hints.cue?.act, hints.film?.act]
     }
     expect(step('soon')).toEqual(['land', undefined])
+    step('now')
     step(undefined)
-    expect(said).toEqual([true, false])
+    expect(said).toEqual([false, true, false])
   })
 
   test('and while she tells of what she needs only a key that helps stands beside a thing', () => {
-    const shown = (wants: boolean, act: Act): Act | undefined => {
+    const shown = (wants: boolean, act: Act, waits = false): Act | undefined => {
       const hints = new Hints(known('go', 'land', 'walk', 'take', 'scoop', 'aboard'), { mouse: false })
       for (let t = 0; t < QUIET.place + 2; t += DT) {
-        hints.step(DT, { place: 'foot', cues: () => [at(act)], talk: { busy: wants, wants, tipped: () => undefined } })
+        hints.step(DT, { place: 'foot', cues: () => [at(act)], talk: { busy: wants, wants, waits, tipped: () => undefined } })
       }
       return hints.cue?.act
     }
     expect([shown(false, 'take'), shown(true, 'take')]).toEqual(['take', undefined])
     expect(shown(true, 'aboard')).toBeUndefined()
+    /* His own thought takes no key from what he stands beside. */
+    expect([shown(true, 'take', true), shown(true, 'aboard', true)]).toEqual(['take', 'aboard'])
   })
 })
 
@@ -424,5 +419,25 @@ describe('all keys in one place', () => {
         press('KeyH')
       }
     }
+  })
+})
+
+describe('what he goes for', () => {
+  const run = (road: Road, cue: Cue, more: { waits?: boolean; serves?: (act: Act) => boolean }): Act | null => {
+    for (let t = 0; t < QUIET.place + 2; t += DT) {
+      road.step(DT, { place: 'foot', busy: false, cues: [cue], ...more })
+    }
+    return road.tip?.act ?? null
+  }
+  test('keeps every deed that would send him another way untold', () => {
+    expect(run(new Road(known('light', 'go', 'land', 'walk')), at('take', { far: true }), { serves: () => true })).toBe('take')
+    expect(run(new Road(known('light', 'go', 'land', 'walk')), at('take', { far: true }), { serves: (act) => act !== 'take' })).toBeNull()
+  })
+  test('is thought of before any tip, but for what he needs badly', () => {
+    expect(run(new Road(known('light', 'go', 'land', 'walk')), at('take', { far: true }), { waits: true })).toBeNull()
+    expect(run(new Road(known('light', 'go', 'land', 'walk')), at('take'), { waits: true })).toBe('take')
+    expect(run(new Road(known('light', 'go', 'land', 'walk')), at('scoop', { need: 'now', off: 4 }), { waits: true })).toBe('scoop')
+    expect(run(new Road(known('land', 'walk')), at('scoop', { need: 'soon', off: 4 }), { waits: true })).toBeNull()
+    expect(run(new Road(known('land', 'walk')), at('scoop', { need: 'soon', off: 4 }), {})).toBe('scoop')
   })
 })

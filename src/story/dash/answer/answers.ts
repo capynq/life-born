@@ -7,7 +7,7 @@ import { ORIGIN } from '../brokenPane.constants'
 import { PLACES, SILL } from '../dash.constants'
 import { ANSWER, NAMES, ON_HULL, type Picture } from './answer.constants'
 import { Resting } from './resting'
-import { fills, urgesOf } from './urge'
+import { fills } from './fills'
 
 export type Told = Need | 'clock'
 
@@ -35,7 +35,6 @@ const HELPS: Record<Need, readonly { by: Picture; words: readonly string[]; act?
   hull: [{ by: 'plate', words: ['iron'], act: 'weld' }],
 }
 const WORSE: Record<Part, Picture> = { engine: 'sputter', fins: 'bend', window: 'leak', legs: 'lean' }
-const NEEDS: readonly Need[] = ['air', 'fuel', 'hull']
 
 /* What he has found out to help it; before that the plainest of all that does. */
 export function helpsOf(lore: Lore, need: Need): Picture[] {
@@ -104,16 +103,10 @@ export function gaugeAt(input: Pointer, w: number, h: number): Told | null {
 /* Whether the pointer is where a stone broke her window. */
 const onCrack = ({ mx, my, seen }: Pointer, w: number, h: number, needs: Needs): boolean => seen && needs.hurt('window') && Math.hypot(mx - w * ORIGIN.x, my - h * ORIGIN.y) < h * ANSWER.crack
 
-/* The gauges tell what they are when they are pointed at, and the first time one of them runs low. */
+/* The gauges tell what they are when they are pointed at or asked. */
 export class Answers {
   over: Told | null = null
   part: Part | null = null
-  /* What it speaks of by itself, and for how much longer. */
-  private told: Need | null = null
-  private left = 0
-  private quiet: number = ANSWER.waits
-  /* A tip stands before him, or he looks about with her light: it says nothing by itself. */
-  hushed = false
   /* Asked by the keys, and for how much longer. */
   private asked: Asked | null = null
   private stays = 0
@@ -124,7 +117,7 @@ export class Answers {
   constructor(private readonly needs: Needs, private readonly lore: Lore) {}
 
   get of(): Told | null {
-    return this.over ?? this.told
+    return this.over
   }
 
   /* The keys go from one gauge to the next, whatever the pointer rests on. */
@@ -139,15 +132,9 @@ export class Answers {
     this.asked = null
   }
 
-  /* Nothing is asked and nothing told: another scene is before him. */
+  /* Nothing is asked: another scene is before him. */
   rest(): void {
-    this.asked = this.over = this.told = this.part = null
-    this.left = 0
-  }
-
-  /* The one that calls by itself stirs a little. */
-  get calls(): Need | null {
-    return this.over === null ? this.told : null
+    this.asked = this.over = this.part = null
   }
 
   /* `w`, `h`: the picture she is seen in. */
@@ -161,29 +148,6 @@ export class Answers {
     this.asked = at !== null || this.stays <= 0 ? null : this.asked
     this.over = at ?? this.asked?.of ?? null
     this.part = glass ? 'window' : at === 'hull' ? partAt(this.needs, x - PLACES.hull, y) : (this.asked?.part ?? null)
-    this.left -= dt
-    this.quiet -= dt
-    if (this.left <= 0) {
-      this.told = null
-      if (this.quiet <= 0 && !this.hushed) {
-        this.speak()
-      }
-    }
-  }
-
-  /* Each is said once. */
-  private speak(): void {
-    const { needs, lore } = this
-    for (const need of NEEDS) {
-      const says = `${need}/low`
-      if (urgesOf(needs, lore, need) && lore.times(says) === 0) {
-        lore.did(says)
-        this.told = need
-        this.left = ANSWER.speaks
-        this.quiet = ANSWER.speaks + ANSWER.rests
-        return
-      }
-    }
   }
 
   get answer(): Answer | null {

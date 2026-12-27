@@ -173,7 +173,8 @@ test('a ground is counted as he stands on it, once each time she came down', () 
 describe('his first steps on a ground', () => {
   const steps = (calm = false) => withWorker((worker) => {
     const { scene, go } = landing(worker)
-    go(60, () => scene.phase === 'foot')
+    go(60, () => scene.phase === 'foot' && scene.afoot.pilot.climb === 0)
+    const parts = scene.works.hands.spots.wanting.length * FIRST_LOOK.each
     const lore = scene.ports.finds.lore
     const irons = new Irons(scene)
     const look = new FirstLook(scene, { times: (act) => (act === 'take' ? taken : lore.times(act)) }, irons, calm)
@@ -185,17 +186,20 @@ describe('his first steps on a ground', () => {
     }
     const { pilot } = scene.afoot
     scene.works.bench.yard.things.splice(0, 99, { kind: 'iron', col: pilot.col + 60, row: pilot.row + 12, air: null } as never)
-    return { scene, look, irons, pass, pilot, take: () => void taken++ }
+    return { scene, look, irons, pass, pilot, parts, take: () => void taken++ }
   })
 
-  test('show what is broken of her, then the iron, all before the first tip may come', () => {
+  test('show what is broken of her, one part after the other, then the iron', () => {
     const { scene, look, pass } = steps()
     const { near, here, works: { hands: { spots } } } = scene
     expect(spots.wanting.length).toBeGreaterThan(0)
-    pass(FIRST_LOOK.parts / 2)
-    expect(scene.look).toBeNull()
-    expect(ringed((s) => look.paint(s))).toEqual(spots.wanting.map((k) => ({ x: near.across(here.x(spots.at(k).x)), y: near.down(here.flat(spots.at(k).y)) })))
-    pass(FIRST_LOOK.parts / 2 + FIRST_LOOK.iron / 2)
+    for (const k of spots.wanting) {
+      pass(FIRST_LOOK.each / 2)
+      expect(scene.look).toBeNull()
+      expect(ringed((s) => look.paint(s))).toEqual([{ x: near.across(here.x(spots.at(k).x)), y: near.down(here.flat(spots.at(k).y)) }])
+      pass(FIRST_LOOK.each / 2)
+    }
+    pass(FIRST_LOOK.iron / 2)
     expect(scene.look).not.toBeNull()
     expect(look.on).toBe(true)
     const [iron, ...more] = ringed((s) => look.paint(s))
@@ -204,7 +208,6 @@ describe('his first steps on a ground', () => {
     pass(FIRST_LOOK.iron / 2 + 0.1)
     expect(look.on).toBe(false)
     expect(scene.look).toBeNull()
-    expect(FIRST_LOOK.parts + FIRST_LOOK.iron).toBeLessThanOrEqual(QUIET.place)
     expect(ringed((s) => look.paint(s))).toHaveLength(1)
   })
 
@@ -220,19 +223,19 @@ describe('his first steps on a ground', () => {
   })
 
   test('ring no iron that no way leads to, but the next', () => {
-    const { scene, look, irons, pass, pilot } = steps()
+    const { scene, look, irons, pass, pilot, parts } = steps()
     const { near, here, works: { bench: { yard: { things } } } } = scene
     things.push({ kind: 'iron', col: pilot.col - 90, row: pilot.row + 12, air: null } as never)
     irons.passes(things[0])
-    pass(FIRST_LOOK.parts + FIRST_LOOK.iron + 0.1)
+    pass(parts + FIRST_LOOK.iron + 0.1)
     const [iron, ...more] = ringed((s) => look.paint(s))
     expect(more).toHaveLength(0)
     expect(iron.x).toBeCloseTo(near.across(here.x(things[1].col)))
   })
 
   test('end as he goes, and the ring on the iron as he takes some', () => {
-    const { scene, look, pass, pilot, take } = steps()
-    pass(FIRST_LOOK.parts + 0.4)
+    const { scene, look, pass, pilot, take, parts } = steps()
+    pass(parts + 0.4)
     pilot.col += FIRST_LOOK.steps + 1
     pass(DT)
     expect(look.on).toBe(false)
@@ -244,23 +247,23 @@ describe('his first steps on a ground', () => {
   })
 
   test('are looked at once on each ground, and the ring on the iron comes back', () => {
-    const { scene, look, pass } = steps()
+    const { scene, look, pass, parts } = steps()
     const { yard } = scene.works.bench
     const again = (): void => {
       scene.phase = 'in'
       pass(DT)
       expect(ringed((s) => look.paint(s))).toHaveLength(0)
       scene.phase = 'foot'
-      pass(FIRST_LOOK.parts / 2)
+      pass(parts / 2)
     }
     expect(yard.key).not.toBeNull()
-    pass(FIRST_LOOK.parts / 2)
+    pass(parts / 2)
     expect(look.on).toBe(true)
     again()
     expect(look.on).toBe(false)
     expect(scene.look).toBeNull()
     expect(ringed((s) => look.paint(s))).toHaveLength(1)
-    pass(FIRST_LOOK.parts)
+    pass(parts)
     expect(scene.look).toBeNull()
     yard.key = { sysId: 5, slot: 2, moon: -1, spot: 77 }
     again()
@@ -268,8 +271,8 @@ describe('his first steps on a ground', () => {
   })
 
   test('turn no view with reduced motion, and the rings are there all the same', () => {
-    const { scene, look, pass } = steps(true)
-    pass(FIRST_LOOK.parts + 0.4)
+    const { scene, look, pass, parts } = steps(true)
+    pass(parts + 0.4)
     expect(scene.look).toBeNull()
     expect(ringed((s) => look.paint(s))).toHaveLength(1)
   })

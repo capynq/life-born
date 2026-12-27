@@ -33,8 +33,8 @@ export const FLEES = { from: 0.16, by: 0.455, over: 8, room: 60 } as const
 /* How the pilot is hit by a click: half as wide, from under his boots to over his head. */
 export const BODY_AT = { half: 7, under: -3, top: 20 } as const
 
-/* The way from the ladder to the ground, and how long he climbs. One who pushes toward it is drawn in from a little farther. */
-export const LADDER = { row: 13, out: { col: 2, row: 9 }, open: 0.75, climb: 1.5, pace: 20, seen: 0.7, near: 5, draws: 9 } as const
+/* The way from the ladder to the ground, and how long he climbs. One who pushes toward it is drawn in from a little farther. Stepping out he comes `down` it from as high as he can be seen, at so many cells a second. */
+export const LADDER = { row: 13, out: { col: 2, row: 9 }, open: 0.75, climb: 1.5, pace: 20, seen: 0.7, near: 5, draws: 9, from: 14, down: 12 } as const
 
 /* He does not walk through her: this far from her middle, but for the way to the ladder. */
 export const ROUND = { r: 15, lane: 5, from: 6 } as const

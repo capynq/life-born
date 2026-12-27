@@ -41,10 +41,11 @@ export function paintPointer(s: Screen, x: number, y: number, held: boolean, muc
   }
 }
 
-/* The ring that opens where one clicked; `f` runs from 0 to 1 and it is gone. */
-export function paintMark(s: Screen, x: number, y: number, f: number): void {
-  const r = 3 + f * 5
-  for (let k = 0; k < 40; k++) {
-    s.add(Math.round(x + Math.cos((k / 40) * TAU) * r), Math.round(y + Math.sin((k / 40) * TAU) * r), 255, 226, 150, (1 - f) * 0.9)
+/* The ring that opens where one clicked, or `from` so far about a key that did nothing; `f` runs from 0 to 1 and it is gone. */
+export function paintMark(s: Screen, x: number, y: number, f: number, from = 3): void {
+  const r = from + f * 5
+  const n = Math.round(40 * Math.max(1, from / 6))
+  for (let k = 0; k < n; k++) {
+    s.add(Math.round(x + Math.cos((k / n) * TAU) * r), Math.round(y + Math.sin((k / n) * TAU) * r), 255, 226, 150, (1 - f) * 0.9)
   }
 }

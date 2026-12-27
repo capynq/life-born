@@ -26,6 +26,15 @@ const HIT = 12
 /* A moon's light stands so far from its planet's, and fades as its planet goes so many cells out of the picture. */
 const MOON = { apart: 14, fades: 60 }
 
+/* Where the way to a place out of the picture leaves it, clear of the keys and of her sill. */
+export function edgeOf({ w, h }: Pick<Lens, 'w' | 'h'>, wx: number, wy: number): { x: number; y: number } {
+  const dx = wx - w / 2
+  const dy = wy - h / 2
+  const f = Math.min((w / 2 - EDGE_PX) / Math.max(1, Math.abs(dx)), (h / 2 - EDGE_PX) / Math.max(1, Math.abs(dy)))
+  const x = Math.round(w / 2 + dx * f)
+  return { x, y: Math.round(clamp(h / 2 + dy * f, EDGE_PX + KEYS.low * (1 - smooth(KEYS.from, KEYS.to, x)), h - EDGE_PX - SILL.high * (1 - smooth(SILL.from, SILL.to, Math.abs(x - w / 2))))) }
+}
+
 /* Worlds out of the picture still shine as bright stars at its edge, there where they are, so one can always find them and click them. A moon does while its planet is in the picture; the planet's light stands for both later, unless she looks for that moon. */
 export class FarLights {
   readonly all: readonly FarLight[]
@@ -53,12 +62,8 @@ export class FarLights {
       if (!e.shown) {
         continue
       }
-      const dx = wx - l.w / 2
-      const dy = wy - l.h / 2
-      const f = Math.min((l.w / 2 - EDGE_PX) / Math.max(1, Math.abs(dx)), (l.h / 2 - EDGE_PX) / Math.max(1, Math.abs(dy)))
-      e.x = Math.round(l.w / 2 + dx * f)
-      e.y = Math.round(clamp(l.h / 2 + dy * f, EDGE_PX + KEYS.low * (1 - smooth(KEYS.from, KEYS.to, e.x)), l.h - EDGE_PX - SILL.high * (1 - smooth(SILL.from, SILL.to, Math.abs(e.x - l.w / 2)))))
-      e.far = Math.hypot(dx, dy) / l.z
+      Object.assign(e, edgeOf(l, wx, wy))
+      e.far = Math.hypot(wx - l.w / 2, wy - l.h / 2) / l.z
       if (by?.shown === true) {
         this.aside(e, by, l)
       }

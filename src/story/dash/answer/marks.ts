@@ -68,6 +68,16 @@ export class Marks {
     return out === null ? null : { c: FAR_INK[out.cls], bands: out.gas > 0 }
   }
 
+  reads(need: Need, w: World): boolean {
+    return this.read(w)?.need === need
+  }
+
+  /* The nearest world here that was read to help with a need. */
+  nearest(need: Need, { x, y }: { x: number; y: number }): World | null {
+    const far = (w: World): number => Math.hypot(w.x - x, w.y - y)
+    return this.system.worlds.filter((w) => this.reads(need, w)).reduce<World | null>((k, w) => (k === null || far(w) < far(k) ? w : k), null)
+  }
+
   private sun(asked: Need | null): { need: Need; picture: Picture } | null {
     return this.finds.scanned(null, -1) && (asked === 'fuel' || wantsOf(this.needs, 'fuel')) ? { need: 'fuel', picture: 'sun' } : null
   }

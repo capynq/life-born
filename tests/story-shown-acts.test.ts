@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Screen } from '../src/story/base/screen'
 import { Marks } from '../src/story/dash/answer/marks'
-import { ANSWER } from '../src/story/dash/answer/answer.constants'
-import { rowOf } from '../src/story/dash/answer/row'
-import { Wanted } from '../src/story/dash/answer/wanted'
 import type { Needs } from '../src/story/flight/needs'
 import { Pilot } from '../src/story/flight/pilot'
 import { rigPrepsOf } from '../src/story/globes/rigPreps'
@@ -64,57 +61,6 @@ describe('what helps her', () => {
     finds.scan(system.facts.planets[w.planet].slot, w.moon)
     const seen = marks.where('drop', w)
     expect(seen).not.toBeNull()
-    expect(rowOf(['flask', 'from', 'drop'], { where: () => null }).map((k) => k.is)).toEqual(['picture', 'picture', 'picture'])
-    expect(rowOf(['flask', 'from', 'drop'], { where: () => seen }).map((k) => k.is)).toEqual(['picture', 'picture', 'picture', 'world'])
-  })
-})
-
-const rowFor = (needs: Needs, lore: Lore) => {
-  const wanted = new Wanted(needs, lore, () => ({}), { where: () => null })
-  return {
-    stands: (s: number): boolean => {
-      for (let t = 0; t < s; t += DT) {
-        wanted.step(DT, false)
-      }
-      return wanted.stands
-    },
-  }
-}
-
-describe('the row of what she lacks', () => {
-  test('says nothing before the first ground unless a tank is all but empty, and then takes its turn', () => {
-    const lore = new Lore()
-    const needs = { fuel: 0.9, air: 0.2, parts: { engine: 0.1 }, hurt: () => true } as unknown as Needs
-    const { stands } = rowFor(needs, lore)
-    expect(stands(ANSWER.first * 3)).toBe(false)
-    Object.assign(needs, { air: ANSWER.bare / 2 })
-    expect(stands(1)).toBe(true)
-    expect(stands(ANSWER.shows + 1)).toBe(false)
-    const next = rowFor(Object.assign(needs, { air: 0.2 }), new Lore())
-    expect(next.stands(1)).toBe(false)
-    const after = new Lore()
-    const later = rowFor(needs, after)
-    expect(later.stands(2)).toBe(false)
-    after.did('land')
-    expect(later.stands(2)).toBe(false)
-    expect(later.stands(ANSWER.first)).toBe(true)
-  })
-  test('waits at first, but not when air or fuel runs low, and says it anew when it was well in between', () => {
-    const needs = { fuel: 0.9, air: 0.9, parts: {}, hurt: () => false } as unknown as Needs
-    const lore = new Lore()
-    lore.did('land')
-    const { stands } = rowFor(needs, lore)
-    expect(stands(2)).toBe(false)
-    Object.assign(needs, { air: 0.29 })
-    expect(stands(1)).toBe(true)
-    expect(stands(ANSWER.shows + 1)).toBe(false)
-    Object.assign(needs, { fuel: 0.2 })
-    expect(stands(1)).toBe(true)
-    expect(stands(ANSWER.shows + 1)).toBe(false)
-    Object.assign(needs, { fuel: 0.9 })
-    expect(stands(1)).toBe(false)
-    Object.assign(needs, { fuel: 0.2 })
-    expect(stands(1)).toBe(true)
   })
 })
 
@@ -185,7 +131,7 @@ function starWith(is: (w: World) => boolean): StorySystem {
 function over(system: StorySystem, world: World, { fuel = 0.4, speed = 0 } = {}) {
   const done: Act[] = []
   const lens = { px: 360, py: 225, w: 720, h: 450, z: 60 / world.r, x: (x: number) => 360 + ((x - world.x) * 60) / world.r, y: (y: number) => 225 + ((y - world.y) * 60) / world.r }
-  const flight = { ship: { x: world.x, y: world.y, speed, main: { x: 0 }, field: { world, over: true } }, lens, size: 24, system, needs: { fuel }, pilot: { goal: null }, far: { of: () => null }, whole: { open: false } }
+  const flight = { ship: { x: world.x, y: world.y, speed, main: { x: 0 }, field: { world, over: true } }, lens, size: 24, system, needs: { fuel, hurt: () => false }, pilot: { goal: null }, far: { of: () => null }, whole: { open: false } }
   const scene = { flight, share: 1, scout: { share: 1, ray: { up: { x: 0 }, sight: null, age: 0 } }, voice: null, dash: { chart: { over: false, at: { x: 0, y: 0 } } } }
   const cues = new SkyCues(scene as unknown as FlightScene, new Finds(noFinds(null)), { did: (act) => done.push(act), leaps: () => false })
   return { cues, done }

@@ -10,7 +10,7 @@ import { canLand } from '../land/ground/groundWorld'
 import { ringOf } from '../land/near/rings'
 import type { Lore } from '../lore/lore'
 import type { World } from '../system/storySystem'
-import { paintTouch } from './paintTouch'
+import { paintLed, paintTouch } from './paintTouch'
 import { reached } from './reach'
 import { REACH, RINGED } from './touch.constants'
 
@@ -21,6 +21,14 @@ export interface Landfall {
   world: World
   u: number
   v: number
+  /* It is the place he goes for. */
+  led?: true
+}
+
+/* What leads him down: the world that is ringed for his first landing, and where on a disc the place lies that he goes for, in its radii; null where none is or it is turned away. */
+export interface Leads {
+  readonly to: World | null
+  on(w: World): { u: number; v: number } | null
 }
 
 interface Press extends Landfall, Spot {
@@ -34,11 +42,10 @@ interface Press extends Landfall, Spot {
 export class Touch {
   private press: Press | null = null
   private sign: Spot | null = null
-  /* The place right under her, ringed: where the hand's key brings her down. */
+  /* Where the hand's key brings her down, ringed: the place he goes for, or right under her. */
   ringed: Landfall | null = null
 
-  /* `to`: the world that is ringed for his first landing. */
-  constructor(private readonly flight: Flight, private readonly input: Hand, private readonly globes: Pick<GlobeClient, 'turnOf'>, private readonly calm: boolean, private readonly lore: Pick<Lore, 'times'>, private readonly to: () => World | null) {}
+  constructor(private readonly flight: Flight, private readonly input: Hand, private readonly globes: Pick<GlobeClient, 'turnOf'>, private readonly calm: boolean, private readonly lore: Pick<Lore, 'times'>, private readonly leads: Leads) {}
 
   /* Before the flight's own step. The place to come down on, at the very moment the button is let go. */
   step(dt: number, taken = false): Landfall | null {
@@ -80,13 +87,17 @@ export class Touch {
   }
 
   private over(): World | null {
-    return reached(this.flight, this.lore, this.to())
+    return reached(this.flight, this.lore, this.leads.to)
   }
 
   private below(): Landfall | null {
     const world = this.over()
     if (world === null || !canLand(rigPrepsOf(this.flight.system)[world.id].prep) || this.globes.turnOf(world.id) === null) {
       return null
+    }
+    const on = this.leads.on(world)
+    if (on !== null) {
+      return { world, ...on, led: true }
     }
     const { ship } = this.flight
     const [u, v] = [(ship.x - world.x) / world.r, (ship.y - world.y) / world.r]
@@ -123,6 +134,12 @@ export class Touch {
     return Math.hypot(u, v) > REACH.rim || (firm && globes.turnOf(world.id) === null) ? null : { world, u, v, firm, x: mx, y: my, s: 0 }
   }
 
+  /* The place he goes for, in the picture, once the ring stands on it. */
+  get led(): Spot | null {
+    const { ringed, flight: { lens } } = this
+    return ringed?.led === true ? { x: lens.x(ringed.world.x) + ringed.u * ringed.world.r * lens.z, y: lens.y(ringed.world.y) + ringed.v * ringed.world.r * lens.z } : null
+  }
+
   paint(s: Screen): void {
     this.paintRinged(s)
     if (this.press !== null) {
@@ -133,10 +150,14 @@ export class Touch {
   private paintRinged(s: Screen): void {
     const { ringed, flight: { lens } } = this
     if (ringed !== null) {
-      const { world, u, v } = ringed
+      const { world, u, v, led } = ringed
       const r = world.r * lens.z
       const { rx, ry, thick, ink, a } = RINGED
       const at = { x: lens.x(world.x) + u * r, y: lens.y(world.y) + v * r }
+      if (led === true) {
+        paintLed(s, at)
+        return
+      }
       for (let n = 0; n < thick; n++) {
         ringOf(s, { ...at, rx: rx + n, ry: ry + n }, ink, a)
       }

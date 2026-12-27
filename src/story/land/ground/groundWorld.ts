@@ -23,6 +23,9 @@ export const isClouded = ({ cls, moon }: Pick<RigPrep, 'cls' | 'moon'>): boolean
 /* A moon bears no life, and a world nothing is known of is dead. */
 export const rungOf = ({ look, moon }: Pick<RigPrep, 'look' | 'moon'>): number => (moon === undefined ? (look?.life ?? 0) : 0)
 
+/* What a world is like now: with another kind it has other grounds than before. */
+export const kindOf = (prep: Pick<RigPrep, 'look' | 'moon' | 'cls'>): string => `${prep.cls}/${rungOf(prep)}`
+
 const isSea = (terrain: number): boolean => terrain === TERRAIN.deepWater || terrain === TERRAIN.shallowWater
 
 /* Under the deck no water lies open: where it was are the dry basins. */

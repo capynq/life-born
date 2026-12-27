@@ -97,12 +97,24 @@ const standAt = (x: number, y: number, z: number, look?: Look): Stand => ({ x, y
 
 const landers = new Map<Look, Sprite>()
 
-function landerOf(look: Look): Sprite {
+function wearOf(look: Look): Wear {
   const wear = newWear()
   if (look === 'hurt') {
     wear.gone.engine = wear.worst.engine = 0.95
   }
+  return wear
+}
+
+function landerOf(look: Look): Sprite {
+  const wear = wearOf(look)
   return bake(LANDER.w, LANDER.h, (p) => paintLander(p, standAt(LANDER.w / 2, LANDER.h / 2, 0, look), wear, 0))
+}
+
+/* She so small as one likes, and not kept; the smallest has no legs. */
+export function landerOfSize({ s }: Stage, len: number, look: Look = 'shut'): void {
+  const stand = { ...standAt(s.w / 2, s.h / 2, 0, look), len, legs: len > 4 ? 1 : 0 }
+  paintShade(s, stand, 0, LANDER.sun, 1)
+  paintLander(s, stand, wearOf(look), 0)
 }
 
 /* She on the ground, her feet about x, y and `up` over it; under her engines her flames. */
@@ -114,10 +126,6 @@ export function lander({ s, t }: Stage, x: number, y: number, look: Look = 'shut
   landers.set(look, sprite)
   lay(s, sprite, x, y - up)
 }
-
-/* Where her hatch is, and her hurt engine. */
-export const HATCH = { x: 0, y: -3 } as const
-export const WOUND = { x: -11, y: -5 } as const
 
 /* A thing as it lies about, with its shadow while it is `up` over the ground. */
 export function thing({ s, t }: Stage, kind: Load, x: number, y: number, up = 0): void {

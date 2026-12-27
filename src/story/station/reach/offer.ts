@@ -9,11 +9,13 @@ import type { Berth } from '../berth'
 import { OFFERS } from '../berth.constants'
 import type { Plan } from '../plans/plan'
 
-/* What she can be brought to by a key is ringed while it is in her reach, as what helps her is. */
+/* What she can be brought to by a key is ringed while it is in her reach and he wishes for it. */
 export class Offer {
   private readonly share = new Soft(0, OFFERS.fades)
   private t = 0
   lit = false
+  /* It is what he goes for: nothing else is ringed. */
+  wished = false
 
   constructor(private readonly berth: Berth, private readonly plan: Pick<Plan, 'box' | 'dock'>, private readonly flight: Pick<Flight, 'lens' | 'ship' | 'camera' | 'pilot' | 'whole'>, private readonly calm: boolean) {}
 
@@ -23,7 +25,7 @@ export class Offer {
     const { x, y } = this.ring
     const { edge, far } = OFFERS
     this.lit = there && camera.far === 1 && !whole.away && lens.all === 0 && berth.within(ship, far) && x > edge && y > edge && x < lens.w - edge && y < lens.h - edge
-    this.share.step(this.lit ? 1 : 0, dt)
+    this.share.step(this.lit && this.wished ? 1 : 0, dt)
     this.t += this.calm ? 0 : dt
   }
 

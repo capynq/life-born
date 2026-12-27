@@ -4,7 +4,7 @@ import { Soft } from '../../base/soft'
 import type { Input } from '../../flight/input'
 import type { Lore } from '../../lore/lore'
 import { paintMark } from '../../paint/pointer'
-import type { Cue, Place, Spot, Tells } from '../cue'
+import type { Cue, Place, Spot, Talk, Tells } from '../cue'
 import { LINE, LINES, MANNERS, TOGETHER, type Key } from '../hints.constants'
 import { paintKey, roomOf } from '../keycap'
 import { paintBack, paintHint } from '../paintHints'
@@ -18,7 +18,7 @@ export const covers = (told: Key, key: Key): boolean => told === key || TOGETHER
 /* Whether a key does something here. */
 export const does = (place: Place, key: Key): boolean => LINES[place].some((k) => covers(k.key, key)) || ALSO[place]?.includes(key) === true
 
-/* Whatever he presses is answered at once: the key lights up in the line above, a click opens a small ring, a key that is only tapped where it must be held is shown being held, and one that does nothing here shakes itself. */
+/* Whatever he presses is answered at once: the key lights up in the line above, a click opens a small ring, a key that is only tapped where it must be held is shown being held, and one that does nothing here opens the same ring and shakes itself. */
 export class Echo {
   /* The drawn hold, and over what. */
   cue: Cue | null = null
@@ -30,12 +30,13 @@ export class Echo {
   private of: { scene: Tells; place: Place | undefined; code: string } | null = null
   private held = 0
   private shook = 0
+  private talk: Talk | undefined
   private readonly glows = new Map<Key, number>()
   private rings: { at: () => Spot; s: number }[] = []
   /* Where he clicked for a landing that cannot be, and seconds since. */
   no: { at: () => Spot; s: number } | null = null
 
-  /* `calm` asks for still pictures: a ring that does not grow, and a key struck through where it would shake. */
+  /* `calm` asks for still pictures: a ring that does not grow, and a refused key that does not shake. */
   constructor(private readonly lore: Pick<Lore, 'times'>, private readonly hand: Hand, private readonly calm = false) {}
 
   /* The rings that open now: where in the picture, and how far. */
@@ -60,6 +61,7 @@ export class Echo {
 
   step(dt: number, scene: Tells): void {
     this.fade(dt)
+    this.talk = scene.talk
     for (const { code, up, tap } of this.hand.heard()) {
       const key = DRAWN[code] as Key | undefined
       if (key === undefined) {
@@ -103,7 +105,7 @@ export class Echo {
       this.rings.push({ at: scene.pin?.(x, y) ?? (() => ({ x, y })), s: 0 })
       this.no = null
     }
-    if (DOERS.has(key) && (key === scene.idle || !does(scene.place ?? 'none', key))) {
+    if (DOERS.has(key) && (key === scene.idle || !does(scene.place ?? 'none', key) || scene.talk?.dull?.(key) === true)) {
       this.nay = key
       this.shook = 0
     }
@@ -134,6 +136,16 @@ export class Echo {
     }
   }
 
+  /* The refused key stands over him or her; where neither is in the picture, under the line of keys. */
+  private stands({ w: wide, h: high }: Screen, w: number, h: number): Spot {
+    const him = this.talk?.him ?? null
+    if (him === null) {
+      return { x: LINE.x, y: LINE.y + roomOf('wasd', 'small').h + NAY.under }
+    }
+    const up = Math.min(him.half, high / 4)
+    return { x: Math.round(clamp(him.x - w / 2, NAY.under, wide - w - NAY.under)), y: Math.round(clamp(him.y - up - h - NAY.over, NAY.under, high - h - NAY.under)) }
+  }
+
   paint(s: Screen): void {
     const { cue, key, nay, held, shook } = this
     if (this.no !== null) {
@@ -148,13 +160,16 @@ export class Echo {
     if (nay !== null) {
       const f = shook / ECHO.nay
       const { w, h } = roomOf(nay, 'small')
-      const y = LINE.y + roomOf('wasd', 'small').h + NAY.under
+      const { x: left, y } = this.stands(s, w, h)
       const a = LINE.a * Math.min(1, (1 - f) * 3)
-      paintBack(s, LINE.x + w / 2, y + h / 2, w / 2 + LINE.back, h / 2 + LINE.back, a)
-      paintKey(s, nay, 'small', { x: LINE.x + this.shaken, y, a, down: false })
-      if (this.calm) {
-        s.stroke(LINE.x - STRIKE.over, y + h + STRIKE.over, LINE.x + w + STRIKE.over, y - STRIKE.over, STRIKE.ink, a)
+      paintBack(s, left + w / 2, y + h / 2, w / 2 + LINE.back, h / 2 + LINE.back, a)
+      paintKey(s, nay, 'small', { x: left + this.shaken, y, a, down: false })
+      const ring = this.calm ? ECHO.still : shook / ECHO.ring
+      if (ring < 1) {
+        paintMark(s, left + w / 2, y + h / 2, ring, w / 2 + LINE.back)
       }
+      const x = left + this.shaken
+      s.stroke(x - STRIKE.over, y + h + STRIKE.over, x + w + STRIKE.over, y - STRIKE.over, STRIKE.ink, a)
     }
   }
 }

@@ -13,8 +13,6 @@ export const WORLDS: Record<'drop' | 'leaf' | 'plate' | 'bands', RGB> = {
   plate: [186, 128, 98],
   bands: [232, 186, 128],
 }
-/* How bright a small world is from its lit side to its dark one. */
-export const SUNLIT = [1, 0.74, 0.46] as const
 export const SUN_INK: RGB = [255, 222, 130]
 export const BITS: Record<'drop' | 'leaf' | 'sun' | 'bands', RGB> = {
   drop: [150, 214, 255],

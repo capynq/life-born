@@ -1,5 +1,6 @@
 import type { Toward } from '../cue'
-import { HATCH, borne, ground, hut, lander, ring, thing } from './cast'
+import { borne, ground, hut, lander, ring, thing } from './cast'
+import { HATCH } from './film.constants'
 import { blaze } from './dangerFilms'
 import { BORNE, hero, person } from './figures'
 import { INK } from '../hints.constants'

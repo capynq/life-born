@@ -30,6 +30,7 @@ import { facingOf, wetWorldOf } from './globes/facing'
 import { WorldMarks } from './grow/worldMarks'
 import type { GlobeClient } from './globes/globeClient'
 import { Glint } from './glint/glint'
+import { sightsOf } from './glint/onWorld'
 import { Rift } from './glint/rift'
 import { PLACE_S, SLEEP_YEARS } from './keep/keep.constants'
 import { logbookOf, type Kept, type Universe } from './keep/logbook'
@@ -338,7 +339,7 @@ export class Journey {
     scene.glint = new Glint(signs)
     scene.rift = new Rift(signs)
     scene.voice = new Voice(scene.flight, input, finds, scene.dash.chart, this.ports.calm)
-    scene.beacon = new Beacon(scene.flight, lore, this.ports.calm)
+    scene.beacon = new Beacon(scene.flight, lore, this.ports.calm, sightsOf(signs, scene.dash.chart))
     const landings = new Landings({
       scene, flight: scene.flight, globes, input, near: this.near, since, calm: this.ports.calm, finds, gear: this.gear, deeds: this.deeds, rivers: this.rivers, did: this.ports.did, leaps: () => this.voyage.grown.jump,
       news: (slot, moon) => news.of(slot, moon),

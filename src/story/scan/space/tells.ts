@@ -5,8 +5,10 @@ import { lumpsOf } from '../../hands/yard/lumps'
 import type { World } from '../../system/storySystem'
 import { TELL, type Tell } from './space.constants'
 
-const COLD: ReadonlySet<PlanetClass> = new Set(['frozen', 'icy-ocean'])
-const WET: ReadonlySet<PlanetClass> = new Set(['ocean', 'temperate'])
+/* White from afar. */
+export const COLD: ReadonlySet<PlanetClass> = new Set(['frozen', 'icy-ocean'])
+/* Blue from afar. */
+export const WET: ReadonlySet<PlanetClass> = new Set(['ocean', 'temperate'])
 
 /* The one thing worth knowing of a world, from its own facts: what one would find there, or why one cannot come down. */
 export function tellOf(w: Pick<World, 'gas' | 'cls' | 'moon'>, prep: RigPrep): Tell {

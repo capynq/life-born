@@ -69,7 +69,9 @@ export const NEAR = { after: 0.5, slow: 16, keeps: 6, door: 1000, evens: 10, mos
 /* What he needs badly: one who knows the deed and does nothing for so many seconds gets its picture all the same; not followed it rests for `rest`, twice as long each time, and at the `most`; and it is over once it was gone so long. */
 export const NEEDS = { waits: 3, rest: 12, most: 48, over: 20 } as const
 /* The ring round the first world to go to: it is gone where she is within `over` of its middle, in its own half widths, and goes over to another only when that was so much `nearer` for so `long`, in seconds. The tips that run toward it: how many, how far from it and from each other, not over her, how long they take and how long their arms are. */
-export const BEACON = { eager: 3, over: 1.45, nearer: 0.3, long: 10, tips: 3, off: 17, apart: 7, her: 26, beatS: 1.5, arm: 3 } as const
+export const BEACON = { eager: 3, over: 1.45, nearer: 0.3, long: 10, tips: 3, off: 17, apart: 7, her: 26, beatS: 1.5, arm: 3, edge: 9, next: 0.6, afar: 6, place: 9, map: 9 } as const
+/* Of these he thinks first, so that he knows what for: their tip comes after the thought. */
+export const THOUGHT: ReadonlySet<Act> = new Set<Act>(['scoop'])
 /* So long nothing was told, and a later step need not wait for the ones before it. */
 export const PATIENCE = 45
 

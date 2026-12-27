@@ -201,7 +201,7 @@ describe('on foot', () => {
     pilot.put({ col: ship.col, row: ship.row + LADDER.row }, null)
     expect(step({ y: -1 })).toBe(true)
     afoot.out()
-    run(4 * DT)
+    run(LADDER.from / LADDER.down + 6 * DT)
     expect(pilot.spent).toBe(false)
     expect(Math.hypot(pilot.vx, pilot.vy)).toBeGreaterThan(0)
   })

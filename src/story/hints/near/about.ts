@@ -1,14 +1,19 @@
 import { ANSWER } from '../../dash/answer/answer.constants'
+import type { Needs } from '../../flight/needs'
 import type { Item, Load } from '../../hands/things/load'
 import type { LandScene } from '../../land/landScene'
 import type { Cell } from '../../land/here'
+import type { Lore } from '../../lore/lore'
 import { apart } from '../../village/lay/lie'
 import type { Taker } from '../../village/meet/offer'
+import { mendsFirst } from '../../wish/firstMending'
 import type { Body } from './clear'
 import { GROUND_CUE, NEEDY } from '../hints.constants'
 
-/* She has next to no air; until he first welded that is not before it is all but gone. */
-export const gasps = ({ ports: { needs, finds: { lore } } }: LandScene): boolean => needs.air < (lore.times('weld') > 0 ? NEEDY : ANSWER.bare)
+/* Below this she has next to nothing left; while he mends her for the first time that is not before it is all but gone. */
+export const needyOf = (lore: Pick<Lore, 'times'>, needs: Pick<Needs, 'hurt'>): number => (mendsFirst(lore, needs) ? ANSWER.last : NEEDY)
+
+export const gasps = ({ ports: { needs, finds: { lore } } }: LandScene): boolean => needs.air < needyOf(lore, needs)
 
 /* The nearest of those who live here, if one is near. */
 export function villagerBy({ villages, afoot }: LandScene): Cell | null {

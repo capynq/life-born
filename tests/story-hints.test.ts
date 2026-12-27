@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { Screen } from '../src/story/base/screen'
+import { PICTURES } from '../src/story/dash/answer/answer.constants'
 import { Answers, helpsOf } from '../src/story/dash/answer/answers'
-import { ANSWER, PICTURES } from '../src/story/dash/answer/answer.constants'
 import { PLACES, SILL } from '../src/story/dash/dash.constants'
 import { Needs } from '../src/story/flight/needs'
 import { PARTS } from '../src/story/flight/ship.constants'
@@ -150,19 +150,7 @@ describe('a gauge', () => {
     PARTS.forEach((k) => (needs.parts[k] = 1))
     expect(run(0.1, on('hull'))).toEqual({ of: 'hull', word: 'hull', pictures: ['well'] })
   })
-  test('low for the first time speaks up once, and not before the first ground unless it is all but empty', () => {
-    const { lore, needs, answers, run } = gauges()
-    needs.air = 0.2
-    expect(run(60)).toBeNull()
-    lore.did('hull/low')
-    lore.did('land')
-    expect(run(4)?.pictures).toEqual(['wilted', 'from', 'drop'])
-    expect(answers.calls).toBe('air')
-    expect(run(30)).toBeNull()
-    const late = gauges()
-    late.needs.air = ANSWER.bare / 2
-    expect(late.run(4)?.of).toBe('air')
-  })
+
   test('every picture is a whole block of cells', () => {
     for (const { rows } of Object.values(PICTURES)) {
       expect(new Set(rows.map((r) => r.length)).size).toBe(1)

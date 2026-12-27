@@ -1,6 +1,7 @@
 import type { FlightScene } from '../play/flightScene'
 import type { Finds } from '../hands/finds'
 import type { World } from '../system/storySystem'
+import { needyOf } from './near/about'
 import { isGround, reached, reachOf } from '../touch/reach'
 import type { Act, Cue, Place } from './cue'
 import { SHEET } from './film/film.constants'
@@ -32,7 +33,7 @@ export class SkyCues {
   /* She flew toward the ringed world and has not been slow since. */
   private comes = false
 
-  constructor(private readonly scene: FlightScene, private readonly finds: Finds, private readonly ports: SkyPorts) {}
+  constructor(private readonly scene: FlightScene, private readonly finds: Finds, private readonly ports: SkyPorts, private readonly led: () => { x: number; y: number } | null = () => null) {}
 
   /* The world she hangs over. */
   private get near(): World | null {
@@ -65,7 +66,7 @@ export class SkyCues {
   /* What she lacks badly, and the world that helps with it. */
   private get helps(): World | null {
     const { flight: { needs, ship }, voice } = this.scene
-    return Math.min(needs.air, needs.fuel) < NEEDY ? (voice?.marks.wanted(ship.x, ship.y) ?? null) : null
+    return Math.min(needs.air, needs.fuel) < needyOf(this.finds.lore, needs) ? (voice?.marks.wanted(ship.x, ship.y) ?? null) : null
   }
 
   /* `offer`: a station she can go to. */
@@ -186,8 +187,9 @@ export class SkyCues {
   }
 
   private land(): Cue | null {
-    const w = this.under
-    return w === null || this.taken ? null : { act: 'land', need: w === this.to ? 'now' : this.helps === w ? 'soon' : undefined, ...this.onDisc(w) }
+    const { under: w, led } = this
+    const at = led()
+    return w === null || this.taken ? null : { act: 'land', need: w === this.to ? 'now' : this.helps === w ? 'soon' : undefined, ...(at === null ? this.onDisc(w) : { x: at.x, y: at.y - SKY_CUE.ring }) }
   }
 
   /* She is about to fly past the ringed world, or does already: told at that moment, whatever he does. */
@@ -228,13 +230,13 @@ export class SkyCues {
     return { x: lens.px + (d < 4 ? 0 : (dx / d) * far), y: lens.py + (d < 4 ? -far : (dy / d) * far) }
   }
 
-  /* The one that is ringed for his first landing, else the world that helps with what she lacks, else the nearest she is not at; or its light at the edge of the picture. */
+  /* The one that is ringed, else the world that helps with what she lacks, else the nearest she is not at; or its light at the edge of the picture. */
   private go(): Cue | null {
     const { ship, system, pilot, far } = this.scene.flight
     if (pilot.goal !== null || this.under !== null || ship.main.x > SKY_CUE.idle) {
       return null
     }
-    const w = this.to ?? this.scene.voice?.marks.wanted(ship.x, ship.y) ?? system.worlds.filter((k) => k !== ship.field.world && k.parent === null).sort((a, b) => Math.hypot(a.x - ship.x, a.y - ship.y) - Math.hypot(b.x - ship.x, b.y - ship.y)).at(0)
+    const w = this.to ?? this.scene.beacon?.world ?? this.scene.voice?.marks.wanted(ship.x, ship.y) ?? system.worlds.filter((k) => k !== ship.field.world && k.parent === null).sort((a, b) => Math.hypot(a.x - ship.x, a.y - ship.y) - Math.hypot(b.x - ship.x, b.y - ship.y)).at(0)
     if (w === undefined) {
       return null
     }

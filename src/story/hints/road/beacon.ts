@@ -8,11 +8,23 @@ import { rigPrepsOf } from '../../globes/rigPreps'
 import { canLand } from '../../land/ground/groundWorld'
 import type { Lore } from '../../lore/lore'
 import type { World } from '../../system/storySystem'
+import { edgeOf } from '../../view/farLights'
+import { emblem } from '../../wish/emblem'
+import type { Shown } from '../../glint/onWorld'
+import { isBerth, isFound, type Aim } from '../../wish/where/goal'
 import { BEACON } from './road.constants'
 
 const LIT: RGB = [255, 214, 130]
 
-/* From when her flight is first his until he first stood on a ground: a ring round one world that has one, or round its light at the edge of the picture, with tips that run toward it. */
+/* Where on the picture a place of a world is seen, and the button of the star map. */
+export interface Sights {
+  place(w: World, cell: number): Shown | null
+  /* The point of its rim that is nearest to one that is turned away. */
+  rim(w: World, cell: number): Shown | null
+  readonly map: { readonly x: number; readonly y: number }
+}
+
+/* The one ring in space: round what he wishes for, or round its light at the edge of the picture, which is larger the nearer it is. From when her flight is first his until he first stood on a ground that is a world that has one, and tips run toward it. */
 export class Beacon {
   private at: World | null = null
   private readonly share = new Soft(0, BEACON.eager)
@@ -22,8 +34,15 @@ export class Beacon {
   private his = false
   /* Seconds she has been far nearer to another. */
   private other = 0
+  /* What he wishes for, and what the ring is round: it goes from the one before it comes to the other. */
+  aim: Aim | null = null
+  private round: Exclude<Aim, 'ground'> | null = null
+  /* Something else rings things just now. */
+  gone = false
+  /* The ring of the landing stands on the place itself: the two are one. */
+  joined = false
 
-  constructor(private readonly flight: Flight, private readonly lore: Pick<Lore, 'times'>, private readonly calm: boolean) {
+  constructor(private readonly flight: Flight, private readonly lore: Pick<Lore, 'times'>, private readonly calm: boolean, private readonly sights: Sights | null = null) {
     const { system } = flight
     const firm = (w: World): boolean => canLand(rigPrepsOf(system)[w.id].prep)
     this.grounds = system.worlds.filter((w) => firm(w) && (w.parent === null || !firm(w.parent)))
@@ -38,9 +57,34 @@ export class Beacon {
     return this.on ? this.at : null
   }
 
+  /* The world that is ringed. */
+  get world(): World | null {
+    return worldOf(this.wants)
+  }
+
+  /* The place that is ringed, once it can be told on its disc. */
+  private get place(): Shown | null {
+    const { round: k, sights } = this
+    const at = k === null || k === 'sun' || k === 'map' || !isFound(k) ? null : (sights?.place(k.world, k.cell) ?? null)
+    return at !== null && at.r > 0 ? at : null
+  }
+
+  /* It is on the far side of its world: which way round. */
+  private get side(): Shown | null {
+    const { round: k, sights } = this
+    return k === null || k === 'sun' || k === 'map' || !isFound(k) ? null : (sights?.rim(k.world, k.cell) ?? null)
+  }
+
   private get over(): boolean {
-    const { ship } = this.flight
-    return this.at !== null && Math.hypot(ship.x - this.at.x, ship.y - this.at.y) < this.at.r * BEACON.over
+    const { flight: { ship }, round } = this
+    const k = worldOf(round)
+    return k !== null && this.place === null && this.side === null && Math.hypot(ship.x - k.x, ship.y - k.y) < k.r * BEACON.over
+  }
+
+  /* On his first way any ground will do, unless what he wishes for lies elsewhere. */
+  private get wants(): Exclude<Aim, 'ground'> | null {
+    const { aim, at } = this
+    return !this.his || this.gone ? null : aim === 'ground' || (aim === null && this.on) ? at : aim
   }
 
   /* The nearest at first, a planet before its moon. It stays with that one however he passes it, and goes over only where he flies to another and is there for a while. */
@@ -58,32 +102,65 @@ export class Beacon {
 
   step(dt: number, his: boolean): void {
     this.his = his
-    if (!this.on && this.share.x === 0) {
+    const seeks = his && (this.on || this.aim === 'ground')
+    if (!seeks && this.aim === null && this.share.x === 0) {
       return
     }
     this.t += this.calm ? 0 : dt
-    if (this.on) {
+    if (seeks) {
       this.seek(dt)
     }
-    this.share.step(this.on && !this.over ? 1 : 0, dt)
+    const { wants } = this
+    if (this.round !== wants && this.share.x < 0.04) {
+      this.round = wants
+    }
+    this.share.step(wants !== null && this.round === wants && !this.over ? 1 : 0, dt)
+  }
+
+  /* Its middle in the picture and its size there; `far`: it is out of it, and so many pictures off. */
+  private get lies(): { x: number; y: number; r: number; far: number | null } | null {
+    const { round: k, flight: { lens, far, system } } = this
+    if (k === null) {
+      return null
+    }
+    if (isBerth(k)) {
+      const { x: i, y: j } = lens.aside(k.x, k.y)
+      const all = k.about(lens.z)
+      const [x, y, r] = [lens.x(all.x) + i, lens.y(all.y) + j, all.r]
+      const out = x < 0 || y < 0 || x > lens.w || y > lens.h
+      return out ? { ...edgeOf(lens, x, y), r: 0, far: Math.hypot(x - lens.w / 2, y - lens.h / 2) / lens.w } : { x, y, r, far: null }
+    }
+    if (k === 'map') {
+      return this.sights === null ? null : { ...this.sights.map, r: BEACON.map, far: null }
+    }
+    const place = this.place ?? this.side
+    if (place !== null) {
+      return { x: place.x, y: place.y, r: BEACON.place, far: null }
+    }
+    const w = worldOf(k)
+    const light = far.of(w)
+    if (light !== null) {
+      return { x: light.x, y: light.y, r: 0, far: (light.far * lens.z) / lens.w }
+    }
+    return w === null ? { x: lens.x(0), y: lens.y(0), r: system.sunR * lens.sun * lens.z, far: null } : { x: lens.wx(w), y: lens.wy(w), r: lens.wr(w), far: null }
   }
 
   /* The view of the whole system shows where all of it is by itself. */
   paint(s: Screen, sill: number): void {
-    const { at, flight: { lens, far } } = this
+    const { flight: { lens }, lies, on, place } = this
     const a = clamp(this.share.x) * sill * (1 - lens.all)
-    if (at === null || a < 0.03) {
+    if (lies === null || a < 0.03 || (this.joined && place !== null)) {
       return
     }
-    const light = far.of(at)
-    if (light !== null) {
-      paintLit(s, [{ x: light.x, y: light.y, r: 0 }], this.t, a)
-      this.tips(s, light.x, light.y, null, a)
-      return
+    const { x, y, far } = lies
+    const r = far === null ? lies.r : BEACON.edge * (1 - smooth(BEACON.next, BEACON.afar, far))
+    paintLit(s, [{ x, y: y - r, r }], this.t, a, place !== null || this.side !== null)
+    if (far !== null && this.round !== null && isBerth(this.round)) {
+      emblem(s, { own: 'lamp' }, x, y, a)
     }
-    const [x, y, r] = [lens.wx(at), lens.wy(at), lens.wr(at)]
-    paintLit(s, [{ x, y: y - r, r }], this.t, a)
-    this.tips(s, x, y, r + BEACON.off, a)
+    if (on) {
+      this.tips(s, x, y, far === null ? r + BEACON.off : null, a)
+    }
   }
 
   /* Three small tips from her toward it, one lit after the other: `off` before a world he sees, and right beside her for one out of the picture. */
@@ -105,6 +182,9 @@ export class Beacon {
     }
   }
 }
+
+/* The world itself, or the one a place is on. */
+const worldOf = (k: Exclude<Aim, 'ground'> | null): World | null => (k === null || k === 'sun' || k === 'map' || isBerth(k) ? null : isFound(k) ? k.world : k)
 
 function tip(s: Screen, x: number, y: number, u: number, v: number, a: number): void {
   for (let i = 0; i <= BEACON.arm; i++) {

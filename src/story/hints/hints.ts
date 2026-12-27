@@ -71,15 +71,15 @@ export class Hints {
     }
   }
 
-  /* What he needs badly has its key there at once, danger first, however well he knows it. Else it is the key of the nearest thing he stands before: at once until he knows it, later only when he hesitates. */
-  private atHand(cues: readonly Cue[], wants: boolean, open: boolean): Cue | null {
+  /* What he needs badly has its key there at once, danger first, however well he knows it. Else it is the key of the nearest thing he stands before: at once until he knows it, later only when he hesitates. `reads`: a gauge of hers has its answer open. */
+  private atHand(cues: readonly Cue[], reads: boolean, open: boolean): Cue | null {
     const need = cues.find((k) => k.need === 'now') ?? cues.find((k) => k.need === 'soon')
     if (need !== undefined || !this.road.settled) {
       return need ?? null
     }
     const stands = this.cue?.act ?? null
     return cues.filter(({ act, far }) => {
-      if (far === true || (wants && !RELIEF.has(act))) {
+      if (far === true || (reads && !RELIEF.has(act))) {
         return false
       }
       const knows = this.lore.times(act) >= (KNOWS[act] ?? KNOWS.any)
@@ -99,19 +99,22 @@ export class Hints {
     this.byKeys = scene.gear?.habit?.byKeys === true
     this.dead = scene.idle ?? null
     const cues = scene.cues?.() ?? []
+    const { talk } = scene
+    const serves = (act: Act): boolean => talk?.serves?.(act) !== false
     this.offered = cues
     this.count(dt, cues)
-    this.road.step(dt, { place, busy: scene.talk?.busy === true, cues, stands: scene.talk?.stands ?? null })
+    this.road.step(dt, { place, busy: talk?.busy === true, cues, stands: talk?.stands ?? null, waits: talk?.waits, serves })
     const { tip } = this.road
-    const wants = scene.talk?.wants === true
+    const wants = talk?.wants === true
     const open = cues.find((k) => k.stays === true) ?? null
-    const near = tip ?? this.atHand(cues, wants, open !== null) ?? open
+    /* The sign of what is open waits while his thought stands: it is told of once. */
+    const near = tip ?? this.atHand(cues, wants && talk?.waits !== true, open !== null) ?? (talk?.busy === true ? null : open)
     /* What he has begun and left, and what she lacks, leads him there by its key, while nothing else speaks. */
-    const afar = cues.find(({ act, far, asked }) => far === true && (BRINGS.has(act) || asked === true))
-    const far = this.far.step(dt, afar ?? null, near === null && !wants && this.road.settled, scene.talk?.stands ?? null)
+    const afar = cues.find(({ act, far, asked }) => far === true && (BRINGS.has(act) || (asked === true && serves(act))))
+    const far = this.far.step(dt, afar ?? null, near === null && !wants && this.road.settled, talk?.stands ?? null)
     const want = near ?? far
-    /* The key of what he needs says it all: her row of what she lacks waits for it. */
-    scene.talk?.tipped(this.road.speaks || want?.need !== undefined)
+    /* The key of what cannot wait says it all: his thought comes after it. */
+    talk?.tipped(this.road.speaks || want?.need === 'now')
     /* Another tool is only taken in hand: that has no moving picture. */
     this.show(dt, want, tip !== null && tip.first === undefined)
     this.reel.step(dt)
