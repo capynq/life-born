@@ -9,8 +9,8 @@ export const MAST = { x0: 60, y0: -40, x1: 72, y1: -150 } as const
 /* The rod that called: where it begins, where it ends, and what stands across it, each so far out and so tall. */
 export const ROD = { x0: 100, y0: 0, x1: 216, y1: -10, wide: 3, across: [[126, 17], [150, 13], [172, 10], [194, 6]] } as const
 /* The end of the rod, the glass in the room, and the lamp over that. */
-export const CALLS = { rod: ROD, socket: { x: 221, y: -11 }, foot: { x: 210, y: -12 }, glass: { x: 46, y: 6, r: 13 }, lamp: { x: 46, y: -31 } } as const
-/* The tip of the rod broke off, and the sail caught it. */
-export const LOADS = { tip: { x: 77, y: -154 }, fuel: { x: 70, y: -8 } } as const
+export const CALLS = { rod: ROD, socket: { x: 221, y: -11 }, foot: { x: 210, y: -12 }, glass: { x: 46, y: -11, r: 11 }, lamp: { x: 46, y: -31 } } as const
+/* The tip of the rod broke off, and the sail caught it; the can lies just inside its door. */
+export const LOADS = { tip: { x: 77, y: -154 }, fuel: { x: 13, y: -5 } } as const
 export const ADRIFT = [{ is: 'mug', x: 32, y: 12, r: 5 }, { is: 'page', x: 62, y: 14, r: 5 }, { is: 'jar', x: 27, y: -14, r: 5 }] as const
 export const VIEW = { eyes: { x: 10, y: -11 }, near: { x: 46, y: -4 }, lamp: { x: -14, y: -34 }, small: null, wayOut: { x: -26, y: 2 }, aimed: { x: 220, y: 130 } } as const

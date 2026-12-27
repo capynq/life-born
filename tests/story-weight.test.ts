@@ -12,7 +12,7 @@ import { Solid } from '../src/story/station/walk/solid'
 import { DRAW } from '../src/story/station/walk/walk.constants'
 import { burns, Gloom } from '../src/story/station/weight/gloom'
 import { placesOf } from '../src/story/station/weight/led'
-import { BOOTS, WEIGHT } from '../src/story/station/weight/weight.constants'
+import { BOOTS, WEIGHT, type Dim } from '../src/story/station/weight/weight.constants'
 import { onFoot, type OnFoot } from './helpers/stationRig'
 import { outside } from './helpers/postRig'
 import { standInPage } from './helpers/storyRig'
@@ -110,7 +110,7 @@ describe('the dark room', () => {
   test('is asked by place, keeps none of his light, and burns steady for calm eyes', () => {
     const laid = new Sheets(WATCH)
     const gloom = new Gloom(laid)
-    const { box, gloom: dark } = WATCH
+    const { box, gloom: [dark] } = WATCH as { box: typeof WATCH.box; gloom: readonly Dim[] }
     const at = (x: number, y: number): number => (y - box.top) * box.w + x - box.left
     expect([gloom.has(180, 0), gloom.has(60, 0)]).toEqual([true, false])
     expect(dark).toBeDefined()

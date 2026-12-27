@@ -5,7 +5,7 @@ import type { Needs } from '../flight/needs'
 import { ChartButton } from './chart/chartButton'
 import { clockFace } from './clockFace'
 import { PLACES, SILL } from './dash.constants'
-import { airGauge, fuelGauge, hullGauge } from './gauges'
+import { airGauge, fuelGauge, hullGauge, stores } from './gauges'
 import { Narrow } from './narrow'
 import { halfAt, paintSill } from './sill'
 import { lowOf, rim, rimLight } from './well'
@@ -66,6 +66,7 @@ export class Dash {
     hullGauge(p, cx + PLACES.hull, y, n, t)
     airGauge(p, cx + PLACES.air, y, n.shown.air.x, t)
     clockFace(p, cx + PLACES.clock, y, n.clock, n.pace)
+    stores(p, cx, n, t)
     rim(p, cx + PLACES.fuel, y, SILL.r, n.lit.fuel, lowOf(n.shown.fuel.x, t))
     rim(p, cx + PLACES.hull, y, SILL.r, n.lit.hull, 0)
     rim(p, cx + PLACES.air, y, SILL.r, n.lit.air, lowOf(n.shown.air.x, t))

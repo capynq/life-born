@@ -1,9 +1,10 @@
 import { clamp, smooth } from '../base/math'
 import { Soft } from '../base/soft'
 import { Grown, type GrownState } from '../grow/grown'
+import { calls, spend, type Spare } from '../grow/spares'
 import { Breath } from './breath'
 import { WEAK } from './breath.constants'
-import { LAST, PARTS, SOUND, START } from './ship.constants'
+import { LAST, PARTS, SOUND, SPARE, START } from './ship.constants'
 
 export type Part = (typeof PARTS)[number]
 export type Parts = Record<Part, number>
@@ -17,6 +18,8 @@ export interface NeedsState {
   clock: number
   /* The plates of iron she carries, each by its shape. */
   hold?: number[]
+  /* What she keeps for the time she needs it. */
+  spare?: Spare[]
   /* The parts she has grown and what she carries for the next. */
   grown?: GrownState
 }
@@ -44,6 +47,9 @@ export class Needs {
   clock = 0.31
   pace = 1
   readonly hold: number[] = []
+  readonly spare: Spare[] = []
+  /* Seconds since the last of them did its work. */
+  spentS: number = SPARE.goesS
   readonly grown = new Grown()
   /* How the want of air is felt; a save does not keep it. */
   readonly breath: Breath
@@ -55,7 +61,7 @@ export class Needs {
 
   get state(): NeedsState {
     const { fuel, air, side, clock } = this
-    return { fuel, air, side, clock, parts: { ...this.parts }, worst: { ...this.worst }, hold: [...this.hold], grown: this.grown.state }
+    return { fuel, air, side, clock, parts: { ...this.parts }, worst: { ...this.worst }, hold: [...this.hold], ...(this.spare.length === 0 ? {} : { spare: [...this.spare] }), grown: this.grown.state }
   }
 
   /* She is as she was: no gauge swings to it. */
@@ -65,6 +71,7 @@ export class Needs {
     this.side = kept.side
     this.clock = kept.clock
     this.hold.splice(0, Infinity, ...(kept.hold ?? []))
+    this.spare.splice(0, Infinity, ...(kept.spare ?? []))
     this.grown.restore(kept.grown ?? { limbs: [], pieces: [] })
     this.shown.fuel.put(kept.fuel)
     this.shown.air.put(kept.air)
@@ -113,6 +120,7 @@ export class Needs {
     this.fuel = clamp(this.fuel - (burn * dt) / LAST.tank)
     this.air = clamp(this.air - (dt / LAST.breath) * breath * (1 + 1.8 * (1 - this.parts.window)))
     this.breath.step(dt, this.air)
+    this.spends(dt)
     this.pace += (1 - 0.9 * near - this.pace) * Math.min(1, dt * 1.5)
     this.clock += dt * this.pace * 0.05
     for (const k of GAUGES) {
@@ -123,6 +131,16 @@ export class Needs {
     for (const k of PARTS) {
       this.shown[k].step(this.parts[k], dt)
       this.worst[k] = Math.max(this.worst[k], 1 - this.parts[k])
+    }
+  }
+
+  /* What she kept does its work by itself, one after the other. */
+  private spends(dt: number): void {
+    this.spentS += dt
+    const at = this.spentS < SPARE.goesS ? -1 : this.spare.findIndex((k) => calls(k, this))
+    if (at >= 0) {
+      spend(this.spare.splice(at, 1)[0], this)
+      this.spentS = 0
     }
   }
 

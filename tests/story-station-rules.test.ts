@@ -248,7 +248,7 @@ describe('what is set into her', () => {
     needs.fuel = 0.1
     let learned = 0
     let heard = 0
-    const set = (load: Parameters<typeof setInto>[0]): void => setInto(load, needs, { learn: () => { learned++ }, hear: () => { heard++ } })
+    const set = (load: Parameters<typeof setInto>[0]): void => void setInto(load, needs, { learn: () => { learned++ }, hear: () => { heard++ } })
     set('fuel')
     expect(needs.fuel).toBeCloseTo(0.1 + GIVES.fuel, 6)
     const hold = [...needs.hold]

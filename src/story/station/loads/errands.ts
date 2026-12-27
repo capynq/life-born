@@ -1,5 +1,7 @@
 import type { Input } from '../../flight/input'
 import { Passed } from '../../base/passed'
+import type { Fault } from '../faults/faultPlan'
+import type { Faults } from '../faults/faults'
 import type { Plan, Spot } from '../plans/plan'
 import type { Relay } from '../relay/relay'
 import { SETS } from '../relay/relay.constants'
@@ -14,8 +16,8 @@ import type { StationLine } from '../line/stationLine'
 import type { Lies, Lying } from './lying'
 import { KEYS, MOVES } from '../../flight/keys.constants'
 
-/* What his hand goes to: a thing, his ship, the bare end of a rod, a line somebody left, or work at the yard. */
-type Goal = Load | 'line' | 'ship' | 'rod' | Job
+/* What his hand goes to: a thing, his ship, the bare end of a rod, a box that wants a cell, a line somebody left, or work at the yard. */
+type Goal = Load | 'line' | 'ship' | 'rod' | 'socket' | Job
 
 interface With {
   walker: Walker
@@ -24,6 +26,7 @@ interface With {
   line: StationLine
   relay: Relay | null
   yard: Yard | null
+  faults: Faults | null
   input: Input
   /* An act the hints show was done. */
   did(act: 'take' | 'set' | 'weld' | 'aboard'): void
@@ -45,13 +48,18 @@ export class Errands {
   get reach(): Goal | null {
     const job = this.at.yard?.near(this.at.walker.middle)?.job
     /* A gap is for the torch, not for the hand. */
-    return this.at.lying.near(this.at.walker.middle, ARM.reach)?.load ?? (this.there('line') ? 'line' : null) ?? (job === 'gap' ? null : job) ?? (this.byRod ? 'rod' : this.byShip ? 'ship' : null)
+    return (this.there('socket') ? 'socket' : null) ?? this.at.lying.near(this.at.walker.middle, ARM.reach)?.load ?? (this.there('line') ? 'line' : null) ?? (job === 'gap' ? null : job) ?? (this.byRod ? 'rod' : this.byShip ? 'ship' : null)
   }
 
   /* He has the tip with him, and the place it belongs to is empty and near. */
   private get byRod(): boolean {
     const to = this.wants
     return to !== null && near(to, this.at.walker.middle, SETS.reach)
+  }
+
+  /* A box that wants the cell he has with him, so near a place. */
+  hungry(at: Spot, r?: number): Fault | null {
+    return this.at.carry.has('cell') ? (this.at.faults?.cells.hungry(at, r) ?? null) : null
   }
 
   get wants(): Spot | null {
@@ -85,6 +93,9 @@ export class Errands {
   there(what: Goal): boolean {
     if (isJob(what)) {
       return this.at.yard?.there(what, this.at.walker.middle) === true
+    }
+    if (what === 'socket') {
+      return this.hungry(this.at.walker.middle) !== null
     }
     if (what === 'line') {
       return this.at.line.find.near(this.at.walker.middle, ARM.reach)
@@ -147,12 +158,18 @@ export class Errands {
       this.leapFor(above)
       return true
     } else if (!walker.bound) {
+      this.at.faults?.cells.asks(walker.middle)
       walker.refuse(walker.body.x + (walker.left ? -1 : 1))
     }
     return false
   }
 
   private point(at: Spot): void {
+    if (this.hungry(at, ARM.beside) !== null) {
+      this.goal = 'socket'
+      this.walks(at)
+      return
+    }
     const thing = this.at.lying.all.find((k) => near(k, at, k.load === 'chart' ? 14 : 11))
     const work = thing === undefined ? (this.at.yard?.pointed(at) ?? null) : null
     if (work !== null) {
@@ -174,13 +191,28 @@ export class Errands {
     } else if (ship && thing === undefined) {
       this.toShip()
     } else {
-      const to = thing === undefined ? standAt(this.at.walker.on, at.x, at.y, this.at.walker.inside) : at
-      if (to === null) {
-        this.at.walker.stop()
-        this.at.walker.refuse(at.x)
-      } else {
-        this.at.walker.go(to.x, to.y)
-      }
+      this.walks(at, thing !== undefined)
+    }
+  }
+
+  /* To where he can stand by it, or right to the thing. */
+  private walks(at: Spot, right = false): void {
+    const { walker } = this.at
+    const to = right ? at : standAt(walker.on, at.x, at.y, walker.inside)
+    if (to === null) {
+      walker.stop()
+      walker.refuse(at.x)
+    } else {
+      walker.go(to.x, to.y)
+    }
+  }
+
+  private feeds(): void {
+    const { walker, carry, faults, did } = this.at
+    const box = this.hungry(walker.middle)
+    if (box !== null && carry.mend(box.at, 'cell')) {
+      faults?.cells.feed(box)
+      did('set')
     }
   }
 
@@ -188,6 +220,10 @@ export class Errands {
     const { wants, at: { did, done, carry } } = this
     if (isJob(what)) {
       this.lends(what)
+      return
+    }
+    if (what === 'socket') {
+      this.feeds()
       return
     }
     if (what === 'rod') {
@@ -208,12 +244,9 @@ export class Errands {
       this.at.line.takes()
       return
     }
-    const thing = this.at.lying.all.find((k) => k.load === what)
-    if (thing === undefined) {
-      return
+    if (this.at.lying.take(what, this.at.walker.middle)) {
+      did('take')
     }
-    carry.take(what, thing.x, thing.y, 0)
-    did('take')
   }
 
   /* A hand for the folk of the yard. */

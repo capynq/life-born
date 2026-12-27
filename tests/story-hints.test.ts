@@ -51,6 +51,18 @@ describe('a hint', () => {
     expect(run(2, 'take')).toBe('take')
     expect(hints.film).toBeNull()
   })
+  test('goes at once when another takes its place, and softly when nothing does', () => {
+    const { lore, hints, run } = kept()
+    lore.restore({ kinds: [], acts: { go: 1, land: 1, walk: 1, take: 1 } })
+    expect(run(QUIET.place + 1.5, 'take')).toBe('take')
+    hints.step(1 / 60, { place: 'foot', cues: () => [{ ...cue('weld'), need: 'now' }] })
+    expect(hints.cue?.act).toBe('weld')
+    const alone = kept()
+    alone.lore.restore({ kinds: [], acts: { go: 1, land: 1, walk: 1 } })
+    alone.run(QUIET.place + 1.5, 'take')
+    expect(alone.run(1 / 60)).toBe('take')
+    expect(alone.run(1.5)).toBeNull()
+  })
   test('is one at a time: a second thing at hand has neither picture nor key beside it', () => {
     const { lore, hints } = kept()
     lore.restore({ kinds: [], acts: { go: 1, land: 1, walk: 1, take: 1, set: 1 } })

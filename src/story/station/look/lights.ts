@@ -27,14 +27,17 @@ function fallOf(r: number): Float64Array {
 
 /* A lamp's light on what is there, in dithered steps: what leans toward it takes it up. `share` tells how much of it goes a way, `seen` is told of each cell it falls on. */
 export function shine(s: Screen, p: Plate, X: number, Y: number, l: Lamp, share: ((dx: number, dy: number, d: number) => number) | null = null, seen: Uint8Array | null = null): void {
-  const { px } = s
+  /* All of it is read once, before the first cell: lamps of many makes come here, and to ask each for its parts at every cell is dear. */
+  const { px, w: wide, h: high } = s
+  const { z, r, a } = l
+  const [red, green, blue] = l.c
   const { there, ink, lean } = p
   const { left: LEFT, top: TOP, w: W, h: H } = p.box
   const lx = Math.floor(l.x)
   const ly = Math.floor(l.y)
-  const falls = fallOf(l.r)
-  for (let y = Math.max(TOP, ly - l.r, -Y); y <= Math.min(TOP + H - 1, ly + l.r, s.h - 1 - Y); y++) {
-    for (let x = Math.max(LEFT, lx - l.r, -X); x <= Math.min(LEFT + W - 1, lx + l.r, s.w - 1 - X); x++) {
+  const falls = fallOf(r)
+  for (let y = Math.max(TOP, ly - r, -Y); y <= Math.min(TOP + H - 1, ly + r, high - 1 - Y); y++) {
+    for (let x = Math.max(LEFT, lx - r, -X); x <= Math.min(LEFT + W - 1, lx + r, wide - 1 - X); x++) {
       const o = (y - TOP) * W + x - LEFT
       const dx = x - lx
       const dy = y - ly
@@ -46,18 +49,18 @@ export function shine(s: Screen, p: Plate, X: number, Y: number, l: Lamp, share:
       if (goes <= 0) {
         continue
       }
-      const far = Math.sqrt(d2 + l.z * l.z)
-      const toward = (-dx * lean[o * 3] - dy * lean[o * 3 + 1] + l.z * lean[o * 3 + 2]) / (127 * far)
-      const k = clamp(toward * 1.25) * falls[d2] * l.a * goes
+      const far = Math.sqrt(d2 + z * z)
+      const toward = (-dx * lean[o * 3] - dy * lean[o * 3 + 1] + z * lean[o * 3 + 2]) / (127 * far)
+      const k = clamp(toward * 1.25) * falls[d2] * a * goes
       const q = Math.floor(k * 8 + BAYER[(y & 3) * 4 + (x & 3)] * 0.9) / 8
       if (q > 0) {
         if (seen !== null) {
           seen[o] = 1
         }
-        const t = ((Y + y) * s.w + X + x) * 4
-        px[t] += (ink[o * 3] * l.c[0] * q) / 255
-        px[t + 1] += (ink[o * 3 + 1] * l.c[1] * q) / 255
-        px[t + 2] += (ink[o * 3 + 2] * l.c[2] * q) / 255
+        const t = ((Y + y) * wide + X + x) * 4
+        px[t] += (ink[o * 3] * red * q) / 255
+        px[t + 1] += (ink[o * 3 + 1] * green * q) / 255
+        px[t + 2] += (ink[o * 3 + 2] * blue * q) / 255
       }
     }
   }
@@ -95,6 +98,11 @@ export class Beam {
       }
       this.far[k] = d + 4
     }
+  }
+
+  /* What stops it is another now. */
+  forget(): void {
+    this.from.x = NaN
   }
 
   /* The lamp looks along `way`. */

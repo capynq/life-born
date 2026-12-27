@@ -96,6 +96,16 @@ export class Plate {
     }
   }
 
+  /* It shines of itself: no cell of it is darker than so much of its own colour. */
+  burns(much: number): void {
+    const { there, ink, lit } = this
+    for (let o = 0; o < lit.length; o++) {
+      if (there[o] === 1) {
+        lit[o] = packed(ink[o * 3] * much, ink[o * 3 + 1] * much, ink[o * 3 + 2] * much)
+      }
+    }
+  }
+
   /* All of a smaller one, where that lies in this one. */
   take({ there, ink, lean, lit, box: { left, top, w, h } }: Plate): void {
     for (let j = 0; j < h; j++) {

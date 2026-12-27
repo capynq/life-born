@@ -225,7 +225,7 @@ describe('the ship at a dark station', () => {
     expect(post.out).toBe(false)
     const again = storyRig()
     expect(inside(again.journey).resume(story, 0)).toBe(true)
-    expect(postOf(again)?.station.lying.all).toEqual([])
+    expect(postOf(again)?.station.lying.all.filter((k) => k.load !== 'cell')).toEqual([])
     expect(again.journey.voyage.grown.station).toEqual(story.grown?.station)
   })
 })

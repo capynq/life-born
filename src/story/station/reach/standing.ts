@@ -3,6 +3,7 @@ import { smooth } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { Flight } from '../../flight/flight'
 import { GRAIN, LAMP_OUT } from '../berth.constants'
+import { paintBeacons } from '../faults/look/trail'
 import type { Plan, StillPlan } from '../plans/plan'
 import { PLANS } from '../plans/plans'
 import type { StationScene } from '../stationScene'
@@ -26,7 +27,7 @@ interface Living { yard: Yard; view: YardView }
 export class Standing {
   private readonly fade = new Dissolve()
 
-  constructor(private readonly is: Stands, private readonly living: Living | null, private readonly station: Pick<StationScene, 'lights' | 'relay'>, private readonly flight: Flight, private readonly calm: boolean) {}
+  constructor(private readonly is: Stands, private readonly living: Living | null, private readonly station: Pick<StationScene, 'lights' | 'relay' | 'faults'>, private readonly flight: Flight, private readonly calm: boolean) {}
 
   paint(s: Screen, X: number, Y: number, g: number, a: number): void {
     const { is: { far, sheets, plan: { lamp: at, box } }, living, calm, station, flight: { t, camera } } = this
@@ -43,6 +44,7 @@ export class Standing {
     far.paint(s, X, Y, g, a)
     if (shows > 0) {
       far.lamp(s, X, Y, g, shows, { t, calm, at })
+      paintBeacons(s, X, Y, station.faults, { g, a: shows })
       station.relay?.paint(s, X, Y, g, shows, { t, calm })
     }
   }

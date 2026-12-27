@@ -35,3 +35,6 @@ export const LENGTH = 17
 /* How long she is seen beside something she lies at: as one sees her who stands there. */
 export const BESIDE = 84
 export const HIGH = 450
+
+/* A heart is kept for later while fuel and air are both over `full`, a box of tools while every part is sound; it does its work by itself under `empty` or `broken`, and the next one waits so many seconds. */
+export const SPARE = { full: 0.6, empty: 0.12, broken: 0.45, goesS: 1.6 } as const

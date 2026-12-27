@@ -1,5 +1,6 @@
 import { TAU } from '../../base/math'
 import { met } from '../../line/wrap'
+import type { StuckDoor } from '../faults/door'
 import type { Lies, Lying } from '../loads/lying'
 import type { Spot } from '../plans/plan'
 import type { Walker } from '../walk/walker'
@@ -7,8 +8,8 @@ import { gone } from '../walk/body'
 import { AIM, LINE } from './line.constants'
 import type { Piece, Scrap } from './scrap'
 
-/* What the hook would bite: the hull, his mast, something that floats, or a thing that is small enough to come into his hands. */
-export type Ringed = Spot & ({ is: 'hull' } | { is: 'mast'; less: number } | { is: 'scrap'; piece: Piece } | { is: 'load'; load: Lies['load'] })
+/* What the hook would bite: the hull, his mast, something that floats, a door that is stuck, or a thing that is small enough to come into his hands. */
+export type Ringed = Spot & ({ is: 'hull' } | { is: 'mast'; less: number } | { is: 'scrap'; piece: Piece } | { is: 'load'; load: Lies['load'] } | { is: 'grip' })
 
 interface Way { x: number; y: number; by: number }
 
@@ -22,7 +23,7 @@ export class Aim {
   /* The best found yet in this look: a ray need go no farther than where it could still be better. */
   private least = Infinity
 
-  constructor(private readonly walker: Walker, private readonly scrap: Scrap, private readonly lying: Lying) {}
+  constructor(private readonly walker: Walker, private readonly scrap: Scrap, private readonly lying: Lying, private readonly door: StuckDoor | null = null) {}
 
   /* `side` and `up`: where the keys lead. */
   step(dt: number, side: number, up: number): void {
@@ -89,6 +90,12 @@ export class Aim {
     return this.off ? 1 : by === AIM.keys ? AIM.led : AIM.hull
   }
 
+  /* Of the stuck door, while he stands to draw at it. */
+  private get grip(): Spot | null {
+    const { door, walker: { body: { mode } } } = this
+    return mode === 'air' || mode === 'lost' ? null : (door?.grip ?? null)
+  }
+
   private *all(way: Way): Generator<Ringed> {
     const { walker, walker: { on, middle: m, body }, scrap, lying } = this
     const inside = on.holds(body)
@@ -101,6 +108,10 @@ export class Aim {
       if (seen({ x, y }, 2)) {
         yield { is: 'load', load, x, y }
       }
+    }
+    const { grip } = this
+    if (grip !== null && seen(grip)) {
+      yield { is: 'grip', ...grip }
     }
     if (inside) {
       return

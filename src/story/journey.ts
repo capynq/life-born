@@ -14,6 +14,7 @@ import { localIndexStorage, type SavePersistence } from '../save/persist'
 import type { StartEnv } from '../save/startup'
 import { Kind } from '../sim/bodies'
 import { Voice } from './dash/answer/voice'
+import type { Into } from './dash/dash.constants'
 import { Deeds } from './deeds/deeds'
 import { RiverLog } from './river/keep/log'
 import { Gear } from './gear/gear'
@@ -333,10 +334,11 @@ export class Journey {
     })
   }
 
-  private setIn(cradle: Cradle): (load: Load) => void {
+  private setIn(cradle: Cradle): (load: Load) => readonly Into[] {
     return (load) => {
-      setInto(load, this.ports.needs, { learn: () => this.voyage.learn(cradle.hostId, cradle.sysId), hear: () => this.voyage.hear(cradle.hostId) })
+      const into = setInto(load, this.ports.needs, { learn: () => this.voyage.learn(cradle.hostId, cradle.sysId), hear: () => this.voyage.hear(cradle.hostId) })
       this.keep()
+      return into
     }
   }
 

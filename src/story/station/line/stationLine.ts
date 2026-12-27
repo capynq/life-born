@@ -5,7 +5,8 @@ import { Rope } from '../../line/rope'
 import { Shot } from '../../line/shot'
 import { fast, Swing, type End } from '../../line/swing'
 import { Wrap } from '../../line/wrap'
-import type { Carry } from '../loads/carry'
+import type { StuckDoor } from '../faults/door'
+import { haul } from '../faults/haul'
 import type { Lying } from '../loads/lying'
 import type { Spot } from '../plans/plan'
 import type { Asked, Walker } from '../walk/walker'
@@ -20,7 +21,8 @@ interface With {
   walker: Walker
   input: Input
   lying: Lying
-  carry: Carry
+  /* A door that only his line can draw up. */
+  door: StuckDoor | null
   /* What he wears. */
   gear: Worn | undefined
   calm: boolean
@@ -40,6 +42,8 @@ export class StationLine {
   readonly aim: Aim
   readonly find: LineFind
   held: Held | null = null
+  /* It is in the stuck door, and he draws at that. */
+  hauls = false
   /* His own body as the rope has it. */
   private readonly him: End = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, mass: 1 }
   private readonly shown = { chosen: PIECE, reel: this.shot }
@@ -51,7 +55,7 @@ export class StationLine {
   constructor(private readonly at: With) {
     this.scrap = new Scrap(at.walker.on, at.calm)
     this.find = new LineFind(at.walker.on, at.gear)
-    this.aim = new Aim(at.walker, this.scrap, at.lying)
+    this.aim = new Aim(at.walker, this.scrap, at.lying, at.door)
   }
 
   get worn(): boolean {
@@ -150,14 +154,19 @@ export class StationLine {
       this.lets()
       shot.loose()
     }
-    if (this.held !== null) {
+    if (this.hauls) {
+      if (!haul(dt, up, this.at.door, walker, shot.tip)) {
+        this.lets()
+        shot.loose()
+      }
+    } else if (this.held !== null) {
       this.draws(dt, this.held, side, up)
     } else {
       this.aim.step(dt, side, up)
     }
     Object.assign(this.was, { vx: walker.body.vx, vy: walker.body.vy })
     walker.roped = this.held === null || this.held.braced ? null : { x: this.held.swing.far.x, y: this.held.swing.far.y }
-    return this.held !== null
+    return this.held !== null || this.hauls
   }
 
   private fires(side: number, up: number): void {
@@ -180,7 +189,7 @@ export class StationLine {
   }
 
   private bites(): void {
-    const { shot, shotAt: what, him, at: { walker, carry, lying, did } } = this
+    const { shot, shotAt: what, him, at: { walker, lying, did } } = this
     this.shotAt = null
     if (what === null) {
       shot.loose()
@@ -190,11 +199,15 @@ export class StationLine {
     const m = walker.middle
     this.bits.throw(tip, Math.atan2(m.y - tip.y, m.x - tip.x), 1.1, BITS.bite, INK.spark)
     if (what.is === 'load') {
-      if (lying.all.some((k) => k.load === what.load)) {
-        carry.take(what.load, tip.x, tip.y, 0)
+      if (lying.take(what.load, tip, { x: tip.x, y: tip.y })) {
         did('take')
       }
       shot.loose()
+      return
+    }
+    if (what.is === 'grip') {
+      this.hauls = true
+      did('line')
       return
     }
     const prey = what.is === 'scrap' ? what.piece : null
@@ -341,6 +354,7 @@ export class StationLine {
 
   private lets(): void {
     this.held = null
+    this.hauls = false
     Object.assign(this.at.walker, { roped: null, leans: 0 })
   }
 

@@ -76,7 +76,7 @@ export class Reel {
     const x = SHEET.pad + Math.floor((SHEET.key - room.w) / 2)
     const y = Math.floor((s.h - high) / 2)
     /* One press brings the view a part of the way. */
-    paintKey(s, key, size, { x, y, a: 1, down: down && (key !== 'zoom' || Math.floor(held * TOWARD.beats) % 2 === 0), only })
+    paintKey(s, key, size, { x, y, a: 1, down: down && (key !== 'zoom' || Math.floor(held * TOWARD.beats) % 2 === 0), only: and === undefined ? only : undefined })
     if (and !== undefined && lead !== null) {
       paintKey(s, and, 'small', { x: SHEET.pad + Math.floor((SHEET.key - lead.w) / 2), y: y + room.h + LEAD, a: 1, down, only })
     }

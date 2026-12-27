@@ -1,4 +1,7 @@
+import { hash } from '../base/math'
+import type { Into } from '../dash/dash.constants'
 import type { Needs } from '../flight/needs'
+import { helps, spend } from '../grow/spares'
 import type { FindsState } from '../hands/finds'
 import type { StorySystem } from '../system/storySystem'
 import { GIVES, type Load } from './loads/carry.constants'
@@ -38,7 +41,7 @@ export function withStation(grown: Stations, system: StorySystem, finds: FindsSt
     return finds
   }
   grown[is === 'watch' ? 'station' : 'relay'] = { star, sys, taken: false }
-  return { ...finds, station: newStation(slot, is) }
+  return { ...finds, station: { ...newStation(slot, is), broken: { seed: Math.floor(hash(Math.floor(hash(star, sys) * 1e6), slot) * 1e6), mended: [], used: [] } } }
 }
 
 /* What the voyage has to do with it. */
@@ -49,16 +52,26 @@ export interface Tells {
   hear(): void
 }
 
-/* What was taken from it does its work once it is where it belongs. */
-export function setInto(load: Load, needs: Needs, { learn, hear }: Tells): void {
+/* What was taken from it does its work once it is where it belongs, and what she has no need of yet she keeps. Where on her sill it is to be seen comes back. */
+export function setInto(load: Load, needs: Needs, { learn, hear }: Tells): readonly Into[] {
   if (load === 'chart') {
     learn()
   } else if (load === 'tip') {
     hear()
   } else if (load === 'fuel') {
     needs.give({ air: 0, fuel: GIVES.fuel })
-  } else if (load === 'iron') {
-    needs.hold.push(GIVES.shape)
+    return ['fuel']
+  } else if (load === 'iron' || load === 'rich') {
+    needs.hold.push(...Array.from({ length: load === 'iron' ? 1 : GIVES.rich }, () => GIVES.shape))
     needs.lit.hull = 1
+    return ['plates']
+  } else if (load === 'heart' || load === 'kit') {
+    if (!helps(load, needs)) {
+      needs.spare.push(load)
+      return [load]
+    }
+    spend(load, needs)
+    return load === 'kit' ? ['hull'] : ['fuel', 'air']
   }
+  return []
 }

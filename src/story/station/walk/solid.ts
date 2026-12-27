@@ -139,8 +139,14 @@ export class Solid {
 
   /* What a place weighs on what is there. */
   weightAt(x: number, y: number): Weight {
-    const { out, within, open } = this.plan.weighs
-    return !this.within(x, y) || (open !== undefined && inBox(open, x, y)) ? out : within
+    const { out, within, open, parts } = this.plan.weighs
+    const part = parts?.find((k) => inBox(k.box, x, y))
+    return part !== undefined ? part.now : !this.within(x, y) || (open !== undefined && inBox(open, x, y)) ? out : within
+  }
+
+  /* What weighs nothing there never did: else it once fell, and lies. */
+  floats(x: number, y: number): boolean {
+    return this.weightAt(x, y) === 'none' && this.plan.weighs.parts?.some((k) => inBox(k.box, x, y)) !== true
   }
 
   /* How he is drawn where his soles are: by the weight of the place, or where it has none by his boots. `bare`: he leapt, and they hold him no more. */

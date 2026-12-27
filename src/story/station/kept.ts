@@ -12,11 +12,17 @@ export interface StationKept {
   small: { x: number; y: number } | null
   /* What the pilot has done on a living yard. */
   yard?: YardKept
+  /* What is wrong with a dead one. */
+  broken?: BrokenKept
 }
+
+/* All that is wrong comes from the seed; kept is what of it he has mended, and which cells he has used up, each by its number. */
+export interface BrokenKept { seed: number; mended: number[]; used: number[] }
 
 export const newStation = (slot: number, kind: Kind = 'watch'): StationKept => ({ kind, slot, got: [], spent: false, small: null })
 
 export const copyOf = (k: StationKept): StationKept => ({
   ...k, got: [...k.got], small: k.small === null ? null : { ...k.small },
+  ...(k.broken === undefined ? {} : { broken: { ...k.broken, mended: [...k.broken.mended], used: [...k.broken.used] } }),
   ...(k.yard === undefined ? {} : { yard: { ...k.yard, set: [...k.yard.set] } }),
 })

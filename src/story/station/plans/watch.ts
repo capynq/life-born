@@ -7,7 +7,7 @@ import { ADRIFT, BOX, DOCK, DOORS, LOADS, GLOOM, MAST, OPEN, ROOMS, VIEW } from 
 
 /* The dark post by the first star she leaps to: a beam, a mouth, a node and two drums, and the one who watched is gone. */
 export const WATCH: StillPlan = {
-  kind: 'watch', box: BOX, dock: DOCK, rooms: ROOMS, doors: DOORS, mast: MAST, loads: LOADS, adrift: ADRIFT, ...VIEW, weighs: { out: 'none', within: 'little', open: OPEN }, gloom: GLOOM,
+  kind: 'watch', box: BOX, dock: DOCK, rooms: ROOMS, doors: DOORS, mast: MAST, loads: LOADS, adrift: ADRIFT, ...VIEW, weighs: { out: 'none', within: 'little', open: OPEN }, gloom: [GLOOM],
   hard: [
     block(-312, -12, -192, 14), block(DOCK.x - 40, DOCK.sole, DOCK.x + 40, -12), block(-138, -12, -60, 14),
     block(-76, -41, -56, -7), block(-60, -34, 0, 34), block(0, -58, 240, 58), cone(240, 268, 0, 58, 24),

@@ -1,15 +1,17 @@
 import { TAU } from '../../base/math'
 import { Screen } from '../../base/screen'
 import { clockFace } from '../../dash/clockFace'
+import { BRASS } from '../look/look.constants'
 import { Plate } from '../look/plate'
 import { layLump, layOre, lumpOf } from '../../belt/look/ore'
+import { BURNS, layHeart, layKit, layRich } from '../look/prizes'
 import { SCRAPS } from '../look/scrap'
-import { layCan, layChart, layPlate, layTip, THINGS } from '../look/things'
-import type { Lump } from '../loads/carry.constants'
+import { layCan, layCell, layChart, layPlate, layTip, THINGS } from '../look/things'
+import type { Lump, Prize } from '../loads/carry.constants'
 import { DARK } from './view.constants'
 import { SPRITE, STOPPED } from './loose.constants'
 
-export type Drawn = keyof typeof THINGS | keyof typeof SCRAPS | 'clock' | 'chart' | 'fuel' | 'iron' | 'tip' | 'ore' | Lump
+export type Drawn = keyof typeof THINGS | keyof typeof SCRAPS | 'clock' | 'chart' | 'fuel' | 'iron' | 'tip' | 'ore' | 'cell' | Prize | Lump
 
 const { size: SIZE, turns: TURNS } = SPRITE
 const HALF = SIZE / 2
@@ -18,7 +20,10 @@ const BOX = { left: -HALF, top: -HALF, w: SIZE, h: SIZE }
 const SUNLIT = { x: 0.5, y: -0.9 } as const
 const EMPTY = 0xff000000
 
-/* The same clock her own sill has. */
+/* How far its brass goes from the middle. */
+const CLOCK = { from: 11.6, to: 13.6 } as const
+
+/* The same clock her own sill has, in the brass it was torn out with. */
 function layClock(p: Plate): void {
   const s = new Screen()
   s.size(SIZE, SIZE, false)
@@ -28,9 +33,17 @@ function layClock(p: Plate): void {
       p.put((k % SIZE) - HALF, Math.floor(k / SIZE) - HALF, [s.px[k * 4], s.px[k * 4 + 1], s.px[k * 4 + 2]])
     }
   }
+  for (let y = -HALF; y < HALF; y++) {
+    for (let x = -HALF; x < HALF; x++) {
+      const d = Math.hypot(x, y)
+      if (d >= CLOCK.from && d <= CLOCK.to) {
+        p.put(x, y, BRASS[d < CLOCK.from + 0.8 ? 2 : 3], x / d, y / d, 0.5)
+      }
+    }
+  }
 }
 
-const LAID: Readonly<Record<Exclude<Drawn, 'clock' | Lump>, (p: Plate, x: number, y: number) => void>> = { ...THINGS, ...SCRAPS, chart: layChart, fuel: layCan, iron: layPlate, tip: layTip, ore: layOre }
+const LAID: Readonly<Record<Exclude<Drawn, 'clock' | Lump>, (p: Plate, x: number, y: number) => void>> = { ...THINGS, ...SCRAPS, chart: layChart, fuel: layCan, iron: layPlate, tip: layTip, ore: layOre, cell: layCell, heart: layHeart, kit: layKit, rich: layRich }
 
 function laid(is: Drawn): Plate {
   const p = new Plate(BOX)
@@ -72,6 +85,9 @@ export function spriteOf(is: Drawn, a: number, sunny = false): Plate {
   if (p === undefined) {
     p = turned(laid(is), (k / TURNS) * TAU)
     p.bake(sunny ? { sunny: 1, dark: () => (is in SCRAPS ? DARK.scrap : DARK.hull), sun: SUNLIT } : { sunny: 0, dark: () => DARK.loose })
+    if (BURNS[is] !== undefined) {
+      p.burns(BURNS[is])
+    }
     MADE.set(name, p)
   }
   return p

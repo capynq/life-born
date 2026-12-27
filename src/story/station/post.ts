@@ -1,5 +1,6 @@
 import { clamp, smooth } from '../base/math'
 import type { Screen } from '../base/screen'
+import type { Into } from '../dash/dash.constants'
 import type { Input } from '../flight/input'
 import { KEYS } from '../flight/keys.constants'
 import { Leave } from '../flight/leave'
@@ -40,7 +41,7 @@ export interface PostPorts {
   /* What he wears and holds. */
   gear?: LandPorts['gear']
   did(act: Act): void
-  gives(load: Load): void
+  gives(load: Load): readonly Into[] | void
   /* The stars about this one, the nearest first. */
   around(): readonly Nearby[]
   /* Her star or its worlds may be others by now: it is asked for as he comes aboard. */
@@ -104,6 +105,7 @@ export class Post {
       sky: (s) => scene.sky(s),
       world: (r, nowS) => globes.world(world.id, r, Math.atan2(-world.y, -world.x), globeTime(since, flight.t), nowS),
       ship: (s, X, Y, g) => scene.lying(s, X + this.plan.dock.x * g, Y + this.plan.dock.y * g, { size: g }),
+      airs: (much) => scene.flight.needs.give({ air: -much, fuel: 0 }),
       done: () => this.boards(),
     })
     this.seen = { plan: this.plan, berth: this.berth, station: this.station, lens: ports.scene.flight.lens }
@@ -313,7 +315,7 @@ export class Post {
   step(dt: number): void {
     const { scene, input } = this.ports
     const { needs, ship, whole } = scene.flight
-    needs.step(dt, 0, ship.field.near)
+    needs.step(dt, 0, ship.field.near, this.station.faults?.harms.breath)
     scene.lift(dt, 0)
     if (this.afar) {
       if (!this.drew) {
@@ -346,7 +348,7 @@ export class Post {
     this.station.paint(s, nowS)
     if (this.out) {
       scene.sill(s)
-      this.station.pointerOn(s)
+      this.station.over(s)
     } else {
       scene.inside(s)
     }

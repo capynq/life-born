@@ -113,9 +113,12 @@ export class Hints {
     this.line.step(place === 'none' ? 0 : 1, dt)
   }
 
-  /* One goes before another comes. */
+  /* One goes before another comes: at once if there is another, softly if nothing takes its place. */
   private show(dt: number, want: Cue | null, told: boolean): void {
     const same = want !== null && want.act === this.cue?.act
+    if (want !== null && !same) {
+      this.share.put(0)
+    }
     const share = this.share.step(same ? 1 : 0, dt)
     if (same || share < 0.06) {
       if (!same) {

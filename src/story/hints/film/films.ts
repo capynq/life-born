@@ -8,6 +8,7 @@ import { borne, flame, gap, gladness, ground, HATCH, hut, lander, ore, pool, rin
 import { seam } from './closeUp'
 import { BORNE, hero, person } from './figures'
 import { DANGER } from './dangerFilms'
+import { DEAD, type Dead } from './dead/deadFilms'
 import { RIVER, type Turned } from '../../river/hints/films'
 import { BORNE_ON } from '../../beasts/hints/film'
 import { LEAPS_ON } from '../../rod/hints/film'
@@ -21,8 +22,8 @@ import type { Stage } from './stage'
 import { STATION, type Moored } from './stationFilms'
 import { WAYS, type Led } from './ways'
 
-/* An act that looks another way where it is done elsewhere: from far off, from the air, on a station, by fire, or by going aboard first. */
-export type Variant = 'aboard' | 'down' | 'sweep' | Led | Moored | Turned
+/* An act that looks another way where it is done elsewhere: from far off, from the air, on a station, in a dead one, by fire, or by going aboard first. */
+export type Variant = 'aboard' | 'down' | 'sweep' | Led | Moored | Dead | Turned
 
 export interface Film {
   /* Seconds of one round. */
@@ -117,6 +118,7 @@ export const FILMS: Record<Act | Variant, Film> = {
 
   ...WAYS,
   ...DANGER,
+  ...DEAD,
   ...SKIM,
   ...RIVER,
   ...STATION,

@@ -1,11 +1,12 @@
-import type { Plan } from '../plans/plan'
+import type { Faults } from '../faults/faults'
+import type { Plan, Spot } from '../plans/plan'
 import type { Load } from './carry.constants'
 import type { Carry } from './carry'
 import type { StationKept } from '../kept'
 import type { Solid } from '../walk/solid'
 
-/* `rests`: it has weight there, and lies on the floor. */
-export interface Lies { load: Load; x: number; y: number; rests?: boolean }
+/* `rests`: it has weight there, and lies on the floor. `n`: which of the cells it is. */
+export interface Lies { load: Load; x: number; y: number; rests?: boolean; n?: number }
 
 const ALL = ['chart', 'fuel', 'iron', 'tip'] as const
 
@@ -19,7 +20,7 @@ const DOWN = 160
 export class Lying {
   readonly all: Lies[] = []
 
-  constructor(private readonly on: Solid, private readonly loads: Plan['loads'], private readonly kept: StationKept, private readonly carry: Carry) {}
+  constructor(private readonly on: Solid, private readonly loads: Plan['loads'], private readonly kept: StationKept, private readonly carry: Carry, private readonly faults: Faults | null = null) {}
 
   see(t: number): void {
     const { all, kept, carry } = this
@@ -33,13 +34,18 @@ export class Lying {
     if (kept.small !== null && !carry.has('small')) {
       all.push({ load: 'small', ...kept.small })
     }
+    for (const k of this.faults?.cells.lies ?? []) {
+      if (k.load === 'cell' || !carry.has(k.load)) {
+        all.push(k)
+      }
+    }
   }
 
   private lies(load: Load, { x, y }: { x: number; y: number }, t: number): Lies {
     if (STILL.has(load)) {
       return { load, x, y }
     }
-    const floor = this.on.weightAt(x, y) === 'none' ? null : this.on.floorUnder(x, y, DOWN)
+    const floor = this.on.floats(x, y) ? null : this.on.floorUnder(x, y, DOWN)
     return floor === null ? { load, x, y: y + Math.sin(t * 0.5 + x) * 3 } : { load, x, y: floor - (HALF[load] ?? 0), rests: true }
   }
 
@@ -55,6 +61,22 @@ export class Lying {
       }
     }
     return best
+  }
+
+  /* It comes on to his cord, the nearest of its kind to where he reaches or his hook has bitten. */
+  take(load: Load, by: Spot, from: Spot | null = null): boolean {
+    const k = this.near(by, Infinity, (q) => q.load === load)
+    if (k === null) {
+      return false
+    }
+    this.carry.take(load, from?.x ?? k.x, from?.y ?? k.y, 0)
+    if (k.n !== undefined) {
+      this.faults?.cells.takes(k.n)
+    } else if (load === this.faults?.broken.lock.holds) {
+      this.faults.cells.lifts()
+    }
+    this.all.splice(this.all.indexOf(k), 1)
+    return true
   }
 
   has(load: Load): boolean {

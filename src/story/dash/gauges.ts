@@ -1,10 +1,10 @@
-import { bayer, clamp, hash, mix, smooth, type RGB } from '../base/math'
+import { bayer, clamp, hash, hex, mix, smooth, type RGB } from '../base/math'
 import type { Screen } from '../base/screen'
 import type { Needs, Part } from '../flight/needs'
 import { DARK, GLASS } from '../paint/ship.constants'
 import { deck, hit } from '../paint/shipDeck'
 import { cracked, partAt } from '../paint/shipWear'
-import { AMBER, DRY, EMBER, FUEL, LEAF, SILL, SOIL, SOUND, WELL } from './dash.constants'
+import { AMBER, DRY, EMBER, FUEL, LEAF, METAL, SILL, SOIL, SOUND, STORES, WELL } from './dash.constants'
 import { well } from './well'
 
 const { r: R } = SILL
@@ -144,5 +144,31 @@ function breath(p: Screen, x: number, y: number, mist: number): void {
         p.set(x + i, y + j, 168, 186, 198, 0.55)
       }
     }
+  }
+}
+
+const PLATE_TOP = hex('#c2cde8')
+const HEART = ['..bbb..', '.bhhhb.', 'bhwwhhb', 'bhwwhhb', 'bhhhhhb', '.bhhhb.', '..bbb..'] as const
+const KIT = ['..mmm..', '.m...m.', 'ttttttt', 'tckkkct', 'tkkkkkt', 'tckkkct', 'ttttttt'] as const
+const STORED: Readonly<Record<string, RGB>> = { b: hex('#8a6a34'), h: hex('#ff9a48'), w: hex('#fff0c4'), m: METAL[5], t: hex('#2c6480'), k: hex('#8fdcff'), c: hex('#e8f8ff') }
+
+/* What she carries for later: plates of iron one over the other, and what a dead station gave that she has no need of yet, shining a little of itself. */
+export function stores(p: Screen, cx: number, { hold, spare, lit }: Pick<Needs, 'hold' | 'spare' | 'lit'>, t: number): void {
+  const { x, y, wide, high, each, most } = STORES.plates
+  for (let n = 0; n < Math.min(most, hold.length); n++) {
+    for (let i = 0; i < wide; i++) {
+      for (let j = 0; j < high; j++) {
+        p.ink(cx + x - wide / 2 + i, y - n * each + j, j === 0 ? PLATE_TOP : METAL[5])
+        p.ink(cx + x - wide / 2 + i, y - n * each + j, [255, 216, 130], lit.hull * 0.6)
+      }
+    }
+  }
+  for (const [is, rows] of [['heart', HEART], ['kit', KIT]] as const) {
+    if (!spare.includes(is)) {
+      continue
+    }
+    const at = STORES[is]
+    p.glow(cx + at.x, at.y, 10, STORED[is === 'heart' ? 'h' : 'k'], 0.5 + 0.12 * Math.sin(t * 1.4), 5)
+    rows.forEach((row, j) => Array.from(row, (c, i) => c !== '.' && p.ink(cx + at.x - 3 + i, at.y - 3 + j, STORED[c])))
   }
 }

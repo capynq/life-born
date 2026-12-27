@@ -2,7 +2,7 @@ import { BAYER, packed } from '../../base/math'
 import { Screen } from '../../base/screen'
 import { shine } from '../look/lights'
 import { LAMP } from '../look/look.constants'
-import { Plate } from '../look/plate'
+import { Plate, type Frame } from '../look/plate'
 import type { Plan, StillPlan } from '../plans/plan'
 import { DARK, MOUTH } from './view.constants'
 
@@ -25,8 +25,31 @@ export interface Laid {
   readonly seen: Uint8Array
   readonly closed: Uint32Array
   readonly ready: boolean
+  /* With its wall open, of one that has rooms to go into. */
+  readonly opened?: Uint32Array
   lay(s: Screen, X: number, Y: number, f: number): void
   make(sun: { x: number; y: number }): Generator<void>
+}
+
+/* All the cells it is laid down from: with its wall closed and open, which of those are rooms, and what was seen of them. */
+export interface Cells { box: Frame; shut: Uint32Array; open: Uint32Array; seen: Uint8Array; room: Uint8Array }
+
+/* `f` how far the wall is open, 0 to 1: it goes grain by grain. */
+export function layOpen(s: Screen, X: number, Y: number, f: number, { box, shut, open, seen, room }: Cells): void {
+  const [L, T] = [X + box.left, Y + box.top]
+  const [x0, x1] = [Math.max(0, L), Math.min(s.w, L + box.w)]
+  for (let j = Math.max(0, T); j < Math.min(s.h, T + box.h); j++) {
+    let o = (j - T) * box.w + x0 - L
+    let t = j * s.w + x0
+    const row = ((j - Y) & 3) * 4
+    for (let i = x0; i < x1; i++, o++, t++) {
+      const inner = f >= 1 || (f > 0 && BAYER[row + ((i - X) & 3)] < f)
+      const c = !inner ? shut[o] : room[o] === 1 && seen[o] === 0 ? UNSEEN : open[o]
+      if (c !== 0) {
+        s.px32[t] = c
+      }
+    }
+  }
 }
 
 /* The station as it is painted once: with its wall closed, and open. */
@@ -50,24 +73,13 @@ export class Sheets implements Laid {
     return this.shut
   }
 
-  /* `f` how far the wall is open, 0 to 1: it goes grain by grain. */
+  /* With its wall open. */
+  get opened(): Uint32Array {
+    return this.open
+  }
+
   lay(s: Screen, X: number, Y: number, f: number): void {
-    const { shut, open, seen, plan: { box } } = this
-    const [L, T] = [X + box.left, Y + box.top]
-    const room = this.rooms.there
-    const [x0, x1] = [Math.max(0, L), Math.min(s.w, L + box.w)]
-    for (let j = Math.max(0, T); j < Math.min(s.h, T + box.h); j++) {
-      let o = (j - T) * box.w + x0 - L
-      let t = j * s.w + x0
-      const row = ((j - Y) & 3) * 4
-      for (let i = x0; i < x1; i++, o++, t++) {
-        const inner = f >= 1 || (f > 0 && BAYER[row + ((i - X) & 3)] < f)
-        const c = !inner ? shut[o] : room[o] === 1 && seen[o] === 0 ? UNSEEN : open[o]
-        if (c !== 0) {
-          s.px32[t] = c
-        }
-      }
-    }
+    layOpen(s, X, Y, f, { box: this.plan.box, shut: this.shut, open: this.open, seen: this.seen, room: this.rooms.there })
   }
 
   /* A little at a time, for it is much to paint. */

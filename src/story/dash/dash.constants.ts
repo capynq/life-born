@@ -20,3 +20,10 @@ export const PLACES = { fuel: -55, hull: -20, air: 15, clock: 54 }
 /* Heads of the screws, on the metal and on the mended plate. */
 export const SCREWS = [[-68, 6], [-37, 4], [-3, 4], [-68, 29], [-37, 31], [-3, 31], [33, 5], [33, 30]] as const
 export const RIVETS = [[40, 6], [68, 6], [40, 28], [68, 28]] as const
+
+/* Between the windows: the plates of iron in her hold, one over the other, and what she keeps for later. */
+export const STORES = { plates: { x: -38, y: 27, wide: 4, high: 2, each: 3, most: 6 }, heart: { x: 36, y: 12 }, kit: { x: 36, y: 24 } } as const
+
+/* Where on the sill it is to be seen, from its middle and its upper edge. */
+export const INTO = { fuel: { x: PLACES.fuel, y: SILL.row }, hull: { x: PLACES.hull, y: SILL.row }, air: { x: PLACES.air, y: SILL.row }, plates: { x: STORES.plates.x, y: SILL.row }, heart: STORES.heart, kit: STORES.kit } as const
+export type Into = keyof typeof INTO

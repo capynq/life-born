@@ -1,13 +1,17 @@
-import { clamp, type RGB } from '../../base/math'
+import { clamp, mix, smooth, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
+import { paintFaults } from '../faults/look/paintFaults'
+import type { Faults } from '../faults/faults'
+import { STING } from '../faults/faults.constants'
 import { Beam, shine, type Lamp } from '../look/lights'
 import { BEAM, LAMP } from '../look/look.constants'
 import { paintCut } from '../look/cut'
+import { BURNS } from '../look/prizes'
 import { paintSmall } from '../look/small'
 import type { Walker } from '../walk/walker'
 import { paintDust } from '../weight/dust'
 import { Gloom } from '../weight/gloom'
-import { inHollow, type Spot } from '../plans/plan'
+import { inBox, inHollow, type Spot } from '../plans/plan'
 import { paintGlass, type Fore } from './fore'
 import type { Loose } from './loose'
 import { laySprite, spriteOf, type Drawn } from './sprites'
@@ -30,15 +34,17 @@ export interface Shown extends Fore {
   lying: readonly { is: Drawn; x: number; y: number; turn: number }[]
   /* The small one lies about, without a light. */
   small: { x: number; y: number } | null
+  /* What is wrong with it, if something is. */
+  faults: Faults | null
 }
 
 /* The lamp that still burns over the mouth: it sinks and rises, slowly, like one that has not long to go. */
-export function paintLamp(s: Screen, X: number, Y: number, { t, calm }: { t: number; calm: boolean }): void {
-  const a = calm ? 1 : 0.86 + 0.14 * Math.sin(t * 1.7) * Math.sin(t * 0.63 + 1)
+export function paintLamp(s: Screen, X: number, Y: number, { t, calm, burns }: { t: number; calm: boolean; burns: number }): void {
+  const a = burns * (calm ? 1 : 0.86 + 0.14 * Math.sin(t * 1.7) * Math.sin(t * 0.63 + 1))
   s.stroke(X + 6, Y + 6, X, Y, POST)
-  s.ink(X, Y + 1, FLAME)
-  s.ink(X - 1, Y + 1, FLAME_RIM)
-  s.ink(X, Y + 2, FLAME_RIM)
+  s.ink(X, Y + 1, FLAME, burns)
+  s.ink(X - 1, Y + 1, FLAME_RIM, burns)
+  s.ink(X, Y + 2, FLAME_RIM, burns)
   s.glow(X, Y + 1, 30, LAMP.c, 0.55 * a, 6)
   s.glow(X, Y + 1, 7, FLAME_RIM, 0.8 * a, 4)
 }
@@ -48,6 +54,8 @@ export class StationPaint {
   private readonly beam = new Beam()
   private readonly gloom: Gloom
   private way = 0
+  /* How many ways through there were when his lamp was last looked after. */
+  private ways = 0
 
   /* What stops the light of his lamp. */
   private readonly walled = (x: number, y: number): boolean => !inHollow(this.sheets.plan, x, y)
@@ -68,9 +76,13 @@ export class StationPaint {
   paint(s: Screen, X: number, Y: number, open: number, v: Shown): void {
     const { walker: w, sheets } = { walker: v.walker, sheets: this.sheets }
     sheets.lay(s, X, Y, open)
-    const lamp = this.lampOf(w)
+    const lamp = this.lampOf(w, v.faults)
     const share = w.inside ? this.beam.share : null
     if (w.inside) {
+      if (sheets.plan.doors.length !== this.ways) {
+        this.ways = sheets.plan.doors.length
+        this.beam.forget()
+      }
       this.beam.cast(lamp.x, lamp.y, this.walled)
       this.beam.toward(this.way)
       this.gloom.forgets()
@@ -91,14 +103,18 @@ export class StationPaint {
     }
   }
 
-  private lampOf(w: Walker): Lamp {
+  /* Struck, it is dim for a while. */
+  private lampOf(w: Walker, faults: Faults | null): Lamp {
     const { x, y } = w.middle
     const at = { x: Math.floor(x + (w.left ? -HELM.x : HELM.x)), y: Math.floor(y + HELM.y), c: BEAM.c }
-    return w.inside ? { ...at, z: HELM.inZ, r: BEAM.r, a: HELM.in } : { ...at, z: HELM.z, r: HELM.r, a: HELM.a }
+    return w.inside ? { ...at, z: HELM.inZ, r: BEAM.r, a: HELM.in * mix(1, STING.low, smooth(0, 1, faults?.harms.dim ?? 0)) } : { ...at, z: HELM.z, r: HELM.r, a: HELM.a }
   }
 
   private within(s: Screen, X: number, Y: number, open: number, v: Shown, lamp: Lamp, share: Share | null): void {
-    this.gloom.lamp(s, X, Y, open, v)
+    this.gloom.lamp(s, X, Y, open, { t: v.t, calm: v.calm, burns: v.faults?.unease.lamps ?? 1 })
+    if (v.faults !== null) {
+      paintFaults(s, X, Y, v.faults, { t: v.t, calm: v.calm, open })
+    }
     const { flutters } = this.gloom
     for (const k of [...v.loose.all, ...(flutters.y > -Infinity ? [flutters] : []), ...v.lying.filter((q) => !this.outside(q))]) {
       this.sprite(s, X, Y, k, open, lamp, share ?? DARKEN)
@@ -107,8 +123,10 @@ export class StationPaint {
     if (chart !== undefined) {
       paintGlass(s, X + chart.x, Y + chart.y, open, v.calm ? 0 : v.t)
     }
+    const crumbs = v.faults?.crumbs ?? null
+    crumbs?.paint(s, X, Y, { lamp, share, open })
     if (share !== null) {
-      paintDust(s, X, Y, v.walker.on, { lamp, share, t: v.calm ? 0 : v.t })
+      paintDust(s, X, Y, v.walker.on, { lamp, share, t: v.calm ? 0 : v.t, sunk: (x, y) => (crumbs !== null && inBox(crumbs.box, x, y) ? crumbs.sunk : null) })
     }
     paintCut(s, X, Y, this.sheets.plan, 0.42 * open)
   }
@@ -122,8 +140,8 @@ export class StationPaint {
     const y = Math.floor(k.y)
     const p = spriteOf(k.is, k.turn)
     const mid = share(clamp(x - lamp.x, -lamp.r, lamp.r), clamp(y - lamp.y, -lamp.r, lamp.r), Math.hypot(x - lamp.x, y - lamp.y))
-    /* In the dark room a thing is there only while his light is on it. */
-    if (open >= 1 && (mid > 0 || !this.gloom.has(x, y))) {
+    /* In the dark room a thing is there only while his light is on it, or it has its own. */
+    if (open >= 1 && (mid > 0 || BURNS[k.is] !== undefined || !this.gloom.has(x, y))) {
       laySprite(s, p, X + x, Y + y)
     }
     if (mid > 0) {

@@ -40,22 +40,24 @@ function floor(p: Plate): void {
   flat(p, { x0: x - half, y0: FLOOR - 2, x1: x + half, y1: FLOOR }, (i) => (i % 8 < 1 ? FRAME[0] : FRAME[3]), 0, -0.6)
 }
 
-/* What the glass stands in: three claws on a foot. The glass itself is painted as it is. */
-function foot(p: Plate): void {
+/* What holds the glass: a ring on the wall with a bolt to each side, and three claws. The glass itself is painted as it is. */
+function claws(p: Plate): void {
   const { x, y, r } = CALLS.glass
-  bar(p, x, y + r, x, FLOOR - 1, 5, FRAME[1])
-  flat(p, { x0: x - 8, y0: FLOOR - 4, x1: x + 9, y1: FLOOR - 1 }, () => FRAME[2], 0, -0.6)
   for (const side of [-1, 1]) {
-    cord(p, [[x, y + r + 1], [x + side * 9, y + r - 2], [x + side * 14, y + 5], [x + side * 13, y - 1]], BRASS[2])
+    bar(p, x + side * (r + 1), y, x + side * (r + 5), y, 3, FRAME[1])
+    flat(p, { x0: x + side * (r + 5) - 2, y0: y - 4, x1: x + side * (r + 5) + 2, y1: y + 5 }, () => FRAME[2])
+  }
+  ball(p, x, y, r + 2, (i, j) => (Math.hypot(i - x, j - y) > r ? BRASS[1] : null))
+  for (const a of [0.5, 2.6, 4.71]) {
+    bar(p, x + Math.cos(a) * (r + 2), y + Math.sin(a) * (r + 2), x + Math.cos(a) * (r - 2), y + Math.sin(a) * (r - 2), 2, BRASS[3])
   }
 }
 
-/* The bag he slept in, slung from wall to wall over it all. */
+/* The bag he slept in, slung in a corner over the door. */
 function hammock(p: Plate): void {
   for (let k = 0; k < 5; k++) {
-    cord(p, [[17, -20], [30, -16 + k], [44, -15 + k], [54, -20]], k === 0 ? CLOTH[3] : CLOTH[1 + (k % 2)])
+    cord(p, [[13, -17], [19, -11 + k], [26, -12 + k], [31, -22]], k === 0 ? CLOTH[3] : CLOTH[1 + (k % 2)])
   }
-  cord(p, [[54, -20], [62, -24], [68, -28]], FRAME[1])
 }
 
 /* What he drew here: his ship, and far off a small round thing it goes to. */
@@ -69,12 +71,12 @@ function drawn(p: Plate): void {
   ball(p, 74, -14, 1.5, () => PANE[3])
 }
 
-/* Where he listened: a stool that turns, a box with one dead eye, and what he held to his ear. */
+/* Where he listened: a box with one dead eye on the wall, and what he held to his ear. */
 function desk(p: Plate): void {
-  flat(p, { x0: 66, y0: 6, x1: 78, y1: 20 }, (x, y) => (y < 8 ? FRAME[3] : (x + y) % 5 === 0 && y < 13 ? SEAM : FRAME[1]))
-  ball(p, 72, 15, 2.5, () => PANE[1])
-  cord(p, [[66, 9], [62, 13], [63, 19], [59, 21]], FRAME[2])
-  bar(p, 57, 21, 60, 21, 3, STAINED[2])
+  flat(p, { x0: 74, y0: 2, x1: 82, y1: 14 }, (x, y) => (y < 4 ? FRAME[3] : (x + y) % 5 === 0 && y < 8 ? SEAM : FRAME[1]))
+  ball(p, 78, 10, 2.5, () => PANE[1])
+  cord(p, [[77, 14], [74, 18], [76, 21]], FRAME[2])
+  bar(p, 73, 21, 76, 21, 3, STAINED[2])
 }
 
 /* Hooks by the door, and boots that were left. */
@@ -91,7 +93,7 @@ export function* layRooms(p: Plate): Generator<void> {
   yield
   back(p)
   yield
-  for (const part of [floor, drawn, desk, foot, hammock, door]) {
+  for (const part of [floor, drawn, desk, claws, hammock, door]) {
     part(p)
   }
   rim(p, { rooms: ROOMS, doors: DOORS })

@@ -9,6 +9,7 @@ import { shine } from '../look/lights'
 import { BEAM } from '../look/look.constants'
 import { paintSmall } from '../look/small'
 import { CHART_GLOW, CHART_LIGHTS } from '../look/things'
+import { lightOf } from '../look/prizes'
 import type { Walker } from '../walk/walker'
 import { paintLed, type Led } from '../weight/led'
 import { paintPilot } from './pilotPose'
@@ -77,6 +78,10 @@ function carried(s: Screen, X: number, Y: number, { load, x, y, turn }: Carry['b
   if (load === 'small') {
     paintSmall(s, cx, cy, 0.8, 0)
     return
+  }
+  const own = lightOf(load)
+  if (own !== null) {
+    s.glow(cx, cy, own.r, own.c, own.a * a, 6)
   }
   const p = spriteOf(load, load === 'chart' ? 0 : turn)
   if (a > 0.3) {

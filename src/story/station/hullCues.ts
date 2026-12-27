@@ -1,10 +1,11 @@
 import type { Act, Cue, Toward } from '../hints/cue'
-import type { Moored } from '../hints/film/stationFilms'
+import type { Variant } from '../hints/film/films'
 import type { StationScene } from './stationScene'
 import { gapSide } from './feats'
 import type { Lies } from './loads/lying'
 import type { Spot } from './plans/plan'
 import { SETS } from './relay/relay.constants'
+import { FLAME, SOCKET } from './faults/faults.constants'
 import type { Job } from './yard/yard'
 import { CUE } from './view/view.constants'
 import { BODY } from './walk/walk.constants'
@@ -13,7 +14,7 @@ import { PLATE } from './yard/yard.constants'
 const WORK: Record<Job, Act> = { hook: 'take', pile: 'take', seat: 'set', gap: 'weld' }
 const FOOTED = new Set(['stand', 'mast'])
 /* How each act looks out here. */
-const FILM: Partial<Record<Act, Moored>> = { take: 'hullTake', reel: 'hullTake', set: 'plate', stow: 'hullStow', aboard: 'hullBoard', spring: 'hullSpring', over: 'hullOver', line: 'hullLine', steer: 'hullSteer' }
+const FILM: Partial<Record<Act, Variant>> = { take: 'hullTake', reel: 'hullTake', set: 'plate', stow: 'hullStow', aboard: 'hullBoard', spring: 'hullSpring', over: 'hullOver', line: 'hullLine', steer: 'hullSteer' }
 
 /* What can be done now on a dark station, each beside the thing it is about. */
 export class HullCues {
@@ -36,7 +37,7 @@ export class HullCues {
       const line = this.line(m, mode === 'lost' || walker.lostS > 0)
       return line === null ? [] : [line]
     }
-    const out = [this.left(m), this.thing(m), this.work(m), this.rod(m), this.line(m, false)].filter((k) => k !== null)
+    const out = [this.left(m), this.feeds(m), this.torn(), this.thing(m), this.work(m), this.rod(m), this.line(m, false)].filter((k) => k !== null)
     if (walker.body.mode === 'mast') {
       return out
     }
@@ -61,7 +62,7 @@ export class HullCues {
   /* What is ringed for his hook; out of his depth it is all he has. */
   private line(m: Spot, lost: boolean): Cue | null {
     const { ringed } = this.at.line
-    return ringed === null ? null : { ...this.cue('line', m.x, m.y - CUE.him), clear: [], need: lost ? 'now' : undefined }
+    return ringed === null ? null : { ...this.cue('line', m.x, m.y - CUE.him), ...(ringed.is === 'grip' ? { film: 'doorLine' } : {}), clear: [], need: lost ? 'now' : undefined }
   }
 
   /* Under him, or where the picture ends too soon for that, at his side: so his ship stays in sight. */
@@ -107,6 +108,32 @@ export class HullCues {
     return on.byMast(x, y) && !errands.there('tip') && (body.mode === 'mast' || (Math.abs(m.x - on.mastAt(on.plan.mast?.y0 ?? NaN)) < CUE.mast && m.y > y))
   }
 
+  /* A box that wants the cell he has with him. */
+  private feeds(m: Spot): Cue | null {
+    const { errands } = this.at
+    const box = errands.hungry(m, SOCKET.near)
+    return box === null ? this.seeks(m) : { ...this.cue('set', box.at.x, box.at.y - CUE.over), ...this.to(box.at.x, errands.there('socket')), film: 'cellSet', bears: 'cell' }
+  }
+
+  /* One that starves while he has no cell: the way to the next one. What his line can draw up needs none. */
+  private seeks(m: Spot): Cue | null {
+    const { faults, line } = this.at
+    const box = faults?.cells.hungry(m, SOCKET.near) ?? null
+    const leads = faults?.cells.leads
+    if (box === null || leads?.box !== box || (box.is === 'door' && line.worn)) {
+      return null
+    }
+    const next = leads.way.slice(1).find((k) => Math.abs(k.x - m.x) > CUE.over) ?? m
+    return { ...this.cue('set', box.at.x, box.at.y - CUE.over), ...this.to(next.x, false), way: 'cellSeek', bears: 'cell' }
+  }
+
+  /* What his flame could close. */
+  private torn(): Cue | null {
+    const { faults, walker } = this.at
+    const at = faults?.torn(walker, FLAME.near) ?? null
+    return at === null || faults?.torch.flame !== null ? null : { ...this.cue('weld', at.at.x, at.at.y - CUE.over), ...this.to(at.at.x, faults.torn(walker) !== null), ...(at.is === 'cable' ? { film: 'cableWeld' } : {}) }
+  }
+
   /* A hand for the folk of the yard. */
   private work(m: Spot): Cue | null {
     const { yard, errands } = this.at
@@ -121,7 +148,7 @@ export class HullCues {
     return wants === null || Math.hypot(wants.x - m.x, wants.y - m.y) >= SETS.near ? null : { ...this.cue('rod', wants.x, wants.y - CUE.over), ...this.to(wants.x, errands.there('rod')), bears: 'tip' }
   }
 
-  private to(x: number, there: boolean): { far: boolean; way: Moored; toward: Toward } {
+  private to(x: number, there: boolean): { far: boolean; way: Variant; toward: Toward } {
     return { far: !there, way: 'hullNear', toward: x < this.at.walker.middle.x ? 'a' : 'd' }
   }
 

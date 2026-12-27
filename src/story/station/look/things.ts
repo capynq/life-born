@@ -7,6 +7,7 @@ const LEAF = hex('#7f9a62')
 const SOIL = hex('#5a4030')
 const ICE = hex('#a9c4e0')
 const CAN = [hex('#6a2a2c'), hex('#b8452f'), hex('#ffc86a')] as const
+const CELL = [hex('#5a6f7a'), hex('#8df0c8')] as const
 const CHART = { glass: hex('#1c3a4c'), edge: hex('#8fd8e0'), light: hex('#dffcff'), warm: hex('#ffd9a0') } as const
 
 type Thing = (p: Plate, x: number, y: number) => void
@@ -91,4 +92,9 @@ export const layPlate = (p: Plate, x: number, y: number): void => {
     }
     return (Math.abs(u) === 6 || u === 5) && Math.abs(v) === 4 ? FRAME[0] : u - v < -7 ? STAINED[1] : u === 0 ? FRAME[1] : PLATE[1]
   })
+}
+
+/* A cell: small enough for a hand, with a window in which it is still green. */
+export const layCell = (p: Plate, x: number, y: number): void => {
+  flat(p, { x0: x - 3, y0: y - 5, x1: x + 3, y1: y + 5 }, (i, j) => (j < y - 3 || j > y + 2 ? BRASS[3] : Math.abs(i - x + 0.5) < 2 ? CELL[1] : CELL[0]))
 }

@@ -1,7 +1,8 @@
 import { clamp, hash, turnTo } from '../../base/math'
 import type { Plan } from '../plans/plan'
 import type { Solid } from '../walk/solid'
-import { DRIFT, SINKS } from './loose.constants'
+import type { Weight } from '../weight/weight.constants'
+import { DRIFT, SINKS, TOSSED } from './loose.constants'
 import type { Drawn } from './sprites'
 
 export interface Adrift {
@@ -18,6 +19,8 @@ export interface Adrift {
   oy: number
   /* He came near where it hung. */
   woke?: boolean
+  /* What it weighed when last looked at. */
+  was?: Weight
 }
 
 interface Mover { x: number; y: number; vx: number; vy: number }
@@ -31,24 +34,62 @@ export function adrift(is: Drawn, x: number, y: number, r: number, k: number): A
 export class Loose {
   readonly all: Adrift[]
 
-  constructor(private readonly on: Solid, { adrift: all }: Pick<Plan, 'adrift'>) {
+  /* `thuds`: one came down hard there. */
+  constructor(private readonly on: Solid, { adrift: all }: Pick<Plan, 'adrift'>, private readonly thuds: (k: Adrift) => void = () => {}) {
     this.all = all.map(({ is, x, y, r }, k) => adrift(is, x, y, r, k))
   }
 
   step(dt: number, by: Mover): void {
     for (const k of this.all) {
-      if (this.on.weightAt(k.x, k.y) !== 'none') {
+      const now = this.on.weightAt(k.x, k.y)
+      const was = k.was ?? now
+      k.was = now
+      if (now === 'full') {
+        this.falls(k, by, dt)
+        continue
+      }
+      if (now !== 'none') {
         this.sink(k, by, dt)
         continue
       }
+      if (was === 'full') {
+        const own = Math.abs(hash(k.x, 4))
+        Object.assign(k, { vy: -TOSSED.up - TOSSED.upMore * own, vx: (own - 0.5) * TOSSED.up, spin: (own < 0.5 ? -1 : 1) * TOSSED.spin * (0.5 + own) })
+      }
+      k.spin += (Math.sign(k.spin) * Math.min(Math.abs(k.spin), DRIFT.spin) - k.spin) * (1 - Math.exp(-dt * 0.4))
       this.nudge(k, by, dt)
       const f = 1 - Math.exp(-dt * DRIFT.dies)
       k.vx += (k.ox - k.vx) * f
       k.vy += (k.oy - k.vy) * f
-      k.turn += k.spin * dt
-      this.go(k, k.vx * dt, 0)
-      this.go(k, 0, k.vy * dt)
+      this.moves(k, dt)
     }
+  }
+
+  /* It has all its weight again: down it comes, and springs from the floor once or twice. */
+  private falls(k: Adrift, by: Mover, dt: number): void {
+    this.nudge(k, by, dt)
+    const lies = k.vy >= 0 && this.on.hard(k.x, k.y + k.r + SINKS.lies)
+    if (lies && k.vy > TOSSED.thuds) {
+      this.thuds(k)
+      k.vy *= -TOSSED.back
+      k.spin *= -0.6
+    } else if (lies) {
+      this.rests(k, dt)
+    } else {
+      k.vy = Math.min(TOSSED.most, k.vy + TOSSED.pull * dt)
+    }
+    this.moves(k, dt)
+  }
+
+  private rests(k: Adrift, dt: number): void {
+    const f = 1 - Math.exp(-dt * SINKS.still)
+    Object.assign(k, { vy: 0, vx: k.vx * (1 - f), spin: k.spin * (1 - f), turn: k.turn + turnTo(k.turn, 0) * f })
+  }
+
+  private moves(k: Adrift, dt: number): void {
+    k.turn += k.spin * dt
+    this.go(k, k.vx * dt, 0)
+    this.go(k, 0, k.vy * dt)
   }
 
   /* It weighs a little: it sinks as he comes, and lies until he strikes it. */
@@ -60,14 +101,11 @@ export class Loose {
     this.nudge(k, by, dt)
     const lies = k.vy >= 0 && this.on.hard(k.x, k.y + k.r + SINKS.lies)
     if (lies) {
-      const f = 1 - Math.exp(-dt * SINKS.still)
-      Object.assign(k, { vy: 0, vx: k.vx * (1 - f), spin: k.spin * (1 - f), turn: k.turn + turnTo(k.turn, 0) * f })
+      this.rests(k, dt)
     } else {
       k.vy = Math.min(SINKS.most, k.vy + SINKS.pull * dt)
     }
-    k.turn += k.spin * dt
-    this.go(k, k.vx * dt, 0)
-    this.go(k, 0, k.vy * dt)
+    this.moves(k, dt)
   }
 
   /* He pushes it out of his way, and a little faster than he goes. */

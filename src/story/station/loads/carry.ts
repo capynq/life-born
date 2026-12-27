@@ -1,12 +1,10 @@
 import { mix, smooth } from '../../base/math'
-import { ARM, SET_S, type Load } from './carry.constants'
+import { ARM, SET_S, STAYS, type Load } from './carry.constants'
 import type { Spot } from '../plans/plan'
 import type { Solid } from '../walk/solid'
 import { tow, type Hung } from './tow'
 
 export interface Towed extends Hung { load: Load }
-
-const TIP: Load = 'tip'
 
 /* What he has taken: it comes along behind him on a cord, one after the other, until it is set where it belongs. */
 export class Carry {
@@ -26,14 +24,14 @@ export class Carry {
     return this.behind.some((k) => k.load === load) || this.going?.load === load
   }
 
-  /* What is on his cord and hers to have: a relay's tip is not. */
+  /* What is on his cord and hers to have. */
   get hers(): boolean {
-    return this.behind.some((k) => k.load !== TIP)
+    return this.behind.some((k) => !STAYS.has(k.load))
   }
 
   /* What goes into her next. */
   get first(): Load | undefined {
-    return this.behind.find((k) => k.load !== TIP)?.load
+    return this.behind.find((k) => !STAYS.has(k.load))?.load
   }
 
   /* False when there is nothing to set into her. */
@@ -42,11 +40,13 @@ export class Carry {
     return this.all
   }
 
-  /* The tip of a rod goes to its place on that. */
-  mend(to: Spot): void {
-    if (this.going === null) {
-      this.send(this.behind.findIndex((k) => k.load === TIP), to)
+  /* The tip of a rod goes to its place on that, a cell into what wants it. False while something else is on its way. */
+  mend(to: Spot, load: Load = 'tip'): boolean {
+    if (this.going !== null) {
+      return false
     }
+    this.send(this.behind.findIndex((k) => k.load === load), to)
+    return this.going !== null
   }
 
   private send(at: number, to: Spot): void {
@@ -65,7 +65,7 @@ export class Carry {
       cord = ARM.next
     }
     if (this.all && this.going === null) {
-      this.send(this.behind.findIndex((k) => k.load !== TIP), this.on.plan.dock)
+      this.send(this.behind.findIndex((k) => !STAYS.has(k.load)), this.on.plan.dock)
       this.all = this.going !== null
     }
     const g = this.going
