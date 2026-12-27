@@ -1,10 +1,14 @@
-import { mix } from '../../base/math'
+import { hex, mix } from '../../base/math'
 import type { Place, Puppet } from '../../land/near/figure/puppet'
 import type { BeastBody } from './beastBody'
 import { EYE_AT, YOUNG } from './body.constants'
 import type { Kind } from './kind'
 import type { Pose } from './pose'
 import { hornsOn } from './horns'
+import { tonesOf } from './kinds'
+import { CLOTH } from './kinds.constants'
+
+const TIED = tonesOf(hex(CLOTH))
 
 /* A place on the head from its middle: to its left, up, ahead, as the head is held. */
 export type OnHead = (l: number, u: number, f: number) => Place
@@ -42,6 +46,10 @@ export function drawHead(k: Puppet, b: BeastBody, kind: Kind, p: Pose, neck: num
     const up = nape * 0.62
     b.limb(k, b.at(0, base.u + up * 1.5, base.f - fore * 0.7), b.at(l * 0.35, mix(base.u, u, 0.5) + arch + up * 0.9, mix(base.f, f, 0.5) - up * Math.sin(angle) - arch), nape * 0.95, nape * 0.72, stuffs.mark)
     b.limb(k, b.at(l * 0.35, mix(base.u, u, 0.5) + arch + up * 0.9, mix(base.f, f, 0.5) - up * Math.sin(angle) - arch), on(0, r * 0.75, -r * 0.35), nape * 0.72, r * 0.55, stuffs.mark)
+  }
+  if (p.tied) {
+    const at = (s: number): Place => b.at(l * s, mix(base.u, u, s) + arch * 0.6, mix(base.f, f, s))
+    b.limb(k, at(0.38), at(0.5), nape * (wool ? 1.5 : 1.32), nape * (wool ? 1.42 : 1.22), TIED)
   }
   k.ball(middle, r * b.much, 1, face)
   if (wool) {

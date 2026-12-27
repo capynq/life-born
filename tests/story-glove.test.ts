@@ -9,8 +9,11 @@ import { Lore } from '../src/story/lore/lore'
 import { Deeds } from '../src/story/deeds/deeds'
 import { BURNS, RAIN, REBUILT } from '../src/story/fire/fire.constants'
 import { GLOVE, GLOVE_PLACE } from '../src/story/glove/glove.constants'
+import { ROW } from '../src/story/gear/pieces.constants'
 import { seenAt } from '../src/story/hands/bench'
 import { GroundCues } from '../src/story/hints/groundCues'
+import { keyWay } from '../src/story/hints/manner'
+import { LINE } from '../src/story/line/line.constants'
 import { inHut } from '../src/story/village/homes'
 import { HAND } from '../src/story/village/roles/roles.constants'
 import { offeredTo, takerOf } from '../src/story/village/meet/offer'
@@ -509,6 +512,22 @@ describe('the hint beside the rock', () => {
       expect(cues.cues().map((k) => [k.act, k.need])).toEqual([['fling', 'now']])
       hints.step(1 / 30, { place: 'foot', cues: () => cues.cues(), talk: { busy: true, wants: true, tipped: () => undefined } })
       expect(hints.film?.act).toBe('fling')
+    })
+  })
+
+  test.each(['torch', GLOVE, LINE])('names the key that flings it, in his hand the %s', (tool) => {
+    byVillage((l) => {
+      const { gear, use } = l.scene.works.hands
+      gear.wear(LINE, 'belt2')
+      gear.choose(ROW.findIndex((place) => gear.at(place) === tool))
+      const cues = new GroundCues(l.scene, l.input, () => undefined)
+      const { rock } = rockOver(l, 3.6)
+      l.go(1, () => cues.cues().length > 0)
+      expect([gear.chosen, ...cues.cues().map((k) => keyWay(k).key)]).toEqual([tool, 'f'])
+      keys(l).add('KeyF')
+      ;(l.input as unknown as { fresh: Set<string> }).fresh.add('KeyF')
+      l.go(1 / 60)
+      expect(use.target?.at).toBe(rock.to)
     })
   })
 

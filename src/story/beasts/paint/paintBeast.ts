@@ -63,7 +63,7 @@ function finelyPut(p: NearScreen, { puppet, shade, fine: from }: Drawing, { x, y
   p.stretch(x, low, [half, fine], [puppet.left, puppet.top], puppet, from, much)
 }
 
-const highOn = (who: Beast, here: Here): number => here.flat(who.row) - who.high * here.view.z
+const highOn = (who: Beast, here: Here): number => here.flat(who.row) - (who.high + who.up) * here.view.z
 
 /* One beast where it stands: in cells from afar, in fine points from near, the one passing into the other. */
 export function paintBeast(p: Screen, who: Beast, here: Here, turn: boolean): void {
@@ -73,7 +73,7 @@ export function paintBeast(p: Screen, who: Beast, here: Here, turn: boolean): vo
   }
   const { sun } = ground
   const [X, Y] = [here.x(who.col), highOn(who, here)]
-  const [x, y] = [Math.round(X), Math.round(Y)]
+  const [x, y] = [Math.round(X), Math.round(Y + who.up * here.view.z)]
   const low = Math.round(Y + who.sunk)
   const much = finely(p)
   const shaded = who.sunk < 1

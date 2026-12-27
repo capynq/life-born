@@ -1,0 +1,82 @@
+import type { Picked } from '../../gear/gear'
+import { FORE } from '../../land/ground/ground.constants'
+import { NAY } from '../../land/pilot/pilot.constants'
+import { LINE } from '../../line/line.constants'
+import { apart } from '../../village/lay/lie'
+import { seenAt } from '../bench'
+import { goWeld } from '../errands'
+import type { Hands } from '../hands'
+import { AHEAD, ARM, HOME } from '../hands.constants'
+import { Melting } from '../weld/melting'
+
+/* What F would do now, with the tool he holds: the hints ask it, and the key runs it. */
+export interface ToolDeed {
+  /* `goes`: he only walks to an open seam. */
+  does: 'line' | 'gear' | 'weld' | 'goes' | 'nothing'
+  /* Which gear, and on what. */
+  got?: Picked
+  run(): void
+}
+
+/* The gear for what is to be done where he stands, wherever he looks. */
+const pickNow = (h: Hands): Picked | null => h.gear.pick((force) => h.answerers.ahead(force, h.bench.pilot))
+
+/* The gear that answers what he looks at, from near to farther; seams are the torch's own. */
+function pickAhead(h: Hands, look: number): Picked | null {
+  const { pilot, here } = h.bench
+  const y = seenAt(here, pilot) - ARM.breast / 2
+  for (const d of AHEAD) {
+    const got = h.pickAt(pilot.col + Math.cos(look) * d, y + Math.sin(look) * d * FORE)
+    if (got !== null && !(got.target instanceof Melting)) {
+      return got
+    }
+  }
+  return null
+}
+
+/* F is another tool's than the line's: that one is in his hand. */
+export const otherTool = ({ gear }: Hands): boolean => gear.chosen !== LINE
+
+/* Whether F is for something else than the line now: with the line in hand only a seam or what falls on him. */
+export const toolTaken = (h: Hands): boolean => h.busy || otherTool(h) || toolDeed(h).does !== 'line'
+
+/* The gear for what is where he stands or looks. A seam within reach of the torch is welded first, unless the tool in hand answers another thing; near her, it goes to a seam that is open. The line is shot save where a seam is in reach or something falls on him. */
+export function toolDeed(h: Hands, look = h.bench.pilot.look): ToolDeed {
+  const { gear, torch, shoots, held, bench: { pilot } } = h
+  const laden = held.item !== null
+  const now = pickNow(h)
+  const seam = laden ? undefined : torch.within
+  if (shoots !== null && !otherTool(h) && now?.target.atOnce !== true && seam === undefined) {
+    return { does: 'line', run: shoots }
+  }
+  if (now !== null) {
+    return { does: 'gear', got: now, run: () => {
+      if (laden) {
+        h.lay()
+      }
+      h.wield(now, null)
+    } }
+  }
+  if (laden) {
+    return { does: 'nothing', run: () => undefined }
+  }
+  const got = pickAhead(h, look)
+  const other = got !== null && got.use.piece === gear.chosen && got.target.atOnce !== true
+  if (got !== null && (other || seam === undefined) && got.target.near(pilot)) {
+    return { does: 'gear', got, run: () => {
+      h.wield(got, null)
+      pilot.stop()
+    } }
+  }
+  return seam === undefined ? toOpen(h) : { does: 'weld', run: () => {
+    torch.strike()
+    pilot.stop()
+  } }
+}
+
+function toOpen(h: Hands): ToolDeed {
+  const { torch: { open }, bench: { pilot, ship } } = h
+  return open !== undefined && apart(pilot, ship) <= HOME
+    ? { does: 'goes', run: () => goWeld(h, open) }
+    : { does: 'nothing', run: () => void (pilot.nay = NAY.s) }
+}

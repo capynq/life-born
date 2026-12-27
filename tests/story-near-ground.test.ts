@@ -248,7 +248,7 @@ function flatCells(kind: Load, shape: number): number {
 }
 
 test('what lies loose is drawn in fine points from near, not in blocks', () => {
-  const kinds: [Load, number][] = [...Array.from({ length: 6 }, (_, k): [Load, number] => ['iron', k]), ['water', 0], ['green', 0], ['lens', 0], ['gleam', 0], ['jar', 0], ['sheaf', 0], ['hoops', 0]]
+  const kinds: [Load, number][] = [...Array.from({ length: 6 }, (_, k): [Load, number] => ['iron', k]), ['water', 0], ['green', 0], ['lens', 0], ['gleam', 0], ['jar', 0], ['sheaf', 0], ['gourd', 0], ['hoops', 0]]
   const blocks = kinds.map(([kind, shape]) => [kind, shape, flatCells(kind, shape)] as const)
   expect(blocks.filter(([, , share]) => share > 0.5)).toEqual([])
 })

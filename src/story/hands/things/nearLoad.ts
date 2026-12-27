@@ -79,8 +79,8 @@ export function nearBall(p: NearScreen, kind: Ball, X: number, Y: number, t: num
 
 /* What the peoples make, from near: a jar with its painted band, or a sheaf of single stalks. */
 export function nearWare(p: NearScreen, kind: Ware, x: number, y: number): void {
-  if (kind === 'jar') {
-    paintCut(p, kind, { rows: WARES.jar, inks: WARE_INKS, grain: 0.1, ragged: 0.12 }, x, y)
+  if (kind !== 'sheaf') {
+    paintCut(p, kind, { rows: WARES[kind], inks: WARE_INKS, grain: 0.1, ragged: 0.12 }, x, y)
   } else {
     nearSheaf(p, x + 5, y + 6)
   }

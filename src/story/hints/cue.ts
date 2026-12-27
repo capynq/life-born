@@ -3,7 +3,7 @@ import type { Drawn } from '../station/view/sprites'
 import type { Role } from '../village/roles/role'
 import type { Body } from './near/clear'
 import type { Variant } from './film/films'
-import type { Key } from './hints.constants'
+import type { Key, Sign } from './hints.constants'
 
 /* What a hint can show, each an act of the pilot's own hand. */
 export type Act = 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'give' | 'stow' | 'aboard' | 'sleep' | 'rise' | 'out' | 'scan' | 'spring' | 'over' | 'lay' | 'whole' | 'map' | 'leap' | 'read' | 'melt' | 'haul' | 'cling' | 'douse' | 'fling' | 'skim' | 'turn' | 'dock' | 'visit' | 'line' | 'reel' | 'rod' | 'crack' | 'lead'
@@ -27,6 +27,8 @@ export interface Cue {
   way?: Variant
   /* The key that takes him there, or over; without one it is `d`. */
   toward?: Toward
+  /* Another tool than the one in hand does it: the number that takes that one, and its picture. */
+  first?: { key: Key; sign: Sign }
   /* Only its key is shown, never its moving picture. */
   still?: boolean
   /* He needs it badly: it goes before the road, and with `now` before everything. */

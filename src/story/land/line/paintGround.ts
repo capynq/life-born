@@ -4,7 +4,9 @@ import { between } from '../../base/tint'
 import { INK, SEEN } from '../../line/line.constants'
 import { arcs, hook, paintReel } from '../../station/line/paintLine'
 import type { Here, Standing } from '../here'
+import { taken } from '../near/figure/fineHero'
 import type { Hold } from '../near/figure/pose'
+import { NearScreen } from '../near/nearScreen'
 import type { GroundLine } from './groundLine'
 import { paintDrift } from './heavy/paintDrift'
 
@@ -50,10 +52,11 @@ function rope(p: Screen, { rope: { x, y }, strain }: GroundLine, here: Here): vo
   }
 }
 
-/* The reel at his hip. */
+/* The reel at his hip; from near it is drawn as a part of him. */
 export function paintHip(p: Screen, { worn, shot, hands: { bench: { pilot, here } } }: GroundLine): void {
   if (worn && pilot.face !== 'back') {
-    paintReel(p, here.x(pilot.col), here.y(pilot.row, pilot.col) - pilot.climb - HIP, { turn: 0, left: pilot.left }, shot)
+    const small = p instanceof NearScreen && p.fine > 1 ? 1 - taken(p.close) : 1
+    paintReel(p, here.x(pilot.col), here.y(pilot.row, pilot.col) - pilot.climb - HIP, { turn: 0, left: pilot.left }, shot, small)
   }
 }
 

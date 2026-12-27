@@ -4,7 +4,7 @@ import type { Role } from '../village/roles/role'
 import type { Act, Place } from './cue'
 
 /* One key or button; `wasd` are the four of them, `zoom` the two that bring the view near and draw it back, `left`, `right` and `wheel` the mouse's. */
-export type Key = 'minus' | 'equal' | 'zoom' | 'w' | 'a' | 's' | 'd' | 'e' | 'f' | 'q' | 'ad' | 'wasd' | 'shift' | 'space' | 'left' | 'right' | 'wheel' | 'm' | 'i' | 'h' | 'choose' | 'esc'
+export type Key = 'minus' | 'equal' | 'zoom' | 'w' | 'a' | 's' | 'd' | 'e' | 'f' | 'q' | 'ad' | 'wasd' | 'shift' | 'space' | 'left' | 'right' | 'wheel' | 'm' | 'i' | 'h' | 'choose' | 'esc' | '1' | '2' | '3' | '4'
 export type How = 'press' | 'hold' | 'move' | 'pull'
 
 export interface Way {
@@ -66,6 +66,9 @@ export const MANNERS: Record<Act, Manner> = {
 
 /* Several keys that are drawn as one. */
 export const TOGETHER: Partial<Record<Key, readonly Key[]>> = { wasd: ['w', 'a', 's', 'd'], ad: ['a', 'd'], zoom: ['minus', 'equal'] }
+
+/* The keys that take one of the row in hand. */
+export const NUMBERS = ['1', '2', '3', '4'] as const satisfies readonly Key[]
 
 /* The tool he holds, as it stands beside its key. */
 export const TOOL_SIGNS: Readonly<Partial<Record<string, Sign>>> = { torch: 'spark', glove: 'wave', ball: 'drop' }
@@ -205,6 +208,10 @@ export const SMALL: Record<string, readonly string[]> = {
   v: ['#.#', '#.#', '#.#', '#.#', '.#.'],
   w: ['#...#', '#...#', '#.#.#', '#.#.#', '.#.#.'],
   y: ['#.#', '#.#', '.#.', '.#.', '.#.'],
+  1: ['.#.', '##.', '.#.', '.#.', '###'],
+  2: ['##.', '..#', '.#.', '#..', '###'],
+  3: ['##.', '..#', '.#.', '..#', '##.'],
+  4: ['#.#', '#.#', '###', '..#', '..#'],
 }
 export const LARGE: Record<string, readonly string[]> = {
   a: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
@@ -217,6 +224,10 @@ export const LARGE: Record<string, readonly string[]> = {
   q: ['.###.', '#...#', '#...#', '#...#', '#.#.#', '#..#.', '.##.#'],
   s: ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
   w: ['#...#', '#...#', '#...#', '#.#.#', '#.#.#', '##.##', '#...#'],
+  1: ['..#..', '.##..', '..#..', '..#..', '..#..', '..#..', '.###.'],
+  2: ['.###.', '#...#', '....#', '...#.', '..#..', '.#...', '#####'],
+  3: ['####.', '....#', '....#', '.###.', '....#', '....#', '####.'],
+  4: ['...#.', '..##.', '.#.#.', '#..#.', '#####', '...#.', '...#.'],
 }
 /* What stands on the caps that bear no single letter. */
 export const MARKS: Partial<Record<Key, readonly string[]>> = {

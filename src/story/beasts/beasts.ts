@@ -1,19 +1,22 @@
 import type { Screen } from '../base/screen'
 import type { Puffs } from '../land/craft/puffs'
 import type { Wreck } from '../hands/yard/yard'
+import type { Item } from '../hands/things/load'
 import type { Cell, Here, Standing } from '../land/here'
+import { FORE } from '../land/ground/ground.constants'
 import type { Tracks } from '../land/view/tracks'
 import { apart, ringSearch } from '../village/lay/lie'
 import type { Company } from './company'
 import type { Beast } from './herd/beast'
-import { isPasture, stands, type Land } from './herd/footing'
+import { isPasture, stands, sunkIn, type Land } from './herd/footing'
 import type { Threat } from './herd/fright'
-import { sunkIn, type Herd } from './herd/herd'
-import { AFAR, DUST, FOOTING, PACE_MOST, SMOOTH, WARY } from './herd/herd.constants'
+import type { Herd } from './herd/herd'
+import { AFAR, DUST, FOOTING, PACE_MOST, SMOOTH, USED, WARY, WINS } from './herd/herd.constants'
 import { herdsOn } from './herd/place'
 import { Trails } from './herd/trail'
 import { glowBeast, paintBeast, turnsOf } from './paint/paintBeast'
 import { SEEN } from './paint/paint.constants'
+import { isFood } from './tools/feeding'
 
 /* The beasts of the ground he is on. */
 export class Beasts {
@@ -23,17 +26,28 @@ export class Beasts {
   private t = 0
   /* Where he was a frame ago, and how fast he goes, whatever moves him. */
   private last: Cell | null = null
-  private speed = 0
+  speed = 0
+  private way = { x: 0, y: 0 }
+  /* He, if he is on foot, and what is in his arms. */
+  pilot: Cell | null = null
+  bears: Item | null = null
   /* The old ship, where one lies there. */
   wreck: () => Wreck | null = () => null
+  land: Land
   private readonly trails: Trails
 
   constructor(private readonly here: Here, private readonly puffs: Puffs, private readonly tracks: Tracks) {
+    this.land = this.landOf(null)
     this.trails = new Trails(here)
   }
 
   get all(): Beast[] {
-    return this.herds.flatMap((k) => k.beasts)
+    return this.herds.flatMap((k) => k.all)
+  }
+
+  /* The herd whose beast he rides. */
+  get ridden(): Herd | null {
+    return this.herds.find((k) => k.leader !== null) ?? null
   }
 
   /* On a ground he comes to, down at `about`; `world` is the seed of what lives there. */
@@ -41,13 +55,13 @@ export class Beasts {
     this.world = world
     this.spot = spot
     this.trails.clear()
-    this.herds = herdsOn(this.land(about), { col: about.col, row: about.row }, world, spot)
+    this.herds = herdsOn(this.landOf(about), { col: about.col, row: about.row }, world, spot)
     this.all.forEach((k) => {
       k.high = this.here.height(k.col, k.row)
     })
   }
 
-  private land(ship: Cell | null): Land {
+  private landOf(ship: Cell | null): Land {
     return { here: this.here, ship, wreck: this.wreck() }
   }
 
@@ -57,7 +71,7 @@ export class Beasts {
       this.arrive(this.world, this.spot, ship)
       return
     }
-    const land = this.land(ship)
+    const land = this.landOf(ship)
     this.trails.clear()
     for (const herd of this.herds) {
       for (const who of herd.beasts) {
@@ -70,6 +84,7 @@ export class Beasts {
       }
       herd.renews(land)
     }
+    this.herds.forEach((k) => (k.lost.length = 0))
   }
 
   leave(): void {
@@ -78,17 +93,22 @@ export class Beasts {
 
   step(dt: number, company: Company): void {
     this.t += dt
+    const land = this.landOf(company.aloft ? null : company.ship)
+    this.land = land
+    this.pilot = company.pilot
+    this.bears = company.bears ?? null
     this.paces(dt, company.pilot)
     if (this.herds.length === 0) {
       return
     }
-    const land = this.land(company.aloft ? null : company.ship)
     this.trails.step(land)
     const threats = this.threats(company)
+    const { ridden } = this
+    const others = threats.filter((k) => k.him !== true)
     for (const herd of this.herds) {
       const far = this.isFar(herd)
-      herd.step(dt, land, threats, this.trails)
-      for (const who of herd.beasts) {
+      herd.step(dt, land, herd === ridden ? others : threats, this.trails)
+      for (const who of herd.all) {
         this.stood(who, dt, far)
       }
     }
@@ -97,12 +117,18 @@ export class Beasts {
   private paces(dt: number, at: Cell | null): void {
     const now = at === null || this.last === null || dt <= 0 ? 0 : Math.min(PACE_MOST, apart(at, this.last) / dt)
     this.speed += (now - this.speed) * Math.min(1, dt * SMOOTH)
+    if (at !== null && this.last !== null && now > USED.still) {
+      this.way = { x: at.col - this.last.col, y: (at.row - this.last.row) / FORE }
+    }
     this.last = at === null ? null : { col: at.col, row: at.row }
   }
 
-  private threats({ pilot, ship, aloft, fires }: Company): Threat[] {
+  private threats({ pilot, ship, aloft, fires, torch }: Company): Threat[] {
+    const { bears, speed } = this
+    const much = this.ridden !== null ? WINS.rides : bears !== null && isFood(bears) && speed < USED.still ? WINS.food : 1
     return [
-      ...(pilot === null ? [] : [{ at: pilot, speed: this.speed, much: 1 }]),
+      ...(pilot === null ? [] : [{ at: pilot, speed: this.speed, much, way: this.way, him: true as const }]),
+      ...(pilot !== null && torch === true ? [{ at: pilot, speed: 10, much: WARY.torch }] : []),
       ...(aloft ? [{ at: ship, speed: 10, much: WARY.ship }] : []),
       ...fires.map((at) => ({ at, speed: 10, much: WARY.fire / WARY.flees })),
     ]

@@ -1,16 +1,11 @@
-import type { Picked } from '../../gear/gear'
 import { nearestShallow } from '../../land/footing'
-import { FORE } from '../../land/ground/ground.constants'
-import { LINE } from '../../line/line.constants'
-import { NAY } from '../../land/pilot/pilot.constants'
 import { apart } from '../../village/lay/lie'
-import { groundAt, seenAt } from '../bench'
-import { goUse, goWeld } from '../errands'
+import { groundAt } from '../bench'
+import { goUse } from '../errands'
 import type { Hands } from '../hands'
-import { Melting } from '../weld/melting'
-import { AHEAD, ARM, HOME } from '../hands.constants'
+import { ARM } from '../hands.constants'
 
-/* What the button means with nothing in his arms: gear on the same thing has it only where the press is held. And what F does. */
+/* What the button means with nothing in his arms: gear on the same thing has it only where the press is held. */
 export function pressEmpty(h: Hands, x: number, y: number, ship: boolean): boolean {
   const got = h.pickAt(x, y)
   if (got === null) {
@@ -80,77 +75,5 @@ function pressBare(h: Hands, x: number, y: number, ship: boolean): boolean {
   }
   h.scoop(at)
   h.held.grip = true
-  return true
-}
-
-/* The gear for what is to be done where he stands, wherever he looks. */
-export const pickNow = (h: Hands): Picked | null => h.gear.pick((force) => h.answerers.ahead(force, h.bench.pilot))
-
-/* The gear that answers what he looks at, from near to farther; seams are the torch's own. */
-function pickAhead(h: Hands): Picked | null {
-  const { pilot, here } = h.bench
-  const y = seenAt(here, pilot) - ARM.breast / 2
-  for (const d of AHEAD) {
-    const got = h.pickAt(pilot.col + Math.cos(pilot.look) * d, y + Math.sin(pilot.look) * d * FORE)
-    if (got !== null && !(got.target instanceof Melting)) {
-      return got
-    }
-  }
-  return null
-}
-
-/* F is another tool's than the line's: that one is in his hand. */
-export const otherTool = ({ gear }: Hands): boolean => gear.chosen !== LINE
-
-/* Whether F is for something else than the line now: with the line in hand only a seam or what falls on him. */
-export function toolTaken(h: Hands): boolean {
-  if (h.busy || otherTool(h)) {
-    return true
-  }
-  return pickNow(h)?.target.atOnce === true || (h.held.item === null && h.torch.within !== undefined)
-}
-
-/* F, the tool he holds: the gear for what is where he stands or looks. A seam within reach of the torch is welded first, unless the tool in hand answers another thing; near her, it goes to a seam that is open. */
-export function keyTool(h: Hands): void {
-  const { pilot, ship } = h.bench
-  const now = pickNow(h)
-  if (h.shoots !== null && !toolTaken(h)) {
-    h.shoots()
-    return
-  }
-  if (now !== null) {
-    if (h.held.item !== null) {
-      h.lay()
-    }
-    h.wield(now, null)
-    return
-  }
-  if (h.held.item !== null) {
-    return
-  }
-  const got = pickAhead(h)
-  const other = got !== null && got.use.piece === h.gear.chosen && got.target.atOnce !== true
-  if (!other && strikes(h)) {
-    return
-  }
-  if (got !== null && got.target.near(pilot)) {
-    h.wield(got, null)
-    pilot.stop()
-  } else if (!strikes(h)) {
-    const seam = h.torch.open
-    if (seam !== undefined && apart(pilot, ship) <= HOME) {
-      goWeld(h, seam)
-    } else {
-      pilot.nay = NAY.s
-    }
-  }
-}
-
-/* The flame is there at once. */
-function strikes(h: Hands): boolean {
-  if (!h.torch.strike()) {
-    return false
-  }
-  h.bench.pilot.stop()
   return true
 }

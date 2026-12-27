@@ -25,6 +25,18 @@ His first star is chosen so that his first sleep greens its world (`CRADLE.sleep
 
 `WARY`: from `sees` they lift their heads and look at him, from `flees` they run; one who runs is minded sooner, one who stands still later and, in time, less (`used`). The nearest starts first, the others within half a second. They run from where the fright was, held together by `escape` (`herd/ways.ts`), go round what they cannot cross (`wayRound`), stop when it is far enough, look back, stay away for `FRIGHT.away` seconds and walk home as one, unless he still stands there. `scare(from)` is the way in for whatever else frightens them.
 
+## What he can do to them
+
+`Dealings` (`dealings.ts`) holds it all; `landScene` steps it after the beasts and asks it for his keys first (`rides`). Nothing here is told: what a beast thinks of him is seen from how near it comes.
+
+- Whatever leads a beast for a while is one `Led` (`Beast.led`): food, his line, a push, a visit, a saddle. Its `step` says when it is over. There is one at a time, and who sets a new one ends the old one by that; so ask `who.led === mine` before you touch a beast again.
+- `Beast.fed` is all the taming there is: food eaten (`tools/feeding.ts`) and being tired out on the line (`tools/rope.ts`; again only once its breath is back, `ROPE.rested`) add one, his push takes one, at `needs` it is `tame`. It then stays when the others run, comes to him (`friends.ts`), and lets him up.
+- `tools/answers.ts` is the answerer: a push throws one down (`blown.ts`), heat burns and kills, water calms and heals. A new force gets its line there.
+- The ground remembers by numbers among its finds (`kept.ts`, `KEPT`): who is dead, how often each was fed, which fruit was taken. Fruit grows by each herd (`gourds.ts`) and again only when `GOURDS.ripens` years went by (`Finds.ripens`), asleep or away; ground made anew grows nothing back, and there are never two of one number.
+- `ride/riding.ts`: on its back the pilot has no legs of his own (`pilot.sits`): `sits` sets him on `BeastBody.seat` each step, after the beast has moved. Its pace is its own `run` times `RIDES.much`, a leap goes over what it will not walk into if it lands on firm ground. Thrown off where he cannot stand, he swims. E is for a beast only when nothing else is there for it, or where he looks at the beast plainly (`hands/press/reach.ts`, `LOOKS`): one that follows him always stands within reach.
+
+`tests/story-taming.test.ts` over `tests/helpers/storyBeasts.ts`: he among one herd, with the line on his belt.
+
 ## Where they can go
 
 - `Land` (`footing.ts`) is all that bars them: ground, houses, his ship, the old one. `stands` is asked when one is placed and before every step; `isOpen` walks a line cell by cell. Whatever puts a beast somewhere asks both.

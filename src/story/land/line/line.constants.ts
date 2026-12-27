@@ -22,3 +22,6 @@ export const MASS = { ball: 0.3, iron: 1.1, small: 0.8, boat: 3.4, log: 4.2, lum
 
 /* Where the rope begins: so high over his feet. */
 export const HAND = { up: 13, out: 4 } as const
+
+/* What runs on the rope: how soon it is at its pace, how tight the rope has to be before he feels it, and how hard he is drawn along. */
+export const STRUGGLE = { eases: 7, tight: 0.94, drags: 24 } as const

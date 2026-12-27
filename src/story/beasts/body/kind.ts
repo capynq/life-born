@@ -57,3 +57,9 @@ export interface Kind {
   /* The light in its marks, if there is one. */
   readonly glow: RGB | null
 }
+
+/* How high its back is where one would sit on it. */
+export const backOf = ({ built: { leg, rise, hind, fore }, shell }: Kind): number => leg + rise * 0.5 + (hind + fore) * 0.5 + (shell ? 2.4 : 0)
+
+/* How heavy a grown one is, 1 is he. */
+export const massOf = ({ built: { hind, fore, long } }: Kind): number => ((hind + fore) / 2) ** 2 * long * 0.036

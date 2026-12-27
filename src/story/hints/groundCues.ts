@@ -16,6 +16,7 @@ import { LEAP } from '../leap/leap.constants'
 import { apart } from '../village/lay/lie'
 import { bodiesOf, isLaid, nearestThing, villagerBy } from './near/about'
 import { burden } from './near/burden'
+import { byTool } from './near/byTool'
 import { Irons } from './near/irons'
 import { dam, lead } from '../river/hints/cues'
 import type { Act, Cue, Place, Toward } from './cue'
@@ -253,6 +254,10 @@ export class GroundCues {
     if (flees(this.land)) {
       return [this.home('now')]
     }
+    /* On a beast's back the keys are the beast's. */
+    if (pilot.sits) {
+      return []
+    }
     const { item } = works.hands.held
     if (item !== null) {
       return burden(this.land, this.at, item)
@@ -278,9 +283,10 @@ export class GroundCues {
 
   /* A part is set and not yet welded: that goes before all else, and is all there is until he has long left it. */
   private seam(open: Seam): Cue | null {
-    const { spots, torch } = this.land.works.hands
+    const { hands } = this.land.works
+    const { spots, torch } = hands
     const weld: Cue = { ...this.at.onHull('weld', open.part), far: false }
-    return open === torch.within ? weld : this.at.led({ ...weld, way: 'seam' }, spots.stand(open.part), GROUND_CUE.stand)
+    return open === torch.within ? byTool(hands, weld, ({ does }) => does === 'weld') : this.at.led({ ...weld, way: 'seam' }, spots.stand(open.part), GROUND_CUE.stand)
   }
 
   /* The hand's key, where it takes him aboard; else he is led to her ladder and up it, from `anywhere` if he needs it. */

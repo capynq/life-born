@@ -88,6 +88,19 @@ function landed(speed = 0) {
   return { ...s, landings, land: landings.land, fast, ground }
 }
 
+test('on the back of a beast the key of what he wears is left out of the keys', () => {
+  const s = landed()
+  const { land, landings } = s
+  s.step(0.1)
+  expect([land.afoot.pilot.sits, landings.idle]).toEqual([false, null])
+  land.afoot.pilot.sits = true
+  landings.step(1 / 60)
+  expect(landings.idle).toBe('f')
+  land.afoot.pilot.sits = false
+  landings.step(1 / 60)
+  expect(landings.idle).toBeNull()
+})
+
 describe('what her gauges tell in flight', () => {
   const told = (s: ReturnType<typeof awake>) => {
     const { voice } = s.stay.scene

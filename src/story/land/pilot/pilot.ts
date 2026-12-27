@@ -34,7 +34,11 @@ export class Pilot implements Cell {
   /* The push glove is on his right hand; 0 to 1, how much light is in it. */
   gloved = false
   lit = 0
+  /* The reel of the line at his hip: how much of the rope is on it. */
+  reel: { readonly full: number } | null = null
   aloft = false
+  /* He is on the back of something that goes for him, `climb` over the ground. */
+  sits = false
   /* How fast he goes up or, below 0, down; 1 is as he left the ground. */
   lift = 0
   /* The way he last walked: there he looks. */
@@ -58,6 +62,7 @@ export class Pilot implements Cell {
     this.bend = 0
     this.spent = false
     this.aloft = false
+    this.sits = false
     this.face = 'front'
   }
 

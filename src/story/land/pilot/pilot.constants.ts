@@ -41,3 +41,9 @@ export const STEP_UP = 4
 /* So high he climbs and so deep he jumps once he has pushed against it for so many frames. */
 export const CLIMB = { up: 10, down: 26, after: 9 } as const
 export const EDGE = { x: 6, top: 20, foot: 6 } as const
+
+/* His legs on the back of a beast. */
+export const ASTRIDE = {
+  front: ['.www...sss.', '.ww.....ss.', '.bb.....bb.'],
+  side: ['...wwww....', '.....www...', '.....ww....', '.....bbb...'],
+} as const satisfies Readonly<Record<'front' | 'side', readonly string[]>>

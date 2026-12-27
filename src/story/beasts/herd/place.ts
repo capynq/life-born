@@ -75,7 +75,7 @@ export function herdsOn(land: Land, about: Cell, world: number, spot: number): H
     if (home !== null) {
       const kind = kinds[(Math.floor(hash(spot, 236) * kinds.length) + which) % kinds.length]
       const { many, young } = HABITS[kind.plan]
-      out.push(new Herd(kind, home, seed, whole(many, hash(seed, 237)), whole(young, hash(seed, 238)), land))
+      out.push(new Herd(kind, home, seed, whole(many, hash(seed, 237)), whole(young, hash(seed, 238)), land, which))
     }
   }
   add([HOME.near, HOME.far], 0)

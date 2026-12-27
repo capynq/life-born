@@ -5,13 +5,15 @@ import { apart } from '../village/lay/lie'
 import type { Hut } from '../village/village'
 import type { Cue } from '../hints/cue'
 import { GROUND_CUE } from '../hints/hints.constants'
+import { byTool } from '../hints/near/byTool'
 
 /* The rock that falls, once he stands where it can be pushed and only looks at it. */
 export function fling({ danger: { rock }, here, afoot: { pilot }, works: { hands } }: LandScene): Cue[] {
   if (rock === null || rock.flung || pilot.goal !== null || pilot.gait > 0 || hands.busy || !hands.palm.worn || hands.answerers.ahead('push', pilot) === null) {
     return []
   }
-  return [{ act: 'fling', x: here.x(rock.seen.x), y: here.flat(rock.seen.y) - GROUND_CUE.rock }]
+  const cue = byTool(hands, { act: 'fling', x: here.x(rock.seen.x), y: here.flat(rock.seen.y) - GROUND_CUE.rock }, ({ got }) => got?.use.force === 'push' && got.target.atOnce === true)
+  return cue === null ? [] : [cue]
 }
 
 /* The nearest house about him that burns: then it is water, and nothing else. */

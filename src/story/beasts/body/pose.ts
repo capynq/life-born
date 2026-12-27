@@ -19,6 +19,8 @@ export interface Pose {
   chews: number
   blinks: boolean
   young: boolean
+  /* It wears his cloth. */
+  tied: boolean
 }
 
-export const poseOf = (some: Partial<Pose> = {}): Pose => ({ yaw: 0.3, phase: 0, going: 0, run: 0, low: 0, look: 0, lies: 0, crouch: 0, fallen: 0, wag: 0, breath: 0, chews: 0, blinks: false, young: false, ...some })
+export const poseOf = (some: Partial<Pose> = {}): Pose => ({ yaw: 0.3, phase: 0, going: 0, run: 0, low: 0, look: 0, lies: 0, crouch: 0, fallen: 0, wag: 0, breath: 0, chews: 0, blinks: false, young: false, tied: false, ...some })

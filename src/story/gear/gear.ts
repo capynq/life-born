@@ -70,6 +70,18 @@ export class Gear {
     }
   }
 
+  /* What would be so with that one of the row in his hand; undefined where there is none. */
+  trying<T>(n: number, ask: () => T): T | undefined {
+    const [was, place] = [this.taken, ROW[n]]
+    if (place === undefined || this.at(place) === null) {
+      return undefined
+    }
+    this.taken = place
+    const out = ask()
+    this.taken = was
+    return out
+  }
+
   /* On to a place, from the hatch or from another place, and what is new there goes into his hand; what was there hangs in the hatch. False: it cannot be. */
   wear(piece: string, place: Place): boolean {
     const row = this.table[piece]

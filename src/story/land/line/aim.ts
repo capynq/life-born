@@ -21,6 +21,8 @@ export type Ringed = { col: number; row: number; up: number; r: number; worth: n
 export interface Living {
   folk(): Iterable<Person>
   boats(): Iterable<Boat>
+  /* What runs from the rope, and what it is worth to be ringed. */
+  beasts(): Iterable<{ haul: Haul; worth: number }>
 }
 
 /* Of all in reach the nearest good thing the way he looks; that is what F takes. */
@@ -117,6 +119,7 @@ export class Aim {
         yield { haul: boatHaul(here, k), worth: WORTH.boat }
       }
     }
+    yield* living.beasts()
     for (const who of living.folk()) {
       if (who.swims) {
         yield { haul: soulHaul(here, who, this.souls), worth: WORTH.soul }

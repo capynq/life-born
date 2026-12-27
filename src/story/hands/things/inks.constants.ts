@@ -40,9 +40,10 @@ export const BALL_GLOW: Record<'water' | 'green', { r: number; c: RGB; a: number
 export const LEVEL = { full: -2, empty: 6.4 } as const
 export const CORK = hex('#c8603a')
 
-/* A jar of theirs with its painted band, and a sheaf of what they have sown. */
+/* A jar of theirs with its painted band, a sheaf of what they have sown, and the fruit that beasts eat. */
 export const WARES = {
   jar: ['...kkk...', '..aabbc..', '...abc...', '..aabbc..', '.aaabbbc.', '.wrwrwrw.', '.rwrwrwr.', '.aabbbbc.', '.abbbbcc.', '..bbbcc..', '...ccc...'],
+  gourd: ['.....Lll...', '....L.lL...', '..PppPpPP..', '.ppPpppPPo.', 'pppPpppPPoo', 'ppPPppPPooo', 'pPPPpPPPooo', '.PPoPPPooo.', '..oooooo...'],
   sheaf: ['.y..y.y..y.', 'yYy.yYy.yYy', '.YyYyYyYyY.', '.yYyYyYyYy.', '..YyYyYyY..', '...gGgGg...', '...rrrrr...', '...GgGgG...', '..gGgGgGg..', '..G.gGg.G..'],
 } as const
-export const WARE_INKS: Readonly<Record<string, RGB>> = { k: hex('#5c4030'), a: hex('#f0b480'), b: hex('#c9794a'), c: hex('#8a4a30'), w: hex('#f6ead0'), r: hex('#a83c34'), y: hex('#ffe9a0'), Y: hex('#e6c266'), g: hex('#c89c48'), G: hex('#94703a') }
+export const WARE_INKS: Readonly<Record<string, RGB>> = { k: hex('#5c4030'), a: hex('#f0b480'), b: hex('#c9794a'), c: hex('#8a4a30'), w: hex('#f6ead0'), r: hex('#a83c34'), y: hex('#ffe9a0'), Y: hex('#e6c266'), g: hex('#c89c48'), G: hex('#94703a'), p: hex('#f29ab4'), P: hex('#cf5c86'), o: hex('#93345f'), l: hex('#a4d65e'), L: hex('#5f9440') }

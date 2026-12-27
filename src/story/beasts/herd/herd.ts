@@ -6,16 +6,17 @@ import { apart, offBy, ringSearch } from '../../village/lay/lie'
 import type { Kind } from '../body/kind'
 import { Beast, wayTo } from './beast'
 import { isOpen, isPasture, stands, steps, wayRound, type Land } from './footing'
-import { dreadOf, nerveOf, type Threat } from './fright'
-import { FOOTING, FRIGHT, HABITS, HERD, ODDS, SPELLS, USED, WARY } from './herd.constants'
+import { dreadOf, nerveOf, trustOf, type Threat } from './fright'
+import { FOOTING, FRIGHT, HABITS, HERD, ODDS, SPELLS, USED, WARY, WINS } from './herd.constants'
 import { corner, leads, type Trail, type Trails } from './trail'
-import { asideOf, beside, escape, letGo, shoreTo } from './ways'
+import { asideOf, beside, escape, leadOf, letGo, saves, shoreTo } from './ways'
 
 const GOLDEN = 2.399963
 
 /* What it is frightened of, and for how long it runs from it yet. */
 interface Flight {
   from: Cell
+  him: boolean
   s: number
 }
 
@@ -27,6 +28,11 @@ interface Worst {
 /* A herd: it grazes about its home, goes to drink, minds what comes near, runs as one and comes back. */
 export class Herd {
   readonly beasts: Beast[]
+  /* Those that are dead, where they fell. */
+  readonly lost: Beast[] = []
+  private mourns = 0
+  /* The one he rides: the others go with it. */
+  leader: Beast | null = null
   readonly draws: Draws
   private readonly nature: number
   /* How used it is to one who stands still and does it no harm, 0 to 1. */
@@ -42,7 +48,7 @@ export class Herd {
   private road: Trail | null = null
   private next: { place: Cell; drinks: boolean } | null = null
 
-  constructor(readonly kind: Kind, public home: Cell, seed: number, many: number, young: number, land: Land) {
+  constructor(readonly kind: Kind, public home: Cell, seed: number, many: number, young: number, land: Land, readonly which = 0) {
     this.draws = new Draws(Math.floor(hash(seed, 221) * 4294967296))
     this.nature = nerveOf(kind)
     this.place = home
@@ -73,11 +79,33 @@ export class Herd {
 
   /* From how far it minds a thing now, beside a common beast. */
   get nerve(): number {
-    return this.nature * (1 - this.used * USED.most)
+    return this.nature * (1 - Math.max(this.used, trustOf(this.beasts)) * USED.most) * (1 + this.mourns * WINS.lost)
   }
 
-  /* Something frightens it, wherever it is. */
-  scare(from: Cell, s: number = FRIGHT.lasts): void {
+  /* Something did it good. */
+  calms(much: number): void {
+    this.flight = null
+    this.used = clamp(this.used + much)
+  }
+
+  get all(): Beast[] {
+    return [...this.beasts, ...this.lost]
+  }
+
+  /* One is dead: it lies there, unless that was long ago, and the others mind everything more. */
+  loses(who: Beast, long = false): void {
+    who.dead = who.down = true
+    who.led = null
+    who.speed = 0
+    this.beasts.splice(this.beasts.indexOf(who), 1)
+    this.mourns++
+    if (!long) {
+      this.lost.push(who)
+    }
+  }
+
+  /* Something frightens it, wherever it is; `him`: he does, by how he comes. */
+  scare(from: Cell, s: number = FRIGHT.lasts, him = false): void {
     if (this.flight === null) {
       const { beasts } = this
       const first = Math.min(...beasts.map((k) => apart(k, from)))
@@ -86,10 +114,13 @@ export class Herd {
       })
     }
     this.used = 0
-    this.flight = { from: { col: from.col, row: from.row }, s: Math.max(s, this.flight?.s ?? 0) }
+    this.flight = { from: { col: from.col, row: from.row }, him, s: Math.max(s, this.flight?.s ?? 0) }
   }
 
   step(dt: number, land: Land, threats: readonly Threat[], trails: Trails): void {
+    if (this.beasts.length === 0) {
+      return
+    }
     const worst = this.minds(threats)
     this.used = clamp(this.used + (worst === null || worst.threat.speed > USED.still ? -USED.fades : USED.grows) * dt)
     if (this.flight === null) {
@@ -113,7 +144,7 @@ export class Herd {
       }
     }
     if (worst !== null && worst.dread >= 1) {
-      this.scare(worst.threat.at)
+      this.scare(worst.threat.at, FRIGHT.lasts, worst.threat.him)
     }
     return worst !== null && worst.dread * WARY.sees >= WARY.flees ? worst : null
   }
@@ -138,15 +169,9 @@ export class Herd {
     }
   }
 
-  /* The one in the midst of them. */
-  private get lead(): Beast {
-    const mid = this.middle()
-    return this.beasts.reduce((a, k) => (k.mother === null && apart(k, mid) < apart(a, mid) ? k : a))
-  }
-
   /* The nearest place to graze at from where they are. */
   private about(land: Land): Cell {
-    const { lead } = this
+    const lead = leadOf(this.beasts, this.middle())
     return ringSearch(lead, 8, HERD.water, (c) => isPasture(land, c)) ?? { col: lead.col, row: lead.row }
   }
 
@@ -158,13 +183,23 @@ export class Herd {
     this.road = null
   }
 
+  /* Where they are, all together. */
   middle(): Cell {
     const { beasts } = this
+    if (beasts.length === 0) {
+      return this.home
+    }
     return { col: beasts.reduce((a, k) => a + k.col, 0) / beasts.length, row: beasts.reduce((a, k) => a + k.row, 0) / beasts.length }
   }
 
   /* From time to time it moves on: over its pasture, or to the water and back. After a fright it comes home when all is quiet there. */
   private roams(dt: number, land: Land, threats: readonly Threat[], trails: Trails): void {
+    if (this.leader !== null) {
+      if (this.next === null && apart(this.place, this.leader) > HERD.trek) {
+        this.goes({ col: this.leader.col, row: this.leader.row }, false, trails)
+      }
+      return
+    }
     if (this.away > 0) {
       this.away -= dt
       if (this.away <= 0 && threats.some((k) => apart(k.at, this.home) < WARY.flees * WARY.home * this.nerve)) {
@@ -192,7 +227,7 @@ export class Herd {
 
   /* It makes up its mind to go there, and looks for the way first where it cannot see one. */
   private goes(place: Cell, drinks: boolean, trails: Trails): void {
-    const { lead } = this
+    const lead = leadOf(this.beasts, this.middle())
     this.stays = this.draws.within(HERD.stays) * (drinks ? 0.6 : 1)
     this.next = { place, drinks }
     this.road = trails.straight(lead, place) ? null : trails.ask(lead, place)
@@ -224,6 +259,9 @@ export class Herd {
     this.next = null
     this.road = null
     letGo(this.beasts)
+    if (this.beasts.length === 0) {
+      return
+    }
     if (!isPasture(land, this.home)) {
       this.settles(land)
     } else if (!stands(land, this.place)) {
@@ -233,20 +271,29 @@ export class Herd {
   }
 
   private lives(dt: number, who: Beast, land: Land, worst: Worst | null, trails: Trails): void {
+    if ((who.round.s -= dt) <= 0) {
+      who.round.side = who.round.turn = 0
+    }
+    if (who.led !== null) {
+      if (who.led.step(dt, land)) {
+        return
+      }
+      who.led = null
+      who.down = false
+      who.sets(null)
+      who.begin('look', who.draws.within(SPELLS.look))
+    }
     const { walk, run } = HABITS[who.kind.plan]
     who.lasts -= dt
     who.thinks -= dt
     who.numb -= dt
-    if ((who.round.s -= dt) <= 0) {
-      who.round.side = who.round.turn = 0
-    }
     if (!stands(land, who)) {
-      this.saves(dt, who, land, run)
+      saves(dt, who, land, run)
       return
     }
     who.refuge = null
     const treks = apart(who, this.place) > HERD.trek
-    const flees = this.flight !== null && (who.starts -= dt) <= 0
+    const flees = this.flight !== null && !(who.tame && this.flight.him) && (who.starts -= dt) <= 0
     let pace = 0
     if (flees) {
       who.does = 'flee'
@@ -272,17 +319,6 @@ export class Herd {
     }
     const dry = who.does === 'drink' || who.does === 'graze'
     who.go(dt, pace, (at) => steps(land, who, at) && (!dry || land.here.wet(at.col, at.row) <= WET.shallow))
-  }
-
-  /* Where none can be, in deep water or under her as she comes down, it makes for the nearest good ground. */
-  private saves(dt: number, who: Beast, land: Land, run: number): void {
-    who.refuge ??= ringSearch(who, 3, FOOTING.refuge, (c) => stands(land, c))
-    if (who.does !== 'flee') {
-      who.begin('walk', 1)
-    }
-    who.heeds = null
-    who.bears = who.refuge === null ? null : wayTo(who, who.refuge)
-    who.go(dt, run * 0.6, () => true)
   }
 
   /* It lifts its head and looks at what comes; one that lies gets up. After a while it grazes on, unless that is very near; on a long way it goes on. */
@@ -330,7 +366,7 @@ export class Herd {
     }
     if (far > HERD.trek) {
       const ahead = apart(this.middle(), goal) - far
-      return walk * 1.7 * clamp(1 - ahead / HERD.wide / 3, 0.45, 1.5)
+      return (this.leader === null ? walk * 1.7 : run) * clamp(1 - ahead / HERD.wide / 3, 0.45, 1.5)
     }
     return who.does === 'play' ? run * 0.55 : who.young && far > 16 ? run * 0.45 : walk * Math.min(1, 0.45 + far / 14)
   }
@@ -373,6 +409,3 @@ export class Herd {
     who.begin('walk', HERD.walks)
   }
 }
-
-/* How deep one of so many cells of leg stands in the water. */
-export const sunkIn = (wet: number, leg: number): number => (wet === WET.land ? 0 : wet === WET.shallow ? 1 : wet === WET.knee ? leg * 0.45 : leg * 1.15)

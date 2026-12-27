@@ -24,6 +24,7 @@ export class Drawing {
   /* For how many points a cell it was drawn; 0: not yet, or too long ago. */
   fine = 0
   private inFine = 0
+  private inUp = 0
   private age = 0
   private held: Pose | null = null
 
@@ -60,8 +61,9 @@ export class Drawing {
   /* Rounded off for a picture of `fine` points a cell; the shadow lies `up` cells higher than its feet. */
   printed(fine: number, shaded: boolean, up: number): Print {
     const { puppet, shade, print } = this
-    if (this.inFine !== fine) {
+    if (this.inFine !== fine || this.inUp !== up) {
       this.inFine = fine
+      this.inUp = up
       print.of(fine, [...(shaded ? [{ sheet: shade, left: shade.left, top: shade.top - up }] : []), { sheet: puppet, left: puppet.left, top: puppet.top + 1 }])
     }
     return print

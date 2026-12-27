@@ -1,13 +1,22 @@
 import { Draws } from '../../../render/closer/draws'
 import { clamp, hash, mix, smooth, TAU, turnTo } from '../../base/math'
 import { FORE } from '../../land/ground/ground.constants'
+import type { Hurt } from '../../force/hurt'
 import type { Cell } from '../../land/here'
 import type { Kind } from '../body/kind'
 import { poseOf, type Pose } from '../body/pose'
+import type { Land } from './footing'
+import { HABITS, MOVES, STANDS, STRIDE, WINS } from './herd.constants'
 import type { Trail } from './trail'
-import { HABITS, MOVES, STANDS, STRIDE } from './herd.constants'
 
 export type Does = 'graze' | 'look' | 'walk' | 'drink' | 'lie' | 'play' | 'flee' | 'watch'
+
+/* What has it now instead of its herd: food, a blow, a rope, a rider. `of`: the thing it is about. `step` is false when it is its own again. */
+export interface Led {
+  readonly is: 'food' | 'comes' | 'blow' | 'rope' | 'rest' | 'saddle'
+  readonly of?: unknown
+  step(dt: number, land: Land): boolean
+}
 
 const near = (from: number, to: number, by: number): number => from + clamp(to - from, -by, by)
 
@@ -49,6 +58,21 @@ export class Beast implements Cell {
   /* How fast it turns: that has weight too. */
   private spin = 0
   dust = 0
+  led: Led | null = null
+  /* How often it was fed or outlasted: from `needs` on it knows him. */
+  fed = 0
+  /* Over on its side, and there for good. */
+  down = false
+  dead = false
+  hurt: Hurt | undefined
+  /* Off the ground, and how fast it rises. */
+  up = 0
+  rises = 0
+  /* Seconds it shakes the water off; seconds till it comes to him again of itself. */
+  wet = 0
+  shuns = 0
+  /* The breath it has left on a rope, 1 to 0. */
+  wind = 1
   readonly pose: Pose
   readonly draws: Draws
   private t: number
@@ -69,6 +93,34 @@ export class Beast implements Cell {
 
   get young(): boolean {
     return this.mother !== null
+  }
+
+  /* How often it wants to be fed before it knows him: once, if its kind goes after whoever feeds it. */
+  get needs(): number {
+    return this.kind.quirk === 'follows' ? 1 : WINS.least + (this.beat > 1 ? 1 : 0)
+  }
+
+  get tame(): boolean {
+    return this.fed >= this.needs
+  }
+
+  /* Off the ground, so fast. */
+  jumps(v: number): void {
+    this.rises = v
+  }
+
+  get aloft(): boolean {
+    return this.up > 0 || this.rises > 0
+  }
+
+  private falls(dt: number): void {
+    if (this.aloft) {
+      this.rises -= MOVES.pull * dt
+      this.up = Math.max(0, this.up + this.rises * dt)
+      if (this.up === 0) {
+        this.rises = 0
+      }
+    }
   }
 
   begin(does: Does, lasts: number): void {
@@ -123,6 +175,15 @@ export class Beast implements Cell {
     Object.assign(this.gets, { least: Infinity, idle: 0 })
   }
 
+  /* How far its head is turned: to what it heeds, or about it when it looks up. */
+  private turned(): number {
+    const { heeds } = this
+    if (heeds !== null) {
+      return clamp(turnTo(this.yaw, wayTo(this, heeds)), -1.25, 1.25)
+    }
+    return this.does === 'look' && !this.dead ? Math.sin(this.t * 0.9 * this.beat) * 0.9 : 0
+  }
+
   /* How it holds itself follows what it does, a little behind. */
   holds(dt: number, { high, sunk }: { high: number; sunk: number }): void {
     const { pose, kind: { plan, built }, does } = this
@@ -131,7 +192,15 @@ export class Beast implements Cell {
     this.t += dt
     this.high += (high - this.high) * (1 - Math.exp(-dt * MOVES.rises))
     this.sunk = near(this.sunk, sunk, dt * 8)
-    pose.yaw = this.yaw
+    this.falls(dt)
+    this.wet = Math.max(0, this.wet - dt)
+    this.shuns -= dt
+    if (this.led?.is !== 'rope') {
+      this.wind = Math.min(1, this.wind + dt * MOVES.winds)
+    }
+    pose.yaw = this.yaw + (this.wet > 0 ? Math.sin(this.t * MOVES.shakes) * 0.22 * Math.min(1, this.wet) : 0)
+    pose.fallen = near(pose.fallen, this.down ? 1 : 0, dt * (this.down ? MOVES.falls : MOVES.stands))
+    pose.tied = this.tame && !this.young
     pose.going = clamp(this.speed / (walk * 0.55))
     pose.run = smooth(STRIDE.from, STRIDE.to, this.speed / run)
     const stride = built.legs === 6 ? STRIDE.crawl : mix(STRIDE.walk, STRIDE.run, pose.run)
@@ -139,13 +208,11 @@ export class Beast implements Cell {
     pose.lies = near(pose.lies, does === 'lie' ? 1 : 0, dt * MOVES.lies)
     const down = does === 'graze' || does === 'drink' ? 1 : does === 'lie' && this.lasts < 9 ? 0.55 : 0
     pose.low = near(pose.low, down, dt * (down > pose.low ? MOVES.low : MOVES.up))
-    const { heeds } = this
-    const aside = heeds === null ? (does === 'look' ? Math.sin(this.t * 0.9 * this.beat) * 0.9 : 0) : clamp(turnTo(this.yaw, wayTo(this, heeds)), -1.25, 1.25)
-    pose.look += (aside - pose.look) * (1 - Math.exp(-dt * MOVES.look))
-    pose.breath = Math.sin(this.t * (1.6 + pose.run * 5))
-    pose.chews = down === 1 ? Math.max(0, Math.sin(this.t * 7 * this.beat)) : 0
+    pose.look += (this.turned() - pose.look) * (1 - Math.exp(-dt * MOVES.look))
+    pose.breath = Math.sin(this.t * (1.6 + pose.run * 5 + (1 - this.wind) * 6)) * (this.dead ? 0 : 1 + (1 - this.wind) * 1.6)
+    pose.chews = down === 1 && !this.dead ? Math.max(0, Math.sin(this.t * 7 * this.beat)) : 0
     const flicks = Math.sin(this.t * 0.45 * this.beat) > 0.55
-    pose.wag = flicks ? Math.sin(this.t * 7) : Math.sin(this.t * 0.8) * 0.25
-    pose.blinks = (this.t * this.beat) % 3.7 < 0.13 || (does === 'lie' && this.lasts < 9 && heeds === null)
+    pose.wag = this.wet > 0 || this.led?.is === 'comes' ? Math.sin(this.t * 11) : flicks ? Math.sin(this.t * 7) : Math.sin(this.t * 0.8) * 0.25
+    pose.blinks = this.dead || (this.t * this.beat) % 3.7 < 0.13 || (does === 'lie' && this.lasts < 9 && this.heeds === null)
   }
 }

@@ -31,7 +31,7 @@ function visit() {
   folk.minds = (dt, who) => r.line.souls.minds(dt, who)
   r.line.souls.arrive(folk.all)
   const { line } = r
-  line.living = { folk: () => folk.all, boats: () => folk.places.flatMap((k) => k.boats) }
+  line.living = { folk: () => folk.all, boats: () => folk.places.flatMap((k) => k.boats), beasts: () => [] }
   r.run(0.1)
   /* He stands on dry land some way from it and looks at it. */
   const faces = (at: Cell, off: number): void => {

@@ -31,7 +31,7 @@ const poolSight = (at: { x: number; y: number }, kind: Pool, cover: Sight['cover
 })
 
 /* What is in it. */
-const HOLDS: Record<Exclude<Load, 'iron' | 'hoops' | 'glove' | 'line' | Piece>, Pool> = { water: 'water', jar: 'water', green: 'green', sheaf: 'green' }
+const HOLDS: Record<Exclude<Load, 'iron' | 'hoops' | 'glove' | 'line' | Piece>, Pool> = { water: 'water', jar: 'water', green: 'green', sheaf: 'green', gourd: 'green' }
 
 function thingSight(k: Thing, y: number): Sight {
   const at = { x: k.col, y: y - (k.air?.z ?? 0) - 2 }

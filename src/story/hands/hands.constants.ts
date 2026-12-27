@@ -15,6 +15,9 @@ export const AHEAD = [10, 20, 30] as const
 export const HOME = 90
 export const BOARDS = 18
 
+/* Whether E is for a beast by him or for something else: a thing he looks at counts as so many cells nearer, and he has turned away from what he looks at so much less straight. `at`: he looks at it itself, with the water all round it. What is `under` his boots he looks at always. */
+export const LOOKS = { by: 6, plain: 0.7, at: 0.9, under: 2 } as const
+
 /* Cells a second a second, how a thing springs up from the ground, and how fast the deep sea gives iron back. */
 export const FALL = { pull: 95, bounce: 0.34, slide: 0.55, soft: 26, deep: 52, blunt: 0.4, step: 3, gentle: 48 } as const
 
@@ -35,7 +38,7 @@ export const GREW = { ring: 40, wide: 78 } as const
 
 /* What a plate mends, and what the hatch takes of what is brought. */
 export const PLATE = { mends: 0.5, whole: 0.9 } as const
-export const GIVES = { water: { air: 0.34, fuel: 0.04 }, green: { air: 0.8, fuel: 0 }, jar: { air: 0.5, fuel: 0.1 }, sheaf: { air: 0.4, fuel: 0.2 } } as const
+export const GIVES = { water: { air: 0.34, fuel: 0.04 }, green: { air: 0.8, fuel: 0 }, jar: { air: 0.5, fuel: 0.1 }, sheaf: { air: 0.4, fuel: 0.2 }, gourd: { air: 0.4, fuel: 0.1 } } as const
 
 /* The gap all round a plate set on her, corner by corner and back to the first, and how long a closed one is still seen. */
 export const SEAM_WAY = [[-9, -4], [-8, 1], [-5, 4], [0, 5], [5, 4], [8, 1], [9, -4], [-9, -4]] as const

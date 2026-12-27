@@ -12,7 +12,8 @@ import { hangOf, placeOf } from './spot'
 import { footSpots } from './view/ship/lander'
 
 /* Nothing of the ground she leaves comes with her. */
-export function leave({ works, villages, puffs, tracks, danger, rivers, shores, beasts }: LandScene): void {
+export function leave({ works, villages, puffs, tracks, danger, rivers, shores, beasts, dealings }: LandScene): void {
+  dealings.leave()
   beasts.leave()
   rivers.leave()
   shores.leave()
@@ -35,6 +36,7 @@ export function take(scene: LandScene, ground: Ground, fresh: boolean): void {
     works.rebuilt(ground.hamlets)
     danger.rebuilt()
     scene.beasts.rebuilt(ship)
+    scene.dealings.settles()
   } else {
     arrive(scene, ground, fall)
     works.line.souls.arrive(villages.folk.all)
@@ -44,6 +46,7 @@ export function take(scene: LandScene, ground: Ground, fresh: boolean): void {
     ship.col = col
     ship.row = row
     settleBeasts(scene, ground, fall)
+    scene.dealings.settles()
   }
   if (works.bench.yard.key !== null) {
     scene.rivers.arrive(ground, works.bench.yard.key, fresh)

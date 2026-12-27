@@ -36,7 +36,7 @@ export class Pose {
     this.was = t
     const to = (now: number, goal: number, eager: number): number => mix(now, goal, 1 - Math.exp(-dt * eager))
     this.yaw += turnTo(this.yaw, wayOf(q)) * (1 - Math.exp(-dt * EASE.turn))
-    this.going = to(this.going, q.gait > 0 || q.climb > 0 ? 1 : 0, GAIT.eager)
+    this.going = to(this.going, !q.sits && (q.gait > 0 || q.climb > 0) ? 1 : 0, GAIT.eager)
     if (q.gait > 0) {
       this.phase = q.gait
     }

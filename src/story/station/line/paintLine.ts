@@ -12,7 +12,10 @@ import type { StationLine } from './stationLine'
 /* The ring on what the hook would take, the hook, and the reel at his hip; from afar each floating thing is one dot of its colour. */
 const RING = { r: 7, off: 4, turns: 0.6, arcs: 4, gap: 0.62, phases: 32, a: 0.95 } as const
 const HOOK = { shaft: 5, barb: 4, wide: 0.75 } as const
-const REEL = { side: 4, down: 2, cells: 8, r: 2.3 } as const
+const REEL = { side: 4, down: 2, core: 1.4, dim: 0.4 } as const
+/* Its rim, round from the top: a wheel of rope, no cell of it by itself. */
+const RIM = [[0, -2], [1, -2], [2, -1], [2, 0], [2, 1], [1, 2], [0, 2], [-1, 2], [-2, 1], [-2, 0], [-2, -1], [-1, -2]] as const
+const LIT = RIM.map(([i, j]) => (i + j > 1 ? between(INK.own, INK.shade, REEL.dim) : INK.own))
 const TAUT = 260
 const DOTS: Readonly<Record<string, RGB>> = { crate: [185, 135, 62], panel: [86, 106, 166], girder: [164, 173, 192], drum: [180, 95, 72] }
 
@@ -142,16 +145,13 @@ export function arcs(s: Screen, x: number, y: number, r: number, turned: number,
 }
 
 /* On his hip: as much of its rim shines as is wound up again. X, Y is his middle in the picture. */
-export function paintReel(s: Screen, X: number, Y: number, { turn, left }: { turn: number; left: boolean }, { full, clicks }: { full: number; clicks: number }): void {
+export function paintReel(s: Screen, X: number, Y: number, { turn, left }: { turn: number; left: boolean }, { full, clicks }: { full: number; clicks: number }, a = 1): void {
   const [i, j] = [left ? REEL.side : -REEL.side, REEL.down]
   const [c, n] = [Math.cos(turn), Math.sin(turn)]
   const [x, y] = [Math.round(X + i * c - j * n), Math.round(Y + i * n + j * c)]
-  s.disc(x, y, REEL.r, INK.dark)
-  s.ink(x, y, full >= 1 ? INK.taut : INK.shade)
-  for (let k = 0; k < REEL.cells; k++) {
-    const a = (k / REEL.cells) * TAU - TAU / 4
-    s.ink(Math.round(x + Math.cos(a) * REEL.r), Math.round(y + Math.sin(a) * REEL.r), k / REEL.cells < full ? INK.own : INK.shade)
-  }
+  s.disc(x, y, REEL.core, INK.dark, a)
+  s.ink(x, y, full >= 1 ? INK.taut : INK.shade, a)
+  RIM.forEach(([p, q], k) => s.ink(x + p, y + q, k / RIM.length < full ? LIT[k] : INK.shade, a))
   if (clicks > 0) {
     s.glow(x, y, 6, INK.own, 0.5, 3)
   }

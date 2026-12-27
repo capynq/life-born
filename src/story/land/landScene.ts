@@ -3,6 +3,7 @@ import { mix, smooth } from '../base/math'
 import { Soft } from '../base/soft'
 import { Beasts } from '../beasts/beasts'
 import { companyOf } from '../beasts/company'
+import { Dealings } from '../beasts/dealings'
 import { Danger } from '../danger/danger'
 import { Deeds } from '../deeds/deeds'
 import { DEEDS } from '../deeds/deeds.constants'
@@ -28,7 +29,6 @@ import { Spread } from './spread'
 import { HandTable } from '../hands/table'
 import { Works } from '../hands/works'
 import type { Guests } from '../village/folk/day/day'
-import type { Person } from '../village/folk/person'
 import { FolkAnswers } from '../village/meet/answers'
 import { heardOf } from '../village/sight'
 import { Villages } from '../village/villages'
@@ -93,6 +93,7 @@ export class LandScene implements Scene {
   readonly puffs = new Puffs()
   readonly tracks = new Tracks()
   readonly beasts = new Beasts(this.here, this.puffs, this.tracks)
+  readonly dealings: Dealings
   readonly lands: Lands
   readonly villages: Villages
   readonly voyage: Voyage
@@ -136,20 +137,21 @@ export class LandScene implements Scene {
     this.beasts.wreck = () => this.works.bench.yard.wreck
     this.table = new HandTable(this.works.bench, this.works.hands.loose)
     this.glass = new Glass(this.works, ports.input)
-    this.shores = new Shores(this.here, this.villages.folk, (who, by) => this.wrong(who, by, true))
+    this.shores = new Shores(this.here, this.villages.folk, ({ home }, by) => this.remembers(home.hamlet.hearth, by, true))
     this.works.hands.answerers.add(new RiverAnswers(this.here, this.rivers, this.lean))
-    this.works.hands.answerers.add(new FolkAnswers(this.here, this.villages.folk, (who, by, careless) => this.wrong(who, by, careless)))
+    this.works.hands.answerers.add(new FolkAnswers(this.here, this.villages.folk, ({ home }, by, careless) => this.remembers(home.hamlet.hearth, by, careless)))
     this.danger = new Danger({ works: this.works, deeds: this.deeds, calm: ports.calm, year: () => this.news.year, folk: () => this.villages.folk.all })
     const { folk } = this.villages
     folk.minds = (dt, who) => this.works.line.souls.minds(dt, who) || this.danger.minds(dt, who)
-    this.works.line.living = { folk: () => folk.all, boats: () => folk.places.flatMap((k) => k.boats) }
+    this.works.line.living = { folk: () => folk.all, boats: () => folk.places.flatMap((k) => k.boats), beasts: () => this.dealings.ropes.all() }
+    this.dealings = new Dealings(this.beasts, this.works, this.afoot, () => this.news.year, (hearth, by) => this.remembers(hearth, by, false))
   }
 
-  /* Harm to one who lives here is the village's to remember, by its fire. */
-  private wrong({ home }: Person, by: By, careless: boolean): void {
+  /* Harm to one who lives here, or lives by them, is the village's to remember, by its fire. */
+  private remembers({ col, row }: Cell, by: By, careless: boolean): void {
     const ground = this.works.bench.yard.key
     if (ground !== null) {
-      this.deeds.add({ ground, col: home.hamlet.hearth.col, row: home.hamlet.hearth.row, what: 'hurt', by, year: this.news.year, size: careless ? DEEDS.careless : DEEDS.hurt })
+      this.deeds.add({ ground, col, row, what: 'hurt', by, year: this.news.year, size: careless ? DEEDS.careless : DEEDS.hurt })
     }
   }
 
@@ -228,7 +230,8 @@ export class LandScene implements Scene {
     }
     this.lands.step(dt, this.news.prep, this.ship, this.news.turn)
     this.villages.step(dt, this.guests, this.board.dream, this.board.sleep.asleep)
-    this.beasts.step(dt, companyOf(this.guests, this.danger))
+    this.beasts.step(dt, companyOf(this.guests, this.danger, this.works.hands.torch.flame !== null))
+    this.dealings.step(dt, this.board.sleep.asleep)
     this.rivers.step(dt, this.spread.shown(this.news), this.phase === 'foot' ? this.afoot.pilot : null)
     this.shores.step(dt, this.rivers.live)
     this.starless.step(this.news.star === 'burns' ? 0 : 1, dt)
@@ -365,6 +368,9 @@ export class LandScene implements Scene {
 
   private foot(dt: number, told: Will): Trim {
     const will = this.voyage.seeks(told) ? { ...told, click: null } : told
+    if (this.dealings.rides(will, this.ports.input)) {
+      return { ...STILL, door: 1 }
+    }
     if (isFree(this.afoot, this.works) && this.lean.step(dt, this.rivers.stone, will, this.ports.input, this.afoot.pilot)) {
       this.works.hands.drop()
       return { ...STILL, door: 1 }

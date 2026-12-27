@@ -4,7 +4,7 @@ import { apart, offBy, ringSearch } from '../../village/lay/lie'
 import { wayTo, type Beast } from './beast'
 import { isOpen, stands, type Land } from './footing'
 import { wayOff } from './fright'
-import { HERD, TURNS_S } from './herd.constants'
+import { FOOTING, HERD, TURNS_S } from './herd.constants'
 
 /* Each lets go of where it was going, and soon finds another thing to do. */
 export const letGo = (beasts: readonly Beast[]): void => beasts.forEach((k) => {
@@ -72,4 +72,18 @@ export const beside = (mother: Beast, land: Land): Cell => {
   const own = offBy(mother, HERD.beside, 2)
   const good = (c: Cell): boolean => stands(land, c) && isOpen(land, mother, c)
   return good(own) ? own : (ringSearch(mother, 1.5, HERD.beside, (c) => apart(c, mother) > 3 && good(c)) ?? { col: mother.col, row: mother.row })
+}
+
+/* The one in the midst of them. */
+export const leadOf = (beasts: readonly Beast[], mid: Cell): Beast => beasts.reduce((a, k) => (k.mother === null && apart(k, mid) < apart(a, mid) ? k : a))
+
+/* Where none can be, in deep water or under her as she comes down, it makes for the nearest good ground. */
+export function saves(dt: number, who: Beast, land: Land, run: number): void {
+  who.refuge ??= ringSearch(who, 3, FOOTING.refuge, (c) => stands(land, c))
+  if (who.does !== 'flee') {
+    who.begin('walk', 1)
+  }
+  who.heeds = null
+  who.bears = who.refuge === null ? null : wayTo(who, who.refuge)
+  who.go(dt, run * 0.6, () => true)
 }

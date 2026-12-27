@@ -1,6 +1,6 @@
 import type { Hands } from '../../hands/hands'
 import type { Reach } from '../../hands/weld/seam'
-import { otherTool, toolTaken } from '../../hands/press/empty'
+import { otherTool, toolTaken } from '../../hands/press/tool'
 import { isBall } from '../../hands/things/load'
 import { seenAt } from '../../hands/bench'
 import { INK, LINE as PIECE } from '../../line/line.constants'
@@ -18,7 +18,7 @@ import { Aim, type Living, type Ringed } from './aim'
 import { brakes, Drag } from './heavy/drag'
 import { Drifts } from './heavy/drifts'
 import type { Haul } from './haul'
-import { EDGED, HAND, HAUL, LINE } from './line.constants'
+import { EDGED, HAND, HAUL, LINE, STRUGGLE } from './line.constants'
 import { Ride } from './ride'
 import { Souls } from './souls'
 
@@ -35,7 +35,7 @@ export class GroundLine {
   readonly drifts: Drifts
   readonly souls: Souls
   /* Who lives here and what they paddle. */
-  living: Living = { folk: () => [], boats: () => [] }
+  living: Living = { folk: () => [], boats: () => [], beasts: () => [] }
   /* What the hook sits in and the rope between. */
   held: Held | null = null
   /* How wide the picture is: nothing beyond it is ringed. */
@@ -55,7 +55,7 @@ export class GroundLine {
 
   constructor(readonly hands: Hands) {
     const { bench } = hands
-    const living: Living = { folk: () => this.living.folk(), boats: () => this.living.boats() }
+    const living: Living = { folk: () => this.living.folk(), boats: () => this.living.boats(), beasts: () => this.living.beasts() }
     this.drag = new Drag(hands)
     this.drifts = new Drifts(bench.here, (at) => bench.yard.things.some((k) => Math.abs(k.col - at.col) < 26 && Math.abs(k.row - at.row) < 20))
     this.souls = new Souls(bench.here, bench.tracks, (who) => this.hands.loose.cheer({ x: who.col, y: seenAt(bench.here, who) - 9 }, who.row + 1, 10, 28, INK.own))
@@ -155,6 +155,7 @@ export class GroundLine {
     this.drag.step(dt)
     springs.lined = this.worn
     this.hands.shoots = this.worn ? this.fires : null
+    this.hands.bench.pilot.reel = this.worn ? this.shot : null
     if (!this.worn) {
       return false
     }
@@ -309,9 +310,14 @@ export class GroundLine {
     Object.assign(near, { x: pilot.col, y: pilot.row / FORE, vx: pilot.vx, vy: pilot.vy })
     const d = swing.apart || 1
     const away = push.x * (near.x - far.x) + push.y * (near.y - far.y) > 0.2 * d
-    const wants = away ? 0 : HAUL.in / (1 + haul.mass * HAUL.weighs)
+    const runs = haul.strives?.(dt, pilot, away) ?? null
+    const wants = away || runs !== null ? 0 : HAUL.in / (1 + haul.mass * HAUL.weighs)
     held.reel += (wants - held.reel) * (1 - Math.exp(-dt * HAUL.eases))
-    brakes(far, haul.holds() * dt)
+    if (runs === null) {
+      brakes(far, haul.holds() * dt)
+    } else {
+      drags(dt, swing, runs, pilot)
+    }
     swing.pull(dt, held.reel, HAUL.least + haul.r, LINE.far)
     this.drag.moves(dt, haul, far)
     const by = swing.short()
@@ -381,4 +387,16 @@ function follow(k: Ringed): void {
   const at = k.is === 'haul' ? k.haul.what : k.is === 'folk' ? k.who : k
   k.col = at.col
   k.row = at.row
+}
+
+/* It runs, and he at the other end of the rope runs after it, if he will or not. */
+function drags(dt: number, { far, tight }: Swing, { vx, vy }: { vx: number; vy: number }, pilot: { vx: number; vy: number }): void {
+  const ease = 1 - Math.exp(-dt * STRUGGLE.eases)
+  far.vx += (vx - far.vx) * ease
+  far.vy += (vy - far.vy) * ease
+  if (tight > STRUGGLE.tight) {
+    const pull = 1 - Math.exp(-dt * STRUGGLE.drags)
+    pilot.vx += (vx - pilot.vx) * pull
+    pilot.vy += (vy - pilot.vy) * pull
+  }
 }

@@ -10,6 +10,12 @@ const RIGHT = -1
 /* The push glove: how far up his arm it goes, how thick its cuff and its fist are, and how large the lamp in it. */
 const GAUNTLET = { up: 0.45, cuff: 1.62, fist: 1.6, lamp: 0.62 } as const
 
+/* The reel on his belt, a little to his right, as on the small one: where, how thick, which way its face looks, and from its middle to its rim: the lamp, the rope, a dark gap, the rim. */
+const REEL = { l: -1.2, f: 2.1, r: 1.95, to: -0.42, lamp: 0.2, rope: 0.6, gap: 0.09, rim: 0.93, coils: 24 } as const
+
+/* On the back of a beast: how far out his knees and boots are, and how far ahead and down. */
+const ASTRIDE = { wide: 1.7, knee: 2.2, foot: 1.2, hangs: 4.2 } as const
+
 /* He from near, limb by limb; the places are the ones the small drawing has. */
 export class Hero {
   /* The way he looks and his left, over the ground. */
@@ -20,16 +26,19 @@ export class Hero {
   private drop = 0
 
   draw(k: Puppet, q: Pilot, pose: Pose): void {
-    const walks = pose.going * (q.climb > 0 && !q.aloft ? 0 : 1)
+    const walks = q.sits ? 0 : pose.going * (q.climb > 0 && !q.aloft ? 0 : 1)
     const swing = Math.sin(pose.phase * TAU)
     const yaw = pose.yaw + swing * GAIT.sway * walks
     this.c = Math.cos(yaw)
     this.n = Math.sin(yaw)
-    this.lift = q.springs ? (q.aloft ? 3 : 2 - q.bend) : 0
+    this.lift = q.springs && !q.sits ? (q.aloft ? 3 : 2 - q.bend) : 0
     this.bow = pose.bend * 1.05 + pose.spent * 0.75 + (q.aloft ? 0.18 * pose.trail : 0) + 0.07 * walks
     this.drop = pose.bend * 1.6 + pose.spent * 1.1 - Math.abs(swing) * -GAIT.bob * walks * 0.6 - (1 - Math.abs(swing)) * GAIT.bob * walks
     this.legs(k, q, pose, walks)
     this.trunk(k, pose)
+    if (q.reel !== null) {
+      this.reel(k, q.reel.full)
+    }
     this.arms(k, q, pose, walks)
     this.helmet(k, q, pose)
   }
@@ -48,6 +57,10 @@ export class Hero {
   }
 
   private legs(k: Puppet, q: Pilot, pose: Pose, walks: number): void {
+    if (q.sits) {
+      this.astride(k)
+      return
+    }
     const climbs = q.climb > 0 && !q.aloft
     for (const side of [1, -1]) {
       const a = pose.phase * TAU + (side > 0 ? 0 : Math.PI)
@@ -69,6 +82,17 @@ export class Hero {
       if (q.springs) {
         this.hoop(k, wide, raised, ahead + 0.3, q)
       }
+    }
+  }
+
+  /* His knees at its flanks, his boots down on either side of it. */
+  private astride(k: Puppet): void {
+    for (const side of [1, -1]) {
+      const knee = this.at(side * (hips + ASTRIDE.wide), hip - 0.6, ASTRIDE.knee)
+      const foot = this.at(side * (hips + ASTRIDE.wide + 0.3), hip - ASTRIDE.hangs, ASTRIDE.foot)
+      k.limb(this.at(side * hips, hip, 0), knee, leg + 0.15, leg, STUFF.suit)
+      k.limb(knee, foot, leg, leg - 0.15, STUFF.suit)
+      k.limb(foot, { ...this.at(side * (hips + ASTRIDE.wide + 0.4), hip - ASTRIDE.hangs - 0.3, ASTRIDE.foot + 1.5) }, boot + 0.15, boot * 0.92, STUFF.boot)
     }
   }
 
@@ -115,6 +139,25 @@ export class Hero {
     k.limb(this.over(-1.2, hip + 0.9, -2.9), this.over(1.2, hip + 0.9, -2.9), 0.9, 0.9, STUFF.steel)
   }
 
+  /* As much of its rim shines as is wound up again. */
+  private reel(k: Puppet, full: number): void {
+    const [al, af] = [Math.sin(REEL.to), Math.cos(REEL.to)]
+    k.ball(this.over(REEL.l, hip + 0.5, REEL.f), REEL.r, 1, STUFF.steel, this.turned((l, u, f) => {
+      const side = l * af - f * al
+      const far = Math.hypot(side, u)
+      if (l * al + f * af < 0 || far > REEL.rim) {
+        return null
+      }
+      if (far > REEL.rope + REEL.gap) {
+        return (Math.atan2(side, u) / TAU + 1) % 1 < full ? STUFF.wound : null
+      }
+      if (far < REEL.lamp) {
+        return full >= 1 ? STUFF.lamp : STUFF.joint
+      }
+      return far > REEL.lamp + REEL.gap + (REEL.rope - REEL.lamp - REEL.gap) * full ? STUFF.drum : Math.sin(far * REEL.coils) > -0.3 ? STUFF.rope : STUFF.boot
+    }))
+  }
+
   private arms(k: Puppet, q: Pilot, pose: Pose, walks: number): void {
     const climbs = q.climb > 0 && !q.aloft
     const { hold } = pose
@@ -130,7 +173,9 @@ export class Hero {
       toward(this.at(side * 1.5, 2.2, 5 + Math.sin(pose.bend * 9) * 0.3), pose.bend)
       toward(this.at(side * 2.1, 4.6 - this.drop * 0.3, 2.2), pose.spent)
       toward(this.over(side * 4.2, 19.5, 0.6), pose.up)
-      if (climbs) {
+      if (q.sits) {
+        toward(this.at(side * 1.5, hip + 2.6, 3.8), 1)
+      } else if (climbs) {
         toward(this.at(side * 1.7, 12.5 + Math.sin(q.gait * TAU) * side * 1.6, 2.6), 1)
       }
       if (q.aloft) {

@@ -19,6 +19,8 @@ export interface Haul {
   /* So hard the ground or the water holds it back. */
   holds(): number
   may(col: number, row: number): boolean
+  /* It has a will of its own: so fast it runs from him now, `leans` as he pushes against it. */
+  strives?(dt: number, from: Cell, leans: boolean): { vx: number; vy: number } | null
   /* It is there now, on its way with such a speed. */
   goes(col: number, row: number, vx: number, vy: number, dt: number): void
   /* Whether it is still there to be held. */

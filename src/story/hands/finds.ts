@@ -11,6 +11,12 @@ export interface GroundKey {
   spot: number
 }
 
+/* What is gone from it, and the year its fruit last grew. */
+interface Taken<T> extends GroundKey {
+  ids: T
+  grew?: number
+}
+
 /* Where the old ship lies. Its cell of the map is -1 until her world was seen from near. */
 export interface WreckPlace {
   slot: number
@@ -27,7 +33,7 @@ export interface Seen {
 
 /* What a save keeps of all she found. */
 export interface FindsState {
-  taken: (GroundKey & { ids: number[] })[]
+  taken: Taken<number[]>[]
   wreck: WreckPlace | null
   /* The parts of the old ship that were looked at, and whether she was seen whole. */
   told: string[]
@@ -51,7 +57,7 @@ const same = (a: GroundKey, b: GroundKey): boolean => a.sysId === b.sysId && a.s
 
 /* What was found and taken, for as long as the story lasts: what is gone from a ground stays gone. */
 export class Finds {
-  private readonly taken: (GroundKey & { ids: Set<number> })[]
+  private readonly taken: Taken<Set<number>>[]
   private readonly wreck: WreckPlace | null
   private readonly parts: Set<string>
   private readonly seen: Seen[]
@@ -154,12 +160,26 @@ export class Finds {
     if (id < 0) {
       return
     }
-    const known = this.taken.find((k) => same(k, key))
+    this.of(key).ids.add(id)
+  }
+
+  private of(key: GroundKey): Taken<Set<number>> {
+    let known = this.taken.find((k) => same(k, key))
     if (known === undefined) {
-      this.taken.push({ ...key, ids: new Set([id]) })
-    } else {
-      known.ids.add(id)
+      known = { ...key, ids: new Set() }
+      this.taken.push(known)
     }
+    return known
+  }
+
+  /* Whether more than `lasts` years went by there since fruit last grew: then it does now. */
+  ripens(key: GroundKey, year: number, lasts: number): boolean {
+    const ground = this.of(key)
+    const ripe = year - (ground.grew ?? year) > lasts
+    if (ripe || ground.grew === undefined) {
+      ground.grew = year
+    }
+    return ripe
   }
 
   /* It lies on that ground again. */

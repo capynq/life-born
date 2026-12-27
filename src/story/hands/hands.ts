@@ -19,9 +19,10 @@ import { HullSpots, type Goal } from './hullSpots'
 import { GIVEN, isBall, NO_ID, type Item, type Thing } from './things/load'
 import { Loose } from './things/loose'
 import { Nearby } from './things/nearby'
-import { keyTool, pressEmpty } from './press/empty'
+import { pressEmpty } from './press/empty'
 import { pressLaden } from './press/laden'
 import { reachOf, type Deed } from './press/reach'
+import { toolDeed } from './press/tool'
 import { Pushed } from './things/pushed'
 import { Seam, type Reach } from './weld/seam'
 import { Torch } from './weld/torch'
@@ -45,8 +46,10 @@ export class Hands {
   readonly either = new Either()
   readonly palm: Palm
   errand: Errand | null = null
-  /* The line on his belt: F is its when nothing else answers it. Null while he has none. */
+  /* Shoots the line on his belt. With the line in hand F does it, save for a seam in reach or what falls on him (`press/tool.ts`). Null while he has none. */
   shoots: (() => void) | null = null
+  /* What lives here and lets him up on its back. Null where there is none. */
+  mounts: (() => (Deed & { at: Cell }) | null) | null = null
   /* What E would do now. */
   ringed: Deed | null = null
   /* A key's deed has set him going in this step. */
@@ -315,7 +318,7 @@ export class Hands {
     let did = r.pressed && !this.busy && this.deed()
     if (r.tooled === true && !this.busy) {
       this.errand = null
-      keyTool(this)
+      toolDeed(this).run()
       did = true
     }
     this.use.step(dt, r)

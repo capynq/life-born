@@ -71,7 +71,7 @@ export class Landings implements Scene {
   private renewed = 0
   private nowS = 0
 
-  /* The overlay shows the tool in hand beside its key; out on a hull that is what the key does there. */
+  /* The overlay shows the tool in hand beside its key; out on a hull that is what the key does there. On the back of a beast it does nothing. */
   gear: Tells['gear']
   idle: Key | null = null
 
@@ -196,7 +196,7 @@ export class Landings implements Scene {
     const out = post?.out === true
     const tool = out ? toolOut(post) : this.land.phase === 'foot' ? this.land.works.line.tool : null
     this.gear = tool ?? gear
-    this.idle = out && tool === null ? 'f' : null
+    this.idle = out ? (tool === null ? 'f' : null) : this.land.afoot.pilot.sits ? 'f' : null
     this.told.step(dt)
     if (this.world !== null) {
       this.ports.scene.voice?.rest()

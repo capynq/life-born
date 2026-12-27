@@ -5,7 +5,7 @@ import { Still } from '../base/still'
 import type { Lore } from '../lore/lore'
 import type { Act, Cue, Place, ReelSeen, Tells } from './cue'
 import { Reel } from './film/reel'
-import { COMES, FADES, LEADS, LINE, LINES, MANNERS, REEL_SIGN, THERE, type Key, type Sign, type Told, type Way } from './hints.constants'
+import { COMES, FADES, LEADS, LINE, LINES, MANNERS, REEL_SIGN, type Key, type Sign, type Told, type Way } from './hints.constants'
 import { keyWay, mouseWay, signOf } from './manner'
 import { paintHint, paintLine } from './paintHints'
 import { AT_HAND, BRINGS, DONE_WITH, KEY, KNOWS, RELIEF } from './road/road.constants'
@@ -103,7 +103,8 @@ export class Hints {
     const want = near ?? far
     /* The key of what he needs says it all: her row of what she lacks waits for it. */
     scene.talk?.tipped(this.road.speaks || want?.need !== undefined)
-    this.show(dt, want, tip !== null)
+    /* Another tool is only taken in hand: that has no moving picture. */
+    this.show(dt, want, tip !== null && tip.first === undefined)
     this.reel.step(dt)
     /* The line says the new place's keys at once: only its going is soft. */
     if (place !== 'none' || this.line.x < 0.06) {
@@ -162,13 +163,13 @@ export class Hints {
   }
 
   private wayOf(cue: Cue): Way {
-    const way = this.afar(cue) ? THERE : keyWay(cue)
+    const way = keyWay(cue)
     const { key } = mouseWay(cue)
     return this.hand.mouse && key !== way.key ? { ...way, or: key } : way
   }
 
   private one(s: Screen, cue: Cue, a: number): void {
-    const own = cue.makes === undefined ? MANNERS[cue.act].sign : COMES[cue.makes]
+    const own = cue.first?.sign ?? (cue.makes === undefined ? MANNERS[cue.act].sign : COMES[cue.makes])
     paintHint(s, cue, this.wayOf(cue), this.afar(cue) ? LEADS[cue.act] ?? own : own, a, this.t)
   }
 }

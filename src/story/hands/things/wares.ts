@@ -3,7 +3,7 @@ import { NearScreen } from '../../land/near/nearScreen'
 import { LINE, WARE_INKS, WARES } from './inks.constants'
 import { nearWare } from './nearLoad'
 
-/* What the peoples of the ground make: a painted jar with a stopper, and a sheaf with its band. */
+/* What the peoples of the ground make: a painted jar with a stopper, and a sheaf with its band; and the fruit that grows where beasts graze. */
 export type Ware = keyof typeof WARES
 
 export function paintWare(p: Screen, kind: Ware, X: number, Y: number): void {

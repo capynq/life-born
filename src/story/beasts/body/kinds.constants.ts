@@ -72,6 +72,9 @@ export const HOOF = '#3b2f35'
 export const NOSE = '#33262c'
 export const EYE = '#17101a'
 
+/* What he ties round the neck of one that knows him. */
+export const CLOTH = '#e8702c'
+
 /* A light a kind has in its marks, seen when it is dark. */
 export const GLOWS = ['#7ff0d8', '#ffd277', '#b79cff', '#8fe0ff'] as const
 

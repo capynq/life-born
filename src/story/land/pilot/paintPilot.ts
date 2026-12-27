@@ -11,7 +11,7 @@ import { NearScreen } from '../near/nearScreen'
 import { pool } from '../view/pool'
 import { shaken } from './nay'
 import type { Pilot } from './pilot'
-import { BODY, GLASS_LIGHT, INKS, LANTERN, LEGS, OUTLINE, SHADOW, SUNK } from './pilot.constants'
+import { ASTRIDE, BODY, GLASS_LIGHT, INKS, LANTERN, LEGS, OUTLINE, SHADOW, SUNK } from './pilot.constants'
 import { FOG, HEAVES, SPENT } from './winded.constants'
 
 const WIDE = 11
@@ -80,10 +80,10 @@ export function paintPilot(p: Screen, q: Pilot, here: Here, t: number, hold: Hol
   const row = Math.round(q.row)
   const sunk = q.climb > 0 ? 0 : SUNK[here.wet(q.col, q.row)]
   const bent = Math.round(q.bend * 4) > 2
-  const legs = q.aloft ? airLegs(q) : LEGS[q.face === 'side' ? 'side' : 'front'][Math.floor(q.gait * 4) % 4]
+  const legs = q.sits ? ASTRIDE[q.face === 'side' ? 'side' : 'front'] : q.aloft ? airLegs(q) : LEGS[q.face === 'side' ? 'side' : 'front'][Math.floor(q.gait * 4) % 4]
   const tucked = STILL_LEGS - legs.length
   const rows = rowsOf(q, legs, bent)
-  if (q.springs) {
+  if (q.springs && !q.sits) {
     rows.push(...springRows(rows[rows.length - 1], q))
   }
   const bob = q.gait > 0 && Math.floor(q.gait * 4) % 2 === 1 ? 1 : 0

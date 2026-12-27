@@ -155,6 +155,8 @@ describe('the line on the ground', () => {
     const { scene, cues, stand } = rig
     const line = { ringed: { is: 'fast', col: 0, row: 0, up: 0 } as object | null }
     Object.defineProperty(scene.works.line, 'ringed', { get: () => line.ringed })
+    rig.hands.gear.wear('line', 'belt1')
+    rig.go(0.1)
     stand({ col: scene.ship.col + 110, row: scene.ship.row + 60 })
     const acts = (): Act[] => cues.cues().map((k) => k.act)
     /* What stands before one who can walk, take, set and weld, and has never been to a station. */

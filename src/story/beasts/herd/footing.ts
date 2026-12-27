@@ -79,3 +79,6 @@ export function wayRound(land: Land, who: Beast, wants: number, sees: number): n
   }
   return wants + turn * side
 }
+
+/* How deep one of so many cells of leg stands in the water. */
+export const sunkIn = (wet: number, leg: number): number => (wet === WET.land ? 0 : wet === WET.shallow ? 1 : wet === WET.knee ? leg * 0.45 : leg * 1.15)

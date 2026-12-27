@@ -195,6 +195,14 @@ test('what he lays down was laid down, with someone near too, and what he hands 
   expect(part(() => hands.lay(true))).toEqual(['give'])
 })
 
+test('no tip is for his own legs and hands while a beast bears him', () => {
+  const { scene, input, pilot } = landed()
+  const acts = (): Act[] => new GroundCues(scene, input, () => undefined).cues().map((k) => k.act)
+  expect(acts().length).toBeGreaterThan(0)
+  pilot.sits = true
+  expect(acts()).toEqual([])
+})
+
 test('people beyond this ground: on foot he is led aboard, to those of this ground he walks', () => {
   withWorker((worker) => {
     const { scene, says, go, input } = landing(worker)
