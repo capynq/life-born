@@ -9,6 +9,7 @@ import { seam } from './closeUp'
 import { BORNE, hero, person } from './figures'
 import { DANGER } from './dangerFilms'
 import { RIVER, type Turned } from '../../river/hints/films'
+import { SWINGS } from '../../land/line/hints/film'
 import { DOCKS } from './sky/dock'
 import { looks } from './sky/looks'
 import { SKIM } from './sky/skim'
@@ -46,7 +47,7 @@ function brings(k: Stage, x: number, to: { x: number; y: number }, from = 0.42, 
 
 export const FILMS: Record<Act | Variant, Film> = {
   dock: DOCKS,
-  line: STATION.hullLine,
+  line: SWINGS,
 
   light: { lasts: 3.2, down: [0.22, 0.8], still: [0.1, 0.6], play: (k) => {
     const goes = k.at(0.3, 0.95)

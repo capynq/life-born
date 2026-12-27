@@ -104,6 +104,7 @@ export class Folk {
       const { door, out } = who.home.hut
       who.put(door)
       who.hidden = true
+      who.swims = false
       who.heed = 0
       who.load = null
       who.bears = null

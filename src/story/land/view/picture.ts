@@ -34,6 +34,7 @@ import type { Hold } from '../near/figure/pose'
 import type { Phase } from '../landScene'
 import type { Fall, LandPorts, News } from '../ports'
 import type { Spread } from '../spread'
+import { holdOf } from '../line/paintGround'
 import { paintDark } from './dark'
 import { paintFeet, paintWay } from './hints'
 import type { Patch } from './groundView'
@@ -267,6 +268,10 @@ export class Picture {
     const feet = here.y(pilot.row, pilot.col) - pilot.climb
     if (glass.hand !== null) {
       return { x: glass.hand.x - here.x(pilot.col), up: feet - glass.hand.y, flame: false, palm: false }
+    }
+    const rope = holdOf(this.scene.works.line)
+    if (rope !== null) {
+      return rope
     }
     const palm = hands.palm.worn ? palmOf(hands.palm) : null
     if (palm !== null) {

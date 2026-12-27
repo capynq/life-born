@@ -116,7 +116,7 @@ export class LandScene implements Scene {
     this.way = new Descent(ports.calm)
     this.board = new Aboard((year, rate) => ports.runTo(year, this.spread.place, rate), ports.calm)
     this.afoot = new Afoot(this.here, this.ship, this.puffs, this.tracks, (at) => this.spread.wade(at, this.news), ports.finds.lore.grown, ports.calm)
-    this.lands = new Lands(this.here, { landed: (g, fresh) => take(this, g, fresh), slept: (a) => this.board.dream.take(a), dried: (g) => this.villages.arrive(g), rivers: (world, all) => this.rivers.asked(world, all) }, ports.finds.gifts)
+    this.lands = new Lands(this.here, { landed: (g, fresh) => take(this, g, fresh), slept: (a) => this.board.dream.take(a), dried: (g) => { this.villages.arrive(g); this.works.line.frees() }, rivers: (world, all) => this.rivers.asked(world, all) }, ports.finds.gifts)
     this.villages = new Villages(this.here, this.tracks, this.lands, { calm: ports.calm, puffs: this.puffs })
     this.voyage = new Voyage(this.villages.afar, this.ship, this.afoot, (whose) => beside(this, whose?.hamlet ?? undefined))
     const { needs, finds, gear } = ports
@@ -132,7 +132,9 @@ export class LandScene implements Scene {
     this.works.hands.answerers.add(new RiverAnswers(this.here, this.rivers, this.lean))
     this.works.hands.answerers.add(new FolkAnswers(this.here, this.villages.folk, (who, by, careless) => this.wrong(who, by, careless)))
     this.danger = new Danger({ works: this.works, deeds: this.deeds, calm: ports.calm, year: () => this.news.year, folk: () => this.villages.folk.all })
-    this.villages.folk.minds = (dt, who) => this.danger.minds(dt, who)
+    const { folk } = this.villages
+    folk.minds = (dt, who) => this.works.line.souls.minds(dt, who) || this.danger.minds(dt, who)
+    this.works.line.living = { folk: () => folk.all, boats: () => folk.places.flatMap((k) => k.boats) }
   }
 
   /* Harm to one who lives here is the village's to remember, by its fire. */

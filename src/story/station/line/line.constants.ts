@@ -6,8 +6,8 @@ export const LINE = { reach: 215, far: 320, near: 26, least: 15, mast: 5, tug: 4
 /* So slow he takes hold of a mast that he has drawn himself up to, and so near. */
 export const GRIPS = { near: 22, slow: 105 } as const
 
-/* What the ring is on: looked for so often a second, along so many rays. The way he looks counts by `keys` where a key says it, by `feet` where he stands, by `air` where he only floats. A mast is wanted before a bare hull; one that is ringed stays so until another is so much better. On what holds, a rope shorter than `good` is worth less by `short`. */
-export const AIM = { hz: 15, rays: 40, keys: 1.7, feet: 1.3, air: 0.5, mast: 0.5, scrap: 0.8, load: 0.45, hull: 1.9, led: 1.6, stays: 0.75, over: 18, up: 0.82, along: 0.57, clear: 3, good: 62, short: 2 } as const
+/* What the ring is on: looked for so often a second, and `calm` times while he has a hold, along so many rays. The way he looks counts by `keys` where a key says it, by `feet` where he stands, by `air` where he only floats. A mast is wanted before a bare hull; one that is ringed stays so until another is so much better. On what holds, a rope shorter than `good` is worth less by `short`. */
+export const AIM = { hz: 15, calm: 7, rays: 40, keys: 1.7, feet: 1.3, air: 0.5, mast: 0.5, scrap: 0.8, load: 0.45, hull: 1.9, led: 1.6, stays: 0.75, over: 18, up: 0.82, along: 0.57, clear: 3, good: 62, short: 2 } as const
 
 /* He goes so fast that the view keeps him in its middle; while the line holds, so much of the middle is what it holds. */
 export const VIEW = { fast: 105, held: 0.55 } as const
@@ -15,8 +15,8 @@ export const VIEW = { fast: 105, held: 0.55 } as const
 /* While what he could still bite is in reach, his own line saves him: the lamp waits for so long. */
 export const SAVES_S = 6
 
-/* What floats about a station outside: how many, how far from its mast and over its roof, how they strike, how hard one must be struck to break, how far one goes before it is given up, and how one that is knocked whirls. */
-export const SCRAP = { many: 8, wide: 210, low: 62, high: 175, room: 9, back: 0.55, rubs: 0.92, him: 6, breaks: 150, slow: 7, home: 0.012, far: 900, tries: 40, own: 2.2, spin: 0.5, whirls: 0.03 } as const
+/* What floats about a station outside: how many, how far from its mast and over its roof, how they strike, how hard one must be struck to break, how far one goes before it is given up, how one that is knocked whirls, how far one goes in the open before it is looked at again, and after how long a slow one moves that is farther than `wakes` from him. */
+export const SCRAP = { many: 8, wide: 210, low: 62, high: 175, room: 9, back: 0.55, rubs: 0.92, him: 6, breaks: 150, slow: 7, home: 0.012, far: 900, tries: 40, own: 2.2, spin: 0.5, whirls: 0.03, open: 6, idle: 0.12, wakes: 40 } as const
 
 /* Each kind: how large and how heavy it is beside him, who weighs 1. */
 export const KINDS = { crate: { r: 8, mass: 0.9 }, panel: { r: 9, mass: 0.5 }, drum: { r: 7, mass: 0.7 }, girder: { r: 13, mass: 2.4 } } as const

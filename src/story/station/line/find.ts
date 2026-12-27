@@ -9,6 +9,7 @@ import { FIND } from './line.constants'
 export interface Worn {
   wears(piece: string): boolean
   wear(piece: string, place: Place): boolean
+  readonly hung?: readonly string[]
 }
 
 /* Whoever was here before him left a line: its hook sits in the hull a few steps from where he comes out, and its reel floats at the other end. */
@@ -24,7 +25,7 @@ export class LineFind {
   }
 
   get here(): boolean {
-    return this.gear !== undefined && !this.gear.wears(PIECE)
+    return this.gear !== undefined && !this.gear.wears(PIECE) && this.gear.hung?.includes(PIECE) !== true
   }
 
   /* Where the reel hangs just now. */

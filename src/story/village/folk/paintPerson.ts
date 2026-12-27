@@ -42,6 +42,9 @@ const OWN_ARMS = 2
 /* So far beyond the picture's rim nothing of one, nor of the shadow, is on it. */
 const AWAY = { side: 15, over: 9, under: 20 }
 
+/* One who treads water shows no more than head and arms. */
+const SWIMS = 7
+
 type Ink = (i: number, j: number) => RGB | undefined
 
 const blend = (a: RGB, b: RGB, f: number): RGB => [mix(a[0], b[0], f), mix(a[1], b[1], f), mix(a[2], b[2], f)]
@@ -79,7 +82,7 @@ export function paintPerson(p: Screen, q: Person, here: Here, t: number): void {
     }
     if (much > 0 && p instanceof NearScreen) {
       const [x, y] = [Math.round(X), Math.round(Y)]
-      paintFine(p, q, here, sun, { x, y, sunk: q.gait >= 0 && here.wet(q.col, q.row) > 0 ? 2 : 0, share: much, t })
+      paintFine(p, q, here, sun, { x, y, sunk: sunkOf(q, here), share: much, t })
       const top = y - (q.looks.child ? 8 : 12) - Math.round(q.hop.up)
       if (q.fallen === 0 && !q.down && !here.hides(x, top + 4, Math.round(q.row))) {
         p.smoothly(() => paintBorne(p, q, x - BODY.mid, top, t))
@@ -88,6 +91,9 @@ export function paintPerson(p: Screen, q: Person, here: Here, t: number): void {
     }
   })
 }
+
+/* How much of him the water hides. */
+const sunkOf = (q: Person, here: Here): number => (q.swims ? SWIMS : q.gait >= 0 && here.wet(q.col, q.row) > 0 ? 2 : 0)
 
 function paintSmall(p: Screen, q: Person, here: Here, t: number): void {
   const g = here.ground
@@ -98,13 +104,13 @@ function paintSmall(p: Screen, q: Person, here: Here, t: number): void {
   }
   const { bend, up } = strokeOf(q)
   const rows = bodyOf(q)
-  const wet = q.gait >= 0 && here.wet(q.col, q.row) > 0 ? 2 : 0
+  const wet = sunkOf(q, here)
   const bob = Math.floor(q.gait * 4) % 2
   const x = Math.round(X) - BODY.mid
   const y = Math.round(Y - q.hop.up) - rows.length + 1 - bob + wet - (sits(q) ? 2 : 0)
   const end = rows.length - wet
   const at = Math.round(q.row)
-  for (let k = 1; k < rows.length; k++) {
+  for (let k = 1; k < end; k++) {
     p.ink(X - g.sun.x * k * 1.15, Y - g.sun.y * k * 0.7 * FORE, SHADE, 0.32)
     p.ink(X - g.sun.x * k * 1.15 + 1, Y - g.sun.y * k * 0.7 * FORE, SHADE, 0.32)
   }

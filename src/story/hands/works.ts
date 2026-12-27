@@ -9,6 +9,8 @@ import type { Standing } from '../land/here'
 import { RARE } from '../scan/scan.constants'
 import { paintGems } from '../yonder/paint/paintGems'
 import { rareOf } from '../yonder/yonderSights'
+import { GroundLine } from '../land/line/groundLine'
+import { drifting, paintGroundLine, paintHip } from '../land/line/paintGround'
 import { inHomes, overHomes, overHouse } from '../village/homes'
 import type { Hamlet } from '../village/village'
 import type { Bench } from './bench'
@@ -17,7 +19,7 @@ import { Hands } from './hands'
 import { lying, paintBorne, paintOver } from './paintHands'
 import type { Reach } from './weld/seam'
 import { Hulk } from './yard/hulk'
-import { furnish, gloveOf, inWreck, noYard } from './yard/yard'
+import { furnish, gloveOf, lineOf, inWreck, noYard } from './yard/yard'
 import { KEYS } from '../flight/keys.constants'
 
 /* She sets down this far from the old ship and from what lies about, beyond her own feet; and so far one looks for a free place. */
@@ -29,12 +31,14 @@ const FRONT = 12
 /* All there is to do on a ground with one's hands, and what lies on it. */
 export class Works {
   readonly hands: Hands
+  readonly line: GroundLine
   readonly hulk = new Hulk()
   /* The villages on this ground. */
   homes: readonly Hamlet[] = []
 
   constructor(readonly bench: Bench) {
     this.hands = new Hands(bench)
+    this.line = new GroundLine(this.hands)
   }
 
   /* The same ground with houses that were not there: what would lie in one of them is found before its walls. */
@@ -47,9 +51,13 @@ export class Works {
     if (here.ground !== null && !things.some((k) => k.kind === 'glove')) {
       things.push(...gloveOf(here.ground, wreck, things, this.bench.gear))
     }
+    if (here.ground !== null && !things.some((k) => k.kind === 'line')) {
+      things.push(...lineOf(here.ground, wreck, things, this.bench.gear))
+    }
   }
 
   leave(): void {
+    this.line.clear()
     this.hands.clear()
     this.bench.yard = noYard()
     this.homes = []
@@ -84,15 +92,19 @@ export class Works {
     const old = wreck === null ? [] : [{ row: wreck.row + FRONT, paint: () => hulk.paint(p, wreck, g, bench.here.x(wreck.col), bench.here.y(wreck.row, wreck.col)) }, { row: wreck.row + FRONT, paint: () => paintOldKnob(p, this) }]
     const word = rareOf(g.spot)
     const gems = (g.isles ?? []).filter((k) => k.gem).map((k) => ({ row: k.row, paint: () => paintGems(p, Math.round(bench.here.x(k.col)), Math.round(bench.here.y(k.row, k.col)), RARE[word], this.hands.t) }))
-    return [...old, ...gems, ...lying(p, this.hands, bench, g)]
+    return [...old, ...gems, ...drifting(p, this.line, bench.here), ...lying(p, this.hands, bench, g)]
   }
 
   borne(p: Screen): void {
     paintBorne(p, this.hands, this.bench)
     paintGlove(p, this.hands.palm, this.bench)
+    paintHip(p, this.line)
   }
 
   over(p: Screen, afoot: boolean): void {
     paintOver(p, this.hands, this.bench, afoot)
+    if (afoot) {
+      paintGroundLine(p, this.line, this.bench.here, this.hands.t)
+    }
   }
 }

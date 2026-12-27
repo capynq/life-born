@@ -1,9 +1,9 @@
-import { hash, hex } from '../../base/math'
+import { hash } from '../../base/math'
 import { FLAME } from '../../hands/things/inks.constants'
 import { paintSmall } from '../../station/look/small'
 import { gladness, ore, ring, ship, space } from './cast'
 import { hero } from './figures'
-import { CORD, DECK, STAR, WARM } from './film.constants'
+import { CORD, DECK, ROPE, STAR, WARM } from './film.constants'
 import type { Film } from './films'
 import type { Stage } from './stage'
 
@@ -75,7 +75,6 @@ const led = (play: Film['play'], key?: 'w'): Film => ({ lasts: 2.8, down: [0.12,
 const POLE = { x: 34, tip: 5 } as const
 /* A mast's end over a gap, and he swings below it from one side to the other. */
 const SWUNG = { top: { x: 29, y: 6 }, from: 9, to: 49, short: 6 } as const
-const ROPE = hex('#e8d29a')
 const SIDE = { x: 33, gap: { x0: 40, y0: 10, x1: 52, y1: 22 } } as const
 
 /* A leap, `up` of it done: how he holds himself. */

@@ -20,6 +20,8 @@ export class Boat implements Cell {
   t: number
   /* His line is in the water. */
   fishes = false
+  /* A rope has it, and nobody paddles. */
+  towed = false
   private to: Cell
   private rests: number
   private ring = 0
@@ -34,9 +36,21 @@ export class Boat implements Cell {
     this.rests = draws.within(BOAT.rests) * draws.next()
   }
 
+  /* A rope draws it on: its bow comes about to where it goes. */
+  drawn(vx: number, vy: number, dt: number): void {
+    this.fishes = false
+    this.pace = Math.min(BOAT.pace, Math.hypot(vx, vy))
+    if (this.pace > 2) {
+      this.way += turnTo(this.way, Math.atan2(vy, vx)) * Math.min(1, dt * BOAT.turns * 3)
+    }
+  }
+
   /* `looks`: she is overhead, and nobody paddles on. */
   step(dt: number, here: Here, tracks: Tracks, stares: boolean): void {
     this.t += dt
+    if (this.towed) {
+      return
+    }
     if (here.wet(this.col, this.row) === 0) {
       this.pace = 0
       this.fishes = false

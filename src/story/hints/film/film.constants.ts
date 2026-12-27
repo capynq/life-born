@@ -32,6 +32,8 @@ export const WATER: readonly RGB[] = [[30, 84, 138], [58, 138, 190], [150, 212, 
 export const GREEN: RGB = hex('#5d7a4c')
 export const SNOW: readonly RGB[] = [hex('#a9b6cc'), hex('#c8d4e4')]
 export const BLUE: RGB = [130, 236, 232]
+/* The line with the hook. */
+export const ROPE: RGB = hex('#e8d29a')
 export const CORD: RGB = [176, 186, 214]
 export const CLIFF: readonly RGB[] = [hex('#17131f'), hex('#2b2433')]
 export const SMOKE_INK: RGB = [226, 222, 230]

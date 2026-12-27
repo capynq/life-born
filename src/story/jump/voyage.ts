@@ -194,6 +194,7 @@ export class Voyage {
     this.note(here)
     if (landings.down) {
       input.see(1, 0, 0)
+      landings.land.works.line.frees()
     }
     did('map')
     loop.go(new MapScene({

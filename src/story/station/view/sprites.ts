@@ -62,9 +62,11 @@ function turned(from: Plate, a: number): Plate {
 
 const MADE = new Map<string, Plate>()
 
+const turnOf = (a: number): number => ((Math.round((a / TAU) * TURNS) % TURNS) + TURNS) % TURNS
+
 /* A small thing as it lies turned by `a`, seen by next to no light, or outside in the light of the star. */
 export function spriteOf(is: Drawn, a: number, sunny = false): Plate {
-  const k = ((Math.round((a / TAU) * TURNS) % TURNS) + TURNS) % TURNS
+  const k = turnOf(a)
   const name = `${is}${k}${sunny}`
   let p = MADE.get(name)
   if (p === undefined) {
@@ -75,30 +77,48 @@ export function spriteOf(is: Drawn, a: number, sunny = false): Plate {
   return p
 }
 
-/* Of each small picture the cells that are not empty, two numbers for each: across and down from its corner. None is lit anew once it is made. */
-const FULL = new WeakMap<Plate, Uint8Array>()
+interface Full { across: Uint8Array; down: Uint8Array; lit: Uint32Array; left: number; top: number; w: number; h: number }
+/* Of each small picture outside, turn by turn, the cells that are not empty: across and down from its corner, and how they are lit. None is lit anew once it is made. */
+const FULL = new Map<Drawn, Full[]>()
 
-function fullOf(p: Plate): Uint8Array {
-  let full = FULL.get(p)
-  if (full === undefined) {
-    const { w } = p.box
-    full = Uint8Array.from([...p.lit.keys()].filter((o) => p.lit[o] !== 0).flatMap((o) => [o % w, Math.floor(o / w)]))
-    FULL.set(p, full)
+function fullOf(is: Drawn, a: number): Full {
+  let turns = FULL.get(is)
+  if (turns === undefined) {
+    turns = []
+    FULL.set(is, turns)
   }
-  return full
+  return (turns[turnOf(a)] ??= full(spriteOf(is, a, true)))
+}
+
+function full({ box: { left, top, w, h }, lit }: Plate): Full {
+  const cells: number[] = []
+  for (let o = 0; o < lit.length; o++) {
+    if (lit[o] !== 0) {
+      cells.push(o)
+    }
+  }
+  return { across: Uint8Array.from(cells, (o) => o % w), down: Uint8Array.from(cells, (o) => Math.floor(o / w)), lit: Uint32Array.from(cells, (o) => lit[o]), left, top, w, h }
 }
 
 /* One of the small pictures made here, laid quickly: there may be many of them. */
 export function layLoose(s: Screen, is: Drawn, turn: number, X: number, Y: number): void {
-  const p = spriteOf(is, turn, true)
-  const full = fullOf(p)
+  const box = fullOf(is, turn)
+  const { across, down, lit } = box
   const { px32, w, h } = s
-  const [x0, y0] = [X + p.box.left, Y + p.box.top]
-  for (let k = 0; k < full.length; k += 2) {
-    const x = x0 + full[k]
-    const y = y0 + full[k + 1]
+  const [x0, y0] = [X + box.left, Y + box.top]
+  const n = lit.length
+  if (x0 >= 0 && y0 >= 0 && x0 + box.w <= w && y0 + box.h <= h) {
+    const corner = y0 * w + x0
+    for (let k = 0; k < n; k++) {
+      px32[corner + down[k] * w + across[k]] = lit[k]
+    }
+    return
+  }
+  for (let k = 0; k < n; k++) {
+    const x = x0 + across[k]
+    const y = y0 + down[k]
     if (x >= 0 && x < w && y >= 0 && y < h) {
-      px32[y * w + x] = p.lit[full[k + 1] * p.box.w + full[k]]
+      px32[y * w + x] = lit[k]
     }
   }
 }

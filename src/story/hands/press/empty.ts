@@ -1,6 +1,7 @@
 import type { Picked } from '../../gear/gear'
 import { nearestShallow } from '../../land/footing'
 import { FORE } from '../../land/ground/ground.constants'
+import { LINE } from '../../line/line.constants'
 import { NAY } from '../../land/pilot/pilot.constants'
 import { apart } from '../../village/lay/lie'
 import { groundAt, seenAt } from '../bench'
@@ -98,10 +99,36 @@ function pickAhead(h: Hands): Picked | null {
   return null
 }
 
+/* He has chosen another tool than the line: F is that one's. */
+export const otherTool = ({ gear: { chosen } }: Hands): boolean => chosen !== null && chosen !== LINE
+
+/* Whether F is for something else than the line now: with the line in hand only a seam or what falls on him; else whatever other gear answers. */
+export function toolTaken(h: Hands): boolean {
+  if (h.busy || otherTool(h)) {
+    return true
+  }
+  const { gear, torch, bench: { pilot, ship } } = h
+  const now = pickNow(h)
+  if (gear.chosen === LINE) {
+    return now?.target.atOnce === true || (h.held.item === null && torch.within !== undefined)
+  }
+  if (now !== null) {
+    return true
+  }
+  if (h.held.item !== null) {
+    return false
+  }
+  return pickAhead(h)?.target.near(pilot) === true || torch.within !== undefined || (torch.open !== undefined && apart(pilot, ship) <= HOME)
+}
+
 /* F, the tool he holds: the gear for what is where he stands or looks. A seam within reach of the torch is welded first, unless the tool in hand answers another thing; near her, it goes to a seam that is open. */
 export function keyTool(h: Hands): void {
   const { pilot, ship } = h.bench
   const now = pickNow(h)
+  if (h.shoots !== null && !toolTaken(h)) {
+    h.shoots()
+    return
+  }
   if (now !== null) {
     if (h.held.item !== null) {
       h.lay()

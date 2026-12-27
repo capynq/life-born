@@ -213,7 +213,7 @@ describe('his line at a station', () => {
   test('a crate comes to him who stands, and thrown it goes on', () => {
     const r = onFoot(newStation(0), true, WORN)
     r.scene.walker.put(20, -58)
-    const crate: Piece = { is: 'crate', ...KINDS.crate, x: 90, y: -120, z: 0, vx: 0, vy: 0, vz: 0, turn: 0, spin: 0, home: { x: 90, y: -120 }, broken: false }
+    const crate: Piece = { is: 'crate', ...KINDS.crate, x: 90, y: -120, z: 0, vx: 0, vy: 0, vz: 0, turn: 0, spin: 0, home: { x: 90, y: -120 }, broken: false, open: 0, owed: 0 }
     r.scene.line.scrap.all.splice(0, Infinity, crate)
     r.go(0.3)
     r.scene.walker.left = false
@@ -230,7 +230,7 @@ describe('his line at a station', () => {
     expect(Math.hypot(crate.vx, crate.vy)).toBeGreaterThan(90)
   })
 
-  const loose = (is: Piece['is'], x: number, y: number, vx = 0): Piece => ({ is, ...KINDS[is], x, y, z: 0, vx, vy: 0, vz: 0, turn: 0, spin: 0, home: { x, y }, broken: false })
+  const loose = (is: Piece['is'], x: number, y: number, vx = 0): Piece => ({ is, ...KINDS[is], x, y, z: 0, vx, vy: 0, vz: 0, turn: 0, spin: 0, home: { x, y }, broken: false, open: 0, owed: 0 })
 
   test('he leans against what he swings, and too much of it tears his boots off the hull', () => {
     const r = onFoot(newStation(0), true, WORN)

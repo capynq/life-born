@@ -3,7 +3,9 @@ import { Answerers } from '../force/answerers'
 import { Either } from '../force/either'
 import { Use } from '../force/use'
 import { Gear, type Picked } from '../gear/gear'
+import { takesLine } from '../land/line/find/find'
 import { don } from '../glove/gloveFind'
+import { LINE } from '../line/line.constants'
 import { isGlove, Palm } from '../glove/palm'
 import { isPiece, type Piece } from '../grow/grown'
 import type { Cell } from '../land/here'
@@ -44,6 +46,8 @@ export class Hands {
   readonly either = new Either()
   readonly palm: Palm
   errand: Errand | null = null
+  /* The line on his belt: F is its when nothing else answers it. Null while he has none. */
+  shoots: (() => void) | null = null
   /* What E would do now. */
   ringed: Deed | null = null
   /* A key's deed has set him going in this step. */
@@ -125,17 +129,18 @@ export class Hands {
   }
 
   lift(k: Thing): void {
-    const { finds, yard, here } = this.bench
+    const { here } = this.bench
     this.loose.drop(k)
-    if (yard.key !== null) {
-      finds.take(yard.key, k.id)
-    }
     if (k.kind === 'hoops') {
       clasp(this.bench, this.loose, k)
       return
     }
     if (k.kind === 'glove') {
       don(this.gear, this.bench, this.loose, { x: k.col, y: seenAt(here, k) - 2 })
+      return
+    }
+    if (k.kind === 'line') {
+      takesLine(this.gear, this.bench, this.loose, { x: k.col, y: seenAt(here, k) - 2 })
       return
     }
     this.held.raise({ kind: k.kind, shape: k.shape, id: k.id }, k.col, seenAt(here, k) - (k.air?.z ?? 0))
@@ -302,9 +307,11 @@ export class Hands {
     if (!r.held) {
       this.release()
     }
-    /* A load in his arms puts gear away. */
+    /* A load in his arms puts gear away, but for the line, which hangs at his hip. */
     if (this.held.item !== null) {
-      this.gear.putAway()
+      if (this.gear.chosen !== LINE) {
+        this.gear.putAway()
+      }
       this.use.end()
     } else if (r.pick !== undefined && r.pick >= 0) {
       this.gear.choose(r.pick)

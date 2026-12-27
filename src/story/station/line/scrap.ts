@@ -11,6 +11,10 @@ export interface Piece extends End {
   home: { x: number; y: number }
   /* It went to pieces. */
   broken: boolean
+  /* So far it may go before it could touch the hull. */
+  open: number
+  /* So long it has not moved. */
+  owed: number
 }
 
 /* Where one of them struck, how hard, which way it was thrown back, whether it broke, and whether it was another one that it met. */
@@ -34,7 +38,7 @@ export class Scrap {
       const at = this.room(mid, k, KINDS[is].r)
       if (at !== null) {
         const own = (salt: number): number => (calm ? 0 : hash(k, salt) - 0.5) * 2
-        this.all.push({ is, ...KINDS[is], ...at, z: 0, vz: 0, vx: own(21) * SCRAP.own, vy: own(22) * SCRAP.own, turn: hash(k, 23) * 6, spin: own(24) * SCRAP.spin, home: at, broken: false })
+        this.all.push({ is, ...KINDS[is], ...at, z: 0, vz: 0, vx: own(21) * SCRAP.own, vy: own(22) * SCRAP.own, turn: hash(k, 23) * 6, spin: own(24) * SCRAP.spin, home: at, broken: false, open: 0, owed: (k / SCRAP.many) * SCRAP.idle })
       }
     })
   }
@@ -57,31 +61,58 @@ export class Scrap {
 
   step(dt: number, him: Him, { held, sees }: Seen): void {
     this.struck.length = 0
-    this.all.forEach((p, k) => {
-      const left = p.broken || (p !== held && Math.hypot(p.x - p.home.x, p.y - p.home.y) > SCRAP.far && !sees(p.x, p.y, p.r))
-      if (left && !sees(p.home.x, p.home.y, p.r)) {
-        Object.assign(p, p.home, { vx: 0, vy: 0, broken: false })
+    for (const p of this.all) {
+      p.owed += dt
+      if (p.owed >= SCRAP.idle || !this.idles(p, him, held)) {
+        this.moves(p, him, held, sees)
+        p.owed = 0
       }
-      if (p.broken) {
-        return
+    }
+  }
+
+  /* It only drifts, and he is not near: nobody sees whether it moves at every step. */
+  private idles(p: Piece, him: Him, held: Piece | null): boolean {
+    return p !== held && Math.hypot(p.vx, p.vy) < SCRAP.slow && Math.hypot(p.x - him.x, p.y - him.y) > p.r + SCRAP.wakes
+  }
+
+  /* For all the time it is owed. */
+  private moves(p: Piece, him: Him, held: Piece | null, sees: Seen['sees']): void {
+    const dt = p.owed
+    const left = p.broken || (p !== held && Math.hypot(p.x - p.home.x, p.y - p.home.y) > SCRAP.far && !sees(p.x, p.y, p.r))
+    if (left && !sees(p.home.x, p.home.y, p.r)) {
+      Object.assign(p, p.home, { vx: 0, vy: 0, broken: false, open: 0 })
+    }
+    if (p.broken) {
+      return
+    }
+    if (Math.hypot(p.vx, p.vy) < SCRAP.slow) {
+      p.vx += (p.home.x - p.x) * SCRAP.home * dt
+      p.vy += (p.home.y - p.y) * SCRAP.home * dt
+    }
+    p.turn += p.spin * dt
+    this.go(p, dt)
+    this.meets(p, him)
+    for (const q of this.all) {
+      if (q !== p) {
+        this.bump(p, q)
       }
-      if (Math.hypot(p.vx, p.vy) < SCRAP.slow) {
-        p.vx += (p.home.x - p.x) * SCRAP.home * dt
-        p.vy += (p.home.y - p.y) * SCRAP.home * dt
-      }
-      p.turn += p.spin * dt
-      this.go(p, dt)
-      this.meets(p, him)
-      for (let q = k + 1; q < this.all.length; q++) {
-        this.bump(p, this.all[q])
-      }
-    })
+    }
   }
 
   private go(p: Piece, dt: number): void {
     const [x, y] = [p.x + p.vx * dt, p.y + p.vy * dt]
     const v = Math.hypot(p.vx, p.vy)
     if (v === 0) {
+      return
+    }
+    /* Seen to be clear of the hull, it goes some way without another look. */
+    if (p.open <= 0 && !this.near(x, y, p.r + SCRAP.open)) {
+      p.open = SCRAP.open
+    }
+    p.open -= v * dt
+    if (p.open > 0) {
+      p.x = x
+      p.y = y
       return
     }
     /* What of its rim comes to lie in the hull tells how that leans. */
@@ -112,6 +143,16 @@ export class Scrap {
     p.vy = (p.vy - into * ny) * SCRAP.rubs - into * ny * SCRAP.back
     p.spin = Math.max(-5, Math.min(5, p.spin * 0.6 + along * 0.02))
     this.tell(p.x - nx * p.r, p.y - ny * p.r, -into, Math.atan2(ny, nx), p)
+  }
+
+  private near(x: number, y: number, r: number): boolean {
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2
+      if (this.on.hard(x + Math.cos(a) * r, y + Math.sin(a) * r)) {
+        return true
+      }
+    }
+    return false
   }
 
   private tell(x: number, y: number, hard: number, way: number, ...of: Piece[]): void {

@@ -68,6 +68,11 @@ export class Gear {
     }
   }
 
+  /* He has it in hand now. */
+  take(place: Place): void {
+    this.taken = place
+  }
+
   putAway(): void {
     this.taken = null
   }

@@ -11,6 +11,7 @@ import type { Seam } from '../hands/weld/seam'
 import { MARK } from '../land/aboard/aboard.constants'
 import { LOW } from '../land/land.constants'
 import type { LandScene, Phase } from '../land/landScene'
+import { swing } from '../land/line/hints/cue'
 import { nearestOf } from '../land/footing'
 import type { Cell } from '../land/here'
 import { LEAP } from '../leap/leap.constants'
@@ -96,6 +97,9 @@ export class GroundCues {
     this.hands()
     this.walked()
     this.leaps()
+    if (land.works.line.bit) {
+      this.did('line')
+    }
   }
 
   /* One more was set free. */
@@ -240,7 +244,7 @@ export class GroundCues {
     }
     const walk = this.walks ? null : this.at.under(this.at.onGround('walk', pilot, -GROUND_CUE.under))
     const leap = afoot.springs.may(works) ? { ...this.at.overHim(this.edge === null ? 'spring' : 'over'), toward: this.edge ?? undefined } : null
-    return [walk, leap, dam(this.land, this.at), this.take(), danger.passed ? null : this.scoop(), this.scan(pilot), this.smoke(), this.home()]
+    return [walk, leap, dam(this.land, this.at), this.take(), swing(this.land, this.at), danger.passed ? null : this.scoop(), this.scan(pilot), this.smoke(), this.home()]
   }
 
   /* His flame burns where the seam is closed already: it has to go on along it. */

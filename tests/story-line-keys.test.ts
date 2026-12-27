@@ -27,7 +27,7 @@ afterAll(() => leavePage())
 const WORN = { gear: { wears: (piece: string) => piece === 'line', wear: () => true } }
 const [E, F] = ['KeyE', 'KeyF']
 const SLOW = 100_000
-const crateAt = (x: number, y: number): Piece => ({ is: 'crate', ...KINDS.crate, x, y, z: 0, vx: 0, vy: 0, vz: 0, turn: 0, spin: 0, home: { x, y }, broken: false })
+const crateAt = (x: number, y: number): Piece => ({ is: 'crate', ...KINDS.crate, x, y, z: 0, vx: 0, vy: 0, vz: 0, turn: 0, spin: 0, home: { x, y }, broken: false, open: 0, owed: 0 })
 
 describe('a press that nothing took', () => {
   test('is gone with its step: E while a crate hangs on the line boards her no more when the line is let go', () => {

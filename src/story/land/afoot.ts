@@ -40,6 +40,8 @@ export class Afoot {
   private readonly home = new Homeward()
   private readonly passed = new Passed(MOVES)
   private leads = false
+  /* The rope has him, or the flight after it. */
+  lined = false
   private held = 0
   /* Asked for while he was off the ground, and done when he is down again: the key of the hands, by how many seconds ago, and where he goes. */
   private keyed = Infinity
@@ -75,6 +77,7 @@ export class Afoot {
     this.keyed = Infinity
     this.wish = null
     this.springs.clear()
+    this.lined = false
     this.pilot.put({ col: door.col, row: door.row - 1 }, { col: door.col + LADDER.out.col, row: door.row + LADDER.out.row })
   }
 
@@ -99,7 +102,9 @@ export class Afoot {
     this.keyed = asked.pressed ? 0 : this.keyed + dt
     this.later(will, ship, asked)
     const reach = { ...asked, held: asked.held && this.wish === null, pressed: this.keyed < CHAIN.early }
-    if (this.springs.step(dt, will, reach, works, will.click !== null && this.takesHold(will.click, works, reach, ship), door, (col, row) => this.blockedBy(works, col, row))) {
+    const blocked = (col: number, row: number): boolean => this.blockedBy(works, col, row)
+    this.lined = works.line.step(dt, will, reach, this.springs, door, blocked)
+    if (this.lined || this.springs.step(dt, will, reach, works, will.click !== null && this.takesHold(will.click, works, reach, ship), door, blocked)) {
       this.home.stop()
       this.leads = false
       hands.ride(dt)
@@ -137,6 +142,7 @@ export class Afoot {
       pilot.face = 'back'
       this.winded.rest()
       hands.halt()
+      works.line.clear()
       return true
     }
     return false

@@ -57,6 +57,8 @@ export class Person implements Cell {
   points: { x: number; y: number } | null = null
   down = false
   hidden = false
+  /* He treads deep water: only his head and arms are over it. */
+  swims = false
   /* What a blow left on him. */
   hurt?: Hurt
   /* Seconds he still says no to what is held out to him. */

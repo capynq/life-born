@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { gunzipSync, gzipSync } from 'node:zlib'
-import { deserialize, serialize } from 'node:v8'
+import { deserialize } from 'node:v8'
 import { readFileSync } from 'node:fs'
 import { RULES_VERSION, SAVE_FORMAT, type SaveRecord } from '../src/save/format'
 import { OTHER_VERSION_FILE } from '../src/save/save.constants'
@@ -39,12 +39,13 @@ async function rejection(file: Uint8Array): Promise<string> {
 }
 
 describe('universe files', () => {
-  test('an export and import round trip leaves the snapshot byte-equal', async () => {
+  test('an export and import round trip leaves the snapshot the same to the last value', async () => {
     const record = fixtureRecord()
     const file = await writeUniverseFile(record)
     const back = await readUniverseFile(file)
-    expect(serialize(back.snapshot)).toEqual(serialize(record.snapshot))
-    expect(serialize(back.page)).toEqual(serialize(record.page))
+    /* By value: the engine may keep one and the same number as whole or not, and its own bytes tell the two apart. */
+    expect(back.snapshot).toStrictEqual(record.snapshot)
+    expect(back.page).toStrictEqual(record.page)
     expect(back.key).toBe(record.key)
     expect(back.options).toEqual(record.options)
     expect(back.host).toEqual(record.host)

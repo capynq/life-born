@@ -29,10 +29,12 @@ export function take(scene: LandScene, ground: Ground, fresh: boolean): void {
   }
   villages.arrive(ground)
   if (!fresh) {
+    works.line.frees()
     works.rebuilt(ground.hamlets)
     danger.rebuilt()
   } else {
     arrive(scene, ground, fall)
+    works.line.souls.arrive(villages.folk.all)
     danger.arrive()
     const { col, row } = beside(scene, ground.hamlets[0] ?? ground.ruins[0]) ?? middle(scene)
     scene.camera.put({ col, row })

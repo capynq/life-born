@@ -169,6 +169,7 @@ export class Landings implements Scene {
   wake(): void {
     this.land.board.sleep.wake()
     this.land.works.hands.halt()
+    this.land.works.line.frees()
   }
 
   fit(s: Screen): void {
@@ -192,7 +193,7 @@ export class Landings implements Scene {
   step(dt: number): void {
     const { stop, ports: { scene, input, post, belt, gear } } = this
     const out = post?.out === true
-    const tool = out ? toolOut(post) : null
+    const tool = out ? toolOut(post) : this.land.phase === 'foot' ? this.land.works.line.tool : null
     this.gear = tool ?? gear
     this.idle = out && tool === null ? 'f' : null
     this.told.step(dt)

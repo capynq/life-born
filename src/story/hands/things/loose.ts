@@ -30,9 +30,10 @@ export class Loose {
 
   constructor(private readonly bench: Bench, private readonly spots: HullSpots, private readonly arrive: (item: Item, to: Goal) => void, private readonly blows: Answerers, private readonly table: Gear['table']) {}
 
-  /* What is hers and lies about, and whatever is in the air. */
+  /* What is hers and lies about, and whatever he threw that is still in the air. A find that the rope let go of is the ground's till he has had it in his hands. */
   get astray(): Thing[] {
-    return this.bench.yard.things.filter((k) => k.id === NO_ID || k.air !== null)
+    const { yard: { things, key }, finds } = this.bench
+    return things.filter((k) => k.id === NO_ID || (k.air !== null && (k.id < 0 || key === null || finds.gone(key, k.id))))
   }
 
   send(item: Item, x: number, y: number, to: Goal, t = 0): void {
@@ -61,9 +62,13 @@ export class Loose {
     k.bursts = isBall(k.kind) && !this.softly(k, air, { col: k.col + air.vc * s, row: k.row + air.vr * s })
   }
 
+  /* It lies here no more, nor when one comes again. */
   drop(k: Thing): void {
-    const { things } = this.bench.yard
+    const { yard: { things, key }, finds } = this.bench
     things.splice(things.indexOf(k), 1)
+    if (key !== null) {
+      finds.take(key, k.id)
+    }
   }
 
   /* Drops all round, each its own way. */

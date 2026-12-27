@@ -1,0 +1,2 @@
+/* One who swam out too far: how far from the fire he is looked for, how much deep water is round him, and how near a shore is. He treads water so many seconds and then paddles home; drawn out, he is glad for so long. On land the hook spins one about for `spins` seconds, and he minds it so long. */
+export const SOUL = { seeks: 420, free: 22, off: 130, waits: 150, paddles: 9, rings: 0.9, thanks: 4, spins: 0.9, turns: 9, minds: 2.2 } as const

@@ -10,7 +10,7 @@ import { FIND } from './line.constants'
 import type { StationLine } from './stationLine'
 
 /* The ring on what the hook would take, the hook, and the reel at his hip; from afar each floating thing is one dot of its colour. */
-const RING = { r: 7, off: 4, turns: 0.6, arcs: 4, gap: 0.62, a: 0.95 } as const
+const RING = { r: 7, off: 4, turns: 0.6, arcs: 4, gap: 0.62, phases: 32, a: 0.95 } as const
 const HOOK = { shaft: 5, barb: 4, wide: 0.75 } as const
 const REEL = { side: 4, down: 2, cells: 8, r: 2.3 } as const
 const TAUT = 260
@@ -106,19 +106,38 @@ function rings(s: Screen, X: number, Y: number, what: Ringed, t: number): void {
   }
 }
 
-/* Four arcs, cell by cell and no cell twice. */
-function arcs(s: Screen, x: number, y: number, r: number, turned: number, c: RGB, a: number): void {
-  const steps = Math.ceil((TAU * RING.gap * r * 1.5) / RING.arcs)
-  for (let q = 0; q < RING.arcs; q++) {
-    let [wasX, wasY] = [NaN, NaN]
-    for (let k = 0; k <= steps; k++) {
-      const at = turned + (TAU * (q + (k / steps) * RING.gap)) / RING.arcs
-      const [i, j] = [Math.round(x + Math.cos(at) * r), Math.round(y + Math.sin(at) * r)]
-      if (i !== wasX || j !== wasY) {
-        s.ink(i, j, c, a)
+/* The cells of four arcs about a middle, for each size and each of the turns between one arc and the next: across and down, no cell twice in an arc. */
+const ARCS = new Map<number, Int16Array>()
+
+function arcsOf(r: number, phase: number): Int16Array {
+  const key = Math.round(r * 16) * RING.phases + phase
+  let cells = ARCS.get(key)
+  if (cells === undefined) {
+    const out: number[] = []
+    const steps = Math.ceil((TAU * RING.gap * r * 1.5) / RING.arcs)
+    for (let q = 0; q < RING.arcs; q++) {
+      let [wasX, wasY] = [NaN, NaN]
+      for (let k = 0; k <= steps; k++) {
+        const at = (TAU * (phase / RING.phases + q + (k / steps) * RING.gap)) / RING.arcs
+        const [i, j] = [Math.round(Math.cos(at) * r), Math.round(Math.sin(at) * r)]
+        if (i !== wasX || j !== wasY) {
+          out.push(i, j)
+        }
+        ;[wasX, wasY] = [i, j]
       }
-      ;[wasX, wasY] = [i, j]
     }
+    cells = Int16Array.from(out)
+    ARCS.set(key, cells)
+  }
+  return cells
+}
+
+/* About a whole cell. */
+export function arcs(s: Screen, x: number, y: number, r: number, turned: number, c: RGB, a: number): void {
+  const whole = (turned * RING.arcs) / TAU
+  const cells = arcsOf(r, Math.floor((whole - Math.floor(whole)) * RING.phases))
+  for (let k = 0; k < cells.length; k += 2) {
+    s.ink(x + cells[k], y + cells[k + 1], c, a)
   }
 }
 

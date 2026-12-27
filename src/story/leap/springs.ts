@@ -9,6 +9,7 @@ import { FORE, WET } from '../land/ground/ground.constants'
 import type { Cell, Here } from '../land/here'
 import type { Pilot } from '../land/pilot/pilot'
 import type { Tracks } from '../land/view/tracks'
+import type { Ends } from '../land/line/ride'
 import type { Will } from '../land/will'
 import { apart } from '../village/lay/lie'
 import { Brink } from '../yonder/brink'
@@ -37,6 +38,10 @@ export class Springs {
   readonly wash = new Wash()
   readonly fling = new Fling()
   readonly brink: Brink
+  /* He wears the line, which takes him off the ground without hoops too. */
+  lined = false
+  /* What the rope he hangs on is fast to: the view keeps it in the picture with him. */
+  hung: Cell | null = null
   /* Where he last left the ground. */
   private foothold: Cell = { col: 0, row: 0 }
   private readonly mainland = new Mainland()
@@ -59,14 +64,59 @@ export class Springs {
 
   /* What the camera follows: the place he flies to, not the one he is at; for calm eyes only him. */
   get eye(): Cell {
-    const { pilot, leap, landed } = this
-    const s = !this.calm && (leap.aloft || landed < EYE.still) ? EYE.ahead : 0
-    return { col: pilot.col + pilot.vx * s, row: pilot.row + pilot.vy * FORE * s }
+    const { pilot, leap, landed, hung } = this
+    if (hung !== null && !this.calm) {
+      return { col: pilot.col + clamp((hung.col - pilot.col) * EYE.hung, -EYE.side, EYE.side), row: pilot.row + clamp((hung.row - pilot.row) * EYE.hung, -EYE.deep, EYE.deep) - pilot.climb * EYE.hung }
+    }
+    const s = !this.calm && (leap.aloft || pilot.aloft || landed < EYE.still) ? EYE.ahead : 0
+    const high = pilot.aloft && !leap.aloft && !this.calm ? pilot.climb * EYE.hung : 0
+    return { col: pilot.col + clamp(pilot.vx * s, -EYE.side, EYE.side), row: pilot.row + clamp(pilot.vy * FORE * s, -EYE.deep, EYE.deep) - high }
   }
 
   /* Off the ground, in the air or in the sea. */
   get away(): boolean {
     return this.leap.aloft || this.fling.on || this.wash.on
+  }
+
+  /* The sea or the cleft has him, and nothing else can. */
+  get lost(): boolean {
+    return this.wash.on || this.fling.on
+  }
+
+  /* There is deep water between him and her. */
+  get stranded(): boolean {
+    return !this.mainland.has(this.pilot)
+  }
+
+  /* The line takes him, out of a leap or off the ground: there he would come back to. */
+  leaves(): void {
+    if (!this.leap.aloft && !this.here.lost(this.pilot.col, this.pilot.row)) {
+      this.foothold = { col: this.pilot.col, row: this.pilot.row }
+    }
+    this.leap.aloft = false
+    this.grasp = null
+    this.stay()
+  }
+
+  /* What becomes of him where the line's flight ends. */
+  ends(how: Ends, door: Cell, blocked: Blocked): void {
+    const { pilot, here } = this
+    if (how === 'slips') {
+      this.slip()
+    } else if (how === 'sinks') {
+      this.sinks(door, blocked)
+    } else {
+      this.landed = 0
+      this.pace = Math.hypot(pilot.vx, pilot.vy)
+      kick(pilot, here, this.puffs, this.tracks, 0.3)
+    }
+  }
+
+  private sinks(door: Cell, blocked: Blocked): void {
+    const { pilot, here } = this
+    this.tracks.ring(pilot.col, pilot.row)
+    this.stay()
+    this.wash.begin(pilot, this.mainland.nearest(here, door, pilot, blocked))
   }
 
   /* No leap follows this one. */
@@ -107,7 +157,7 @@ export class Springs {
     const { pilot, wash, leap, fling } = this
     pilot.springs = this.grown.springs
     leap.weight = this.lifted(works.hands.held.item) ? BUOYANT : 1
-    if (!pilot.springs) {
+    if (!pilot.springs && !this.lined && !this.away) {
       return false
     }
     this.mainland.seek(this.here, door, WASH.looks)
@@ -122,7 +172,7 @@ export class Springs {
       this.fly(dt, will, hand, door, blocked)
     } else if (this.grasp !== null) {
       this.draw(will, hand, this.grasp)
-    } else {
+    } else if (pilot.springs) {
       this.stand(will, hand, works, hold)
     }
     pilot.aloft = leap.aloft || fling.on
@@ -255,10 +305,7 @@ export class Springs {
     this.pace = Math.hypot(pilot.vx, pilot.vy)
     kick(pilot, here, this.puffs, this.tracks, 0.25 + 0.75 * hard)
     if (here.wet(pilot.col, pilot.row) >= WET.deep) {
-      this.tracks.ring(pilot.col, pilot.row)
-      this.bounds = false
-      this.onward = false
-      this.wash.begin(pilot, this.mainland.nearest(here, door, pilot, blocked))
+      this.sinks(door, blocked)
     } else {
       pilot.bend = 1
     }

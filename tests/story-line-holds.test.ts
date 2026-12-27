@@ -23,7 +23,7 @@ const [F, W] = ['KeyF', 'KeyW']
 const SLOW = 100_000
 
 const gearOf = (r: Rig): Gear => (inside(r.journey) as unknown as { gear: Gear }).gear
-const loose = (is: Piece['is'], x: number, y: number, home = { x, y }): Piece => ({ is, ...KINDS[is], x, y, z: 0, vx: 0, vy: 0, vz: 0, turn: 0, spin: 0, home, broken: false })
+const loose = (is: Piece['is'], x: number, y: number, home = { x, y }): Piece => ({ is, ...KINDS[is], x, y, z: 0, vx: 0, vy: 0, vz: 0, turn: 0, spin: 0, home, broken: false, open: 0, owed: 0 })
 
 /* In the air beside the mast of the watch post, with nothing floating about but what is given. */
 function flung(vx: number, vy: number, off: { x: number; y: number }, ...all: Piece[]): OnFoot {
@@ -133,7 +133,7 @@ describe('what floats', () => {
     const homeSeen = loose('panel', far, -300, { x: eyes.x - 100, y: eyes.y - 100 })
     const neither = loose('drum', far, -500, { x: far + SCRAP.far * 2, y: -500 })
     scrap.all.splice(0, Infinity, seen, homeSeen, neither)
-    r.go(0.1)
+    r.go(0.2)
     expect(Math.abs(seen.x - eyes.x)).toBeLessThan(140)
     expect(Math.abs(homeSeen.x - far)).toBeLessThan(40)
     expect(neither.x).toBeCloseTo(neither.home.x, 0)

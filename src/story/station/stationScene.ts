@@ -2,7 +2,6 @@ import { clamp, mix } from '../base/math'
 import { Dissolve } from '../base/dissolve'
 import { Screen } from '../base/screen'
 import type { Input } from '../flight/input'
-import { KEYS } from '../flight/keys.constants'
 import type { Sheet } from '../globes/globeClient'
 import { paintPointer } from '../paint/pointer'
 import type { Scene } from '../play/scene'
@@ -209,9 +208,6 @@ export class StationScene implements Scene {
     } else {
       this.goes(dt, asked)
     }
-    /* What nobody took is gone with its step: it does nothing later. */
-    ports.input.took(KEYS.hand[0])
-    ports.input.took(KEYS.tool[0])
     line.after(dt)
     this.fetch(dt)
     const feat = welds ? null : this.feats.step(walker)

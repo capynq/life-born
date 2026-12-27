@@ -80,6 +80,11 @@ export class Mainland {
     }
   }
 
+  /* Whether a foot gets there from her door, as far as it is known yet. */
+  has({ col, row }: Cell): boolean {
+    return !this.sea || this.from < this.n || this.mine[Math.round(row / GRAIN) * this.w + Math.round(col / GRAIN)] === 1
+  }
+
   /* The place of it nearest to another: ring after ring about that, until none farther out can be nearer. */
   nearest(here: Here, door: Cell, to: Cell, blocked: Blocked): Cell {
     this.seek(here, door, Infinity)

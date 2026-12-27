@@ -69,6 +69,8 @@ export function onFoot(kept = newStation(0), calm = false, more: Partial<Station
       down.forEach((k) => keys.add(k))
       for (let k = 0; k < seconds * 120; k++) {
         scene.step(1 / 120)
+        /* As the page does: what nothing took in its step is gone. */
+        fresh.clear()
         if (each?.() === true) {
           return
         }

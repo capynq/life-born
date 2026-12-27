@@ -17,11 +17,7 @@ export class HandTable implements Table {
   }
 
   take(k: Thing): Item {
-    const { finds, yard } = this.bench
     this.loose.drop(k)
-    if (yard.key !== null) {
-      finds.take(yard.key, k.id)
-    }
     return { kind: k.kind, shape: k.shape, id: k.id, given: k.given === true }
   }
 

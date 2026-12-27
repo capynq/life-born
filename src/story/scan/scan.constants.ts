@@ -27,7 +27,7 @@ export const DUSK = { deep: 0.52, from: 34, to: 150, pace: 2.6 } as const
 /* The drawings of light, in cells: a thing's, the ship's as it rises, and how high over the wreck. */
 export const SIZE = { thing: 19, from: 18, ship: 54, over: 82, turn: 0.7 } as const
 
-export const WORDS = { ship: 'ship', lens: 'lens', iron: 'iron', water: 'water', life: 'life', gleam: 'gleam', knob: 'seam', print: 'print', hoops: 'spring', glove: 'glove', age: '41 billion years' } as const
+export const WORDS = { ship: 'ship', lens: 'lens', iron: 'iron', water: 'water', life: 'life', gleam: 'gleam', knob: 'seam', print: 'print', hoops: 'spring', glove: 'glove', line: 'line', age: '41 billion years' } as const
 
 /* What stones can be made of, each with the colour of its own light. */
 export const STUFF = {

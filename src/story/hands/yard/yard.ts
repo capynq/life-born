@@ -7,6 +7,7 @@ import type { Cell } from '../../land/here'
 import { isPiece, type Grown } from '../../grow/grown'
 import { overHomes } from '../../village/homes'
 import { apart } from '../../village/lay/lie'
+import { lineThing } from '../../land/line/find/find'
 import { gloveThing } from '../../glove/gloveFind'
 import type { Gear } from '../../gear/gear'
 import type { Finds, GroundKey } from '../finds'
@@ -132,10 +133,16 @@ export function furnish(g: Ground, prep: Pick<RigPrep, 'look'>, key: GroundKey, 
   const iron = wreck === null ? scatter(g, MIDDLE, lumpsOf(prep, g.airless) + (g.holds === 'iron' ? RICH : 0), key.spot, null) : scatter(g, wreck, HULK.plates, key.spot, wreck)
   const things = wreck === null ? iron : [...iron, lensOf(g, wreck, iron)]
   const left = [...things, ...yonderThings(g, key.spot, finds.lore.grown), ...scrapsOf(g, key.spot, (at) => isOpen(g, at.col, at.row) && !inWreck(wreck, at.col, at.row, 8) && things.every((k) => apart(k, at) > NEAR.apart))].filter((k) => (isPiece(k.kind) ? !grown.owns(k.kind) : !finds.gone(key, k.id)))
-  return { key, wreck, things: [...left, ...gloveOf(g, wreck, left, gear)] }
+  const both = [...left, ...gloveOf(g, wreck, left, gear)]
+  return { key, wreck, things: [...both, ...lineOf(g, wreck, both, gear)] }
 }
 
-/* The glove, on open ground before the first village, clear of all else that lies there. */
-export const gloveOf = (g: Ground, wreck: Wreck | null, lying: readonly Cell[], gear?: Gear): Thing[] =>
-  gloveThing(g.hamlets[0], gear, ({ col, row }) => isOpen(g, col, row) && !inWreck(wreck, col, row, 8) && !overHomes(g.hamlets, { col, row }) && lying.every((q) => Math.hypot(q.col - col, q.row - row) > NEAR.apart))
+/* Open ground, clear of houses and of all else that lies there. */
+const clearOf = (g: Ground, wreck: Wreck | null, lying: readonly Cell[]) => ({ col, row }: Cell): boolean => isOpen(g, col, row) && !inWreck(wreck, col, row, 8) && !overHomes(g.hamlets, { col, row }) && lying.every((q) => Math.hypot(q.col - col, q.row - row) > NEAR.apart)
+
+/* The glove, before the first village. */
+export const gloveOf = (g: Ground, wreck: Wreck | null, lying: readonly Cell[], gear?: Gear): Thing[] => gloveThing(g.hamlets[0], gear, clearOf(g, wreck, lying))
+
+/* The line, beside where she sets down. */
+export const lineOf = (g: Ground, wreck: Wreck | null, lying: readonly Cell[], gear?: Gear): Thing[] => lineThing(gear, clearOf(g, wreck, lying))
 

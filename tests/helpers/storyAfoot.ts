@@ -1,4 +1,5 @@
 import type { RigPrep } from '../../src/render/closeBodyRig'
+import type { Gear } from '../../src/story/gear/gear'
 import { Input } from '../../src/story/flight/input'
 import { Needs } from '../../src/story/flight/needs'
 import { Finds, noFinds } from '../../src/story/hands/finds'
@@ -34,7 +35,7 @@ export function madeGround(lay: (col: number, row: number) => { top?: number; we
 }
 
 /* The pilot out on a ground of ours, with springs, his ship at `door` and nothing lying about. */
-export function afootOn(ground: Ground, at: { col: number; row: number }, springs = true, calm = false) {
+export function afootOn(ground: Ground, at: { col: number; row: number }, springs = true, calm = false, gear?: Gear) {
   const here = new Here()
   here.ground = ground
   const ship = new Shuttle()
@@ -43,7 +44,7 @@ export function afootOn(ground: Ground, at: { col: number; row: number }, spring
   const tracks = new Tracks()
   const afoot = new Afoot(here, ship, puffs, tracks, () => false, { springs }, calm)
   const { pilot } = afoot
-  const works = new Works({ here, ship, pilot, needs: new Needs(), finds: new Finds(noFinds(null)), puffs, tracks, yard: noYard(), worldOf: () => null, folk: noFolk(), water: () => null, sow: () => undefined })
+  const works = new Works({ here, ship, pilot, needs: new Needs(), finds: new Finds(noFinds(null)), puffs, tracks, yard: noYard(), worldOf: () => null, folk: noFolk(), water: () => null, sow: () => undefined, gear })
   pilot.put(at, null)
   const input: Input = Object.assign(Object.create(Input.prototype), { mx: -999, my: -999, held: false, down: () => 0, took: () => false })
   /* Whether the pointer is on his ship. */
