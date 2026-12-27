@@ -35,13 +35,14 @@ export class Afar {
 }
 
 /* So much nearer he would have to stand: that much short of the thing his reach ends. */
-function endOf({ bench: { pilot, here } }: Hands, { at, near }: Target): Spot | null {
+function endOf({ bench: { pilot, here } }: Hands, target: Target): Spot | null {
+  const { at } = target
   const from = { x: pilot.col, y: seenAt(here, pilot) - ARM.breast }
   const to = { x: at.col, y: seenAt(here, at) }
   const [dx, dy] = [at.col - pilot.col, at.row - pilot.row]
   for (let k = 1; k <= AFAR.steps; k++) {
     const f = k / AFAR.steps
-    if (near({ col: pilot.col + dx * f, row: pilot.row + dy * f })) {
+    if (target.near({ col: pilot.col + dx * f, row: pilot.row + dy * f })) {
       const d = Math.hypot(to.x - from.x, to.y - from.y)
       return castTo(from, to, 0, d * (1 - f))
     }
