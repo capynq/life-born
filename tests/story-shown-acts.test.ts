@@ -10,6 +10,7 @@ import { rigPrepsOf } from '../src/story/globes/rigPreps'
 import { GROWTHS } from '../src/story/grow/grow.constants'
 import { Finds, noFinds } from '../src/story/hands/finds'
 import { GLASS } from '../src/story/hands/hands.constants'
+import { paintBorne } from '../src/story/hands/paintHands'
 import { paintLoad } from '../src/story/hands/things/load'
 import { Echo } from '../src/story/hints/echo/echo'
 import { ECHO, FEW, JOINED_S, JOINS } from '../src/story/hints/echo/echo.constants'
@@ -326,7 +327,7 @@ describe('water', () => {
     expect(half).toBeGreaterThan(10)
     expect(full).toBeGreaterThan(half + 10)
   })
-  test('leaves the empty glass in his hand a moment, and the ground wet for longer', () => {
+  test('is out of his hands as soon as he throws it, and leaves the ground wet', () => {
     const { scene, hands, draw } = landed()
     draw()
     const { held, loose } = hands
@@ -338,6 +339,8 @@ describe('water', () => {
       seen.push(green ? 'green' : 'water')
       soak.call(tracks, col, row, green)
     }
+    /* Far enough from her that she does not take it. */
+    pilot.put({ col: pilot.col + 110, row: pilot.row }, null)
     held.scoop({ kind: 'water', shape: 0, id: -1 }, pilot.col, pilot.row)
     expect(held.full).toBe(0)
     const still = { x: 0, y: 0, wx: 0, wy: 0 } as never
@@ -345,21 +348,28 @@ describe('water', () => {
       held.step(DT, still, 0)
     }
     expect(held.full).toBe(1)
-    held.empty()
-    held.poured('water')
-    const poured = loose.toss({ kind: 'water', shape: 0, id: -1 }, { col: pilot.col + 40, row: pilot.row }, { z: 20, vc: 60, vr: 0, vz: 0 })
-    expect(poured !== null && loose.pours(poured)).toBe(true)
-    expect(held.glass).not.toBeNull()
+    const inHand = (): number => {
+      const s = sheet()
+      const plain = s.px32.slice()
+      paintBorne(s, hands, scene.works.bench)
+      return s.px32.reduce((n, c, k) => n + (c === plain[k] ? 0 : 1), 0)
+    }
+    const { here } = scene.works.bench
+    Object.assign(here, { x: () => 100, flat: () => 80 })
+    expect(inHand()).toBeGreaterThan(20)
+    hands.lay()
+    expect([held.item, inHand()]).toEqual([null, 0])
+    const [thrown] = scene.works.bench.yard.things.filter((k) => k.kind === 'water' && k.air !== null)
+    expect(loose.pours(thrown)).toBe(true)
     for (let t = 0; t < 2; t += DT) {
       held.step(DT, still, 0)
       loose.step(DT)
     }
-    expect(held.glass).toBeNull()
     expect(seen).toEqual(['water'])
   })
   /* From over water to dry ground where some live, and the other way: by where it comes down, and as it was at the throw. */
   test('stays in the glass or leaves it from the throw on, wherever it comes by', () => {
-    const { scene, hands: { loose, held } } = landed()
+    const { scene, hands: { loose } } = landed()
     const { pilot, here, folk } = scene.works.bench
     folk.among = () => true
     for (const [dry, whole] of [[true, true], [false, false]]) {
@@ -376,7 +386,6 @@ describe('water', () => {
       }
       expect([...said]).toEqual([!whole])
       expect(scene.works.bench.yard.things.includes(thing)).toBe(whole)
-      expect(held.glass).toBeNull()
     }
   })
   test('dries on the ground, and living water leaves green there', () => {

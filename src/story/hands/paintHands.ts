@@ -33,10 +33,7 @@ export const lying = (p: Screen, h: Hands, bench: Bench, g: Ground): Standing[] 
 
 /* Over his head, painted with him. */
 export function paintBorne(p: Screen, h: Hands, { here }: Bench): void {
-  const { glass, item, full } = h.held
-  if (glass !== null && item === null) {
-    paintLoad(p, { kind: glass.kind, shape: 0, full: 0 }, right(here, glass.x), down(here, glass.y), h.t)
-  }
+  const { item, full } = h.held
   if (item !== null && !h.held.grip) {
     paintLoad(p, { ...item, full }, right(here, h.held.at.x), down(here, h.held.at.y), h.t)
   }

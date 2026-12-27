@@ -35,9 +35,6 @@ function throwAt(h: Hands, { at }: Target): void {
   const z = Math.max(4, seenAt(here, pilot) - held.at.y)
   const rise = here.height(at.col, at.row) - here.height(pilot.col, pilot.row)
   held.empty()
-  if (isBall(item.kind)) {
-    held.poured(item.kind)
-  }
   pilot.turn(at.col - pilot.col, at.row - pilot.row)
   h.loose.toss(item, { col: held.at.x, row: pilot.row + 1 }, { z, vc: (at.col - held.at.x) / DOUSE.s, vr: (at.row - pilot.row - 1) / DOUSE.s, vz: (FALL.pull * DOUSE.s) / 2 + (rise - z) / DOUSE.s })
 }

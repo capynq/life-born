@@ -3,7 +3,7 @@ import { nearestShallow } from '../land/footing'
 import { groundAt, seenAt, type Bench } from './bench'
 import { ARM, EAGER, GLASS } from './hands.constants'
 import type { HullSpots } from './hullSpots'
-import type { Ball, Item } from './things/load'
+import type { Item } from './things/load'
 import type { Reach, Spot } from './weld/seam'
 
 /* A pull this long is meant to go on: he follows what he holds. */
@@ -17,8 +17,6 @@ export class Held {
   grip = false
   /* How full the glass is that he scoops with, 0 to 1. */
   full = 1
-  /* What he poured, and how many seconds more the empty glass is in his hand. */
-  private spent: { kind: Ball; left: number } | null = null
   private readonly x = new Soft(0, EAGER)
   private readonly y = new Soft(0, EAGER)
   /* Where his boots were a step ago. */
@@ -48,7 +46,6 @@ export class Held {
     const { pilot } = this.bench
     this.item = item
     this.full = 1
-    this.spent = null
     this.boots = this.aloft
     pilot.laden = true
     this.x.put(x)
@@ -65,23 +62,6 @@ export class Held {
     this.full = 0
   }
 
-  /* The water is out: the glass stays with him a moment. */
-  poured(kind: Ball): void {
-    this.spent = { kind, left: GLASS.after }
-  }
-
-  /* The empty glass in his hand, and where. */
-  get glass(): ({ kind: Ball } & Spot) | null {
-    const { spent, bench: { pilot }, feet } = this
-    return spent === null ? null : { kind: spent.kind, x: pilot.col + (pilot.left ? -GLASS.side : GLASS.side), y: feet - pilot.climb - GLASS.high }
-  }
-
-  private pass(dt: number): void {
-    const { spent } = this
-    this.full = Math.min(1, this.full + dt / GLASS.fills)
-    this.spent = spent === null || spent.left <= dt ? null : { ...spent, left: spent.left - dt }
-  }
-
   empty(): void {
     this.item = null
     this.grip = false
@@ -91,7 +71,7 @@ export class Held {
   /* It follows the pointer as far as his arm goes, and he follows it further. `since`: how long the button is down. */
   step(dt: number, r: Reach, since: number): void {
     const { pilot } = this.bench
-    this.pass(dt)
+    this.full = Math.min(1, this.full + dt / GLASS.fills)
     this.boots = this.aloft
     pilot.arms = this.item !== null && !this.grip
     if (this.item === null) {
@@ -124,7 +104,7 @@ export class Held {
 
   /* The springs have him: it is close in his arms and goes where he goes, whatever the pointer pulled at. */
   ride(dt: number): void {
-    this.pass(dt)
+    this.full = Math.min(1, this.full + dt / GLASS.fills)
     const { x, y, boots } = this
     const now = this.aloft
     this.boots = now
