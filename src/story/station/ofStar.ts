@@ -5,6 +5,7 @@ import { helps, spend } from '../grow/spares'
 import type { FindsState } from '../hands/finds'
 import type { StorySystem } from '../system/storySystem'
 import { GIVES, type Load } from './loads/carry.constants'
+import { Guards } from './keeper/kept'
 import { newStation } from './kept'
 import type { Kind } from './plans/plan'
 import { stationSlot } from './where'
@@ -41,7 +42,9 @@ export function withStation(grown: Stations, system: StorySystem, finds: FindsSt
     return finds
   }
   grown[is === 'watch' ? 'station' : 'relay'] = { star, sys, taken: false }
-  return { ...finds, station: { ...newStation(slot, is), broken: { seed: Math.floor(hash(Math.floor(hash(star, sys) * 1e6), slot) * 1e6), mended: [], used: [] } } }
+  const seed = Math.floor(hash(Math.floor(hash(star, sys) * 1e6), slot) * 1e6)
+  const guard = Guards.of(is, seed, grown.station?.taken === true)
+  return { ...finds, station: { ...newStation(slot, is), broken: { seed, mended: [], used: [] }, ...(guard === undefined ? {} : { guard }) } }
 }
 
 /* What the voyage has to do with it. */

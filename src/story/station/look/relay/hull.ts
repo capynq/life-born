@@ -35,6 +35,8 @@ export function* layShell(p: Plate): Generator<void> {
   ball(p, BALL.x, BALL.y, BALL.r, skinOf(17, BALL.r, 33, whole))
   yield
   porthole(p, 54, -8, 10)
+  porthole(p, 72, 9, 4)
+  porthole(p, 27, -20, 4)
 }
 
 export function layTrim(p: Plate): void {

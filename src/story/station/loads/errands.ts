@@ -4,6 +4,8 @@ import { Passed } from '../../base/passed'
 import type { Fault } from '../faults/faultPlan'
 import type { Faults } from '../faults/faults'
 import type { Plan, Spot } from '../plans/plan'
+import type { Keeper } from '../keeper/keeper'
+import type { Way } from '../keeper/ways/ways'
 import type { Relay } from '../relay/relay'
 import { SOCKET } from '../faults/faults.constants'
 import { WAITS } from '../lock/lock.constants'
@@ -20,11 +22,12 @@ import type { Place } from '../../flight/point/paintPlaces'
 import { PLACES } from '../../flight/point/pointer.constants'
 import type { Under } from './byHand'
 import type { StationLine } from '../line/stationLine'
+import { hidesFirst } from './hidesFirst'
 import type { Lies, Lying } from './lying'
 import { KEYS, MOVES } from '../../flight/keys.constants'
 
-/* What his hand goes to: a thing, his ship, the bare end of a rod, a box that wants a cell, a line somebody left, or work at the yard. */
-export type Goal = Load | 'line' | 'ship' | 'rod' | 'socket' | Job
+/* What his hand goes to: a thing, his ship, the bare end of a rod, a box that wants a cell, a line somebody left, what he could get behind, or work at the yard. */
+export type Goal = Load | 'line' | 'ship' | 'rod' | 'socket' | 'hide' | Way | Job
 
 interface With {
   walker: Walker
@@ -34,6 +37,7 @@ interface With {
   relay: Relay | null
   yard: Yard | null
   faults: Faults | null
+  keeper: Keeper | null
   input: Input
   habit?: Habit
   /* An act the hints show was done. */
@@ -67,8 +71,15 @@ export class Errands {
     if (job === 'slab' || job === 'haul') {
       return job
     }
-    /* A gap is for the torch, not for the hand. */
-    return (this.there('socket') ? 'socket' : null) ?? this.at.lying.near(this.at.walker.middle, ARM.reach)?.load ?? (this.there('line') ? 'line' : null) ?? (job === undefined || byFlame(job) ? null : job) ?? (this.byRod ? 'rod' : this.byShip ? 'ship' : null)
+    const { keeper, walker: { middle } } = this.at
+    const thing = this.at.lying.near(middle, ARM.reach)
+    const takes = (this.there('socket') ? 'socket' : null) ?? keeper?.ways?.near(middle, thing) ?? thing?.load ?? (this.there('line') ? 'line' : null)
+    /* So does what he can get behind, when the old one could see him within a moment or nothing to take is nearer. */
+    if (hidesFirst(this.at, takes, this.hungry(middle))) {
+      return 'hide'
+    }
+    /* A gap is for the torch, not for the hand; and a bottle in it is put down when there is nothing else. */
+    return takes ?? (job === undefined || byFlame(job) ? null : job) ?? (keeper?.ways?.bottle.his === true ? 'bottle' : null) ?? (this.byRod ? 'rod' : this.byShip ? 'ship' : null)
   }
 
   /* He has the tip with him, and the place it belongs to is empty and near. */
@@ -118,6 +129,12 @@ export class Errands {
     }
     if (what === 'socket') {
       return this.hungry(this.at.walker.middle) !== null
+    }
+    if (what === 'hide') {
+      return this.at.keeper?.near != null
+    }
+    if (what === 'bottle' || what === 'breaker') {
+      return this.at.keeper?.ways?.there(what) === true
     }
     if (what === 'line') {
       return this.at.line.find.near(this.at.walker.middle, ARM.reach)
@@ -196,7 +213,7 @@ export class Errands {
 
   /* What lies under the pointer for his hands or his flame, and whether he reaches it from here; his ship only while he has something for her. */
   under(at: Spot): Under | null {
-    const { line: { find }, carry, yard, faults, walker } = this.at
+    const { line: { find }, carry, yard, faults, walker, keeper } = this.at
     const box = this.hungry(at, ARM.beside)
     if (box !== null) {
       return { what: 'socket', far: !near(box.at, walker.middle, SOCKET.reach), at: box.at }
@@ -219,6 +236,14 @@ export class Errands {
     const { wants } = this
     if (wants !== null && near(wants, at, SETS.point)) {
       return { what: 'rod', far: !this.byRod, at: wants }
+    }
+    const way = keeper?.ways?.under(at) ?? null
+    if (way !== null) {
+      return { ...way, far: !this.there(way.what) }
+    }
+    const cover = keeper?.under(at) ?? null
+    if (cover !== null) {
+      return { what: 'hide', far: keeper?.near !== cover, at: { x: cover.x, y: at.y } }
     }
     return carry.hers && this.onShip(at) ? { what: 'ship', far: !this.byShip, at: this.plan.dock } : null
   }
@@ -258,7 +283,9 @@ export class Errands {
     const { wants } = this
     const rod = wants !== null && near(wants, at, SETS.point)
     const left = this.at.line.find.near(at, ARM.beside)
-    this.goal = thing?.load ?? (left ? 'line' : rod ? 'rod' : ship ? 'ship' : null)
+    const way = this.at.keeper?.ways?.under(at) ?? null
+    const cover = (this.at.keeper?.under(at) ?? null) !== null
+    this.goal = thing?.load ?? (left ? 'line' : rod ? 'rod' : way !== null ? way.what : ship ? 'ship' : cover ? 'hide' : null)
     if (this.goal === 'line') {
       this.at.walker.go(this.at.line.find.bit.x, this.at.line.find.bit.y)
     } else if (this.goal === 'rod' && this.plan.calls !== undefined) {
@@ -314,6 +341,18 @@ export class Errands {
         this.at.walker.stop()
         did('aboard')
         done()
+      }
+      return
+    }
+    if (what === 'hide') {
+      this.at.keeper?.hides()
+      return
+    }
+    if (what === 'bottle' || what === 'breaker') {
+      const puts = this.at.keeper?.ways?.bottle.his === true && what === 'bottle'
+      this.at.keeper?.ways?.does(what)
+      if (!puts) {
+        did('take')
       }
       return
     }

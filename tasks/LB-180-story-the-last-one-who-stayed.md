@@ -2,7 +2,7 @@
 id: LB-180
 title: Story: the old guard of a dead station, the last one who stayed
 kind: task
-status: next
+status: doing
 priority: P1
 size: L
 area: [ui]
@@ -28,3 +28,9 @@ The owner (2026-12-26): "space raids, some enemies, some a bit horror style, wal
 ## Later
 
 The jacket of one of the crew (it greets him and hands him a wrench); something it is afraid of behind a hatch; it remembers his last visit; it comes with him to other stations.
+
+## Pass 1 (2026-12-28)
+
+In: the light in the portholes, the round of chores, the cone, the rings of sound, hiding, the ways past it (bottle, breaker, rod, line), caught and set outside, and its lamp warm once the light of its room is back.
+
+Open for pass 2: the dark yard with a round over several rooms, the one it guards behind the door, thrown out by the lock, the tidied bottle, the reflection; with a bottle in hand beside the fuel only F is drawn though E takes the fuel.

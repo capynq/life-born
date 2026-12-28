@@ -10,8 +10,8 @@ import { gone } from '../walk/body'
 import { AIM, LINE, MAST } from './line.constants'
 import type { Piece, Scrap } from './scrap'
 
-/* What the hook would bite: the hull, his mast, something that floats, a door that is stuck, a rail in a room the air goes out of, or a thing that is small enough to come into his hands. */
-export type Ringed = Spot & ({ is: 'hull' } | { is: 'mast'; less: number } | { is: 'scrap'; piece: Piece } | { is: 'load'; load: Lies['load'] } | { is: 'grip' } | { is: 'rail' })
+/* What the hook would bite: the hull, his mast, something that floats, a door that is stuck, a rail in a room the air goes out of, the old one, or a thing that is small enough to come into his hands. */
+export type Ringed = Spot & ({ is: 'hull' } | { is: 'mast'; less: number } | { is: 'scrap'; piece: Piece } | { is: 'load'; load: Lies['load'] } | { is: 'grip' } | { is: 'rail' } | { is: 'guard' })
 
 const NONE: readonly Spot[] = []
 
@@ -31,13 +31,16 @@ export class Aim {
   /* The best found yet in this look: a ray need go no farther than where it could still be better. */
   private least = Infinity
 
-  constructor(private readonly walker: Walker, private readonly scrap: Scrap, private readonly lying: Lying, private readonly door: StuckDoor | null = null, private readonly points?: () => Spot | null, private readonly rails?: () => readonly Spot[] | undefined) {}
+  constructor(private readonly walker: Walker, private readonly scrap: Scrap, private readonly lying: Lying, private readonly door: StuckDoor | null = null, private readonly points?: () => Spot | null, private readonly rails?: () => readonly Spot[] | undefined, private readonly prey?: () => Spot | null) {}
 
   /* `side` and `up`: where the keys lead. */
   step(dt: number, side: number, up: number): void {
     const { now } = this
     if (now !== null && now.is === 'scrap') {
       Object.assign(now, { x: now.piece.x, y: now.piece.y })
+    } else if (now !== null && now.is === 'guard') {
+      const at = this.prey?.() ?? null
+      this.now = at === null ? null : { is: 'guard', ...at }
     }
     this.due -= dt
     if (this.due <= 0) {
@@ -99,7 +102,7 @@ export class Aim {
 
   /* What there is by the pointer, and how far from it. */
   private *by(point: Spot): Generator<{ k: Ringed; off: number }> {
-    const { walker: { on, middle: m, body }, scrap, lying, grip } = this
+    const { walker: { on, middle: m, body }, scrap, lying } = this
     const off = (at: Spot, r = 0): number => Math.max(0, Math.hypot(at.x - point.x, at.y - point.y) - r)
     const seen = (at: Spot, more = 0): boolean => Math.hypot(at.x - m.x, at.y - m.y) > LINE.near && met((x, y) => on.hard(x, y), m, at, AIM.clear + more) === null
     const inside = on.holds(body)
@@ -108,12 +111,9 @@ export class Aim {
         yield { k: { is: 'load', load, x, y }, off: off({ x, y }) }
       }
     }
-    if (grip !== null && seen(grip)) {
-      yield { k: { is: 'grip', ...grip }, off: off(grip) }
-    }
-    for (const at of this.rails?.() ?? NONE) {
-      if (seen(at)) {
-        yield { k: { is: 'rail', ...at }, off: off(at) }
+    for (const k of this.fast()) {
+      if (seen(k)) {
+        yield { k, off: off(k, k.is === 'guard' ? AIM.wide : 0) }
       }
     }
     for (const piece of inside ? [] : scrap.all) {
@@ -190,6 +190,21 @@ export class Aim {
     return mode === 'air' || mode === 'lost' ? null : (door?.grip ?? null)
   }
 
+  /* What stands in a room for a hook: the grip of a door, rails, and the old one. */
+  private *fast(): Generator<Ringed> {
+    const { grip } = this
+    const prey = this.prey?.() ?? null
+    if (grip !== null) {
+      yield { is: 'grip', ...grip }
+    }
+    for (const at of this.rails?.() ?? NONE) {
+      yield { is: 'rail', ...at }
+    }
+    if (prey !== null) {
+      yield { is: 'guard', ...prey }
+    }
+  }
+
   private *all(way: Way): Generator<Ringed> {
     const { walker: { on, middle: m, body }, scrap, lying, reach } = this
     const inside = on.holds(body)
@@ -202,13 +217,9 @@ export class Aim {
         yield { is: 'load', load, x, y }
       }
     }
-    const { grip } = this
-    if (grip !== null && seen(grip)) {
-      yield { is: 'grip', ...grip }
-    }
-    for (const at of this.rails?.() ?? NONE) {
-      if (seen(at)) {
-        yield { is: 'rail', ...at }
+    for (const k of this.fast()) {
+      if (seen(k) && (k.is !== 'guard' || (k.x - m.x) * way.x > 0)) {
+        yield k
       }
     }
     if (inside) {

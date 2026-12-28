@@ -13,6 +13,7 @@ import { paintDust } from '../weight/dust'
 import { Gloom } from '../weight/gloom'
 import { inBox, inHollow, type Spot } from '../plans/plan'
 import { paintGlass, type Fore } from './fore'
+import type { KeeperPaint, Within } from '../keeper/look/paintKeeper'
 import type { Loose } from './loose'
 import { laySprite, spriteOf, type Drawn } from './sprites'
 import type { Laid } from './sheets'
@@ -38,6 +39,11 @@ export interface Shown extends Fore {
   housed: number
   /* What is wrong with it, if something is. */
   faults: Faults | null
+  /* The old one that keeps it, if one does. */
+  old: KeeperPaint | null
+  /* How much of the light of his own lamp there is, and of the station's. */
+  shades: number
+  power: number
 }
 
 /* The lamp that still burns over the mouth: it sinks and rises, slowly, like one that has not long to go. */
@@ -59,6 +65,9 @@ export class StationPaint {
   /* How many ways through there were when his lamp was last looked after. */
   private ways = 0
 
+  /* How the rooms were lit in this picture, for what is painted after him. */
+  seen: Within | null = null
+
   /* What stops the light of his lamp. */
   private readonly walled = (x: number, y: number): boolean => !inHollow(this.sheets.plan, x, y)
 
@@ -79,6 +88,8 @@ export class StationPaint {
     const { walker: w, sheets } = { walker: v.walker, sheets: this.sheets }
     sheets.lay(s, X, Y, open)
     const lamp = this.lampOf(w, v.faults)
+    lamp.a *= v.shades
+    this.seen = null
     /* The house of a yard has lamps of its own, and is painted by it. */
     const rooms = w.inside && sheets.plan.kind !== 'yard'
     const share = rooms ? this.beam.share : null
@@ -115,14 +126,17 @@ export class StationPaint {
   }
 
   private within(s: Screen, X: number, Y: number, open: number, v: Shown, lamp: Lamp, share: Share | null): void {
-    this.gloom.lamp(s, X, Y, open, { t: v.t, calm: v.calm, burns: v.faults?.unease.lamps ?? 1 })
+    this.gloom.lamp(s, X, Y, open, { t: v.t, calm: v.calm, burns: (v.faults?.unease.lamps ?? 1) * v.power })
     if (v.faults !== null) {
       paintFaults(s, X, Y, v.faults, { t: v.t, calm: v.calm, open })
     }
+    this.seen = { open, lamp, share, dark: this.sheets.plan.gloom?.some((k) => inBox(k.room, v.walker.middle.x, v.walker.middle.y)) === true }
+    v.old?.within(s, X, Y, this.seen)
     const { flutters } = this.gloom
     for (const k of [...v.loose.all, ...(flutters.y > -Infinity ? [flutters] : []), ...v.lying.filter((q) => !this.outside(q))]) {
       this.sprite(s, X, Y, k, open, lamp, share ?? DARKEN)
     }
+    v.old?.over(s, X, Y, this.seen)
     const chart = v.lying.find((k) => k.is === 'chart')
     if (chart !== undefined) {
       paintGlass(s, X + chart.x, Y + chart.y, open, v.calm ? 0 : v.t)

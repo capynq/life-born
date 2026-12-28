@@ -11,6 +11,7 @@ import type { Loop } from './play/loop'
 import type { Stage } from './play/stage'
 import { seekRivers } from './river/devRiver'
 import { Breach } from './station/breach/breach'
+import { Guards } from './station/keeper/kept'
 import { buildersOf } from './station/ofPeople'
 import type { Stood } from './station/ofStar'
 import type { Kind } from './station/plans/plan'
@@ -80,6 +81,8 @@ const BEASTS_PARAM = 'beasts'
 
 /* `&breach` in the address: a rock comes through the wall of the living yard as soon as he is in its rooms. */
 const BREACH_PARAM = 'breach'
+/* `&guard` in the address, with `&station`: the old one is in that station and hunts. */
+const GUARD_PARAM = 'guard'
 /* `&dusk` in the address: the evening comes soon after he steps out, and this world has hunters. */
 const DUSK_PARAM = 'dusk'
 
@@ -111,6 +114,7 @@ export function wireDevStory(ports: Ports): void {
     seekBeasts()
   }
   Breach.soon = params.has(BREACH_PARAM)
+  Guards.sure = params.has(GUARD_PARAM)
   Evening.soon = params.has(DUSK_PARAM) ? SOON : null
   const river = params.get(RIVER_PARAM)
   if (river !== null) {

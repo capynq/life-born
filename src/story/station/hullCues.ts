@@ -4,6 +4,7 @@ import type { StationScene } from './stationScene'
 import { gapSide } from './feats'
 import type { Lies } from './loads/lying'
 import { HOLE, KEYED } from './breach/breach.constants'
+import { behind, cover as coverOf, helps, throws } from './keeper/ways/cues'
 import type { Spot } from './plans/plan'
 import { SETS } from './relay/relay.constants'
 import { FLAME, SOCKET } from './faults/faults.constants'
@@ -27,12 +28,16 @@ export class HullCues {
   constructor(private readonly at: StationScene, private readonly calm = false) {}
 
   all(): readonly Cue[] {
-    const { walker, carry, fetcher, eyes, hands, errands, yard, plan: { dock } } = this.at
+    const { walker, carry, fetcher, errands, keeper, plan: { dock } } = this.at
     const { mode } = walker.body
+    if (keeper?.still === true) {
+      const cue = behind(this.at, walker.middle)
+      return cue === null || keeper.has ? [] : [cue]
+    }
     if (fetcher.has && !errands.homeward) {
       return [this.steer(walker.middle)]
     }
-    if (walker.bound || walker.roped !== null || yard?.weld.busy === true || hands.pull !== null || fetcher.has || !eyes.zoom.rests || this.at.afloat.lies) {
+    if (this.busy) {
       return []
     }
     const m = walker.middle
@@ -40,11 +45,18 @@ export class HullCues {
       const line = this.line(m, mode === 'lost' || walker.lostS > 0)
       return line === null ? [] : [line]
     }
-    const night = this.night(m)
-    if (night !== null && night.far !== true) {
-      return [night]
+    const cover = coverOf(this.at)
+    const pressing = this.pressing(m, cover)
+    if (pressing !== null) {
+      return [pressing]
     }
-    const out = [this.left(m), this.feeds(m), this.torn(), this.thing(m), this.works(m), this.rod(m), this.line(m, false)].filter((k) => k !== null)
+    const bottle = throws(this.at, m)
+    if (bottle !== null) {
+      /* The lever right before him goes before it. */
+      const lever = helps(this.at, m)
+      return lever !== null && lever.far !== true ? [lever, bottle] : [bottle]
+    }
+    const out = [this.left(m), this.feeds(m), this.torn(), this.thing(m), this.works(m), this.rod(m), this.line(m, false), helps(this.at, m), cover].filter((k) => k !== null)
     if (walker.body.mode === 'mast') {
       return out
     }
@@ -62,6 +74,18 @@ export class HullCues {
     return out.sort((a, b) => Number(a.far === true) - Number(b.far === true))
   }
 
+  /* He is on his way, or has his hands full. */
+  private get busy(): boolean {
+    const { walker, fetcher, eyes, hands, yard, afloat } = this.at
+    return walker.bound || walker.roped !== null || yard?.weld.busy === true || hands.pull !== null || fetcher.has || !eyes.zoom.rests || afloat.lies
+  }
+
+  /* What goes before all else he could do: the hole in the wall, and the light that looks for him. */
+  private pressing(m: Spot, cover: Cue | null): Cue | null {
+    const night = this.night(m)
+    return night !== null && night.far !== true ? night : cover?.need === 'now' ? cover : null
+  }
+
   /* It has him, and he can lead it: the key that leads to his ship. */
   private steer({ x, y }: Spot): Cue {
     return { ...this.cue('steer', x, y - CUE.him), toward: x > this.at.plan.dock.out ? 'a' : 'd', need: 'now' }
@@ -69,8 +93,9 @@ export class HullCues {
 
   /* What is ringed for his hook; out of his depth it is all he has. */
   private line(m: Spot, lost: boolean): Cue | null {
-    const { ringed } = this.at.line
-    return ringed === null ? null : { ...this.cue('line', m.x, m.y - CUE.him), ...(ringed.is === 'grip' ? { film: 'doorLine' } : {}), clear: [], need: lost ? 'now' : undefined }
+    const { line: { ringed }, keeper } = this.at
+    /* F is the rod's as long as there is a spark in it for the old one, and drawn over that. */
+    return ringed === null || keeper?.ways?.sparks === true ? null : { ...this.cue('line', m.x, m.y - CUE.him), ...(ringed.is === 'grip' ? { film: 'doorLine' } : ringed.is === 'guard' ? { film: undefined, still: true, stays: true } : {}), clear: [], need: lost ? 'now' : undefined }
   }
 
   /* Under him, or where the picture ends too soon for that, at his side: so his ship stays in sight. */
@@ -95,7 +120,7 @@ export class HullCues {
       return null
     }
     const { load, x, y } = near
-    const cue: Cue = { ...this.cue('take', x, y - CUE.over), ...this.to(x, errands.there(load) || errands.above === near), bears: load, ...(this.at.yard?.home.lives === true ? { stays: true } : {}) }
+    const cue: Cue = { ...this.cue('take', x, y - CUE.over), ...this.to(x, (errands.there(load) && errands.reach !== 'bottle' && errands.reach !== 'breaker') || errands.above === near), bears: load, ...(this.at.yard?.home.lives === true ? { stays: true } : {}) }
     if (!this.up(near, m)) {
       return cue
     }
@@ -152,7 +177,7 @@ export class HullCues {
     const to = this.to(at.at.x, there)
     const cue: Cue = { ...this.cue('weld', at.at.x, at.at.y - CUE.over - this.hop), ...to, ...(at.is === 'cable' ? { film: 'cableWeld' } : {}) }
     const { reach } = errands
-    return there && !this.able ? { ...cue, stays: true } : reach === null || reach === 'ship' ? cue : { ...cue, off: to.off + ARM.reach }
+    return there && !this.able ? { ...cue, stays: true } : reach === null || reach === 'ship' || reach === 'hide' ? cue : { ...cue, off: to.off + ARM.reach }
   }
 
   /* A hand for the folk of the yard; in the rooms the one thing he can do: with his hand, or where that has nothing, with his flame; else the nearest to go to. */

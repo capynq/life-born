@@ -4,7 +4,7 @@ import { newYard, workOf } from '../../src/story/station/yard/growth'
 import { YARD } from '../../src/story/station/yard/growth.constants'
 import { Yard, type Makers } from '../../src/story/station/yard/yard'
 import { peopleOf } from './shipRig'
-import type { StationPorts } from '../../src/story/station/stationScene'
+import type { StationPorts } from '../../src/story/station/scene/ports'
 import { onFoot, type OnFoot } from './stationRig'
 
 const CIV = 3

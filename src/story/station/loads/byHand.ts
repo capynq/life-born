@@ -22,7 +22,7 @@ interface Of {
 }
 
 const BURNS: ReadonlySet<string> = new Set(['torn', 'gap', 'leak', 'hole'])
-const COMES: ReadonlySet<string> = new Set(['socket', 'seat', 'rod', 'ship', 'give'])
+const COMES: ReadonlySet<string> = new Set(['socket', 'seat', 'rod', 'ship', 'give', 'hide', 'bottle', 'breaker'])
 
 /* The left button out here, with "Mouse control" off: the work of his hands, where he stands. It never walks him. */
 export class ByHand {

@@ -4,8 +4,8 @@ import type { RGB } from '../base/math'
 export const MARKS = ['glass', 'sleeve', 'leg'] as const
 export type Mark = (typeof MARKS)[number]
 /* What strikes him, and where. */
-export type Cause = 'leap' | 'fall' | 'wall' | 'bolt' | 'cable'
-export const WHERE: Readonly<Record<Cause, Mark>> = { leap: 'sleeve', fall: 'leg', wall: 'glass', bolt: 'glass', cable: 'sleeve' }
+export type Cause = 'leap' | 'fall' | 'wall' | 'bolt' | 'cable' | 'grip'
+export const WHERE: Readonly<Record<Cause, Mark>> = { leap: 'sleeve', fall: 'leg', wall: 'glass', bolt: 'glass', cable: 'sleeve', grip: 'sleeve' }
 
 /* One under `small` is gone after so many seconds by itself at the most, a larger one stays until it is mended. Blows closer together than `apart` seconds are one. While it is `fresh` it is what he needs, then a thing for when he likes. For `glad` seconds one sees that he was just made whole. */
 export const MARK = { small: 0.5, fades: 80, apart: 1.6, fresh: 18, glad: 2 } as const
@@ -13,7 +13,7 @@ export const MARK = { small: 0.5, fades: 80, apart: 1.6, fresh: 18, glad: 2 } as
 export const MOMENT = { flinch: 0.45, flies: 0.75, told: 2.6, rises: 0.8, up: { leg: 0.2, sleeve: 0.5, glass: 0.85 } } as const
 
 /* How hard each strikes. */
-export const HARD = { leap: 0.7, cable: 0.7, spark: 0.4, bolt: 0.9, tumble: 0.4 } as const
+export const HARD = { leap: 0.7, cable: 0.7, spark: 0.4, bolt: 0.9, tumble: 0.4, grip: 0.55 } as const
 /* On the line: from this speed on, in cells a second, a wall or the ground leaves a mark, and `most` is as hard as it gets. */
 export const DASH = { wall: 140, lands: 215, most: 285, least: 0.3, hard: 0.8 } as const
 

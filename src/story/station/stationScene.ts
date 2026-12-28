@@ -1,14 +1,6 @@
-import { clamp, mix } from '../base/math'
-import { Dissolve } from '../base/dissolve'
-import type { Into } from '../dash/dash.constants'
-import { Screen } from '../base/screen'
-import type { Input } from '../flight/input'
-import type { Sheet } from '../globes/globeClient'
+import { clamp } from '../base/math'
+import type { Screen } from '../base/screen'
 import { Afloat } from '../hurt/afloat'
-import type { Hurts } from '../hurt/hurts'
-import { OUTREACH } from '../flight/point/pointing.constants'
-import { paintPointer } from '../paint/pointer'
-import { paintPlaces } from '../flight/point/paintPlaces'
 import type { Scene } from '../play/scene'
 import { Wreck } from './alive/wreck'
 import { ByHand } from './loads/byHand'
@@ -19,71 +11,24 @@ import { Gifts } from './loads/gift'
 import { Fetcher } from './drone'
 import { Feats } from './feats'
 import { Faults } from './faults/faults'
-import { paintBeacons } from './faults/look/trail'
+import { Keeper } from './keeper/keeper'
 import { Hands, type Spot } from './hands'
-import type { StationKept } from './kept'
 import { Lying } from './loads/lying'
-import { paintSmallLine } from './line/paintLine'
-import type { Worn } from './line/find'
 import { viewOf } from './line/held'
 import { StationLine } from './line/stationLine'
-import { Relay, type Nearby } from './relay/relay'
-import { enlarge } from '../base/enlarge'
-import { laySky, layWorld, worldR } from './view/beyond'
+import { Relay } from './relay/relay'
 import { Eyes, seenAt } from './view/eyes'
-import { paintFore } from './view/fore'
 import { Loose } from './view/loose'
-import { paintSmallPilot } from './view/pilotPose'
-import { paintLamp, StationPaint, type Shown } from './view/paintStation'
 import type { Laid } from './view/sheets'
-import type { Faraway } from './view/faraway'
-import { PLACE } from './berth.constants'
-import { BEYOND, FADE_S, WALL } from './view/view.constants'
-import type { YardView } from './view/yardView'
+import type { StationPorts } from './scene/ports'
+import { ScenePaint } from './scene/picture'
+import { WALL } from './view/view.constants'
 import type { Plan } from './plans/plan'
 import { Solid } from './walk/solid'
-import { StationZoom } from './zoom/stationZoom'
 import { still, Walker, type Asked } from './walk/walker'
 import { Led } from './weight/led'
 import type { Yard } from './yard/yard'
 import { WIDE } from './yard/yard.constants'
-
-export interface StationPorts {
-  input: Input
-  calm: boolean
-  kept: StationKept
-  sheets: Laid
-  /* The same, smaller. */
-  far: Faraway | null
-  /* A living yard, and how it is painted. */
-  yard: Yard | null
-  view: YardView | null
-  /* How near it is seen, for her who lies there as well. */
-  zoom?: StationZoom
-  /* Paints the far sky on a whole picture, once. */
-  sky(s: Screen): void
-  /* The world below, `r` cells large. */
-  world(r: number, nowS: number): Sheet | null
-  /* His ship, lying at her clamp; X, Y is where the station's middle stands, `g` how large it is there. */
-  ship(s: Screen, X: number, Y: number, g: number): void
-  /* The stars about this one, the nearest first. */
-  around(): readonly Nearby[]
-  /* It costs him so much of his air. */
-  airs?: (much: number) => void
-  /* What blows leave on him. */
-  hurts?: Hurts
-  /* What has been set where it belongs; where on her sill that is to be seen comes back. */
-  gives(load: Load): readonly Into[] | void
-  /* What he wears; without it there is no line for him. */
-  gear?: Worn
-  /* An act the hints show was done. */
-  did(act: 'line' | 'reel' | 'rod' | 'spring' | 'over' | 'take' | 'give' | 'scoop' | 'set' | 'weld' | 'stow' | 'aboard' | 'steer'): void
-  /* He is back in her. */
-  done(): void
-}
-
-/* How the tip hangs in the sail. */
-const TIP_LIES = -0.9
 
 /* On foot about a station, with next to no weight. */
 export class StationScene implements Scene {
@@ -110,27 +55,22 @@ export class StationScene implements Scene {
   readonly byHand: ByHand
   /* What is wrong with it, if it is a dead one. */
   readonly faults: Faults | null
-  private readonly sheets: Laid
-  private readonly paints: StationPaint
-  private readonly sky = new Screen()
-  private readonly whole = new Screen()
-  private readonly half = new Screen()
+  readonly sheets: Laid
+  private readonly picture: ScenePaint
   w = 720
   h = 450
-  private skyDue = true
-  /* The picture before one that came all at once. */
-  private readonly fade = new Dissolve()
-  private seenZ = 0
   /* He is out there; else it is seen from her. */
-  private manned = true
+  manned = true
   /* He has gone on while she leaves, and one is with him again. */
   private stays = false
-  private fadeAt = -FADE_S
   private readonly feats = new Feats()
   readonly plan: Plan
   readonly relay: Relay | null
   /* What stirs about a dead one. */
   readonly wreck: Wreck | null
+
+  /* The old one that keeps a dead one. */
+  readonly keeper: Keeper | null
 
   constructor(private readonly ports: StationPorts) {
     const { kept, calm } = ports
@@ -142,7 +82,6 @@ export class StationScene implements Scene {
     this.loose = new Loose(on, plan, ({ x, y, r }) => faults?.motes.puff({ x, y: y + r }, r, 6))
     this.carry = new Carry(on)
     this.hands = new Hands(ports.input)
-    this.paints = new StationPaint(this.sheets)
     this.fetcher = new Fetcher(plan, kept.spent)
     this.led = new Led(on)
     this.lying = new Lying(on, plan.loads, kept, this.carry, faults)
@@ -150,13 +89,15 @@ export class StationScene implements Scene {
     this.walker = new Walker(on, calm)
     ports.yard?.bears(this.walker)
     faults?.bears(this.walker)
-    this.line = new StationLine({ walker: this.walker, input: ports.input, lying: this.lying, door: faults?.door ?? null, points: () => (ports.input.leads ? this.pointer : null), gear: ports.gear, rails: () => ports.yard?.home.breach.rails, calm, sees: (x, y, r) => this.eyes.sees(x, y, r, this.w, this.h), flames: () => ports.yard?.flames(this.walker, this.line.rescues) === true || faults?.flames(this.walker, this.line.shot.ready) === true, did: ports.did })
+    this.line = new StationLine({ walker: this.walker, input: ports.input, lying: this.lying, door: faults?.door ?? null, points: () => (ports.input.leads ? this.pointer : null), gear: ports.gear, rails: () => ports.yard?.home.breach.rails, calm, sees: (x, y, r) => this.eyes.sees(x, y, r, this.w, this.h), flames: () => ports.yard?.flames(this.walker, this.line.rescues) === true || faults?.flames(this.walker, this.line.shot.ready) === true || this.keeper?.ways?.armed === true, prey: () => this.keeper?.ways?.prey ?? null, trips: (from) => this.keeper?.ways?.trips(from), did: ports.did })
     this.eyes = new Eyes(plan, calm, ports.zoom, ports.yard?.home.breach)
     this.wreck = plan.kind === 'yard' ? null : new Wreck(plan.kind, calm)
     this.relay = plan.calls === undefined ? null : new Relay(plan.calls, kept, ports.around)
     const { walker, lying, carry, relay } = this
     this.afloat = new Afloat({ walker, line: this.line, lying, hurts: ports.hurts ?? null, calm, done: ports.done })
-    this.errands = new Errands({ walker, line: this.line, lying, carry, relay, yard: ports.yard, faults, input: ports.input, habit: ports.gear?.habit, did: ports.did, done: ports.done }, plan)
+    this.keeper = kept.guard === undefined || plan.kind === 'yard' ? null : new Keeper({ kept: kept.guard, seed: kept.broken?.seed ?? 0, plan, walker, faults, hurts: ports.hurts ?? null, calm, gear: ports.gear })
+    this.picture = new ScenePaint(this, ports)
+    this.errands = new Errands({ walker, keeper: this.keeper, line: this.line, lying, carry, relay, yard: ports.yard, faults, input: ports.input, habit: ports.gear?.habit, did: ports.did, done: ports.done }, plan)
     const { errands } = this
     this.byHand = new ByHand({ input: ports.input, walker, gear: ports.gear, under: (at) => errands.under(at), does: (what, at) => errands.does(what, at) })
   }
@@ -170,7 +111,7 @@ export class StationScene implements Scene {
     this.eyes.begin(this.who, this.w, this.h)
     this.stays = false
     this.open = 0
-    this.skyDue = true
+    this.picture.skyDue = true
     this.errands.goal = null
     this.line.rest()
     this.hands.forget()
@@ -206,7 +147,7 @@ export class StationScene implements Scene {
   fit(s: Screen): void {
     this.w = s.w
     this.h = s.h
-    this.skyDue = true
+    this.picture.skyDue = true
   }
 
   private get who(): { x: number; y: number; inside: boolean; lost: boolean } {
@@ -228,36 +169,26 @@ export class StationScene implements Scene {
   }
 
   step(dt: number): void {
-    const { walker, hands, fetcher, loose, eyes, carry, line, ports, faults, errands } = this
+    const { walker, hands, fetcher, loose, eyes, carry, line, ports, faults } = this
     this.t += dt
     eyes.zoom.step(dt)
     ports.yard?.step(dt, walker.middle)
     this.wreck?.step(dt)
     faults?.step(dt, walker)
-    const down = this.afloat.step(dt, fetcher.has)
-    this.byHand.step(this.pointer, !fetcher.has && !down && ports.yard?.home.full(walker.middle) !== true)
-    const { flame: hand } = this.byHand
-    const burns = !down && faults !== null && !fetcher.has && !line.shot.goes && faults.works(dt, ports.input, walker, hand)
-    const welds = burns || (!down && ports.yard?.works(dt, ports.input, this.pointer, { walker, saved: line.rescues, hand }) === true)
-    const asked = down || welds ? still() : hands.read(dt, this.pointer, walker, this.lying.all)
-    if (welds) {
-      hands.pull = null
-      line.stops(dt)
-      if (burns || !ports.yard?.weld.busy) {
-        walker.step(dt, still())
-      }
-    } else if (fetcher.has) {
-      hands.pull = null
-      line.stops(dt)
-      walker.right(dt)
-    } else if (down) {
-      /* Neither his hands nor his line do anything, and nobody waits for him at her door. */
-      hands.pull = null
-      errands.goal = null
-      line.stops(dt)
-      walker.step(dt, still())
-    } else {
+    this.keeper?.glows(dt, true)
+    const down = this.afloat.step(dt, fetcher.has || this.keeper?.has === true)
+    const free = !fetcher.has && !down
+    /* Held by the old one, or behind a thing of its house, he does nothing else. */
+    const kept = this.keeper?.step(dt, ports.input, free, this.pointer) === true
+    const able = free && !kept && this.keeper?.ways?.busy !== true
+    this.byHand.step(this.pointer, able && ports.yard?.home.full(walker.middle) !== true)
+    const { burns, welds } = this.flames(dt, able)
+    const asked = down || welds || kept ? still() : hands.read(dt, this.pointer, walker, this.lying.all)
+    const by = kept ? 'kept' : welds ? (burns || !ports.yard?.weld.busy ? 'burns' : 'welds') : fetcher.has ? 'fetched' : down ? 'down' : null
+    if (by === null) {
       this.goes(dt, asked)
+    } else {
+      this.rests(dt, by)
     }
     line.after(dt)
     this.fetch(dt, asked)
@@ -275,8 +206,31 @@ export class StationScene implements Scene {
     this.lying.see(this.t)
     this.relay?.step(dt)
     eyes.step(dt, this.who, this.w, this.h, this.farewell(asked))
-    this.paints.look(dt, walker, ports.input.byMouse && ports.input.seen ? this.pointer : null, ports.calm)
+    this.picture.look(dt, walker, ports.input.byMouse && ports.input.seen ? this.pointer : null)
     this.open = clamp(this.open + (this.who.inside ? dt : -dt) * WALL.opens)
+  }
+
+  /* His flame, at what is torn or at the yard. Before his line has let go of him he has no hand for it. */
+  private flames(dt: number, able: boolean): { burns: boolean; welds: boolean } {
+    const { walker, line, faults, byHand: { flame: hand }, ports: { input, yard } } = this
+    const burns = able && !line.shot.goes && faults?.works(dt, input, walker, hand) === true
+    return { burns, welds: burns || (able && yard?.works(dt, input, this.pointer, { walker, saved: line.rescues, hand }) === true) }
+  }
+
+  /* Something else has him, and neither his hands nor his line do anything: the old one, his flame, what fetches him, or that he is out of himself. */
+  private rests(dt: number, by: 'kept' | 'burns' | 'welds' | 'fetched' | 'down'): void {
+    const { hands, errands, line, walker } = this
+    hands.pull = null
+    line.stops(dt)
+    if (by === 'kept' || by === 'down') {
+      /* Nobody waits for him at her door. */
+      errands.goal = null
+    }
+    if (by === 'fetched') {
+      walker.right(dt)
+    } else if (by === 'burns' || by === 'down') {
+      walker.step(dt, still())
+    }
   }
 
   /* On his line the keys are the line's. */
@@ -344,156 +298,21 @@ export class StationScene implements Scene {
   }
 
   paint(s: Screen, nowS: number): void {
-    const { eyes, w, h } = this
-    if (this.skyDue || this.sky.w !== w || this.sky.h !== h) {
-      this.skyDue = false
-      this.sky.size(w, h, false)
-      this.ports.sky(this.sky)
-    }
-    if (this.leaps) {
-      this.fade.take(s)
-      this.fadeAt = this.t
-    }
-    this.seenZ = eyes.z
-    const left = eyes.left(w)
-    const top = eyes.top(h)
-    if (eyes.z < 1) {
-      this.small(s, nowS)
-    } else if (eyes.z === 1) {
-      this.compose(s, -left, -top, nowS)
-    } else {
-      const { x, y } = { x: Math.floor(left), y: Math.floor(top) }
-      const t = eyes.z >= 1.999 ? this.half : this.whole
-      t.size(t === this.half ? Math.ceil(w / 2) + 2 : w, t === this.half ? Math.ceil(h / 2) + 2 : h, false)
-      this.compose(t, -x, -y, nowS)
-      enlarge(s, t, left - x, top - y, eyes.z)
-    }
-    this.fade.over(s, 1 - (this.t - this.fadeAt) / FADE_S)
-  }
-
-  /* For eyes that want less motion each nearness comes at a stroke; and the rooms are not seen from farther than their own cells. */
-  private get leaps(): boolean {
-    const { eyes: { z }, seenZ, open, ports: { calm } } = this
-    return calm ? z !== seenZ : this.manned && open > 0 && seenZ > 0 && z < 1 !== seenZ < 1
-  }
-
-  private compose(s: Screen, X: number, Y: number, nowS: number): void {
-    const { eyes, ports, paints } = this
-    const { gone } = eyes
-    laySky(s, this.sky, gone.x, gone.y)
-    layWorld(s, ports.world(BEYOND.r, nowS), X, Y, gone.x, gone.y)
-    const { ports: { view } } = this
-    view?.behind(s, X, Y, 1)
-    this.wreck?.behind(s, X, Y, 1)
-    if (!this.manned) {
-      this.empty(s, X, Y)
-      return
-    }
-    const { shown } = this
-    paints.paint(s, X, Y, view === null ? this.open : 0, shown)
-    if (this.open > 0) {
-      this.relay?.within(s, X, Y, this.open, this.sheets, { t: this.t, calm: ports.calm })
-    }
-    ports.ship(s, X, Y, 1)
-    view?.over(s, X, Y, 1, this.walker.middle)
-    if (view === null) {
-      this.lights(s, X, Y)
-    }
-    paintFore(s, X, Y, shown)
-    view?.hand(s, X, Y, this.walker.middle, this.walker.left)
-  }
-
-  /* As the flight's own picture has it. */
-  private empty(s: Screen, X: number, Y: number): void {
-    const { sheets, ports: { view, ship } } = this
-    sheets.lay(s, X, Y, 0)
-    if (view === null) {
-      this.lights(s, X, Y)
-    }
-    view?.over(s, X, Y, 1, null)
-    view?.before(s)
-    ship(s, X, Y, 1)
-  }
-
-  /* All of it smaller, painted as it is seen; its world keeps its place under her. */
-  private small(s: Screen, nowS: number): void {
-    const { eyes, eyes: { gone, z, zoom }, ports, ports: { view, far, calm }, plan: { dock, lamp: at }, relay, t, w, h } = this
-    const [X, Y] = [-Math.round(eyes.x * z - w / 2), -Math.round(eyes.y * z - h / 2)]
-    const close = StationZoom.close(z, zoom.least)
-    laySky(s, this.sky, gone.x * close, gone.y * close)
-    const r = worldR(close)
-    const [wx, wy] = [dock.x * z + mix(PLACE.x * -r - BEYOND.x, -dock.x, close), dock.y * z + mix(PLACE.y * -r - BEYOND.y, -dock.y, close)]
-    layWorld(s, ports.world(r, nowS), X + Math.round(wx), Y + Math.round(wy), gone.x * close, gone.y * close, r)
-    view?.behind(s, X, Y, z)
-    this.wreck?.behind(s, X, Y, z)
-    far?.paint(s, X, Y, z, 1)
-    if (view === null) {
-      far?.lamp(s, X, Y, z, 1, { t, calm, at })
-      paintBeacons(s, X, Y, this.faults, { g: z, a: 1 })
-      relay?.paint(s, X, Y, z, 1, { t, calm })
-      this.wreck?.over(s, X, Y, z)
-    }
-    ports.ship(s, X, Y, z)
-    view?.over(s, X, Y, z, null)
-    this.him(s, X, Y, z)
-    view?.before(s)
+    this.picture.paint(s, nowS)
   }
 
   /* He himself, as small as all of it. */
   him(s: Screen, X: number, Y: number, z: number): void {
-    paintSmallPilot(s, this.walker, X, Y, z)
-    paintSmallLine(s, X, Y, z, this.line)
+    this.picture.him(s, X, Y, z)
   }
 
   /* What shines of itself. X, Y is where the station's middle stands. */
   lights(s: Screen, X: number, Y: number): void {
-    const { plan: { lamp }, relay, t, ports: { calm } } = this
-    paintLamp(s, X + lamp.x, Y + lamp.y, { t, calm, burns: this.faults?.unease.lamps ?? 1 })
-    paintBeacons(s, X, Y, this.faults, { g: 1, a: 1 })
-    relay?.paint(s, X, Y, 1, 1, { t, calm })
-    this.wreck?.over(s, X, Y, 1)
-    if (relay !== null && relay.wants !== null) {
-      for (const { x, y } of [relay.wants, this.tip ?? relay.wants]) {
-        relay.glint(s, X + x, Y + y, { t, calm })
-      }
-    }
+    this.picture.lights(s, X, Y)
   }
 
-  /* Where the tip of the rod is: where it was caught, or with him. */
-  private get tip(): Spot | null {
-    const { carry, lying } = this
-    return [...lying.all, ...carry.behind, ...(carry.going === null ? [] : [carry.going])].find((k) => k.load === 'tip') ?? null
-  }
-
-  private get shown(): Shown {
-    const { walker, loose, carry, fetcher, led, hands, line, t, ports } = this
-    const lying: Shown['lying'][number][] = []
-    for (const { load, x, y, rests } of this.lying.all) {
-      if (load !== 'small') {
-        lying.push({ is: load, x, y, turn: load === 'chart' || rests === true ? 0 : load === 'tip' ? TIP_LIES : Math.sin(t * 0.13 + x) * 0.6 })
-      }
-    }
-    return { walker, loose, carry, fetcher, led, hands, line, lying, small: carry.has('small') ? null : ports.kept.small, faults: this.faults, housed: ports.view === null ? 0 : this.open, t, calm: ports.calm }
-  }
-
-  /* What lies over her sill too: the light of what went into her, and the pointer. */
+  /* What lies over her sill too. */
   over(s: Screen): void {
-    if (this.manned) {
-      this.afloat.paint(s)
-    }
-    const { plan: { dock }, ports: { input } } = this
-    this.gifts.paint(s, this.onPicture(dock.x, dock.y))
-    const { byHand, errands, line, eyes, faults, yard } = this
-    if (this.manned && !input.mouse && eyes.z >= 1) {
-      const all = errands.takers.map((k) => ({ ...k, ...this.onPicture(k.x, k.y) }))
-      const { place } = byHand
-      const on = place === null ? null : this.onPicture(place.x, place.y)
-      paintPlaces(s, all, on === null ? null : (all.find((k) => k.x === on.x && k.y === on.y) ?? on), this.t, eyes.z)
-    }
-    if (input.seen) {
-      const far = byHand.now === null ? line.free && line.aim.beyond : byHand.now.far
-      const burns = (faults?.torch.flame ?? yard?.weld.flame ?? null) !== null
-      paintPointer(s, input.mx, input.my, input.held || input.grips, input.shows * (far ? OUTREACH.cross : 1), byHand.kind(burns))
-    }
+    this.picture.over(s)
   }
 }

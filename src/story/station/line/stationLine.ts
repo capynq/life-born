@@ -25,6 +25,9 @@ interface With {
   door: StuckDoor | null
   /* What else in a room a hook can hold on to just now. */
   rails?: () => readonly Spot[] | undefined
+  /* The old one of a dead station, as far as a hook finds it, and what comes of that. */
+  prey?: () => Spot | null
+  trips?: (from: Spot) => void
   /* What he wears. */
   gear: Worn | undefined
   calm: boolean
@@ -59,7 +62,7 @@ export class StationLine {
   constructor(private readonly at: With) {
     this.scrap = new Scrap(at.walker.on, at.calm)
     this.find = new LineFind(at.walker.on, at.gear)
-    this.aim = new Aim(at.walker, this.scrap, at.lying, at.door, at.points, at.rails)
+    this.aim = new Aim(at.walker, this.scrap, at.lying, at.door, at.points, at.rails, at.prey)
   }
 
   get worn(): boolean {
@@ -144,6 +147,8 @@ export class StationLine {
     }
     if (this.shotAt?.is === 'scrap') {
       shot.aims(this.shotAt.piece)
+    } else if (this.shotAt?.is === 'guard') {
+      shot.aims(this.at.prey?.() ?? this.shotAt)
     }
     if (shot.step(dt, this.hand)) {
       this.bites()
@@ -201,6 +206,14 @@ export class StationLine {
     if (what.is === 'load') {
       if (lying.take(what.load, tip, { x: tip.x, y: tip.y })) {
         did('take')
+      }
+      shot.loose()
+      return
+    }
+    if (what.is === 'guard') {
+      if (this.at.prey?.() != null) {
+        this.at.trips?.(m)
+        did('line')
       }
       shot.loose()
       return

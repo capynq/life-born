@@ -3,12 +3,13 @@ import type { Cause } from '../hurt.constants'
 
 export const SIGN_INKS: Readonly<Record<string, RGB>> = { r: hex('#ff3a50'), w: hex('#ffffff'), y: hex('#ffd84a'), c: hex('#7af4ff'), s: hex('#aab2d0'), d: hex('#6a7298'), o: hex('#ff9a3c') }
 
-/* What struck him, as a small picture: the three strokes of a claw, the ground he came down on, the wall he ran into, lightning, a torn cable that spits. */
+/* What struck him, as a small picture: the three strokes of a claw, the ground he came down on, the wall he ran into, lightning, a torn cable that spits, a hand of metal that has him by the scruff. */
 export const SIGNS: Readonly<Record<Cause, readonly string[]>> = {
   leap: ['..r...r...r', '..r...r...r', '.rr..rr..rr', '.rw..rw..rw', '.rw..rw..rw', '.r...r...r.', 'rr..rr..rr.', 'r...r...r..', 'r...r...r..'],
   fall: ['....www....', '....www....', '....www....', '..wwwwwww..', '...wwwww...', 'r...www...r', '.r...w...r.', 'sssssssssss', 'ddsddddsddd'],
   wall: ['........sss', '....w.r.sds', '....ww..sss', 'wwwwwww.dss', 'wwwwwwwwsss', 'wwwwwww.ssd', '....ww..sss', '....w.r.sds', '........sss'],
   bolt: ['.....yyyy..', '....yyyy...', '...yyyy....', '..yyyyyyy..', '.....yyy...', '....yyy....', '...yyy.....', '...yy......', '..yy.......'],
+  grip: ['....sss....', '....sds....', '...sssss...', '..ss.s.ss..', '.ss..s..ss.', '.s...s...s.', '.s.r.s.r.s.', '.ss..r..ss.', '..s..r..s..'],
   cable: ['oo.........', '.oo........', '..oo...c...', '...oo.c...c', '....ss.cc..', '....sscwwcc', '......cwwc.', '.....c.cc..', '....c...c.c'],
 }
 /* The dark plate it stands on: so many cells round it, over his head by so many, beside him by so many, and it comes up in so many seconds. */

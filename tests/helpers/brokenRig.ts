@@ -3,7 +3,7 @@ import { brokenOf, type Broken, type Fault } from '../../src/story/station/fault
 import type { Faults } from '../../src/story/station/faults/faults'
 import { newStation } from '../../src/story/station/kept'
 import { PLANS } from '../../src/story/station/plans/plans'
-import type { StationPorts } from '../../src/story/station/stationScene'
+import type { StationPorts } from '../../src/story/station/scene/ports'
 import { Sheets } from '../../src/story/station/view/sheets'
 import { onFoot, type OnFoot } from './stationRig'
 

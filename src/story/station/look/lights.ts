@@ -102,12 +102,17 @@ const WAYS = Uint16Array.from({ length: WIDE * WIDE }, (_, k) => {
 /* Where each ray goes, one step of a cell: over, then down. */
 const RAYS = Float64Array.from({ length: BEAM.rays * 2 }, (_, k) => (k % 2 === 0 ? Math.cos : Math.sin)(((k >> 1) / BEAM.rays) * TAU))
 
+/* How wide a lamp's light is and how soft its edge, how far it is asked for, and how near to it all is lit round about. */
+export interface Cone { r: number; half: number; soft: number; near: number }
+
 /* How far the light of a helmet goes each way round before something stops it. Its lamp stands on a whole cell. */
 export class Beam {
   private readonly far = new Float32Array(BEAM.rays)
   private readonly cone = new Float32Array(BEAM.fine)
   /* Where it was cast from: walls stand still, so from there it goes as far again. */
   private from = { x: NaN, y: NaN }
+
+  constructor(private readonly of: Cone = BEAM) {}
 
   cast(x: number, y: number, stops: (x: number, y: number) => boolean): void {
     if (x === this.from.x && y === this.from.y) {
@@ -118,7 +123,7 @@ export class Beam {
       const c = RAYS[k * 2]
       const n = RAYS[k * 2 + 1]
       let d = 0
-      while (d < BEAM.r && !stops(x + c * d, y + n * d)) {
+      while (d < this.of.r && !stops(x + c * d, y + n * d)) {
         d += 2
       }
       this.far[k] = d + 4
@@ -132,9 +137,13 @@ export class Beam {
 
   /* The lamp looks along `way`. */
   toward(way: number): void {
-    const { cone } = this
-    for (let k = 0; k < BEAM.fine; k++) {
-      cone[k] = clamp((BEAM.half + BEAM.soft - Math.abs(turnTo(way, (k / BEAM.fine) * TAU))) / BEAM.soft)
+    const { cone, of: { half, soft } } = this
+    const [fine, mid] = [BEAM.fine, Math.round((way / TAU) * BEAM.fine)]
+    const wide = Math.min(fine >> 1, Math.ceil(((half + soft) / TAU) * fine) + 1)
+    cone.fill(0)
+    for (let j = mid - wide; j <= mid + wide; j++) {
+      const k = ((j % fine) + fine) % fine
+      cone[k] = clamp((half + soft - Math.abs(turnTo(way, (k / fine) * TAU))) / soft)
     }
   }
 
@@ -144,6 +153,6 @@ export class Beam {
     if (d > this.far[(k / PER) | 0]) {
       return 0
     }
-    return Math.max(this.cone[k], 0.55 * clamp(1 - d / BEAM.near))
+    return Math.max(this.cone[k], 0.55 * clamp(1 - d / this.of.near))
   }
 }

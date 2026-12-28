@@ -4,6 +4,7 @@ import type { Screen } from '../../base/screen'
 import type { Flight } from '../../flight/flight'
 import { GRAIN, LAMP_OUT } from '../berth.constants'
 import { paintBeacons } from '../faults/look/trail'
+import { paintPanes } from '../keeper/look/paintPanes'
 import type { Plan, StillPlan } from '../plans/plan'
 import { PLANS } from '../plans/plans'
 import type { StationScene } from '../stationScene'
@@ -27,7 +28,7 @@ interface Living { yard: Yard; view: YardView }
 export class Standing {
   private readonly fade = new Dissolve()
 
-  constructor(private readonly is: Stands, private readonly living: Living | null, private readonly station: Pick<StationScene, 'lights' | 'relay' | 'faults' | 'wreck'>, private readonly flight: Flight, private readonly calm: boolean) {}
+  constructor(private readonly is: Stands, private readonly living: Living | null, private readonly station: Pick<StationScene, 'lights' | 'relay' | 'faults' | 'wreck' | 'keeper'>, private readonly flight: Flight, private readonly calm: boolean) {}
 
   paint(s: Screen, X: number, Y: number, g: number, a: number): void {
     const { is: { far, sheets, plan: { lamp: at, box } }, living, calm, station, flight: { t, camera } } = this
@@ -50,6 +51,9 @@ export class Standing {
       far.lamp(s, X, Y, g, shows, { t, calm, at })
       paintBeacons(s, X, Y, station.faults, { g, a: shows })
       station.relay?.paint(s, X, Y, g, shows, { t, calm })
+    }
+    if (station.keeper !== null && shows > 0) {
+      paintPanes(s, X, Y, g, station.keeper.panes, shows)
     }
     if (a >= 1 && shows >= 1) {
       station.wreck?.over(s, X, Y, g)

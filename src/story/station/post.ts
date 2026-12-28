@@ -224,6 +224,7 @@ export class Post {
       this.yard.step(dt, null)
     }
     this.station.wreck?.step(dt)
+    this.station.keeper?.glows(dt, false)
     this.calls.step(dt, this.made.whole && !bound && berth.state === 'free')
     if (berth.state === 'free') {
       this.came = false
