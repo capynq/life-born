@@ -2,6 +2,8 @@
 
 Written 2026-11-28 at the owner's request, closing Milestone 1 (`docs/milestone-1-playable.md`); section 6 brought up to 2026-12-28. Read this first, then `CLAUDE.md` (commands, rules, folder map), then `tasks/BOARD.md`. Where this file and the code disagree, the code wins; fix this file.
 
+**First, before any other work: `docs/bug-report.md`** (the owner's Story playtest, 2026-12-28). Verify each item in the game, fix or answer it, and strike it through there.
+
 ## 1. Where the project stands
 
 Life-Born is a pixel-art universe sandbox: one click starts a universe, and dust becomes galaxies, stars, worlds, life and civilisations. The sim is deterministic and runs in a worker; the page draws it and derives galaxies.

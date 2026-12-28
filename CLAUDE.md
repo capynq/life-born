@@ -2,7 +2,7 @@
 
 Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then watch dust become galaxies, stars, planets and life. TypeScript on Vite and bun, no UI framework: a DOM HUD over a canvas framebuffer, and a deterministic N-body sim in a Web Worker.
 
-**Starting a session? Read `docs/handoff.md` first**: where the project stands, what the owner decided, how work is landed and what is open. The current milestone is `docs/milestone-2-version-1.md` (version 1.0).
+**Starting a session? Read `docs/handoff.md` first**: where the project stands, what the owner decided, how work is landed and what is open. Then `docs/bug-report.md`: the owner's open findings, checked before other work. The current milestone is `docs/milestone-2-version-1.md` (version 1.0).
 
 ## Commands
 
