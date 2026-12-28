@@ -47,3 +47,41 @@ Lower priority than the owner's findings; check each before acting.
 10. **Q means two things:** scan in flight, READ on the star map (`src/story/map/`).
 11. **The star map (M) is nearly empty** in the first minutes and gives no goal.
 12. **The run-up after the burst** is 20 to 40 s of watching with nothing to do.
+
+## Owner findings, second batch (2026-12-28): flight, scale, landing
+
+Owner findings again; they outrank the review notes. Code pointers are leads.
+
+13. **The ship is too fast overall.** Lower the general pace (`GAIT` in `src/story/flight/ship.constants.ts`; `src/story/flight/gait.ts`).
+14. **The ship needs more control:** strafe left and right, a speed limit the player sets and changes, and a way to kill speed on demand.
+15. **Parallax feels wrong** when landing on or leaving a world and when flying to a station: layers slide against each other in a way that does not read as one space (`src/story/land/`, `src/story/view/`, `src/story/station/zoom/`).
+16. **Stations look too big next to worlds, and there is only one.** A station should be small beside a planet, and there should be several (`FAR_SIZE` in `src/story/station/berth.constants.ts`, `src/story/station/ofStar.ts`).
+17. **Every landing looks the same,** a descent through a lot of clouds (`src/story/land/landScene.ts`, `src/story/land/land.constants.ts`).
+18. **Once down, he cannot fly over the whole surface** or see the far side of the world. Low flight across a world, round to its night side, is wanted.
+19. **Civilisations are missing from Story:** their growth should be seen on the surface and from space, as Explore already simulates it.
+
+## Ideas for improvement
+
+From three rounds of review agents (systems designer, sci-fi fan, space-sim veteran). None is decided; they are material for a dream session before building.
+
+**Systems: one interaction table.** The code already has one path from a blow to the world's answer (`src/story/force/`, with answerers in `river/`, `rod/`, `fire/`, `belt/`, `line/`, `leap/`, `station/keeper/ways/`, `beasts/`). Grow it into a full table of tool x material, so the player invents solutions:
+- ice, water, steam: the torch melts an ice dam, the river turns and washes out an ore seam; steam from wet ground hides him from the guard;
+- a pendulum on the rope: the rope wraps round a ledge, he swings and lets go at the top (`line/`, `leap/`);
+- a seam lock: a weld softened by the torch, or knocked out by the glove once cold and brittle;
+- metal wakes the wreck: a knock on metal, and the old ship's lights answer in the same rhythm;
+- one problem, many answers: past the guard at the lock by a thrown bottle, a steam screen, a stunned beast, a rope swing, or a burnt seam.
+
+**Flight and feel.**
+- Three assist modes: Drift (no assist), Hold (today's pace limit, shown on the HUD as the world's pull), Course (autopilot).
+- Each ship part sets one number the player feels: engine the top speed, fins the turn rate, window the scan range, legs the hardest landing survived. Repairs are then felt in the hands.
+- The ship on two hooks in the belt sways while he cuts, and he damps it; a rope that snaps is a dramatic moment, not a bug.
+- Station plates drift as bodies: push one into its seat with the glove.
+- The fold jump by how long it is held: short is near, long is far, an empty tank stretches the hold.
+- Raiders without guns: a rope net, the torch's flash, a bell that calls the station's crew.
+
+**Story.**
+- A mystery in three acts: the count (the burst, billions of years, the wreck beating like a heart from its cleft), the others (station, villages and hunters' dens show others lived here, perhaps his own earlier passes), the seed (gifts and rings show which worlds were seeded with life).
+- Characters with their own wants: hunters as rivals for ground who can be fed, the station that wakes as it is mended, the old guard who remembers the bad night.
+- Three endings: the Garden (seed the worlds), the Ring (stay as the station's keeper), the Silence (let the ship go; the universe runs on without him).
+
+**First prototypes suggested:** rope and hook in the belt with a swing; pushing a plate into its seat on the station; ice, water and steam on one screen; the assist switch with a visible speed limit.
