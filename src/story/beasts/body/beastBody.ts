@@ -1,7 +1,7 @@
 import { clamp, mix, TAU } from '../../base/math'
 import type { Mark, Place, Puppet } from '../../land/near/figure/puppet'
 import type { Stuff } from '../../land/near/figure/stuff'
-import { BEATS, STEPS, YOUNG } from './body.constants'
+import { BEATS, HACKLES, STEPS, YOUNG } from './body.constants'
 import { hideOf, platesOf } from './coat'
 import { drawHead } from './head'
 import type { Built, Kind } from './kind'
@@ -45,6 +45,7 @@ export class BeastBody {
       }
     }
     this.spines(k, kind)
+    this.hackles(k, kind, p)
     drawTail(k, this, kind, p)
     drawHead(k, this, kind, p, neck)
   }
@@ -176,6 +177,22 @@ export class BeastBody {
       const t = i / 4
       const mid = mix(this.hips, this.chest, t) + 0.25
       k.ball(this.at(0, mid, mix(-long * 1.05, long * 0.8, t)), r * wide * this.much, 0.86, stuffs.coat, (_x, u) => (u < -0.12 ? stuffs.mark : u < 0.08 ? stuffs.horn : null))
+    }
+  }
+
+  /* The hair stands up from its nape to the middle of its back. */
+  private hackles(k: Puppet, { shell, built: { long, hind, fore, hump }, stuffs }: Kind, { hackles }: Pose): void {
+    if (shell || hackles < 0.05) {
+      return
+    }
+    const { many, from, to, afar, back, wide } = HACKLES
+    /* From afar they stand higher, or one would not see it. */
+    const tall = HACKLES.tall * (k.fine === 1 ? afar : 1)
+    for (let i = 0; i < many; i++) {
+      const t = i / (many - 1)
+      const f = mix(long * to, long * from, t)
+      const top = mix(this.chest + fore + hump * 0.8, mix(this.hips + hind, this.chest + fore, 0.45), t) - 0.5
+      this.limb(k, this.at(0, top, f), this.at(0, top + tall * (1 - t * 0.45) * hackles, f - back), wide, 0.22, stuffs.mark)
     }
   }
 

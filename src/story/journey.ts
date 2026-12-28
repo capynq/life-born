@@ -70,6 +70,7 @@ import type { Load } from './station/loads/carry.constants'
 import { Founding } from './station/reach/founding'
 import { makersAt } from './station/ofPeople'
 import { setInto } from './station/ofStar'
+import { reachOf } from './suit/offer/reach'
 import type { Makers } from './station/yard/yard'
 import { starFactsAt, type StarFacts } from './system/starFacts'
 import { withCleft } from './yonder/cleftWorld'
@@ -248,8 +249,7 @@ export class Journey {
   private reach({ facts, cradle, since, turn, finds }: There, view: SkyView, ship: Pose, coming: Coming): void {
     const { w, h } = this.ports.stage.screen
     const stay = this.settle(facts, cradle, since, turn, this.voyage.placed(systemOf(facts), finds))
-    const { flight } = stay.scene
-    landfall(flight, coming.at.way, w, h, this.founding.round(stay))
+    landfall(stay.scene.flight, coming.at.way, w, h, this.founding.round(stay))
     this.stay = stay
     this.founding.soon(stay)
     this.enter(view, ship, LAND.lastsS, undefined, coming)
@@ -330,6 +330,7 @@ export class Journey {
     const system = systemOf(facts)
     globes.open(system, facingOf(system, cradle.wet, since, turn))
     const finds = new Finds(withCleft(found ?? noFinds(wreckWorldOf(system, cradle)), system, since), lore)
+    this.gear.suit.at(link.seed, reachOf(system, cradle, finds.place))
     const scene = new FlightScene(new Flight(system, needs), this.cabin, globes, input, since, () => undefined)
     scene.flight.whole.cut = this.ports.calm ? this.ports.loop.cut : null
     const watch = new StarWatch(() => link.frame, link.seed, facts, since)

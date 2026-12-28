@@ -48,6 +48,7 @@ export class Currents {
     answerers.add(this.metal)
     answerers.add(this.burns)
     arcs.calm = calm
+    works.hands.gear.suit.calm = calm
     arcs.cracks = (at) => this.cracked(at)
   }
 
@@ -141,6 +142,7 @@ export class Currents {
     }
     storms.forEach((k) => k.step(dt, bench, { arcs: rod.arcs, answerers, rod: afoot ? rod : null }))
     const under = Math.max(0, ...storms.map((k) => k.over(bench.pilot)))
+    this.ports.works.hands.gear.suit.storm = under
     rod.fills = mix(1 / (sunny() ? CHARGE.sun : CHARGE.dark), 1 / CHARGE.storm, under)
   }
 

@@ -3,6 +3,7 @@ import { isBall, type Thing } from '../../hands/things/load'
 import { inHomes } from '../../village/homes'
 import type { Boat } from '../../village/folk/boats'
 import type { Person } from '../../village/folk/person'
+import { isGarb } from '../../suit/suit.constants'
 import { FORE, WET } from '../ground/ground.constants'
 import type { Cell, Here } from '../here'
 import type { Drift } from './heavy/drift'
@@ -42,7 +43,7 @@ const even = (here: Here, from: Cell, col: number, row: number): boolean => insi
 export function loadHaul(hands: Hands, k: Thing): Haul {
   const { bench } = hands
   const { here } = bench
-  const small = k.kind === 'glove' || k.kind === 'rod' || k.kind === 'hoops' || k.kind === 'line'
+  const small = k.kind === 'glove' || k.kind === 'rod' || k.kind === 'hoops' || k.kind === 'line' || isGarb(k.kind)
   return {
     what: k,
     mass: k.kind === 'iron' ? MASS.iron : isBall(k.kind) ? MASS.ball : MASS.small,

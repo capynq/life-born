@@ -25,6 +25,8 @@ import { Regard } from './regard'
 import { Rock } from './rock'
 import { RockAnswers } from './rockAnswers'
 import { Scars } from './scars'
+import { singes } from '../suit/cloak/tear'
+import { peeps } from '../suit/mask/peeps'
 import { shutDoors } from './view/paintDoors'
 import { Show } from './view/show'
 
@@ -196,7 +198,11 @@ export class Danger {
     this.shake = Math.max(0, this.shake - dt * JOLT.calms)
     this.scars.step(dt)
     this.regard.step(dt, onFoot)
+    this.mind.dread.step(onFoot)
     this.rain.step(dt, this.fire.burning)
+    if (onFoot) {
+      singes(dt, this.bench.pilot, this.fire.burning.map((k) => k.hut))
+    }
     if (this.fell !== null) {
       this.fell.ago += dt
     }
@@ -282,8 +288,9 @@ export class Danger {
   }
 
   standing(p: Screen): Standing[] {
-    const { bench: { here }, regard: { shut, home } } = this
-    return [...standingFire(p, here, this.fire, this.t), ...this.scars.standing(p, this.t), ...(shut > 0 && home !== null ? shutDoors(p, here, home) : [])]
+    const { bench: { here, pilot }, regard: { shut, home }, mind: { dread } } = this
+    const barred = dread.home ?? (shut > 0 ? home : null)
+    return [...standingFire(p, here, this.fire, this.t), ...this.scars.standing(p, this.t), ...(barred === null ? [] : [...shutDoors(p, here, barred), ...(dread.home === null ? [] : peeps(p, here, barred, pilot, this.t))])]
   }
 
   /* What shines by itself, whatever the hour. */

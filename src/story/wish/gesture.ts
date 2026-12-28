@@ -68,8 +68,9 @@ export class Gesture {
     if (!this.free || this.since > GESTURE.s) {
       this.tells = null
     }
-    pilot.tells = this.tells
-    pilot.telling = this.tells === null ? 0 : smooth(0, GESTURE.eases, this.since) * smooth(GESTURE.s, GESTURE.s - GESTURE.eases, this.since)
+    const { suit } = this.land.works.hands.gear
+    pilot.tells = this.tells ?? suit.tells
+    pilot.telling = this.tells === null ? (suit.tells === null ? 0 : suit.telling) : smooth(0, GESTURE.eases, this.since) * smooth(GESTURE.s, GESTURE.s - GESTURE.eases, this.since)
     if (this.hop > 0) {
       this.hop = Math.max(0, this.hop + this.speed * dt)
       this.speed -= this.pull * dt

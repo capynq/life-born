@@ -12,6 +12,7 @@ import { DEAD, type Dead } from './dead/deadFilms'
 import { RIVER, type Turned } from '../../river/hints/films'
 import { BORNE_ON } from '../../beasts/hints/film'
 import { MENDS, TENDS } from '../../hurt/hints/film'
+import { SAILS, UNMASKED } from '../../suit/hints/film'
 import { LUNGES } from '../../hunters/hints/film'
 import { LEAPS_ON } from '../../rod/hints/film'
 import { SWINGS } from '../../land/line/hints/film'
@@ -33,6 +34,8 @@ export interface Film {
   lasts: number
   /* From which share of it to which the key is down. */
   down: readonly [number, number]
+  /* An earlier press of it, that is not held. */
+  before?: readonly [number, number]
   /* The same where the mouse draws it there. */
   pulls?: readonly [number, number]
   /* The two moments that tell it when nothing may move. */
@@ -73,6 +76,8 @@ export const FILMS: Record<Act | Variant, Film> = {
   line: SWINGS,
   shock: LEAPS_ON,
   aside: LUNGES,
+  sail: SAILS,
+  unmask: UNMASKED,
   mend: MENDS,
   tended: TENDS,
   ahead: AHEAD,

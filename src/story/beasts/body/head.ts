@@ -71,7 +71,8 @@ export function drawHead(k: Puppet, b: BeastBody, kind: Kind, p: Pose, neck: num
     if (built.ear > 0) {
       const out = side * r * 0.62
       const flick = side > 0 ? p.wag * 0.25 : 0
-      b.limb(k, on(out, r * 0.5, -r * 0.3), on(out + side * built.ear * 0.72, r * 0.5 + built.ear * (0.55 + flick), -r * 0.55), r * 0.34, r * 0.16, face, (_x, _u, nd) => (nd > 0.55 ? stuffs.belly : null))
+      const laid = p.hackles
+      b.limb(k, on(out, r * 0.5, -r * 0.3), on(out + side * built.ear * mix(0.72, 0.4, laid), r * 0.5 + built.ear * mix(0.55 + flick, 0.02, laid), -r * 0.55 - built.ear * 0.95 * laid), r * 0.34, r * 0.16, face, (_x, _u, nd) => (nd > 0.55 ? stuffs.belly : null))
     }
   }
   hornsOn(k, b, kind, on, r, p.young)

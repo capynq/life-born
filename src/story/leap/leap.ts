@@ -4,6 +4,7 @@ import type { Here } from '../land/here'
 import type { Pilot } from '../land/pilot/pilot'
 import { EDGE } from '../land/pilot/pilot.constants'
 import { CAUGHT } from '../yonder/yonder.constants'
+import { canSail, sails } from '../suit/cloak/sail'
 import { LEAP, PULL } from './leap.constants'
 
 /* A way over the ground, right and toward the viewer, a unit long or 0. */
@@ -22,6 +23,8 @@ export class Leap {
   pull: number = PULL.earth
   /* Less than 1 while he bears what lifts him. */
   weight = 1
+  /* He would hold his cloak open. */
+  opens = false
   private z = 0
   private vz = 0
   private age = 0
@@ -32,7 +35,7 @@ export class Leap {
 
   start(pilot: Pilot, here: Here, way: Push, speed: number, rise: number): void {
     this.aloft = true
-    this.z = here.height(pilot.col, pilot.row)
+    this.z = here.height(pilot.col, pilot.row) + pilot.climb
     this.vz = rise
     this.age = 0
     pilot.lift = rise / LEAP.rise
@@ -50,11 +53,17 @@ export class Leap {
   /* One step of time; `holds`: the key is still down. How fast he comes down when he is there, else null. */
   step(dt: number, push: Push, holds: boolean, pilot: Pilot, here: Here, blocked: Blocked): number | null {
     this.age += dt
-    this.steer(dt, push, pilot)
+    const isOpen = this.opens && this.age > LEAP.hold && canSail(pilot)
+    if (!isOpen) {
+      this.steer(dt, push, pilot)
+    }
     this.move(dt, pilot, here, blocked)
     if (!holds || this.age > LEAP.hold) {
       this.vz -= this.falls * dt
       this.age = Math.max(this.age, LEAP.hold)
+    }
+    if (isOpen) {
+      this.vz = sails(dt, { vz: this.vz, pull: this.falls }, push, pilot)
     }
     this.z += this.vz * dt
     const ground = Math.max(CAUGHT, here.deep(pilot.col, pilot.row))

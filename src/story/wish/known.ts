@@ -8,12 +8,14 @@ import type { Post } from '../station/post'
 import type { World } from '../system/storySystem'
 import { HEARD_OF } from '../village/village.constants'
 import type { Lack } from '../hands/yard/trodden'
+import { offered } from '../suit/offer/first'
+import type { Garb } from '../suit/suit.constants'
 import type { AtHand } from './where/hand'
 import type { Search } from './where/search'
 import type { Spells } from './spells'
 import { ANSWER } from '../dash/answer/answer.constants'
 import { SAFE } from './wish.constants'
-import type { Known } from './wishes'
+import type { Garbed, Known } from './wishes'
 
 /* Where all he may know of is found. */
 export interface About {
@@ -28,6 +30,8 @@ export interface About {
   readonly spells: Spells
   readonly hand: AtHand
   leaps(): boolean
+  /* He saw it lie on this ground. */
+  lies(garb: Garb): boolean
 }
 
 /* He was on a living yard: the one time of all. */
@@ -58,8 +62,14 @@ export const isDark = ({ hunters: { evening: { hour } } }: Pick<LandScene, 'hunt
 /* The world he is down on. */
 export const worldKey = ({ works: { bench: { yard: { key } } } }: Pick<LandScene, 'works'>): string | null => (key === null ? null : `${key.slot}/${key.moon}`)
 
-/* He is out in the dark, and has not been in from it this night. */
-const darkOn = ({ land, down, spells }: About): boolean => down && land.phase === 'foot' && isDark(land) && !spells.sheltered(worldKey(land))
+/* He is out in the dark, and has not been in from it this night; under the mask it is no danger to him. */
+const darkOn = ({ land, down, spells }: About): boolean => down && land.phase === 'foot' && isDark(land) && !land.works.hands.gear.suit.wears('mask') && !spells.sheltered(worldKey(land))
+
+/* A piece for his suit; the cloak also where a village is, once he has been with one. */
+function garbedOf({ land: { works: { bench, hands: { gear: { suit } } }, villages: { afar } }, down, finds: { lore }, lies }: About, garb: Garb): Garbed {
+  const sewn = garb === 'cloak' && down && afar.whose !== null && lore.times('visit') > 0 && offered(bench, suit, garb)
+  return suit.wore(garb) ? 'had' : lies(garb) || sewn ? 'seen' : 'none'
+}
 
 /* What the list of his wishes asks, read from the game as it is now. */
 export function knownOf(about: About): Known {
@@ -77,6 +87,7 @@ export function knownOf(about: About): Known {
     people: down && land.villages.afar.whose !== null && (HEARD_OF.some((k) => lore.times(k) > 0) || land.villages.afar.sees(land.near)),
     eye: grown.has('eye'), old: (glint?.sought ?? null) !== null || nearly('eye'),
     cleft: (rift?.sought ?? null) !== null || nearly('jump'), leaps: leaps(),
+    mask: garbedOf(about, 'mask'), cloak: garbedOf(about, 'cloak'),
     ...stationOf(about), fresh: unread(about).length > 0, looked: spells.looked,
     wound: needs.hurts.lasting, dark: darkOn(about), hand: hand.id,
   }

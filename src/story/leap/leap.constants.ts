@@ -19,7 +19,7 @@ export const KNEES = { s: 0.13, hard: 120, vain: 4 } as const
 export const WASH = { pace: 85, least: 0.5, most: 1.8, ring: 0.16, looks: 9000 } as const
 
 /* While he flies one sees where he will be so many seconds on, and still for so long after he came down; on a rope the view stands that share of the way to what holds him. Never more than `side` and `deep` cells from him. */
-export const EYE = { ahead: 1.15, still: 0.3, hung: 0.45, side: 130, deep: 74 } as const
+export const EYE = { ahead: 1.15, still: 0.3, hung: 0.45, under: 0.8, side: 130, deep: 74 } as const
 
 /* The pose in the air: above the one he goes up, below the other he comes down; in shares of the speed he left the ground with. */
 export const RISES = 0.4

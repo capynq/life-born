@@ -1,5 +1,6 @@
 import { mix, TAU } from '../../../base/math'
 import { crackAt, tornAt } from '../../../hurt/paint/near'
+import { cloakLimbs, maskAt, maskLimbs } from '../../../suit/look/near'
 import type { Pilot, Tells } from '../../pilot/pilot'
 import { BUILT, EASE, GAIT, SHINE, SLANT, STUFF, VISOR } from './figure.constants'
 import type { Pose } from './pose'
@@ -48,6 +49,9 @@ export class Hero {
       this.reel(k, q.reel.full)
     }
     this.arms(k, q, pose, walks)
+    if (q.suit?.wears('cloak') === true) {
+      cloakLimbs(k, q, (l, u, f) => this.over(l, u, f))
+    }
     this.helmet(k, q, pose)
   }
 
@@ -189,7 +193,7 @@ export class Hero {
         toward(this.at(side * 1.7, 12.5 + Math.sin(q.gait * TAU) * side * 1.6, 2.6), 1)
       }
       if (q.aloft) {
-        toward(this.over(side * (shoulders + 3), hip + 2.4 - pose.trail * 2.4, 0.4), 0.8)
+        toward(this.over(side * (shoulders + 3), hip + 2.4 - pose.trail * 2.4, 0.4), 0.8 * (1 - pose.up))
       }
       if (side === near && pose.says > 0.01) {
         toward(this.over(...SAYS[pose.tells](side, t)), pose.says)
@@ -222,6 +226,7 @@ export class Hero {
     const nod = this.bow * 0.35 - pose.bend * 0.1
     const [c, n] = [Math.cos(yaw), Math.sin(yaw)]
     const cracked = q.hurts?.seen.marks.glass ?? 0
+    const worn = q.suit?.wears('mask') === true
     const mist = q.fog * (1 + 0.12 * pose.breath)
     const [cn, sn] = [Math.cos(nod), Math.sin(nod)]
     const face = (x: number, up: number, d: number): ReturnType<Mark> => {
@@ -229,6 +234,10 @@ export class Hero {
       const ahead = x * c + d * n
       const f = ahead * cn - up * sn
       const u = up * cn + ahead * sn
+      const hide = worn ? maskAt(l, u, f, cracked) : null
+      if (hide !== null) {
+        return hide
+      }
       const out = (l / VISOR.side) ** 2 + ((u - VISOR.u) / VISOR.up) ** 2
       if (f > VISOR.from && out < VISOR.frame) {
         return out > 1 ? STUFF.rim : (crackAt(l, u, cracked) ?? glass(x, up, l, u, out, mist))
@@ -242,7 +251,14 @@ export class Hero {
       }
       return Math.abs(l) < 0.13 && u > 0.5 ? STUFF.band : null
     }
-    k.ball(this.over(0, head + pose.breath * EASE.deep, 0.35), helmet, flat, STUFF.suit, face)
+    const mid = this.over(0, head + pose.breath * EASE.deep, 0.35)
+    k.ball(mid, helmet, flat, STUFF.suit, face)
+    if (worn) {
+      maskLimbs(k, (l, u, f) => {
+        const on = f * cn + u * sn
+        return { x: mid.x + l * n + on * c, u: mid.u + u * cn - f * sn, d: mid.d + on * n - l * c }
+      })
+    }
   }
 }
 

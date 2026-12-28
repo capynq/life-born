@@ -61,6 +61,9 @@ export class Regard {
     this.told = last.deed
     this.home = home
     this.glad = last.what === 'saved' ? AFTER.dances : 0
+    if (last.what === 'saved' && this.bench.gear !== undefined) {
+      this.bench.gear.suit.saved = home.seed
+    }
     this.shut = last.what !== 'saved' && this.year() - last.year < REGARD.years ? REGARD.shut : 0
   }
 

@@ -31,15 +31,17 @@ export class Stage {
   /* In a thought the key of its deed is shown: whether his hands work by the keys, and that nothing may move. */
   keys: { readonly byKeys: boolean; readonly calm: boolean } | null = null
   private span: Span = [0, 1]
+  private before: Span | null = null
 
   constructor({ w, h }: { w: number; h: number } = STAGE) {
     this.s.size(w, h, false)
   }
 
-  set(f: number, t: number, span: Span): void {
+  set(f: number, t: number, span: Span, before: Span | null = null): void {
     this.f = f
     this.t = t
     this.span = span
+    this.before = before
   }
 
   /* What goes to the right goes to the left. */
@@ -61,7 +63,7 @@ export class Stage {
 
   /* The key is down; and how much of its time it was. */
   get down(): boolean {
-    return this.in(...this.span)
+    return this.in(...this.span) || (this.before !== null && this.in(...this.before))
   }
 
   get held(): number {

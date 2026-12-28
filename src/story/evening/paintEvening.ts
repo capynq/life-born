@@ -24,8 +24,10 @@ const dark = { pair: new Uint16Array(65536), blue: new Uint32Array(256) }
 const leaves = new Int32Array((STEPS + 1) * 3)
 const made = { of: '' }
 
-function renew(tint: RGB): void {
-  const now = tint.map((v) => Math.round(v * FADES.tints)).join()
+/* `few`: in so many steps of each colour only; 0: in all of them. */
+function renew(tint: RGB, few: number): void {
+  const now = `${tint.map((v) => Math.round(v * FADES.tints)).join()}/${few}`
+  const step = few === 0 ? 1 : 255 / few
   if (now === made.of) {
     return
   }
@@ -35,7 +37,7 @@ function renew(tint: RGB): void {
       const share = mix(tint[c], Math.max(tint[c], LAMPLIT[c]), k / STEPS)
       leaves[k * 3 + c] = Math.round(Math.min(1, share) * 65536)
       for (let v = 0; v < 256; v++) {
-        lut[k * 768 + c * 256 + v] = (0xff000000 | (Math.min(255, Math.round(v * share)) << (c * 8))) >>> 0
+        lut[k * 768 + c * 256 + v] = (0xff000000 | (Math.min(255, Math.round(Math.round((v * share) / step) * step)) << (c * 8))) >>> 0
       }
     }
   }
@@ -126,11 +128,11 @@ function falls(by: Int32Array, gives: Int32Array, x0: number, x1: number, x: num
 }
 
 /* All that is drawn so far, in the light of the hour, but for what the lamps light. */
-export function paintEvening(p: Screen, tint: RGB, lights: readonly Lifts[]): void {
+export function paintEvening(p: Screen, tint: RGB, lights: readonly Lifts[], few = 0): void {
   if (tint.every((v) => v > 1 - LEAST)) {
     return
   }
-  renew(tint)
+  renew(tint, few)
   const { px32, w, h, fine } = p
   const wide = w * fine
   const near = lights.filter((k) => k.much > FADES.least && k.x > -k.r && k.y > -k.r && k.x < w + k.r && k.y < h + k.r).slice(0, FADES.most).map(litBy)

@@ -9,6 +9,7 @@ import { GLOW } from '../../beasts/paint/paint.constants'
 import { paintKnobs } from '../../knob/paintKnobs'
 import type { Danger } from '../../danger/danger'
 import { lightsOf } from '../../evening/lamps'
+import { sightOf } from '../../suit/mask/sight'
 import { paintEvening } from '../../evening/paintEvening'
 import type { Hunters } from '../../hunters/hunters'
 import { Sight } from '../../hunters/paint/sight'
@@ -192,12 +193,13 @@ export class Picture {
   /* The hour lies over all of it, and what shines by itself over the hour. In his sleep the years have their own light. */
   private evening(p: Screen): void {
     const { hunters, here, ship, phase, works, danger, currents, board: { dream } } = this.scene
-    const { evening: { dark, tint, hour }, watch } = hunters
+    const { evening: { dark, hour }, watch } = hunters
+    const { tint, few } = sightOf(works.hands.gear.suit, hunters.evening.tint, phase === 'foot' ? dark : 0)
     if (hour === 'day' || dream.share >= 1) {
       return
     }
     const lights = lightsOf({ here, works, afoot: phase === 'foot', ship, burning: danger.fire.burning.map((k) => k.hut), brands: watch.brands })
-    paintEvening(p, [mix(tint[0], 1, dream.share), mix(tint[1], 1, dream.share), mix(tint[2], 1, dream.share)], dark > 0 ? [...lights, ...currents.lights].map((k) => ({ ...k, much: k.much * dark })) : [])
+    paintEvening(p, [mix(tint[0], 1, dream.share), mix(tint[1], 1, dream.share), mix(tint[2], 1, dream.share)], dark > 0 ? [...lights, ...currents.lights].map((k) => ({ ...k, much: k.much * dark })) : [], few)
     if (dream.share <= 0) {
       shineHunters(p, here, hunters, phase === 'foot' ? works.bench.pilot : null, this.sight.hidden)
     }

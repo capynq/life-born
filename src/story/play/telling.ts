@@ -16,6 +16,8 @@ import { pinned, seenFrom } from '../hints/placing'
 import { SkyCues } from '../hints/skyCues'
 import type { LandScene, Phase } from '../land/landScene'
 import type { Post } from '../station/post'
+import { atHim } from '../suit/hints/cues'
+import { paintDoff } from '../suit/look/doffing'
 import { Aims } from '../wish/aims'
 import type { FlightScene } from './flightScene'
 
@@ -161,7 +163,7 @@ export class Telling implements Talk {
       return !whole && stop === null && this.sky.busy
     }
     const { works: { hands }, afoot: { pilot }, glass, phase } = land
-    return hands.busy || this.look.on || pilot.aloft || pilot.climb > 0 || glass.scan.up.x > 0.1 || PASSING.has(phase)
+    return hands.busy || hands.doff.share > 0 || this.look.on || pilot.aloft || pilot.climb > 0 || glass.scan.up.x > 0.1 || PASSING.has(phase)
   }
 
   /* While a tip stands nothing else speaks by itself. */
@@ -177,7 +179,7 @@ export class Telling implements Talk {
       return true
     }
     const { at: { land, stop, down, asleep, whole }, ports: { scene } } = this
-    return down ? asleep || this.look.on || land.danger.alarm || land.glass.scan.up.x > 0.1 || QUIET.has(land.phase) : (stop !== null && stop !== this.ports.post) || whole || scene.share < 1 || (scene.scout?.ray.up.x ?? 0) > 0.1
+    return down ? asleep || atHim(land) || this.look.on || land.danger.alarm || land.glass.scan.up.x > 0.1 || QUIET.has(land.phase) : (stop !== null && stop !== this.ports.post) || whole || scene.share < 1 || (scene.scout?.ray.up.x ?? 0) > 0.1
   }
 
   /* A blow has just struck him: that is a need of its own, and what he goes for waits. If it left more than a scratch, to be made well is what he goes for as soon as one has seen it. */
@@ -205,7 +207,7 @@ export class Telling implements Talk {
 
   step(dt: number): void {
     const { at: { land, down, asleep, whole }, hurt } = this
-    const breaks = hurt || whole || this.urgent || (down && (land.danger.alarm || land.hunters.near !== null))
+    const breaks = hurt || whole || this.urgent || (down && (land.danger.alarm || land.hunters.near !== null || land.works.hands.doff.share > 0 || atHim(land) || land.afoot.pilot.suit?.spread === true))
     const works = down && this.works
     this.aims.step(dt, { quiet: !this.speaks && !works, works, breaks, hides: asleep || this.lies, hurt })
   }
@@ -226,6 +228,7 @@ export class Telling implements Talk {
     if (down) {
       this.look.paint(s)
       this.card.paint(s)
+      paintDoff(s, this.at.land)
     }
     this.aims.paint(s)
   }

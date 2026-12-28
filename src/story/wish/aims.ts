@@ -1,5 +1,6 @@
 import type { Screen } from '../base/screen'
 import { GROWTHS } from '../grow/grow.constants'
+import type { Load } from '../hands/things/load'
 import type { Lack } from '../hands/yard/trodden'
 import type { Act, Waits } from '../hints/cue'
 import type { GroundCues } from '../hints/groundCues'
@@ -20,9 +21,16 @@ import { Spells } from './spells'
 import { Wishing, type Moment } from './wish'
 import { BARE, LOOKS, SPELLS } from './wish.constants'
 import { leadsTo, type WishId } from './wishes'
+import { isGarb } from '../suit/suit.constants'
 import type { TellingPorts, Where } from '../play/telling'
 
 const LACKS: Partial<Record<WishId, Lack>> = { mend: 'iron', air: 'water' }
+
+/* What may lie on a ground for him, and the thing it is; and which of them a wish is for. */
+const LYING = { eye: GROWTHS.eye.piece, jump: GROWTHS.jump.piece, mask: 'mask', cloak: 'cloak' } as const satisfies Record<string, Load>
+type Lying = keyof typeof LYING
+const ALL = Object.keys(LYING) as Lying[]
+const FOR: Partial<Record<WishId, Lying>> = { leap: 'jump', mask: 'mask', cloak: 'cloak' }
 
 /* What he goes for, in the flight and on a ground: his thought and its sign, and where it is, by the one ring in space or a mark at the edge of the picture he walks in. */
 export class Aims {
@@ -38,7 +46,7 @@ export class Aims {
   /* Seconds since iron and water were in his sight on the ground he is on, that ground, and the pieces he saw lie there. */
   private readonly since: Record<Lack, number> = { iron: Infinity, water: Infinity }
   private spot: string | null = null
-  private readonly pieces = new Map<'eye' | 'jump', Cell>()
+  private readonly pieces = new Map<Lying, Cell>()
   private due = 0
   /* The size of the picture it was painted on last. */
   private p: { w: number; h: number } | null = null
@@ -52,7 +60,7 @@ export class Aims {
 
   private get about(): About {
     const { at: { land, down }, ports: { scene, finds, post, leaps }, search, spells, hand, since } = this
-    return { land, down, scene, finds, post, leaps, search, spells, hand, sight: { iron: down && since.iron < BARE, water: down && since.water < BARE } }
+    return { land, down, scene, finds, post, leaps, search, spells, hand, lies: (garb) => this.pieces.has(garb), sight: { iron: down && since.iron < BARE, water: down && since.water < BARE } }
   }
 
   /* His thought stands before him; or it comes in the next quiet moment. */
@@ -82,7 +90,7 @@ export class Aims {
 
   private get lies(): Lies {
     const { wish: { id }, about, iron, ground: { shore } } = this
-    const piece = this.pieces.get(id === 'leap' ? 'jump' : 'eye') ?? null
+    const piece = this.pieces.get(FOR[id ?? 'old'] ?? 'eye') ?? null
     return id === null ? { cell: null, here: false } : liesOf(id, about, { shore, iron, piece })
   }
 
@@ -140,7 +148,7 @@ export class Aims {
     if (stop === null && !down) {
       inSpace(dt, hand, ports)
     } else if (stop === null && land.phase === 'foot') {
-      onGround(dt, hand, land, { iron: irons.next, eye: pieces.get('eye') ?? null, jump: pieces.get('jump') ?? null })
+      onGround(dt, hand, land, { iron: irons.next, eye: pieces.get('eye') ?? null, jump: pieces.get('jump') ?? null, mask: pieces.get('mask') ?? null, cloak: pieces.get('cloak') ?? null })
     }
   }
 
@@ -181,12 +189,16 @@ export class Aims {
     if (!yard.things.some((k) => k.kind === 'iron')) {
       trodden.spent(key, 'iron', kind)
     }
-    for (const limb of ['eye', 'jump'] as const) {
+    for (const limb of ALL) {
       const known = pieces.get(limb)
       if (known !== undefined && !yard.things.some((k) => k === known)) {
         pieces.delete(limb)
       }
-      const next = nearestThing(land, pilot, GROUND_CUE.sees, (k) => k.kind === GROWTHS[limb].piece)
+      if (isGarb(limb) && land.works.hands.gear.suit.wore(limb)) {
+        pieces.delete(limb)
+        continue
+      }
+      const next = nearestThing(land, pilot, GROUND_CUE.sees, (k) => k.kind === LYING[limb])
       if (next !== null) {
         pieces.set(limb, next)
       }

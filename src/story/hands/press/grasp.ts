@@ -1,4 +1,7 @@
 import { douseAt, douses } from '../../fire/douse'
+import { BODY_AT } from '../../land/land.constants'
+import { DOFFS } from '../../suit/suit.constants'
+import { sheds } from '../../suit/wear'
 import { apart } from '../../village/lay/lie'
 import { groundAt, seenAt } from '../bench'
 import { goPut, goWeld } from '../errands'
@@ -8,7 +11,7 @@ import type { Item } from '../things/load'
 
 /* What a press of the left button does for his hands at a place of the picture, and what the pointer shows there before it. */
 export interface Grasp {
-  does: 'take' | 'own' | 'put' | 'weld' | 'scoop' | 'douse'
+  does: 'take' | 'own' | 'put' | 'weld' | 'scoop' | 'douse' | 'doff'
   /* The place itself, in the picture of the ground. */
   x: number
   y: number
@@ -41,13 +44,21 @@ function bare(h: Hands, x: number, y: number, ship: boolean): Grasp | null {
   }
   const pool = groundAt(here, x, y)
   if (ship || apart(pool, pilot) >= ARM.pool || bench.water(pool) === null) {
-    return null
+    return himself(h, x, y, ship)
   }
   return { does: 'scoop', x, y, run: () => {
     h.fromArms = false
     h.scoop(pool)
     h.held.grip = true
   } }
+}
+
+/* On himself, with nothing else there: held on, it takes the mask off his face. */
+function himself(h: Hands, x: number, y: number, ship: boolean): Grasp | null {
+  const { bench: { here, pilot } } = h
+  const up = seenAt(here, pilot) - y
+  const wears = !ship && Math.abs(x - pilot.col) < BODY_AT.half && up > BODY_AT.under && up < BODY_AT.top && sheds(h) !== null
+  return wears ? { does: 'doff', x: pilot.col, y: seenAt(here, pilot) - DOFFS.z - 5, run: () => h.doff.grabs({ x, y }) } : null
 }
 
 function laden(h: Hands, { kind }: Item, x: number, y: number): Grasp | null {

@@ -40,7 +40,7 @@ export function paintHero(p: NearScreen, q: Pilot, here: Here, sun: SunWay, { x,
   const { fine } = p
   const row = Math.round(q.row)
   pose.step(q, t, hold === null ? null : { ...hold, up: hold.up + sunk })
-  puppet.begin(fine, ROOM.wide, ROOM.high, ROOM.low, { x: sun.x * 0.75, u: 0.85, d: sun.y * 0.45 + 0.6 })
+  puppet.begin(fine, ROOM.wide, q.suit?.spread === true ? ROOM.over : ROOM.high, ROOM.low, { x: sun.x * 0.75, u: 0.85, d: sun.y * 0.45 + 0.6 })
   hero.draw(puppet, q, pose)
   puppet.finish(EDGE)
   const low = y + sunk

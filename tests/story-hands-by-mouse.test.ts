@@ -112,7 +112,7 @@ describe('with "Mouse control" off the left button works for his hands', () => {
     expect(hands.grip.over).toBe('hatch')
     r.up()
     r.go(1.2)
-    expect([needs.hold.length, r.bench.yard.things.length]).toEqual([1, 0])
+    expect([needs.hold.length, r.bench.yard.things.filter((k) => k.kind === 'iron').length]).toEqual([1, 0])
     r.lay({ col: r.pilot.col - 18, row: r.pilot.row })
     r.go(0.2)
     r.to(r.iron.x, r.iron.y)
@@ -123,7 +123,7 @@ describe('with "Mouse control" off the left button works for his hands', () => {
     r.go(1.5)
     expect(hands.held.item).toBeNull()
     expect(needs.hold.length).toBe(1)
-    expect(r.bench.yard.things[0].col).toBeGreaterThan(r.pilot.col + 20)
+    expect(r.bench.yard.things.find((k) => k.kind === 'iron')?.col).toBeGreaterThan(r.pilot.col + 20)
   })
 })
 

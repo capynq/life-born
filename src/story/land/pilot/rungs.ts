@@ -19,6 +19,11 @@ export class Rungs {
     this.on = false
   }
 
+  /* So far up that a leap from it is one. */
+  get high(): boolean {
+    return this.on && this.pilot.climb > LADDER.leaps
+  }
+
   /* True while he is on it; whatever lifts him off ends it. */
   step(dt: number, held: Held): boolean {
     const { pilot } = this

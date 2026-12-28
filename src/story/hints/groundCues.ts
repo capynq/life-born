@@ -22,6 +22,7 @@ import { Irons } from './near/irons'
 import { dam, lead } from '../river/hints/cues'
 import { mend } from '../hurt/hints/cue'
 import { aside } from '../hunters/hints/cue'
+import { SuitCues } from '../suit/hints/cues'
 import { wakes } from '../rod/hints/cue'
 import type { Act, Cue, Place, Toward } from './cue'
 import { isScan } from './echo/holds'
@@ -40,6 +41,7 @@ const STEPS: Record<string, Act> = { 'foot>in': 'aboard', 'aboard>up': 'rise', '
 export class GroundCues {
   private readonly looked = new Looked()
   private readonly at: Placing
+  private readonly suits: SuitCues
   private phase: Phase = 'none'
   private bore: Load | null = null
   private sent = 0
@@ -71,6 +73,7 @@ export class GroundCues {
   constructor(private readonly land: LandScene, private readonly input: Input, private readonly did: (act: Act) => void) {
     this.at = new Placing(land)
     this.irons = new Irons(land)
+    this.suits = new SuitCues(land, this.at, did)
   }
 
   get place(): Place {
@@ -128,6 +131,7 @@ export class GroundCues {
     this.hands()
     this.walked()
     this.leaps()
+    this.suits.step(dt)
     this.borne()
     if (land.works.line.bit) {
       this.did('line')
@@ -244,7 +248,7 @@ export class GroundCues {
       return this.land.afoot.pilot.sits ? [] : fling(this.land).map((k) => ({ ...k, need: 'now', clear: bodiesOf(this.land) }))
     }
     /* While one comes at him nothing else is told. */
-    const all = phase === 'foot' && this.land.hunters.near !== null ? [aside(this.land, this.at)] : phase === 'foot' ? this.foot() : phase === 'aboard' ? this.aboard() : phase === 'low' ? this.low() : []
+    const all = phase === 'foot' && this.land.hunters.near !== null ? [aside(this.land, this.at)] : phase === 'foot' ? this.suits.alone ?? [...this.suits.cues(), ...this.foot()] : phase === 'aboard' ? this.aboard() : phase === 'low' ? this.low() : []
     const clear = phase === 'foot' ? bodiesOf(this.land) : undefined
     return all.filter((k) => k !== null).map((k) => (clear === undefined ? k : { ...k, clear }))
   }
@@ -254,6 +258,9 @@ export class GroundCues {
     const { phase, here, ship, ports: { input } } = this.land
     if (isScan(code) && (phase === 'foot' || phase === 'low')) {
       return phase === 'foot' ? { ...this.at.overHim('scan'), clear: bodiesOf(this.land) } : { act: 'scan', x: here.x(ship.col), y: here.y(ship.row, ship.col) - ship.z.x - GROUND_CUE.ship }
+    }
+    if (phase === 'foot' && (code === KEYS.hand[0] || (code === 'Left' && this.land.afoot.on({ x: input.mx, y: input.my })))) {
+      return this.suits.held
     }
     const lies = code === KEYS.hop[0] || (code === 'Left' && ship.isAt(here, input.mx, input.my) && !ship.isMark(here, input.mx, input.my))
     return phase === 'aboard' && !this.asleep && lies ? this.sleep : null

@@ -15,7 +15,7 @@ import { leadsTo, TANKS, wishBy, WISHES, wishOf, type Known, type WishId } from 
 
 const known = (acts: readonly string[] = [], k: Partial<Known> = {}): Known => ({
   times: (act) => acts.filter((a) => a === act).length,
-  air: 0.24, fuel: 0.52, hurt: 4, flies: false, iron: 'guess', water: true, down: false, people: false, old: false, eye: false, station: 'none', yard: false, cleft: false, leaps: false, fresh: true, looked: false, wound: false, dark: false, hand: null, ...k,
+  air: 0.24, fuel: 0.52, hurt: 4, flies: false, iron: 'guess', water: true, down: false, people: false, old: false, eye: false, station: 'none', yard: false, cleft: false, leaps: false, mask: 'none', cloak: 'none', fresh: true, looked: false, wound: false, dark: false, hand: null, ...k,
 })
 const well = { air: 0.9, fuel: 0.9, hurt: 0 }
 
@@ -44,6 +44,12 @@ describe('what he wishes for', () => {
     expect(wishOf(known(['land', 'rise'], { ...well, people: true }))?.id).toBe('look')
     expect(wishOf(known(['land', 'rise'], { ...well, cleft: true }))?.id).toBe('look')
     expect(wishOf(known(['land', 'rise', 'visit'], { ...well, station: 'had', leaps: true }))?.id).toBe('star')
+  })
+  test('is a piece for his suit where one is to be had, and is passed over once he had it', () => {
+    const at = (k: Partial<Known>): WishId | undefined => wishOf(known(['land', 'weld', 'rise', 'visit'], { ...well, down: true, ...k }))?.id
+    expect([at({ mask: 'seen' }), at({ cloak: 'seen' }), at({ mask: 'seen', cloak: 'seen' }), at({ mask: 'had', cloak: 'seen' })]).toEqual(['mask', 'cloak', 'mask', 'cloak'])
+    expect([at({ mask: 'had', cloak: 'had' }), at({ mask: 'seen', down: false }), at({ cloak: 'seen', down: false })]).toEqual(['look', 'look', 'look'])
+    expect(at({ mask: 'seen', air: 0.02 })).toBe('air')
   })
   test('is a tank that runs low before all else, and stays with it until there is enough', () => {
     const up = ['land', 'weld', 'rise']

@@ -62,8 +62,8 @@ function fill({ hamlet, folk }: Place, { people, kin }: Pick<Settling, 'people' 
 export function settle(hamlet: Hamlet, memory: Memory, { g, people, here, sparks, kin }: Settling): Place {
   const spot = placeOf(hamlet, g.trees, here)
   const crafts = new Crafts(spot, here, sparks)
-  const host = Object.assign(spot, { crafts })
-  const place: Place = Object.assign(host, { key: keyOf(people, hamlet), memory, manner: mannerOf(people.lean, memory.trust), greeting: new Greeting(spot, here), giving: new Giving(host, memory, kin, { here, sparks }), boats: boatsOf(hamlet, people, here), owed: 0 })
+  const host = Object.assign(spot, { crafts, key: keyOf(people, hamlet) })
+  const place: Place = Object.assign(host, { memory, manner: mannerOf(people.lean, memory.trust), greeting: new Greeting(spot, here), giving: new Giving(host, memory, kin, { here, sparks }), boats: boatsOf(hamlet, people, here), owed: 0 })
   fill(place, { people, kin })
   for (const who of place.folk) {
     const todo = place.crafts.todo(who) ?? errand(who, place)

@@ -7,6 +7,7 @@ import type { Stage } from '../../hints/film/stage'
 import { newWear } from '../../paint/shipWear'
 import type { WishId } from '../wishes'
 import { handsKey, healed, homeward, limps, sheltered, strikes } from './deeds'
+import { amongThem, found, sails, sewn } from '../../suit/look/scenes'
 import { elsewhere, garden, makers, making, plated, rising, standing, sweeps, told } from './subjects'
 
 const EARTH: RGB = [120, 150, 190]
@@ -181,6 +182,8 @@ export const SCENES: Record<WishId, readonly [Scene, Scene]> = {
   dusk: [homeward, sheltered],
   up: [rising, worlds],
   people: [village, friends],
+  mask: [found, amongThem],
+  cloak: [sewn, sails],
   old: [gleams, seeing],
   station: [station, chart],
   yard: [making, makers],

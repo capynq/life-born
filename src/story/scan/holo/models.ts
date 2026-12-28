@@ -2,9 +2,10 @@ import { hash, mix, TAU } from '../../base/math'
 import { arc, ball, line, moved, ring, wheel, type Line, type P } from './lines'
 import { knobLines } from '../../knob/knobLines'
 import { shipLines } from './shipLines'
+import { cloakLines, maskLines } from '../../suit/look/suitLines'
 import { gleamLines, heartLines, hoopsLines, printLines } from '../../yonder/paint/yonderLines'
 
-export type Model = 'stone' | 'plate' | 'drop' | 'sprout' | 'nose' | 'nozzle' | 'dome' | 'pod' | 'leg' | 'ship' | 'globe' | 'bands' | 'star' | 'drum' | 'knob' | 'print' | 'hoops' | 'gleam' | 'heart' | 'lens' | 'eye'
+export type Model = 'stone' | 'plate' | 'drop' | 'sprout' | 'nose' | 'nozzle' | 'dome' | 'pod' | 'leg' | 'ship' | 'globe' | 'bands' | 'star' | 'drum' | 'knob' | 'print' | 'hoops' | 'gleam' | 'heart' | 'lens' | 'eye' | 'mask' | 'cloak'
 
 /* Stones come in so many shapes. */
 const STONES = 6
@@ -121,7 +122,7 @@ const star = (): Line[] => [
   }),
 ]
 
-const MAKE: Record<Model, (seed: number) => Line[]> = { stone, plate, drop: () => wheel(DROP, 7, [2, 3, 4, 5]), sprout, nose, nozzle, dome, pod, leg, ship: shipLines, globe: () => ball(1, 9, 5), bands, star, drum, knob: knobLines, print: printLines, hoops: hoopsLines, lens, eye, gleam: gleamLines, heart: heartLines }
+const MAKE: Record<Model, (seed: number) => Line[]> = { stone, plate, drop: () => wheel(DROP, 7, [2, 3, 4, 5]), sprout, nose, nozzle, dome, pod, leg, ship: shipLines, globe: () => ball(1, 9, 5), bands, star, drum, knob: knobLines, print: printLines, hoops: hoopsLines, lens, eye, gleam: gleamLines, heart: heartLines, mask: maskLines, cloak: cloakLines }
 
 /* The drawings, each made when it is first wanted. */
 export class Models {

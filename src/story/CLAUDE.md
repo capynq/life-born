@@ -21,7 +21,7 @@ One small hurt ship in the player's own hands, in the same simulated universe Ex
 - `globes/`: a worker that draws the worlds with Explore's own painters (`globeDesk.ts`); the page asks for sheets and shows the newest one, it never waits. Its night is a second drawing, lit from the other side (`NIGHT`).
 - `land/`: down on a world, on foot, aboard, asleep, up again; `hands/`: what he takes, puts, throws and welds; `grow/`: how she grows a part; `yonder/`: the cleft and the leap (`leap/`), `knob/`; `village/`: its people. Each has its own note.
 - `force/`: how one thing acts on another (`Blow`, `Answerer`, `Use`); its own note says how to add an answerer or a piece. `gear/`: what pilot and ship wear. `deeds/`: a bounded list of what was done on which ground.
-- `danger/`, `fire/`, `glove/`: the burning rock; `river/`: water; `beasts/`; `rod/`; a note each
+- `danger/`, `fire/`, `glove/`: burning rock; `river/`, `suit/`, `beasts/`, `rod/`; a note each
 - `flight/point/`: where he points. A moved mouse leads (`Input.leads`), else his look.
 - `scan/`: the scanner, held with `Q` (`glass.ts`). `pick.ts` takes the one thing pointed at; `sights.ts` lists what can be, from what is really there; `holo/` draws it. The old ship tells part by part.
 - `scan/space/`: the same scanner from the ship. `tells.ts`: what a body says of itself, in one word.

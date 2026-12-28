@@ -8,13 +8,15 @@ import { paintLyingRod } from '../../rod/paint/paintRod'
 import { paintHoops } from '../../yonder/paint/paintHoops'
 import { isPiece, type Piece } from '../../grow/grown'
 import { paintPiece } from '../../grow/paintPiece'
+import { paintLyingSuit } from '../../suit/look/lying'
+import { isGarb, type Garb } from '../../suit/suit.constants'
 import { BALL_GLOW, BALLS, CORK, LEVEL, LINE, SHAPE_INKS, SHAPES } from './inks.constants'
 import { nearBall, nearGlint, nearIron } from './nearLoad'
 import { paintWare, type Ware } from './wares'
 
 /* What a pilot can take: most of it is carried in two hands, one at a time; the hoops go on his boots at once. */
 export type Ball = 'water' | 'green'
-export type Load = 'iron' | Ball | Piece | Ware | 'hoops' | 'glove' | 'line' | 'rod'
+export type Load = 'iron' | Ball | Piece | Ware | 'hoops' | 'glove' | 'line' | 'rod' | Garb
 
 /* A ball of glass, which bursts where it is thrown. */
 export const isBall = (kind: Load): kind is Ball => kind === 'water' || kind === 'green'
@@ -163,6 +165,8 @@ export function paintLoad(p: Screen, { kind, shape, full = 1 }: Pick<Item, 'kind
     paintLyingLine(p, X, Y, t, shine)
   } else if (kind === 'rod') {
     paintLyingRod(p, X, Y, t, shine)
+  } else if (isGarb(kind)) {
+    paintLyingSuit(p, kind, shape, X, Y, t, shine)
   } else if (isBall(kind)) {
     paintBall(p, kind, X, Y, t, full)
   } else if (isPiece(kind)) {

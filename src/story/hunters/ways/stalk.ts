@@ -19,14 +19,13 @@ export class Stalk implements Hunt {
   /* One has just leapt past him. */
   missed = false
   private crept = 0
-  private rest: number = STALK.least
   private misses = 0
   private s = 0
   private lost = 0
   private readonly stared = new Map<Beast, number>()
 
-  /* `takes`: one has him. */
-  constructor(private readonly seed: number, private readonly takes: () => void) {}
+  /* `takes`: one has him; `rest`: seconds till the first of them comes on. */
+  constructor(private readonly seed: number, private readonly takes: () => void, private rest: number = STALK.least) {}
 
   busy(who: unknown): boolean {
     return this.leap !== null && this.leap.who === who

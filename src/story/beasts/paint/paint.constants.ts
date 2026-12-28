@@ -17,7 +17,7 @@ export const CAST = { wide: 40, high: 17, low: 21 } as const
 export const BRIM = 2
 
 /* How much each part of a pose counts as a move. */
-export const STIRS = { yaw: 2.5, phase: 5, low: 3, look: 1.2, lies: 5, crouch: 5, fallen: 5, wag: 0.12, breath: 0.04, chews: 0.1, blinks: 0.12 } as const
+export const STIRS = { yaw: 2.5, phase: 5, low: 3, look: 1.2, lies: 5, crouch: 5, fallen: 5, hackles: 4, wag: 0.12, breath: 0.04, chews: 0.1, blinks: 0.12 } as const
 
 /* The light in a coat: how wide and how strong by day, how much more in the dark and when it runs, how it swells, and how low the sun is when it begins to show. */
 export const GLOW = { r: 13, day: 0.1, dark: 0.42, flees: 0.5, pace: 1.7, dusk: 0.55 } as const

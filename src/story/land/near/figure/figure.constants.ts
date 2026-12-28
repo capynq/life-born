@@ -15,8 +15,8 @@ export const CREASE = { deep: 0.8, wide: 0.2, keeps: 176, edge: 0.34 } as const
 /* The figure takes over from the small drawing between these. */
 export const TAKES = { from: 2.05, to: 2.8 } as const
 
-/* The sheet: so many cells to each side of him, over his soles and under them. */
-export const ROOM = { wide: 15, high: 29, low: 5 } as const
+/* The sheet: so many cells to each side of him, over his soles and under them; `over`: with the cloak spread over him. */
+export const ROOM = { wide: 15, high: 29, over: 36, low: 5 } as const
 
 const { w, s, g, G, l, r, y, p, P, b } = INKS
 const DEEP: RGB = hex('#6a6f95')

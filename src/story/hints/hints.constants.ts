@@ -16,7 +16,7 @@ export interface Way {
   or?: Key
 }
 
-export type Sign = 'drop' | 'spark' | 'moon' | 'up' | 'down' | 'eye' | 'ship' | 'flame' | 'arc' | 'rounds' | 'stars' | 'leap' | 'hammer' | 'flower' | 'wave' | 'flask' | 'home' | 'isle' | 'man' | 'hook' | 'plate' | 'rest' | 'bolt' | 'well' | 'cover'
+export type Sign = 'drop' | 'spark' | 'moon' | 'up' | 'down' | 'eye' | 'ship' | 'flame' | 'arc' | 'rounds' | 'stars' | 'leap' | 'hammer' | 'flower' | 'wave' | 'flask' | 'home' | 'isle' | 'man' | 'hook' | 'plate' | 'rest' | 'bolt' | 'well' | 'cover' | 'mask' | 'sail'
 
 export interface Manner {
   mouse: Way
@@ -70,10 +70,12 @@ export const MANNERS: Record<Act, Manner> = {
   aside: { mouse: { key: 'wasd', how: 'press' }, keys: { key: 'wasd', how: 'press' }, sign: 'arc' },
   mend: { mouse: { key: 'e', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'well' },
   dismount: { mouse: { key: 'e', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
+  unmask: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'e', how: 'hold' }, sign: 'mask' },
+  sail: { mouse: { key: 'left', how: 'hold' }, keys: { key: 'space', how: 'hold' }, sign: 'sail' },
 }
 
 /* The work of his hands. The left button does it whatever the setting, and its sign shows that alone, or the key alone to one who does it by the keys. */
-export const BY_HAND: ReadonlySet<Act> = new Set<Act>(['take', 'set', 'stow', 'weld', 'scoop', 'douse', 'lay', 'melt'])
+export const BY_HAND: ReadonlySet<Act> = new Set<Act>(['take', 'set', 'stow', 'weld', 'scoop', 'douse', 'lay', 'melt', 'unmask'])
 
 /* Several keys that are drawn as one. */
 export const TOGETHER: Partial<Record<Key, readonly Key[]>> = { wasd: ['w', 'a', 's', 'd'], ad: ['a', 'd'], zoom: ['minus', 'equal'] }
@@ -201,6 +203,8 @@ export const SIGNS: Record<Sign, { rows: readonly string[]; c: RGB }> = {
   bolt: { rows: ['....###', '...###.', '..###..', '.######', '....##.', '...##..', '..##...', '.##....', '.#.....'], c: [186, 170, 255] },
   well: { rows: ['.##...##.', '####.####', '#########', '#########', '.#######.', '..#####..', '...###...', '....#....'], c: [255, 128, 128] },
   cover: { rows: ['...##..####', '...##..####', '.......####', '.####..####', '#.##.#.####', '..##...####', '..###..####', '.#..#..####', '#...#..####'], c: [150, 200, 240] },
+  mask: { rows: ['#.......#', '##.....##', '###...###', '#########', '#..###..#', '##.###.##', '.#######.', '..##.##..', '...###...'], c: [232, 172, 110] },
+  sail: { rows: ['...#####...', '.#########.', '###########', '#..#...#..#', '.#..#.#..#.', '..#.###.#..', '....###....', '.....#.....', '....#.#....'], c: [244, 138, 108] },
   home: { rows: ['.....#...', '......#..', '.....#...', '...##....', '..####...', '.######..', '########.', '.##..##..', '.##..##..'], c: [255, 214, 140] },
   isle: { rows: ['..##.##..', '.#.###.#.', '....#....', '....#....', '...###...', '.#######.', '.........', '##..##..#', '..##..##.'], c: [190, 232, 132] },
   leap: { rows: ['........#..', '........#..', '###...#####', '.......###.', '####...###.', '......##.##', '.###.......'], c: [255, 232, 170] },

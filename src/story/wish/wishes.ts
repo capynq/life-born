@@ -2,7 +2,9 @@ import { ANSWER } from '../dash/answer/answer.constants'
 import type { Act } from '../hints/cue'
 import { isFirstMending } from './firstMending'
 
-export type WishId = 'air' | 'fuel' | 'wound' | 'dusk' | 'ground' | 'mend' | 'up' | 'people' | 'old' | 'station' | 'yard' | 'leap' | 'star' | 'look'
+export type WishId = 'air' | 'fuel' | 'wound' | 'dusk' | 'ground' | 'mend' | 'up' | 'people' | 'mask' | 'cloak' | 'old' | 'station' | 'yard' | 'leap' | 'star' | 'look'
+
+export type Garbed = 'none' | 'seen' | 'had'
 
 export type Tank = 'air' | 'fuel'
 
@@ -31,6 +33,9 @@ export interface Known {
   /* The same of the gleam in the cleft as of the lens. */
   cleft: boolean
   leaps: boolean
+  /* A piece for his suit: he saw it lie here, or those who live here may sew it for him; and he has it. */
+  mask: Garbed
+  cloak: Garbed
   /* Something here was not looked at yet; and he has read something new since he wished to. */
   fresh: boolean
   looked: boolean
@@ -86,6 +91,8 @@ export const WISHES: readonly Wish[] = [
   { id: 'ground', done: did('land'), can: always, serves: DOWN, below: true },
   { id: 'up', done: did('rise'), can: always, serves: AWAY, below: false },
   { id: 'people', done: did('visit'), can: (k) => k.down && k.people, serves: ['visit'], below: true },
+  { id: 'mask', done: (k) => k.mask === 'had', can: (k) => k.down && k.mask === 'seen', serves: ['take'], below: true },
+  { id: 'cloak', done: (k) => k.cloak === 'had', can: (k) => k.down && k.cloak === 'seen', serves: ['visit', 'take'], below: true },
   { id: 'old', done: (k) => k.eye, can: (k) => k.old, serves: PARTED, below: true },
   { id: 'station', done: (k) => k.station === 'had', can: (k) => k.station === 'seen' && !k.yard, serves: ['dock'], below: false },
   { id: 'yard', done: (k) => k.station === 'had', can: (k) => k.station === 'seen' && k.yard, serves: ['dock'], below: false },

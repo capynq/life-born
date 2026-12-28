@@ -15,3 +15,6 @@ export const EYE_AT = { r: 0.25, out: 0.76, up: 0.26, ahead: 0.42, shine: 0.1 } 
 
 /* The sheet: cells to each side, over the feet and under them. */
 export const ROOM = { wide: 23, high: 32, low: 7 } as const
+
+/* The hair that stands up on its back: so many tufts, from so far behind its middle to so far ahead, by its length, how tall, how far they lean back and how wide. */
+export const HACKLES = { many: 6, from: -0.25, to: 0.95, tall: 2.5, afar: 1.7, back: 0.9, wide: 0.75 } as const

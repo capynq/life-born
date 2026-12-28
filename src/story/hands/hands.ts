@@ -8,6 +8,10 @@ import { struckBy } from '../hurt/blow'
 import { Rod } from '../rod/rod'
 import { ROD } from '../rod/rod.constants'
 import { takesRod } from '../rod/storm/takesRod'
+import { isGarb } from '../suit/suit.constants'
+import { Doff } from '../suit/doff'
+import { stepSuit } from '../suit/rest'
+import { puts } from '../suit/wear'
 import { don } from '../glove/gloveFind'
 import { isGlove, Palm } from '../glove/palm'
 import { isPiece, type Piece } from '../grow/grown'
@@ -58,6 +62,7 @@ export class Hands {
   readonly rod: Rod
   readonly afar = new Afar()
   readonly grip = new Grip()
+  readonly doff = new Doff()
   errand: Errand | null = null
   /* Shoots the line on his belt. With the line in hand F does it, save for a seam in reach or what falls on him (`press/tool.ts`). Null while he has none. */
   shoots: (() => void) | null = null
@@ -139,6 +144,7 @@ export class Hands {
     this.rod.drop()
     this.held.grip = false
     this.grip.clear()
+    this.doff.clear()
     this.pointer = null
     this.afar.end = null
   }
@@ -160,6 +166,10 @@ export class Hands {
     }
     if (k.kind === ROD) {
       takesRod(this.gear, this.bench, this.loose, { x: k.col, y: seenAt(here, k) - 2 })
+      return
+    }
+    if (isGarb(k.kind)) {
+      puts(this, k.kind, { col: k.col, row: k.row })
       return
     }
     this.held.raise({ kind: k.kind, shape: k.shape, id: k.id }, k.col, seenAt(here, k) - (k.air?.z ?? 0))
@@ -325,6 +335,7 @@ export class Hands {
       this.gear.choose(r.pick)
     }
     let did = r.pressed && !this.busy && this.deed()
+    this.doff.step(dt, this, r, did)
     did ||= this.begun
     this.begun = false
     if (r.tooled === true && !this.busy) {
@@ -349,8 +360,9 @@ export class Hands {
     this.ringed = this.busy || this.errand !== null || this.homeward ? null : reachOf(this)
   }
 
-  /* The springs have him: what he bears goes with him. */
-  ride(dt: number): void {
+  /* The springs have him: what he bears goes with him. `reach`: the button has hold of him, and may yet take the mask off. */
+  ride(dt: number, reach: Reach | null = null): void {
+    this.doff.rides(dt, this, reach)
     this.held.ride(dt)
   }
 
@@ -363,5 +375,6 @@ export class Hands {
     this.palm.rest(dt)
     this.rod.rest(dt)
     this.spots.step(dt)
+    stepSuit(dt, this)
   }
 }

@@ -14,7 +14,7 @@ export function rests(dt: number, who: Beast, n: number, pack: Pack, field: Fiel
   const slot = pack.slot(n)
   const far = apart(who, slot)
   const near = field.him === null ? Infinity : apart(field.him.at, who)
-  const about = far < DEN.back ? field.him : null
+  const about = far < DEN.back && field.him?.at.suit?.wears('mask') !== true ? field.him : null
   if (about !== null && near < DEN.shies) {
     slips(dt, who, field, about.at, run * 0.7)
     return

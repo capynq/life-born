@@ -28,7 +28,7 @@ const lit = (paint: (s: Screen) => void): number => {
 function thinks(k: Partial<Known> = {}) {
   const acts = ['land', 'wish/up', 'wish/star', 'wish/ground']
   const times = (act: string): number => acts.filter((a) => a === act).length
-  const known = (): Known => ({ times, air: 0.9, fuel: 0.9, hurt: 0, flies: true, iron: 'none', water: true, down: true, people: false, old: false, eye: false, station: 'none', yard: false, cleft: false, leaps: false, fresh: true, looked: false, wound: false, dark: false, hand: null, ...k })
+  const known = (): Known => ({ times, air: 0.9, fuel: 0.9, hurt: 0, flies: true, iron: 'none', water: true, down: true, people: false, old: false, eye: false, station: 'none', yard: false, cleft: false, leaps: false, mask: 'none', cloak: 'none', fresh: true, looked: false, wound: false, dark: false, hand: null, ...k })
   const wish = new Wishing({ times, did: (act: string) => void acts.push(act) }, known, false)
   const run = (s: number, m = {}): void => {
     for (let t = 0; t < s; t += DT) {

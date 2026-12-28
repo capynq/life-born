@@ -1,5 +1,6 @@
 import { hex, type RGB } from '../../base/math'
 import { HOOP } from '../../leap/leap.constants'
+import { HIDE } from '../../suit/suit.constants'
 
 export type Facing = 'front' | 'side' | 'back'
 
@@ -24,7 +25,7 @@ export const LEGS: Record<'front' | 'side', readonly (readonly string[])[]> = {
   side: [STILL, ['...wwsss...', '..www.sss..', '..ww...ss..', '..bb...bbb.'], STILL, ['...ssww....', '..sss.www..', '..ss...ww..', '..bb...bbb.']],
 }
 
-export const INKS: Readonly<Record<string, RGB>> = { w: hex('#fffaf0'), s: hex('#b3b9d2'), g: hex('#3fa8b4'), G: hex('#1f6a7c'), l: hex('#c9fff4'), r: hex('#e8743a'), b: hex('#5b4a58'), p: hex('#8a92b4'), P: hex('#5b6488'), y: hex('#ffd880'), o: HOOP, x: hex('#ffffff'), X: hex('#0a1c28'), t: hex('#1e1022'), T: hex('#e0203c') }
+export const INKS: Readonly<Record<string, RGB>> = { w: hex('#fffaf0'), s: hex('#b3b9d2'), g: hex('#3fa8b4'), G: hex('#1f6a7c'), l: hex('#c9fff4'), r: hex('#e8743a'), b: hex('#5b4a58'), p: hex('#8a92b4'), P: hex('#5b6488'), y: hex('#ffd880'), o: HOOP, x: hex('#ffffff'), X: hex('#0a1c28'), t: hex('#1e1022'), T: hex('#e0203c'), ...HIDE }
 export const OUTLINE = hex('#0c0d18')
 export const LANTERN: RGB = [255, 226, 168]
 export const GLASS_LIGHT: RGB = [150, 250, 240]

@@ -5,6 +5,7 @@ import { springRows } from '../../leap/paintSprings'
 import type { Pilot } from '../../land/pilot/pilot'
 import type { Hurts } from '../../hurt/hurts'
 import { marked } from '../../hurt/look'
+import { maskedRows } from '../../suit/look/small'
 import { ASTRIDE, BODY, GLASS_LIGHT, INKS, LEGS, OUTLINE, type Facing } from '../../land/pilot/pilot.constants'
 import { EDGE, FOOT, GROWN, HAIR, LEG, LEGS as STEPS, PLAIN, SKINS } from '../../village/folk/folk.constants'
 import { paintRole } from '../../village/roles/paintRole'
@@ -27,6 +28,7 @@ interface Pose {
   /* On the back of a beast. */
   sits?: boolean
   hurts?: Pick<Hurts, 'marks'>
+  mask?: boolean
 }
 
 /* The rows of a figure with his feet at y, in an outline. */
@@ -63,7 +65,7 @@ function raised(rows: readonly string[], side: boolean): string[] {
 }
 
 /* The pilot himself, his feet at x, y. */
-export function hero({ s }: Stage, x: number, y: number, { face = 'side', gait = 0, left = false, arms = false, lift, springs = false, bent = false, sits = false, hurts }: Pose = {}): void {
+export function hero({ s }: Stage, x: number, y: number, { face = 'side', gait = 0, left = false, arms = false, lift, springs = false, bent = false, sits = false, hurts, mask = false }: Pose = {}): void {
   const kind = face === 'side' ? 'side' : 'front'
   const step = Math.floor(gait * 4) % 4
   const legs = sits ? ASTRIDE[kind] : lift === undefined ? LEGS[kind][step] : airLegs({ face, lift } as Pilot)
@@ -73,8 +75,9 @@ export function hero({ s }: Stage, x: number, y: number, { face = 'side', gait =
   }
   const up = gait > 0 && step % 2 === 1 ? 1 : 0
   const tucked = sits ? LEGS[kind][0].length - legs.length : 0
-  rowsOn(s, arms ? raised(rows, face === 'side') : rows, INKS, OUTLINE, x, y - up - tucked, left)
-  if (face !== 'back') {
+  const worn = mask ? maskedRows(rows, face) : rows
+  rowsOn(s, arms ? raised(worn, face === 'side') : worn, INKS, OUTLINE, x, y - up - tucked, left)
+  if (face !== 'back' && !mask) {
     s.glow(x + (face === 'side' ? (left ? -3 : 3) : 0), y - rows.length + 5 - up - tucked, 9, GLASS_LIGHT, 0.4, 4)
   }
 }

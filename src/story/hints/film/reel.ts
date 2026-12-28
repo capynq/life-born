@@ -54,7 +54,7 @@ export class Reel {
     stage.makes = makes ?? null
     stage.toward = way.key === 'wasd' || way.and === 'wasd' ? toward : 'd'
     stage.draws = way.how === 'pull'
-    stage.set(f, this.calm ? 1 : this.t, stage.draws ? film.pulls ?? film.down : film.down)
+    stage.set(f, this.calm ? 1 : this.t, stage.draws ? film.pulls ?? film.down : film.down, film.before)
     film.play(stage)
     if (stage.toward === 'a') {
       stage.mirror()

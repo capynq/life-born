@@ -12,12 +12,16 @@ import type { Sparks } from '../roles/sparks'
 import { GIFT, WARMTH } from './meet.constants'
 import { owesThanks, type Memory } from './memory'
 import { halfRing } from './ring'
+import type { Home } from '../../suit/offer/given'
 
 /* What lies about that he set down with his own hands, and how it is taken up and laid down. */
 export interface Table {
   readonly laid: readonly Thing[]
   take(k: Thing): Item
-  give(item: Item, at: Cell): void
+  /* `by`: the key of the village that lays it down. */
+  give(item: Item, at: Cell, by?: string): void
+  /* What a village has sewn for him, for more than one thing of his; null: nothing. */
+  sewn?(home: Home): Item | null
   /* Ages have gone over what lay there for him and from him. */
   forget(): void
 }
@@ -44,6 +48,7 @@ interface Flight {
 
 /* The village he stands in, those who live there and what they can do. */
 interface Host {
+  readonly key: string
   readonly hamlet: Hamlet
   readonly folk: readonly Person[]
   readonly crafts: Crafts
@@ -64,6 +69,8 @@ export class Giving {
   private asked: Cell | null = null
   flight: Flight | null = null
 
+  private sews: Table['sewn']
+
   /* `kin` tells who is what there today. */
   constructor(private readonly place: Host, private readonly memory: Memory, private readonly kin: () => Kin, private readonly world: { here: Here; sparks: Sparks }) {}
 
@@ -78,6 +85,7 @@ export class Giving {
   /* `laid` is what lies on the table in this step, read once for all villages. */
   step(dt: number, { pilot: him, ship, table }: Comer, laid: Table['laid'], { near, warmth }: Manner): void {
     const { taker, flight } = this
+    this.sews = (home) => table.sewn?.(home) ?? null
     if (flight !== null) {
       flight.t += dt / HAND.flies
       if (flight.t >= 1) {
@@ -109,13 +117,19 @@ export class Giving {
       this.answers = true
       return true
     }
-    const waits = him !== null && owesThanks(memory) && apart(him, hamlet.hearth) < GIFT.far
+    const waits = him !== null && apart(him, hamlet.hearth) < GIFT.far && (owesThanks(memory) || this.sewn !== null)
     this.idle = waits ? this.idle + dt : 0
     const next = him !== null && this.idle > GIFT.late ? folk.filter((k) => !k.looks.child && !k.hidden && !k.called).sort((a, b) => apart(a, him) - apart(b, him)).at(0) : undefined
     if (next !== undefined) {
       this.thanks(next)
     }
     return next !== undefined
+  }
+
+  /* What they have sewn for him. */
+  private get sewn(): Item | null {
+    const { memory: { kept }, place: { key, folk, hamlet: { id, seed } } } = this
+    return folk.length === 0 ? null : (this.sews?.({ key, id, seed, dye: folk[0].looks.dye.c, gifts: kept.length }) ?? null)
   }
 
   /* The one who has their thanks in his arms. */
@@ -234,7 +248,7 @@ export class Giving {
     who.set([
       { at: hut.out, does: 'stand', lasts: 0, run: true },
       { at: hut.door, does: 'inside', lasts: who.draws.within(GIFT.fetch), then: () => {
-        memory.jar ??= { kind: memory.thanks.brought % 2 === 0 ? 'sheaf' : 'jar', shape: 0, id: GIVEN }
+        memory.jar ??= this.sewn ?? { kind: memory.thanks.brought % 2 === 0 ? 'sheaf' : 'jar', shape: 0, id: GIVEN }
         who.bears = memory.jar
         this.answers = true
       } },
@@ -290,7 +304,7 @@ export class Giving {
     who.set([
       { at, does: 'lay', lasts: GIFT.lay, to: { col: him.col, row: him.row }, then: () => {
         if (who.bears !== null) {
-          table.give(who.bears, layOf(at, him))
+          table.give(who.bears, layOf(at, him), this.place.key)
           this.lose(who)
         }
         who.bears = null
@@ -310,8 +324,9 @@ export class Giving {
       this.place.crafts.gone(who)
       this.back = null
     } else {
+      /* What they sewed for a deed of his is no thanks for a thing. */
+      memory.thanks.brought += owesThanks({ ...memory, jar: null }) ? 1 : 0
       memory.jar = null
-      memory.thanks.brought++
     }
   }
 

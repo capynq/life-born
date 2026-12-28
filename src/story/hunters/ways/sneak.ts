@@ -82,3 +82,15 @@ export function slips(dt: number, who: Beast, field: Field, from: Cell, pace: nu
   const a = wayTo(from, who)
   sneaks(dt, who, field, offBy(who, Math.cos(a) * 40, Math.sin(a) * 40), pace, 0.2)
 }
+
+/* A step back from something, without a turn: it keeps its eyes on it. */
+export function backs(dt: number, who: Beast, field: Field, from: Cell, pace: number): void {
+  stares(dt, who, field, from, 0.1, true)
+  const a = wayTo(from, who)
+  const to = offBy(who, Math.cos(a) * pace * dt, Math.sin(a) * pace * dt)
+  if (free(shores(field.land, who), who, field.bars)(to)) {
+    who.col = to.col
+    who.row = to.row
+    who.speed = pace
+  }
+}

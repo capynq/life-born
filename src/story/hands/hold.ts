@@ -6,6 +6,7 @@ import type { Goal, HullSpots } from './hullSpots'
 import { GLAD, SPARKS, WATERY } from './things/inks.constants'
 import { isBall, NO_ID, type Item, type Load } from './things/load'
 import type { Loose } from './things/loose'
+import { isGarb } from '../suit/suit.constants'
 import { Seam } from './weld/seam'
 
 /* What is brought to her goes in here and comes out again: into her tanks, into her hold, or on her as her own. */
@@ -34,7 +35,7 @@ export class Hold {
     this.glad = 1
     if (kind === 'iron' || isPiece(kind)) {
       this.lay(kind, shape)
-    } else if (kind !== 'hoops' && kind !== 'glove' && kind !== 'line' && kind !== 'rod') {
+    } else if (kind !== 'hoops' && kind !== 'glove' && kind !== 'line' && kind !== 'rod' && !isGarb(kind)) {
       needs.give(GIVES[kind])
     }
   }

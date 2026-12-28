@@ -4,7 +4,7 @@ import { NAY } from '../src/story/land/pilot/pilot.constants'
 
 function stands() {
   const pilot = { climb: 0, sits: false, nay: 0 }
-  const hands = { ringed: null as object | null, busy: false, errand: null as object | null, homeward: false, held: { item: null as object | null }, bench: { needs: { hurts: { well: 0 } } } }
+  const hands = { ringed: null as object | null, busy: false, errand: null as object | null, homeward: false, held: { item: null as object | null }, gear: { suit: { wears: (_: string) => false } }, bench: { needs: { hurts: { well: 0 } } } }
   const land = { phase: 'foot', afoot: { pilot }, works: { hands } }
   return { land, pilot, hands, dull: new Dull(land as never) }
 }
@@ -31,6 +31,13 @@ describe('a key that does nothing where he is', () => {
       dull.step()
       expect(dull.on('e')).toBe(false)
     }
+  })
+  test('is not E with the mask on, which E held takes off', () => {
+    const { dull, hands } = stands()
+    hands.gear.suit.wears = (kind) => kind === 'mask'
+    dull.step()
+    dull.step()
+    expect(dull.on('e')).toBe(false)
   })
   test('is F as he begins to shake his head, and no other key', () => {
     const { dull, pilot } = stands()

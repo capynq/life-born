@@ -6,6 +6,7 @@ import { Stage } from '../../hints/film/stage'
 import { hull } from '../../hints/film/stationFilms'
 import { CLOUD, paintCloud, STAGE } from './cloud'
 import { healed, limps } from './deeds'
+import { amongThem, found, sails, sewn } from '../../suit/look/scenes'
 import { garden, plated } from './subjects'
 
 const AT = { x: 22, y: 18 } as const
@@ -37,6 +38,10 @@ const STEPS: readonly Step[] = [
   (k) => hut(k, AT.x, AT.y),
   (k) => limps(k),
   (k) => healed(k),
+  (k) => found(k),
+  (k) => amongThem(k),
+  (k) => sewn(k),
+  (k) => sails(k),
   ({ s }) => s.oval(AT.x, AT.y, 4, 3, 0.7, [...INK], 0.5),
   ...GROWS.map((len): Step => (k) => landerOfSize(k, len)),
   ...(['shut', 'hurt', 'home'] as const).flatMap((look): Step[] => [...LOOKS.map((len): Step => (k) => landerOfSize(k, len, look)), (k) => lander(k, AT.x, AT.y, look)]),

@@ -17,6 +17,7 @@ import { paintPilot } from './pilot/paintPilot'
 import { Pilot } from './pilot/pilot'
 import { CLIMB, NAY } from './pilot/pilot.constants'
 import { Winded } from './pilot/winded'
+import { dives } from '../suit/cloak/dive'
 import { Rungs } from './pilot/rungs'
 import type { Puffs } from './craft/puffs'
 import type { Shuttle } from './craft/shuttle'
@@ -105,6 +106,7 @@ export class Afoot {
   step(dt: number, will: Will, input: Input, works: Works, onShip: (x: number, y: number) => boolean): boolean {
     const { pilot, here, door } = this
     const { hands } = works
+    dives(will, this.rungs, this.springs, works)
     if (this.rungs.step(dt, hands.held)) {
       return false
     }
@@ -120,10 +122,15 @@ export class Afoot {
     /* The rope and the springs are pulled at only where the setting gives them the button. */
     const drawn = { ...reach, held: input.held && this.wish === null }
     this.lined = works.line.step(dt, will, drawn, this.springs, door, blocked)
-    if (this.lined || this.springs.step(dt, will, drawn, works, will.click !== null && this.takesHold(will.click, works, reach, ship), door, blocked)) {
+    const hold = !this.lined && will.click !== null && this.takesHold(will.click, works, reach, ship)
+    const away = this.lined || this.springs.step(dt, will, drawn, works, hold, door, blocked)
+    if (hold) {
+      hands.doff.grabs(reach)
+    }
+    if (away) {
       this.home.stop()
       this.leads = false
-      hands.ride(dt)
+      hands.ride(dt, drawn)
       return false
     }
     this.keyed = Infinity
@@ -279,7 +286,7 @@ export class Afoot {
   }
 
   /* On the pilot as he is seen. */
-  private on({ x, y }: { x: number; y: number }): boolean {
+  on({ x, y }: { x: number; y: number }): boolean {
     const { pilot, here } = this
     const up = here.y(pilot.row, pilot.col) - y
     return Math.abs(x - here.x(pilot.col)) < BODY_AT.half && up > BODY_AT.under && up < BODY_AT.top

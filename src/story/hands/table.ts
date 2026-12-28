@@ -1,6 +1,7 @@
 import type { Cell } from '../land/here'
 import { apart } from '../village/lay/lie'
 import type { Table } from '../village/meet/giving'
+import { sewnFor, takesCloth, type Home } from '../suit/offer/given'
 import { GIFT } from '../village/meet/meet.constants'
 import type { Bench } from './bench'
 import { GIVEN, isBall, type Item, type Thing } from './things/load'
@@ -21,7 +22,17 @@ export class HandTable implements Table {
     return { kind: k.kind, shape: k.shape, id: k.id, given: k.given === true }
   }
 
-  give({ kind, shape, id }: Item, at: Cell): void {
+  /* What a village has sewn for him. */
+  sewn(home: Home): Item | null {
+    return sewnFor(this.bench, home)
+  }
+
+  give(item: Item, at: Cell, by = ''): void {
+    const { kind, shape, id } = item
+    if (kind === 'cloak') {
+      takesCloth(this.bench, this.loose, item, at, by)
+      return
+    }
     this.loose.toss({ kind, shape, id }, at, { z: 5, vc: 0, vr: 0, vz: 0 }, { whole: true })
   }
 

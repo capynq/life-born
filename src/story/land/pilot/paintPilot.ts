@@ -12,6 +12,9 @@ import { paintHero, taken } from '../near/figure/fineHero'
 import type { Hold } from '../near/figure/pose'
 import { NearScreen } from '../near/nearScreen'
 import { pool } from '../view/pool'
+import { earInk, masked } from '../../suit/look/small'
+import { paintCollar, paintSmallCloak } from '../../suit/look/smallCloak'
+import { EYE_LIGHT } from '../../suit/suit.constants'
 import { shaken } from './nay'
 import type { Pilot, Tells } from './pilot'
 import { ASTRIDE, BODY, GLASS_LIGHT, INKS, LANTERN, LEGS, OUTLINE, SHADOW, SUNK } from './pilot.constants'
@@ -55,7 +58,7 @@ function inkOf(q: Pilot, rows: readonly string[], sunk: number): Ink {
     if (j >= rows.length - sunk || i < 0 || i >= WIDE) {
       return undefined
     }
-    const arm = q.arms ? armInk(side, i, j) : null
+    const arm = q.arms || q.suit?.spread === true ? armInk(side, i, j) : null
     if (arm !== null) {
       return INKS[arm]
     }
@@ -63,13 +66,14 @@ function inkOf(q: Pilot, rows: readonly string[], sunk: number): Ink {
     if (says !== undefined && says !== '.') {
       return INKS[says]
     }
-    return j < 0 ? undefined : fogged(rows[j][q.left && side ? WIDE - 1 - i : i], q.fog)
+    return j < 0 ? earInk(q, q.left && side ? WIDE - 1 - i : i, j) : fogged(rows[j][q.left && side ? WIDE - 1 - i : i], q.fog)
   }
 }
 
 function rowsOf(q: Pilot, legs: readonly string[], bent: boolean): string[] {
   const seen = q.hurts?.seen ?? null
-  return q.spent || q.down > 0 ? [...marked(spentOf(q), q.face, seen, true)] : [...marked([...shaken(BODY[q.face], q.nay), ...legs.slice(bent ? 2 : 0)], q.face, seen)]
+  const low = q.spent || q.down > 0
+  return [...masked(low ? marked(spentOf(q), q.face, seen, true) : marked([...shaken(BODY[q.face], q.nay), ...legs.slice(bent ? 2 : 0)], q.face, seen), q, low)]
 }
 
 /* He bends over something, or a blow throws him together. */
@@ -120,19 +124,44 @@ export function paintPilot(p: Screen, q: Pilot, here: Here, t: number, hold: Hol
     paintDrop(p, q, here)
   }
   if (share < 1) {
-    paintSmall(p, q, here, rows, { x, y, row, sunk })
+    paintLittle(p, q, here, rows, { x, y, row, sunk })
   }
   if (p instanceof NearScreen && share > 0) {
     paintHero(p, q, here, g.sun, { x: Math.round(X), y: Math.round(Y), sunk, share, t, hold })
   }
   struckOn(p, q, Math.round(X), Math.round(Y) + sunk)
+  paintGlass(p, q, x, y, share)
+}
+
+/* The light in his glass, or in the eyes of the mask over it. */
+function paintGlass(p: Screen, q: Pilot, x: number, y: number, share: number): void {
   if (q.face !== 'back') {
-    p.glow(x + 5 + (q.face === 'side' ? (q.left ? -3 : 3) : 0), y + 4, 9, GLASS_LIGHT, 0.42 * (1 - 0.6 * q.fog) * (1 - 0.6 * share), 4)
+    p.glow(x + 5 + (q.face === 'side' ? (q.left ? -3 : 3) : 0), y + 4, 9, q.suit?.wears('mask') === true ? EYE_LIGHT : GLASS_LIGHT, 0.42 * (1 - 0.6 * q.fog) * (1 - 0.6 * share), 4)
   }
 }
 
+interface Little {
+  x: number
+  y: number
+  row: number
+  sunk: number
+}
+
+/* The small drawing of him with what he wears, his cloak behind him or over his back. */
+function paintLittle(p: Screen, q: Pilot, here: Here, rows: readonly string[], at: Little): void {
+  const stood = { x: at.x, y: at.y, rows: rows.length - at.sunk, lost: (i: number, j: number) => isLost(here, i, j, at.row) }
+  if (q.face === 'front') {
+    paintSmallCloak(p, q, stood)
+  }
+  paintSmall(p, q, here, rows, at)
+  if (q.face !== 'front') {
+    paintSmallCloak(p, q, stood)
+  }
+  paintCollar(p, q, stood)
+}
+
 /* The small drawing of him, an ink a cell. */
-function paintSmall(p: Screen, q: Pilot, here: Here, rows: readonly string[], { x, y, row, sunk }: { x: number; y: number; row: number; sunk: number }): void {
+function paintSmall(p: Screen, q: Pilot, here: Here, rows: readonly string[], { x, y, row, sunk }: Little): void {
   const ink = inkOf(q, rows, sunk)
   for (let j = -4; j <= rows.length; j++) {
     for (let i = -1; i <= WIDE; i++) {

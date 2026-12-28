@@ -19,6 +19,8 @@ export class Pack {
   fed = 0
   /* The night they last ate of his, by its number. */
   ate = -1
+  /* The night they saw who is under the mask. */
+  seen = -1
   /* Seconds of this night for which they have made up their mind already, by its number. */
   night = 0
   /* The way each of its feet left on the ground, newest last. */

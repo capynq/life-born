@@ -91,6 +91,10 @@ export function liesOf(id: WishId, { land }: Pick<About, 'land'>, { shore, iron,
     return id === 'air' || id === 'mend' || id === 'old' || id === 'leap' ? hers : away
   }
   switch (id) {
+    case 'mask':
+      return seen(piece)
+    case 'cloak':
+      return seen(piece ?? afar.whose?.at ?? null)
     case 'air':
       return seen(shore)
     case 'mend':

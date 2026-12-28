@@ -13,6 +13,8 @@ export interface Pose {
   lies: number
   crouch: number
   fallen: number
+  /* Its ears laid back and the hair up along its nape. */
+  hackles: number
   /* Its tail from side to side, -1 to 1; its breath; its jaw as it chews. */
   wag: number
   breath: number
@@ -23,4 +25,4 @@ export interface Pose {
   tied: boolean
 }
 
-export const poseOf = (some: Partial<Pose> = {}): Pose => ({ yaw: 0.3, phase: 0, going: 0, run: 0, low: 0, look: 0, lies: 0, crouch: 0, fallen: 0, wag: 0, breath: 0, chews: 0, blinks: false, young: false, tied: false, ...some })
+export const poseOf = (some: Partial<Pose> = {}): Pose => ({ yaw: 0.3, phase: 0, going: 0, run: 0, low: 0, look: 0, lies: 0, crouch: 0, fallen: 0, hackles: 0, wag: 0, breath: 0, chews: 0, blinks: false, young: false, tied: false, ...some })

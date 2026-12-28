@@ -24,7 +24,7 @@ export const HABITS: Readonly<Record<PlanName, Habit>> = {
 }
 
 /* How soon a beast turns, walking and running, in radians a second; how soon it falls into a pace and out of it; how soon it gets up or lies down, and its head goes to the grass and up again. */
-export const MOVES = { turn: 2.4, turnRun: 5.2, starts: 2.6, stops: 4, lies: 1.5, low: 2.6, up: 6, look: 5, rises: 13, swings: 9, crawls: 1.5, falls: 5, stands: 1.7, shakes: 34, pull: 230, winds: 0.12, crouches: 3.4 } as const
+export const MOVES = { turn: 2.4, turnRun: 5.2, starts: 2.6, stops: 4, lies: 1.5, low: 2.6, up: 6, look: 5, rises: 13, swings: 9, crawls: 1.5, falls: 5, stands: 1.7, shakes: 34, pull: 230, winds: 0.12, crouches: 3.4, bristles: 5 } as const
 
 /* So far from side-on one stands at most, in radians. */
 export const STANDS = 0.42

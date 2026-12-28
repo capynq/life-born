@@ -21,12 +21,12 @@ export interface Shining {
 
 /* The lights that hold off the night, in the picture. */
 export function lightsOf({ here, works, afoot, ship, burning, brands }: Shining): Lifts[] {
-  const { hands: { flame }, bench: { pilot } } = works
+  const { hands: { flame, gear }, bench: { pilot } } = works
   const { view: { z } } = here
   const lit = ({ col, row }: Cell, { r, much, up }: Lamp, high = here.height(col, row)): Lifts => ({ x: here.x(col), y: here.flat(row) - (high + up) * z, r: r * z, much })
   const homes = here.ground?.hamlets ?? []
   return [
-    ...(afoot ? [lit(pilot, flame === null ? LAMPS.his : LAMPS.torch, here.height(pilot.col, pilot.row) + pilot.climb)] : []),
+    ...(afoot ? [lit(pilot, flame !== null ? LAMPS.torch : gear.suit.wears('mask') ? LAMPS.mask : LAMPS.his, here.height(pilot.col, pilot.row) + pilot.climb)] : []),
     lit(ship, LAMPS.ship, here.height(ship.col, ship.row) + Math.min(ship.z.x, SHIP.hover)),
     ...homes.flatMap((h) => [lit(h.hearth, LAMPS.hearth, h.floor), ...h.huts.filter((k) => k.way.y > DOOR.seen).map((k) => lit(k.door, LAMPS.door, k.floor))]),
     ...burning.map((k) => lit(k, LAMPS.house)),

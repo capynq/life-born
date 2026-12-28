@@ -121,7 +121,7 @@ export class Works {
 
   reach(input: Input, wx: number, wy: number): Reach {
     const { view } = this.bench.here
-    return { x: input.mx - view.sx + view.cx, y: input.my - view.sy + view.cy, held: input.held || input.grips, lost: input.lost, walks: input.mouse, hovers: input.mouse || input.leads, leads: input.leads, key: input.down(KEYS.tool[0]) === 1, tooled: input.took(KEYS.tool[0]), pressed: input.took(KEYS.hand[0]), wx, wy, pick: KEYS.choose.findIndex((k) => input.took(k)) }
+    return { x: input.mx - view.sx + view.cx, y: input.my - view.sy + view.cy, held: input.held || input.grips, lost: input.lost, walks: input.mouse, hovers: input.mouse || input.leads, leads: input.leads, key: input.down(KEYS.tool[0]) === 1, tooled: input.took(KEYS.tool[0]), pressed: input.took(KEYS.hand[0]), hand: input.down(KEYS.hand[0]) === 1, wx, wy, pick: KEYS.choose.findIndex((k) => input.took(k)) }
   }
 
   /* Where his reach ends on the way to what the pointer is on, if that is too far for the tool F is now; else null. */

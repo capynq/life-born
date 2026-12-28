@@ -1,4 +1,5 @@
 import type { Force, Target } from '../force/force'
+import { Suit, type SuitState } from '../suit/suit'
 import { Habit } from './habit'
 import { PIECES, PILOT_PLACES, ROW, SHIP_PLACES, STAGES, type GearRow, type Place } from './pieces.constants'
 
@@ -11,6 +12,7 @@ export interface GearState {
   hatch: string[]
   /* The place of what he has in hand; the first where nothing is said. */
   inHand?: Place
+  suit?: SuitState
 }
 
 export interface Picked {
@@ -29,6 +31,8 @@ export class Gear {
   private taken: Place = ROW[0]
   /* Whether the signs show him the mouse or the key for the work of his hands. */
   readonly habit = new Habit()
+  /* The pieces of the suit: worn, or lying where he left them. */
+  readonly suit = new Suit()
   private changed = false
 
   constructor(readonly table: Readonly<Record<string, GearRow>> = PIECES) {
@@ -156,7 +160,8 @@ export class Gear {
 
   /* Undefined while he wears only what he began with. What is built into her is in the table, not in the save. */
   get state(): GearState | undefined {
-    if (!this.changed) {
+    const suit = this.suit.state
+    if (!this.changed && suit === undefined) {
       return undefined
     }
     const worn = { ...this.worn }
@@ -166,7 +171,7 @@ export class Gear {
         delete worn[place]
       }
     }
-    return { worn, stage: { ...this.stages }, hatch: [...this.hatch], ...(this.taken === ROW[0] ? {} : { inHand: this.taken }) }
+    return { worn, stage: { ...this.stages }, hatch: [...this.hatch], ...(this.taken === ROW[0] ? {} : { inHand: this.taken }), ...(suit === undefined ? {} : { suit }) }
   }
 
   restore(kept: GearState | undefined): void {
@@ -174,6 +179,7 @@ export class Gear {
     this.worn = { ...kept?.worn }
     this.stages = { ...kept?.stage }
     this.hatch = [...(kept?.hatch ?? [])]
+    this.suit.restore(kept?.suit)
     this.dress()
     const { inHand } = kept ?? {}
     this.taken = inHand !== undefined && this.at(inHand) !== null ? inHand : ROW[0]

@@ -21,6 +21,7 @@ export const FADES = { steps: 16, flat: 0.7, table: 128, power: 1.3, least: 0.02
 /* How far the lights reach, in cells, and how much of the night each takes. */
 export const LAMPS = {
   his: { r: 50, much: 0.8, up: 6 },
+  mask: { r: 120, much: 0.7, up: 6 },
   ship: { r: 74, much: 0.85, up: 8 },
   hearth: { r: 88, much: 1, up: 3 },
   door: { r: 20, much: 0.6, up: 4 },

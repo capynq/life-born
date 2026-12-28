@@ -60,6 +60,8 @@ export class Beast implements Cell {
   dust = 0
   /* How low it goes, to be seen by none, 0 to 1; how far it went since its last print. */
   crouch = 0
+  /* So many seconds longer it bristles. */
+  bristles = 0
   trod = 0
   led: Led | null = null
   /* How often it was fed or outlasted: from `needs` on it knows him. */
@@ -222,6 +224,8 @@ export class Beast implements Cell {
     const down = does === 'graze' || does === 'drink' ? 1 : does === 'lie' && this.lasts < 9 ? 0.55 : 0
     pose.low = near(pose.low, down, dt * (down > pose.low ? MOVES.low : MOVES.up))
     pose.crouch = near(pose.crouch, this.crouch, dt * MOVES.crouches)
+    this.bristles = Math.max(0, this.bristles - dt)
+    pose.hackles = near(pose.hackles, this.bristles > 0 ? 1 : 0, dt * MOVES.bristles)
     pose.look += (this.turned() - pose.look) * (1 - Math.exp(-dt * MOVES.look))
     pose.breath = Math.sin(this.t * (1.6 + pose.run * 5 + (1 - this.wind) * 6)) * (this.dead ? 0 : 1 + (1 - this.wind) * 1.6)
     pose.chews = down === 1 && !this.dead ? Math.max(0, Math.sin(this.t * 7 * this.beat)) : 0

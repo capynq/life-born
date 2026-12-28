@@ -31,10 +31,16 @@ export class Care {
     return this.of.hands.bench.needs.hurts
   }
 
+  /* The cloth he wears wants the same hands as his suit. */
+  private get torn(): boolean {
+    const { suit } = this.of.hands.gear
+    return suit.wears('cloak') && suit.torn > 0
+  }
+
   /* He bears what would do him good, and it is not a scrape that goes by itself. */
   private get cure(): boolean {
     const { item } = this.of.hands.held
-    return this.hurts.lasting && item !== null && CURES.has(item.kind)
+    return (this.hurts.lasting || this.torn) && item !== null && CURES.has(item.kind)
   }
 
   /* And nothing here wants it more: no part of hers, no one who waits, no house that burns. */
@@ -52,7 +58,7 @@ export class Care {
   /* One who lives by the fire he stands at. */
   get nurse(): Nurse | null {
     const { hands: { bench: { pilot } } } = this.of
-    const hearth = this.hurts.any ? this.of.homes().map((k) => k.hearth).find((k) => apart(k, pilot) < FIRE.near) : undefined
+    const hearth = this.hurts.any || this.torn ? this.of.homes().map((k) => k.hearth).find((k) => apart(k, pilot) < FIRE.near) : undefined
     const who = hearth && this.near(hearth)
     return hearth !== undefined && who !== undefined ? { who, hearth } : null
   }
@@ -87,9 +93,10 @@ export class Care {
 
   /* All of it is gone, and a little light says so. */
   heals(): void {
-    if (!this.hurts.any) {
+    if (!this.hurts.any && !this.torn) {
       return
     }
+    this.of.hands.gear.suit.mend()
     const { hands: { bench: { pilot, here }, loose } } = this.of
     this.hurts.mend()
     loose.cheer({ x: pilot.col, y: seenAt(here, pilot) - WELL.up }, pilot.row + 1, WELL.n, WELL.wide, WELL.ink)

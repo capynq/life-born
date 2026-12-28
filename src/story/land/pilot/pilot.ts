@@ -1,5 +1,6 @@
 import { TAU } from '../../base/math'
 import type { RodSeen } from '../../rod/rod'
+import type { Suit } from '../../suit/suit'
 import type { Blocked } from '../footing'
 import { FORE, WET } from '../ground/ground.constants'
 import type { Cell, Here } from '../here'
@@ -53,6 +54,8 @@ export class Pilot implements Cell {
   hurts: Hurts | null = null
   /* Seconds he lies felled. */
   down = 0
+  /* What he wears over his glass and on his back. */
+  suit: Suit | null = null
   aloft = false
   /* He is on the back of something that goes for him, `climb` over the ground. */
   sits = false

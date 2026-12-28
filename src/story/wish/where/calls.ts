@@ -8,10 +8,10 @@ import type { WishId } from '../wishes'
 import type { AtHand, Calls } from './hand'
 
 /* The iron in his sight, and the pieces he saw lie there. */
-interface Seen { iron: Cell | null; eye: Cell | null; jump: Cell | null }
+interface Seen { iron: Cell | null; eye: Cell | null; jump: Cell | null; mask: Cell | null; cloak: Cell | null }
 
 /* What calls him on a ground: smoke, a piece for a part of hers, iron. */
-export function onGround(dt: number, hand: AtHand, { afoot: { pilot }, villages: { afar: { whose } } }: LandScene, { iron, eye, jump }: Seen): void {
+export function onGround(dt: number, hand: AtHand, { afoot: { pilot }, villages: { afar: { whose } } }: LandScene, { iron, eye, jump, mask, cloak }: Seen): void {
   const calls: Calls[] = []
   const add = (id: WishId, at: Cell | null): void => {
     if (at !== null) {
@@ -21,6 +21,8 @@ export function onGround(dt: number, hand: AtHand, { afoot: { pilot }, villages:
   add('people', whose?.at ?? null)
   add('old', eye)
   add('leap', jump)
+  add('mask', mask)
+  add('cloak', cloak)
   add('mend', iron)
   hand.step(dt, calls, { x: pilot.col, y: pilot.row / FORE, vx: pilot.vx, vy: pilot.vy }, HAND.slow.ground)
 }

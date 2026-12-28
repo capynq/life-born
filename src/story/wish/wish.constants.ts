@@ -8,13 +8,17 @@ interface Emblem { rows: readonly string[]; c: RGB }
 const LAMP: Emblem = { rows: ['..#...#..', '...#.#...', '#..###..#', '..#####..', '..#####..', '...###...', '....#....', '...###...', '.#######.'], c: [255, 214, 130] }
 const CLEFT: Emblem = { rows: ['....#....', '...##....', '...#.....', '..##.....', '...##....', '....##...', '...##....', '...#.....', '..#......'], c: [238, 214, 255] }
 
-export const EMBLEMS = { lamp: LAMP, cleft: CLEFT } as const satisfies Record<string, Emblem>
+const EYES: Emblem = { rows: ['#.......#', '##.....##', '#########', '#...#...#', '##..#..##', '#########', '.###.###.', '..#####..', '...###...'], c: [255, 210, 62] }
+const CLOTH: Emblem = { rows: ['...###...', '.#######.', '#########', '#..#.#..#', '#..#.#..#', '.#.#.#.#.', '..#.#.#..', '...###...', '....#....'], c: [232, 122, 92] }
+
+export const EMBLEMS = { lamp: LAMP, cleft: CLEFT, eyes: EYES, cloth: CLOTH } as const satisfies Record<string, Emblem>
 export type Small = { of: Picture } | { sign: Sign } | { own: keyof typeof EMBLEMS }
 
 /* What he goes for, as the mark at the edge of the picture shows it. */
 export const SMALL: Record<WishId, Small> = {
   ground: { of: 'globe' }, mend: { of: 'plate' }, air: { of: 'drop' }, fuel: { of: 'sun' }, up: { sign: 'ship' }, people: { sign: 'home' }, old: { sign: 'spark' },
   wound: { sign: 'well' }, dusk: { sign: 'moon' },
+  mask: { own: 'eyes' }, cloak: { own: 'cloth' },
   station: { own: 'lamp' }, yard: { own: 'lamp' }, leap: { own: 'cleft' }, star: { sign: 'leap' }, look: { sign: 'eye' },
 }
 

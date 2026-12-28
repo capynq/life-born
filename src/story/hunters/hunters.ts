@@ -14,6 +14,8 @@ import type { Haul } from '../land/line/haul'
 import type { Person } from '../village/folk/person'
 import { apart } from '../village/lay/lie'
 import type { Guests } from '../village/folk/day/day'
+import { AsOne, joins } from '../suit/mask/asOne'
+import { TURNS } from '../suit/mask/mask.constants'
 import { BARS, FED, NIGHTS, PLUCK, PULLED, WATCH } from './hunters.constants'
 import { Dens } from './dens'
 import { kinOf } from './kin'
@@ -132,6 +134,9 @@ export class Hunters {
       this.dens.forgets(pack)
     }
     pack.pluck -= much
+    if (hunt instanceof AsOne && by === 'pilot') {
+      hunt.strikes()
+    }
     if (hunt instanceof Prowl && by === 'pilot' && key !== null && this.thanked !== this.evening.nights) {
       const { col, row } = hunt.home.hearth
       this.thanked = this.evening.nights
@@ -141,13 +146,17 @@ export class Hunters {
 
   /* One has eaten what he gave: they are content for this night. However much it was, they know him no better before the next. */
   private feeds(): void {
-    const { pack, evening: { nights } } = this
+    const { pack, hunt, evening: { nights } } = this
     if (pack !== null) {
       if (pack.ate !== nights) {
         pack.ate = nights
         this.dens.notes(pack, pack.fed + 1)
       }
-      pack.pluck = 0
+      if (hunt instanceof AsOne) {
+        hunt.feeds()
+      } else {
+        pack.pluck = 0
+      }
       pack.rests = Math.max(pack.rests, NIGHTS.fed)
     }
   }
@@ -177,11 +186,14 @@ export class Hunters {
   /* There is an evening here: someone lives here whom it concerns, the sun burns, and he has something that answers what comes with the dark. */
   private get dims(): boolean {
     const { pack, ports: { gear, works, sunny } } = this
-    return this.dens.kin !== null && (pack !== null || works.homes.length > 0) && sunny() && (gear === undefined || gear.wears('glove') || gear.wears('line') || gear.wears('rod'))
+    return this.dens.kin !== null && (pack !== null || works.homes.length > 0) && sunny() && (gear === undefined || gear.wears('glove') || gear.wears('line') || gear.wears('rod') || gear.suit.wears('mask'))
   }
 
   step(dt: number, round: Round): void {
-    const { pack, evening, ports: { works, danger, folk } } = this
+    const { pack, evening, ports: { works, danger, folk, gear } } = this
+    if (gear !== undefined) {
+      gear.suit.den = pack?.den ?? null
+    }
     const { dens } = this
     if (dens.kin === null || (pack === null && dens.parting === null && works.homes.length === 0 && evening.hour === 'day')) {
       return
@@ -249,7 +261,13 @@ export class Hunters {
       }
       return
     }
-    if (aloft || pack.night === nights || dark < 0.55 || s < 1 || waits(this.field, pack)) {
+    const early = aloft || dark < 0.55 || s < 1
+    if (!early && joins(hunt, this.field, pack, nights)) {
+      Object.assign(pack, { night: nights, pluck: PLUCK.all, mood: 'hunt' })
+      this.hunt = new AsOne()
+      return
+    }
+    if (early || pack.night === nights || waits(this.field, pack)) {
       return
     }
     pack.night = nights
@@ -286,6 +304,11 @@ export class Hunters {
   }
 
   private ends(pack: Pack): void {
+    if (this.hunt instanceof AsOne && this.hunt.over && pack.pluck > 0) {
+      pack.seen = this.evening.nights
+      this.hunt = new Stalk(this.world * 3 + pack.seen, () => this.takes(), TURNS.comes)
+      return
+    }
     if (this.hunt instanceof Stalk) {
       pack.rests = Math.max(pack.rests, NIGHTS.caught)
     }
@@ -316,6 +339,9 @@ export class Hunters {
   /* How near to its leap one is that crouches, 0 to 1. */
   windsOf(who: Beast): number {
     const { hunt } = this
+    if (hunt instanceof AsOne) {
+      return this.beasts.includes(who) ? hunt.share : 0
+    }
     return hunt instanceof Stalk && hunt.leap?.phase === 'winds' && hunt.leap.who === who ? hunt.leap.share : 0
   }
 }

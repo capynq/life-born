@@ -32,6 +32,8 @@ export interface Reach {
   leads?: boolean
   /* E, the key of the hands, just pressed. */
   pressed: boolean
+  /* And it is down now. */
+  hand?: boolean
   /* The way one pushes. */
   wx: number
   wy: number

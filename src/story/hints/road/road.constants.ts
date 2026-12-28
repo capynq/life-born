@@ -56,6 +56,8 @@ export const ROAD: readonly Step[] = [
   { act: 'mend', beside: [], times: 2 },
   { act: 'bound', beside: [], times: 2 },
   { act: 'dismount', beside: ['bound'], times: 2 },
+  { act: 'sail', beside: [] },
+  { act: 'unmask', beside: [] },
 ]
 
 /* Seconds of quiet: in a new place, after his hands were at something, after a deed that was told of, after one he walked away from, after one he did not follow, and after any before a thing he stands beside. */
@@ -78,10 +80,10 @@ export const THOUGHT: ReadonlySet<Act> = new Set<Act>(['scoop'])
 export const PATIENCE = 45
 
 /* Deeds done at a thing: its key stands there by itself until it was done so often. */
-export const AT_HAND: ReadonlySet<Act> = new Set<Act>(['land', 'take', 'set', 'weld', 'scoop', 'give', 'stow', 'aboard', 'out', 'lay', 'leap', 'read', 'melt', 'haul', 'cling', 'douse', 'fling', 'turn', 'dock', 'reel', 'rod', 'crack', 'lead', 'mend'])
+export const AT_HAND: ReadonlySet<Act> = new Set<Act>(['land', 'take', 'set', 'weld', 'scoop', 'give', 'stow', 'aboard', 'out', 'lay', 'leap', 'read', 'melt', 'haul', 'cling', 'douse', 'fling', 'turn', 'dock', 'reel', 'rod', 'crack', 'lead', 'mend', 'unmask'])
 /* The one he came by is always beside him at first: it is told of once he was away from it, or where nothing earlier on the road is to be done. */
 export const DOORS: ReadonlySet<Act> = new Set<Act>(['aboard', 'out'])
-export const KNOWS: Partial<Record<Act, number>> & { any: number } = { any: 4, scoop: 1, cling: 8 }
+export const KNOWS: Partial<Record<Act, number>> & { any: number } = { any: 4, scoop: 1, cling: 8, unmask: 1 }
 /* Seconds before the key stands at its thing, and before it comes back to one who knows it and hesitates. */
 export const KEY = { after: 0.45, back: 14 } as const
 /* The key that leads him from far off: it comes `after` he stood so long or got no farther than `gets` cells, slower than `creeps` a second, and `stays`, or until he went `goes` cells its way. Then it rests, twice as long each time, at the `most`; but who stands so long where it left him sees it `again`. */
@@ -89,4 +91,4 @@ export const FAR = { after: 8, gets: 60, creeps: 2, stays: 6, goes: 10, rest: 15
 /* What is begun and waits for him: what he bears belongs there, or a part is not welded yet. From far off too its key comes back to him, with the way to go. */
 export const BRINGS: ReadonlySet<Act> = new Set<Act>(['set', 'stow', 'give', 'weld'])
 /* These come back no more. */
-export const DONE_WITH: ReadonlySet<Act> = new Set<Act>(['scoop'])
+export const DONE_WITH: ReadonlySet<Act> = new Set<Act>(['scoop', 'unmask'])

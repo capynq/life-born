@@ -19,6 +19,7 @@ import { YARD as YEARS } from './station/yard/growth.constants'
 import { newYard, workOf } from './station/yard/growth'
 import { PURPOSES } from './station/ships/people'
 import type { Asked, Builders } from './station/ships/row'
+import { Suit } from './suit/suit'
 import { WAYS, type WayName } from './station/ships/shipwright'
 
 interface Ports {
@@ -89,6 +90,9 @@ const DUSK_PARAM = 'dusk'
 /* `&rock` in the address: he wears the push glove, and a burning rock comes soon after he steps out. */
 const ROCK_PARAM = 'rock'
 
+/* `&suit` in the address: both pieces of the suit lie beside him where he comes down. */
+const SUIT_PARAM = 'suit'
+
 /* `&line` in the address: he wears his line from the start. */
 const LINE_PARAM = 'line'
 
@@ -115,6 +119,7 @@ export function wireDevStory(ports: Ports): void {
   }
   Breach.soon = params.has(BREACH_PARAM)
   Guards.sure = params.has(GUARD_PARAM)
+  Suit.soon = params.has(SUIT_PARAM)
   Evening.soon = params.has(DUSK_PARAM) ? SOON : null
   const river = params.get(RIVER_PARAM)
   if (river !== null) {

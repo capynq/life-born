@@ -35,7 +35,8 @@ export class Dull {
       return false
     }
     if (key === 'e') {
-      return this.was && this.bare
+      /* With the mask on, E held takes it off. */
+      return this.was && this.bare && !hands.gear.suit.wears('mask')
     }
     return key === 'f' && (now(pilot.nay) || (hands.held.item !== null && toolDeed(hands).does === 'nothing'))
   }

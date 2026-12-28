@@ -10,7 +10,8 @@ import { LUNGE, PATHS } from './hints.constants'
 
 const KIN = kinOf(LUNGE.world, true)
 
-function hunter(k: Stage, x: number, y: number, pose: Parameters<typeof poseOf>[0], shines: number): void {
+/* One of them, its feet at x, y; `shines`: how bright its eyes are. */
+export function hunter(k: Stage, x: number, y: number, pose: Parameters<typeof poseOf>[0], shines: number): void {
   if (KIN === null) {
     return
   }

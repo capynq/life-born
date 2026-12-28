@@ -11,6 +11,8 @@ import type { Pilot } from '../land/pilot/pilot'
 import type { Tracks } from '../land/view/tracks'
 import type { Ends } from '../land/line/ride'
 import type { Will } from '../land/will'
+import { Second } from '../suit/cloak/second'
+import { landsHard } from '../suit/cloak/tear'
 import { apart } from '../village/lay/lie'
 import { Brink } from '../yonder/brink'
 import { Fling } from '../yonder/fling'
@@ -54,6 +56,8 @@ export class Springs {
   private asked = Infinity
   private landed = Infinity
   private bounds = false
+  /* The cloak in this leap: what holds it open. */
+  private readonly second = new Second()
   private pace = 0
   /* Seconds since he would have leapt but for what he bears. */
   private tried = Infinity
@@ -62,14 +66,15 @@ export class Springs {
     this.brink = new Brink(here, pilot)
   }
 
-  /* What the camera follows: the place he flies to, not the one he is at; for calm eyes only him. */
+  /* What the camera follows: the place he flies to, not the one he is at; for calm eyes, and under an open cloak, which has him long in the air, only him. */
   get eye(): Cell {
     const { pilot, leap, landed, hung } = this
     if (hung !== null && !this.calm) {
       return { col: pilot.col + clamp((hung.col - pilot.col) * EYE.hung, -EYE.side, EYE.side), row: pilot.row + clamp((hung.row - pilot.row) * EYE.hung, -EYE.deep, EYE.deep) - pilot.climb * EYE.hung }
     }
-    const s = !this.calm && (leap.aloft || pilot.aloft || landed < EYE.still) ? EYE.ahead : 0
-    const high = pilot.aloft && !leap.aloft && !this.calm ? pilot.climb * EYE.hung : 0
+    const open = this.calm || pilot.suit === null ? 0 : pilot.suit.canopy
+    const s = !this.calm && (leap.aloft || pilot.aloft || landed < EYE.still) ? EYE.ahead * (1 - open * EYE.under) : 0
+    const high = pilot.climb * (pilot.aloft && !leap.aloft && !this.calm ? EYE.hung : open)
     return { col: pilot.col + clamp(pilot.vx * s, -EYE.side, EYE.side), row: pilot.row + clamp(pilot.vy * FORE * s, -EYE.deep, EYE.deep) - high }
   }
 
@@ -212,6 +217,11 @@ export class Springs {
     this.pace = 0
   }
 
+  /* Off her ladder, out from her unless he pushes another way, where he wears what carries him. */
+  dives(will: Will): void {
+    this.spring(will.keys ? will : { ...will, x: 0, y: 1, keys: true })
+  }
+
   /* By key: the way one pushes, or straight up. */
   private spring(will: Will): void {
     const { pilot } = this
@@ -243,9 +253,18 @@ export class Springs {
     this.off({ x: x / d, y: y / d }, Math.min(DRAW.most, d / leap.lasts(this.long)))
   }
 
+  /* Under the open cloak the pointer pushes as the keys do. */
+  private wayTo(hand: Hand): Push {
+    const at = groundAt(this.here, hand.x, hand.y)
+    const [x, y] = [at.col - this.pilot.col, (at.row - this.pilot.row) / FORE]
+    const d = Math.hypot(x, y)
+    return d < DRAW.least ? NO_PUSH : { x: x / d, y: y / d }
+  }
+
   private off(way: Push, speed: number): void {
     const { pilot, here } = this
     this.asked = Infinity
+    this.second.clear()
     this.bounds = true
     pilot.goal = null
     pilot.bend = 0
@@ -291,8 +310,16 @@ export class Springs {
 
   private fly(dt: number, will: Will, hand: Hand, door: Cell, blocked: Blocked): void {
     const { pilot, here, leap } = this
-    this.onward = (this.onward || will.click !== null || (hand.held && this.long !== null)) && !will.keys
-    const fell = leap.step(dt, will.keys ? will : NO_PUSH, this.long ?? will.rest, pilot, here, blocked)
+    leap.opens = this.second.step(will, hand.held && this.long !== null, pilot)
+    if (leap.opens) {
+      /* That press is the cloak's: no leap follows it. */
+      this.asked = Infinity
+      this.stay()
+    } else {
+      this.onward = (this.onward || will.click !== null || (hand.held && this.long !== null)) && !will.keys
+    }
+    const push = will.keys ? will : this.second.by === 'mouse' ? this.wayTo(hand) : NO_PUSH
+    const fell = leap.step(dt, push, this.long ?? will.rest, pilot, here, blocked)
     if (fell === null) {
       return
     }
@@ -300,6 +327,7 @@ export class Springs {
       this.slip()
       return
     }
+    landsHard(pilot, fell)
     const hard = clamp(fell / KNEES.hard)
     this.landed = 0
     this.pace = Math.hypot(pilot.vx, pilot.vy)
