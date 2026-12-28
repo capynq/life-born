@@ -1,6 +1,7 @@
 import { hash } from '../../base/math'
 import type { Prize } from '../loads/carry.constants'
-import type { Box, Kind, Plan, Spot } from '../plans/plan'
+import type { Box, Plan, Spot } from '../plans/plan'
+import type { Lone } from '../plans/plans'
 import { CABLE } from './faults.constants'
 import { LOW, PLACES, type Hangs, type Part, type Stuck } from './places.constants'
 
@@ -47,7 +48,7 @@ function cableAt({ x, door }: Hangs, { doors }: Pick<Plan, 'doors'>): Pick<Fault
 
 /* The same for the same number, and one can always come to its end: a stuck door has its cell on this side of it, and so has all that is wanted here. */
 export function brokenOf(plan: Pick<Plan, 'kind' | 'rooms' | 'doors'>, seed: number): Broken {
-  const { stuck, parts, cells } = PLACES[plan.kind as Exclude<Kind, 'yard'>]
+  const { stuck, parts, cells } = PLACES[plan.kind as Lone]
   const draw = draws(seed)
   const shut = stuck.length === 0 ? null : draw(stuck)
   const faults: Fault[] = shut === null ? [] : [{ is: 'door', room: shut.door, at: shut.near, box: plan.doors[shut.door] }]

@@ -56,7 +56,7 @@ describe('once it has him', () => {
         k.f.go(20, [], () => { s += 1 / 120; return k.guard.caught > 0 })
         expect(k.guard.caught).toBe(1)
         expect(mind.left).toBe(true)
-        expect(s).toBeLessThan(GRIP.most)
+        expect(s).toBeLessThan(8)
       }
     }
   })

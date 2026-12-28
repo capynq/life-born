@@ -2,9 +2,10 @@ import type { Act, Cue, Toward } from '../hints/cue'
 import type { Variant } from '../hints/film/films'
 import type { StationScene } from './stationScene'
 import { gapSide } from './feats'
+import { walled } from './loads/arm'
 import type { Lies } from './loads/lying'
 import { HOLE, KEYED } from './breach/breach.constants'
-import { behind, cover as coverOf, helps, throws } from './keeper/ways/cues'
+import { behind, cover as coverOf, helps, shaftWay, throws } from './keeper/ways/cues'
 import type { Spot } from './plans/plan'
 import { SETS } from './relay/relay.constants'
 import { FLAME, SOCKET } from './faults/faults.constants'
@@ -65,7 +66,10 @@ export class HullCues {
       out.push({ ...this.cue(carry.hers ? 'stow' : 'aboard', dock.x, dock.y - dock.len / 2 - CUE.over), ...this.to(dock.x, errands.there('ship')), way: 'hullShip', bears: carry.first })
     }
     this.been ||= !home
-    if (!walker.inside && !(home && this.been)) {
+    const down = shaftWay(this.at)
+    if (down !== null) {
+      out.push(down)
+    } else if (!walker.inside && !(home && this.been)) {
       const side = gapSide(walker)
       const leap: Cue = { ...this.cue(side === 0 ? 'spring' : 'over', m.x, m.y - CUE.him), toward: side < 0 ? 'a' : 'd' }
       out.push(home ? { ...leap, ...this.aside(m) } : leap)
@@ -130,10 +134,11 @@ export class HullCues {
     return body.mode === 'mast' || on.atFoot(body) ? { ...beside, way: 'mast', toward: y < m.y ? 'w' : 's' } : { ...beside, ...this.to(on.plan.mast?.x0 ?? x, false) }
   }
 
-  /* It is in a room, and he stands on the roof of it: no key leads there from here. */
-  private under({ x, y }: Lies): boolean {
-    const { walker, plan: { dock } } = this.at
-    return !walker.inside && walker.body.y < dock.sole - CUE.roof && walker.on.holds({ x, y: y + BODY.middle })
+  /* It is in a room, and he is on the roof of it or by a wall of it: no key leads there from here. */
+  private under(k: Lies): boolean {
+    const { walker, plan: { dock, kind } } = this.at
+    const { on, body, inside, middle } = walker
+    return !inside && on.holds({ x: k.x, y: k.y + BODY.middle }) && (body.y < dock.sole - CUE.roof || (kind === 'husk' && walled(walker, middle, k)))
   }
 
   private up({ x, y }: Lies, m: Spot): boolean {

@@ -1,7 +1,6 @@
 import { clamp, smooth } from '../../../base/math'
 import type { Spot } from '../../plans/plan'
 import type { Keeper } from '../keeper'
-import { LASTS } from '../homes.constants'
 import type { Task } from '../round'
 import { RAIL_OVER } from './house'
 import { DARKNESS, PICKS } from '../ways/ways.constants'
@@ -22,6 +21,8 @@ const DOES: Readonly<Record<Task['is'], (s: number, f: number, on: number) => Pa
   wipes: (s, _f, on) => ({ hands: [null, { x: 8 + cos(s * 2.6) * 3, y: -20 + sin(s * 2.6) * 3 }], tilt: -0.12 * on, leans: 0.1 }),
   winds: (s, _f, on) => ({ hands: [{ x: 5, y: -17 }, { x: 9 + cos(s * 4) * 1.2, y: -20 + sin(s * 4) * 1.2 }], tilt: 0.3 * on, leans: 0.1 }),
   rights: (_s, f, on) => ({ hands: f < 0.7 ? [{ x: 8, y: -9 }, { x: 6, y: -8 }] : [null, null], leans: 0.45 * on * (f < 0.7 ? 1 : 0), sunk: 0.2 * on * (f < 0.7 ? 1 : 0), tilt: f < 0.7 ? 0.2 : 0.45 * on }),
+  /* Its head far back, a hand on its lamp. */
+  shines: (s, _f, on) => ({ hands: [null, { x: 6 * on + 3 * (1 - on), y: -14 - 10 * on + sin(s * 0.9) }], leans: -0.25 * on, tilt: -0.3 * on }),
   knocks: (s, _f, on) => {
     const hit = KNOCKS.some((k) => s > k - 0.12 && s < k + 0.06)
     const waits = s > 2
@@ -68,7 +69,7 @@ export function poseOf({ mind, grip, t }: Keeper, { hangs, strides, lame }: { ha
   const own: Part = {}
   if (does === 'round' && round.doesS !== null) {
     const s = round.doesS
-    const all = LASTS[round.now.is]
+    const all = round.now.s
     Object.assign(own, DOES[round.now.is](s, s / all, smooth(0, 0.6, s) * (1 - smooth(all - 0.6, all, s))))
   } else if (does === 'listens') {
     /* Its palm flat on the wall, its head aside. */

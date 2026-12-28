@@ -1,7 +1,7 @@
 import { clamp, smooth } from '../../base/math'
 import type { Spot } from '../plans/plan'
 import { wayTo } from './aims'
-import type { Home } from './homes.constants'
+import type { Home, Out } from './homes.constants'
 import { GREETS, PACE, STOPS, SURE, TURNS } from './keeper.constants'
 import { HEAD, HEAD_AT, STRIDE } from './look/body.constants'
 import type { Round } from './round'
@@ -49,7 +49,11 @@ export class Mind {
   /* How far its lantern is lifted to him, 0 to 1. */
   lifts = 0
 
+  /* Where it would set him out. */
+  exit: Out
+
   constructor(private readonly home: Home, readonly round: Round) {
+    this.exit = home.outs[0]
     this.x = round.now.stands
   }
 
@@ -126,6 +130,9 @@ export class Mind {
     this.forS = 0
     this.atS = 0
     this.round.leaves()
+    if (does === 'bears') {
+      this.exit = this.home.outs.reduce((a, b) => (abs(b.at - this.x) < abs(a.at - this.x) ? b : a))
+    }
   }
 
   /* What it is sure of decides what it does. */
@@ -180,9 +187,10 @@ export class Mind {
       this.goes(dt, this.x, 0, wayTo(this.lamp, this.last))
       return
     }
-    const at = round.doesS !== null || this.goes(dt, now.stands, PACE.round)
+    const at = round.doesS !== null || this.goes(dt, now.stands, PACE.round * this.home.strides)
     if (at) {
-      const way = now.x > now.stands ? TURNS.down : Math.PI - TURNS.down
+      const down = now.is === 'shines' ? -TURNS.up : TURNS.down
+      const way = now.x > now.stands ? down : Math.PI - down
       this.walks(dt, 0)
       this.turns(dt, way)
       if (this.left === now.x < now.stands) {
@@ -282,9 +290,10 @@ export class Mind {
     this.goes(dt, clamp(this.last.x, ...this.home.track), PACE.after, wayTo(this.lamp, this.last))
   }
 
-  /* With him in its hand, to the end of its track that is nearest to the door. */
+  /* With him in its hand, to the nearest way out. */
   private bears(dt: number): void {
-    this.goes(dt, this.home.track[0], PACE.bears, Math.PI - TURNS.down)
+    const off = this.exit.at - this.x
+    this.goes(dt, this.exit.at, PACE.bears * this.home.strides, off > PACE.near ? TURNS.down : Math.PI - TURNS.down)
   }
 
   /* It turns to him, and lifts its lantern off to him for a while. */
@@ -301,7 +310,7 @@ export class Mind {
   }
 
   get atDoor(): boolean {
-    return abs(this.x - this.home.track[0]) < PACE.near && this.left
+    return abs(this.x - this.exit.at) < PACE.near && this.left
   }
 
   /* What its light says. */

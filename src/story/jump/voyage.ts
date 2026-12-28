@@ -35,6 +35,7 @@ import { still } from './look/still'
 import { Passage } from './passage'
 import { fuelAfter } from './price'
 import { indexIn, thereAt, type There } from './there'
+import { makersAt } from '../station/ofPeople'
 import { withStation, type Stations, type Stood } from '../station/ofStar'
 import type { Nearby } from '../station/relay/relay'
 import { nearbyOf } from '../station/relay/nearby'
@@ -224,7 +225,13 @@ export class Voyage {
 
   /* What is hers at a star she comes to, and the dark station if it is there. */
   placed(system: StorySystem, finds: FindsState): FindsState {
-    return withStation(this.grown, system, finds, { fresh: !this.chart.been(system.facts.starId), stands: this.stands })
+    return withStation(this.grown, system, finds, { fresh: !this.chart.been(system.facts.starId), stands: this.stands, empty: this.empty(system) })
+  }
+
+  /* No people that is alive has its yard at this star. */
+  private empty({ facts: { sysId } }: StorySystem): boolean {
+    const { frame, seed } = this.ports.link
+    return frame === null || makersAt(frame, seed, sysId) === null
   }
 
   /* An old chart is set into her: the stars about this one as they were when it was drawn. */

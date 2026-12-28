@@ -3,8 +3,8 @@ import type { Load } from '../loads/carry.constants'
 import type { Frame, Plate } from '../look/plate'
 import type { Dim, Weighs } from '../weight/weight.constants'
 
-/* The post that watched, the small one that called home, and the yard of a people among the stars. */
-export type Kind = 'watch' | 'relay' | 'yard'
+/* The post that watched, the small one that called home, the yard of a people among the stars, and one whose people are gone. */
+export type Kind = 'watch' | 'relay' | 'yard' | 'husk'
 
 export interface Spot { x: number; y: number }
 export interface Box { x0: number; y0: number; x1: number; y1: number }
@@ -53,6 +53,8 @@ export interface Ground {
   small: Spot | null
   /* Where it holds him everywhere the same, whatever is above or below him. */
   hold?: Box
+  /* Open from above, and nothing weighs in it: he walks over its rim and sinks to its floor. */
+  shaft?: Box
   /* The top of what one sees of it there, if that is a thing one can only stand on, not in. */
   back?(x: number, y: number): number | null
 }

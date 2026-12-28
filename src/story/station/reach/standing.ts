@@ -4,6 +4,7 @@ import type { Screen } from '../../base/screen'
 import type { Flight } from '../../flight/flight'
 import { GRAIN, LAMP_OUT } from '../berth.constants'
 import { paintBeacons } from '../faults/look/trail'
+import { huskPlan } from '../husk/husk'
 import { paintPanes } from '../keeper/look/paintPanes'
 import type { Plan, StillPlan } from '../plans/plan'
 import { PLANS } from '../plans/plans'
@@ -17,8 +18,9 @@ import type { Yard } from '../yard/yard'
 /* Something that stands there, as it is painted. */
 export interface Stands { plan: Plan; sheets: Laid; far: Faraway }
 
-export function stillOne(kind: StillPlan['kind']): Stands {
-  const sheets = new Sheets(PLANS[kind])
+/* `seed`: who they were that built it, where that matters. */
+export function stillOne(kind: StillPlan['kind'], seed: number): Stands {
+  const sheets = new Sheets(kind === 'husk' ? huskPlan(seed) : PLANS[kind])
   return { plan: sheets.plan, sheets, far: new Faraway(sheets) }
 }
 

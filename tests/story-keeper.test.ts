@@ -5,13 +5,14 @@ import { HullCues } from '../src/story/station/hullCues'
 import { copyOf, newStation } from '../src/story/station/kept'
 import { CHORES, HOMES } from '../src/story/station/keeper/homes.constants'
 import { EYE, GRIP, HIDE, NOISE, ON_HIM, PASSES } from '../src/story/station/keeper/keeper.constants'
+import { Space } from '../src/story/station/keeper/house/space'
 import { Eye } from '../src/story/station/keeper/eye'
 import { Guards } from '../src/story/station/keeper/kept'
 import { KeeperPaint } from '../src/story/station/keeper/look/paintKeeper'
 import { Noise } from '../src/story/station/keeper/noise'
 import { Panes } from '../src/story/station/keeper/panes'
 import { Round, tasksOf } from '../src/story/station/keeper/round'
-import { inBox, inRoom } from '../src/story/station/plans/plan'
+import { inBox } from '../src/story/station/plans/plan'
 import { PLANS } from '../src/story/station/plans/plans'
 import { stands, withKeeper } from './helpers/keeperRig'
 import { standInPage } from './helpers/storyRig'
@@ -22,6 +23,7 @@ beforeAll(() => {
 })
 afterAll(() => away())
 
+const ROOM = new Space([{ x0: 0, x1: 100, y0: 0, y1: 60 }])
 const KINDS = ['relay', 'watch'] as const
 
 describe('its eye', () => {
@@ -58,14 +60,14 @@ describe('its eye', () => {
   test('it falls as far as its lamp goes, inside its room, and never into a doorway', () => {
     for (const kind of KINDS) {
       const plan = PLANS[kind]
-      const eye = new Eye(plan, HOMES[kind].room)
+      const eye = new Eye(plan, Space.of(plan, HOMES[kind]))
       const { box } = eye
       for (let way = -1.4; way < 4.4; way += 0.2) {
         eye.looks({ x: 50, y: HOMES[kind].floor - 23 }, way)
         for (let y = box.y0 - 12; y < box.y1 + 12; y += 2) {
           for (let x = box.x0 - 30; x < box.x1 + 30; x += 2) {
             if (eye.lit(x, y)) {
-              expect(inRoom(box, x, y) && !plan.doors.some((d) => inBox(d, x, y)) && Math.hypot(x - eye.at.x, y - eye.at.y) <= EYE.r).toBe(true)
+              expect(box.has(x, y) && !plan.doors.some((d) => inBox(d, x, y)) && Math.hypot(x - eye.at.x, y - eye.at.y) <= EYE.r).toBe(true)
             }
           }
         }
@@ -88,7 +90,7 @@ describe('its eye', () => {
 
 describe('what it hears', () => {
   const loud = (reach: number, d: number): boolean => {
-    const noise = new Noise()
+    const noise = new Noise(ROOM)
     noise.makes({ x: 0, y: 0 }, reach)
     for (let k = 0; k < 240; k++) {
       for (const r of noise.rings) {
@@ -116,13 +118,13 @@ describe('what it hears', () => {
     keeper.noise.rings.length = 0
     f.go(0.8, ['KeyA'])
     expect(keeper.noise.rings.length).toBeGreaterThan(0)
-    const quiet = new Noise()
+    const quiet = new Noise(ROOM)
     for (let n = 0; n < 60; n++) {
       Object.assign(walker.body, { mode: 'air', x: 46, y: 0, vx: 4, vy: 1 })
       quiet.step(1 / 60, walker, faults, false)
     }
     expect(quiet.rings.length).toBe(0)
-    const airless = new Noise()
+    const airless = new Noise(ROOM)
     const no = { ...faults, harms: { airless: () => ({}) }, torch: { flame: { x: 1, y: 1 } } } as unknown as typeof faults
     for (let n = 0; n < 60; n++) {
       Object.assign(walker.body, { mode: n % 2 === 0 ? 'air' : 'stand', vx: 40, vy: 40 })
@@ -280,7 +282,7 @@ describe('caught', () => {
     f.go(1)
     expect(grip.shut).toBe(1)
     f.go(GRIP.shut - 2.5, ['KeyD'])
-    expect(walker.body.x).toBeLessThan(home.door.x0)
+    expect(walker.body.x).toBeLessThan(home.outs[0].door.x0)
     f.go(3, [])
     expect(grip.shut).toBe(0)
     f.go(6, ['KeyD'], () => walker.inside)
@@ -329,7 +331,7 @@ describe('fair', () => {
     for (const kind of KINDS) {
       const { keeper: { eye, home }, f } = withKeeper(kind)
       const { doors, wayIn } = { doors: f.scene.plan.doors, wayIn: f.scene.plan.wayOut }
-      expect(wayIn.x).toBeLessThan(home.door.x0)
+      expect(wayIn.x).toBeLessThan(home.outs[0].door.x0)
       for (const d of doors) {
         for (let way = -1.4; way < 4.4; way += 0.1) {
           eye.looks({ x: 40, y: home.floor - 23 }, way)

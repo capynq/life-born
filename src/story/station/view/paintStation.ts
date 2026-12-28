@@ -1,5 +1,6 @@
 import { clamp, mix, smooth, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
+import { paintBreath } from '../husk/look/breath'
 import { paintFaults } from '../faults/look/paintFaults'
 import type { Faults } from '../faults/faults'
 import { STING } from '../faults/faults.constants'
@@ -112,6 +113,9 @@ export class StationPaint {
     }
     if (open > 0) {
       this.within(s, X, Y, open, v, lamp, share)
+    }
+    if (sheets.plan.kind === 'husk' && open < 1) {
+      paintBreath(s, X, Y, 1 - open, v.calm ? 0 : v.t)
     }
     if (v.small !== null) {
       paintSmall(s, X + v.small.x, Y + v.small.y, 0.4, 0)

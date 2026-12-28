@@ -1,4 +1,5 @@
 import type { Spot } from '../plans/plan'
+import type { Lone } from '../plans/plans'
 
 /* The low places by the walls of a room, where a box, a drive, a crack or a lock can be: `x`, and how far over the floor each of them has its middle. */
 export const LOW = { lamp: 21, air: 18, weight: 9, lock: 12 } as const
@@ -21,7 +22,7 @@ export interface Part {
 /* Where things can be wrong in each, and where cells lie: -1 is outside. */
 export interface Places { stuck: readonly Stuck[]; parts: readonly Part[]; cells: readonly { room: number; at: Spot }[] }
 
-export const PLACES: Record<'watch' | 'relay', Places> = {
+export const PLACES: Record<Lone, Places> = {
   watch: {
     stuck: [
       { door: 1, near: { x: -13, y: 17 }, before: [-1, 0] },

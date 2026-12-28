@@ -46,16 +46,27 @@ export interface Cells { box: Frame; shut: Uint32Array; open: Uint32Array; seen:
 /* `f` how far the wall is open, 0 to 1: it goes grain by grain. */
 export function layOpen(s: Screen, X: number, Y: number, f: number, { box, shut, open, seen, room }: Cells): void {
   const [L, T] = [X + box.left, Y + box.top]
-  const [x0, x1] = [Math.max(0, L), Math.min(s.w, L + box.w)]
-  for (let j = Math.max(0, T); j < Math.min(s.h, T + box.h); j++) {
+  const { px32, w, h } = s
+  const [x0, x1] = [Math.max(0, L), Math.min(w, L + box.w)]
+  const all = f >= 1
+  for (let j = Math.max(0, T); j < Math.min(h, T + box.h); j++) {
     let o = (j - T) * box.w + x0 - L
-    let t = j * s.w + x0
+    let t = j * w + x0
+    if (all) {
+      for (const end = o + x1 - x0; o < end; o++, t++) {
+        const c = open[o]
+        if (c !== 0) {
+          px32[t] = room[o] === 1 && seen[o] === 0 ? UNSEEN : c
+        }
+      }
+      continue
+    }
     const row = ((j - Y) & 3) * 4
     for (let i = x0; i < x1; i++, o++, t++) {
-      const inner = f >= 1 || (f > 0 && BAYER[row + ((i - X) & 3)] < f)
+      const inner = f > 0 && BAYER[row + ((i - X) & 3)] < f
       const c = !inner ? shut[o] : room[o] === 1 && seen[o] === 0 ? UNSEEN : open[o]
       if (c !== 0) {
-        s.px32[t] = c
+        px32[t] = c
       }
     }
   }

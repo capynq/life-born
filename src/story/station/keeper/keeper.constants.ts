@@ -1,7 +1,7 @@
 import type { RGB } from '../../base/math'
 
 /* How often a station that may have one has one, and the numbers its choices are made with. */
-export const GUARDS = { share: 0.75, salt: 4100, round: 4110, lame: 4130 } as const
+export const GUARDS = { share: 0.75, salt: 4100, round: 4110, lame: 4130, order: 4140, lasts: 4160 } as const
 
 /* Its lamp: how far it falls, half as wide as it is, and how soft its edge is, which is next to nothing: what is lit is seen. */
 export const EYE = { r: 88, half: 0.4, soft: 0.06, near: 1, least: 0.5, points: 2 } as const
@@ -13,16 +13,16 @@ export const ON_LEGS = [[3, 3], [5, 4], [7, 5]] as const
 export const SURE = { rises: 1.5, falls: 5, looks: 0.4, drops: 0.6 } as const
 
 /* How it goes, in cells and seconds: on its round, to look, and after him. `starts`: how slowly it gets going. */
-export const PACE = { round: 11, looks: 15, after: 25, bears: 19, starts: 3.2, near: 1.5 } as const
-/* How fast its lamp turns, and how long its body waits before it follows; how far down it looks as it goes. */
-export const TURNS = { calm: 1.7, after: 2.5, body: 0.35, down: 0.34 } as const
+export const PACE = { round: 11, looks: 15, after: 25, bears: 36, starts: 3.2, near: 1.5 } as const
+/* How fast its lamp turns, and how long its body waits before it follows; how far down it looks as it goes, and how far up a shaft. */
+export const TURNS = { calm: 1.7, after: 2.5, body: 0.35, down: 0.34, up: 1.2 } as const
 /* It listens so long, looks about at a place so long and so wide, and gives him up after so long without a sight of him. */
 export const STOPS = { listens: 0.9, looks: 3, sweeps: 0.55, slow: 1.9, gives: 3, by: 15 } as const
-/* So near its shoulder it gets hold of him; so long it takes, and so long it sets him out; whatever is in its way, it bears him no longer than `most`. `shut`: how long the door stays shut. */
-export const GRIP = { reach: 20, takes: 0.7, out: 1.7, most: 9, shut: 8, hangs: { x: 13, y: 0 }, slides: 0.5 } as const
+/* So near its shoulder it gets hold of him; so long it takes, and so long it sets him out; whatever is in its way, it bears him no longer than `most`, so from the grip to the ground never 8. `shut`: how long the door stays shut. */
+export const GRIP = { reach: 20, takes: 0.7, out: 1.7, most: 6.2, shut: 8, hangs: { x: 13, y: 0 }, slides: 0.5 } as const
 
-/* How far each noise goes, in cells: it is heard there and nowhere else. A landing and a bump by how fast he was. */
-export const NOISE = { step: 24, land: 30, bump: 44, flame: 62, perSpeed: 0.5, most: 64, from: 14, everyS: 0.7, runs: 95, stays: 0.5, stride: 0.5 } as const
+/* How far each noise goes, in cells: it is heard there and nowhere else. `wall`: so much of that a wall between two rooms takes. A landing and a bump by how fast he was. */
+export const NOISE = { step: 24, land: 30, bump: 44, flame: 62, perSpeed: 0.5, most: 64, from: 14, everyS: 0.7, wall: 14, runs: 95, stays: 0.5, stride: 0.5 } as const
 
 /* So near its middle, and so low, he is up against it. */
 export const TOUCH = { wide: 6, high: 30 } as const

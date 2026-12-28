@@ -13,6 +13,8 @@ export interface StationKept {
   small: { x: number; y: number } | null
   /* What the pilot has done on a living yard. */
   yard?: YardKept
+  /* Who built a dead yard, and what lies there: all of it comes from this. */
+  seed?: number
   /* What is wrong with a dead one. */
   broken?: BrokenKept
   /* The old one that keeps a dead one; without it there is none. */

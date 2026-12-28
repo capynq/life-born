@@ -6,9 +6,10 @@ import type { Tells } from '../../../hints/cue'
 import { ROD, SEEK } from '../../../rod/rod.constants'
 import type { GuardKept } from '../../kept'
 import type { Worn } from '../../line/find'
-import { inRoom, type Room, type Spot } from '../../plans/plan'
+import type { Spot } from '../../plans/plan'
 import type { Walker } from '../../walk/walker'
 import type { Home } from '../homes.constants'
+import type { Space } from '../house/space'
 import { HEAD_AT } from '../look/body.constants'
 import { TOUCH } from '../keeper.constants'
 import type { Mind } from '../mind'
@@ -22,7 +23,7 @@ interface Of {
   walker: Walker
   mind: Mind
   noise: Noise
-  room: Room
+  space: Space
   gear?: Worn
 }
 
@@ -90,8 +91,8 @@ export class Ways {
   }
 
   private get together(): boolean {
-    const { room, walker: { inside, middle: { x, y } } } = this.of
-    return inside && inRoom(room, Math.floor(x), Math.floor(y))
+    const { space, walker: { inside, middle } } = this.of
+    return inside && space.holds(middle)
   }
 
   /* `may`: he has his hands for it, though he may be hidden; `at`: where the pointer is. */
@@ -212,8 +213,8 @@ export class Ways {
 
   /* He stands by the lever, and it can be pulled. */
   lever({ x, y }: Spot, r: number): boolean {
-    const { home, room, walker } = this.of
-    return !this.rests && !this.dark && walker.inside && Math.abs(home.breaker - x) < r && inRoom(room, Math.floor(x), Math.floor(y)) && home.floor - y < HEAD_AT.y + BREAKER.takes
+    const { home, space, walker } = this.of
+    return !this.rests && !this.dark && walker.inside && Math.abs(home.breaker - x) < r && space.holds({ x, y }) && home.floor - y < HEAD_AT.y + BREAKER.takes
   }
 
   /* What of it the pointer is on. */

@@ -95,7 +95,7 @@ export class StationScene implements Scene {
     this.relay = plan.calls === undefined ? null : new Relay(plan.calls, kept, ports.around)
     const { walker, lying, carry, relay } = this
     this.afloat = new Afloat({ walker, line: this.line, lying, hurts: ports.hurts ?? null, calm, done: ports.done })
-    this.keeper = kept.guard === undefined || plan.kind === 'yard' ? null : new Keeper({ kept: kept.guard, seed: kept.broken?.seed ?? 0, plan, walker, faults, hurts: ports.hurts ?? null, calm, gear: ports.gear })
+    this.keeper = kept.guard === undefined || plan.kind === 'yard' ? null : new Keeper({ kept: kept.guard, seed: kept.broken?.seed ?? kept.seed ?? 0, plan, walker, faults, hurts: ports.hurts ?? null, calm, gear: ports.gear })
     this.picture = new ScenePaint(this, ports)
     this.errands = new Errands({ walker, keeper: this.keeper, line: this.line, lying, carry, relay, yard: ports.yard, faults, input: ports.input, habit: ports.gear?.habit, did: ports.did, done: ports.done }, plan)
     const { errands } = this

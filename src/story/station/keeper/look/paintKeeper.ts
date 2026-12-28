@@ -6,7 +6,7 @@ import { paintHint } from '../../../hints/paintHints'
 import { shine, type Beam, type Lamp } from '../../look/lights'
 import { FRAME, PLATE, SEAM } from '../../look/look.constants'
 import { Plate } from '../../look/plate'
-import { inRoom, type Spot } from '../../plans/plan'
+import type { Spot } from '../../plans/plan'
 import type { Laid } from '../../view/sheets'
 import { laySprite } from '../../view/sprites'
 import { CUE, DARK } from '../../view/view.constants'
@@ -37,9 +37,12 @@ export class KeeperPaint {
   private readonly fronts: Plate[]
   private readonly things: Thing[]
   private readonly self: SelfPaint
-  /* The rim of the room, two numbers a cell, and which cells keep the trail of its light. */
+  /* The rim of the room, two numbers a cell, and which cells keep the trail of its light, those that do just now being in a list. */
   private readonly rim: Int16Array
-  private readonly dusty: Int32Array
+  /* Row by row what is room, three numbers a run. */
+  private readonly runs: Int16Array
+  private readonly dusty: Uint8Array
+  private readonly trail = new Set<number>()
   private readonly since: Float32Array
   private readonly spark = new Soft(0, FADES)
   private was = 0
@@ -58,23 +61,28 @@ export class KeeperPaint {
     })
     this.things = of.tasks.map((task) => ({ task, f: 1, laid: -1, p: new Plate(THING) }))
     const rim: number[] = []
-    const dusty: number[] = []
+    const runs: number[] = []
     this.since = new Float32Array(wide * (room.y1 - room.y0)).fill(-1e3)
+    this.dusty = new Uint8Array(this.since.length)
     for (let k = 0; k < this.since.length; k++) {
       const [x, y] = [room.x0 + (k % wide), room.y0 + Math.floor(k / wide)]
-      if (!inRoom(room, x, y)) {
+      if (!room.has(x, y)) {
         continue
       }
-      const low = !inRoom(room, x, y + 1)
-      if (low || hash(k, GUARDS.salt) > 0.86) {
-        dusty.push(k)
+      if (!room.has(x - 1, y)) {
+        runs.push(y, x, x + 1)
       }
-      if (low || !inRoom(room, x, y - 1) || !inRoom(room, x - 1, y) || !inRoom(room, x + 1, y)) {
+      runs[runs.length - 1] = x + 1
+      const low = !room.has(x, y + 1)
+      if (low || hash(k, GUARDS.salt) > 0.86) {
+        this.dusty[k] = 1
+      }
+      if (low || !room.has(x, y - 1) || !room.has(x - 1, y) || !room.has(x + 1, y)) {
         rim.push(x, y)
       }
     }
+    this.runs = Int16Array.from(runs)
     this.rim = Int16Array.from(rim)
-    this.dusty = Int32Array.from(dusty)
   }
 
   /* Before he and what floats there: its house, its light, and it itself. */
@@ -128,19 +136,21 @@ export class KeeperPaint {
 
   /* With the breaker down all of the room is dark, for both. */
   private dims({ px, w, h }: Screen, X: number, Y: number, open: number): void {
-    const { eye: { box }, ways } = this.of
+    const { of: { ways }, runs } = this
     const left = mix(1, mix(DARKNESS.room, 1, ways?.power ?? 1), open)
     if (left >= 1) {
       return
     }
-    for (let y = Math.max(box.y0, -Y); y < Math.min(box.y1, h - Y); y++) {
-      for (let x = Math.max(box.x0, -X); x < Math.min(box.x1, w - X); x++) {
-        if (inRoom(box, x, y)) {
-          const q = ((Y + y) * w + X + x) * 4
-          px[q] *= left
-          px[q + 1] *= left
-          px[q + 2] *= left
-        }
+    for (let k = 0; k < runs.length; k += 3) {
+      const y = Y + runs[k]
+      if (y < 0 || y >= h) {
+        continue
+      }
+      const end = (y * w + Math.min(w, X + runs[k + 2])) * 4
+      for (let q = (y * w + Math.max(0, X + runs[k + 1])) * 4; q < end; q += 4) {
+        px[q] *= left
+        px[q + 1] *= left
+        px[q + 2] *= left
       }
     }
   }
@@ -195,9 +205,8 @@ export class KeeperPaint {
 
   /* Its light, on just the cells it falls on: it takes the place of what light is there, so that two lamps on one wall do not make it white. */
   private falls(s: Screen, X: number, Y: number, open: number): void {
-    const { of: { eye, t }, sheets: { rooms }, house, since, self: { ink: [r, g, b] } } = this
+    const { of: { eye, t }, sheets: { rooms }, house, since, dusty, trail, self: { ink: [r, g, b] } } = this
     const { box: { x0, y0, x1 }, at, span } = eye
-    this.glimmers(s, X, Y, open)
     for (let y = Math.max(span.y0, -Y); y < Math.min(span.y1, s.h - Y); y++) {
       for (let x = Math.max(span.x0, -X); x < Math.min(span.x1, s.w - X); x++) {
         if (!eye.lit(x, y)) {
@@ -211,38 +220,40 @@ export class KeeperPaint {
         const near = 1 - Math.sqrt((x - at.x) ** 2 + (y - at.y) ** 2) / EYE.r
         const a = (LIGHT_OF.least + LIGHT_OF.near * near) * open
         since[o] = t
+        if (dusty[o] === 1) {
+          trail.add(o)
+        }
         s.px[q] += (r * (LIGHT_OF.wash + ink[k] / LIGHT_OF.full) - s.px[q]) * a
         s.px[q + 1] += (g * (LIGHT_OF.wash + ink[k + 1] / LIGHT_OF.full) - s.px[q + 1]) * a
         s.px[q + 2] += (b * (LIGHT_OF.wash + ink[k + 2] / LIGHT_OF.full) - s.px[q + 2]) * a
       }
     }
+    this.glimmers(s, X, Y, open)
   }
 
-  /* What it was on a while ago still glimmers in the dust. */
+  /* What it was on a while ago, and is not now, still glimmers in the dust. */
   private glimmers(s: Screen, X: number, Y: number, open: number): void {
-    const { of: { t, eye }, dusty, since } = this
-    const { x0, x1, y0 } = eye.box
-    for (const o of dusty) {
+    const { of: { t, eye: { box: { x0, x1, y0 } } }, trail, since } = this
+    const [r, g, b] = INKS.trail
+    for (const o of trail) {
       const left = 1 - (t - since[o]) / LIGHT_OF.trailS
-      if (left <= 0 || left >= 1) {
-        continue
-      }
-      const [x, y] = [x0 + (o % (x1 - x0)), y0 + Math.floor(o / (x1 - x0))]
-      if (!eye.lit(x, y)) {
-        s.add(X + x, Y + y, ...INKS.trail, LIGHT_OF.trail * left * open)
+      if (left <= 0) {
+        trail.delete(o)
+      } else if (left < 1) {
+        s.add(X + x0 + (o % (x1 - x0)), Y + y0 + Math.floor(o / (x1 - x0)), r, g, b, LIGHT_OF.trail * left * open)
       }
     }
   }
 
   /* His noise as it runs along the rim of the room, and a thin round on the wall. So far it goes, and no farther. */
   private rings(s: Screen, X: number, Y: number, open: number): void {
-    const { of: { noise, eye: { box }, at: { calm } }, rim } = this
+    const { of: { noise, eye, eye: { box }, at: { calm } }, rim } = this
     for (const { x, y, reach, t, heard } of noise.rings) {
       const r = calm ? reach : Math.min(reach, t * NOISE.runs)
       const a = open * (1 - Math.max(0, t - reach / NOISE.runs) / NOISE.stays)
       const c = heard ? INKS.heard : INKS.ring
       for (let k = 0; k < rim.length; k += 2) {
-        const d = Math.hypot(rim[k] - x, rim[k + 1] - y)
+        const d = eye.box.far(x, y, rim[k], rim[k + 1])
         if (d <= r && d > r - 5) {
           s.ink(X + rim[k], Y + rim[k + 1], c, a * (0.35 + 0.5 * (1 - (r - d) / 5)))
         }
@@ -251,7 +262,7 @@ export class KeeperPaint {
       for (let k = 0; k < n; k++) {
         const w = (k / n) * Math.PI * 2
         const [px, py] = [Math.floor(x + Math.cos(w) * r), Math.floor(y + Math.sin(w) * r)]
-        if (inRoom(box, px, py)) {
+        if (box.has(px, py) && box.far(x, y, px, py) <= r + 1) {
           s.ink(X + px, Y + py, c, a * LIGHT_OF.ring)
         }
       }
@@ -274,7 +285,11 @@ export class KeeperPaint {
 
   /* The slab in the door, for as long as it stays shut. */
   door(s: Screen, X: number, Y: number): void {
-    const { grip: { shut }, home: { door } } = this.of
+    const { grip: { shut, exit } } = this.of
+    if (exit === null || shut <= 0) {
+      return
+    }
+    const { door } = exit
     const y1 = door.y0 + (door.y1 - door.y0) * shut
     for (let y = door.y0; y < y1; y++) {
       for (let x = door.x0; x < door.x1; x++) {

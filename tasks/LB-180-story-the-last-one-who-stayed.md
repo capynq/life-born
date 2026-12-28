@@ -33,4 +33,14 @@ The jacket of one of the crew (it greets him and hands him a wrench); something 
 
 In: the light in the portholes, the round of chores, the cone, the rings of sound, hiding, the ways past it (bottle, breaker, rod, line), caught and set outside, and its lamp warm once the light of its room is back.
 
-Open for pass 2: the dark yard with a round over several rooms, the one it guards behind the door, thrown out by the lock, the tidied bottle, the reflection; with a bottle in hand beside the fuel only F is drawn though E takes the fuel.
+## Pass 2 (2026-12-28)
+
+In: the dark yard (`&station=yard&dead`), founded at stars with no people after the post and the relay; the round, the light and the rings over its rooms; one good thing in the freight lock at its far end, by the rooms or down the shaft.
+
+Open: the one it guards behind the door, thrown out by the lock (its hatch is there, shut), the tidied bottle, the reflection; with a bottle in hand beside the fuel only F is drawn though E takes the fuel.
+
+## Pass 2, first part (2026-12-28)
+
+In: the dark yard, founded by the seed where a people is gone or never was; the round over its rooms and the shaft, light that ends at walls and goes through open doorways; the find at the far end and two ways to it; the hold is at most 7 seconds; stations painted at half to two thirds of the cost.
+
+Open: thrown out by the lock, the tidied bottle, the one it guards. A leap with A or D held can leave him on a wall until S.

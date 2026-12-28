@@ -51,7 +51,23 @@ const page: Thing = (p, x, y) => {
   flat(p, { x0: x - 5, y0: y - 4, x1: x + 5, y1: y + 4 }, (i, j) => (i - x + (j - y) * 0.4 > 4 || i - x + (j - y) * 0.4 < -5 ? null : hash(i * 13 + j * 71, 5) > 0.93 ? FRAME[1] : PAPER))
 }
 
-export const THINGS = { mug, pot, water, jar, tube, page } as const
+/* What somebody had in his hand last: a spanner with two jaws, and a driver with a red grip. */
+const spanner: Thing = (p, x, y) => {
+  bar(p, x - 5, y + 3, x + 4, y - 2, 2, FRAME[3])
+  for (const [i, j, k] of [[-6, 4, -1], [5, -3, 1]] as const) {
+    ball(p, x + i, y + j, 3, () => PLATE[2])
+    p.cut(x + i + k * 2, y + j)
+    p.cut(x + i + k * 2, y + j - k)
+    p.cut(x + i + k, y + j)
+  }
+}
+
+const driver: Thing = (p, x, y) => {
+  bar(p, x - 6, y + 1, x - 1, y, 4, CAN[1])
+  bar(p, x, y, x + 7, y - 1, 1, PLATE[3])
+}
+
+export const THINGS = { mug, pot, water, jar, tube, page, spanner, driver } as const
 
 /* The chart: a pane of dark glass, and in it lights that are not all still there. Drawn as it shines, on the plate it is only glass. */
 export const CHART_LIGHTS: readonly { x: number; y: number; c: RGB }[] = Array.from({ length: 17 }, (_, k) => ({

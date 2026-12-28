@@ -43,7 +43,7 @@ export class Solid {
 
   /* All that is hard, then out of it the rooms and the doors: to ask each hard cell whether it lies in one is dear. */
   private fill(x0: number, x1: number): void {
-    const { cells, roof, plan: { rooms, doors, hard, box: { left, top, h } } } = this
+    const { cells, roof, plan: { rooms, doors, hard, shaft, box: { left, top, h } } } = this
     const foot = top + h
     for (const k of hard) {
       for (let x = Math.max(x0, k.x0); x < Math.min(x1, k.x1); x++) {
@@ -68,7 +68,9 @@ export class Solid {
         while (j < h && cells[i * h + j] === 0) {
           j++
         }
-        roof[i] = j < h ? j + top : NaN
+        /* A shaft open down to its foot is a gap as well. */
+        const well = shaft !== undefined && j + top >= shaft.y1 && i + left >= shaft.x0 && i + left < shaft.x1
+        roof[i] = j < h && !well ? j + top : NaN
       }
     }
   }
@@ -183,6 +185,12 @@ export class Solid {
     return part !== undefined ? part.now : !this.within(x, y) || (open !== undefined && inBox(open, x, y)) ? out : within
   }
 
+  /* His soles are in a shaft that is open from above, or over its rim. */
+  inShaft(x: number, y: number): boolean {
+    const { shaft } = this.plan
+    return shaft !== undefined && inBox(shaft, x, y)
+  }
+
   /* What weighs nothing there never did: else it once fell, and lies. */
   floats(x: number, y: number): boolean {
     return this.weightAt(x, y) === 'none' && this.plan.weighs.parts?.some((k) => inBox(k.box, x, y)) !== true
@@ -196,10 +204,10 @@ export class Solid {
       return this.nearHull(x, y, within) ? BOOTS.pull : 0
     }
     const pull = weight === 'none' ? DRAW.pull : WEIGHT[weight]
-    if (within) {
+    const { hold } = this.plan
+    if (within || this.inShaft(x, y)) {
       return pull
     }
-    const { hold } = this.plan
     if (hold !== undefined) {
       return inBox(hold, x, y) ? pull : 0
     }

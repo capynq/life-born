@@ -85,7 +85,9 @@ export class Eyes {
     if (who.inside) {
       const q = 1 - Math.exp(-dt * NEAR.eager)
       within.x += (mix(near.x, who.x, NEAR.follow) - within.x) * q
-      within.y += (mix(near.y, who.y, 0.2) - within.y) * q
+      /* Up or down a shaft it goes with him. */
+      const high = (h / NEAR.z) * NEAR.keeps
+      within.y += (clamp(mix(near.y, who.y, 0.2), who.y - high, who.y + high) - within.y) * q
     }
     const { z } = this.zoom
     if (z > 1 && !who.lost) {

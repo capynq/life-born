@@ -3,8 +3,8 @@ export const EYES = { side: 0.36, up: 0.34, keeps: 0.44, eager: 1.6, lost: 2.4, 
 /* On a place too large for one picture he comes to stand in the middle of it, so many cells from where he stepped out. */
 export const ROAMS = { side: 0.05, up: 0.16, from: 30, over: 360 } as const
 
-/* Inside one comes closer by a whole step: how large, how long that takes in seconds, and how the view goes with him through the rooms. */
-export const NEAR = { z: 2, overS: 0.7, eager: 2.6, follow: 0.72 } as const
+/* Inside one comes closer by a whole step: how large, how long that takes in seconds, and how the view goes with him through the rooms; `keeps`: no farther over or under the middle than this share of the picture. */
+export const NEAR = { z: 2, overS: 0.7, eager: 2.6, follow: 0.72, keeps: 0.27 } as const
 /* For eyes that want less motion one is there at once, and the picture before it fades in so many seconds. */
 export const FADE_S = 0.4
 

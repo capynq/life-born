@@ -3,6 +3,7 @@ import type { Input } from '../../src/story/flight/input'
 import { newStation, type StationKept } from '../../src/story/station/kept'
 import type { StationPorts } from '../../src/story/station/scene/ports'
 import { StationScene } from '../../src/story/station/stationScene'
+import { huskPlan } from '../../src/story/station/husk/husk'
 import { PLANS } from '../../src/story/station/plans/plans'
 import { WATCH } from '../../src/story/station/plans/watch'
 import { Sheets } from '../../src/story/station/view/sheets'
@@ -49,7 +50,7 @@ export function onFoot(kept = newStation(0), calm = false, more: Partial<Station
   const did: string[] = []
   let homes = 0
   const scene = new StationScene({
-    input: input as unknown as Input, calm, kept, sheets: new Sheets(PLANS[kept.kind === 'yard' ? 'watch' : kept.kind]), far: null, yard: null, view: null, sky: () => undefined, world: () => null, ship: () => undefined,
+    input: input as unknown as Input, calm, kept, sheets: new Sheets(kept.kind === 'husk' ? huskPlan(kept.seed ?? 0) : PLANS[kept.kind === 'yard' ? 'watch' : kept.kind]), far: null, yard: null, view: null, sky: () => undefined, world: () => null, ship: () => undefined,
     around: () => AROUND, gives: (load) => void given.push(load), did: (act) => void did.push(act), done: () => { homes++ }, ...more,
   })
   const screen = new Screen()

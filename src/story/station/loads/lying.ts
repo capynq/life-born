@@ -8,12 +8,12 @@ import type { Solid } from '../walk/solid'
 /* `rests`: it has weight there, and lies on the floor. `n`: which of the cells it is. */
 export interface Lies { load: Load; x: number; y: number; rests?: boolean; n?: number }
 
-const ALL = ['chart', 'fuel', 'iron', 'tip'] as const
+const ALL = ['chart', 'fuel', 'iron', 'tip', 'heart', 'kit', 'rich'] as const
 
 /* These do not float. */
 const STILL = new Set<Load>(['chart', 'tip'])
 /* Half as high as each is where it lies, and how far down a floor is looked for. */
-const HALF: Partial<Record<Load, number>> = { fuel: 5, iron: 6 }
+const HALF: Partial<Record<Load, number>> = { fuel: 5, iron: 6, heart: 6, kit: 6, rich: 6 }
 const DOWN = 160
 
 /* What still lies there for him to take, looked over once a step. */

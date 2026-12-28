@@ -1,4 +1,4 @@
-import { hash } from '../../base/math'
+import { clamp, hash } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { Beam, Lamp } from '../look/lights'
 import type { Solid } from '../walk/solid'
@@ -11,6 +11,10 @@ interface Falls { lamp: Lamp; share: Beam['share']; t: number; sunk(x: number, y
 export function paintDust(s: Screen, X: number, Y: number, on: Solid, { lamp: l, share, t, sunk }: Falls): void {
   const { gloom = [], rooms } = on.plan
   rooms.forEach(({ x0, y0, x1, y1 }, n) => {
+    /* His light does not come to it. */
+    if (Math.hypot(l.x - clamp(l.x, x0, x1), l.y - clamp(l.y, y0, y1)) > l.r + DUST.sways) {
+      return
+    }
     const still = gloom.some((k) => k.airless === true && k.room.x0 === x0)
     const now = still ? 0 : t
     const [w, h] = [x1 - x0, y1 - y0]

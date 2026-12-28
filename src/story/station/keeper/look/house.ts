@@ -2,8 +2,8 @@ import { hash, TAU } from '../../../base/math'
 import { BRASS, CLOTH, FRAME, PANE, PLATE, RAIL, SEAM, STAINED } from '../../look/look.constants'
 import { Plate } from '../../look/plate'
 import { ball, bar } from '../../look/shapes'
-import { inRoom, type Room } from '../../plans/plan'
 import type { Hide, Home } from '../homes.constants'
+import type { Space } from '../house/space'
 import type { Task } from '../round'
 
 /* How high the rail runs over the deck that it goes by where nothing weighs, and how far its holders stand apart. */
@@ -44,17 +44,17 @@ function layLocker(p: Plate, x: number, floor: number, open: boolean): void {
   }
 }
 
-export function layHide(p: Plate, { is, x }: Hide, room: Room, floor: number, open = false): void {
+export function layHide(p: Plate, { is, x }: Hide, room: Space, floor: number, open = false): void {
   if (is === 'locker') {
     layLocker(p, x, floor, open)
     return
   }
   let y0 = floor - 4
-  while (inRoom(room, x, y0 - 1)) {
+  while (room.has(x, y0 - 1)) {
     y0--
   }
   let y1 = floor - 4
-  while (inRoom(room, x, y1)) {
+  while (room.has(x, y1)) {
     y1++
   }
   layPipes(p, x, y0, y1)
@@ -92,6 +92,7 @@ const STANDS: Readonly<Record<Task['is'], (p: Plate, x: number, floor: number) =
     }
   },
   rights: () => undefined,
+  shines: () => undefined,
   /* A door that somebody shut from the other side. */
   knocks(p, x, f) {
     for (let j = 0; j < 23; j++) {
@@ -109,15 +110,15 @@ const STANDS: Readonly<Record<Task['is'], (p: Plate, x: number, floor: number) =
   },
 }
 
-/* All of its house that stands still, on one sheet as large as the room. */
-export function layHouse(home: Home, room: Room, tasks: readonly Task[]): Plate {
-  const { floor, track: [x0, x1], hides } = home
+/* All of its house that stands still, on one sheet as large as its rooms. */
+export function layHouse(home: Home, room: Space, tasks: readonly Task[]): Plate {
+  const { floor, rail: [x0, x1], hides } = home
   const p = new Plate({ left: room.x0, top: room.y0, w: room.x1 - room.x0, h: room.y1 - room.y0 })
-  bar(p, x0 - 8, floor - RAIL_OVER, x1 + 8, floor - RAIL_OVER, 1, RAIL)
-  for (let x = x0 - 8; x <= x1 + 8; x += HOLDS) {
+  bar(p, x0, floor - RAIL_OVER, x1, floor - RAIL_OVER, 1, RAIL)
+  for (let x = x0; x <= x1; x += HOLDS) {
     bar(p, x, floor - RAIL_OVER, x, floor - RAIL_OVER + 2, 1, FRAME[3])
   }
-  for (const k of tasks) {
+  for (const k of tasks.filter(({ own }) => own !== true)) {
     STANDS[k.is](p, k.x, floor)
   }
   for (const k of hides) {

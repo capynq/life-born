@@ -1,5 +1,6 @@
 import { Beam } from '../look/lights'
-import { inBox, inRoom, type Box, type Plan, type Room, type Spot } from '../plans/plan'
+import { inBox, type Box, type Plan, type Spot } from '../plans/plan'
+import type { Space } from './house/space'
 import { EYE, ON_HIM } from './keeper.constants'
 
 const { floor } = Math
@@ -16,31 +17,28 @@ export class Eye {
   readonly span: Box = { x0: 0, x1: 0, y0: 0, y1: 0 }
   /* Out for a while it sees nothing. */
   dark = false
-  private readonly room: Room
-  /* Where in the room its light can be at all, and how many doorways that was asked with: one may be opened. */
+  /* Where in the rooms its light can be at all, and how many doorways that was asked with: one may be opened. */
   private readonly free: Uint8Array
   private ways = -1
 
-  constructor(private readonly plan: Pick<Plan, 'rooms' | 'doors'>, room: number) {
-    const r = plan.rooms[room]
-    this.room = r
-    this.free = new Uint8Array((r.x1 - r.x0) * (r.y1 - r.y0))
+  constructor(private readonly plan: Pick<Plan, 'doors'>, /* The rooms as they are asked for, cell by cell. */ readonly box: Space) {
+    this.free = new Uint8Array(box.wide * (box.y1 - box.y0))
   }
 
-  /* No light goes into a doorway: who stands there is not seen. */
+  /* No light goes into a doorway that leads out of its rooms: who stands there is not seen. */
   private readonly stops = (x: number, y: number): boolean => {
-    const { x0, x1, y0, y1 } = this.room
+    const { x0, x1, y0, y1 } = this.box
     return x < x0 || x >= x1 || y < y0 || y >= y1 || this.free[(floor(y) - y0) * (x1 - x0) + floor(x) - x0] === 0
   }
 
   private measures(): void {
-    const { room, room: { x0, x1, y0 }, free, plan: { doors } } = this
-    const wide = x1 - x0
+    const { box: { x0, y0, wide, has, through }, free, plan } = this
+    const doors = plan.doors.filter((d) => !through.includes(d))
     for (let o = 0; o < free.length; o++) {
       const [x, y] = [x0 + (o % wide), y0 + floor(o / wide)]
-      free[o] = inRoom(room, x, y) && !doors.some((d) => inBox(d, x, y)) ? 1 : 0
+      free[o] = has(x, y) && !doors.some((d) => inBox(d, x, y)) ? 1 : 0
     }
-    this.ways = doors.length
+    this.ways = plan.doors.length
     this.beam.forget()
   }
 
@@ -58,7 +56,7 @@ export class Eye {
 
   /* No cell outside of this is lit: the cone's own corners, and straight ways it goes over. */
   private spans(way: number): void {
-    const { span, at: { x, y }, room } = this
+    const { span, at: { x, y }, box: room } = this
     const wide = EYE.half + EYE.soft
     let [x0, x1, y0, y1] = [0, 0, 0, 0]
     const by = (a: number): void => {
@@ -86,7 +84,7 @@ export class Eye {
     const dx = cx - this.at.x
     const dy = cy - this.at.y
     const d2 = dx * dx + dy * dy
-    return !this.dark && d2 <= FAR && !this.stops(cx, cy) && this.beam.share(dx, dy, Math.sqrt(d2)) >= EYE.least
+    return !this.dark && d2 <= FAR && !this.stops(cx, cy) && this.beam.share(dx, dy, Math.sqrt(d2)) >= EYE.least && this.box.open(this.at.x, this.at.y, cx, cy)
   }
 
   /* Whether enough of him is in it. */
@@ -96,11 +94,6 @@ export class Eye {
       n += this.lit(x + dx, y + dy) ? 1 : 0
     }
     return n >= EYE.points
-  }
-
-  /* The room as it is asked for, cell by cell. */
-  get box(): Room {
-    return this.room
   }
 }
 

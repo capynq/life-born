@@ -2,13 +2,14 @@ import type { Cue } from '../src/story/hints/cue'
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { HullCues } from '../src/story/station/hullCues'
 import { copyOf } from '../src/story/station/kept'
+import { Space } from '../src/story/station/keeper/house/space'
 import { Eye } from '../src/story/station/keeper/eye'
 import { TOUCH } from '../src/story/station/keeper/keeper.constants'
 import { toolOut } from '../src/story/station/line/tool'
 import type { Does } from '../src/story/station/keeper/mind'
 import { BOTTLE, DARKNESS, DOWN, PICKS, SPARK } from '../src/story/station/keeper/ways/ways.constants'
 import type { Ways } from '../src/story/station/keeper/ways/ways'
-import { inBox, inRoom } from '../src/story/station/plans/plan'
+import { inBox } from '../src/story/station/plans/plan'
 import { PLANS } from '../src/story/station/plans/plans'
 import { CHEST } from '../src/story/station/keeper/look/body.constants'
 import { stands, withKeeper, type Kept } from './helpers/keeperRig'
@@ -231,7 +232,7 @@ describe('the bottle', () => {
   test('by the mouse it flies to where the pointer is, by the keys the way he looks; it stays in the room', () => {
     for (const kind of KINDS) {
       const { floor, track } = withKeeper(kind).keeper.home
-      const { x0, x1, y0, y1 } = PLANS[kind].rooms[withKeeper(kind).keeper.home.room]
+      const { x0, x1, y0, y1 } = PLANS[kind].rooms[withKeeper(kind).keeper.home.rooms[0]]
       for (const x of [track[0] + 6, track[1] - 6]) {
         const k = withKeeper(kind)
         const { bottle } = waysOf(k)
@@ -460,8 +461,8 @@ test('where none hunts there is no bottle, no breaker and no spark', () => {
 
 test('its light ends where the wall does: no cell behind a corner of its room is lit', () => {
   for (const kind of KINDS) {
-    const { room, floor } = withKeeper(kind).keeper.home
-    const eye = new Eye(PLANS[kind], room)
+    const { home, home: { floor } } = withKeeper(kind).keeper
+    const eye = new Eye(PLANS[kind], Space.of(PLANS[kind], home))
     for (const x of [35, 50, 62]) {
       for (const way of [-0.6, 0.4, 1.5, 2.6, 3.6]) {
         eye.looks({ x, y: floor - 23 }, way)
@@ -475,7 +476,7 @@ test('its light ends where the wall does: no cell behind a corner of its room is
             const d = Math.hypot(cx - at.x, y - at.y)
             for (let k = 0; k < d - 8; k += 2) {
               const [px, py] = [Math.floor(at.x + ((cx - at.x) * k) / d), Math.floor(at.y + ((y - at.y) * k) / d)]
-              expect(inRoom(box, px, py) && !PLANS[kind].doors.some((q) => inBox(q, px, py))).toBe(true)
+              expect(box.has(px, py) && !PLANS[kind].doors.some((q) => inBox(q, px, py))).toBe(true)
             }
           }
         }
@@ -485,7 +486,7 @@ test('its light ends where the wall does: no cell behind a corner of its room is
 })
 
 test('nor any cell behind what stands in the midst of a room', () => {
-  const eye = new Eye({ rooms: [{ x0: 0, x1: 100, y0: 0, y1: 60 }], doors: [{ x0: 48, x1: 54, y0: 20, y1: 60 }] }, 0)
+  const eye = new Eye({ doors: [{ x0: 48, x1: 54, y0: 20, y1: 60 }] }, new Space([{ x0: 0, x1: 100, y0: 0, y1: 60 }]))
   eye.looks({ x: 25, y: 40 }, 0)
   expect(eye.lit(44, 40)).toBe(true)
   for (let y = 25; y < 60; y++) {

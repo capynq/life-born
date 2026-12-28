@@ -1,6 +1,7 @@
 import { clamp } from '../../base/math'
 import type { Faults } from '../faults/faults'
 import type { Spot } from '../plans/plan'
+import type { Space } from './house/space'
 import type { Walker } from '../walk/walker'
 import { NOISE } from './keeper.constants'
 
@@ -12,6 +13,8 @@ export class Noise {
   readonly rings: Ring[] = []
   private readonly was = { mode: 'stand', vx: 0, vy: 0, gait: 0 }
   private flameS = 0
+
+  constructor(private readonly space: Space) {}
 
   /* `faults`: whether there is air, and whether his flame burns. `mute`: he is hidden, or held. */
   step(dt: number, walker: Walker, faults: Faults | null, mute: boolean): void {
@@ -43,6 +46,11 @@ export class Noise {
     Object.assign(was, { mode: body.mode, vx: body.vx, vy: body.vy, gait })
   }
 
+  /* So far it has to run to get there. */
+  far({ x, y }: Spot, to: Spot): number {
+    return this.space.far(x, y, to.x, to.y)
+  }
+
   makes({ x, y }: Spot, reach: number, glass = false): void {
     this.rings.push({ x, y, reach, t: 0, heard: false, glass })
   }
@@ -51,10 +59,10 @@ export class Noise {
   hears(ear: Spot): Ring | null {
     let best: Ring | null = null
     for (const k of this.rings) {
-      const d = Math.hypot(k.x - ear.x, k.y - ear.y)
+      const d = this.far(k, ear)
       if (!k.heard && d <= k.reach && k.t * NOISE.runs >= d) {
         k.heard = true
-        best = best === null || d < Math.hypot(best.x - ear.x, best.y - ear.y) ? k : best
+        best = best === null || d < this.far(best, ear) ? k : best
       }
     }
     return best

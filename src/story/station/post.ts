@@ -88,7 +88,7 @@ export class Post {
     const { flight } = scene
     this.yard = kept.yard === undefined || makers === null ? null : new Yard(kept.yard, makers, year, calm)
     this.view = this.yard === null ? null : new YardView(this.yard, calm)
-    const { plan, sheets, far } = this.yard ?? stillOne(kept.kind === 'yard' ? 'watch' : kept.kind)
+    const { plan, sheets, far } = this.yard ?? stillOne(kept.kind === 'yard' ? 'watch' : kept.kind, kept.seed ?? 0)
     this.plan = plan
     if (this.view !== null) {
       const { worlds } = flight.system

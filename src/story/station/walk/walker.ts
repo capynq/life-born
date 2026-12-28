@@ -8,8 +8,9 @@ import { Float } from '../weight/float'
 import { byHull, offHand } from '../weight/pushOff'
 import { grownTo, offWall, pulledOff, springOf, type Spring } from './leap'
 import { Roads, type Move } from './roads'
+import { rimSide } from './shaft'
 import type { Solid } from './solid'
-import { LEAP, LOST, TURN, WALK } from './walk.constants'
+import { LEAP, LOST, RUNGS, TURN, WALK } from './walk.constants'
 
 /* So many ways to leap he weighs in one step of time, and so often he starts anew on one errand. */
 const THOUGHTS = 8
@@ -202,7 +203,7 @@ export class Walker {
     if (b.mode !== 'stand') {
       return
     }
-    walk(this.on, b, bent > 0 ? 0 : a.side || way, dt)
+    walk(this.on, b, bent > 0 ? 0 : a.side || way || (a.up < 0 ? rimSide(this.on, b, RUNGS.step) : 0), dt)
     this.gait += (Math.abs(b.vx) * dt) / WALK.stride
     if (Math.abs(b.vx) > 3) {
       this.left = b.vx < 0
@@ -308,7 +309,8 @@ export class Walker {
     const b = this.body
     this.airS += dt
     this.grow(dt, a)
-    const push = a.side || (this.move?.kind === 'leap' ? this.move.push : 0)
+    /* Stepping over an edge on the way to where he leaps he pushes nowhere yet. */
+    const push = a.side || (this.leapt && this.move?.kind === 'leap' ? this.move.push : 0)
     const off = this.roped === null && this.asked < LEAP.early && afloat(this.on, b) ? byHull(this.on, b, a) : null
     if (off !== null) {
       this.leap(off)

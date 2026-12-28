@@ -11,6 +11,7 @@ import type { Loop } from './play/loop'
 import type { Stage } from './play/stage'
 import { seekRivers } from './river/devRiver'
 import { Breach } from './station/breach/breach'
+import { Husks } from './station/husk/husks'
 import { Guards } from './station/keeper/kept'
 import { buildersOf } from './station/ofPeople'
 import type { Stood } from './station/ofStar'
@@ -34,8 +35,9 @@ interface Ports {
 /* `&jump` in the address: she can leap from the start, until her growth gives it to her. */
 const JUMP_PARAM = 'jump'
 
-/* `&station` in the address: the first star has the dark station; `&station=relay`: it has the relay; `&station=yard`: the yard of a people of its own, with a ship half made. */
+/* `&station` in the address: the first star has the dark station; `&station=relay`: it has the relay; `&station=yard`: the yard of a people of its own, with a ship half made; and with `&dead`: one whose people are gone. */
 const STATION_PARAM = 'station'
+const DEAD_PARAM = 'dead'
 const RELAY: Kind = 'relay'
 const YARD: Kind = 'yard'
 const MADE_UP = { civ: 3, slot: -1, grown: 0.6 } as const
@@ -109,7 +111,9 @@ export function wireDevStory(ports: Ports): void {
   if (params.has(JUMP_PARAM)) {
     journey.voyage.grown.jump = true
   }
-  journey.stationFirst = params.has(STATION_PARAM) && params.get(STATION_PARAM) !== YARD
+  const dead = params.get(STATION_PARAM) === YARD && params.has(DEAD_PARAM)
+  Husks.sure = dead
+  journey.stationFirst = params.has(STATION_PARAM) && (params.get(STATION_PARAM) !== YARD || dead)
   journey.first = params.has(BELT_PARAM) ? besideBelt : null
   journey.rockFirst = params.has(ROCK_PARAM)
   journey.lineFirst = params.has(LINE_PARAM) || params.has(ROD_PARAM)
@@ -125,7 +129,7 @@ export function wireDevStory(ports: Ports): void {
   if (river !== null) {
     seekRivers(river)
   }
-  if (params.get(STATION_PARAM) === YARD) {
+  if (params.get(STATION_PARAM) === YARD && !dead) {
     let risen = NaN
     const made = madeUp(params, link.seed)
     journey.makersOf = () => {
@@ -133,8 +137,11 @@ export function wireDevStory(ports: Ports): void {
       return { civ: MADE_UP.civ, slot: MADE_UP.slot, risen, ...made }
     }
   }
-  if (params.get(STATION_PARAM) === RELAY) {
+  if (params.get(STATION_PARAM) === RELAY || dead) {
     journey.voyage.grown.station = BEHIND
+  }
+  if (dead) {
+    journey.voyage.grown.relay = BEHIND
   }
   Object.assign(window, {
     __story: {

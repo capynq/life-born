@@ -2,6 +2,7 @@ import { clamp } from '../../base/math'
 import { inBox } from '../plans/plan'
 import { AFLOAT, BOOTS } from '../weight/weight.constants'
 import type { Solid } from './solid'
+import { byRungs } from './shaft'
 import { BODY, DRAW, HANDS, LOST, PUFF, SWUNG, WALK } from './walk.constants'
 
 export type Mode = 'stand' | 'air' | 'hold' | 'mast' | 'lost'
@@ -45,8 +46,10 @@ export function walk(on: Solid, b: Body, way: number, dt: number): void {
   if (up !== null && on.free(x, up)) {
     b.x = x
     b.y = up
-  } else if (on.free(x, b.y) && (Math.abs(b.vx) > SWUNG.slide || footing(on, x, b.y, WALK.drop) !== null)) {
+  } else if (on.free(x, b.y) && (Math.abs(b.vx) > SWUNG.slide || on.inShaft(x, b.y) || footing(on, x, b.y, WALK.drop) !== null)) {
     b.x = x
+    /* Over the rim of a shaft he goes down it, not across. */
+    b.vx *= on.inShaft(x, b.y) ? WALK.over : 1
     b.mode = 'air'
     b.vy = 0
   } else {
@@ -81,7 +84,7 @@ export function gone(on: Solid, b: Body): boolean {
   const beside = Number.isNaN(roof) && Math.max(on.from - b.x, b.x - on.to) > LOST.side
   /* Beyond its ends the hull is as high as there. */
   const over = (Number.isNaN(roof) ? on.roofAt(clamp(b.x, on.from, on.to)) : roof) - b.y
-  return !on.holds(b) && (beside || over > DRAW.far || over < -DRAW.under - LOST.below)
+  return !on.holds(b) && !on.inShaft(b.x, b.y) && (beside || over > DRAW.far || over < -DRAW.under - LOST.below)
 }
 
 function onMast(on: Solid, b: Body): boolean {
@@ -103,6 +106,7 @@ export function fly(on: Solid, b: Body, push: number, dt: number, sink = 0): num
   if (b.bare === true && b.vy * sink < PUFF.most) {
     b.vy += sink * PUFF.push * dt
   }
+  const climbs = byRungs(on, b, push, dt)
   const x = b.x + b.vx * dt
   if (on.free(x, b.y)) {
     b.x = x
@@ -113,7 +117,7 @@ export function fly(on: Solid, b: Body, push: number, dt: number, sink = 0): num
       Object.assign(b, { mode: 'hold', side, edge, vx: 0, vy: 0 })
       return null
     }
-    if ((push === side || floats) && wallBeside(on, b, side) && b.vy > -HANDS.climb) {
+    if (!climbs && (push === side || floats) && wallBeside(on, b, side) && b.vy > -HANDS.climb) {
       Object.assign(b, { mode: 'hold', side, edge: NaN, vx: 0 })
       return null
     }

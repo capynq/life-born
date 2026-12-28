@@ -59,6 +59,12 @@ export const WRECK = {
     sparks: null,
     glints: [[66, -146], [216, -11], [46, -42]],
   },
+  husk: {
+    swings: { x: 330, y: 176, wide: 34, high: 44, everyS: 17, turns: 0.5, rests: 1.6 },
+    knocks: { x: 536, y: -152, dx: 0.8, dy: -0.6, far: 78, everyS: 19, wide: 14, high: 8 },
+    sparks: { x: -141, y: 15, everyS: 9 },
+    glints: [[150, -376], [596, -440], [780, -330]],
+  },
 } as const
 /* What broke off and never left: so many pieces, each on a slow round of its own. */
 export const FLOTSAM = { n: 9, roundS: [70, 140], far: [90, 330], flat: 0.55, turnS: [16, 40] } as const

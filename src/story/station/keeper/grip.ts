@@ -1,10 +1,11 @@
 import { clamp, smooth } from '../../base/math'
 import type { Hurts } from '../../hurt/hurts'
 import { HARD } from '../../hurt/hurt.constants'
-import type { Plan, Spot } from '../plans/plan'
+import type { Box, Plan, Spot } from '../plans/plan'
 import { BODY } from '../walk/walk.constants'
 import type { Walker } from '../walk/walker'
-import type { Home } from './homes.constants'
+import type { Out } from './homes.constants'
+import type { Space } from './house/space'
 import { GRIP } from './keeper.constants'
 import type { Mind } from './mind'
 
@@ -18,8 +19,10 @@ export class Grip {
   shutS = 0
   /* Where he was when it got him. */
   private readonly from: Spot = { x: 0, y: 0 }
+  /* By which way it set him out last. */
+  exit: Out | null = null
 
-  constructor(private readonly home: Home, private readonly plan: Plan, private readonly hurts: Hurts | null) {}
+  constructor(private readonly space: Space, private readonly plan: Plan, private readonly hurts: Hurts | null) {}
 
   get has(): boolean {
     return this.forS !== null
@@ -31,9 +34,9 @@ export class Grip {
   }
 
   /* It can get hold of him where he is. */
-  reaches(mind: Mind, { middle: m, inside, on, body }: Walker): boolean {
+  reaches(mind: Mind, { middle: m, inside, body }: Walker): boolean {
     const { shoulder } = mind
-    return !this.has && inside && body.mode !== 'lost' && !on.inDoor(m.x, m.y) && Math.hypot(m.x - shoulder.x, m.y - 4 - shoulder.y) < GRIP.reach
+    return !this.has && inside && body.mode !== 'lost' && this.space.holds(m) && Math.hypot(m.x - shoulder.x, m.y - 4 - shoulder.y) < GRIP.reach
   }
 
   takes(walker: Walker): void {
@@ -60,6 +63,8 @@ export class Grip {
     if (this.forS === null) {
       return false
     }
+    const { exit } = mind
+    this.exit = exit
     this.forS += dt
     const hand = this.hand(mind)
     const f = smooth(0, 1, this.forS / GRIP.takes)
@@ -67,7 +72,7 @@ export class Grip {
     let at: Spot = { x: from.x + (hand.x - from.x) * f, y: from.y + (hand.y - from.y) * f }
     if (this.outS !== null || (mind.atDoor && f >= 1) || this.forS > GRIP.most) {
       this.outS = (this.outS ?? 0) + dt
-      at = this.along(hand, smooth(0, 1, this.outS / GRIP.out))
+      at = along([hand, ...exit.way], smooth(0, 1, this.outS / GRIP.out))
     }
     Object.assign(walker.body, { mode: 'air', x: at.x, y: at.y, vx: 0, vy: 0, edge: NaN, bare: false })
     walker.right(dt)
@@ -76,17 +81,10 @@ export class Grip {
     }
     this.forS = this.outS = null
     this.shutS = GRIP.shut
-    walker.put(this.plan.wayOut.x, this.plan.wayOut.y)
+    const { x, y } = exit.to ?? this.plan.wayOut
+    walker.put(x, y)
     this.hurts?.struck('grip', HARD.grip)
     return true
-  }
-
-  /* So far along the way out. */
-  private along(hand: Spot, f: number): Spot {
-    const way = [hand, ...this.home.out]
-    const k = Math.min(way.length - 2, Math.floor(f * (way.length - 1)))
-    const g = f * (way.length - 1) - k
-    return { x: way[k].x + (way[k + 1].x - way[k].x) * g, y: way[k].y + (way[k + 1].y - way[k].y) * g }
   }
 
   /* How far the door is shut, 0 to 1. */
@@ -96,12 +94,16 @@ export class Grip {
 
   /* It opens again by itself; and it is never shut on anybody who is in it or behind it. */
   private shuts(dt: number, walker: Walker): void {
-    if (this.shutS <= 0) {
+    if (this.shutS <= 0 || this.exit === null) {
       return
     }
     this.shutS = Math.max(0, this.shutS - dt)
     const { body } = walker
-    const { door } = this.home
+    const { door, lid } = this.exit
+    if (lid === true) {
+      this.lids(door, walker)
+      return
+    }
     if (body.x > door.x1 || walker.inside) {
       this.shutS = body.x > door.x0 + BODY.half ? 0 : this.shutS
     }
@@ -113,4 +115,23 @@ export class Grip {
       walker.refuse(door.x0)
     }
   }
+
+  /* The same for one that lies over a shaft. */
+  private lids(door: Box, walker: Walker): void {
+    const { body } = walker
+    const over = Math.abs(body.x - (door.x0 + door.x1) / 2) < (door.x1 - door.x0) / 2 + BODY.half
+    if (walker.inside || (over && body.y > door.y0 + BODY.half)) {
+      this.shutS = 0
+    } else if (over && body.y > door.y0 - 1 && body.y - BODY.high < door.y1) {
+      body.y = door.y0 - 1
+      body.vy = Math.min(0, body.vy)
+    }
+  }
+}
+
+/* So far along a way. */
+function along(way: readonly Spot[], f: number): Spot {
+  const k = Math.min(way.length - 2, Math.floor(f * (way.length - 1)))
+  const g = f * (way.length - 1) - k
+  return { x: way[k].x + (way[k + 1].x - way[k].x) * g, y: way[k].y + (way[k + 1].y - way[k].y) * g }
 }

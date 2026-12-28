@@ -4,12 +4,13 @@ import type { Input } from '../../flight/input'
 import { KEYS } from '../../flight/keys.constants'
 import type { Faults } from '../faults/faults'
 import type { GuardKept } from '../kept'
-import { inRoom, type Plan, type Spot } from '../plans/plan'
+import type { Plan, Spot } from '../plans/plan'
 import type { Worn } from '../line/find'
 import type { Walker } from '../walk/walker'
 import { Eye } from './eye'
 import { Grip } from './grip'
 import { Hiding } from './hiding'
+import { Space } from './house/space'
 import { HOMES, type Home } from './homes.constants'
 import { EYE, HIDE, NOISE, PACE, TOUCH } from './keeper.constants'
 import { Mind } from './mind'
@@ -47,7 +48,7 @@ export class Keeper {
   readonly awake: boolean
   readonly mind: Mind
   readonly eye: Eye
-  readonly noise = new Noise()
+  readonly noise: Noise
   readonly hiding: Hiding
   readonly grip: Grip
   /* What helps him past it, where one meets it. */
@@ -62,16 +63,18 @@ export class Keeper {
 
   constructor(readonly at: With) {
     const { kept, seed, plan, hurts, walker, gear } = at
-    this.home = HOMES[plan.kind === 'relay' ? 'relay' : 'watch']
+    this.home = HOMES[plan.kind === 'yard' ? 'watch' : plan.kind]
+    const space = Space.of(plan, this.home)
+    this.noise = new Noise(space)
     const round = new Round(this.home, seed)
     this.tasks = round.tasks
     this.awake = kept.hunts
     this.panes = new Panes(this.home.panes)
     this.mind = new Mind(this.home, round)
-    this.eye = new Eye(plan, this.home.room)
+    this.eye = new Eye(plan, space)
     this.hiding = new Hiding(this.home)
-    this.grip = new Grip(this.home, plan, hurts)
-    this.ways = kept.hunts ? new Ways({ home: this.home, kept, walker, mind: this.mind, noise: this.noise, room: plan.rooms[this.home.room], gear }) : null
+    this.grip = new Grip(space, plan, hurts)
+    this.ways = kept.hunts ? new Ways({ home: this.home, kept, walker, mind: this.mind, noise: this.noise, space, gear }) : null
   }
 
   /* It has him just now. */
@@ -81,9 +84,9 @@ export class Keeper {
 
   /* The light of its house is back, by his hand: that of its own room, or where that never went out, of all the others. */
   get warm(): boolean {
-    const { at: { faults }, home: { room } } = this
+    const { at: { faults }, home: { rooms } } = this
     const dead = faults?.broken.dead ?? []
-    const own = dead.filter((k) => k.room === room)
+    const own = dead.filter((k) => rooms.includes(k.room))
     return dead.length > 0 && (own.length > 0 ? own : dead).every((k) => faults?.livesIn(k.room)?.all === true)
   }
 
@@ -106,7 +109,7 @@ export class Keeper {
   get soon(): boolean {
     const { mind, at: { walker: { middle } } } = this
     const left = middle.x < mind.x
-    return this.comes && (this.sought || mind.does !== 'round' || mind.left === left || mind.round.turnsTo(left, mind.x, PACE.round) < HIDE.soonS)
+    return this.comes && (this.sought || mind.does !== 'round' || mind.left === left || mind.round.turnsTo(left, mind.x, PACE.round * this.home.strides) < HIDE.soonS)
   }
 
   /* He is held, or keeps still behind a thing: then nothing else he could do is done. */
@@ -216,7 +219,7 @@ export class Keeper {
       grip.lets()
     }
     if (!grip.has) {
-      this.warms.step(dt, mind, inside && inRoom(eye.box, Math.floor(middle.x), Math.floor(middle.y)) ? middle : null)
+      this.warms.step(dt, mind, inside && eye.box.holds(middle) ? middle : null)
     }
   }
 
@@ -251,7 +254,7 @@ export class Keeper {
   /* What he could get behind that the pointer is on. */
   under({ x, y }: Spot): Home['hides'][number] | null {
     const { hunts, hiding, home: { hides, floor }, eye: { box } } = this
-    return !hunts || hiding.at !== null || y > floor || !inRoom(box, x, y) ? null : (hides.find((k) => Math.abs(k.x - x) < HIDE.point) ?? null)
+    return !hunts || hiding.at !== null || y > floor || !box.holds({ x, y }) ? null : (hides.find((k) => Math.abs(k.x - x) < HIDE.point) ?? null)
   }
 
   /* What he could get behind just now. */

@@ -22,6 +22,7 @@ import type { Place } from '../../flight/point/paintPlaces'
 import { PLACES } from '../../flight/point/pointer.constants'
 import type { Under } from './byHand'
 import type { StationLine } from '../line/stationLine'
+import { inArm } from './arm'
 import { hidesFirst } from './hidesFirst'
 import type { Lies, Lying } from './lying'
 import { KEYS, MOVES } from '../../flight/keys.constants'
@@ -72,7 +73,7 @@ export class Errands {
       return job
     }
     const { keeper, walker: { middle } } = this.at
-    const thing = this.at.lying.near(middle, ARM.reach)
+    const thing = inArm(this.at.lying, this.at.walker)
     const takes = (this.there('socket') ? 'socket' : null) ?? keeper?.ways?.near(middle, thing) ?? thing?.load ?? (this.there('line') ? 'line' : null)
     /* So does what he can get behind, when the old one could see him within a moment or nothing to take is nearer. */
     if (hidesFirst(this.at, takes, this.hungry(middle))) {
@@ -139,7 +140,7 @@ export class Errands {
     if (what === 'line') {
       return this.at.line.find.near(this.at.walker.middle, ARM.reach)
     }
-    return what === 'ship' ? this.byShip : what === 'rod' ? this.byRod : this.at.lying.all.some((k) => k.load === what && near(k, this.at.walker.middle, ARM.reach))
+    return what === 'ship' ? this.byShip : what === 'rod' ? this.byRod : inArm(this.at.lying, this.at.walker, what) !== null
   }
 
   /* `asked`: what the keys ask of him now, which may be to go another way; `clicked`: a place that was pointed at just now. */
