@@ -7,7 +7,7 @@ export const LINE = { reach: 215, far: 320, near: 26, least: 15, mast: 5, tug: 4
 export const GRIPS = { near: 22, slow: 105 } as const
 
 /* What the ring is on: looked for so often a second, and `calm` times while he has a hold, along so many rays. The way he looks counts by `keys` where a key says it, by `feet` where he stands, by `air` where he only floats. A mast is wanted before a bare hull; one that is ringed stays so until another is so much better. On what holds, a rope shorter than `good` is worth less by `short`. */
-export const AIM = { hz: 15, calm: 7, rays: 40, keys: 1.7, feet: 1.3, air: 0.5, mast: 0.5, scrap: 0.8, load: 0.45, grip: 0.35, hull: 1.9, led: 1.6, stays: 0.75, over: 18, up: 0.82, along: 0.57, clear: 3, good: 62, short: 2 } as const
+export const AIM = { hz: 15, calm: 7, rays: 40, keys: 1.7, feet: 1.3, air: 0.5, mast: 0.5, scrap: 0.8, load: 0.45, grip: 0.35, rail: 0.4, hull: 1.9, led: 1.6, stays: 0.75, over: 18, up: 0.82, along: 0.57, clear: 3, good: 62, short: 2 } as const
 
 /* From so far up a mast the pointer finds a place on it. */
 export const MAST = { from: 0.3 } as const

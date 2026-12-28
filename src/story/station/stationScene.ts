@@ -150,8 +150,8 @@ export class StationScene implements Scene {
     this.walker = new Walker(on, calm)
     ports.yard?.bears(this.walker)
     faults?.bears(this.walker)
-    this.line = new StationLine({ walker: this.walker, input: ports.input, lying: this.lying, door: faults?.door ?? null, points: () => (ports.input.leads ? this.pointer : null), gear: ports.gear, calm, sees: (x, y, r) => this.eyes.sees(x, y, r, this.w, this.h), flames: () => ports.yard?.flames(this.walker, this.line.rescues) === true || faults?.flames(this.walker, this.line.shot.ready) === true, did: ports.did })
-    this.eyes = new Eyes(plan, calm, ports.zoom)
+    this.line = new StationLine({ walker: this.walker, input: ports.input, lying: this.lying, door: faults?.door ?? null, points: () => (ports.input.leads ? this.pointer : null), gear: ports.gear, rails: () => ports.yard?.home.breach.rails, calm, sees: (x, y, r) => this.eyes.sees(x, y, r, this.w, this.h), flames: () => ports.yard?.flames(this.walker, this.line.rescues) === true || faults?.flames(this.walker, this.line.shot.ready) === true, did: ports.did })
+    this.eyes = new Eyes(plan, calm, ports.zoom, ports.yard?.home.breach)
     this.wreck = plan.kind === 'yard' ? null : new Wreck(plan.kind, calm)
     this.relay = plan.calls === undefined ? null : new Relay(plan.calls, kept, ports.around)
     const { walker, lying, carry, relay } = this
@@ -235,7 +235,7 @@ export class StationScene implements Scene {
     this.wreck?.step(dt)
     faults?.step(dt, walker)
     const down = this.afloat.step(dt, fetcher.has)
-    this.byHand.step(this.pointer, !fetcher.has && !down)
+    this.byHand.step(this.pointer, !fetcher.has && !down && ports.yard?.home.full(walker.middle) !== true)
     const { flame: hand } = this.byHand
     const burns = !down && faults !== null && !fetcher.has && !line.shot.goes && faults.works(dt, ports.input, walker, hand)
     const welds = burns || (!down && ports.yard?.works(dt, ports.input, this.pointer, { walker, saved: line.rescues, hand }) === true)

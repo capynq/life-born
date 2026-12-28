@@ -10,6 +10,7 @@ import { Landings } from './play/landings'
 import type { Loop } from './play/loop'
 import type { Stage } from './play/stage'
 import { seekRivers } from './river/devRiver'
+import { Breach } from './station/breach/breach'
 import { buildersOf } from './station/ofPeople'
 import type { Stood } from './station/ofStar'
 import type { Kind } from './station/plans/plan'
@@ -77,6 +78,8 @@ const besideBelt: Journey['first'] = {
 /* `&beasts` in the address: life has come on land already, and she comes down where a herd lives. */
 const BEASTS_PARAM = 'beasts'
 
+/* `&breach` in the address: a rock comes through the wall of the living yard as soon as he is in its rooms. */
+const BREACH_PARAM = 'breach'
 /* `&dusk` in the address: the evening comes soon after he steps out, and this world has hunters. */
 const DUSK_PARAM = 'dusk'
 
@@ -107,6 +110,7 @@ export function wireDevStory(ports: Ports): void {
   if (params.has(BEASTS_PARAM)) {
     seekBeasts()
   }
+  Breach.soon = params.has(BREACH_PARAM)
   Evening.soon = params.has(DUSK_PARAM) ? SOON : null
   const river = params.get(RIVER_PARAM)
   if (river !== null) {

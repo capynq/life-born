@@ -29,6 +29,8 @@ function clothes(n: number, salt: number, dyes: Dyes): Clothes {
 /* All who live in the rooms. A place is given to one at a time, so no two ever do the same. */
 export class Dwellers {
   readonly all: readonly Dweller[]
+  /* The living room is shut on them: nobody goes there. */
+  sealed = false
   private n = 0
 
   constructor(dyes: Dyes, private readonly salt: number, private readonly calm = false) {
@@ -38,10 +40,23 @@ export class Dwellers {
   /* `him`: his middle while he is in there with them. */
   step(dt: number, him: Spot | null): void {
     for (const q of this.all) {
-      if (q.done) {
+      if (q.done && q.led === null) {
         this.frees(q)
       }
-      q.step(this.calm ? dt * PACE.calm : dt, him, this.meets(q))
+      q.step(this.calm && !this.sealed ? dt * PACE.calm : dt, him, this.meets(q))
+    }
+  }
+
+  /* He is on his way into the room that is shut, or at something in it. */
+  toLiving = (q: Dweller): boolean => roomAt(POSTS[q.at].x) === 'living'
+
+  /* Whoever was in there is elsewhere now. */
+  leaves(): void {
+    this.sealed = true
+    for (const q of this.all) {
+      if (this.toLiving(q) || roomAt(q.x) === 'living') {
+        q.put(this.free(q))
+      }
     }
   }
 
@@ -75,11 +90,14 @@ export class Dwellers {
 
   /* The nearest who can leave what he is at goes to a place. */
   sendsTo(post: number): Dweller | null {
+    if (this.sealed && roomAt(POSTS[post].x) === 'living') {
+      return null
+    }
     let best: Dweller | null = null
     let least = Infinity
     for (const q of this.all) {
       const d = Math.abs(q.x - POSTS[post].x) + (q.act === 'play' ? 60 : 0)
-      if (q.awake && q.eats <= 0 && q.shows <= 0 && POSTS[q.at].act !== 'light' && d < least) {
+      if (q.awake && q.led === null && q.eats <= 0 && q.shows <= 0 && POSTS[q.at].act !== 'light' && d < least) {
         best = q
         least = d
       }
@@ -93,7 +111,16 @@ export class Dwellers {
     const from = Math.floor(hash(++this.n, this.salt) * WORK)
     for (let k = 0; k < WORK; k++) {
       const at = (from + k) % WORK
-      if (POSTS[at].act !== POSTS[q.at].act && this.all.every((o) => o.at !== at)) {
+      if ((!this.sealed || roomAt(POSTS[at].x) !== 'living') && POSTS[at].act !== POSTS[q.at].act && this.all.every((o) => o.at !== at)) {
+        return at
+      }
+    }
+    if (!this.sealed || !this.toLiving(q)) {
+      return q.at
+    }
+    /* Another at the same, elsewhere. */
+    for (let at = 0; at < WORK; at++) {
+      if (roomAt(POSTS[at].x) !== 'living' && this.all.every((o) => o.at !== at)) {
         return at
       }
     }

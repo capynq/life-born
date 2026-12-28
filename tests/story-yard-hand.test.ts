@@ -51,11 +51,11 @@ function pressed(r: OnYard): Job | null {
   Object.assign(deeds, { pours: 0, turns: 1 })
   folk.all.forEach((q) => (q.shows = 0))
   const was = { out: kept.out.length, grown: kept.grown, world: kept.world, gave: kept.gave, fruit: deeds.fruit }
-  const { middle } = r.scene.walker
-  const push = spyOn(ball, 'push')
+  const push = spyOn(ball, 'take')
   r.go(1 / 120, ['KeyE'])
-  const pushed = push.mock.calls.some(([by]) => Math.hypot(by.x - middle.x, by.y - middle.y) < 1)
+  const pushed = push.mock.calls.length > 0
   push.mockRestore()
+  ball.drops()
   return kept.out.length !== was.out ? 'lamp' : kept.gave !== was.gave ? 'give' : deeds.fruit && !was.fruit ? 'pick' : kept.grown !== was.grown ? 'water' : kept.world !== was.world ? 'wheel' : folk.all.some((q) => q.shows > 0) ? 'greet' : pushed ? 'ball' : null
 }
 

@@ -9,8 +9,8 @@ import type { Goal } from './errands'
 /* What lies under the pointer for his hands or his flame; `far`: out of his reach where he is. */
 export interface Under { what: Goal | 'torn'; far: boolean; at: Spot }
 
-/* The button as his flame knows it: it went down on what is open in this very step, and it is still down. */
-export interface Flaming { pressed: boolean; down: boolean }
+/* The button as his flame knows it: it went down on what is open in this very step, and it is still down. `any`: it went down, wherever that was. */
+export interface Flaming { pressed: boolean; down: boolean; any?: boolean }
 
 interface Of {
   input: Input
@@ -21,13 +21,13 @@ interface Of {
   does(what: Goal, at: Spot): void
 }
 
-const BURNS: ReadonlySet<string> = new Set(['torn', 'gap', 'leak'])
+const BURNS: ReadonlySet<string> = new Set(['torn', 'gap', 'leak', 'hole'])
 const COMES: ReadonlySet<string> = new Set(['socket', 'seat', 'rod', 'ship', 'give'])
 
 /* The left button out here, with "Mouse control" off: the work of his hands, where he stands. It never walks him. */
 export class ByHand {
   now: Under | null = null
-  readonly flame: Flaming = { pressed: false, down: false }
+  readonly flame: Flaming = { pressed: false, down: false, any: false }
   /* The button that took a thing is still down: led to its place and let go there, it is set. */
   bears = false
   /* Where the hand and he himself were when it was taken, and whether either has led it away from there: a mere click only takes. */
@@ -45,7 +45,8 @@ export class ByHand {
     const { now, flame } = this
     const reached = now !== null && !now.far ? now : null
     const burns = reached !== null && BURNS.has(reached.what)
-    const pressed = on && input.grip() && reached !== null
+    flame.any = on && input.grip()
+    const pressed = flame.any && reached !== null
     this.led ||= this.bears && Math.max(Math.hypot(input.mx - this.from.x, input.my - this.from.y), Math.abs(walker.body.x - this.from.col)) >= HAND.still
     const drops = this.bears && this.led && !input.grips && !input.lost && reached !== null && COMES.has(reached.what)
     this.bears &&= input.grips

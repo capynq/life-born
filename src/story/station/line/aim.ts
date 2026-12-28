@@ -10,8 +10,10 @@ import { gone } from '../walk/body'
 import { AIM, LINE, MAST } from './line.constants'
 import type { Piece, Scrap } from './scrap'
 
-/* What the hook would bite: the hull, his mast, something that floats, a door that is stuck, or a thing that is small enough to come into his hands. */
-export type Ringed = Spot & ({ is: 'hull' } | { is: 'mast'; less: number } | { is: 'scrap'; piece: Piece } | { is: 'load'; load: Lies['load'] } | { is: 'grip' })
+/* What the hook would bite: the hull, his mast, something that floats, a door that is stuck, a rail in a room the air goes out of, or a thing that is small enough to come into his hands. */
+export type Ringed = Spot & ({ is: 'hull' } | { is: 'mast'; less: number } | { is: 'scrap'; piece: Piece } | { is: 'load'; load: Lies['load'] } | { is: 'grip' } | { is: 'rail' })
+
+const NONE: readonly Spot[] = []
 
 interface Way { x: number; y: number; by: number }
 
@@ -29,7 +31,7 @@ export class Aim {
   /* The best found yet in this look: a ray need go no farther than where it could still be better. */
   private least = Infinity
 
-  constructor(private readonly walker: Walker, private readonly scrap: Scrap, private readonly lying: Lying, private readonly door: StuckDoor | null = null, private readonly points?: () => Spot | null) {}
+  constructor(private readonly walker: Walker, private readonly scrap: Scrap, private readonly lying: Lying, private readonly door: StuckDoor | null = null, private readonly points?: () => Spot | null, private readonly rails?: () => readonly Spot[] | undefined) {}
 
   /* `side` and `up`: where the keys lead. */
   step(dt: number, side: number, up: number): void {
@@ -108,6 +110,11 @@ export class Aim {
     }
     if (grip !== null && seen(grip)) {
       yield { k: { is: 'grip', ...grip }, off: off(grip) }
+    }
+    for (const at of this.rails?.() ?? NONE) {
+      if (seen(at)) {
+        yield { k: { is: 'rail', ...at }, off: off(at) }
+      }
     }
     for (const piece of inside ? [] : scrap.all) {
       if (!piece.broken && seen(piece)) {
@@ -198,6 +205,11 @@ export class Aim {
     const { grip } = this
     if (grip !== null && seen(grip)) {
       yield { is: 'grip', ...grip }
+    }
+    for (const at of this.rails?.() ?? NONE) {
+      if (seen(at)) {
+        yield { is: 'rail', ...at }
+      }
     }
     if (inside) {
       return

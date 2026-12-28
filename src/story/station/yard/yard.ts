@@ -66,7 +66,7 @@ export class Yard {
     this.plates = new Plates(() => this.how)
     this.look = { make: this.how, hull: this.hull, dyes: dyesOf(makers.by.dye), sign: makers.by.sign }
     this.home = new Home(calm, { dyes: this.look.dyes, salt: kept.civ, kept: kept.home, saves: (k) => { kept.home = k } })
-    this.plan = yardPlan(() => this.how, () => this.hull, this.home.lock)
+    this.plan = yardPlan(() => this.how, () => this.hull, this.home)
     this.sheets = new YardSheets(this.plan, () => this.look)
     this.far = new Faraway(this.sheets)
     const ridge = (x: number): number => this.how.ridge(x)
@@ -124,9 +124,12 @@ export class Yard {
     this.folk.step(dt, this.reach, this.crane.hook, him)
     this.leaves(dt)
     this.clamp.step(dt)
-    const other = this.home.step(dt, him, this.walker?.left)
+    const other = this.home.step(dt, him, this.walker?.left, !this.weld.busy && (this.leaving === null || this.leaving.t === null))
     if (other !== null) {
       this.walker?.renew(other.x0, other.x1)
+    }
+    if (this.walker !== null) {
+      this.home.breach.wind.drags(dt, this.walker)
     }
   }
 
@@ -167,13 +170,13 @@ export class Yard {
   /* Whether the key lights the flame here. `saved`: he drifts away, and his line may still bring him back. */
   flames(walker: Walker, saved: boolean): boolean {
     const { weld, plates: { rim } } = this
-    return this.home.burns(walker.middle) || (rim !== null && (weld.busy || (!saved && Weld.reaches(rim, walker))))
+    return this.home.holds || this.home.burns(walker.middle) || (rim !== null && (weld.busy || (!saved && Weld.reaches(rim, walker))))
   }
 
   /* What he does with his hands on the plate and the flame; `hand` is the button on the open gap. True while that has him, and he does not walk. */
   works(dt: number, input: Input, at: Spot, { walker, saved, hand }: { walker: Walker; saved: boolean; hand?: Flaming }): boolean {
     if (this.home.lives) {
-      return this.home.works(dt, input, walker.middle, hand)
+      return this.home.works(dt, input, walker.middle, { at, left: walker.left, hand })
     }
     const { plates, weld, folk } = this
     if (plates.step(dt, walker.on, walker.middle) && plates.rim !== null) {

@@ -18,9 +18,9 @@ export const isJob = (what: string): what is Job => JOBS.has(what)
 
 /* Which act of the hints each of them is. */
 export type Handy = 'take' | 'give' | 'scoop' | 'set' | 'weld'
-export const SHOWS: Readonly<Record<Job, Handy>> = { hook: 'take', pile: 'take', seat: 'set', gap: 'weld', lamp: 'take', water: 'scoop', pick: 'take', give: 'give', greet: 'give', wheel: 'take', ball: 'take', leak: 'weld' }
+export const SHOWS: Readonly<Record<Job, Handy>> = { hook: 'take', pile: 'take', seat: 'set', gap: 'weld', lamp: 'take', water: 'scoop', pick: 'take', give: 'give', greet: 'give', wheel: 'take', ball: 'take', leak: 'weld', drop: 'give', hole: 'weld', slab: 'set', haul: 'give' }
 /* For the torch, not for the hand. */
-export const byFlame = (what: string): boolean => what === 'gap' || what === 'leak'
+export const byFlame = (what: string): boolean => what === 'gap' || what === 'leak' || what === 'hole'
 /* What is within his reach there and wants a flame: the leak, a gap, or what is torn. */
 export const forTorch = (yard: Yard | null, faults: Faults | null, walker: Walker): boolean => yard?.home.burns(walker.middle) === true || yard?.there('gap', walker.middle) === true || (faults?.torn(walker) ?? null) !== null
 export const isDeed = (job: string): job is Deed => DEEDS.has(job)
@@ -75,7 +75,7 @@ export class Jobs {
   /* What his hand would do in the rooms where he stands, to be seen by its light. */
   ring(him: Spot): Place | undefined {
     const k = this.deeds === null ? null : this.yard.near(him)
-    return k === null ? undefined : { x: k.x, y: k.y }
+    return k === null || k.job === 'drop' ? undefined : { x: k.x, y: k.y }
   }
 
   /* Where he goes for it. */

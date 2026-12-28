@@ -3,6 +3,7 @@ import type { Variant } from '../hints/film/films'
 import type { StationScene } from './stationScene'
 import { gapSide } from './feats'
 import type { Lies } from './loads/lying'
+import { HOLE, KEYED } from './breach/breach.constants'
 import type { Spot } from './plans/plan'
 import { SETS } from './relay/relay.constants'
 import { FLAME, SOCKET } from './faults/faults.constants'
@@ -38,6 +39,10 @@ export class HullCues {
     if (!FOOTED.has(mode)) {
       const line = this.line(m, mode === 'lost' || walker.lostS > 0)
       return line === null ? [] : [line]
+    }
+    const night = this.night(m)
+    if (night !== null && night.far !== true) {
+      return [night]
     }
     const out = [this.left(m), this.feeds(m), this.torn(), this.thing(m), this.works(m), this.rod(m), this.line(m, false)].filter((k) => k !== null)
     if (walker.body.mode === 'mast') {
@@ -156,12 +161,44 @@ export class HullCues {
     if (yard?.home.lives !== true) {
       return this.work(m)
     }
+    const night = this.night(m)
+    if (night !== null) {
+      return night
+    }
+    if (yard.home.holds) {
+      const { ball } = yard.home.deeds
+      return { ...this.cue('fling', ball.x, ball.y - CUE.over), ...this.to(ball.x, true), film: undefined, still: true, stays: true }
+    }
     if (this.able) {
       const hand = yard.near(m)
       return this.deed(m, hand?.job === errands.reach ? hand : null)
     }
     const [hand, flame] = [yard.near(m, CUE.deed), yard.near(m, CUE.deed, 'leak')]
     return this.deed(m, yard.home.burns(m) || (hand?.off ?? Infinity) > (flame?.off ?? Infinity) ? flame : hand)
+  }
+
+  /* The hole in the wall before all else: what his hand has to do about it, then his flame; from farther off the way to whichever comes first. */
+  private night(m: Spot): Cue | null {
+    const breach = this.at.yard?.home.breach
+    if (breach?.open !== true) {
+      return null
+    }
+    const need = breach.phase === 'blows' ? 'now' : undefined
+    const hand = this.at.yard?.near(m) ?? null
+    if (hand?.job === 'haul' || hand?.job === 'slab') {
+      return this.nights(m, hand, need)
+    }
+    const near = breach.near(m)
+    if (!near && need === undefined && (this.able || !breach.beside(m))) {
+      return null
+    }
+    const top = breach.ready ? null : (this.at.yard?.near(m, Infinity, 'slab') ?? null)
+    return top !== null ? this.nights(m, top, need) : { ...this.cue('weld', KEYED.x, KEYED.y - (near ? this.hop : 0)), ...this.to(HOLE.x, near), film: undefined, still: true, stays: true, need }
+  }
+
+  private nights(m: Spot, hand: Work, need: Cue['need']): Cue | null {
+    const cue = this.deed(m, hand)
+    return cue === null ? null : { ...cue, ...(hand.job === 'slab' ? this.onPicture(KEYED.x, KEYED.y) : {}), need }
   }
 
   private work(m: Spot): Cue | null {

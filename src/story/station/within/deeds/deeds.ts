@@ -1,10 +1,13 @@
 import { clamp } from '../../../base/math'
 import type { Spot } from '../../plans/plan'
+import { roomAt } from '../folk/dwellers'
 import type { RoomName } from '../rooms.constants'
 import type { Dweller } from '../folk/dweller'
 import { MEETS } from '../folk/folk.constants'
 import type { Dwellers } from '../folk/dwellers'
-import { Ball } from './ball'
+import { Ball } from '../../ball/ball'
+import type { Breach } from '../../breach/breach'
+import { HOLE, PLIGHT, REACHES } from '../../breach/breach.constants'
 import { GARDEN, LANTERNS, LEAK, REACH, SWITCHES, VISTA, type Deed } from './deeds.constants'
 import { newHome, type HomeKept } from './kept'
 import { PLACES } from '../places.constants'
@@ -16,11 +19,17 @@ export interface ToDo extends Spot { job: Deed; under?: number; off?: number }
 export interface Seek { left?: boolean; reach?: number; only?: string }
 
 const FLOOR = 44
+/* The top of the table, before it is on the wall. */
+const TOP: Spot = { x: (PLACES.table.x0 + PLACES.table.x1) / 2, y: PLACES.table.y }
+/* What the bad night has for his hand goes before all else. */
+const URGENT: ReadonlySet<string> = new Set<Deed>(['slab', 'haul'])
 const far = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.y - b.y)
 
 /* What he can do in the rooms, and what comes of it. Most of it is still so when he comes again. */
 export class Deeds {
   readonly ball: Ball
+  /* What the rock has done to them, and what there is to do about it. */
+  breach: Breach | null = null
   /* He has a ripe one with him. */
   fruit = false
   /* He has spoken to one of them: he knows how that is done. */
@@ -43,7 +52,7 @@ export class Deeds {
 
   /* `saves`: told once there is something to keep. */
   constructor(readonly kept: HomeKept = newHome(), private readonly folk: Dwellers, private readonly saves: (k: HomeKept) => void, calm = false) {
-    this.ball = new Ball(calm)
+    this.ball = new Ball(folk, calm)
     this.grown = kept.grown
     this.shut = kept.whole ? 1 : 0
   }
@@ -54,7 +63,6 @@ export class Deeds {
 
   /* `left`: he faces that way. */
   step(dt: number, him: Spot | null, left = false): void {
-    this.ball.step(dt, this.folk.all, him)
     this.pours = Math.max(0, this.pours - dt)
     this.hung += dt
     if (this.pours < GARDEN.pourS * 0.6) {
@@ -83,24 +91,47 @@ export class Deeds {
   get all(): readonly ToDo[] {
     const { found, ball, kept } = this
     found.length = 0
+    const night = this.breach?.open === true
+    if (night) {
+      this.nightly()
+    }
     for (const at of SWITCHES) {
+      if (night && at.room === 'living') {
+        continue
+      }
       found.push(this.of('lamp', at.x, at.y, at.room))
     }
-    if (kept.grown < GARDEN.steps) {
+    if (!night && kept.grown < GARDEN.steps) {
       found.push(this.of('water', GARDEN.x, GARDEN.hand))
-    } else if (!this.fruit) {
+    } else if (!night && !this.fruit) {
       found.push(this.of('pick', GARDEN.x, GARDEN.hand))
     }
-    found.push(this.of('wheel', PLACES.wheel.x, PLACES.wheel.y), this.of('ball', ball.x, ball.y))
+    found.push(this.of('wheel', PLACES.wheel.x, PLACES.wheel.y))
+    /* While the wind has it, it is not to be caught. */
+    if (ball.his || (ball.lost === 0 && !(this.breach?.phase === 'blows' && roomAt(ball.x) === 'living'))) {
+      found.push(this.of(ball.his ? 'drop' : 'ball', ball.x, ball.y))
+    }
     if (this.shut < 1) {
       found.push(this.of('leak', LEAK.x, LEAK.y))
     }
     for (const q of this.folk.all) {
-      if (q.awake && q.eats <= 0) {
+      if (q.awake && q.eats <= 0 && q.led === null && !(night && roomAt(q.x) === 'living')) {
         found.push(this.of(this.fruit ? 'give' : 'greet', q.x + q.aside, q.y - 10, q.id, q.asks * MEETS.bubble))
       }
     }
     return found
+  }
+
+  /* What the bad night has for his flame and for his hand. */
+  private nightly(): void {
+    const { found, breach } = this
+    found.push(this.of('hole', HOLE.x, HOLE.y))
+    if (breach?.ready === false) {
+      found.push(this.of('slab', TOP.x, TOP.y))
+    }
+    if (breach?.plight.hangs === true) {
+      found.push(this.of('haul', PLIGHT.rail.x, PLIGHT.rail.y + 8))
+    }
   }
 
   /* One of each kind and place is kept, so that asking makes nothing new. */
@@ -114,13 +145,19 @@ export class Deeds {
   }
 
   private static reach({ job }: ToDo): number {
-    return job === 'ball' ? REACH.ball : job === 'greet' || job === 'give' ? REACH.greet : REACH.hand
+    return job === 'hole' ? REACHES.far : job === 'haul' ? PLIGHT.reach : job === 'ball' ? REACH.ball : job === 'greet' || job === 'give' ? REACH.greet : REACH.hand
+  }
+
+  /* By the hole he has the top in reach too, wherever the table stands, and no ball. */
+  private within(k: ToDo, m: Spot, reach = Deeds.reach(k)): boolean {
+    const by = this.breach?.near(m) === true
+    return (by && k.job === 'slab') || (far(k, m) < reach && !(by && k.job === 'ball'))
   }
 
   /* How near it is to him: by the column, for one thing hangs high and another stands low. */
   private static off(k: ToDo, m: Spot, left: boolean): number {
     const ahead = (k.x - m.x) * (left ? -1 : 1)
-    return (k.job === 'ball' ? far(k, m) : Math.abs(ahead)) - (ahead > -REACH.before ? REACH.faces : 0)
+    return (k.job === 'ball' ? far(k, m) : Math.abs(ahead)) - (k.job === 'haul' ? PLIGHT.first : k.job === 'slab' ? PLIGHT.first / 2 : ahead > -REACH.before ? REACH.faces : 0)
   }
 
   /* What his hand does here: the nearest, be it a thing or one of them. The pipe is for the flame, and nobody is greeted from afar. */
@@ -128,23 +165,30 @@ export class Deeds {
     let best: ToDo | null = null
     let least = Infinity
     for (const k of this.all) {
-      if (only === undefined ? k.job === 'leak' || (reach !== undefined && k.job === 'greet') : k.job !== only) {
+      /* With the ball in it his hand does nothing but lay that down. */
+      if (only === undefined && (k.job === 'drop' || (this.ball.his && !URGENT.has(k.job)))) {
+        continue
+      }
+      if (only === undefined ? k.job === 'leak' || k.job === 'hole' || (reach !== undefined && k.job === 'greet') : k.job !== only) {
         continue
       }
       const off = Deeds.off(k, m, left)
       k.off = off
-      if (off < least && far(k, m) < (reach ?? Deeds.reach(k))) {
+      if (off < least && this.within(k, m, reach)) {
         best = k
         least = off
       }
     }
-    return best
+    return best ?? (only === undefined && reach === undefined && this.ball.his ? this.that('drop', this.ball) : null)
   }
 
   over(at: Spot): ToDo | undefined {
     let best: ToDo | undefined
     let least = 1
     for (const k of this.all) {
+      if (k.job === 'drop') {
+        continue
+      }
       const share = far(k, at) / (k.job === 'ball' ? REACH.catches : REACH.point)
       if (share < least) {
         best = k
@@ -168,7 +212,7 @@ export class Deeds {
   }
 
   reaches(k: ToDo, m: Spot): boolean {
-    return far(k, m) < Deeds.reach(k)
+    return this.within(k, m)
   }
 
   /* Where he stands for it. */
@@ -189,6 +233,9 @@ export class Deeds {
         }
         this.pours = GARDEN.pourS
         kept.grown++
+        if (kept.breach !== undefined) {
+          kept.breach.limp = false
+        }
         this.folk.cheer(k, kept.grown === GARDEN.steps ? 40 : 0)
         break
       case 'pick':
@@ -205,7 +252,17 @@ export class Deeds {
         this.turns = 0
         kept.world++
         break
-      case 'ball': this.ball.push(him); return true
+      case 'ball': this.ball.take(); return true
+      case 'drop': this.ball.drops(); return true
+      case 'slab':
+        this.ball.drops()
+        this.breach?.slaps()
+        return true
+      case 'haul':
+        this.ball.drops()
+        this.breach?.plight.helped()
+        return true
+      case 'hole':
       case 'leak': return false
     }
     this.saves(kept)

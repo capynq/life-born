@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { copyOf } from '../src/story/station/kept'
 import { dyesOf } from '../src/story/station/look/yard/inks'
 import { Deeds, type ToDo } from '../src/story/station/within/deeds/deeds'
-import { BALL, GARDEN, LANTERNS, LEAK, REACH, SWITCHES, type Deed } from '../src/story/station/within/deeds/deeds.constants'
+import { GARDEN, LANTERNS, LEAK, REACH, SWITCHES, type Deed } from '../src/story/station/within/deeds/deeds.constants'
 import { newHome } from '../src/story/station/within/deeds/kept'
 import type { Dweller } from '../src/story/station/within/folk/dweller'
 import { Dwellers, roomAt } from '../src/story/station/within/folk/dwellers'
@@ -187,12 +187,12 @@ describe('for calm eyes', () => {
     const runs = (s: number): number => {
       const { x, y } = deeds.ball
       for (let t = 0; t < s; t += STEP) {
-        deeds.step(STEP, null)
+        deeds.ball.step(STEP, null)
       }
       return Math.hypot(deeds.ball.x - x, deeds.ball.y - y)
     }
     expect(runs(20)).toBe(0)
-    deeds.ball.push({ x: deeds.ball.x - 10, y: deeds.ball.y })
+    deeds.ball.goes(30, 0)
     expect(runs(6)).toBeGreaterThan(3)
     expect(runs(2)).toBeLessThan(0.2)
   })
@@ -237,18 +237,6 @@ describe('what his hands do in the rooms', () => {
     expect(deeds.lanterns).toBe(had + 1)
     deeds.kept.gave = 99
     expect(deeds.lanterns).toBe(LANTERNS.most)
-  })
-
-  test('the ball never leaves the well', () => {
-    const { deeds, does } = bare()
-    for (let k = 0; k < 4000; k++) {
-      if (k % 90 === 0) {
-        does('ball')
-      }
-      deeds.step(STEP, { x: 208, y: 20 })
-      const { x, y } = deeds.ball
-      expect(x >= BALL.x0 && x <= BALL.x1 && y >= BALL.y0 && y <= BALL.y1).toBe(true)
-    }
   })
 
   test('E on the switch puts the lamp out, F on the pipe closes it, and the voyage keeps both', () => {

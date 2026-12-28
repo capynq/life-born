@@ -5,7 +5,7 @@ import type { Dyes } from '../../look/yard/inks'
 import { SWEEP } from '../rooms.constants'
 import type { Dweller } from './dweller'
 import { Figure, type Seen } from './figure'
-import { COVER, NIGHT, PASSES, PUFF, SHEET } from './folk.constants'
+import { COVER, NIGHT, PASSES, PUFF, SHEET, TILTS } from './folk.constants'
 
 const SUN = { x: -0.2, u: 0.62, d: 0.76 }
 
@@ -30,7 +30,11 @@ export class FolkView {
     if (light < 1) {
       k.light(NIGHT.ink, NIGHT.much * (1 - light))
     }
-    this.lays(s, x, y, share)
+    if (Math.abs(q.tilt) > 0.03) {
+      this.leans(s, x, y, q)
+    } else {
+      this.lays(s, x, y, share)
+    }
     if (q.act === 'sleep') {
       this.cover(s, x, y, q, share * q.pose.lies)
     }
@@ -47,6 +51,26 @@ export class FolkView {
         const [px, py] = [x + left + i, y + top + j]
         if (c !== 0 && (share >= 1 || BAYER[((py & 3) << 2) | (px & 3)] < share)) {
           s.px32[py * s.w + px] = c
+        }
+      }
+    }
+  }
+
+  /* The same, over to one side: about the hands of one who holds on, else about the middle. */
+  private leans(s: Screen, x: number, y: number, { tilt, act }: Dweller): void {
+    const { cells, w, left, top, box: { i0, i1, j0, j1 } } = this.puppet
+    const at = act === 'play' ? TILTS.middle : TILTS.hands
+    const [c, n] = [Math.cos(tilt), Math.sin(tilt)]
+    for (let j = -TILTS.far; j <= TILTS.far; j++) {
+      for (let i = -TILTS.far; i <= TILTS.far; i++) {
+        const [u, v] = [Math.floor(i * c + j * n + 0.5) - left, Math.floor(-i * n + j * c - at + 0.5) - top]
+        const [px, py] = [x + i, y - at + j]
+        if (u < i0 || u >= i1 || v < j0 || v >= j1 || px < 0 || px >= s.w || py < 0 || py >= s.h) {
+          continue
+        }
+        const ink = cells[v * w + u]
+        if (ink !== 0) {
+          s.px32[py * s.w + px] = ink
         }
       }
     }

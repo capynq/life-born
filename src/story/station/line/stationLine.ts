@@ -23,6 +23,8 @@ interface With {
   lying: Lying
   /* A door that only his line can draw up. */
   door: StuckDoor | null
+  /* What else in a room a hook can hold on to just now. */
+  rails?: () => readonly Spot[] | undefined
   /* What he wears. */
   gear: Worn | undefined
   calm: boolean
@@ -57,7 +59,7 @@ export class StationLine {
   constructor(private readonly at: With) {
     this.scrap = new Scrap(at.walker.on, at.calm)
     this.find = new LineFind(at.walker.on, at.gear)
-    this.aim = new Aim(at.walker, this.scrap, at.lying, at.door, at.points)
+    this.aim = new Aim(at.walker, this.scrap, at.lying, at.door, at.points, at.rails)
   }
 
   get worn(): boolean {

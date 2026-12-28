@@ -8,7 +8,7 @@ export const LIVING = { x0: 4, y0: -46, x1: 178, y1: 44 } as const
 export const WELL = { x0: 182, y0: -100, x1: 234, y1: 44 } as const
 export const BRIDGE_ROOM = { x0: 240, y0: -46, x1: 414, y1: 44 } as const
 export const SEEN = [LOCK, LIVING, WELL, BRIDGE_ROOM] as const
-/* The ways between them that never shut. */
+/* The ways between them; only the bad night shuts the first (`breach/`). */
 export const WAYS = [{ x0: 178, y0: 20, x1: 182, y1: 44 }, { x0: 234, y0: 20, x1: 240, y1: 44 }] as const
 
 /* Down from the mouth into the lock, and from the landing into the room: where each step begins and how deep it lies; the last one goes on to the wall. */

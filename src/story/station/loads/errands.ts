@@ -63,6 +63,10 @@ export class Errands {
   /* What his hand can reach now: a thing that lies there, or his ship. */
   get reach(): Goal | null {
     const job = this.at.yard?.near(this.at.walker.middle)?.job
+    /* What the bad night has for it goes before all else. */
+    if (job === 'slab' || job === 'haul') {
+      return job
+    }
     /* A gap is for the torch, not for the hand. */
     return (this.there('socket') ? 'socket' : null) ?? this.at.lying.near(this.at.walker.middle, ARM.reach)?.load ?? (this.there('line') ? 'line' : null) ?? (job === undefined || byFlame(job) ? null : job) ?? (this.byRod ? 'rod' : this.byShip ? 'ship' : null)
   }

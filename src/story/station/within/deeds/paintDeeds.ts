@@ -5,6 +5,9 @@ import type { Dyes } from '../../look/yard/inks'
 import type { Spot } from '../../plans/plan'
 import { paintFruit } from '../folk/paintFolk'
 import { PLACES } from '../places.constants'
+import { cupStands } from '../../ball/paintBall'
+import { CUPS, type Knocks } from '../../ball/knocks'
+import { HOLE } from '../../breach/breach.constants'
 import type { Deeds } from './deeds'
 import { FLAME, GARDEN, GLOWS, LANTERNS, LEAK, LEAVES, PETALS, SWITCHES, WET } from './deeds.constants'
 
@@ -14,25 +17,28 @@ export interface Lit { living: number; bridge: number; t: number; dyes: Dyes }
 const dim = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * (0.25 + 0.75 * k)]
 
 /* Up from the bed, a leaf to each side and then the next, all of it swaying a little. */
-export function paintGarden(s: Screen, X: number, Y: number, { grown, pours, kept }: Deeds, { living, t }: Lit): void {
+export function paintGarden(s: Screen, X: number, Y: number, { grown, pours, kept, breach }: Deeds, { living, t }: Lit): void {
+  /* The wind has them, or they hang since. */
+  const [blown, limp] = [breach?.leak ?? 0, kept.breach?.limp === true && blownOut(breach) ? 1 : 0]
   const lit = 0.62 + 0.38 * living
   GARDEN.stems.forEach((x, k) => {
     const own = clamp((grown + 0.7 - hash(k, 21) * 0.6) / (GARDEN.steps + 0.4))
     const tall = 3 + own * (18 + 7 * hash(k, 22))
     for (let j = 0; j < tall; j++) {
       const up = j / 26
-      const i = Math.sin(t * 0.9 + k * 1.7 + up * 2) * up * up * 4 + (hash(k, 23) - 0.5) * j * 0.3
-      const [px, py] = [X + x + i, Y + GARDEN.y - 1 - j]
+      const i = Math.sin(t * 0.9 + k * 1.7 + up * 2) * up * up * 4 + (hash(k, 23) - 0.5) * j * 0.3 + leansBy(x, up, k, blown, limp, t)
+      const [px, py] = [X + x + i, Y + GARDEN.y - 1 - j + limp * up * up * 9]
       s.ink(px, py, dim(LEAVES[0], lit))
       if (j > 2 && j % 5 === (k * 3) % 5) {
         leaves(s, px, py, Math.min(3.4 + (k & 1), (tall - j) * 0.3 + 1.5), lit)
       }
     }
-    const top = Math.sin(t * 0.9 + k * 1.7 + (tall / 26) * 2) * (tall / 26) ** 2 * 4 + (hash(k, 23) - 0.5) * tall * 0.3
+    const top = Math.sin(t * 0.9 + k * 1.7 + (tall / 26) * 2) * (tall / 26) ** 2 * 4 + (hash(k, 23) - 0.5) * tall * 0.3 + leansBy(x, tall / 26, k, blown, limp, t)
+    const low = GARDEN.y + limp * (tall / 26) ** 2 * 9
     const blooms = smooth(1.6, 2.8, grown + hash(k, 24) * 0.5)
     if (blooms > 0) {
-      s.disc(X + x + top, Y + GARDEN.y - tall - 1, 0.6 + blooms * 1.6, dim(PETALS[k % 3], lit))
-      s.ink(X + x + top, Y + GARDEN.y - tall - 1, [255, 246, 200])
+      s.disc(X + x + top, Y + low - tall - 1, 0.6 + blooms * 1.6, dim(PETALS[k % 3], lit))
+      s.ink(X + x + top, Y + low - tall - 1, [255, 246, 200])
     }
     const ripe = smooth(GARDEN.steps - 0.7, GARDEN.steps, grown + (k & 1) * 0.1)
     if (ripe > 0.3 && k % 2 === 0) {
@@ -41,6 +47,14 @@ export function paintGarden(s: Screen, X: number, Y: number, { grown, pours, kep
     }
   })
   can(s, X, Y, pours, kept.grown < GARDEN.steps ? 0.5 + 0.5 * Math.sin(t * 2.4) : 0)
+}
+
+const blownOut = (breach: Deeds['breach']): boolean => breach !== null && breach.phase !== 'none' && breach.leak < 0.5
+
+/* How far a stem goes over to the hole, and beats there; and how it hangs when all is over. */
+function leansBy(x: number, up: number, k: number, blown: number, limp: number, t: number): number {
+  const to = Math.sign(HOLE.x - x) * up * up
+  return to * blown * (13 + 2.5 * Math.sin(t * 19 + k * 2)) + (k % 2 === 0 ? 1 : -1) * limp * up * up * 7
 }
 
 /* A pair of them, broad in the middle and bright at the tips. */
@@ -58,9 +72,12 @@ function leaves(s: Screen, x: number, y: number, long: number, lit: number): voi
 }
 
 /* What stands on the table before the two who eat, and steams. */
-export function paintTable(s: Screen, X: number, Y: number, { t, dyes }: Lit): void {
-  const { x0, x1, y } = PLACES.table
-  for (const [k, x] of [x0 + 4, x1 - 5].entries()) {
+export function paintTable(s: Screen, X: number, Y: number, { t, dyes }: Lit, knocks: Knocks): void {
+  const { y } = PLACES.table
+  for (const [k, x] of CUPS.entries()) {
+    if (!cupStands(x, knocks)) {
+      continue
+    }
     for (let i = -2; i <= 2; i++) {
       s.ink(X + x + i, Y + y - 2, i < 0 ? dyes.pale : dyes.fill)
       s.ink(X + x + i, Y + y - 3, [150, 92, 58])
@@ -104,7 +121,7 @@ function can(s: Screen, X: number, Y: number, pours: number, asks: number): void
 }
 
 /* One lantern more for each thing he gave: they burn also with the lamps out. */
-export function paintLanterns(s: Screen, X: number, Y: number, { lanterns, hung }: Deeds, { t }: Lit): void {
+export function paintLanterns(s: Screen, X: number, Y: number, { lanterns, hung, ball: { knocks }, breach }: Deeds, { t }: Lit): void {
   const { from, to, sags, most, comesS } = LANTERNS
   const at = (q: number): Spot => ({ x: X + mix(from.x, to.x, q), y: Y + from.y + 4 * sags * q * (1 - q) })
   let was = at(0)
@@ -120,7 +137,8 @@ export function paintLanterns(s: Screen, X: number, Y: number, { lanterns, hung 
     const comes = k === lanterns - 1 ? clamp(hung / comesS) : 1
     const pops = comes < 1 ? comes * (1 + 0.5 * Math.sin(comes * Math.PI)) : 1
     const c = GLOWS[k % GLOWS.length]
-    const i = Math.round(Math.sin(t * 1.1 + k * 1.3) * 0.9)
+    const wind = (breach?.leak ?? 0) * Math.sign(HOLE.x - x + X) * (4.5 + 1.5 * Math.sin(t * 15 + k * 2))
+    const i = Math.round(Math.sin(t * 1.1 + k * 1.3) * 0.9 + wind + knocks.swing(x - X))
     const r = 2.6 * pops
     s.disc(x + i, y + 4, r, c)
     s.ink(x + i, y + 1, FRAME[0])

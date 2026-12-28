@@ -36,7 +36,7 @@ export class Eyes {
   private readonly within: { x: number; y: number }
 
   /* `calm`: it goes from the one to the other at a stroke. */
-  constructor(private readonly home: Pick<Plan, 'eyes' | 'near' | 'dock' | 'rests'>, private readonly calm: boolean, readonly zoom = new StationZoom(home, calm)) {
+  constructor(private readonly home: Pick<Plan, 'eyes' | 'near' | 'dock' | 'rests'>, private readonly calm: boolean, readonly zoom = new StationZoom(home, calm), private readonly thrown: { readonly jog: { x: number; y: number } } | null = null) {
     this.out = { ...home.eyes }
     this.first = { ...home.eyes }
     this.within = { ...home.near }
@@ -126,10 +126,10 @@ export class Eyes {
 
   /* The station's place at the picture's left and upper edge, on whole cells of the picture. */
   left(w: number): number {
-    return Math.round((this.x - w / 2 / this.z) * this.z) / this.z
+    return Math.round((this.x + (this.thrown?.jog.x ?? 0) - w / 2 / this.z) * this.z) / this.z
   }
 
   top(h: number): number {
-    return Math.round((this.y - h / 2 / this.z) * this.z) / this.z
+    return Math.round((this.y + (this.thrown?.jog.y ?? 0) - h / 2 / this.z) * this.z) / this.z
   }
 }

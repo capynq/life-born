@@ -9,8 +9,8 @@ const afloat = (x: number): boolean => x > CROSS.from && x < CROSS.to
 
 /* One who lives in the rooms: he goes from one thing to do to the next, on his feet or afloat, and has eyes for who comes by. */
 export class Dweller {
-  x: number
-  y: number
+  x = 0
+  y = 0
   left = false
   phase = 0
   /* Which of the places he is at, or on his way to, and the seconds since he came there. */
@@ -29,6 +29,13 @@ export class Dweller {
   shows = 0
   /* And looks up at a lamp that went out. */
   ups = 0
+  /* The seconds his thanks are seen over his head. */
+  hearts = 0
+  /* How much faster than on other days he walks, and how far he leans over, about his middle or what his hands hold on to. */
+  haste = 1
+  tilt = 0
+  /* What he does in place of all this, for as long as it has him. */
+  led: ((q: Dweller, dt: number) => void) | null = null
   readonly pose: Pose = newPose()
   readonly want: Pose = newPose()
   private stays: number
@@ -37,11 +44,7 @@ export class Dweller {
 
   constructor(readonly id: number, readonly clothes: Clothes, readonly long: boolean, post: number, private readonly salt: number) {
     this.at = post
-    const { x, y, left } = POSTS[post]
-    this.x = x
-    this.y = y
-    this.left = left
-    this.turned = left ? -1 : 1
+    this.put(post)
     this.t = hash(id, salt) * 6
     this.stays = this.longs()
     holds(this.want, POSTS[post].act, this.t, id)
@@ -72,6 +75,18 @@ export class Dweller {
     return this.act !== 'sleep'
   }
 
+  /* He is there already. */
+  put(post: number): void {
+    const { x, y, left } = POSTS[post]
+    Object.assign(this, { at: post, x, y, left, turned: left ? -1 : 1, there: true, t: 0, haste: 1, tilt: 0, led: null })
+  }
+
+  /* Whatever he was at or asleep over, he is on his feet. */
+  wakes(): void {
+    this.eats = this.shows = 0
+    this.y = POSTS[this.at].act === 'sleep' ? FLOORS : this.y
+  }
+
   sends(post: number): void {
     this.at = post
     this.there = false
@@ -87,6 +102,15 @@ export class Dweller {
     this.hops = Math.max(0, this.hops - dt)
     this.quiet = Math.max(0, this.quiet - dt)
     this.ups = Math.max(0, this.ups - dt)
+    this.hearts = Math.max(0, this.hearts - dt)
+    if (this.led !== null) {
+      this.aside *= Math.exp(-dt * 6)
+      this.back *= Math.exp(-dt * 6)
+      this.led(this, dt)
+      eases(this.pose, this.want, dt)
+      this.turned += ((this.left ? -1 : 1) - this.turned) * (1 - Math.exp(-dt * PACE.turns))
+      return
+    }
     const near = him !== null && this.awake && Math.abs(him.y - this.y + 9) < 40 ? him.x - this.x : null
     if (this.there) {
       this.back -= this.back * (1 - Math.exp(-dt * 5))
@@ -138,7 +162,7 @@ export class Dweller {
     const back = !floats && this.yields(near, other)
     this.back += ((back ? 1 : 0) - this.back) * (1 - Math.exp(-dt * 5))
     const slows = back && other !== null && !other.there ? PASSES.slows : 1
-    const step = waits ? 0 : Math.min(Math.abs(gap), dt * slows * (floats ? PACE.floats : PACE.walks))
+    const step = waits ? 0 : Math.min(Math.abs(gap), dt * slows * this.haste * (floats ? PACE.floats : PACE.walks))
     this.x += Math.sign(gap) * step
     this.left = gap === 0 ? this.left : gap < 0
     if (floats) {

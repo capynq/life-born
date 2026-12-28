@@ -39,6 +39,8 @@ export const POSTS: readonly Post[] = [
   { act: 'light', x: 64, y: FLOORS, left: true, least: 1.6, most: 2 },
   { act: 'light', x: 241, y: FLOORS, left: false, least: 1.6, most: 2 },
 ]
+/* Where one floats and plays. */
+export const PLAY = POSTS.findIndex((k) => k.act === 'play')
 /* The last of them are at the switches: there one goes only when a lamp is out. */
 export const LIT_AT = { living: 12, bridge: 13 } as const
 /* Where each of them is when he comes in for the first time: nobody at the same thing as another, and two at one table. */
@@ -59,3 +61,6 @@ export const SHEET = { wide: 17, high: 27, low: 9 } as const
 /* What lies over one who sleeps: how long and how high. */
 export const COVER = { long: 15, high: 5, every: 3.4 } as const
 export const PUFF: RGB = [220, 230, 255]
+
+/* About what height over his soles one leans over, by his middle or by his hands, and how far a head is from there. */
+export const TILTS = { middle: 9, hands: 14, far: 24 } as const

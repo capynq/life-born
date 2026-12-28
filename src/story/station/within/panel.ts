@@ -12,11 +12,14 @@ export class Panel {
   private readonly lit: Uint32Array
   /* How much of each column is open. */
   private readonly shares: Float32Array
+  /* How much of the lamps it has. */
+  private readonly lights: Float32Array
 
   constructor(readonly box: Frame, private readonly night: readonly Lamp[], private readonly lamps: readonly Lamp[]) {
     this.dark = new Uint32Array(box.w * box.h)
     this.lit = new Uint32Array(box.w * box.h)
     this.shares = new Float32Array(box.w)
+    this.lights = new Float32Array(box.w)
   }
 
   *make(lay: (p: Plate) => Generator<void>): Generator<void> {
@@ -43,18 +46,19 @@ export class Panel {
     this.ready = true
   }
 
-  /* `light`: how much of its lamps burns. `front`: up to which column the wall is open; `open`: how far, where it is. */
-  paint(s: Screen, X: number, Y: number, light: number, front: number, open = 1): void {
-    const { box, box: { left, top, w, h }, dark, lit, shares } = this
+  /* `light`: how much of its lamps burns. `front`: up to which column the wall is open; `open`: how far, where it is; `by`: the light of each column, where that is not the same. */
+  paint(s: Screen, X: number, Y: number, light: number, front: number, open = 1, by?: (x: number) => number): void {
+    const { box, box: { left, top, w, h }, dark, lit, shares, lights } = this
     if (!this.ready || front <= left) {
       return
     }
     const whole = open >= 1 && front >= left + w + SWEEP.soft
-    if (whole && (light === 0 || light === 1)) {
+    if (by === undefined && whole && (light === 0 || light === 1)) {
       layCells(s, light === 1 ? lit : dark, box, X, Y)
       return
     }
     for (let i = 0; i < w; i++) {
+      lights[i] = by === undefined ? light : by(left + i)
       shares[i] = whole ? 1 : open * clamp((front - left - i) / SWEEP.soft)
     }
     const [L, T] = [X + left, Y + top]
@@ -62,7 +66,7 @@ export class Panel {
     for (let j = Math.max(0, T); j < Math.min(s.h, T + h); j++) {
       for (let i = x0, o = (j - T) * w + x0 - L; i < x1; i++, o++) {
         const grain = BAYER[((j & 3) << 2) | (i & 3)]
-        const c = grain < light ? lit[o] : dark[o]
+        const c = grain < lights[i - L] ? lit[o] : dark[o]
         if (c !== 0 && grain < shares[i - L]) {
           s.px32[j * s.w + i] = c
         }

@@ -1,5 +1,5 @@
 import { Dissolve } from '../../base/dissolve'
-import { hash, mix, smooth, type RGB } from '../../base/math'
+import { clamp, hash, mix, smooth, type RGB } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import type { Sheet } from '../../globes/globeClient'
 import { paintFace } from '../../land/view/face'
@@ -13,6 +13,10 @@ import { layBridge } from './look/bridge'
 import { layLiving } from './look/living'
 import { layLock } from './look/lockRoom'
 import { layWell } from './look/well'
+import { paintAim, paintBall, paintCups, paintHoop } from '../ball/paintBall'
+import { paintAlarm, paintDoor, paintFlung, paintHearts, paintJet, paintLid, paintRails, paintRock } from '../breach/paintAir'
+import { paintBareTable, paintHole, paintPatch } from '../breach/paintHole'
+import { HOLE } from '../breach/breach.constants'
 import { Panel } from './panel'
 import { GARDEN, VISTA } from './deeds/deeds.constants'
 import { paintGarden, paintGlasses, paintLanterns, paintLeak, paintSwitches, paintTable, paintWheel, type Lit } from './deeds/paintDeeds'
@@ -67,9 +71,16 @@ export class HomeView {
       this.vista(s, X, Y)
     }
     for (const name of ['living', 'well', 'bridge'] as const) {
-      panels[name].paint(s, X, Y, light[name], front)
+      const relit = name === 'living' && !home.breach.bright && !home.breach.open
+      panels[name].paint(s, X, Y, light[name], front, 1, relit ? this.lamps : undefined)
+    }
+    if (front > HOLE.x + 40) {
+      this.wall(s, X, Y, t, calm)
     }
     this.things(s, X, Y, him, t)
+    if (front > HOLE.x + 40) {
+      this.night(s, X, Y, calm)
+    }
     if (front > WAY_OUT.x + WAY_OUT.w + 4) {
       paintSign(s, X, Y, dyes, { near: him === null ? 0 : smooth(LEADS.from, LEADS.to, him.x - INNER.x1), t, at: WAY_OUT })
     }
@@ -81,6 +92,34 @@ export class HomeView {
     paintWorks(s, X, Y, lock, open, calm ? null : t)
     paintLeft(s, X, Y, left, open)
     paintDoors(s, X, Y, lock, dyes, open)
+  }
+
+  private readonly lamps = (x: number): number => this.home.breach.lit(x)
+
+  /* What the rock left in the wall behind them all. */
+  private wall(s: Screen, X: number, Y: number, t: number, calm: boolean): void {
+    const { home: { breach, light: { living } }, dyes } = this
+    if (breach.phase === 'none') {
+      return
+    }
+    paintLid(s, X, Y, breach)
+    if (breach.open || breach.shutS < 0.5) {
+      paintHole(s, X, Y, breach.salt, { t, hot: clamp(1 - breach.t / 4) })
+    }
+    if (!breach.old) {
+      paintRock(s, X, Y, breach, calm)
+      paintRails(s, X, Y, breach)
+    }
+    paintPatch(s, X, Y, breach, { t: breach.t, light: living, grown: breach.old, dyes })
+  }
+
+  /* What flies through the room, and the light it has. */
+  private night(s: Screen, X: number, Y: number, calm: boolean): void {
+    const { home: { breach, flung }, dyes } = this
+    paintDoor(s, X, Y, breach)
+    paintFlung(s, X, Y, flung, dyes)
+    paintJet(s, X, Y, breach, calm)
+    paintAlarm(s, X, Y, breach, calm)
   }
 
   /* The world he turned the window to, and the one before it on its way out. */
@@ -102,11 +141,17 @@ export class HomeView {
     if (front > GARDEN.x + 20) {
       paintLanterns(s, X, Y, deeds, lit)
       paintGarden(s, X, Y, deeds, lit)
-      paintTable(s, X, Y, lit)
+      if (this.home.breach.bare) {
+        paintBareTable(s, X, Y)
+      } else {
+        paintTable(s, X, Y, lit, deeds.ball.knocks)
+      }
+      paintCups(s, X, Y, deeds.ball.knocks, this.dyes)
       paintSwitches(s, X, Y, lit, front)
     }
     if (front > PLACES.wheel.x + 20) {
       paintWheel(s, X, Y, deeds)
+      paintHoop(s, X, Y, deeds.ball.hoop, false, this.home.calm)
     }
     if (front > PLACES.chair.x + 40) {
       paintGlasses(s, X, Y, lit)
@@ -115,19 +160,29 @@ export class HomeView {
     for (let depth = 0; depth < 3; depth++) {
       for (const q of folk.all) {
         if ((q.back > 0.5 ? 0 : q.there ? 1 : 2) === depth) {
-          this.folk.paint(s, X, Y, q, front, light[roomAt(q.x)])
+          this.folk.paint(s, X, Y, q, front, q.led === null ? light[roomAt(q.x)] : Math.max(0.85, light[roomAt(q.x)]))
+          paintHearts(s, X + q.x, Y + q.y - 27, q.hearts, this.dyes, this.home.calm)
         }
       }
     }
     if (front > PLACES.wheel.x + 20) {
       paintLeak(s, X, Y, deeds, lit, him)
-      deeds.ball.paint(s, X, Y, this.dyes)
+      if (!deeds.ball.his && deeds.ball.lost === 0) {
+        paintBall(s, X, Y, deeds.ball, this.dyes)
+      }
+      paintHoop(s, X, Y, deeds.ball.hoop, true, this.home.calm)
     }
   }
 
   /* What he has in his hand, before him. */
   hand(s: Screen, X: number, Y: number, him: Spot, left: boolean): void {
-    if (this.home.deeds.fruit) {
+    const { deeds: { ball }, throws } = this.home
+    if (ball.his) {
+      if (throws.aims) {
+        paintAim(s, X, Y, ball, throws)
+      }
+      paintBall(s, X, Y, ball, this.dyes)
+    } else if (this.home.deeds.fruit) {
       paintFruit(s, X + Math.round(him.x) + (left ? -6 : 6), Y + Math.round(him.y) - 1, 1)
     }
   }
