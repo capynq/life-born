@@ -2,6 +2,7 @@ import { smooth, type RGB } from '../base/math'
 import type { Screen } from '../base/screen'
 import { WARM } from '../hints/film/film.constants'
 import { rowsAt } from '../hints/keycap'
+import { DONE } from '../scan/scan.constants'
 import { lay, STAGE } from './thought/cloud'
 import { HOT, jagged, put } from './thought/shape'
 
@@ -9,6 +10,7 @@ const TIP = ['#...', '##..', '###.', '####', '###.', '##..', '#...']
 const TIP_C: RGB = [255, 220, 120]
 /* Between the two pictures, how round their corners are, and how strong their rims. */
 const TILE = { apart: 9, round: 6, rim: [150, 162, 204] as RGB, a: 0.75 } as const
+const TICK = { dim: 0.45, in: 5, r: 7, back: [14, 18, 34] as RGB } as const
 const MARK = { step: 5, down: 23, r: 1.2, off: [92, 100, 128] as RGB } as const
 /* So far up and down from its middle anything of it is painted, with its light. */
 export const SIGN = { high: 42 } as const
@@ -24,6 +26,8 @@ export interface Shown {
   pics: readonly [Screen, Screen]
   /* It can not wait: its edge has teeth. */
   hard: boolean
+  /* The first of the two is done. */
+  half: boolean
   calm: boolean
 }
 
@@ -77,8 +81,16 @@ export function paintUnder(p: Screen, [goal, gain]: Shown['pics'], x: number, y:
   tile(p, gain, Math.round(x + TILE.apart / 2), top, TILE.rim, a)
 }
 
+/* What is done steps back, with a small hook on its corner. */
+function ticked(p: Screen, pic: Screen, x0: number, y0: number, a: number): void {
+  tile(p, pic, x0, y0, TILE.rim, a * TICK.dim)
+  const [x, y] = [x0 + STAGE.w - TICK.in, y0 + STAGE.h - TICK.in]
+  p.disc(x, y, TICK.r, TICK.back, a)
+  rowsAt(p, DONE.rows, x - 4, y - 3, DONE.c, a)
+}
+
 /* What he goes for and what it will do, side by side and still. When it came true they fold into a star. */
-export function paintSign(p: Screen, { x, y, a, marks, glad, pics: [goal, gain], hard, calm }: Shown): void {
+export function paintSign(p: Screen, { x, y, a, marks, glad, pics: [goal, gain], hard, half, calm }: Shown): void {
   const top = Math.round(y - STAGE.h / 2)
   const right = Math.round(x + TILE.apart / 2)
   const left = Math.round(x - TILE.apart / 2) - STAGE.w
@@ -101,8 +113,13 @@ export function paintSign(p: Screen, { x, y, a, marks, glad, pics: [goal, gain],
     jagged([], 1, TEETH)
     put(p, x, y, 'jagged', a)
   }
-  tile(p, goal, left, top, hard ? HOT : TIP_C, a)
-  tile(p, gain, right, top, glad > 0 ? WARM : TILE.rim, a)
+  const next = hard ? HOT : TIP_C
+  if (half) {
+    ticked(p, goal, left, top, a)
+  } else {
+    tile(p, goal, left, top, next, a)
+  }
+  tile(p, gain, right, top, glad > 0 ? WARM : half ? next : TILE.rim, a)
   rowsAt(p, TIP, Math.round(x - 2), Math.round(y - 3), TIP_C, a)
   if (marks === null) {
     return

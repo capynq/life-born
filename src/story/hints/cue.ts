@@ -6,7 +6,7 @@ import type { Variant } from './film/films'
 import type { Key, Sign } from './hints.constants'
 
 /* What a hint can show, each an act of the pilot's own hand. */
-export type Act = 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'give' | 'stow' | 'aboard' | 'sleep' | 'lift' | 'rise' | 'out' | 'scan' | 'spring' | 'over' | 'lay' | 'whole' | 'map' | 'leap' | 'read' | 'melt' | 'haul' | 'cling' | 'douse' | 'fling' | 'skim' | 'turn' | 'dock' | 'visit' | 'line' | 'reel' | 'rod' | 'crack' | 'lead' | 'steer' | 'brake' | 'bound' | 'dismount' | 'shock' | 'aside' | 'mend' | 'unmask' | 'sail'
+export type Act = 'light' | 'go' | 'land' | 'walk' | 'take' | 'set' | 'weld' | 'scoop' | 'give' | 'stow' | 'aboard' | 'sleep' | 'lift' | 'rise' | 'out' | 'scan' | 'spring' | 'over' | 'lay' | 'whole' | 'map' | 'leap' | 'read' | 'melt' | 'haul' | 'cling' | 'douse' | 'fling' | 'skim' | 'turn' | 'dock' | 'visit' | 'line' | 'reel' | 'rod' | 'crack' | 'lead' | 'steer' | 'brake' | 'bound' | 'dismount' | 'shock' | 'aside' | 'mend' | 'unmask' | 'sail' | 'burn'
 
 /* The one of the four keys that leads there. */
 export type Toward = 'w' | 'a' | 's' | 'd'
@@ -88,6 +88,8 @@ export interface Talk {
   readonly him?: (Spot & { half: number }) | null
   /* Whether a tip stands before him, so that nothing else speaks by itself; `rests`: it is only the quiet after one; `urgent`: it can not wait, and a thought gives way to it. */
   tipped(on: boolean, rests?: boolean, urgent?: boolean): void
+  /* The room its key or moving picture takes, for what else is shown to keep clear of. */
+  hint?: Body | null
 }
 
 export interface Tells {

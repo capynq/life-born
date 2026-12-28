@@ -118,7 +118,7 @@ describe('a star she comes to', () => {
 
   test('what she knows and what her ship can do outlive the page', () => {
     const chart = new Chart()
-    chart.keep(noteOf({ cradle: found.cradle, since: found.since, turn: null, facts: found.facts, finds: new Finds(noFinds({ slot: 2, moon: -1, spot: 7 }), new Lore()), dead: false, year: 8, on: found.cradle.wet, peopled: () => false }, undefined))
+    chart.keep(noteOf({ cradle: found.cradle, since: found.since, turn: null, facts: found.facts, finds: new Finds(noFinds({ slot: 2, moon: -1, spot: 7 }), new Lore()), dead: false, year: 8, on: found.cradle.wet, peopled: () => false, lakes: () => null }, undefined))
     chart.read(77, [false, true], 9)
     const needs = new Needs()
     const flight = new Flight(flownSystem(found), needs)
@@ -147,7 +147,7 @@ describe('a star she comes back to', () => {
     finds.take(ground, 11)
     finds.tell('hull')
     const chart = new Chart()
-    chart.keep(noteOf({ cradle, since, turn: 1.25, facts: found.facts, finds, dead: false, year: 8, on: -1, peopled: () => false }, undefined))
+    chart.keep(noteOf({ cradle, since, turn: 1.25, facts: found.facts, finds, dead: false, year: 8, on: -1, peopled: () => false, lakes: () => null }, undefined))
     return { chart, finds }
   }
 

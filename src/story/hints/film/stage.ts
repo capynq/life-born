@@ -3,6 +3,7 @@ import { Screen } from '../../base/screen'
 import type { Toward } from '../cue'
 import type { Load } from '../../hands/things/load'
 import type { Drawn } from '../../station/view/sprites'
+import { OPEN, type Told } from '../../rounds/told'
 import type { Role } from '../../village/roles/role'
 import { paintMark, paintPointer } from '../../paint/pointer'
 import { STAGE } from './film.constants'
@@ -30,6 +31,8 @@ export class Stage {
   toward: Toward = 'd'
   /* In a thought the key of its deed is shown: whether his hands work by the keys, and that nothing may move. */
   keys: { readonly byKeys: boolean; readonly calm: boolean } | null = null
+  /* What a look told of a world. */
+  told: Told = OPEN
   private span: Span = [0, 1]
   private before: Span | null = null
 

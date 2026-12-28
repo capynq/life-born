@@ -2,13 +2,13 @@ import type { Screen } from '../../base/screen'
 import type { Flight } from '../../flight/flight'
 import type { Input } from '../../flight/input'
 import type { Finds } from '../../hands/finds'
-import { FRAME, SHEET } from '../../hints/film/film.constants'
-import { placeOf } from '../../hints/film/reel'
+import { sheetAt } from '../../hints/film/reel'
 import type { Body } from '../../hints/near/clear'
 import { Card } from '../card/card'
 import { PLACES, SILL } from '../dash.constants'
 import { ASK } from './answer.constants'
-import { Answers, gaugeAt, type Told } from './answers'
+import { Answers, gaugeAt } from './answers'
+import type { Told } from './asks'
 import type { Guide } from './guide'
 import { Marks } from './marks'
 import { paintLit, paintMarks } from './paintAnswer'
@@ -49,9 +49,7 @@ export class Voice {
       return null
     }
     const { lens } = this.flight
-    const { x, y } = placeOf(lens, this.foot(lens))
-    const half = SHEET.w / 2 + FRAME.tail
-    return { x: x + SHEET.w / 2, y: y + SHEET.h + FRAME.tail, half, high: SHEET.h + FRAME.tail * 2 }
+    return sheetAt(lens, this.foot(lens))
   }
 
   /* She is not before him now, and comes back silent. */
@@ -65,7 +63,7 @@ export class Voice {
     this.t += dt
     answers.flies(input, pilot.goal !== null)
     if (input.took(ASK)) {
-      answers.next(input)
+      answers.press(input)
     }
     /* The button beside her gauges tells its key where a card would stand. */
     if (this.chart.over) {

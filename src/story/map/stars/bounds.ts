@@ -17,7 +17,7 @@ const { rows: STARS, c: STAR_INK } = SIGNS.stars
 const ARROW = PICTURES.from.rows.map((r) => [...r].reverse().join(''))
 const HEART = FINDS.reach * 2 + 1
 
-/* How far she can go, as a dotted ring about her star; and as long as she cannot leap at all, beside her what bars it. */
+/* How far she can go, as a dotted ring about her star; and once he tried a star while she cannot leap at all, beside her what bars it. */
 export class Bounds {
   private readonly asked = new Soft(0, BOUNDS.eager)
   private left = 0
@@ -32,7 +32,7 @@ export class Bounds {
 
   /* `open`: the map is before him, and is read. */
   step(dt: number, open: boolean): void {
-    if (open) {
+    if (open && this.left > 0) {
       this.heart?.step(dt)
     }
     this.left -= dt
@@ -50,8 +50,8 @@ export class Bounds {
     for (const to of beyond) {
       this.out(s, at, to, r, much)
     }
-    if (heart !== null) {
-      this.lacks(s, heart, at, her, a * mix(BOUNDS.row, 1, asked))
+    if (heart !== null && asked > 0.03) {
+      this.lacks(s, heart, at, her, a * asked)
     }
   }
 

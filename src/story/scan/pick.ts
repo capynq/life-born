@@ -23,6 +23,9 @@ export interface Sight {
   meant?: boolean
   /* Whether a place about its middle belongs to it. */
   cover?(dx: number, dy: number): boolean
+  /* It has told all after so many seconds, where that is sooner than elsewhere; and the rounds of its world take the place of its drawing then. */
+  part?: number
+  rounds?: boolean
   /* The upper edge of the disc it lies on, which its drawing stands clear of. */
   top?: number
   /* What this part of her still needs to grow. */

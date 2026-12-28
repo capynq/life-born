@@ -8,6 +8,7 @@ import type { World } from '../../system/storySystem'
 import type { Lens } from '../../view/lens'
 import { signAt } from '../../view/whole'
 import { FAR_INK } from '../space'
+import { Wake } from './wake'
 import { HERS, HULL, LOOK, POST } from './whole.constants'
 
 /* What she knows to be on a world. */
@@ -33,7 +34,11 @@ function ring(s: Screen, x: number, y: number, r: number, c: RGB, a: number): vo
 export class WholePaint {
   private readonly letters = new Letters()
 
-  constructor(private readonly flight: Flight) {}
+  readonly wake: Wake
+
+  constructor(private readonly flight: Flight) {
+    this.wake = new Wake(flight)
+  }
 
   /* How much of all this is there; the star map takes it away again. */
   private get share(): number {
@@ -111,6 +116,7 @@ export class WholePaint {
     if (a <= 0) {
       return
     }
+    this.wake.paint(s, x, y, a)
     s.glow(x, y, HERS.glow, HERS.c, 0.3 * a, 6)
     ring(s, x, y, HERS.r, HERS.c, 0.8 * a)
     const c = Math.cos(heading)

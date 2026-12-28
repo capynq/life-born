@@ -510,7 +510,7 @@ describe('the map', () => {
     const shut = map.lights.find((l) => !l.open && map.at(l).x > 0 && map.at(l).x < 720 && map.at(l).y > 0 && map.at(l).y < 400) as Light
     pointAt(r, shut)
     expect(map.on).toBe(shut)
-    expect(acts()).toEqual([])
+    expect(acts()).toEqual(['read'])
     expect(r.done).not.toContain('leap')
     expect(leapTo(r, to)).toBe(true)
     expect(r.done).toContain('leap')

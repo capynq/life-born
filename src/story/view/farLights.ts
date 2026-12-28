@@ -1,5 +1,6 @@
-import { clamp, smooth } from '../base/math'
+import { smooth } from '../base/math'
 import type { StorySystem, World } from '../system/storySystem'
+import { clearOf, type Picture } from './clear'
 import type { Lens } from './lens'
 
 /* A world, or the sun for null, that is out of the picture: where on its edge it shines. */
@@ -19,20 +20,15 @@ export interface FarLight {
 }
 
 const EDGE_PX = 9
-const SILL = { high: 36, from: 116, to: 146 }
-/* The keys stand in the corner above. */
-const KEYS = { low: 32, from: 285, to: 325 }
 const HIT = 12
 /* A moon's light stands so far from its planet's, and fades as its planet goes so many cells out of the picture. */
 const MOON = { apart: 14, fades: 60 }
 
-/* Where the way to a place out of the picture leaves it, clear of the keys and of her sill. */
-export function edgeOf({ w, h }: Pick<Lens, 'w' | 'h'>, wx: number, wy: number): { x: number; y: number } {
-  const dx = wx - w / 2
-  const dy = wy - h / 2
-  const f = Math.min((w / 2 - EDGE_PX) / Math.max(1, Math.abs(dx)), (h / 2 - EDGE_PX) / Math.max(1, Math.abs(dy)))
-  const x = Math.round(w / 2 + dx * f)
-  return { x, y: Math.round(clamp(h / 2 + dy * f, EDGE_PX + KEYS.low * (1 - smooth(KEYS.from, KEYS.to, x)), h - EDGE_PX - SILL.high * (1 - smooth(SILL.from, SILL.to, Math.abs(x - w / 2))))) }
+/* Where the way to a place out of the picture leaves it, clear of all that stands at its rim, for a mark so large. */
+export function edgeOf(l: Picture, wx: number, wy: number, r: number = EDGE_PX): { x: number; y: number } {
+  const [dx, dy] = [wx - l.w / 2, wy - l.h / 2]
+  const f = Math.min((l.w / 2 - r) / Math.max(1, Math.abs(dx)), (l.h / 2 - r) / Math.max(1, Math.abs(dy)))
+  return clearOf(l, l.w / 2 + dx * f, l.h / 2 + dy * f, r)
 }
 
 /* Worlds out of the picture still shine as bright stars at its edge, there where they are, so one can always find them and click them. A moon does while its planet is in the picture; the planet's light stands for both later, unless she looks for that moon. */

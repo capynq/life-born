@@ -6,12 +6,15 @@ import type { Act, Waits } from '../hints/cue'
 import type { GroundCues } from '../hints/groundCues'
 import { GROUND_CUE } from '../hints/hints.constants'
 import { nearestThing } from '../hints/near/about'
+import type { Body } from '../hints/near/clear'
 import { kindOf } from '../land/ground/groundWorld'
+import { isBall } from '../hands/things/load'
 import type { Cell } from '../land/here'
 import { himAt } from '../station/reach/lies'
 import { Edge } from './edge'
 import { aimOf, isBerth, liesOf, type Lies } from './where/goal'
 import { fliesOn, isDark, knownOf, worldKey, YARD, type About } from './known'
+import { mendsFirst } from './firstMending'
 import { Gesture } from './gesture'
 import { Ready } from './thought/ready'
 import { inSpace, onGround } from './where/calls'
@@ -24,7 +27,7 @@ import { leadsTo, type WishId } from './wishes'
 import { isGarb } from '../suit/suit.constants'
 import type { TellingPorts, Where } from '../play/telling'
 
-const LACKS: Partial<Record<WishId, Lack>> = { mend: 'iron', air: 'water' }
+const LACKS: Partial<Record<WishId, Lack>> = { mend: 'iron', air: 'water', sow: 'water' }
 
 /* What may lie on a ground for him, and the thing it is; and which of them a wish is for. */
 const LYING = { eye: GROWTHS.eye.piece, jump: GROWTHS.jump.piece, mask: 'mask', cloak: 'cloak' } as const satisfies Record<string, Load>
@@ -68,6 +71,10 @@ export class Aims {
     return this.wish.thinking
   }
 
+  get stands(): Body | null {
+    return this.wish.stands
+  }
+
   get waits(): Waits {
     return this.wish.presses ? 'now' : this.wish.speaks
   }
@@ -82,21 +89,38 @@ export class Aims {
     return now === null || stop !== null || leadsTo(now, act, { down, here: down && this.here })
   }
 
-  /* The iron he goes for: what is in sight; and while she can not fly on, whatever lies on this ground, however far. */
+  /* The iron he goes for: what is in sight; at his first mending also what is a walk away; and while she can not fly on, whatever lies on this ground, however far. */
   private get iron(): Cell | null {
-    const { irons } = this.ground
-    return irons.next ?? (fliesOn(this.at.land.ports.needs) ? null : irons.far)
+    const { ground: { irons }, at: { land: { ports: { needs } } }, ports: { finds: { lore } } } = this
+    return irons.next ?? (!fliesOn(needs) ? irons.far : mendsFirst(lore, needs) ? irons.reach : null)
   }
 
   private get lies(): Lies {
     const { wish: { id }, about, iron, ground: { shore } } = this
     const piece = this.pieces.get(FOR[id ?? 'old'] ?? 'eye') ?? null
-    return id === null ? { cell: null, here: false } : liesOf(id, about, { shore, iron, piece })
+    return id === null ? { cell: null, here: false } : liesOf(id, about, { shore, iron, piece, hopes: id === 'sow' && this.hopes })
+  }
+
+  /* Life would take on the world he is down on. */
+  private get hopes(): boolean {
+    const { at: { land }, ports: { scene: { rounds, flight: { system } } } } = this
+    const key = land.works.bench.yard.key
+    return key !== null && rounds?.hoping('sow').some((w) => w.moon === key.moon && system.facts.planets[w.planet].slot === key.slot) === true
   }
 
   /* What he wishes for can be had on this ground, or he bears it already. */
   private get here(): boolean {
     return this.lies.here
+  }
+
+  /* He did what the first of its pictures shows: she is where she can come down, or he bears what he went for. */
+  private get half(): boolean {
+    const { at: { land: { phase, ports: { needs }, works: { hands: { held, spots } } }, down, touch }, wish: { id } } = this
+    if (id === 'ground') {
+      return down || touch.ringed !== null
+    }
+    const kind = down && phase !== 'none' ? held.item?.kind : undefined
+    return id === 'air' ? kind !== undefined && isBall(kind) : id === 'mend' && down && (kind === 'iron' || needs.hold.length > 0 || spots.seams.some((k) => k.left > 0))
   }
 
   step(dt: number, moment: Moment): void {
@@ -109,7 +133,7 @@ export class Aims {
     this.spells.night(down ? worldKey(this.at.land) : null, isDark(this.at.land), this.at.land.phase === 'foot')
     this.asked()
     const { thinking, glad } = wish
-    wish.step(dt, { ...moment, quiet: moment.quiet && ready.done, away: this.bare > BARE })
+    wish.step(dt, { ...moment, quiet: moment.quiet && ready.done, away: this.bare > BARE, half: this.half })
     this.says(dt, thinking, glad)
     if (post?.out === true && post.yard !== null && lore.times(YARD) === 0) {
       lore.did(YARD)
@@ -261,6 +285,6 @@ export class Aims {
   paint(s: Screen): void {
     this.p = { w: s.w, h: s.h }
     this.edge.paint(s)
-    this.wish.paint(s, this.him)
+    this.wish.paint(s, this.him, this.ports.scene.rounds?.shown)
   }
 }

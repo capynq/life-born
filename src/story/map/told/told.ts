@@ -6,9 +6,10 @@ import type { Needs } from '../../flight/needs'
 import { NAMES } from '../../dash/answer/answer.constants'
 import { paintBack } from '../../hints/paintHints'
 import { Letters } from '../../scan/letters'
-import { RING, RING_INK, TOLD } from '../map.constants'
+import { RING, RING_INK, TOLD, WORD } from '../map.constants'
 import { paintRing } from '../paintLights'
 import type { Spot } from '../stars/room'
+import type { Body } from '../../hints/near/clear'
 
 /* One word at a place of the picture, or none where something else tells it; a `star` has a ring about it. */
 export interface Word {
@@ -36,13 +37,28 @@ export class Told {
     this.share.step(next === null ? 0 : 1, dt)
   }
 
+  /* The word at a star, while it stands there. */
+  body(wide: number): Body | null {
+    const { now, letters } = this
+    if (now === null || now.word === '' || this.share.x < 0.03) {
+      return null
+    }
+    const { x, y } = this.spot(now, wide)
+    return { x, y: y + WORD.high, half: letters.wide(now.word) / 2 + WORD.wide, high: 2 * WORD.high }
+  }
+
+  private spot({ word, at, under = false }: Word, wide: number): Spot {
+    const half = this.letters.wide(word) / 2
+    return { x: clamp(at.x, half + TOLD.edge, wide - half - TOLD.edge), y: under || at.y - TOLD.over < TOLD.edge ? at.y + TOLD.over : at.y - TOLD.over }
+  }
+
   paint(s: Screen, a: number): void {
     const { now, letters } = this
     const f = clamp(this.share.x) * a
     if (now === null || f < 0.03) {
       return
     }
-    const { word, at, star, under = false } = now
+    const { word, at, star } = now
     if (star) {
       paintRing(s, at.x, at.y, RING.r + (1 - this.share.x) * RING.opens, RING_INK, f * TOLD.ring)
     }
@@ -50,9 +66,8 @@ export class Told {
       return
     }
     const half = letters.wide(word) / 2
-    const x = clamp(at.x, half + TOLD.edge, s.w - half - TOLD.edge)
-    const y = under || at.y - TOLD.over < TOLD.edge ? at.y + TOLD.over : at.y - TOLD.over
-    paintBack(s, x, y + 1, half + 8, 9, f)
+    const { x, y } = this.spot(now, s.w)
+    paintBack(s, x, y + 1, half + WORD.wide, WORD.high, f)
     letters.paint(s, word, Math.round(x - half), Math.round(y - 5), TOLD.ink, f)
   }
 }

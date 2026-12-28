@@ -32,6 +32,8 @@ export const TAIL: number = 9
 
 /* Over the place they belong to, how wide in cells, how far aside a hint stands, and how clear while he bears the piece, and how near its middle may come to the sides, the top and the foot of the picture; and about the drawing of the part itself. */
 export const OVER = { up: 32, r: 17, aside: 42, borne: 0.8, side: 28, top: 20, foot: 34 } as const
+/* The dots under a thing that was read: seconds they are seen, come and go, and the new one glows; how far from its rim and at the least and most from its middle. */
+export const SEAT = { shows: 3, fades: 0.3, hot: 0.9, off: 8, least: 17, most: 40 } as const
 export const ROUND_HOLO = { r: 30, piece: 40 } as const
 
 /* Land that lies this near a mark is it, in cells of the map. Marks of a kind stand so far apart, between these shares of the way from pole to pole; so many places are tried. `beds`: the places the old ship may lie in. */

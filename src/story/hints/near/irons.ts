@@ -26,6 +26,11 @@ export class Irons {
     return this.within(GROUND_CUE.sees, (k) => !this.cut.includes(k))
   }
 
+  /* The nearest he would walk to rather than fly on with parts still hurt. */
+  get reach(): Thing | null {
+    return this.within(GROUND_CUE.reach, (k) => !this.lost.has(k))
+  }
+
   /* The nearest on all this ground, in sight or not. */
   get far(): Thing | null {
     return this.within(Infinity, (k) => !this.lost.has(k))

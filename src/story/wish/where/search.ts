@@ -1,5 +1,4 @@
 import type { PlanetClass } from '../../../systems/types'
-import type { Need } from '../../flight/needs'
 import type { GlobeClient } from '../../globes/globeClient'
 import { rigPrepsOf } from '../../globes/rigPreps'
 import { PLACED } from '../../glint/glint.constants'
@@ -11,6 +10,7 @@ import type { Lack, Stood } from '../../hands/yard/trodden'
 import { realCell } from '../../land/edge/spots'
 import { canLand, kindOf } from '../../land/ground/groundWorld'
 import { comesTo, MAP, placeOf } from '../../land/spot'
+import { lakesOf, waterOf } from '../../rounds/facts'
 import { TELL, type Tell } from '../../scan/space/space.constants'
 import { COLD, tellOf, WET } from '../../scan/space/tells'
 import type { FlightScene } from '../../play/flightScene'
@@ -37,7 +37,6 @@ interface Facts {
   tell: Tell
 }
 
-const NEED: Record<Lack, Need> = { iron: 'hull', water: 'air' }
 const NOWHERE: Sought = { to: null, known: false }
 /* One sees from afar that nobody would go there. */
 const HARSH: ReadonlySet<PlanetClass> = new Set(['lava', 'greenhouse'])
@@ -67,6 +66,13 @@ export class Search {
       this.last[lack] = { to, known: known !== null }
     }
     return this.last[lack]
+  }
+
+  /* The nearest of those worlds, by the place on it that has it. */
+  on(lack: Lack, all: readonly World[], now: World | Found | 'other'): World | Found | null {
+    const to = now === 'other' ? null : now
+    const w = this.nearest(all, to)
+    return w === null ? null : this.placed(lack, w, to)
   }
 
   /* Where he may find what he has no word of yet. */
@@ -111,17 +117,23 @@ export class Search {
     return all.reduce<World | null>((k, w) => (k === null || off(w) < off(k) ? w : k), null)
   }
 
-  private told(lack: Lack, w: World): boolean {
-    return this.scanned(w) && this.of(w).tell.use === NEED[lack]
+  /* Water as her light would tell it, of a world she has not looked at only what one sees from afar. */
+  private water(w: World): boolean | null {
+    return waterOf(w, this.scanned(w) ? lakesOf(this.ports.globes, w.id) : null)
   }
 
-  /* The places of a world he knows to have it: those her light or her eye tells of, less the bare ones, and where he saw some himself; only such as turn to where she can come down on them. */
+  private told(lack: Lack, w: World): boolean {
+    return this.scanned(w) && (lack === 'water' ? this.water(w) === true : this.of(w).tell === TELL.iron)
+  }
+
+  /* The places of a world he knows to have it: those her light or her eye tells of, and the seas one sees from afar, less the bare ones, and where he saw some himself; only such as turn to where she can come down on them. */
   private cells(lack: Lack, w: World): number[] {
     const { globes, scene: { flight: { needs } } } = this.ports
     const grounds = this.grounds(w)
     const cellsOf = (list: 'has' | 'bare'): number[] => grounds.filter((k) => k[list]?.includes(lack) === true).map((k) => realCell(k.spot))
     const bare = cellsOf('bare')
-    const read = this.told(lack, w) || (needs.grown.has('eye') && this.scanned(w))
+    const blue = lack === 'water' && this.water(w) === true
+    const read = blue || this.told(lack, w) || (needs.grown.has('eye') && this.scanned(w))
     const places = read ? globes.placesOn(w.id).filter((k) => k.kind === lack && bare.every((q) => mapWay(k.cell, q, MAP.cols) > PLACE.near)).map((k) => k.cell) : []
     const open = places.filter((cell) => comesTo(cell) < PLACED.rim)
     return open.length > 0 ? open : cellsOf('has').filter((cell) => comesTo(cell) < PLACED.rim)
@@ -136,8 +148,8 @@ export class Search {
     const fresh = all.filter((w) => !this.stood(w))
     const mild = fresh.filter((w) => !HARSH.has(w.cls))
     const looks = (cls: ReadonlySet<PlanetClass>) => (w: World): boolean => w.moon < 0 && cls.has(w.cls)
-    const rock = (w: World): boolean => this.scanned(w) && (this.of(w).tell === TELL.rock || (lack === 'water' && w.cls === 'barren'))
-    const first = lack === 'water' ? [mild.filter(looks(WET)), mild.filter(looks(COLD))] : [mild.filter((w) => !rock(w) && (w.parent === null || !fresh.includes(w.parent)))]
+    const rock = (w: World): boolean => (lack === 'water' ? this.water(w) === false : this.scanned(w) && this.of(w).tell === TELL.rock)
+    const first = lack === 'water' ? [mild.filter(looks(WET)), mild.filter((w) => !rock(w) && looks(COLD)(w))] : [mild.filter((w) => !rock(w) && (w.parent === null || !fresh.includes(w.parent)))]
     for (const some of [...first, mild.filter((w) => !rock(w)), fresh]) {
       if (some.length > 0) {
         return this.nearest(some, now)

@@ -2,7 +2,7 @@ import { ANSWER } from '../dash/answer/answer.constants'
 import type { Act } from '../hints/cue'
 import { isFirstMending } from './firstMending'
 
-export type WishId = 'air' | 'fuel' | 'wound' | 'dusk' | 'ground' | 'mend' | 'up' | 'people' | 'mask' | 'cloak' | 'old' | 'station' | 'yard' | 'leap' | 'star' | 'look'
+export type WishId = 'air' | 'fuel' | 'wound' | 'dusk' | 'ground' | 'mend' | 'up' | 'people' | 'mask' | 'cloak' | 'old' | 'station' | 'yard' | 'leap' | 'sow' | 'wait' | 'star' | 'look'
 
 export type Garbed = 'none' | 'seen' | 'had'
 
@@ -21,8 +21,11 @@ export interface Known {
   water: boolean
   /* She stands on a ground, or hangs low over it. */
   down: boolean
-  /* He may know that people live on this world. */
+  /* He may know that people live on this world, or read of them on another here. */
   people: boolean
+  /* A world here that he looked at would bear life if he brought it; or life grows on one, and nobody lives there yet. */
+  sow: boolean
+  grows: boolean
   /* The old ship's world is known, or her lens is in her hold and she is ripe for it; and she has her eye. */
   old: boolean
   eye: boolean
@@ -39,6 +42,8 @@ export interface Known {
   /* Something here was not looked at yet; and he has read something new since he wished to. */
   fresh: boolean
   looked: boolean
+  /* The star is near its end: nothing comes of its worlds any more. */
+  ends: boolean
   /* A mark on him that does not go by itself; and it grows dark while he is out, on a ground where something comes with it. */
   wound: boolean
   dark: boolean
@@ -90,9 +95,12 @@ export const presses = (id: WishId): boolean => PRESSES.has(id)
 export const WISHES: readonly Wish[] = [
   { id: 'ground', done: did('land'), can: always, serves: DOWN, below: true },
   { id: 'up', done: did('rise'), can: always, serves: AWAY, below: false },
-  { id: 'people', done: did('visit'), can: (k) => k.down && k.people, serves: ['visit'], below: true },
+  { id: 'people', done: did('visit'), can: (k) => k.people, serves: ['visit'], below: true },
   { id: 'mask', done: (k) => k.mask === 'had', can: (k) => k.down && k.mask === 'seen', serves: ['take'], below: true },
   { id: 'cloak', done: (k) => k.cloak === 'had', can: (k) => k.down && k.cloak === 'seen', serves: ['visit', 'take'], below: true },
+  /* Nobody lives here: until he has met the first people he makes a world of his own ready for one. */
+  { id: 'sow', done: (k) => k.grows || k.people, can: (k) => k.sow && !k.fresh && k.times('visit') === 0, serves: [], below: true },
+  { id: 'wait', done: (k) => k.people, can: (k) => k.grows && !k.fresh && k.times('visit') === 0, serves: ['aboard', 'sleep'], below: true },
   { id: 'old', done: (k) => k.eye, can: (k) => k.old, serves: PARTED, below: true },
   { id: 'station', done: (k) => k.station === 'had', can: (k) => k.station === 'seen' && !k.yard, serves: ['dock'], below: false },
   { id: 'yard', done: (k) => k.station === 'had', can: (k) => k.station === 'seen' && k.yard, serves: ['dock'], below: false },
@@ -138,11 +146,15 @@ function handOf(k: Known): Wish | null {
 /* She is hurt, and can not fly on safely or has the iron before her. */
 const urgent = (k: Known): boolean => k.times('land') > 0 && k.hurt > 0 && (k.iron === 'sight' || (!k.flies && k.iron !== 'none'))
 
+/* Until he met his first people he looks from world to world: what else is there calls him only in passing (`handOf`), or once all is read, or when the star has no time left. */
+const LATER: ReadonlySet<WishId> = new Set(['old', 'station', 'yard', 'leap', 'star'])
+const searches = (k: Known): boolean => k.fresh && !k.looked && !k.ends && k.times('visit') === 0
+
 /* Where all is read and nothing calls him, he goes on for what would open the way out. */
 const lastOf = ({ eye }: Known): Wish => wishBy(eye ? 'leap' : 'old')
 
 /* What he wishes for now: there is always one. `now` is what he wished for so far. */
-export const wishOf = (k: Known, now: WishId | null = null): Wish => pressOf(k, now) ?? handOf(k) ?? (urgent(k) ? wishBy('mend') : WISHES.find((w) => !w.done(k) && w.can(k)) ?? lastOf(k))
+export const wishOf = (k: Known, now: WishId | null = null): Wish => pressOf(k, now) ?? handOf(k) ?? (urgent(k) ? wishBy('mend') : WISHES.find((w) => !w.done(k) && w.can(k) && !(LATER.has(w.id) && searches(k))) ?? lastOf(k))
 
 /* Whether a deed that sends him somewhere is on the way to what he wishes for: `down`: he is on a ground, `here`: it can be had on this one. All other deeds are free. */
 export const leadsTo = ({ serves, below }: Wish, act: Act, { down, here }: { down: boolean; here: boolean }): boolean =>

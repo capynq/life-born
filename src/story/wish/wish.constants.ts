@@ -19,7 +19,7 @@ export const SMALL: Record<WishId, Small> = {
   ground: { of: 'globe' }, mend: { of: 'plate' }, air: { of: 'drop' }, fuel: { of: 'sun' }, up: { sign: 'ship' }, people: { sign: 'home' }, old: { sign: 'spark' },
   wound: { sign: 'well' }, dusk: { sign: 'moon' },
   mask: { own: 'eyes' }, cloak: { own: 'cloth' },
-  station: { own: 'lamp' }, yard: { own: 'lamp' }, leap: { own: 'cleft' }, star: { sign: 'leap' }, look: { sign: 'eye' },
+  station: { own: 'lamp' }, yard: { own: 'lamp' }, leap: { own: 'cleft' }, sow: { of: 'drop' }, wait: { sign: 'moon' }, star: { sign: 'leap' }, look: { sign: 'eye' },
 }
 
 /* His thought: how long it stands and how soon its second picture comes, how it comes and goes, how high over him, and how long it waits for a quiet moment before the sign stands without it; an empty tank waits less. */
@@ -53,5 +53,7 @@ export const SPELLS = { away: 150, near: 3 } as const
 export const HAND = { ground: 300, space: 5, holds: 1.5, lost: 5, turns: 2.5, better: 0.35, slow: { ground: 8, space: 0.08 } } as const
 /* With an engine and other parts better than this she flies on safely. */
 export const SAFE = { engine: 0.62, part: 0.45 } as const
+/* A part no worse than this is only scratched: up in space he thinks nothing of it. */
+export const SCRATCHED = 0.8
 /* He comes down where he points, if the place that is ringed is further off than this, in radii. */
 export const OWN = 0.22

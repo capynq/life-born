@@ -17,6 +17,9 @@ export class Camera {
   wide = 1
   /* A world that is to be in the picture with her, as far as the view goes back for it. */
   both: Pick<World, 'x' | 'y' | 'r'> | null = null
+  /* Her light is on: the view sinks no closer to a world meanwhile, or what it lies on would slip out of its reach. */
+  still = false
+  private sunk = 0
   private last: Camera['both'] = null
   private readonly shares = new Soft(0, BOTH.eager)
   private readonly ox = new Soft(0, 1.9)
@@ -31,7 +34,9 @@ export class Camera {
   step(s: Ship, dt: number, w: number, h: number): void {
     const f = s.field
     const v = s.speed
-    const near = f.world === null ? 0 : f.near * (1 - smooth(110, 230, v))
+    const sinks = f.world === null ? 0 : f.near * (1 - smooth(110, 230, v))
+    const near = this.still ? Math.min(sinks, this.sunk) : sinks
+    this.sunk = near
     const base = h / HIGH
     const full = f.world === null ? 1 : (h * 0.4) / Math.max(MOON.nearest, f.world.r)
     const free = base * (1 - 0.24 * smooth(330, 760, v))

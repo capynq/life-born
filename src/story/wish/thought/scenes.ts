@@ -8,7 +8,7 @@ import { newWear } from '../../paint/shipWear'
 import type { WishId } from '../wishes'
 import { handsKey, healed, homeward, limps, sheltered, strikes } from './deeds'
 import { amongThem, found, sails, sewn } from '../../suit/look/scenes'
-import { elsewhere, garden, makers, making, plated, rising, standing, sweeps, told } from './subjects'
+import { elsewhere, garden, greens, makers, making, plated, risen, rising, sleeps, standing, sweeps, told, wades } from './subjects'
 
 const EARTH: RGB = [120, 150, 190]
 const GAS: RGB = [214, 170, 120]
@@ -188,6 +188,8 @@ export const SCENES: Record<WishId, readonly [Scene, Scene]> = {
   station: [station, chart],
   yard: [making, makers],
   leap: [cleft, leaping],
+  sow: [wades, greens],
+  wait: [sleeps, risen],
   star: [far, elsewhere],
   look: [sweeps, told],
 }

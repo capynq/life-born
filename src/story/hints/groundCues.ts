@@ -1,4 +1,5 @@
 import { astride } from '../beasts/hints/cue'
+import { ANSWER } from '../dash/answer/answer.constants'
 import { blaze, flees, fling, isGone, isLost } from '../danger/cues'
 import type { Input } from '../flight/input'
 import { KEYS } from '../flight/keys.constants'
@@ -56,8 +57,10 @@ export class GroundCues {
   private hot: { left: number } | null = null
   private from: Cell | null = null
   private walks = false
-  /* The nearest water, while his air is no longer full. */
+  /* The nearest water, and that he is led to it: while his air is no longer full, until he brought her enough. */
   shore: Cell | null = null
+  private thirsts = false
+  private brought = false
   private due = 0
   /* He stands where only a leap goes on, and that way it goes. */
   private edge: Toward | null = null
@@ -199,7 +202,9 @@ export class GroundCues {
       this.did('douse')
     }
     if (loose.sent.length > this.sent && this.bore !== null && bears === null) {
-      this.did(loose.sent.at(-1)?.to === 'hatch' ? 'stow' : 'set')
+      const stows = loose.sent.at(-1)?.to === 'hatch'
+      this.brought ||= stows && this.bore === 'water'
+      this.did(stows ? 'stow' : 'set')
     }
     if (!poured && this.bore !== null && bears === null && loose.sent.length === this.sent && this.phase === 'foot') {
       if (isLaid(this.land, this.bore)) {
@@ -210,6 +215,7 @@ export class GroundCues {
     }
     /* Or it went up the ladder with him. */
     if (this.bore !== null && bears === null && this.phase === 'in') {
+      this.brought ||= this.bore === 'water'
       this.did('stow')
     }
     this.bore = bears
@@ -397,7 +403,9 @@ export class GroundCues {
       const { springs, pilot } = afoot
       const over = phase === 'foot' && pilot.springs ? overEdge(this.land.here, pilot, LEAP.stand * springs.leap.lasts(true)) : null
       this.edge = over === null ? null : alongOf(Math.cos(over), Math.sin(over))
-      this.shore = phase === 'foot' && (ports.needs.air < GROUND_CUE.thirst || blaze(this.land) !== null) ? nearestOf(afoot.pilot, GROUND_CUE.water, (c) => works.bench.water(c) !== null) : null
+      this.brought &&= this.place !== 'fly' && phase !== 'down' && phase !== 'none'
+      this.thirsts = ports.needs.air < (this.brought ? ANSWER.well : GROUND_CUE.thirst)
+      this.shore = phase === 'foot' ? nearestOf(afoot.pilot, GROUND_CUE.water, (c) => works.bench.water(c) !== null) : null
     }
   }
 
@@ -409,7 +417,7 @@ export class GroundCues {
     }
     const at = this.pointed
     const under = at === null ? null : groundAt(here, at.x, at.y)
-    const pool = works.hands.nearby.pool ?? (under !== null && works.bench.water(under) !== null ? under : this.shore)
+    const pool = works.hands.nearby.pool ?? (under !== null && works.bench.water(under) !== null ? under : burns || this.thirsts ? this.shore : null)
     if (pool === null) {
       return null
     }

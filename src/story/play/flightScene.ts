@@ -25,6 +25,7 @@ import { SunLight } from '../paint/sunPaint'
 import { TrailPaint } from '../paint/trailPaint'
 import { WholePaint } from '../paint/whole/wholePaint'
 import { WorldPaint } from '../paint/worldPaint'
+import type { Rounds } from '../rounds/rounds'
 import type { Scout } from '../scan/space/scout'
 import { starInk } from '../sky/starInk'
 import { nearestOf } from '../system/anchor'
@@ -48,6 +49,8 @@ export class FlightScene implements Scene {
   readonly pose = newPose()
   /* Her scanner, once she has a star to use it at. */
   scout: Scout | null = null
+  /* What he knows of the worlds. */
+  rounds: Rounds | null = null
   /* What else is there besides the worlds. */
   readonly beside: { beside(s: Screen): void }[] = []
   /* What her eye shows on the worlds she has read. */
@@ -100,11 +103,17 @@ export class FlightScene implements Scene {
       this.voice?.step(dt, this.w, this.h)
     }
     f.far.sought = [this.glint?.sought ?? null, this.rift?.sought ?? null]
+    f.camera.still = this.scout?.lit === true
     f.step(dt, this.hands, this.w, this.h)
+    this.whole.wake.step()
     this.dash.step(dt, f.shove)
     this.scout?.step(dt, this.share >= 1 && !f.whole.open, this.h)
     this.marks?.step(dt)
     this.beacon?.step(dt, this.hands === this.input)
+    if (this.rounds !== null) {
+      this.rounds.ring = this.beacon?.stands ?? null
+      this.rounds.step(dt, this.scout?.reads ?? null, this.scout?.holds)
+    }
     this.glint?.step()
     this.rift?.step()
     this.due -= dt
@@ -153,6 +162,7 @@ export class FlightScene implements Scene {
     this.whole.her(s, pose.x, pose.y, pose.heading)
     this.dust(s, true, 1)
     this.scout?.paint(s, pose)
+    this.rounds?.paint(s)
   }
 
   /* As a landing sees it: what of her flight is still seen round her, `len` cells long, with `rush` of her way left. */
@@ -224,7 +234,9 @@ export class FlightScene implements Scene {
       const [x, y] = w === null ? [lens.x(goalX(mark)), lens.y(goalY(mark))] : [lens.wx(w) + mark.x * lens.z * lens.grow, lens.wy(w) + mark.y * lens.z * lens.grow]
       paintMark(s, x, y, markShare)
     }
-    this.whole.signs(s, { ship: this.glint?.met ?? null, cleft: this.rift?.met ?? null })
+    const known = { ship: this.glint?.met ?? null, cleft: this.rift?.met ?? null }
+    this.whole.signs(s, known)
+    this.rounds?.beside(s, this.beacon?.world ?? null, [known.ship, known.cleft, ...system.anchors.map((k) => (k.known ? k.world : null))])
     this.whole.pointed(s, this.input.seen ? f.pilot.worldAt(this.input.mx, this.input.my, lens) : null)
   }
 

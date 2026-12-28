@@ -1,7 +1,8 @@
 import type { Screen } from '../base/screen'
 import type { Chart, Marks, StarNote } from './stars/chart'
-import { GRAINS, SIGNS, TOLD } from './map.constants'
-import { paintNote, signsOf, signX } from './paintLights'
+import { GRAINS, SIGNS, TOLD, WORD } from './map.constants'
+import { isRound, paintNote, signsOf, signX } from './paintLights'
+import type { Body } from '../hints/near/clear'
 import { ringOf, roomFor, type Spot } from './stars/room'
 import type { Standing } from './stars/standing'
 import { Taken } from './stars/taken'
@@ -24,13 +25,19 @@ export class Known {
   private readonly taken = new Taken()
   /* The signs as they were painted last. */
   private laid: { what: keyof Marks; x: number; y: number }[] = []
+  /* The large answer that stood there then. */
+  private large: Body | null = null
 
   constructor(private readonly chart: Chart, private readonly standing: Standing) {}
 
-  /* `her`: the cells she herself takes up beside her sun, the first of all; empty on foot. A star whose signs would lie over those of one nearer to her is a star and no more. */
-  paint(s: Screen, year: number, her: readonly Spot[], a: number): void {
+  /* `her`: the cells she herself takes up beside her sun, the first of all; empty on foot. A star whose signs would lie over those of one nearer to her, or over a `large` answer, is a star and no more; what that one says of the star `said` is not said small as well. `t`: the seconds for what nobody looked at. */
+  paint(s: Screen, year: number, her: readonly Spot[], a: number, large: Body | null = null, said: number | null = null, t: number | null = null): void {
     const { chart, standing, taken } = this
     taken.clear()
+    this.large = large
+    if (large !== null) {
+      taken.take(large.x, large.y - large.high / 2, large.half * 2, large.high)
+    }
     this.laid = []
     for (const k of standing.shown) {
       const light = standing.all[k]
@@ -40,11 +47,12 @@ export class Known {
         const room = k === 0 ? this.find(k, note, signs.length, her) : this.room(k, note, signs.length)
         const [x, y] = [standing.x[k], standing.y[k]]
         const round = taken.take(x, y, room.ring * 2, room.ring * 2)
-        const told = signs.length > 0 && round && taken.take(x + room.room.x, y + room.room.y, signs.length * SIGNS.apart, SIGNS.size)
+        const small = light.id === said ? signs.filter((what) => !isRound(what)) : signs
+        const told = small.length > 0 && round && taken.take(x + room.room.x, y + room.room.y, small.length * SIGNS.apart, SIGNS.size)
         if (told) {
-          signs.forEach((what, n) => this.laid.push({ what, x: signX(x + room.room.x, n, signs.length), y: y + room.room.y }))
+          small.forEach((what, n) => this.laid.push({ what, x: signX(x + room.room.x, n, small.length), y: y + room.room.y }))
         }
-        paintNote(s, x, y, { ...room, round, signs: told ? signs : [], year }, a)
+        paintNote(s, x, y, { ...room, round, signs: told ? small : [], year, t }, a)
       }
     }
   }
@@ -54,8 +62,12 @@ export class Known {
     return this.laid.find(({ x, y }) => Math.abs(mx - x) <= SIGNS.apart / 2 && Math.abs(my - y) <= SIGNS.apart / 2) ?? null
   }
 
-  /* Whether signs stand where a word over that star would be. */
+  /* Whether signs or the large answer stand where a word over that star would be. */
   over({ x, y }: Spot): boolean {
+    const { large } = this
+    if (large !== null && large.y > y - TOLD.over - WORD.high && large.y - large.high < y - TOLD.over + WORD.high && Math.abs(large.x - x) < large.half + TOLD.over) {
+      return true
+    }
     return this.laid.some((k) => k.y < y && y - k.y < TOLD.over + SIGNS.size && Math.abs(k.x - x) < TOLD.over + SIGNS.size)
   }
 

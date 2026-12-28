@@ -15,7 +15,7 @@ import { leadsTo, TANKS, wishBy, WISHES, wishOf, type Known, type WishId } from 
 
 const known = (acts: readonly string[] = [], k: Partial<Known> = {}): Known => ({
   times: (act) => acts.filter((a) => a === act).length,
-  air: 0.24, fuel: 0.52, hurt: 4, flies: false, iron: 'guess', water: true, down: false, people: false, old: false, eye: false, station: 'none', yard: false, cleft: false, leaps: false, mask: 'none', cloak: 'none', fresh: true, looked: false, wound: false, dark: false, hand: null, ...k,
+  air: 0.24, fuel: 0.52, hurt: 4, flies: false, iron: 'guess', water: true, down: false, people: false, sow: false, grows: false, old: false, eye: false, station: 'none', yard: false, cleft: false, leaps: false, mask: 'none', cloak: 'none', fresh: true, looked: false, ends: false, wound: false, dark: false, hand: null, ...k,
 })
 const well = { air: 0.9, fuel: 0.9, hurt: 0 }
 
@@ -41,7 +41,7 @@ describe('what he wishes for', () => {
   })
   test('passes over what is done and what cannot be had here', () => {
     expect(wishOf(known(['land', 'rise'], { ...well }))?.id).toBe('look')
-    expect(wishOf(known(['land', 'rise'], { ...well, people: true }))?.id).toBe('look')
+    expect(wishOf(known(['land', 'rise'], { ...well, people: true }))?.id).toBe('people')
     expect(wishOf(known(['land', 'rise'], { ...well, cleft: true }))?.id).toBe('look')
     expect(wishOf(known(['land', 'rise', 'visit'], { ...well, station: 'had', leaps: true }))?.id).toBe('star')
   })
@@ -50,6 +50,16 @@ describe('what he wishes for', () => {
     expect([at({ mask: 'seen' }), at({ cloak: 'seen' }), at({ mask: 'seen', cloak: 'seen' }), at({ mask: 'had', cloak: 'seen' })]).toEqual(['mask', 'cloak', 'mask', 'cloak'])
     expect([at({ mask: 'had', cloak: 'had' }), at({ mask: 'seen', down: false }), at({ cloak: 'seen', down: false })]).toEqual(['look', 'look', 'look'])
     expect(at({ mask: 'seen', air: 0.02 })).toBe('air')
+  })
+  test('is a world of his own while nobody lives here, once all here is looked at and until he met the first people; only then the old ship and another star', () => {
+    const at = (k: Partial<Known>, acts: string[] = []): WishId => wishOf(known(['land', 'weld', 'rise', ...acts], { ...well, old: true, ...k })).id
+    expect([at({ sow: true, old: false }), at({ sow: true, fresh: false }), at({ sow: true, grows: true, fresh: false }), at({ sow: true, grows: true, people: true, fresh: false })]).toEqual(['look', 'sow', 'wait', 'people'])
+    expect([at({ sow: true, grows: true, fresh: false }, ['visit']), at({ fresh: false })]).toEqual(['old', 'old'])
+  })
+  test('is never to sleep for one world while others are unread, nor to go on looking where the star has no time left', () => {
+    const at = (k: Partial<Known>): WishId => wishOf(known(['land', 'weld', 'rise'], { ...well, old: true, ...k })).id
+    expect([at({ grows: true }), at({ grows: true, fresh: false })]).toEqual(['look', 'wait'])
+    expect([at({ ends: true }), at({ ends: true, eye: true, cleft: true }), at({ ends: true, eye: true, leaps: true })]).toEqual(['old', 'leap', 'star'])
   })
   test('is a tank that runs low before all else, and stays with it until there is enough', () => {
     const up = ['land', 'weld', 'rise']
@@ -67,7 +77,7 @@ describe('what he wishes for', () => {
     expect(at(['weld', 'rise'], 2, 0.2)).toBe('air')
   })
   test('is to mend her while she can not fly on or iron lies before him, else after the others, and never where there is none', () => {
-    const up = ['land', 'weld', 'rise']
+    const up = ['land', 'weld', 'rise', 'visit']
     const at = (k: Partial<Known>): WishId | undefined => wishOf(known(up, { ...well, hurt: 2, station: 'seen', ...k }))?.id
     expect(at({ iron: 'guess' })).toBe('mend')
     expect(at({ iron: 'none' })).toBe('station')
@@ -84,10 +94,16 @@ describe('what he wishes for', () => {
     expect(wishOf(known([...up, 'leap'], { ...well, eye: true, leaps: true })).id).toBe('look')
     expect(wishOf(known([...up, 'leap'], { ...well, eye: true, leaps: true, fresh: false })).id).toBe('star')
   })
+  test('is the next world until he met his first people: old ship, station and another star wait, unless he passes them', () => {
+    const up = ['land', 'weld', 'rise']
+    const at = (k: Partial<Known>, acts: string[] = []): WishId => wishOf(known([...up, ...acts], { ...well, flies: true, old: true, station: 'seen', ...k })).id
+    expect([at({}), at({ eye: true, cleft: true }), at({ eye: true, leaps: true, station: 'had' }), at({ hurt: 2, iron: 'known' })]).toEqual(['look', 'look', 'look', 'mend'])
+    expect([at({ hand: 'old' }), at({ hand: 'station' }), at({ fresh: false }), at({}, ['visit'])]).toEqual(['old', 'station', 'old', 'old'])
+  })
   test('is always there, and not yet done, in every state of a play', () => {
     const ways: Partial<Known>[] = [{}]
     const all = <K extends keyof Known>(key: K, of: readonly Known[K][]): void => void ways.splice(0, Infinity, ...ways.flatMap((k) => of.map((v) => ({ ...k, [key]: v }))))
-    for (const key of ['water', 'down', 'people', 'old', 'yard', 'cleft', 'fresh', 'looked'] as const) {
+    for (const key of ['water', 'down', 'people', 'old', 'yard', 'cleft', 'fresh', 'looked', 'ends'] as const) {
       all(key, [true, false])
     }
     all('air', [0, 1])

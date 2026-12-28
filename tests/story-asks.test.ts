@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import { Screen } from '../src/story/base/screen'
 import { GroundCard } from '../src/story/dash/card/groundCard'
-import { ASK } from '../src/story/dash/answer/answer.constants'
+import { ANSWER, ASK } from '../src/story/dash/answer/answer.constants'
 import { Voice } from '../src/story/dash/answer/voice'
 import { PLACES, SILL } from '../src/story/dash/dash.constants'
 import { Flight } from '../src/story/flight/flight'
 import type { Input } from '../src/story/flight/input'
+import { isWorth } from '../src/story/rounds/facts'
 import { ARM } from '../src/story/hands/hands.constants'
 import { Finds, noFinds } from '../src/story/hands/finds'
 import type { Load } from '../src/story/hands/things/load'
@@ -57,35 +58,46 @@ describe('her gauges, asked by the key', () => {
     const onGauge = (of: keyof typeof PLACES) => Object.assign(input, { mx: W / 2 + PLACES[of], my: H - SILL.high + SILL.row })
     return { input, ask, voice, run, click, onGauge }
   }
+  test('open first what she lacks most; pressed again they shut it, and soon after that go on to the next', () => {
+    const { ask, voice, run } = asked()
+    const of = (): string | null => (ask(), run(0.1), voice.answers.of)
+    expect([of(), of(), of(), of(), of()]).toEqual(['air', null, 'clock', null, 'fuel'])
+    expect(of()).toBeNull()
+    const round = Array.from({ length: 20 }, of)
+    expect(new Set(round)).toEqual(new Set(['air', 'clock', 'fuel', 'hull', null]))
+    run(ANSWER.again + 0.1)
+    expect(of()).toBe('air')
+  })
   test('leave every click elsewhere to the flight, and keep only one on a gauge', () => {
     const { ask, voice, run, click, onGauge } = asked()
     ask()
     run(0.2)
-    expect(voice.answers.over).toBe('fuel')
+    expect(voice.answers.over).toBe('air')
     expect(click()).toBe(true)
     onGauge('air')
     expect(click()).toBe(false)
   })
   test('go on under a pointer that rests on one, until it is moved', () => {
     const { input, ask, voice, run, onGauge } = asked()
-    onGauge('air')
-    run(0.2)
-    expect(voice.answers.over).toBe('air')
-    ask()
+    onGauge('fuel')
     run(0.2)
     expect(voice.answers.over).toBe('fuel')
-    input.mx += 3
+    ask()
     run(0.2)
     expect(voice.answers.over).toBe('air')
+    input.mx += 3
+    run(0.2)
+    expect(voice.answers.over).toBe('fuel')
   })
 })
 
 describe('the hints while she flies', () => {
   test('never lie over her, wherever the world is that they are about', () => {
-    const world = system.worlds.find((w) => w.parent === null)
-    if (world === undefined) {
+    const found = system.worlds.find((w) => w.parent === null && isWorth(w))
+    if (found === undefined) {
       throw new Error('no world')
     }
+    const world = { ...found, id: 0 }
     const z = 60 / world.r
     const size = 24
     const at = (angle: number, d: number, home: boolean): readonly Cue[] => {
@@ -223,11 +235,11 @@ describe('on a ground', () => {
     const rested = card.asked
     expect(rested).not.toBeNull()
     press()
-    expect(card.asked?.of).toBe('fuel')
+    expect(card.asked?.of).toBe('air')
     press()
-    run(1)
-    expect(card.asked?.of).toBe('hull')
+    expect(card.byKey).toBe(false)
     press()
+    expect(card.asked?.of).toBe('clock')
     const { asked } = card
     run(1)
     expect(card.asked).toEqual(asked)

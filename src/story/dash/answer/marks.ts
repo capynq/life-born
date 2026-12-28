@@ -8,7 +8,7 @@ import { FAR_INK } from '../../paint/space'
 import type { FarLights } from '../../view/farLights'
 import type { Lens } from '../../view/lens'
 import type { Picture } from './answer.constants'
-import { wantsOf } from './answers'
+import { wantsOf } from './asks'
 import type { Seen } from './guide'
 
 export interface Mark {

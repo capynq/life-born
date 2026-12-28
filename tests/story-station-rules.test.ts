@@ -269,7 +269,7 @@ describe('what an old chart said of a star', () => {
     const { cradle, since, scene, finds } = stayOf(begun())
     const { facts } = scene.flight.system
     const heard: StarNote = { id: cradle.hostId, year: 5, worlds: [false], marks: { ...noMarks(), water: true, people: true } }
-    const seen = { cradle, since, turn: null, facts, finds, dead: false, year: 900, on: -1, peopled: () => false }
+    const seen = { cradle, since, turn: null, facts, finds, dead: false, year: 900, on: -1, peopled: () => false, lakes: () => null }
     const note = noteOf(seen, heard)
     expect([note.year, note.marks.people, note.marks.water]).toEqual([900, false, false])
     expect(note.worlds.length).toBe(facts.planets.length)

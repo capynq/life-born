@@ -2,6 +2,7 @@ import type { Need } from '../../flight/needs'
 import { Berth } from '../../station/berth'
 import { GROWTHS } from '../../grow/grow.constants'
 import type { Cell } from '../../land/here'
+import type { Hope } from '../../system/sown'
 import type { World } from '../../system/storySystem'
 import { unread, type About } from '../known'
 import type { WishId } from '../wishes'
@@ -23,15 +24,16 @@ export const isFound = (k: Aim): k is Found => k instanceof Found
 /* The one she is on her way past stays wished for until another is much nearer. */
 export const STAYS = 0.6
 
-function unreadBy(about: About, now: Aim | null): World | null {
+function nearestOf(all: readonly World[], about: About, now: Aim | null): World | null {
   const { ship } = about.scene.flight
   const off = (w: World): number => Math.hypot(w.x - ship.x, w.y - ship.y) * (w === now ? STAYS : 1)
-  return unread(about).reduce<World | null>((k, w) => (k === null || off(w) < off(k) ? w : k), null)
+  return all.reduce<World | null>((k, w) => (k === null || off(w) < off(k) ? w : k), null)
 }
 
 /* Where in space it is to be had; null where the picture can not tell. */
 export function aimOf(id: WishId, about: About, read: Read, now: Aim | null): Aim | null {
-  const { scene: { glint, rift, flight: { needs } }, post, search } = about
+  const { scene: { glint, rift, rounds, flight: { needs } }, post, search } = about
+  const hoping = (hope: Hope): readonly World[] => rounds?.hoping(hope) ?? []
   switch (id) {
     case 'ground':
       return 'ground'
@@ -51,7 +53,13 @@ export function aimOf(id: WishId, about: About, read: Read, now: Aim | null): Ai
     case 'star':
       return 'map'
     case 'look':
-      return unreadBy(about, now)
+      return nearestOf(unread(about), about, now)
+    case 'people':
+      return nearestOf(hoping('people'), about, now)
+    case 'wait':
+      return nearestOf(hoping('wait'), about, now)
+    case 'sow':
+      return search.on('water', hoping('sow'), now === null || typeof now === 'string' || isBerth(now) ? 'other' : now)
     default:
       return null
   }
@@ -62,6 +70,8 @@ export interface Sights {
   shore: Cell | null
   iron: Cell | null
   piece: Cell | null
+  /* Life would take on this world. */
+  hopes?: boolean
 }
 
 /* `cell`: where it is, null while he can not know. `here`: it can be had on this ground; else she is where he has to go. */
@@ -71,7 +81,7 @@ export interface Lies {
 }
 
 /* The same on the ground he walks. What can only be had elsewhere leads to her first. */
-export function liesOf(id: WishId, { land }: Pick<About, 'land'>, { shore, iron, piece }: Sights): Lies {
+export function liesOf(id: WishId, { land }: Pick<About, 'land'>, { shore, iron, piece, hopes }: Sights): Lies {
   const { ship, here: { ground }, ports: { finds, needs: { grown, hold } }, villages: { afar }, works: { hands: { held, spots }, bench: { yard } } } = land
   const [hers, away] = [{ cell: ship, here: true }, { cell: ship, here: false }]
   const seen = (cell: Cell | null): Lies => (cell === null ? away : { cell, here: true })
@@ -80,8 +90,12 @@ export function liesOf(id: WishId, { land }: Pick<About, 'land'>, { shore, iron,
   if (id === 'people') {
     return seen(afar.whose?.at ?? null)
   }
-  if (id === 'dusk') {
+  /* While he sleeps the years go by on every world alike. */
+  if (id === 'dusk' || id === 'wait') {
     return hers
+  }
+  if (id === 'sow') {
+    return hopes ? seen(shore) : away
   }
   if (id === 'wound') {
     const { care } = land.ashore

@@ -1,6 +1,6 @@
 import { clamp, TAU } from '../../base/math'
 import type { Screen } from '../../base/screen'
-import { clearOfAll } from '../near/clear'
+import { clearOfAll, type Body } from '../near/clear'
 import type { Cue } from '../cue'
 import { INK, TOGETHER, type Way } from '../hints.constants'
 import { paintKey, roomOf } from '../keycap'
@@ -138,6 +138,12 @@ export function placeOf(p: Pick<Screen, 'w' | 'h'>, cue: Where): { x: number; y:
   const [dx, dy] = [rim - tail, top + rim - tail]
   const at = clearOfAll({ w: p.w - dx * 2, h: p.h - foot + tail - dy }, { x: own.x - tail - dx, y: own.y - tail - dy, w: SHEET.w + tail * 2, h: SHEET.h + tail * 2 }, (cue.clear ?? []).map((k) => ({ ...k, x: k.x - dx, y: k.y - dy })))
   return { x: at.x + tail + dx, y: at.y + tail + dy }
+}
+
+/* The room it takes there, with its point. */
+export function sheetAt(p: Pick<Screen, 'w' | 'h'>, cue: Where): Body {
+  const { x, y } = placeOf(p, cue)
+  return { x: x + SHEET.w / 2, y: y + SHEET.h + FRAME.tail, half: SHEET.w / 2 + FRAME.tail, high: SHEET.h + FRAME.tail * 2 }
 }
 
 function ownPlace(p: Pick<Screen, 'w' | 'h'>, { x, y, hang }: Where): { x: number; y: number } {

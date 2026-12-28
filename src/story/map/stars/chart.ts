@@ -3,7 +3,8 @@ import type { FindsState } from '../../hands/finds'
 
 /* What she saw at a star, as it was when she was there. */
 export interface Marks {
-  water: boolean
+  /* Null: a world there may have lakes that nobody has seen. */
+  water: boolean | null
   /* Life: what she sowed, and what her scanner read. */
   leaf: boolean
   wreck: boolean
@@ -20,6 +21,8 @@ export interface StarNote {
   /* The planets she has stood on, by their slots. */
   stood?: number[]
   marks: Marks
+  /* All of it was looked at: what is not marked is not there. */
+  sure?: boolean
   /* Only of a star she has been at: what makes it hers again when she comes back. */
   cradle?: Cradle
   /* The game's own time she first came there: her worlds are told from it. */
@@ -53,12 +56,11 @@ export class Chart {
     return [...this.notes.values()].some((n) => n.id !== home && n.cradle !== undefined)
   }
 
-  /* Read from afar: how many worlds it has. What she saw there herself stays. */
-  read(id: number, worlds: boolean[], year: number): void {
-    if (!this.been(id)) {
-      this.notes.set(id, { id, year, worlds, marks: noMarks() })
-      this.changes++
-    }
+  /* Read from afar: how many worlds it has, and what is on them. What she saw there herself stays, but a people may have come since. */
+  read(id: number, worlds: boolean[], year: number, marks: Marks = noMarks()): void {
+    const was = this.notes.get(id)
+    this.notes.set(id, was?.cradle === undefined ? { id, year, worlds, marks, sure: true } : { ...was, marks: { ...was.marks, people: was.marks.people || marks.people } })
+    this.changes++
   }
 
   /* What others wrote down: it stands only where she knows nothing herself. True when there was something new in it. */

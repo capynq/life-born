@@ -1,6 +1,8 @@
 import { clamp } from '../../base/math'
 import type { Flight } from '../../flight/flight'
 import { rigPrepsOf } from '../../globes/rigPreps'
+import { isWorth } from '../../rounds/facts'
+import { AT_ONCE } from '../../rounds/rounds.constants'
 import type { Rock, World } from '../../system/storySystem'
 import type { Look, Sight } from '../pick'
 import { OLD_SHIP, REACH, ROCKS, STATION, STONE, TELL, type Tell } from './space.constants'
@@ -32,12 +34,13 @@ function touch(l: Look, x: number, y: number, r: number): { x: number; y: number
 }
 
 /* A body as it stands on the picture; only what is disc of it is run over by the light. */
-function bodySight(l: Look, id: string, at: { x: number; y: number; r: number }, { model, c, word, use }: Tell): Sight {
+function bodySight(l: Look, id: string, at: { x: number; y: number; r: number }, { model, c, word, use }: Tell, world?: World): Sight {
   const e = clamp(at.r, REACH.least, REACH.most)
   const on = touch(l, at.x, at.y, at.r)
   const dx = on.x - at.x
   const dy = on.y - at.y
-  return { ...on, id, rx: e, ry: e, model, seed: 0, c, word, use, top: at.y - at.r, cover: (i, j) => Math.hypot(dx + i, dy + j) <= at.r }
+  const rounds = world !== undefined && model !== OLD_SHIP.model
+  return { ...on, id, rounds, part: rounds && !isWorth(world) ? AT_ONCE : undefined, rx: e, ry: e, model, seed: 0, c, word, use, top: at.y - at.r, cover: (i, j) => Math.hypot(dx + i, dy + j) <= at.r }
 }
 
 function rockSight(k: Rock, x: number, y: number, r: number): Sight {
@@ -59,7 +62,7 @@ export function spaceSights(f: Flight, l: Look, old: World | null = null): Sight
   for (const w of system.worlds) {
     const at = { x: lens.x(w.x), y: lens.y(w.y), r: w.r * lens.z }
     if (near(at.x, at.y, at.r)) {
-      out.push(bodySight(l, `${WORLD_ID}${w.id}`, at, w === old ? OLD_SHIP : tellOf(w, preps[w.id].prep)))
+      out.push(bodySight(l, `${WORLD_ID}${w.id}`, at, w === old ? OLD_SHIP : tellOf(w, preps[w.id].prep), w))
     }
   }
   for (const anchor of system.anchors) {

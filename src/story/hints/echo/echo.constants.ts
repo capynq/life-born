@@ -15,7 +15,7 @@ export const DOERS: ReadonlySet<Key> = new Set<Key>(['e', 'f', 'q', 'i', 'm', 's
 const ALL: readonly Key[] = [...DOERS]
 export const ALSO: Partial<Record<Place, readonly Key[]>> = {
   none: ALL, waits: ALL, asleep: ALL, drift: ['w' as const, 'shift', 'space'], cold: ['shift', 'space'],
-  down: ['m'], low: ['m', 'i'], foot: ['m'], sprung: ['m'], rides: ['m'], aboard: ['m', 'i'], whole: ['space', 'shift', 'i'], held: ['i', 'q'], map: ['space'],
+  down: ['m'], low: ['m', 'i'], foot: ['m'], sprung: ['m'], rides: ['m'], aboard: ['m', 'i'], whole: ['space', 'i'], held: ['i', 'q'], map: ['space'],
 }
 
 /* The long lines begin short: which of their keys wait, and after which of these acts they come if they were not used or shown before. */

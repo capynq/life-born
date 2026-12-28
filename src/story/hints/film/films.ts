@@ -17,6 +17,7 @@ import { LUNGES } from '../../hunters/hints/film'
 import { LEAPS_ON } from '../../rod/hints/film'
 import { SWINGS } from '../../land/line/hints/film'
 import { BRAKES } from './sky/brake'
+import { BURNS } from './sky/burn'
 import { DOCKS } from './sky/dock'
 import { AHEAD, GOES } from './sky/goes'
 import { looks } from './sky/looks'
@@ -72,6 +73,7 @@ function bringsHer(k: Stage, to: { x: number; y: number }): void {
 export const FILMS: Record<Act | Variant, Film> = {
   dock: DOCKS,
   brake: BRAKES,
+  burn: BURNS,
   steer: STATION.hullSteer,
   line: SWINGS,
   shock: LEAPS_ON,

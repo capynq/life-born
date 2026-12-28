@@ -1,4 +1,5 @@
 import type { Cue } from '../hints/cue'
+import type { Body } from '../hints/near/clear'
 import { isScan } from '../hints/echo/holds'
 import { MAP_CUE } from '../hints/hints.constants'
 import { readable } from './stars/pointed'
@@ -25,8 +26,12 @@ function roomy(standing: Standing, w: number, h: number): Spot | null {
   return first < 0 ? null : { x: x[first], y: y[first] }
 }
 
-/* Over the star, or under one that is so near the top. */
-const beside = ({ x, y }: Spot): Spot => ({ x, y: y > high ? y - MAP_CUE.over : y + MAP_CUE.under })
+/* Over the star, or under one that is so near the top; never on it, nor on what is `told` of it. */
+function beside({ x, y }: Spot, told: readonly Body[] = []): Pick<Cue, 'x' | 'y' | 'hang' | 'clear'> {
+  const { over, under, star } = MAP_CUE
+  const clear = [{ x, y: y + over - 1, half: star, high: 2 * over - 2 }, ...told]
+  return y > high ? { x, y: y - over, clear } : { x, y: y + under, hang: y + star, clear }
+}
 
 /* What the pointer is on. */
 export interface Pointed {
@@ -36,23 +41,23 @@ export interface Pointed {
   unread: boolean
 }
 
-/* A key that was only tapped on the star pointed at, where it is to be held. */
-export function mapHolds(code: string, on: Omit<Pointed, 'unread'> | null): Cue | null {
+/* A key that was only tapped on the star pointed at, where it is to be held. `told`: what stands there already, an answer or a word. */
+export function mapHolds(code: string, on: Omit<Pointed, 'unread'> | null, told: readonly Body[] = []): Cue | null {
   if (on === null) {
     return null
   }
-  return isScan(code) ? (readable(on.light) ? { act: 'read', ...beside(on.at) } : null) : on.light.open && LEAPS.has(code) ? { act: 'leap', ...beside(on.at) } : null
+  return isScan(code) ? (readable(on.light) ? { act: 'read', ...beside(on.at, told) } : null) : on.light.open && LEAPS.has(code) ? { act: 'leap', ...beside(on.at, told) } : null
 }
 
 /* That one can hold on to a star: by the one pointed at, or by one that may be. Of one nothing is known of, first that its light can be read: one looks before one leaps. */
-export function mapCues(on: Pointed | null, standing: Standing, { w, h }: { w: number; h: number }): readonly Cue[] {
+export function mapCues(on: Pointed | null, standing: Standing, { w, h }: { w: number; h: number }, told: readonly Body[] = []): readonly Cue[] {
   if (on === null) {
     const spot = roomy(standing, w, h)
-    return spot === null ? [] : [{ act: 'leap', ...beside(spot) }]
+    return spot === null ? [] : [{ act: 'leap', ...beside(spot, told) }]
   }
+  const spot = beside(on.at, told)
   if (!on.light.open) {
-    return []
+    return on.unread && readable(on.light) ? [{ act: 'read', ...spot }] : []
   }
-  const spot = beside(on.at)
   return on.unread ? [{ act: 'read', ...spot }, { act: 'leap', ...spot }] : [{ act: 'leap', ...spot }]
 }

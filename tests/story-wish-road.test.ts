@@ -262,7 +262,7 @@ describe('where he is led', () => {
       expect(aim).not.toBeNull()
     }
   }, 60000)
-  test('is some world still once he has stood on them all and none had water', () => {
+  test('is water elsewhere on a blue world once he has stood on them all and none had water there', () => {
     const s = arrived(7)
     s.lore.did('land')
     s.lore.did('rise')
@@ -272,14 +272,14 @@ describe('where he is led', () => {
     keep(s, 'water', true)
     s.needs.air = 0
     s.step(3)
-    expect([wishing(s), s.scene.beacon?.aim]).toEqual(['air', s.firm[0]])
+    expect([wishing(s), s.scene.beacon?.aim]).toMatchObject(['air', { world: { cls: 'temperate' } }])
   })
   test('is to the iron of this ground however far while she can not fly on', () => {
     const s = arrived(7)
     keep(s, 'iron', false)
     comesDown(s, s.firm[0], null, true)
     const { ship, afoot: { pilot }, works: { bench: { yard } } } = s.land
-    const far = { kind: 'iron' as const, col: Math.round(ship.col + GROUND_CUE.sees * 2), row: Math.round(pilot.row), id: 78, shape: 0, air: null }
+    const far = { kind: 'iron' as const, col: Math.round(ship.col + GROUND_CUE.reach * 1.2), row: Math.round(pilot.row), id: 78, shape: 0, air: null }
     yard.things.push(far)
     s.step(1)
     expect(liesOn(s)).toEqual({ cell: far, here: true })

@@ -164,9 +164,9 @@ test('what her gauges told in flight is over once the map is open', () => {
   expect(r.until(() => r.loop.now === r.journey.stay?.landings)).toBe(true)
   const voice = r.journey.stay?.scene.voice
   expect(r.until(() => (r.journey.stay?.scene.share ?? 0) >= 1, 600)).toBe(true)
-  voice?.answers.next({ mx: 0, my: 0, seen: false })
+  voice?.answers.press({ mx: 0, my: 0, seen: false })
   r.tick()
-  expect(voice?.answers.of).toBe('fuel')
+  expect(voice?.answers.of).toBe('air')
   r.press('KeyM')
   expect(r.until(() => r.loop.now instanceof MapScene && r.loop.now.open, 300)).toBe(true)
   r.until(() => false, 60)

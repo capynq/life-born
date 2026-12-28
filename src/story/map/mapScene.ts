@@ -21,16 +21,17 @@ import type { Chart } from './stars/chart'
 import { HeartRing } from './stars/heartRing'
 import type { Lore } from '../lore/lore'
 import type { Draw } from './draw'
-import { BERTH, OUT, PLACE, POINT_FROM, READ_INK, READING, RING, RING_INK, SUN, WHOLE } from './map.constants'
+import { BERTH, OUT, PLACE, POINT_FROM, READ_INK, RING, RING_INK, SUN, WHOLE } from './map.constants'
 import type { MapSky } from './mapSky'
 import { Known } from './known'
 import { paintRing } from './paintLights'
-import { beforeNose, readable, otherAt, type Onto } from './stars/pointed'
+import { beforeNose, otherAt, type Onto } from './stars/pointed'
 import { Pulled } from './pulled'
 import { mapCues, mapHolds } from './mapCues'
 import { drawnTo, firstOf } from './stars/first'
 import { lightsRound, yearsOf, type Light, type Way } from './stars/reach'
-import { asked } from './told/asked'
+import { asked, bodiesOf } from './told/asked'
+import { Answers } from './told/answers'
 import { Told } from './told/told'
 import { berthOf, nextOf, type Spot } from './stars/room'
 import { Standing } from './stars/standing'
@@ -97,7 +98,9 @@ export class MapScene implements Scene {
   private mouse = true
   private mx: number
   private my: number
-  private readS = 0
+  private readonly reads: Answers
+  /* The star her light has just proved too far for. */
+  private dim: Light | null = null
   private t = 0
   private taken = false
   private kept = false
@@ -112,6 +115,7 @@ export class MapScene implements Scene {
     this.foot = landings.down
     this.jumps = jumps
     this.needs = scene.flight.needs
+    this.reads = new Answers(ports)
     this.bounds = new Bounds(jumps ? null : new HeartRing(this.needs.grown, ports.lore))
     this.pulled = this.foot ? new Pulled() : null
     this.home = { id: starId, du: 0, dv: 0, units: 0, suns: matter.now.suns[star], kind: matter.now.kind[star], open: false }
@@ -177,15 +181,16 @@ export class MapScene implements Scene {
 
   cues(): readonly Cue[] {
     const { on, filling: { charge } } = this
-    if (this.place !== 'map' || charge.share > 0) {
+    const { place } = this
+    if ((place !== 'map' && (place !== 'stars' || on === null)) || charge.share > 0) {
       return []
     }
-    return mapCues(on === null ? null : { light: on, at: this.at(on), unread: this.ports.chart.of(on.id) === undefined }, this.standing, this)
+    return mapCues(on === null ? null : { light: on, at: this.at(on), unread: this.ports.chart.of(on.id) === undefined }, this.standing, this, bodiesOf(this, this.reads, this.told))
   }
 
   holds(code: string): Cue | null {
     const { on } = this
-    return this.place !== 'map' && this.place !== 'stars' ? null : mapHolds(code, on === null ? null : { light: on, at: this.at(on) })
+    return this.place !== 'map' && this.place !== 'stars' ? null : mapHolds(code, on === null ? null : { light: on, at: this.at(on) }, bodiesOf(this, this.reads, this.told))
   }
 
   step(dt: number): void {
@@ -202,7 +207,7 @@ export class MapScene implements Scene {
       this.reach(dt)
     }
     const tried = input.took(KEYS.hop[0])
-    const [over, clicked] = asked(this, input, this.standing.all, this.known, tried && this.on?.open === false ? this.on : null)
+    const [over, clicked] = asked(this, input, this.standing.all, this.known, tried && this.on?.open === false ? this.on : null, this.dim)
     this.told.step(dt, over, clicked)
     if (clicked?.far === true) {
       this.bounds.ask()
@@ -303,7 +308,7 @@ export class MapScene implements Scene {
   }
 
   private reach(dt: number): void {
-    const { scene, input, chart, draw, read, gathers, leap, year } = this.ports
+    const { scene, input, draw, gathers, leap } = this.ports
     const { needs } = scene.flight
     const { on, filling } = this
     const open = on !== null && on.open ? on : null
@@ -315,11 +320,8 @@ export class MapScene implements Scene {
     const goes = filling.step(dt, held, needs.fuel)
     this.comes(dt, filling.bound ?? held)
     showPrice(needs, open === null ? 0 : yearsOf(open.units), dt)
-    const reads = readable(on) && (input.aim || input.down(KEYS.look[0]) === 1)
-    this.readS = reads ? this.readS + dt : 0
-    if (on !== null && this.readS > READING.holdS && chart.of(on.id) === undefined && year() > 0) {
-      read(on.id)
-    }
+    const reads = this.open && (input.aim || input.down(KEYS.look[0]) === 1)
+    this.dim = this.reads.step(dt, reads ? on : null) ? on : null
     const lit = open ?? (reads ? on : null)
     this.rung = lit ?? this.rung
     this.ring.step(lit === null ? 0 : 1, dt)
@@ -417,8 +419,9 @@ export class MapScene implements Scene {
       this.bounds.paint(s, at, { x: at.x + x, y: at.y + y }, { box, period: matter.period }, this.beyond.map((k) => ({ x: this.standing.x[k], y: this.standing.y[k] })), known * (1 - clamp(this.filling.charge.share)))
       this.own(s, known * smooth(OUT.sun, 1, out))
       paintStars(s, this.standing, { chart: this.ports.chart, t: this.t, calm: this.ports.calm, zoom: mix(SUN.far, 1, smooth(s.w * WHOLE, bend.near, bend.view.box)) }, known)
-      this.known.paint(s, year(), this.her, known)
+      this.known.paint(s, year(), this.her, known, this.reads.body(this), this.reads.over?.id ?? null, this.ports.calm ? null : this.t)
       this.answer(s)
+      this.reads.paint(s, this, known, this.t)
     }
   }
 
@@ -432,10 +435,9 @@ export class MapScene implements Scene {
 
   /* The ring on the star, drawn closer the longer one holds. */
   private answer(s: Screen): void {
-    const { rung, ring, filling: { charge }, readS } = this
+    const { rung, ring, filling: { charge }, reads: { share: read } } = this
     if (rung !== null && ring.x > RING.least) {
       const { share } = charge
-      const read = clamp(readS / READING.holdS)
       const least = sizeOf(rung) + RING.wide
       const r = mix(RING.r, least, Math.max(share, read)) + (1 - ring.x) * RING.opens
       paintRing(s, this.onto.x(rung), this.onto.y(rung), r, read > 0 ? READ_INK : RING_INK, ring.x * (RING.bright + RING.full * share))

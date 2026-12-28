@@ -23,7 +23,7 @@ import { MapScene } from '../map/mapScene'
 import { MapSky } from '../map/mapSky'
 import { oldLight, type Charted } from '../map/stars/oldLight'
 import { Reading } from '../map/stars/reading'
-import { chartedOf, noteOf, worldsOf } from '../map/stars/noted'
+import { chartedOf, marksFrom, noteOf, worldsOf } from '../map/stars/noted'
 import { lightsRound, yearsOf, type Knows, type Way } from '../map/stars/reach'
 import { OLD } from '../map/map.constants'
 import type { Wheel } from '../map/wheel'
@@ -185,7 +185,7 @@ export class Voyage {
   private note({ cradle, since, turn, watch, finds, news, landings, scene }: Here): void {
     const { link } = this.ports
     const was = this.chart.of(cradle.hostId)
-    const seen = { cradle, since, turn: turn(), facts: scene.flight.system.facts, finds, dead: watch.star !== 'burns', year: link.frame?.worldYear ?? 0, on: landings.on, peopled: (slot: number) => news.hasPeople(slot) }
+    const seen = { cradle, since, turn: turn(), facts: scene.flight.system.facts, finds, dead: watch.star !== 'burns', year: link.frame?.worldYear ?? 0, on: landings.on, peopled: (slot: number) => news.hasPeople(slot), lakes: (slot: number) => scene.rounds?.lakes(slot) ?? null }
     this.chart.keep(noteOf(seen, was))
   }
 
@@ -287,10 +287,11 @@ export class Voyage {
     this.reading = null
   }
 
-  /* From afar her light tells how many worlds a star has, and no more. */
+  /* From afar her light tells how many worlds a star has, and what is on them. */
   private read(id: number): void {
     const facts = this.factsOf(id)
-    this.chart.read(id, facts === null ? [] : worldsOf(facts), this.year)
+    const { frame } = this.ports.link
+    this.chart.read(id, facts === null ? [] : worldsOf(facts), this.year, facts === null ? undefined : marksFrom(facts, frame !== null && livedAt(frame).has(id)))
     this.ports.did('read')
   }
 

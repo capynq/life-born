@@ -6,9 +6,10 @@ import type { Finds } from '../../hands/finds'
 import type { Pose } from '../../paint/shipPaint'
 import type { Look } from '../pick'
 import { Ray, type Spot } from '../ray'
-import { LINGERS, TELLS } from '../scan.constants'
+import { LINGERS, partOf, TELLS } from '../scan.constants'
 import { NOSE, REACH } from './space.constants'
 import { spaceSights, worldOf } from './spaceSights'
+import type { World } from '../../system/storySystem'
 import { KEYS } from '../../flight/keys.constants'
 
 const KEY = KEYS.look[0]
@@ -16,6 +17,8 @@ const KEY = KEYS.look[0]
 /* The scanner in her nose while she flies: the light goes to the pointer, to the world the button is held on, or where she looks when she is steered by keys. */
 export class Scout {
   readonly ray = new Ray({ x: (v) => v, y: (v) => v })
+  /* Her light is on. */
+  lit = false
   /* Seconds the light still stands after a tap. */
   private after = 0
 
@@ -25,8 +28,8 @@ export class Scout {
   step(dt: number, able: boolean, high: number): void {
     const { input, flight, finds } = this
     this.after = input.took(KEY) ? LINGERS : Math.max(0, this.after - dt)
-    const on = able && (input.aim || flight.pilot.looks !== null || input.down(KEY) === 1 || this.after > 0)
-    if (this.ray.step(dt, on ? this.look(high) : null, (l) => spaceSights(flight, l, finds.known ? null : oldWorldOf(flight.system, finds)))) {
+    this.lit = able && (input.aim || flight.pilot.looks !== null || input.down(KEY) === 1 || this.after > 0)
+    if (this.ray.step(dt, this.lit ? this.look(high) : null, (l) => spaceSights(flight, l, finds.known ? null : oldWorldOf(flight.system, finds)))) {
       this.tell()
     }
   }
@@ -59,7 +62,7 @@ export class Scout {
     if (sight.use !== undefined && age > TELLS.uses) {
       lit[sight.use] = Math.max(lit[sight.use], 0.4)
     }
-    if (age > TELLS.part) {
+    if (age > partOf(sight)) {
       const w = worldOf(flight.system, sight)
       if (sight.word !== '') {
         finds.lore.note('sky', sight.word)
@@ -68,6 +71,17 @@ export class Scout {
         finds.scan(w === null ? null : flight.system.facts.planets[w.planet].slot, w?.moon ?? -1)
       }
     }
+  }
+
+  /* The world her light has read, while it lies on it. */
+  get reads(): World | null {
+    const { sight, age } = this.ray
+    return sight === null || age <= partOf(sight) ? null : (worldOf(this.flight.system, sight) ?? null)
+  }
+
+  /* Something else is told of that world first. */
+  get holds(): boolean {
+    return this.ray.sight?.rounds !== true
   }
 
   paint(p: Screen, pose: Pose): void {

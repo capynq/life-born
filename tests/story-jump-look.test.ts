@@ -15,6 +15,7 @@ import { MapScene } from '../src/story/map/mapScene'
 import type { Light } from '../src/story/map/stars/reach'
 import { Arrival } from '../src/story/start/arrival'
 import { keptAt, standInPage, storyRig, type Rig } from './helpers/storyRig'
+import { LOOKS } from '../src/story/rounds/rounds.constants'
 
 let leavePage = (): void => undefined
 beforeAll(() => {
@@ -126,7 +127,8 @@ describe('space about her', () => {
     r.input.held = false
     r.until(() => false, 200)
     expect(r.loop.now).toBeInstanceOf(MapScene)
-    expect(changed(r, was, 0, FAR)).toBeLessThan(30)
+    /* The rounds nobody looked at swell and rest: over one of their breaths the picture is once as it was. */
+    expect(r.until(() => changed(r, was, 0, FAR) < 5, LOOKS.breath.s * 60 + 10)).toBe(true)
     expect(r.needs.fuel).toBe(fuel)
     expect((r.link.frame?.worldYear ?? 0) - (year ?? 0)).toBeLessThan(60)
   }, 60_000)

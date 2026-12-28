@@ -41,6 +41,7 @@ import { wreckWorldOf } from './play/wreckWorld'
 import type { StoryState } from './keep/storyState'
 import { Moving } from './keep/moving'
 import { Waking } from './keep/waking'
+import { Rounds } from './rounds/rounds'
 import { newPose, type Pose } from './paint/shipPaint'
 import { Backdrop } from './play/backdrop'
 import { Cabin } from './play/cabin'
@@ -336,6 +337,7 @@ export class Journey {
     const watch = new StarWatch(() => link.frame, link.seed, facts, since)
     const news = new WorldNews(() => link.frame, watch, new VillageWatch(link.client, link.seed))
     scene.scout = new Scout(scene.flight, input, finds)
+    scene.rounds = new Rounds(scene.flight, finds, news, globes, this.ports.calm)
     scene.marks = new WorldMarks(scene.flight, globes, finds, since)
     const signs = { flight: scene.flight, globes, finds, since, calm: this.ports.calm }
     scene.glint = new Glint(signs)
@@ -355,12 +357,8 @@ export class Journey {
       this.gear.wear(GLOVE, GLOVE_PLACE)
       landings.land.danger.dues.soon = true
     }
-    if (this.lineFirst) {
-      this.gear.wear(LINE, LINE_PLACE)
-    }
-    if (this.rodFirst) {
-      this.gear.wear(ROD, ROD_PLACE)
-    }
+    const worn = [[this.lineFirst, LINE, LINE_PLACE], [this.rodFirst, ROD, ROD_PLACE]] as const
+    worn.filter(([first]) => first).forEach(([, tool, place]) => this.gear.wear(tool, place))
     const wet = wetWorldOf(system, cradle.wet)
     return { cradle, since, turn: () => (wet === undefined ? null : globes.turnOf(wet.id)), scene, landings, watch, finds, news, backdrop: new Backdrop() }
   }

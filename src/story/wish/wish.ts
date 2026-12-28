@@ -1,6 +1,8 @@
 import type { Screen } from '../base/screen'
 import { Soft } from '../base/soft'
+import type { Body } from '../hints/near/clear'
 import type { Lore } from '../lore/lore'
+import { OPEN, type Told } from '../rounds/told'
 import { Shows } from './shows'
 import { BEAT, FLIES, GLAD, HOLDS, LOOKS, PLACE, THINKS } from './wish.constants'
 import { presses, wishBy, wishOf, type Known, type Wish, type WishId } from './wishes'
@@ -15,6 +17,8 @@ export interface Moment {
   hurt?: boolean
   /* He stands on a ground that has nothing for it: he has to go up first. */
   away?: boolean
+  /* What the first of its pictures shows is done. */
+  half?: boolean
 }
 
 /* The wish was shown as his thought. */
@@ -49,6 +53,7 @@ export class Wishing {
   private recalls = false
   private readonly shows: Shows
   private away = false
+  private half = false
   private t = 0
 
   constructor(private readonly lore: Pick<Lore, 'did' | 'times'>, private readonly knows: () => Known, private readonly calm: boolean, private readonly byKeys: () => boolean = () => false) {
@@ -106,7 +111,7 @@ export class Wishing {
     this.recalls = true
   }
 
-  step(dt: number, { quiet, works = false, breaks, hides, away = false }: Moment): void {
+  step(dt: number, { quiet, works = false, breaks, hides, away = false, half = false }: Moment): void {
     this.t += this.calm ? 0 : dt
     this.due -= dt
     if (this.due <= 0 || this.known === null) {
@@ -118,6 +123,7 @@ export class Wishing {
     this.ponder(dt, quiet && !hides, breaks || hides)
     this.flies = Math.min(1, this.flies + dt / FLIES)
     this.leads(away)
+    this.half = half && !away
     const stands = !hides && this.thinks === null && (!this.fresh || this.calls || this.waits > patienceFor(this.wish?.id)) && !this.leaves
     this.share.step(stands ? 1 : 0, dt)
     this.beneath.step(this.under !== null && !hides ? 1 : 0, dt)
@@ -225,19 +231,25 @@ export class Wishing {
     this.waits = 0
   }
 
-  /* `him`: the head of him who thinks, or she, in the picture; `half`: how far that reaches up and down. */
-  paint(p: Screen, him: { x: number; y: number; half: number }): void {
+  /* Where his thought stands in the picture. */
+  get stands(): Body | null {
+    return this.thinks === null ? null : this.shows.cloudy
+  }
+
+  /* `him`: the head of him who thinks, or she, in the picture; `half`: how far that reaches up and down; `told`: what his last look told. */
+  paint(p: Screen, him: { x: number; y: number; half: number }, told: Told = OPEN): void {
     const { wish, thinks, shows, goes, under, share, flies, joy } = this
     if (wish === null) {
       return
     }
+    shows.tells(told)
     if (under !== null) {
       shows.beneath(p, under.id, this.beneath.x)
     }
     if (thinks !== null) {
       shows.cloud(p, { id: wish.id, goes, byKeys: this.byKeys() }, him, thinks, this.t)
     } else if (joy === null || joy < GLAD) {
-      shows.sign(p, { id: wish.id, goes, a: share.x, flies, left: wish.id === 'mend' ? (this.known?.hurt ?? 0) : 0, glad: (joy ?? 0) / GLAD })
+      shows.sign(p, { id: wish.id, goes, a: share.x, flies, left: wish.id === 'mend' ? (this.known?.hurt ?? 0) : 0, glad: (joy ?? 0) / GLAD, half: this.half })
     }
   }
 }

@@ -1,11 +1,13 @@
-import { TAU, type RGB } from '../../base/math'
-import { gladness, ship, sign, space, world } from '../../hints/film/cast'
+import { clamp, TAU, type RGB } from '../../base/math'
+import { gladness, ground, hut, lander, pool, ship, sign, space, world } from '../../hints/film/cast'
 import { hero, person } from '../../hints/film/figures'
 import { BLUE, LAND, WARM } from '../../hints/film/film.constants'
 import { hull } from '../../hints/film/stationFilms'
 import type { Stage } from '../../hints/film/stage'
+import { paintRound } from '../../rounds/paintRounds'
+import { SIZES } from '../../rounds/rounds.constants'
 import { strikes } from './deeds'
-import { AFAR, GIVEN, GROWN, HAMMER, LIMB, PANE, RIBS, SEEN, STANDS, UP, WOUNDED } from './subjects.constants'
+import { AFAR, GIVEN, GREENED, GROWN, HAMMER, HOUSES, LIMB, PANE, RIBS, SEEN, SPROUTS, STANDS, UP, WOUNDED, YEARS } from './subjects.constants'
 
 /* The round of a ground against the sky, its top at height y. */
 function limb({ s }: Stage, y: number, r: number, inks: readonly RGB[]): void {
@@ -186,7 +188,7 @@ export function sweeps(k: Stage): void {
   strikes(k, 'q', 0.25, 3, 3)
 }
 
-/* What her light told of that world: it lies open, and over it what is there. */
+/* What her light tells of that world: whether there is water, a leaf, a house. */
 export function told(k: Stage): void {
   space(k)
   world(k, 22, 43, 24, [110, 178, 120])
@@ -196,8 +198,70 @@ export function told(k: Stage): void {
       return
     }
     k.s.stroke(x, y + 7, x + (22 - x) * 0.25, 25, BLUE, a * 0.8)
-    k.s.disc(x, y, 6.6 * a, BLUE)
-    k.s.disc(x, y, 5.6 * a, [14, 24, 50])
-    sign(k, is, x, y)
+    paintRound(k.s, is, k.told[is], x, y, Math.round(SIZES.small.r * a), 1)
   })
+}
+
+/* He wades into the water, and where his boots stood it grows green. */
+export function wades(k: Stage): void {
+  ground(k)
+  pool(k, 28, 25, 17, 9)
+  const way = k.at(0, 0.6)
+  for (const [n, [x, y]] of SPROUTS.entries()) {
+    const a = k.at(0.35 + n * 0.1, 0.55 + n * 0.1)
+    if (a > 0) {
+      k.s.glow(x, y, 8, GROWN, 0.6 * a, 4)
+      k.s.disc(x, y, 2.4 * a, GROWN)
+    }
+  }
+  hero(k, 5 + 20 * way, 34 - 6 * way, { gait: way > 0 && way < 1 ? 0.01 + k.f * 7 : 0 })
+  strikes(k, 'd', 0.25, 32, 3)
+}
+
+/* From that place life goes over the whole world. */
+export function greens(k: Stage): void {
+  const { x, y, r, from, c } = GREENED
+  space(k)
+  world(k, x, y, r, c)
+  const reach = r * 2.1 * k.at(0.05, 0.95)
+  for (let j = -r; j <= r; j++) {
+    for (let i = -r; i <= r; i++) {
+      const near = Math.hypot(i - from.x, j - from.y) + 3 * Math.sin(i * 0.9 + j * 1.7)
+      if (i * i + j * j < r * r - 2 && near < reach && Math.sin(i * 0.5) + Math.cos(j * 0.6 + i * 0.2) > -0.7) {
+        k.s.ink(x + i, y + j, GROWN, 0.75 - 0.4 * clamp((i + j) / r))
+      }
+    }
+  }
+  sign(k, 'flower', x + from.x, y + from.y - 5)
+}
+
+/* He sleeps in her, and over her the stars run round: the years go by. */
+export function sleeps(k: Stage): void {
+  const { pole, rounds, long, ink } = YEARS
+  space(k)
+  const at = k.keys?.calm === true ? 0.6 : k.f
+  for (const [n, r] of rounds.entries()) {
+    const from = n * 2.1 + at * TAU * 0.7
+    for (let a = 0; a < long; a += 1 / r) {
+      k.s.ink(pole.x + Math.cos(from + a) * r, pole.y + Math.sin(from + a) * r, ink, 0.2 + (0.8 * a) / long)
+    }
+  }
+  limb(k, 28, LIMB.r * 2, LAND)
+  k.s.glow(17, 26, 13, WARM, 0.5, 5)
+  lander(k, 17, 30, 'home')
+  sign(k, 'moon', 35, 9)
+  strikes(k, 'space', 0.25, 27, 25)
+}
+
+/* Where nobody was, houses stand and their windows are lit. */
+export function risen(k: Stage): void {
+  ground(k)
+  for (const [n, [x, y]] of HOUSES.entries()) {
+    const a = k.at(n * 0.25, n * 0.25 + 0.2)
+    if (a > 0.2) {
+      k.s.glow(x, y - 3, 12, WARM, 0.7 * a, 5)
+      hut(k, x, y)
+    }
+  }
+  person(k, 22, 34, false)
 }

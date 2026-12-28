@@ -3,11 +3,12 @@ import type { Screen } from '../base/screen'
 import { Soft } from '../base/soft'
 import { Still } from '../base/still'
 import type { Lore } from '../lore/lore'
-import type { Act, Cue, Place, ReelSeen, Tells } from './cue'
-import { Reel } from './film/reel'
+import type { Act, Cue, Place, ReelSeen, Talk, Tells } from './cue'
+import { Reel, sheetAt } from './film/reel'
 import { BY_HAND, COMES, FADES, LEADS, LINE, LINES, MANNERS, REEL_SIGN, type Key, type Sign, type Told, type Way } from './hints.constants'
 import { keyWay, mouseWay, signOf } from './manner'
-import { paintHint, paintLine } from './paintHints'
+import { boxOf, paintHint, paintLine } from './paintHints'
+import type { Body } from './near/clear'
 import { offOf } from './road/beside'
 import { AT_HAND, BRINGS, DONE_WITH, KEY, KNOWS } from './road/road.constants'
 import { Far } from './road/far'
@@ -40,6 +41,8 @@ export class Hints {
   private byKeys = false
   /* The reel or the light of the tool he holds, if it has one. */
   private wound: Partial<ReelSeen> | null = null
+  /* The size of the picture it was painted on last. */
+  private p: { w: number; h: number } | null = null
 
   /* `hand` tells whether the mouse steers now, or the keys; `calm` asks for still pictures. */
   constructor(private readonly lore: Lore, private readonly hand: { mouse: boolean }, calm = false) {
@@ -117,6 +120,7 @@ export class Hints {
     /* Another tool is only taken in hand: that has no moving picture. */
     this.show(dt, want, tip !== null && tip.first === undefined)
     this.reel.step(dt)
+    this.tells(talk)
     /* The line says the new place's keys at once: only its going is soft. */
     if (place !== 'none' || this.line.x < 0.06) {
       this.place = place
@@ -144,6 +148,7 @@ export class Hints {
   /* `pressed`: the keys that light up in the line. `gone`: how far the hint gives way to something else. `told`: the keys a place tells of so far. */
   paint(s: Screen, pressed: ReadonlySet<Key> = NONE, gone = 0, told = (place: Place): readonly Told[] => LINES[place]): void {
     const { cue, film } = this
+    this.p = { w: s.w, h: s.h }
     /* The one sheet is gone before the other comes. */
     const [moves, small] = [clamp(this.moves.x * 2 - 1), clamp(1 - this.moves.x * 2)]
     const share = clamp(this.share.x) * (1 - gone)
@@ -177,6 +182,25 @@ export class Hints {
     return far
   }
 
+  private tells(talk: Talk | undefined): void {
+    if (talk !== undefined) {
+      talk.hint = this.stands
+    }
+  }
+
+  /* Where its key or its moving picture stands. */
+  private get stands(): Body | null {
+    const { cue, p } = this
+    if (cue === null || p === null) {
+      return null
+    }
+    if (this.told) {
+      return sheetAt(p, cue)
+    }
+    const { x, y, w, h } = boxOf(p, cue, this.wayOf(cue), this.signOn(cue))
+    return { x: x + w / 2, y: y + h, half: w / 2, high: h }
+  }
+
   private wayOf(cue: Cue): Way {
     const way = keyWay(cue)
     if (cue.far !== true && cue.first === undefined && BY_HAND.has(cue.act)) {
@@ -187,9 +211,13 @@ export class Hints {
     return this.hand.mouse && way.and !== 'aim' && key !== way.key ? { ...way, or: key } : way
   }
 
-  private one(s: Screen, cue: Cue, a: number): void {
+  private signOn(cue: Cue): Sign | undefined {
     const own = cue.first?.sign ?? (cue.makes === undefined ? MANNERS[cue.act].sign : COMES[cue.makes])
-    paintHint(s, cue, this.wayOf(cue), this.afar(cue) ? LEADS[cue.act] ?? own : own, a, this.t)
+    return this.afar(cue) ? LEADS[cue.act] ?? own : own
+  }
+
+  private one(s: Screen, cue: Cue, a: number): void {
+    paintHint(s, cue, this.wayOf(cue), this.signOn(cue), a, this.t)
   }
 }
 

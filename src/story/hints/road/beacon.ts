@@ -1,13 +1,14 @@
 import { clamp, mix, smooth, turnTo } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { Soft } from '../../base/soft'
-import { paintLit } from '../../dash/answer/paintAnswer'
+import { paintLit, ringFor } from '../../dash/answer/paintAnswer'
 import type { Guides } from '../../flight/first/firstWay'
 import type { Flight } from '../../flight/flight'
 import { rigPrepsOf } from '../../globes/rigPreps'
 import { canLand } from '../../land/ground/groundWorld'
 import type { Lore } from '../../lore/lore'
 import type { World } from '../../system/storySystem'
+import { clearOf } from '../../view/clear'
 import { edgeOf } from '../../view/farLights'
 import { emblem } from '../../wish/emblem'
 import type { Shown } from '../../glint/onWorld'
@@ -42,6 +43,8 @@ export class Beacon implements Guides {
   private flash = 1
   /* The ring of the landing stands on the place itself: the two are one. */
   joined = false
+  /* Where it was painted last and how wide, while it is seen. */
+  stands: { readonly x: number; readonly y: number; readonly r: number } | null = null
 
   constructor(private readonly flight: Flight, private readonly lore: Pick<Lore, 'times'>, private readonly calm: boolean, private readonly sights: Sights | null = null) {
     const { system } = flight
@@ -83,6 +86,13 @@ export class Beacon implements Guides {
   /* The world that is ringed. */
   get world(): World | null {
     return worldOf(this.wants)
+  }
+
+  /* Where that is in space, for one who has to go there. */
+  get whither(): { x: number; y: number; r: number } | null {
+    const { wants: k, flight: { system } } = this
+    const w = worldOf(k)
+    return w ?? (k === 'sun' ? { x: 0, y: 0, r: system.sunR } : k !== null && k !== 'map' && isBerth(k) ? { x: k.x, y: k.y, r: 0 } : null)
   }
 
   /* The place that is ringed, once it can be told on its disc. */
@@ -176,13 +186,13 @@ export class Beacon implements Guides {
       const all = k.about(lens.z)
       const [x, y, r] = [lens.x(all.x) + i, lens.y(all.y) + j, all.r]
       const out = x < 0 || y < 0 || x > lens.w || y > lens.h
-      return out ? { ...edgeOf(lens, x, y), r: 0, far: Math.hypot(x - lens.w / 2, y - lens.h / 2) / lens.w } : { x, y, r, far: null }
+      return out ? { ...edgeOf(lens, x, y, SMALL.in + BEACON.edge), r: 0, far: Math.hypot(x - lens.w / 2, y - lens.h / 2) / lens.w } : { x, y, r, far: null }
     }
     if (k === 'map') {
       return this.sights === null ? null : { ...this.sights.map, r: BEACON.map, far: null }
     }
     const place = this.place ?? this.side
-    if (place !== null) {
+    if (place !== null && lens.all < 0.5) {
       return { x: place.x, y: place.y, r: BEACON.place, far: null }
     }
     const w = worldOf(k)
@@ -190,15 +200,17 @@ export class Beacon implements Guides {
     if (light !== null) {
       const far = (light.far * lens.z) / lens.w
       const inward = SMALL.in + this.sizeAt(far)
-      return { x: clamp(light.x, inward, lens.w - inward), y: clamp(light.y, inward, lens.h - inward), r: 0, far }
+      return { ...clearOf(lens, light.x, light.y, inward), r: 0, far }
     }
     return w === null ? { x: lens.x(0), y: lens.y(0), r: system.sunR * lens.sun * lens.z, far: null } : { x: lens.wx(w), y: lens.wy(w), r: lens.wr(w), far: null }
   }
 
-  /* The view of the whole system shows where all of it is by itself. */
+  /* In the view of the whole system the ring is on the world itself. */
   paint(s: Screen, sill: number): void {
     const { flight: { lens, ship }, lies, on, place } = this
-    const a = clamp(this.share.x) * sill * (1 - lens.all)
+    /* From so far out a place is its world, and nothing lies out of the picture. */
+    const a = clamp(this.share.x) * sill * (lies?.far === null ? 1 : 1 - lens.all)
+    this.stands = null
     if (lies === null || a < 0.03 || (this.joined && place !== null)) {
       return
     }
@@ -206,6 +218,7 @@ export class Beacon implements Guides {
     const { flash } = this
     const drawn = far !== null && worldOf(this.round) !== null
     const r = far === null ? lies.r : drawn ? this.sizeAt(far) : BEACON.edge * (1 - smooth(BEACON.next, BEACON.afar, far))
+    this.stands = { x, y, r: ringFor(r) }
     paintLit(s, [{ x, y: y - r, r }], this.t, a, place !== null || this.side !== null)
     if (flash < 1) {
       const opens = r + (this.calm ? BEACON.opens / 2 : BEACON.opens * flash)
@@ -217,7 +230,7 @@ export class Beacon implements Guides {
     if (on) {
       const right = this.right.x
       const off = smooth(BEACON.right, BEACON.wrong, this.nose(ship.x + (x - lens.px), ship.y + (y - lens.py)))
-      paintTips(s, lens, { x, y }, { off: far === null ? r + BEACON.off : null, a: a * mix(BEACON.dim, 1, Math.max(off, right)), hers: off > 0.5 || right > 0.5, full: right, t: this.calm ? null : this.t })
+      paintTips(s, lens, { x, y }, { off: far === null ? r + BEACON.off : null, a: a * (1 - lens.all) * mix(BEACON.dim, 1, Math.max(off, right)), hers: off > 0.5 || right > 0.5, full: right, t: this.calm ? null : this.t })
     }
   }
 }

@@ -3,10 +3,12 @@ import type { FlightScene } from '../play/flightScene'
 import type { Finds } from '../hands/finds'
 import type { World } from '../system/storySystem'
 import { needyOf } from './near/about'
+import { isWorth } from '../rounds/facts'
 import { isGround, reached, reachOf } from '../touch/reach'
 import type { Act, Cue, Place, Toward } from './cue'
 import { SHEET } from './film/film.constants'
 import { placeOf } from './film/reel'
+import { Burns } from './near/burns'
 import { Comes } from './near/comes'
 import { NEEDY, PASSES, SKIM, SKY_CUE } from './hints.constants'
 import { isScan } from './echo/holds'
@@ -25,6 +27,7 @@ interface SkyPorts {
 export class SkyCues {
   private readonly looked = new Looked()
   private readonly coming = new Comes()
+  private readonly burns: Burns
   private going = false
   /* Her nose is off what she is to go to, so that she has to be turned first. */
   private off = false
@@ -40,7 +43,9 @@ export class SkyCues {
   /* She flew toward the ringed world and has not been slow since. */
   private comes = false
 
-  constructor(private readonly scene: FlightScene, private readonly finds: Finds, private readonly ports: SkyPorts, private readonly led: () => { x: number; y: number } | null = () => null) {}
+  constructor(private readonly scene: FlightScene, private readonly finds: Finds, private readonly ports: SkyPorts, private readonly led: () => { x: number; y: number } | null = () => null) {
+    this.burns = new Burns(scene.flight)
+  }
 
   /* The world she hangs over. */
   private get near(): World | null {
@@ -95,6 +100,10 @@ export class SkyCues {
     }
     this.going = going
     this.burnt = burnt
+    /* His first way is short: he learns to fly on it. */
+    if (this.burns.step(dt, this.to === null ? (this.scene.beacon?.whither ?? null) : null)) {
+      this.ports.did('burn')
+    }
     this.drink(dt)
     this.slowed()
     const { open } = flight.whole
@@ -132,11 +141,14 @@ export class SkyCues {
   /* What the hand's key does comes first: the station that is ringed, or else the ground under her. All of it keeps clear of a `card` that stands there. */
   cues(offer: Cue | null = null, card: Body | null = null): readonly Cue[] {
     const { scout, share, flight } = this.scene
-    if (share < 1 || flight.whole.open || scout === null || scout.ray.up.x > 0.1) {
+    if (share >= 1 && flight.whole.open) {
+      return [this.burns.cue(this.finds.lore.times('burn'))].filter((k) => k !== null)
+    }
+    if (share < 1 || scout === null || scout.ray.up.x > 0.1) {
       return []
     }
     const deed = offer ?? this.land()
-    return [deed, this.brake(), this.scan(), this.skim(), this.go(), this.whole(), this.map()].filter((k) => k !== null).map((k) => this.clear(card === null ? k : { ...k, clear: [card] }))
+    return [deed, this.brake(), this.burns.cue(this.finds.lore.times('burn')), this.scan(), this.skim(), this.go(), this.whole(), this.map()].filter((k) => k !== null).map((k) => this.clear(card === null ? k : { ...k, clear: [card] }))
   }
 
   holds(code: string): Cue | null {
@@ -170,7 +182,7 @@ export class SkyCues {
     return this.ports.leaps() && ship.main.x < SKY_CUE.idle && !chart.over ? { act: 'map', x: chart.at.x, y: chart.at.y - SKY_CUE.button } : null
   }
 
-  /* The nearest world in reach that nothing is known of. */
+  /* The nearest world in reach that is worth a look and has had none. */
   private scan(): Cue | null {
     const { lens, ship, system } = this.scene.flight
     const reach = lens.h * (this.scene.scout?.share ?? 0)
@@ -178,7 +190,7 @@ export class SkyCues {
     let out: World | null = null
     for (const w of system.worlds) {
       const d = (Math.hypot(w.x - ship.x, w.y - ship.y) - w.r) * lens.z
-      if (d < best && lens.x(w.x) > 0 && lens.x(w.x) < lens.w && !this.finds.scanned(system.facts.planets[w.planet].slot, w.moon)) {
+      if (d < best && lens.x(w.x) > 0 && lens.x(w.x) < lens.w && !this.finds.scanned(system.facts.planets[w.planet].slot, w.moon) && isWorth(w)) {
         best = d
         out = w
       }

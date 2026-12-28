@@ -132,7 +132,7 @@ describe('nothing silences his wish in space', () => {
     at(r, 300, 100)
     r.press('KeyI')
     run(0.1)
-    expect(of()).toBe('fuel')
+    expect(of()).toBe('air')
     r.press('Escape')
     run(0.1)
     expect(of()).toBeNull()
@@ -190,17 +190,23 @@ describe('nothing silences his wish on a ground', () => {
     expect(s.seen).toEqual({ thought: true, sign: true })
   }, 60000)
 
-  test('her key pressed again and again, and the card takes no key from beside him', () => {
+  test('her key pressed again and again: his thought makes room for the card and comes after it, and the card takes no key from beside him', () => {
     const s = landed()
     let both = false
-    s.run(THINKS.waits * 2, () => {
-      if (s.card.asked === null) {
+    let over = 0
+    let reads = 0
+    const steps = (presses: boolean) => (): void => {
+      if (presses && s.card.asked === null) {
         ;(Reflect.get(s.input, 'fresh') as Set<string>).add('KeyI')
       }
       both ||= s.card.asked !== null && s.landings.cues().length > 0
-    })
-    expect(s.seen).toEqual({ thought: true, sign: true })
-    expect(both).toBe(true)
+      reads = s.card.byKey ? reads + 1 : 0
+      over += reads > 40 && wishOf(s.landings).thinking ? 1 : 0
+    }
+    s.run(THINKS.waits, steps(true))
+    expect([both, over]).toEqual([true, 0])
+    s.run(THINKS.waits * 2, steps(false))
+    expect([s.seen, over]).toEqual([{ thought: true, sign: true }, 0])
   }, 60000)
 
   /* As he plays it: with the tips, which come one after another for one who stands about. */

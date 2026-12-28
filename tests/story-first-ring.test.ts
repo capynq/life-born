@@ -61,12 +61,12 @@ describe('the ring round her first world, in the game', () => {
     expect(r.until(() => rings(r), 120)).toBe(true)
   }, 30000)
 
-  test('is not in the view of the whole system', () => {
+  test('stands on the same world in the view of the whole system', () => {
     const r = flying()
     expect(r.until(() => rings(r), 120)).toBe(true)
     r.wheel(10)
     expect(r.until(() => stayOf(r).scene.flight.whole.x > 0.98, 300)).toBe(true)
-    expect(rings(r)).toBe(false)
+    expect(rings(r)).toBe(true)
   }, 30000)
 
   test('is not there while she lies at a station', () => {

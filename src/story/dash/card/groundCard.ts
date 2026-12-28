@@ -11,9 +11,11 @@ import { nearestOf } from '../../land/footing'
 import type { Cell } from '../../land/here'
 import type { LandScene, Phase } from '../../land/landScene'
 import type { Lore } from '../../lore/lore'
-import { answerOf, helpsOf, nextOf, wantsOf, type Asked } from '../answer/answers'
+import { answerOf, helpsOf } from '../answer/answers'
+import { wantsOf, type Asked } from '../answer/asks'
 import { ANSWER, ASK } from '../answer/answer.constants'
 import type { Guide } from '../answer/guide'
+import { Leaf } from '../answer/leaf'
 import { Resting } from '../answer/resting'
 import { Shut } from '../answer/shut'
 import { GROUND_CARD } from './card.constants'
@@ -26,7 +28,8 @@ export class GroundCard {
   readonly card: Card
   asked: Asked | null = null
   /* Asked by the keys, and for how much longer. */
-  private byKey = false
+  byKey = false
+  private readonly leaf = new Leaf()
   private left = 0
   private rests = 0
   private readonly resting = new Resting()
@@ -71,11 +74,13 @@ export class GroundCard {
     return !ship.isAt(here, input.mx, input.my) ? null : { of: wantsOf(needs, 'air') ? 'air' : wantsOf(needs, 'fuel') ? 'fuel' : 'hull', part: null }
   }
 
-  step(dt: number): void {
+  /* `thinks`: his thought stands there, and what the pointer rests on is silent. */
+  step(dt: number, thinks = false): void {
     const { input, land: { ports: { needs } } } = this
     this.t += dt
     this.left -= dt
     this.due -= dt
+    this.leaf.step(dt)
     const took = input.took(ASK) && this.tells
     if (took) {
       this.resting.hold(input)
@@ -83,12 +88,12 @@ export class GroundCard {
     if (this.shut.sets(input)) {
       this.shut.now()
     }
-    const at = this.resting.rests(input) || !this.free ? null : this.pointed
+    const at = thinks || this.resting.rests(input) || !this.free ? null : this.pointed
     const on = this.shut.tells(dt, at && `${at.of}/${at.part}`) ? at : null
     this.rests = on === null ? 0 : this.rests + dt
     if (took) {
-      this.asked = nextOf(needs, this.byKey ? this.asked : null, this.land.works.hands.held.item?.kind ?? null)
-      this.byKey = true
+      this.asked = this.leaf.press(needs, this.byKey ? this.asked : null, this.land.works.hands.held.item?.kind ?? null)
+      this.byKey = this.asked !== null
       this.left = ANSWER.asked
     } else if (this.rests >= GROUND_CARD.rests) {
       this.byKey = false

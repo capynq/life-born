@@ -29,7 +29,7 @@ const knows = (more: Partial<Knows> = {}): Knows => ({ jumps: true, sights: fals
 const third = (id: number): number => lightsRound(matter, id, knows()).filter((l) => l.kind === Kind.Star && l.open)[REACH.nearest - 1].units
 
 const seen = (more: Partial<Beheld>): Beheld => ({
-  cradle: found.cradle, since: found.since, turn: null, facts: found.facts, finds: new Finds(noFinds(null), new Lore()), dead: false, year: 5, on: -1, peopled: () => true, ...more,
+  cradle: found.cradle, since: found.since, turn: null, facts: found.facts, finds: new Finds(noFinds(null), new Lore()), dead: false, year: 5, on: -1, peopled: () => true, lakes: () => null, ...more,
 })
 
 describe('the stars in reach', () => {
@@ -147,28 +147,29 @@ describe('pointing', () => {
     expect(underPointer([shut, near], onto, 60, 0)).toBeNull()
   })
 
-  test('the nose finds only what is open and before it', () => {
+  test('the nose finds only what is before it and open, and what is too far only where nothing else is', () => {
     expect(beforeNose([shut, near], 0.1)).toBe(near)
-    expect(beforeNose([shut], 0)).toBeNull()
+    expect(beforeNose([shut], 0)).toBe(shut)
     expect(beforeNose([near], Math.PI)).toBeNull()
   })
 })
 
 describe('what she knows of a star', () => {
-  test('a people is told only of a planet she stood on: a scan does not tell her of one, so no sign does', () => {
+  test('a people is told of the planet she stood on and of all she looked at, and of no other', () => {
     const asked: number[] = []
     const peopled = (slot: number): boolean => asked.push(slot) > 0
     expect(noteOf(seen({ peopled }), undefined).marks.people).toBe(false)
     const { slot } = found.facts.planets[0]
     const finds = new Finds(noFinds(null), new Lore())
     finds.scan(slot, -1)
-    expect(noteOf(seen({ peopled, finds }), undefined).marks.people).toBe(false)
     expect(asked).toEqual([])
+    expect(noteOf(seen({ peopled, finds }), undefined).marks.people).toBe(true)
     expect(noteOf(seen({ peopled, on: slot }), undefined).marks.people).toBe(true)
-    expect(asked).toEqual([slot])
+    expect(new Set(asked)).toEqual(new Set([slot]))
     const other = found.facts.planets[1].slot
-    finds.scan(other, -1)
     expect(noteOf(seen({ peopled: (at) => at === other, finds, on: slot }), undefined).marks.people).toBe(false)
+    finds.scan(other, -1)
+    expect(noteOf(seen({ peopled: (at) => at === other, finds, on: slot }), undefined).marks.people).toBe(true)
   })
 
   test('nor water, nor the old ship', () => {
@@ -205,7 +206,7 @@ describe('what she knows of a star', () => {
   test('light from afar tells the worlds and nothing more, and never writes over a star she was at', () => {
     const chart = new Chart()
     chart.read(9, [true, false], 3)
-    expect(chart.of(9)).toEqual({ id: 9, year: 3, worlds: [true, false], marks: noMarks() })
+    expect(chart.of(9)).toEqual({ id: 9, year: 3, worlds: [true, false], marks: noMarks(), sure: true })
     expect(chart.been(9)).toBe(false)
     const own = noteOf(seen({}), undefined)
     chart.keep(own)

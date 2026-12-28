@@ -21,6 +21,9 @@ export const REACH = { foot: 120, low: 130, arm: 11, breast: 11, nose: 30 } as c
 /* Seconds until a part has told, until the whole ship stands up, how long that takes, when her age is written, and how long the first time lasts. */
 export const TELLS = { part: 0.9, whole: 1.9, grows: 1.1, age: 1, writes: 0.7, first: 6.5, parts: 3, uses: 0.4 } as const
 
+/* So long her light has to lie on a thing until it has told. */
+export const partOf = ({ part = TELLS.part }: { readonly part?: number }): number => part
+
 /* The world about the old ship while she stands there whole: how much darker, and from where to where that begins. */
 export const DUSK = { deep: 0.52, from: 34, to: 150, pace: 2.6 } as const
 

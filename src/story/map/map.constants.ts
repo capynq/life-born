@@ -7,7 +7,7 @@ export const YEARS_PER_UNIT = 36
 export const REACH = { units: 260, nearest: 3 } as const
 
 /* The dotted ring that far about her: so many cells from dot to dot, each with a soft light about it; how clear where she can leap, where she cannot yet, and for so many seconds after one clicked a star out of reach. A thinner row (`spur`) goes on to an open star beyond it and ends `clear` of that. Beside her stands what bars the leap: so far off her, so far apart. */
-export const BOUNDS = { gap: 7, spur: 0.7, clear: 9, least: 16, soft: 2, halo: 0.35, bright: 0.6, dull: 0.36, asked: 1, stays: 2.6, eager: 8, row: 0.8, off: 26, between: 5, arrow: 0.7, edge: 10, back: 6, shut: [196, 158, 150] as RGB } as const
+export const BOUNDS = { gap: 7, spur: 0.7, clear: 9, least: 16, soft: 2, halo: 0.35, bright: 0.6, dull: 0.36, asked: 1, stays: 2.6, eager: 8, off: 26, between: 5, arrow: 0.7, edge: 10, back: 6, shut: [196, 158, 150] as RGB } as const
 
 /* About the place of the piece she lacks a mark for each find it takes: so far from its middle, and so far everything of it reaches. A find she made since she last looked lights its mark: the first after `waits` seconds, the next `next` later, each coming in `comes` and glowing for `lasts`. `act`: under this name it is kept how many she saw lit. */
 export const FINDS = { r: 11, reach: 13, waits: 0.5, next: 0.4, comes: 0.25, lasts: 1.3, glow: 7, dull: 0.7, act: 'heart/mark' } as const
@@ -62,8 +62,8 @@ export const RING = { r: 13, wide: 3, eager: 12, bright: 0.62, full: 0.38, opens
 export const RING_INK: RGB = [196, 222, 255]
 export const READ_INK: RGB = [130, 232, 255]
 
-/* Held on a star so long, her light has read it: how many worlds it has. It sees farther than she can jump. */
-export const READING = { holdS: 0.8, far: 2.4 } as const
+/* Held on a star so long, her light has read it: how many worlds it has and what is on them, and after so many years it reads anew. It sees farther than she can jump. */
+export const READING = { holdS: 0.55, far: 2.4, old: 2e7 } as const
 
 /* The worlds of a star she has read stand about it as grains on one faint round. Round and light draw in, down to `least`, so as to stay `clear` of the next star. */
 export const GRAINS = { r: 11, least: 6, clear: 6, step: 0.62, bright: 0.95, round: 0.3 } as const
@@ -77,6 +77,8 @@ export const GROUND = { gone: 0.92, edge: 0.94, round: 0.2 } as const
 /* The signs stand beside their star, in cells: their size, how far apart, how far from the star, and how clear of any other. */
 /* A word on the map: how long it stays after a click, how fast it comes, how far over its place and from the picture's edge; how bright the ring about its star is; how much of the picture's height the broken glass takes; and what the signs and stars are called. */
 export const TOLD = { stays: 1.8, eager: 12, over: 22, edge: 12, ring: 0.45, crack: 0.16, ink: [232, 238, 255] as RGB } as const
+/* The soft dark about a word on the map, beside it and over it. */
+export const WORD = { wide: 8, high: 9 } as const
 export const WORDS = { home: 'home', far: 'too far', bare: 'no worlds', ship: 'ship first', water: 'water', leaf: 'life', wreck: 'wreck', people: 'people', dead: 'dead star' } as const
 
 export const SIGNS = { size: 13, apart: 16, gap: 13, clear: 5 } as const

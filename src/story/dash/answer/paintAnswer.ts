@@ -27,10 +27,13 @@ export function paintMarks(p: Screen, marks: readonly Mark[]): void {
   }
 }
 
+/* So wide a ring goes round a thing of that size. */
+export const ringFor = (r: number): number => clamp(r + RING.over, RING.least, RING.most)
+
 /* What helps the gauge that is asked about is lit where it is: a calm ring goes round it. `bold`: twice as wide, with a dark edge, for one that lies on sand or snow. */
 export function paintLit(p: Screen, marks: readonly Pick<Mark, 'x' | 'y' | 'r'>[], t: number, a: number, bold = false): void {
   for (const { x, y, r } of marks) {
-    const wide = clamp(r + RING.over, RING.least, RING.most)
+    const wide = ringFor(r)
     const cy = r > 0 ? y + r : y
     p.glow(x, cy, wide * 1.5, LIT, a * (0.22 + 0.08 * Math.sin(t * 2)), 5)
     if (bold) {

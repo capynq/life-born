@@ -290,6 +290,9 @@ describe('a station in her reach', () => {
       if (of !== null) {
         cards.set(of, scene.voice?.stands as Body)
       }
+      /* The same key shuts it, and soon after that goes on to the next. */
+      r.press(ASK)
+      waits(r, 0.2)
     }
     expect(cards.size).toBe(4)
     r.press(ASK)

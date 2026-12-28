@@ -90,7 +90,7 @@ describe('the bounds of the map', () => {
     expect(all.hot).toBeGreaterThan(0.9)
     expect(acts.get(FINDS.act)).toBe(GROWTHS.jump.finds)
   })
-  test('are a ring she cannot miss, and what is missing beside her only until she can leap; a click makes both plainer', () => {
+  test('are a ring she cannot miss, and what is missing stands beside her once a star was tried that she can not leap to yet', () => {
     const at = { x: 100, y: 80 }
     const scale = { box: 100, period: 520 }
     const much = (jumps: boolean, asked = false, beyond: { x: number; y: number }[] = []): number => {
@@ -105,7 +105,7 @@ describe('the bounds of the map', () => {
       return s.px32.reduce((n, c) => n + (c & 0xff) + ((c >> 8) & 0xff) + ((c >> 16) & 0xff), 0)
     }
     expect(much(true)).toBeGreaterThan(0)
-    expect(much(false)).toBeGreaterThan(much(true))
+    expect(much(false)).toBeGreaterThan(0)
     expect(much(false, true)).toBeGreaterThan(much(false))
     expect(much(true, false, [{ x: 190, y: 80 }])).toBeGreaterThan(much(true))
   })
@@ -131,7 +131,7 @@ function starWith(is: (w: World) => boolean): StorySystem {
 function over(system: StorySystem, world: World, { fuel = 0.4, speed = 0 } = {}) {
   const done: Act[] = []
   const lens = { px: 360, py: 225, w: 720, h: 450, z: 60 / world.r, x: (x: number) => 360 + ((x - world.x) * 60) / world.r, y: (y: number) => 225 + ((y - world.y) * 60) / world.r }
-  const flight = { ship: { x: world.x, y: world.y, speed, main: { x: 0 }, field: { world, over: true } }, lens, size: 24, system, needs: { fuel, hurt: () => false }, pilot: { goal: null }, far: { of: () => null }, whole: { open: false } }
+  const flight = { ship: { x: world.x, y: world.y, speed, main: { x: 0 }, boost: { x: 0 }, field: { world, over: true } }, lens, size: 24, system, needs: { fuel, hurt: () => false }, pilot: { goal: null }, far: { of: () => null }, whole: { open: false } }
   const scene = { flight, share: 1, scout: { share: 1, ray: { up: { x: 0 }, sight: null, age: 0 } }, voice: null, dash: { chart: { over: false, at: { x: 0, y: 0 } } } }
   const cues = new SkyCues(scene as unknown as FlightScene, new Finds(noFinds(null)), { did: (act) => done.push(act), leaps: () => false })
   return { cues, done }

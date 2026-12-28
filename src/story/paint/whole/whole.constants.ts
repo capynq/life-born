@@ -6,6 +6,9 @@ export const LOOK = { from: 0.35, round: [132, 164, 222] as RGB, faint: 0.15, be
 /* The mark about her: the ring's radius, the light round it, and the tip before her nose. */
 export const HERS = { r: 10, glow: 20, tip: 3, c: [255, 214, 110] as RGB } as const
 
+/* The way she has flown: a mark every so many cells of space, so many at the most and for so many seconds, `least` as strong where she only coasted; one so far off was not flown. Her fire there, in cells of the picture, and its length in the burn. */
+export const WAKE = { apart: 60, most: 90, lasts: 16, least: 0.35, a: 0.8, lost: 900, fire: 9, burn: 26 } as const
+
 /* The dark station she has seen, small: its long hull, and its lamp. */
 export const POST = {
   rows: ['...###...', '....#....', '#########', '#.#####.#', '#########', '....#....', '...###...'],

@@ -28,13 +28,17 @@ export function otherAt(all: readonly Light[], on: Onto, mx: number, my: number)
   return light === all[0] ? null : light
 }
 
-/* What her nose shows, turned by keys: the open star closest to its line, a near one before a far one. */
+/* Her light reaches it: any she can leap to, and some way beyond. */
+export const readable = (light: Light | null): boolean => light !== null && (light.open || light.units < REACH.units * READING.far)
+
+/* What her nose shows, turned by keys: the open star closest to its line, a near one before a far one; while none is open, any whose light can be read. */
 export function beforeNose(lights: readonly Light[], nose: number): Light | null {
   let best: Light | null = null
   let least = Infinity
+  const none = !lights.some((k) => k.open)
   for (const light of lights) {
     const off = Math.abs(turnTo(nose, Math.atan2(light.dv, light.du)))
-    if (light.open && off < POINTED.cone) {
+    if ((none ? readable(light) : light.open) && off < POINTED.cone) {
       const d = off / POINTED.cone + light.units / REACH.units / 2
       if (d < least) {
         least = d
@@ -44,5 +48,3 @@ export function beforeNose(lights: readonly Light[], nose: number): Light | null
   }
   return best
 }
-
-export const readable = (light: Light | null): boolean => light !== null && light.units < REACH.units * READING.far

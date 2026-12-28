@@ -80,13 +80,14 @@ interface Flown {
   len: number
   /* 0 to 1. */
   fire?: number
+  boost?: number
   lit?: number
   wear?: Wear
 }
 
 /* She in space, from above. */
-export function ship({ s, t }: Stage, { x, y, heading, len, fire = 0, lit = 0, wear = whole }: Flown): void {
-  Object.assign(pose, { x, y, heading, len, main: fire, light: -2.4, lit })
+export function ship({ s, t }: Stage, { x, y, heading, len, fire = 0, boost = 0, lit = 0, wear = whole }: Flown): void {
+  Object.assign(pose, { x, y, heading, len, main: fire, boost, light: -2.4, lit })
   paintFlames(s, pose, wear, t)
   painter.paint(s, pose, wear, t)
 }

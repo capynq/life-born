@@ -8,7 +8,9 @@ import { QUIET, type Night } from '../land/aboard/steer/night'
 import type { News } from '../land/ports'
 import { starInk } from '../sky/starInk'
 import type { VillageWatch } from '../village/villageWatch'
+import { hopeOf, type Hope } from '../system/sown'
 import type { StorySystem } from '../system/storySystem'
+import { RIPENS } from '../system/turn.constants'
 import { BORN_AT, COLONY_AT, PEOPLE_AT } from './play.constants'
 import { NightNews, type Sky } from './night/nightNews'
 import { systemOf, type StarWatch } from './starWatch'
@@ -83,6 +85,21 @@ export class WorldNews {
   hasPeople(slot: number): boolean {
     this.read()
     return this.held.get(slot) ?? false
+  }
+
+  /* What a planet of this star may still come to. */
+  hopeOf(slot: number): Hope | null {
+    this.read()
+    const { mode = 0, rung = 0 } = this.life.find((k) => k.slot === slot) ?? {}
+    return hopeOf(this.acts, this.system.facts.sysId, slot, { mode, rung, peopled: this.hasPeople(slot), year: this.at, lasts: (years) => this.watch.lasts(slot, years) })
+  }
+
+  /* The star is so near its end that no people can come up here any more, and none lives here: it goes out, or burns every world that bears life now. */
+  get ends(): boolean {
+    this.read()
+    const { system: { facts: { planets } }, watch, end } = this
+    const mild = planets.filter(({ slot }) => watch.lasts(slot, 0))
+    return !planets.some(({ slot }) => this.hasPeople(slot)) && ((end ?? 0) < RIPENS || (mild.length > 0 && !mild.some(({ slot }) => watch.lasts(slot, RIPENS))))
   }
 
   private turnOf(slot: number, bare: boolean): number | null {

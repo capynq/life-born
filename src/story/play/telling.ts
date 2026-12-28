@@ -10,6 +10,7 @@ import { FORE } from '../land/ground/ground.constants'
 import { MOMENT } from '../hurt/hurt.constants'
 import { GroundCues } from '../hints/groundCues'
 import { Dull } from '../hints/echo/dull'
+import type { Body } from '../hints/near/clear'
 import { FirstLook } from '../hints/near/firstLook'
 import type { Key } from '../hints/hints.constants'
 import { pinned, seenFrom } from '../hints/placing'
@@ -34,8 +35,8 @@ export interface Where {
   readonly whole: boolean
   /* What she lies at or is drawn to. */
   readonly stop: Post | BeltPost | null
-  /* Where in the picture the landing ring stands on the place he goes for. */
-  readonly touch: { readonly led: Spot | null }
+  /* Where in the picture the landing ring stands on the place he goes for, and whether it stands anywhere. */
+  readonly touch: { readonly led: Spot | null; readonly ringed: object | null }
 }
 
 export interface TellingPorts {
@@ -61,6 +62,7 @@ export class Telling implements Talk {
   private readonly look: FirstLook
   private readonly dulls: Dull
   private tip = false
+  hint: Body | null = null
   private rests = false
   /* What the tip tells of can not wait. */
   private urgent = false
@@ -173,7 +175,7 @@ export class Telling implements Talk {
     this.urgent = urgent
   }
 
-  /* Something else is before him than what he goes for: never one of her cards, which may stay open for as long as he likes; nor while he looks about with her light, whose key is told then; and the quiet after a tip belongs to a thought that waited too long. */
+  /* Something else is before him than what he goes for: never a card under the pointer, which may rest there for as long as he likes; nor while he looks about with her light, whose key is told then; and the quiet after a tip belongs to a thought that waited too long. */
   private get speaks(): boolean {
     if ((this.tip && !(this.rests && this.aims.overdue)) || this.hurt) {
       return true
@@ -207,8 +209,13 @@ export class Telling implements Talk {
 
   step(dt: number): void {
     const { at: { land, down, asleep, whole }, hurt } = this
-    const breaks = hurt || whole || this.urgent || (down && (land.danger.alarm || land.hunters.near !== null || land.works.hands.doff.share > 0 || atHim(land) || land.afoot.pilot.suit?.spread === true))
+    /* He asked her by the key, and reads: his thought makes room, and comes again after that. */
+    const reads = down ? this.card.byKey : this.ports.scene.voice?.answers.byKey === true
+    const breaks = hurt || reads || whole || this.urgent || (down && (land.danger.alarm || land.hunters.near !== null || land.works.hands.doff.share > 0 || atHim(land) || land.afoot.pilot.suit?.spread === true))
     const works = down && this.works
+    if (this.ports.scene.rounds !== null) {
+      this.ports.scene.rounds.keeps = [this.hint, this.aims.stands, this.ports.scene.voice?.stands ?? null].filter((k) => k !== null)
+    }
     this.aims.step(dt, { quiet: !this.speaks && !works, works, breaks, hides: asleep || this.lies, hurt })
   }
 
@@ -216,7 +223,7 @@ export class Telling implements Talk {
     this.ground.step(dt)
     this.dulls.step()
     this.look.step(dt)
-    this.card.step(dt)
+    this.card.step(dt, this.aims.thinks)
   }
 
   inSky(dt: number): void {

@@ -11,7 +11,7 @@ import { paintHolo } from './holo/paintHolo'
 import { Letters } from './letters'
 import { paintBeam, paintDone, paintFan, paintRead, paintShade, paintSign } from './paintScan'
 import { pick, type Look, type Sight } from './pick'
-import { DONE, GLASS, SIZE, TELLS } from './scan.constants'
+import { DONE, GLASS, partOf, SIZE } from './scan.constants'
 
 /* The light goes no wider than this, and so far where it finds nothing. */
 const FAN = { most: 26, none: 20, far: 84, part: 0.62 } as const
@@ -174,16 +174,20 @@ export class Ray {
     if (s === null || look === null) {
       return
     }
-    const show = smooth(0.12, 0.62, age) * this.up.x
+    const gone = s.rounds === true ? clamp((age - partOf(s)) / DONE.s) : 0
+    const show = smooth(0.12, 0.62, age) * this.up.x * (1 - gone)
+    if (gone === 1) {
+      return
+    }
     const { x, y } = this.place(p, s, hand, onto)
     paintBeam(p, { x0: onto.x(this.x.x), y0: onto.y(this.y.x) - s.ry * 0.4 * (onto.z ?? 1), x1: x, y1: y + SIZE.thing * 0.8, wide: 9 }, s.c, show)
     paintHolo(p, this.models.of(s.model, s.seed), s.c, { x, y, size: SIZE.thing, turn: t * 0.85, tilt: s.model === 'plate' ? 0.62 : 0.34, show, t })
-    const say = clamp((age - 0.5) / 0.28)
+    const say = clamp((age - 0.5) / 0.28) * (1 - gone)
     if (s.sockets !== undefined && say > 0) {
       paintBow(p, s.sockets, { x, y, r: ROUND_HOLO.r }, say)
       paintPlaceOf(p, s.sockets, x + (x > p.w / 2 ? -1 : 1) * ROUND_HOLO.piece, y, t, say)
     }
-    const done = clamp((age - TELLS.part) / DONE.s)
+    const done = s.rounds === true ? 0 : clamp((age - partOf(s)) / DONE.s)
     if (done > 0) {
       const wide = s.word === '' ? -DONE.rows[0].length / 2 : (letters.wide(s.word) + (s.use === undefined ? 0 : SIGN)) / 2 + DONE.gap
       paintDone(p, Math.round(x + wide), Math.round(y - SIZE.thing - 14), done)

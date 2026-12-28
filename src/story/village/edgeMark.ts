@@ -6,6 +6,7 @@ import { rowsAt } from '../hints/keycap'
 import { paintBack } from '../hints/paintHints'
 import type { Cell, Here } from '../land/here'
 import type { Near } from '../land/near/near'
+import { roomAt } from '../view/clear'
 import { AFAR } from './village.constants'
 
 /* A small mark at the very edge of the picture: what is there out of sight, and the way to it. */
@@ -37,6 +38,7 @@ export class EdgeMark {
     on.x = Math.round(w / 2 + dx * s)
     on.y = Math.round(h / 2 + dy * s)
     on.y = Math.max(on.y, on.x < corners.left.w ? corners.left.h : on.x > w - corners.right.w ? corners.right.h : 0)
+    on.y = Math.min(on.y, Math.round(roomAt({ w, h }, on.x, side, sill).foot))
     to.x = dx / far
     to.y = dy / far
     this.z = z

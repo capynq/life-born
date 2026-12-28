@@ -23,7 +23,8 @@ import { Seam } from '../src/story/hands/weld/seam'
 import { Lore } from '../src/story/lore/lore'
 import { Landings } from '../src/story/play/landings'
 import { Opening } from '../src/story/start/opening'
-import { TELLS } from '../src/story/scan/scan.constants'
+import { partOf } from '../src/story/scan/scan.constants'
+import { spaceSights, worldOf } from '../src/story/scan/space/spaceSights'
 import { MARK } from '../src/story/land/aboard/aboard.constants'
 import { LAND_RUNG } from '../src/surface/lifeGate'
 import { updateSettings } from '../src/ui/settingsModel'
@@ -113,9 +114,9 @@ describe('what her gauges tell in flight', () => {
     if (voice === null) {
       throw new Error('she has no voice')
     }
-    voice.answers.next({ mx: 0, my: 0, seen: false })
+    voice.answers.press({ mx: 0, my: 0, seen: false })
     s.step(0.4)
-    expect([voice.answers.of, voice.card.open > 0.5]).toEqual(['fuel', true])
+    expect([voice.answers.of, voice.card.open > 0.5]).toEqual(['air', true])
     return voice
   }
 
@@ -595,9 +596,10 @@ describe('the light of her nose', () => {
       }
     }
     expect(s.stay.finds.scanned(slot, w.moon)).toBe(false)
-    look(TELLS.part * 0.6)
+    const part = partOf(spaceSights(s.stay.scene.flight, { x: 0, y: 0, dir: 0, aim: null, reach: Infinity }).find((k) => worldOf(system, k) === w) ?? {})
+    look(part * 0.6)
     expect(s.stay.finds.scanned(slot, w.moon)).toBe(false)
-    look(TELLS.part)
+    look(part)
     expect(s.stay.finds.scanned(slot, w.moon)).toBe(true)
     expect(s.lore.state.kinds.some((k) => k.startsWith('sky/'))).toBe(true)
     page.page.dispatchEvent(new Event('pagehide'))

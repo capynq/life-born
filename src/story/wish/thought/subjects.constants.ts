@@ -1,5 +1,5 @@
 import type { RGB } from '../../base/math'
-import type { Sign } from '../../hints/hints.constants'
+import type { Round } from '../../rounds/rounds.constants'
 
 /* So long before the stroke its key comes, so long it is down, and so soon after it is gone, in shares of the film. */
 export const STRIKE = { before: 0.2, down: 0.12, after: 0.24 } as const
@@ -16,7 +16,12 @@ export const HAMMER = { w: 4, h: 6, long: 17 } as const
 /* Her back that is not done yet reaches so far. */
 export const RIBS = { till: 25, c: [214, 150, 96] as RGB } as const
 export const AFAR = { sun: [120, 210, 255] as RGB, ground: [[74, 40, 84], [112, 58, 112], [216, 130, 170]] as readonly RGB[] } as const
-export const SEEN: readonly { x: number; y: number; is: Sign }[] = [{ x: 8, y: 12, is: 'drop' }, { x: 22, y: 8, is: 'flower' }, { x: 36, y: 12, is: 'home' }]
+export const SEEN: readonly { x: number; y: number; is: Round }[] = [{ x: 8, y: 12, is: 'water' }, { x: 22, y: 8, is: 'leaf' }, { x: 36, y: 12, is: 'house' }]
+/* Where it grows in the water he wades through; the world it goes over, and from where; the ways of the stars over her while the years run; and the first houses. */
+export const SPROUTS = [[19, 26], [26, 21], [33, 27], [38, 22]] as const
+export const GREENED = { x: 22, y: 18, r: 15, from: { x: -6, y: 4 }, c: [96, 132, 190] as RGB } as const
+export const YEARS = { pole: { x: 26, y: 6 }, rounds: [11, 18, 26], long: 0.9, ink: [206, 226, 255] as RGB } as const
+export const HOUSES = [[9, 21], [35, 19], [23, 15]] as const
 /* Her round window, and the green behind it. */
 export const PANE = { x: 28, y: 17, r: 13 } as const
 export const GROWN: RGB = [130, 230, 130]

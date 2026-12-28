@@ -30,6 +30,7 @@ export const MANNERS: Record<Act, Manner> = {
   go: { mouse: { key: 'left', how: 'press' }, keys: { key: 'wasd', how: 'hold' }, sign: 'ship' },
   land: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
   brake: { mouse: { key: 's', how: 'hold' }, keys: { key: 's', how: 'hold' }, sign: 'rest' },
+  burn: { mouse: { key: 'shift', how: 'hold' }, keys: { key: 'shift', how: 'hold' }, sign: 'ship' },
   walk: { mouse: { key: 'left', how: 'press' }, keys: { key: 'wasd', how: 'press' } },
   take: { mouse: { key: 'left', how: 'press' }, keys: { key: 'e', how: 'press' }, sign: 'up' },
   set: { mouse: { key: 'left', how: 'pull' }, keys: { key: 'e', how: 'press' }, sign: 'down' },
@@ -132,7 +133,7 @@ export const LINES: Record<Place, readonly Told[]> = {
   rides: [{ key: 'wasd', word: 'ride' }, { key: 'space', word: 'leap' }, { key: 'e', word: 'off' }, { key: 'q', word: 'scan', mouse: 'right' }, { key: 'zoom', word: '', mouse: 'wheel' }, { key: 'i', word: 'ship' }],
   aboard: [{ key: 'wasd', word: 'lift' }, { key: 'e', word: 'out', mouse: 'left' }, { key: 'shift', word: 'up', mouse: 'left' }, { key: 'space', word: 'sleep', mouse: 'left' }, { key: 'zoom', word: '', mouse: 'wheel' }],
   asleep: [{ key: 'space', word: '' }, { key: 'e', word: 'wake' }],
-  whole: [{ key: 'wasd', word: 'fly', mouse: 'left' }, { key: 'zoom', word: 'back', mouse: 'wheel' }, { key: 'm', word: 'stars' }],
+  whole: [{ key: 'wasd', word: 'fly', mouse: 'left' }, { key: 'shift', word: 'burn' }, { key: 'zoom', word: 'back', mouse: 'wheel' }, { key: 'm', word: 'stars' }],
   map: [{ key: 'ad', word: 'turn' }, { key: 'space', word: 'leap', mouse: 'left' }, { key: 'q', word: 'read', mouse: 'right' }, { key: 'm', word: 'back' }],
   stars: [{ key: 'q', word: 'read', mouse: 'right' }, { key: 'm', word: 'back' }],
   held: [{ key: 'e', word: 'out', mouse: 'left' }, { key: 'shift', word: 'leave' }, { key: 'zoom', word: 'system', mouse: 'wheel' }, { key: 'm', word: 'stars' }],
@@ -146,14 +147,16 @@ export const LINE = { x: 9, y: 8, gap: 11, word: 4, a: 0.62, back: 5, rows: 44, 
 /* While she flies: how near a world is under her, in its radii; how high over her a hint may stand, as a share of the picture; how clear of her, and how far in on a disc she is not over; how far over herself one stands that is about neither, and over the star map's button, and over the ring she comes down in; how much room a moving picture leaves round her; how much fire still counts as idle, and after so many seconds of it he has flown her; she flies `straight` while she turns slower than that. */
 /* Her nose is `wrong` for a way from so far off it, in radians, until it is `right`. */
 export const SKY_CUE = { wrong: 0.6, right: 0.25, over: 2.5, high: 0.3, clear: 48, disc: 0.8, self: 26, button: 14, ring: 13, free: 3, idle: 0.1, flown: 1.2, straight: 0.3 } as const
+/* The way is long from so many cells of space off; the key of the burn comes `after` so many seconds of flying it without, `again` to one who did it `knows` times; it burns from that share on, and was `felt` after so long. */
+export const FAR_OFF = { way: 1500, after: 1.1, again: 6, knows: 3, burns: 0.5, felt: 0.8 } as const
 /* On her way to the ringed world she is about to fly past it: within so many of its radii, faster than `fast`, when she would come within reach `soon` and out of it again before she `stays` so many seconds, or has flown past it already; who leaves it from rest is not told. Down to `slow` she was braked; told so many `times` in all. */
 export const PASSES = { from: 7, fast: 55, soon: 2.2, stays: 3.2, slow: 34, pressed: 0.3, times: 3 } as const
 /* On his first way: of how far off he began he has learned to fly her at that `share`; so many radii nearer count as nearer; and for so many seconds of flying not any nearer he is told again, for so long; `most` times, then it `rests`. He still flies so many seconds after her engine went out. */
 export const COMES_TO = { share: 0.8, step: 0.3, astray: 10, told: 12, most: 3, rests: 75, flies: 3 } as const
 /* Over a great world of gas: until her tank is so full it is told that she can drink there, and so fast for so many seconds it was done. */
 export const SKIM = { full: 0.95, fast: 40, s: 1.5 } as const
-/* On a ground: how far over things a hint stands, how far one has walked when one can, and how near a thing, water or the ship is to be offered; so little beyond his reach he still stands beside it, and `byHer` he is by the ship; water is so while her air is below `thirst`, and it is looked for every so many seconds. A moving picture that would come over her or him, so near to its thing, hangs under it. */
-export const GROUND_CUE = { ship: 40, pilot: 32, beside: 50, out: 34, walked: 30, left: 14, near: 110, close: 12, byHer: 60, sees: 190, anew: 60, home: 190, water: 200, thirst: 0.6, looks: 0.5, under: 36, folk: 17, stand: 6, mark: 14, company: 75, fire: 420, roof: 30, rock: 34, dam: 18, body: { half: 8, high: 27, laden: 40 }, other: { half: 6, high: 17 }, sheet: { x: 72, y: 84, hang: 22 } } as const
+/* On a ground: how far over things a hint stands, how far one has walked when one can, and how near a thing, water or the ship is to be offered; so little beyond his reach he still stands beside it, and `byHer` he is by the ship; water is so while her air is below `thirst`, and it is looked for every so many seconds; iron within `reach` keeps him on the ground of his first mending. A moving picture that would come over her or him, so near to its thing, hangs under it. */
+export const GROUND_CUE = { ship: 40, pilot: 32, beside: 50, out: 34, walked: 30, left: 14, near: 110, close: 12, byHer: 60, sees: 190, reach: 520, anew: 60, home: 190, water: 200, thirst: 0.6, looks: 0.5, under: 36, folk: 17, stand: 6, mark: 14, company: 75, fire: 420, roof: 30, rock: 34, dam: 18, body: { half: 8, high: 27, laden: 40 }, other: { half: 6, high: 17 }, sheet: { x: 72, y: 84, hang: 22 } } as const
 /* Below this her air or her fuel goes before the road. */
 export const NEEDY = 0.15
 
@@ -167,8 +170,8 @@ export const LEGS = { level: 4, wide: [2, 0], step: 12, most: 6, strays: 10, oth
 /* The little picture of the line beside its key: how dim it is where the reel is still empty, in how many steps it fills, and how a press too early shakes it. */
 export const REEL_SIGN = { dim: 0.28, steps: 18, shakes: 40, far: 1.6 } as const
 
-/* On the map: a hint takes a star with so much room about it, and stands under one that is so near the top. */
-export const MAP_CUE = { room: 30, over: 9, high: 74, under: 44 } as const
+/* On the map: a hint takes a star with so much room about it, and stands under one that is so near the top, clear of the star itself and all that is told of it. */
+export const MAP_CUE = { room: 30, over: 9, high: 74, under: 44, star: 14 } as const
 
 export const INK = {
   face: [30, 34, 54],

@@ -1,7 +1,7 @@
 import { clamp, TAU } from '../base/math'
 import { ringOf } from '../land/near/rings'
 import type { Screen } from '../base/screen'
-import { clearOfAll } from './near/clear'
+import { clearOfAll, type Box } from './near/clear'
 import type { Cue, Place } from './cue'
 import { INK, LEAVE_RING, LINE, LINES, REEL_SIGN, SIGNS, SMALL, TOGETHER, type Key, type Sign, type Told, type Way } from './hints.constants'
 import { paintKey, roomOf, rowsAt } from './keycap'
@@ -127,17 +127,23 @@ function paintSign(p: Screen, { rows, c }: (typeof SIGNS)[Sign], x: number, y: n
   rowsAt(p, rows.slice(from), x, y + from, INK.letter, a)
 }
 
+/* The room of a key with what stands beside it and the dark about them, where it hides nobody. */
+export function boxOf(p: Pick<Screen, 'w' | 'h'>, { x, y, clear = [] }: Pick<Cue, 'x' | 'y' | 'clear'>, { key, and, or }: Pick<Way, 'key' | 'and' | 'or'>, sign: Sign | undefined): Box {
+  const room = roomOf(key, 'large')
+  const wide = [and === undefined ? 0 : roomOf(and, 'small').w, or === undefined ? 0 : roomOf(or, 'large').w, sign === undefined ? 0 : SIGNS[sign].rows[0].length].reduce((n, w) => n + (w === 0 ? 0 : GAP + w), room.w)
+  const own = { x: Math.round(clamp(x - wide / 2, RIM + BEAT.far, p.w - wide - RIM - BEAT.far)) - BACK.x, y: Math.round(clamp(y - OVER - room.h, RIM + 30, p.h - room.h - RIM)) - BACK.y, w: wide + BACK.x * 2, h: room.h + BACK.y * 2 }
+  return { ...own, ...clearOfAll(p, own, clear) }
+}
+
 /* The key, how it is used, and a little picture of what comes of it, over the thing it is about. */
-export function paintHint(p: Screen, { x, y, to, far = false, toward, clear = [] }: Cue, { key, how, and, or }: Way, sign: Sign | undefined, a: number, t: number): void {
+export function paintHint(p: Screen, cue: Cue, { key, how, and, or }: Way, sign: Sign | undefined, a: number, t: number): void {
+  const { x, to, far = false, toward } = cue
   const room = roomOf(key, 'large')
   const mark = sign === undefined ? null : SIGNS[sign]
   const lead = and === undefined ? null : roomOf(and, 'small')
-  const too = or === undefined ? null : roomOf(or, 'large')
   const second = room.w + (lead === null ? 0 : GAP + lead.w)
-  const wide = second + (too === null ? 0 : GAP + too.w) + (mark === null ? 0 : GAP + mark.rows[0].length)
-  const own = { x: Math.round(clamp(x - wide / 2, RIM + BEAT.far, p.w - wide - RIM - BEAT.far)) - BACK.x, y: Math.round(clamp(y - OVER - room.h, RIM + 30, p.h - room.h - RIM)) - BACK.y }
-  const at = clearOfAll(p, { ...own, w: wide + BACK.x * 2, h: room.h + BACK.y * 2 }, clear)
-  const [x0, y0] = [at.x + BACK.x, at.y + BACK.y]
+  const at = boxOf(p, cue, { key, and, or }, sign)
+  const [x0, y0, wide] = [at.x + BACK.x, at.y + BACK.y, at.w - BACK.x * 2]
   const { down, full, dx } = beat(how, t)
   if (to !== undefined) {
     tether(p, Math.round(x), y0 + room.h + RIM, to, a)
