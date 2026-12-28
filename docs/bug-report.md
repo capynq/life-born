@@ -85,3 +85,22 @@ From three rounds of review agents (systems designer, sci-fi fan, space-sim vete
 - Three endings: the Garden (seed the worlds), the Ring (stay as the station's keeper), the Silence (let the ship go; the universe runs on without him).
 
 **First prototypes suggested:** rope and hook in the belt with a swing; pushing a plate into its seat on the station; ice, water and steam on one screen; the assist switch with a visible speed limit.
+
+## Owner findings, third batch (2026-12-28): emergence, the whole world, time
+
+20. **What is in space must come from the simulation, never be arranged for the hero.** For stations and satellites the floor is our own solar system today (a crowd of satellites, several stations); above it, a people that grew faster than mankind may fill its system exponentially. Whether a system is empty, sparse or crowded is a random flow of events in the sim. The game must not tune the world so the pilot meets everything. The same rule holds for all of Story: villages, wrecks, guards, beasts, wonders.
+21. **On a world he is held in a small square.** After landing he cannot walk or fly past the edge of the patch he came down on. The whole world should be open on foot and in low flight. (`ROUNDS` and `GIRTH` in `src/story/land/edge/edge.constants.ts` already describe once round a world; find what bounds the landing patch.)
+22. **Worlds should be seen turning,** slowly as in real time. So he needs a way to let time pass that he chooses: sleep on a station or in space for as long as he wants (today a sleep jumps `SLEEP_YEARS`, `src/story/keep/keep.constants.ts`). He also wants to fly round a world in orbit himself and pick where to come down.
+
+## Ideas from round 4: flight, scale, landing, peoples
+
+Material for a dream session, not decided. Numbers come from the constants, not from play.
+
+- **Speed in ship lengths, not screen cells.** Today `GAIT.engine` 350 is about 20 ship lengths a second. Suggested: engine about 160, open space about 130, near a station about 55, near a world unchanged; or measure speed in radii of the nearest world.
+- **Throttle like Elite and EVE.** A 10-step set-speed bar: blue (safe near worlds), yellow (open space), red (only with Shift). `[` and `]` step it, Shift+wheel too, `T` holds it (cruise), `X` is all stop (about 1 s from 160 with `PUSH.brake`), `Z`/`C` strafe, `G` a fast passage between worlds. These codes are free in `src/story/flight/keys.constants.ts`. `PUSH.side` today only damps sideways drift; there is no strafe key.
+- **One depth for parallax.** Clouds, world, ground and station scale by separate formulas (clouds grow about tenfold through a descent). Give each layer one depth and one shared scale; check with three frames of one descent over a grid.
+- **Stations small.** Today a far station is 0.29 to 0.53 of a world's radius. Suggested: 0.03 to 0.12, the world at least six times wider; roles such as watch light, relay, dark husk, lit yard. Their number follows item 20, not a fixed count.
+- **Landings by the world's nature.** Cloud noise and palette are the same everywhere. Airless: dust and craters, no clouds; ocean: a long low glide and spray; desert: haze and dust devils; ice: a flat white horizon; peopled: smoke, and lights on the night side. Cloud cover from the climate (dry 0.15 to 0.3, wet 0.5 to 0.7).
+- **A map of the whole world on M** while on the surface: the ship's dot, villages, how much of the round is done; village lights as the sign of night.
+- **A people's ladder in Story:** fires seen from orbit as a point, villages with smoke and gifts, cities with lit night sides, roads and satellites, a spacefaring people with its own stations where he is a guest, war seen as flashes from orbit, ruins overgrown. Their regard for him moves with gifts, help and what he takes. First step: village lights on the night side of the globe, with no change to the sim.
+- **Links:** the station network follows the peoples that built it; low, slow flight is the safe way round a world's far side.
