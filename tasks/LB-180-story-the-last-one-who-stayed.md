@@ -44,3 +44,7 @@ Open: the one it guards behind the door, thrown out by the lock (its hatch is th
 In: the dark yard, founded by the seed where a people is gone or never was; the round over its rooms and the shaft, light that ends at walls and goes through open doorways; the find at the far end and two ways to it; the hold is at most 7 seconds; stations painted at half to two thirds of the cost.
 
 Open: thrown out by the lock, the tidied bottle, the one it guards. A leap with A or D held can leave him on a wall until S.
+
+## Decided (owner, 2026-12-28)
+
+What it stays for is dealt by the seed: a sleeper in a frosted pod it feeds from its own chest, a bed of seeds, or a wall of drawings. Helped, it is a friend on that station. The sleeper may wake and join a village or his ship. More types and bodies of guards: LB-184.

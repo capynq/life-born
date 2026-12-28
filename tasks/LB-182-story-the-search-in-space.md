@@ -24,3 +24,16 @@ The fourth stranger (Sonnet, 90 steps, 2026-12-28) woke, flew, landed, welded al
 - [x] **Nothing talks over another**: the ship's page puts the thought away and I closes what I opened; the count of dots of a look stands at the thing looked at.
 - [x] **The wish keeps its word**: with patches left and iron in reach it does not send him up; fetched water done, its tip goes; arrived, the first picture is done; air low in space: the ring is on water of the world below, and E lands beside it.
 - [ ] A stranger finds a people within 20 minutes from the menu. (Not tried by a stranger yet. A player by rule: 10 to 12 minutes in 16 of 17 universes; in the last, seed 1012, his star runs into another after 147 million years and his seed dies. The wish leads him on from star to star, never stuck, but in 71 minutes of that universe no people came.)
+
+## A fifth stranger (2026-12-28): next pass
+
+119 moves, two worlds, "it looks lovely and the world answers", but met nobody and never looked at a world with Q: the patches held them.
+
+- [ ] The first ground has as many ores as the ship has patches, on foot from the ladder, in every universe; ore one can swim to counts as in reach.
+- [ ] From the first take-off on the search for people is the wish; patches left over wait in the corner. The first dotted rounds over a world in reach have the Q beside them.
+- [ ] The nose stop and the gentle turn stay until the first people are met.
+- [ ] A wound's wish shows what can be done from here: no fire in reach, then to bed aboard.
+- [ ] Out of reach nothing is dropped: a click on ship or ore too far away gives a shake of the head and the walking key toward it.
+- [ ] The film of F over water comes twice at most, and only when it is what he wants.
+- [ ] The cable at the wreck sparks a second before it strikes.
+- [ ] The first star lives long enough: in 1 of 17 universes it dies early (seed 1012, no people in 71 minutes).

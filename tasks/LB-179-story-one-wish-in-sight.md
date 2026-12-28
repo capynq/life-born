@@ -32,3 +32,7 @@ The owner, playing (2026-12-27): "there are feelings of not smooth and clear gam
 - [x] **The first flight needs one key.** A stranger never landed in 60 calls (2026-12-28). Out of the bang her nose stands on the ringed world and W alone brings her into E's reach in about 11 s; both are in the picture, dust streams past, the world out of sight is a small picture of itself at the edge, and a click on the corner pictures brings the thought again. A turning key stops her nose on the course to that world, and what he turned while the years ran does not count: of 60 who turn and push at random all are there within a minute, the middle one in 27 s.
 - [ ] Between great wishes now and then a daft one: skip a stone over the water, sit by a fire, a flower on the helmet. He may send any thought away with a flick; it comes back later.
 - [ ] A stranger who plays from the start for ten minutes can say after each minute what he is after.
+
+## Decided (owner, 2026-12-28)
+
+The great longing behind the small wishes is others like him: a large faded picture that gains colour with each trace he finds (suits, beacons). Every great wish fulfilled leaves a mark on his ship.

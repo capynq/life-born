@@ -1,6 +1,6 @@
 # Handoff for future Claude sessions
 
-Written 2026-11-28 at the owner's request, closing Milestone 1 (`docs/milestone-1-playable.md`); section 6 brought up to 2026-12-23. Read this first, then `CLAUDE.md` (commands, rules, folder map), then `tasks/BOARD.md`. Where this file and the code disagree, the code wins; fix this file.
+Written 2026-11-28 at the owner's request, closing Milestone 1 (`docs/milestone-1-playable.md`); section 6 brought up to 2026-12-28. Read this first, then `CLAUDE.md` (commands, rules, folder map), then `tasks/BOARD.md`. Where this file and the code disagree, the code wins; fix this file.
 
 ## 1. Where the project stands
 
@@ -95,11 +95,31 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 ## 6. What is open
 
-**The road to version 1.0** is [milestone-2-version-1.md](milestone-2-version-1.md) (owner, 2026-12-22): five stages; stage 1 (LB-133) is built and in review.
+**The road to version 1.0** is [milestone-2-version-1.md](milestone-2-version-1.md) (owner, 2026-12-22): five stages; stage 1 (LB-133) is built and in review. Stations with lift-offs and docking are LB-143, rare worlds and objects LB-144 ([pictures](design/2026-12-24-rare-worlds/README.md)).
 
-**State on 2026-12-24, read this first.** Stage 1 (LB-133) and everything the owner found while playing on 23 December (LB-134 to LB-143) is built and on `main`, not pushed: the low card, one focus, double stars, growing nebulae, the new Big Bang, living weather on planets, galaxies as bodies of light, ships at every zoom, colonies. Commits are checked and made with `bun run land`; pictures come from `bun scripts/shots.ts` (skill `shots`). Old saves are refused with a card. Being built: stations with lift-offs and docking (LB-143 steps 3 and 4), smooth change between a home world's ticks (LB-142 part 2). Designed, waiting for the owner: rare worlds and objects (LB-144, [pictures](design/2026-12-24-rare-worlds/README.md)).
+**State on 2026-12-28, read this first.** The owner paused the work at a good point, to wait for limits. Everything below "In the game" is on `main`, reviewed, not pushed. Story (LB-153 on) is the top priority; Explore is the game as it was.
 
-Next, in this order:
+*In the game since 27 December:* stations that live and are entered by a lock, a bad night with a hole in the wall, a ball (LB-171); one wish always in sight and a first flight nobody misses (LB-179); the old guard on a dead relay and in a dark yard (LB-180); a mask and a cloak (LB-181); a look in space that settles something (LB-182).
+
+*Begun, not in the game* (patches in `out/parked/story/`, which git ignores; `out/parked/state-copy.md` says how each stands):
+
+- `guard3.patch`: the old guard thrown out by the lock, the third bottle on the ship's step (LB-180). Its six review points are written and it is joined over d3fc5d4a; it wants a short second look by a reviewer, the `story-first` tests and a frame time.
+- `hand1.patch` with `hand1-fixes.patch`: the sneeze and the egg in the nozzle; eight review points written, three tests fail (LB-183). `round.patch`: the throw round a small moon, not seen yet.
+- `search2.patch`: he wakes at a star that lives long enough; begun, not reviewed (LB-182).
+
+*Next, in this order:*
+
+1. Land the three above, each after its reviews.
+2. **More that is dealt by chance, in looks and in behaviour (LB-184): old guards first, with other bodies, heads and types (a flying drone, and more), then stations, then people.** The owner asked to have this thought through when work goes on: ideas and open questions stand in the task; start with a dream session and sheets of pictures.
+3. The first hour, from what the fifth stranger met (LB-182, last part), then a sixth stranger plays.
+4. What was decided on 28 December (`docs/decisions.md`): the one the old guard stays for, the great longing and the marks on the ship, the first great wonders.
+5. Raiders and the ship's weapons (LB-175 step 6), the suit's other pieces (LB-181), villages that grow into cities (LB-174), first steps into space of a people (LB-165).
+
+How features are judged: before building, two cheap agents who love space games dream of the feature from pictures alone; after building, a "stranger" who knows nothing plays it. What puzzles them is mended first.
+
+**Older list, from before Story:**
+
+In this order:
 
 1. The owner looks at it while playing. Their findings outrank this list.
 2. Frame times on the owner's machine. In headless Chrome on 2026-12-23 (`ruined.lifeborn`, 1440x900 at ratio 2, page work a frame, median / p95): whole box 4.8 / 5.8 ms, crowded galaxy map 9.9 / 11.1, zooming on it 10.0 / 12.0, a system with a swarm 5.1 / 6.1, a home world close up 7.3 / 8.7, a sun-like star filling the screen 9.7 / 10.9, the first flight to a far system p95 12.5. What costs most on the map now: the cloud blur (0.9 ms), star halos and the reach halo (0.65 each). The sim: cca1b3f over d6ff759 is 0.99 to 1.01 in every window to 90 game-min (seed 3 only, `speedLock` track and marks, noise pair alike).

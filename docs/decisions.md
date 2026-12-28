@@ -2,6 +2,14 @@
 
 The owner's decisions, newest first, one bullet each. The reason is given when a source states it. Task status lives in [tasks/BOARD.md](../tasks/BOARD.md); advisory reports live in [docs/design/](design/). A later change is recorded as a new bullet under its own date, not by editing the old one.
 
+## 2026-12-28
+
+- **Variety everywhere in Story: stations, their people and above all the old guards** (owner: "consider more random in station design, people design, old guard design especially. It should have different bodies, different heads, as well as different types. Like I would like we to see some flying drone, old guard or something like that, and few other types"; and "more random in visual way and behavioral way"; LB-184). To be thought through first when work goes on.
+- **Behind the small wishes stands one great longing: others like him**, whose traces, suits and beacons, he finds (owner agreed to the proposal; LB-179). One large faded picture that gains colour over many worlds.
+- **Every great wish fulfilled leaves a mark on his ship**, a leaf or a charm on the antenna (agreed; LB-179).
+- **The first great wonders dealt by the seed, one or two in a play**: a people that worships him after ages and has it all wrong; the last boat, a dying sun and whom he takes aboard; the other white suit, who repeats at dusk what he did an hour ago, closer each night (agreed; LB-183).
+- **What an old guard stays for is dealt by the seed**: a sleeper in a frosted pod, a bed of seeds, or a wall of drawings. Helped, it becomes a friend on that station; the sleeper may wake and join a village or his ship (agreed; LB-180).
+
 ## 2026-12-27
 
 - **The mouse aims the tools and the scanner, whatever the setting** (owner: "it would be more useful to be able to aim on item we want to scan or grab with mouse instead"; LB-169). Keys still move and fire; going somewhere by a click stays a setting that is off at first. Putting parts on the ship goes back to the mouse as well ("mouse approach was better").
