@@ -1,36 +1,7 @@
-import { clamp, hash, hex, wrap, type RGB } from '../base/math'
+import { clamp, hex, type RGB } from '../base/math'
 import type { Screen } from '../base/screen'
-import type { Camera } from '../view/camera'
 import type { FarLights } from '../view/farLights'
-import type { Lens } from '../view/lens'
 import type { PlanetClass } from '../../systems'
-
-const MOTES = { all: 130, front: 26, tile: 900, longest: 34 }
-
-/* Dust that hangs in the space one flies through: it tells the speed. At rest one hardly sees it, in flight it draws lines. */
-export function paintDust(s: Screen, c: Camera, l: Lens, vx: number, vy: number, front: boolean, share = 1): void {
-  if (share <= 0) {
-    return
-  }
-  const v = Math.hypot(vx, vy)
-  const ex = v > 1 ? vx / v : 0
-  const ey = v > 1 ? vy / v : 0
-  const tile = MOTES.tile * (front ? 1.6 : 1)
-  const a = ((front ? 0.16 : 0.2) + Math.min(0.34, v / 1300)) * share
-  const base = Math.max(l.z, (0.76 * l.h) / 450)
-  for (let k = front ? 0 : MOTES.front; k < (front ? MOTES.front : MOTES.all); k++) {
-    const z = base * (front ? 1.35 + hash(k, 13) * 0.5 : 0.45 + hash(k, 13) * 0.6)
-    const x = l.w / 2 + (wrap(hash(k, 11) * tile - c.x, tile) - tile / 2) * z
-    const y = l.h / 2 + (wrap(hash(k, 12) * tile - c.y, tile) - tile / 2) * z
-    if (x < -60 || y < -60 || x > l.w + 60 || y > l.h + 60) {
-      continue
-    }
-    const n = Math.max(1, Math.round(Math.min(MOTES.longest, v * z * 0.026)))
-    for (let q = 0; q < n; q++) {
-      s.add(x + ex * q, y + ey * q, 150, 170, 215, a * (1 - q / (n + 1)))
-    }
-  }
-}
 
 /* The light each kind of world sends from afar. */
 export const FAR_INK: Record<PlanetClass, RGB> = {
@@ -77,7 +48,7 @@ function dusk(s: Screen, x: number, y: number, a: number): void {
 
 export function paintFar(s: Screen, far: FarLights, sun: RGB, t: number, share = 1): void {
   far.all.forEach((e, k) => {
-    if (!e.shown) {
+    if (!e.shown || (far.drawn !== null && e.world === far.drawn)) {
       return
     }
     const c = e.world === null ? sun : FAR_INK[e.world.cls]

@@ -80,6 +80,13 @@ export function liesOf(id: WishId, { land }: Pick<About, 'land'>, { shore, iron,
   if (id === 'people') {
     return seen(afar.whose?.at ?? null)
   }
+  if (id === 'dusk') {
+    return hers
+  }
+  if (id === 'wound') {
+    const { care } = land.ashore
+    return care.cures ? { cell: null, here: true } : { cell: care.fire ?? ship, here: true }
+  }
   if (held.item !== null) {
     return id === 'air' || id === 'mend' || id === 'old' || id === 'leap' ? hers : away
   }

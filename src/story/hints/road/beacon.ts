@@ -1,8 +1,8 @@
-import { clamp, smooth, type RGB } from '../../base/math'
+import { clamp, mix, smooth, turnTo } from '../../base/math'
 import type { Screen } from '../../base/screen'
 import { Soft } from '../../base/soft'
 import { paintLit } from '../../dash/answer/paintAnswer'
-import { SILL } from '../../dash/dash.constants'
+import type { Guides } from '../../flight/first/firstWay'
 import type { Flight } from '../../flight/flight'
 import { rigPrepsOf } from '../../globes/rigPreps'
 import { canLand } from '../../land/ground/groundWorld'
@@ -12,9 +12,8 @@ import { edgeOf } from '../../view/farLights'
 import { emblem } from '../../wish/emblem'
 import type { Shown } from '../../glint/onWorld'
 import { isBerth, isFound, type Aim } from '../../wish/where/goal'
-import { BEACON } from './road.constants'
-
-const LIT: RGB = [255, 214, 130]
+import { BEACON, SMALL } from './road.constants'
+import { paintTips } from './tips'
 
 /* Where on the picture a place of a world is seen, and the button of the star map. */
 export interface Sights {
@@ -25,9 +24,11 @@ export interface Sights {
 }
 
 /* The one ring in space: round what he wishes for, or round its light at the edge of the picture, which is larger the nearer it is. From when her flight is first his until he first stood on a ground that is a world that has one, and tips run toward it. */
-export class Beacon {
+export class Beacon implements Guides {
   private at: World | null = null
   private readonly share = new Soft(0, BEACON.eager)
+  /* Her nose was turned onto the course, and she does not fly yet. */
+  private readonly right = new Soft(0, BEACON.lights)
   private readonly grounds: readonly World[]
   private t = 0
   /* He flies her: she does not arrive, lie cold or hang at something. */
@@ -37,19 +38,41 @@ export class Beacon {
   /* What he wishes for, and what the ring is round: it goes from the one before it comes to the other. */
   aim: Aim | null = null
   private round: Exclude<Aim, 'ground'> | null = null
-  /* Something else rings things just now. */
-  gone = false
+  /* How far a ring that opens round it once has come. */
+  private flash = 1
   /* The ring of the landing stands on the place itself: the two are one. */
   joined = false
 
   constructor(private readonly flight: Flight, private readonly lore: Pick<Lore, 'times'>, private readonly calm: boolean, private readonly sights: Sights | null = null) {
     const { system } = flight
+    flight.pilot.guide = this
     const firm = (w: World): boolean => canLand(rigPrepsOf(system)[w.id].prep)
     this.grounds = system.worlds.filter((w) => firm(w) && (w.parent === null || !firm(w.parent)))
   }
 
+  get learns(): boolean {
+    return this.lore.times('land') === 0
+  }
+
   private get on(): boolean {
-    return this.his && this.lore.times('land') === 0
+    return this.his && this.learns
+  }
+
+  /* The same world as `to`, also while she comes there without him. */
+  get first(): World | null {
+    return this.learns ? this.at : null
+  }
+
+  /* Her first way begins off this one, or the nearest to it that has a ground: she lies where she sees it. */
+  starts(by: World): World {
+    this.at = this.grounds.includes(by) ? by : this.nearest(by)
+    return this.at ?? by
+  }
+
+  /* From rim to place, a planet before its moon. */
+  private nearest({ x, y }: { x: number; y: number }): World | null {
+    const off = (w: World): number => Math.max(0, Math.hypot(w.x - x, w.y - y) - w.r)
+    return this.grounds.reduce<World | null>((k, w) => (k === null || off(w) < off(k) ? w : k), null)
   }
 
   /* Where to go first; null once he has been on a ground. */
@@ -84,15 +107,26 @@ export class Beacon {
   /* On his first way any ground will do, unless what he wishes for lies elsewhere. */
   private get wants(): Exclude<Aim, 'ground'> | null {
     const { aim, at } = this
-    return !this.his || this.gone ? null : aim === 'ground' || (aim === null && this.on) ? at : aim
+    return !this.his ? null : aim === 'ground' || (aim === null && this.on) ? at : aim
   }
 
-  /* The nearest at first, a planet before its moon. It stays with that one however he passes it, and goes over only where he flies to another and is there for a while. */
+  /* It answers him who asks where it is. */
+  calls(): void {
+    this.flash = 0
+  }
+
+  /* How far her nose is off a place, in either way round. */
+  private nose(x: number, y: number): number {
+    const { ship } = this.flight
+    return Math.abs(turnTo(ship.heading, Math.atan2(y - ship.y, x - ship.x)))
+  }
+
+  /* The nearest at first, a planet before its moon. It stays with that one however he passes it and while her nose is on it, unless she is right `beside` another, and goes over only where he flies to another and is there for a while. */
   private seek(dt: number): void {
     const { ship } = this.flight
     const off = (w: World): number => Math.max(0, Math.hypot(w.x - ship.x, w.y - ship.y) - w.r)
-    const best = this.grounds.reduce<World | null>((k, w) => (k === null || off(w) < off(k) ? w : k), null)
-    const stays = best === null || (this.at !== null && off(best) >= off(this.at) * BEACON.nearer)
+    const best = this.nearest(ship)
+    const stays = best === null || (this.at !== null && ((this.nose(this.at.x, this.at.y) < BEACON.right && off(best) > best.r * BEACON.beside) || off(best) >= off(this.at) * BEACON.nearer))
     this.other = stays ? 0 : this.other + dt
     if (!stays && (this.at === null || this.other > BEACON.long)) {
       this.at = best
@@ -110,11 +144,25 @@ export class Beacon {
     if (seeks) {
       this.seek(dt)
     }
-    const { wants } = this
+    const { wants, flight: { pilot, ship } } = this
     if (this.round !== wants && this.share.x < 0.04) {
       this.round = wants
     }
+    this.right.step(pilot.turns.stands ? 1 - ship.main.x : 0, dt)
     this.share.step(wants !== null && this.round === wants && !this.over ? 1 : 0, dt)
+    this.flash = Math.min(1, this.flash + dt / BEACON.flashS)
+  }
+
+  /* So large the world stands at the edge, the larger the nearer it is. */
+  private sizeAt(far: number): number {
+    return Math.round(mix(SMALL.near, SMALL.far, smooth(BEACON.next, BEACON.afar, far)))
+  }
+
+  /* The ringed world as it is drawn at the edge of the picture. */
+  get small(): { world: World; x: number; y: number; r: number } | null {
+    const { lies, share } = this
+    const world = worldOf(this.round)
+    return world === null || lies === null || lies.far === null || share.x * (1 - this.flight.lens.all) < 0.5 ? null : { world, x: lies.x, y: lies.y, r: this.sizeAt(lies.far) }
   }
 
   /* Its middle in the picture and its size there; `far`: it is out of it, and so many pictures off. */
@@ -140,58 +188,39 @@ export class Beacon {
     const w = worldOf(k)
     const light = far.of(w)
     if (light !== null) {
-      return { x: light.x, y: light.y, r: 0, far: (light.far * lens.z) / lens.w }
+      const far = (light.far * lens.z) / lens.w
+      const inward = SMALL.in + this.sizeAt(far)
+      return { x: clamp(light.x, inward, lens.w - inward), y: clamp(light.y, inward, lens.h - inward), r: 0, far }
     }
     return w === null ? { x: lens.x(0), y: lens.y(0), r: system.sunR * lens.sun * lens.z, far: null } : { x: lens.wx(w), y: lens.wy(w), r: lens.wr(w), far: null }
   }
 
   /* The view of the whole system shows where all of it is by itself. */
   paint(s: Screen, sill: number): void {
-    const { flight: { lens }, lies, on, place } = this
+    const { flight: { lens, ship }, lies, on, place } = this
     const a = clamp(this.share.x) * sill * (1 - lens.all)
     if (lies === null || a < 0.03 || (this.joined && place !== null)) {
       return
     }
     const { x, y, far } = lies
-    const r = far === null ? lies.r : BEACON.edge * (1 - smooth(BEACON.next, BEACON.afar, far))
+    const { flash } = this
+    const drawn = far !== null && worldOf(this.round) !== null
+    const r = far === null ? lies.r : drawn ? this.sizeAt(far) : BEACON.edge * (1 - smooth(BEACON.next, BEACON.afar, far))
     paintLit(s, [{ x, y: y - r, r }], this.t, a, place !== null || this.side !== null)
+    if (flash < 1) {
+      const opens = r + (this.calm ? BEACON.opens / 2 : BEACON.opens * flash)
+      paintLit(s, [{ x, y: y - opens, r: opens }], this.t, a * smooth(1, 0.4, flash), true)
+    }
     if (far !== null && this.round !== null && isBerth(this.round)) {
       emblem(s, { own: 'lamp' }, x, y, a)
     }
     if (on) {
-      this.tips(s, x, y, far === null ? r + BEACON.off : null, a)
-    }
-  }
-
-  /* Three small tips from her toward it, one lit after the other: `off` before a world he sees, and right beside her for one out of the picture. */
-  private tips(s: Screen, x: number, y: number, off: number | null, a: number): void {
-    const { px, py } = this.flight.lens
-    const [dx, dy] = [x - px, y - py]
-    const d = Math.hypot(dx, dy)
-    const [u, v] = [dx / d, dy / d]
-    for (let k = 0; k < BEACON.tips; k++) {
-      const way = off === null ? BEACON.her + k * BEACON.apart : d - off - (BEACON.tips - 1 - k) * BEACON.apart
-      if (way < BEACON.her || way > d) {
-        continue
-      }
-      const lit = this.calm ? 1 : 0.35 + 0.65 * smooth(0.5, 1, Math.cos((this.t / BEACON.beatS - k / BEACON.tips) * Math.PI * 2))
-      const [cx, cy] = [px + u * way, py + v * way]
-      if (cy < s.h - SILL.high) {
-        tip(s, cx, cy, u, v, a * lit)
-      }
+      const right = this.right.x
+      const off = smooth(BEACON.right, BEACON.wrong, this.nose(ship.x + (x - lens.px), ship.y + (y - lens.py)))
+      paintTips(s, lens, { x, y }, { off: far === null ? r + BEACON.off : null, a: a * mix(BEACON.dim, 1, Math.max(off, right)), hers: off > 0.5 || right > 0.5, full: right, t: this.calm ? null : this.t })
     }
   }
 }
 
 /* The world itself, or the one a place is on. */
 const worldOf = (k: Exclude<Aim, 'ground'> | null): World | null => (k === null || k === 'sun' || k === 'map' || isBerth(k) ? null : isFound(k) ? k.world : k)
-
-function tip(s: Screen, x: number, y: number, u: number, v: number, a: number): void {
-  for (let i = 0; i <= BEACON.arm; i++) {
-    for (const side of i === 0 ? [0] : [-1, 1]) {
-      const [cx, cy] = [Math.round(x - u * i - v * i * side), Math.round(y - v * i + u * i * side)]
-      s.ink(cx + 1, cy + 1, [6, 8, 16], a * 0.6)
-      s.ink(cx, cy, LIT, a)
-    }
-  }
-}

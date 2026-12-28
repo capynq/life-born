@@ -1,7 +1,8 @@
 import { clamp, mix, smooth, turnTo } from '../base/math'
 import { Soft } from '../base/soft'
 import { deepAt, fieldAt, openField, type Field } from '../system/field'
-import type { StorySystem } from '../system/storySystem'
+import { WAY } from './first/first.constants'
+import type { StorySystem, World } from '../system/storySystem'
 import { GAIT, PUSH, TURN } from './ship.constants'
 
 /* What the pilot wants this moment, however it was said, and what her hurts make of it. */
@@ -46,6 +47,8 @@ export class Ship {
   readonly retro = new Soft(0, 14)
   readonly boost = new Soft(0, 6)
   readonly field: Field = openField()
+  /* The world she is on her first way to. */
+  mate: World | null = null
 
   /* Against what carries her: the world she is beside, or space. */
   get speed(): number {
@@ -54,7 +57,7 @@ export class Ship {
 
   /* Reads space where she is, for a ship just put somewhere. */
   feel(system: StorySystem): void {
-    fieldAt(system, this.x, this.y, this.vx, this.vy, this.field)
+    fieldAt(system, this.x, this.y, this.vx, this.vy, this.field, this.mate)
   }
 
   step(system: StorySystem, dt: number, w: Wish): void {
@@ -90,10 +93,11 @@ export class Ship {
     const deep = deepAt(system, this.x, this.y)
     const wide = mix(1, mix(0.12, 0.42, push), deep)
     const loose = w.drift ? 0.04 : mix(0.62, 0.58, push) + (1 - push) * 0.75 * (1 - smooth(10, 120, v))
+    const glides = this.mate === null || w.drift ? 1 : mix(WAY.glides, 1, push)
     /* What is too fast for the place dies away, so that she comes to a world slowly by herself. */
     const fast = GAIT.engine * w.gait * (1 + more)
     const eases = w.eased && !w.drift ? GAIT.eases * mix(1, 0.4, burn) * smooth(1, 1.5, v / fast) * (1 - deep) : 0
-    const keep = Math.exp(-(loose * wide + eases + w.brake * 2.6 + f.air * (0.9 + (1 - push) * 1.3) + f.still * PUSH.still) * dt)
+    const keep = Math.exp(-(loose * wide * glides + eases + w.brake * 2.6 + f.air * (0.9 + (1 - push) * 1.3) + f.still * PUSH.still) * dt)
     const calm = mix(1, 0.5, f.air)
     const drawn = w.brake > 0.5 ? 0.3 : 1
     this.vx = f.vx + rx * keep + (ax * calm + f.ax * drawn) * dt

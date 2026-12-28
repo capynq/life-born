@@ -3,6 +3,8 @@ import { HELD_S, STILL } from '../base/press.constants'
 import type { StorySystem, World } from '../system/storySystem'
 import { flyTo, goalX, goalY, type Goal } from './course'
 import type { FarLights } from '../view/farLights'
+import type { Guides } from './first/firstWay'
+import { Turns } from './first/turns'
 import { gaitAt } from './gait'
 import type { Input } from './input'
 import type { Lens } from '../view/lens'
@@ -19,7 +21,10 @@ import { KEYS, MOVES } from './keys.constants'
 const MARK_S = 0.9
 
 /* What a ship listens to. */
-export type Hands = Pick<Input, 'down' | 'click' | 'held' | 'mx' | 'my'> & Partial<Pick<Input, 'strayed'>>
+export type Hands = Pick<Input, 'down' | 'click' | 'held' | 'mx' | 'my'> & Partial<Pick<Input, 'strayed'>> & {
+  /* Her engine is out. */
+  readonly cold?: true
+}
 
 /* Nobody's: she is led. */
 export const RESTING: Hands = { down: () => 0, click: () => false, held: false, mx: 0, my: 0 }
@@ -27,10 +32,13 @@ export const RESTING: Hands = { down: () => 0, click: () => false, held: false, 
 /* Turns keys, clicks and a held button into what she is to do: any key takes over from a place she was sent to. */
 export class Pilot {
   goal: Goal | null = null
+  /* Who guides him to his first ground. */
+  guide: Guides | null = null
   /* Where one last clicked, and how long ago. */
   mark: Goal | null = null
   markAge = 0
   private hold = 0
+  readonly turns = new Turns()
   /* Where the button went down, whether the goal stays what was clicked there, whether it is still down since (held on a gauge it is none of hers), and whether it has been known for a long one. */
   private readonly press = { x: 0, y: 0, keeps: false, on: false, long: false }
   /* The goal she is on the way to, how near she has come, and for how long no nearer. */
@@ -102,8 +110,8 @@ export class Pilot {
       q.boost = burn * on
       q.drift = drift
       q.brake = back * clamp(Math.max(ahead + 10, aside) / 60) * 0.55
-      q.turn = side
-      q.gait = gaitAt(this.system, s.x, s.y)
+      q.turn = this.turns.step(dt, side, s, n, i.cold === true ? null : this.guide)
+      q.gait = gaitAt(this.system, s, this.guide?.first)
       q.eased = true
     }
     this.hurt(q, n)

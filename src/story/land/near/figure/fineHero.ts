@@ -52,7 +52,7 @@ export function paintHero(p: NearScreen, q: Pilot, here: Here, sun: SunWay, { x,
     return hides(a, b, i, j)
   })
   if (q.climb === 0) {
-    paintCast(p, here, { x, y, row }, sun, CAST, SHADE, share)
+    paintCast(p, here, { x, y: y + Math.round(q.hop), row }, sun, CAST, SHADE, share)
   }
   p.blit(x, low, puppet.left + (fine >> 1), puppet.top + fine, puppet, share)
 }

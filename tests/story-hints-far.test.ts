@@ -24,7 +24,7 @@ const walker = () => {
     for (let k = 0; k < Math.round(seconds / DT); k++) {
       at.x += by.x * DT
       at.y += by.y * DT
-      hints.step(DT, { place: 'foot', cues: () => cues, talk: { busy: false, wants: false, tipped: () => undefined, stands: { ...at } } })
+      hints.step(DT, { place: 'foot', cues: () => cues, talk: { busy: false, tipped: () => undefined, stands: { ...at } } })
       shown += hints.cue === null ? 0 : DT
       quiet = hints.cue === null ? quiet + DT : 0
       most = Math.max(most, quiet)

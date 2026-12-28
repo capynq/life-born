@@ -28,6 +28,8 @@ export class Stage {
   makes: Role | null = null
   /* The key that leads there: the film goes that way. */
   toward: Toward = 'd'
+  /* In a thought the key of its deed is shown: whether his hands work by the keys, and that nothing may move. */
+  keys: { readonly byKeys: boolean; readonly calm: boolean } | null = null
   private span: Span = [0, 1]
 
   constructor({ w, h }: { w: number; h: number } = STAGE) {

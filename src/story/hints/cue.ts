@@ -39,6 +39,8 @@ export interface Cue {
   stays?: boolean
   /* He needs it badly: it goes before the road, and with `now` before everything. */
   need?: 'soon' | 'now'
+  /* It is no danger: a thought he calls for goes before it. */
+  yields?: boolean
   /* She lacks just this: its key leads there from far off too. */
   asked?: boolean
   /* The very spot, where the hint itself has to stand off from it. */
@@ -66,14 +68,16 @@ export interface ReelSeen {
   readonly clicks: number
 }
 
+export type Waits = boolean | 'now'
+
 /* What a scene tells of what can be done in it. */
 export interface Talk {
   /* His hands or her engines are at something, or something else is told: no tip begins now. */
   readonly busy: boolean
-  /* She tells of what she needs: only a key that helps with it stands beside a thing. */
-  readonly wants: boolean
-  /* A thought of his is about to come: only a deed at a thing he stands beside goes before it. */
-  readonly waits?: boolean
+  /* His thought stands before him, with the key of its own deed: no other key is seen beside it. */
+  readonly thinks?: boolean
+  /* A thought of his is about to come: only a deed at a thing he stands beside goes before it. 'now': it is of what can not wait, and all but danger gives way to it. */
+  readonly waits?: Waits
   /* Whether that deed is on the way to what he goes for; without it every one is. */
   serves?(act: Act): boolean
   /* Where he stands, in cells of his ground; without it he is taken to stand still. */
@@ -82,8 +86,8 @@ export interface Talk {
   dull?(key: Key): boolean
   /* He, or she he is in, in the picture, and half as high. */
   readonly him?: (Spot & { half: number }) | null
-  /* Whether a tip stands before him, so that nothing else speaks by itself. */
-  tipped(on: boolean): void
+  /* Whether a tip stands before him, so that nothing else speaks by itself; `rests`: it is only the quiet after one; `urgent`: it can not wait, and a thought gives way to it. */
+  tipped(on: boolean, rests?: boolean, urgent?: boolean): void
 }
 
 export interface Tells {

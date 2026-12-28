@@ -158,6 +158,7 @@ export class Voyage {
   /* The wheel draws the view back from her, or from him and what he is at, to the whole of her system and no farther; on a ground it brings the view to him and back, and never leads away from the world. */
   private draws({ landings, scene: { flight: { whole } } }: Here, { turned, home }: { turned: number; home: boolean }): void {
     const { stop } = landings
+    const goes = home && !landings.told.shuts()
     if (landings.down) {
       landings.land.near.turn(turned)
       return
@@ -165,12 +166,12 @@ export class Voyage {
     if (stop?.turn(turned) !== true) {
       whole.turn(turned)
     }
-    if (home) {
+    if (goes) {
       (stop ?? whole).home()
     }
   }
 
-  /* Taken every frame she has a star: what was asked in vain does nothing later either. */
+  /* The way back shuts a card of hers before it leads anywhere. Taken every frame she has a star: what was asked in vain does nothing later either. */
   private asked(): { turned: number; home: boolean } {
     const { wheel, input } = this.ports
     return { turned: wheel.take() + notchesOf(input), home: input.took(KEYS.back[0]) }

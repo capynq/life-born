@@ -7,6 +7,7 @@ import { FarLights } from '../view/farLights'
 import { Lens } from '../view/lens'
 import { Whole } from '../view/whole'
 import { HER } from '../view/whole.constants'
+import { Lies } from './first/lies'
 import { Meeting } from './meeting/meeting'
 import { LIFT } from './meeting/meeting.constants'
 import { Needs } from './needs'
@@ -49,6 +50,7 @@ export class Flight {
   /* How hard she is pushed sideways to the picture: the liquid in the tank leans by it. */
   shove = 0
   private readonly wake = new Wake(this.trail)
+  private readonly lies = new Lies()
 
   constructor(readonly system: StorySystem, readonly needs = new Needs()) {
     this.rocks = rocksOf(system)
@@ -81,6 +83,12 @@ export class Flight {
     this.settle(w, h)
   }
 
+  /* Out of the bang: some way off the first world, her nose on it. */
+  begin(world: World, w: number, h: number): void {
+    this.lies.begin(this.system, world, this.ship)
+    this.settle(w, h)
+  }
+
   get state(): FlightState {
     const { ship: s, t } = this
     const by = s.field.world
@@ -109,6 +117,7 @@ export class Flight {
   }
 
   private settle(w: number, h: number): void {
+    this.both()
     this.ship.feel(this.system)
     this.camera.settle(this.ship, w, h)
     this.bend(w, h)
@@ -125,6 +134,7 @@ export class Flight {
     moveWorlds(this.system, this.t)
     const was = s.vx
     s.step(this.system, dt, wish)
+    this.lies.step(dt, s, wish, input.cold === true)
     for (const a of this.system.anchors) {
       a.hold(s, dt)
     }
@@ -138,6 +148,7 @@ export class Flight {
 
   view(dt: number, w: number, h: number): void {
     const { camera, ship, whole, lens } = this
+    this.both()
     camera.step(ship, dt, w, h)
     whole.step(dt)
     whole.aim(camera, w, h, ship)
@@ -151,9 +162,16 @@ export class Flight {
     this.far.place(this.lens, this.system.sunR)
   }
 
+  /* Until he first stood on a ground she keeps by where he is to go, and the view takes it in, unless he draws that himself. */
+  private both(): void {
+    this.ship.mate = this.pilot.guide?.first ?? null
+    this.camera.both = this.whole.drawn ? null : this.ship.mate
+  }
+
   /* Hanging over a place of a world, at rest beside it. */
   put(w: World, over: { u: number; v: number }, heading: number): void {
     const s = this.ship
+    this.lies.end()
     Object.assign(s, { x: w.x + over.u * w.r, y: w.y + over.v * w.r, vx: w.vx, vy: w.vy, heading, turn: 0 })
     s.main.put(0)
     s.boost.put(0)

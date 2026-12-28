@@ -1,6 +1,12 @@
 import type { RGB } from '../../base/math'
 import type { Sign } from '../../hints/hints.constants'
 
+/* So long before the stroke its key comes, so long it is down, and so soon after it is gone, in shares of the film. */
+export const STRIKE = { before: 0.2, down: 0.12, after: 0.24 } as const
+/* She and he as it grows dark: where she stands, her door, the ground under both; the dark and the most there is of it; and the light in her. */
+export const DUSK = { her: 28, door: 27, row: 30, ink: [8, 10, 34] as RGB, most: 0.72, lamp: [255, 196, 110] as RGB, stars: [[20, 4], [31, 8], [39, 3]] } as const
+/* He at a fire: from where to where he limps, the fire, the one who lives there, their ground, and how he is hurt. */
+export const TENDED = { from: 4, him: 14, fire: 25, one: 36, row: 33, before: { glass: 0.9, sleeve: 0.9, leg: 0.9 } } as const
 /* The round of the ground she leaves: the height of its top, and how round it is. */
 export const LIMB = { y: 28, r: 42 } as const
 export const UP = { high: 15, head: 6, stem: 1 } as const

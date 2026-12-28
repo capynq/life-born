@@ -7,6 +7,7 @@ import { ORIGIN } from '../brokenPane.constants'
 import { PLACES, SILL } from '../dash.constants'
 import { ANSWER, NAMES, ON_HULL, type Picture } from './answer.constants'
 import { Resting } from './resting'
+import { Shut } from './shut'
 import { fills } from './fills'
 
 export type Told = Need | 'clock'
@@ -111,6 +112,7 @@ export class Answers {
   private asked: Asked | null = null
   private stays = 0
   private readonly resting = new Resting()
+  private readonly shut = new Shut()
   /* How long the pointer has been on the broken glass. */
   private broken = 0
 
@@ -132,6 +134,26 @@ export class Answers {
     this.asked = null
   }
 
+  /* What is open is shut, by whatever it was opened. False when nothing was. */
+  shuts(): boolean {
+    const { of } = this
+    this.hush()
+    this.shut.now()
+    return of !== null
+  }
+
+  /* She flies on: at that moment her card goes. */
+  flies(input: Pick<Input, 'down'>, led: boolean): void {
+    if (this.shut.sets(input, led)) {
+      this.shuts()
+    }
+  }
+
+  /* A click on a gauge asks it once more. */
+  anew(): void {
+    this.shut.anew()
+  }
+
   /* Nothing is asked: another scene is before him. */
   rest(): void {
     this.asked = this.over = this.part = null
@@ -143,11 +165,12 @@ export class Answers {
     const rests = this.resting.rests(input)
     this.broken = !rests && onCrack(input, w, h, this.needs) ? this.broken + dt : 0
     const glass = this.broken > ANSWER.still
-    const at = rests ? null : glass ? 'hull' : gaugeAt(input, w, h)
+    const on = rests ? null : glass ? 'glass' : gaugeAt(input, w, h)
+    const at = !this.shut.tells(dt, on) ? null : on === 'glass' ? 'hull' : on
     const { x, y } = onSill(input, w, h)
     this.asked = at !== null || this.stays <= 0 ? null : this.asked
     this.over = at ?? this.asked?.of ?? null
-    this.part = glass ? 'window' : at === 'hull' ? partAt(this.needs, x - PLACES.hull, y) : (this.asked?.part ?? null)
+    this.part = at !== null && glass ? 'window' : at === 'hull' ? partAt(this.needs, x - PLACES.hull, y) : (this.asked?.part ?? null)
   }
 
   get answer(): Answer | null {

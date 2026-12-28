@@ -1,11 +1,13 @@
+import { turnTo } from '../base/math'
 import type { FlightScene } from '../play/flightScene'
 import type { Finds } from '../hands/finds'
 import type { World } from '../system/storySystem'
 import { needyOf } from './near/about'
 import { isGround, reached, reachOf } from '../touch/reach'
-import type { Act, Cue, Place } from './cue'
+import type { Act, Cue, Place, Toward } from './cue'
 import { SHEET } from './film/film.constants'
 import { placeOf } from './film/reel'
+import { Comes } from './near/comes'
 import { NEEDY, PASSES, SKIM, SKY_CUE } from './hints.constants'
 import { isScan } from './echo/holds'
 import type { Body } from './near/clear'
@@ -22,7 +24,12 @@ interface SkyPorts {
 /* What can be done now while she flies, and what of it was done. */
 export class SkyCues {
   private readonly looked = new Looked()
+  private readonly coming = new Comes()
   private going = false
+  /* Her nose is off what she is to go to, so that she has to be turned first. */
+  private off = false
+  /* The side the ringed world lay on when she last flew straight. */
+  private side: Toward = 'd'
   private drew = false
   /* Seconds her engine burns since it last rested, by his own hand. */
   private burnt = 0
@@ -81,7 +88,9 @@ export class SkyCues {
     }
     const going = flight.pilot.goal !== null
     const burnt = going || flight.ship.main.x <= SKY_CUE.idle ? 0 : this.burnt + dt
-    if ((going && !this.going) || (burnt >= SKY_CUE.flown && this.burnt < SKY_CUE.flown)) {
+    /* On his way to the ringed world he has to come nearer: who flies in a ring has not learned it. */
+    const near = this.coming.step(dt, going ? null : this.to, flight.ship, burnt > 0)
+    if ((going && !this.going) || near || (this.to === null && burnt >= SKY_CUE.flown && this.burnt < SKY_CUE.flown)) {
       this.ports.did('go')
     }
     this.going = going
@@ -120,17 +129,14 @@ export class SkyCues {
     }
   }
 
-  /* What the hand's key does comes first: the station that is ringed, or else the ground under her. One thing is told at a time: while a card stands there, nothing but the key of that, clear of the card. */
+  /* What the hand's key does comes first: the station that is ringed, or else the ground under her. All of it keeps clear of a `card` that stands there. */
   cues(offer: Cue | null = null, card: Body | null = null): readonly Cue[] {
     const { scout, share, flight } = this.scene
     if (share < 1 || flight.whole.open || scout === null || scout.ray.up.x > 0.1) {
       return []
     }
     const deed = offer ?? this.land()
-    if (card !== null) {
-      return deed === null ? [] : [this.clear({ ...deed, still: true, clear: [card] })]
-    }
-    return [deed, this.brake(), this.scan(), this.skim(), this.go(), this.whole(), this.map()].filter((k) => k !== null).map((k) => this.clear(k))
+    return [deed, this.brake(), this.scan(), this.skim(), this.go(), this.whole(), this.map()].filter((k) => k !== null).map((k) => this.clear(card === null ? k : { ...k, clear: [card] }))
   }
 
   holds(code: string): Cue | null {
@@ -230,10 +236,11 @@ export class SkyCues {
     return { x: lens.px + (d < 4 ? 0 : (dx / d) * far), y: lens.py + (d < 4 ? -far : (dy / d) * far) }
   }
 
-  /* The one that is ringed, else the world that helps with what she lacks, else the nearest she is not at; or its light at the edge of the picture. */
+  /* The one that is ringed, else the world that helps with what she lacks, else the nearest she is not at; or its light at the edge of the picture. The film turns her to the side it lies on, if her nose is off it; who flies in rings sees it whatever he holds. */
   private go(): Cue | null {
-    const { ship, system, pilot, far } = this.scene.flight
-    if (pilot.goal !== null || this.under !== null || ship.main.x > SKY_CUE.idle) {
+    const { ship, system, pilot, far, lens } = this.scene.flight
+    const { astray } = this.coming
+    if (pilot.goal !== null || this.under !== null || (ship.main.x > SKY_CUE.idle && !astray)) {
       return null
     }
     const w = this.to ?? this.scene.beacon?.world ?? this.scene.voice?.marks.wanted(ship.x, ship.y) ?? system.worlds.filter((k) => k !== ship.field.world && k.parent === null).sort((a, b) => Math.hypot(a.x - ship.x, a.y - ship.y) - Math.hypot(b.x - ship.x, b.y - ship.y)).at(0)
@@ -241,6 +248,17 @@ export class SkyCues {
       return null
     }
     const light = far.of(w)
-    return { act: 'go', need: this.helps === w ? 'soon' : undefined, ...(light === null ? this.top(w) : { x: light.x, y: light.y }) }
+    const turn = turnTo(ship.heading, Math.atan2(w.y - ship.y, w.x - ship.x))
+    if (Math.abs(ship.turn) < SKY_CUE.straight) {
+      this.side = turn < 0 ? 'a' : 'd'
+    }
+    /* Stopped on the course she needs only W. */
+    this.off = Math.abs(turn) > (this.off && !pilot.turns.stands ? SKY_CUE.right : SKY_CUE.wrong)
+    const cue: Pick<Cue, 'act' | 'toward' | 'film'> = this.off ? { act: 'go', toward: this.side } : { act: 'go', film: 'ahead' }
+    /* While she turns and turns it stands by her, and does not go round with the world. It is no danger: the thought he calls for goes before it. */
+    if (astray) {
+      return { ...cue, need: 'now', yields: true, x: lens.px, y: lens.py - SKY_CUE.self }
+    }
+    return { ...cue, need: this.helps === w ? 'soon' : undefined, ...(light === null ? this.top(w) : { x: light.x, y: light.y }) }
   }
 }

@@ -2,7 +2,7 @@ import { ANSWER } from '../dash/answer/answer.constants'
 import type { Act } from '../hints/cue'
 import { isFirstMending } from './firstMending'
 
-export type WishId = 'air' | 'fuel' | 'ground' | 'mend' | 'up' | 'people' | 'old' | 'station' | 'yard' | 'leap' | 'star' | 'look'
+export type WishId = 'air' | 'fuel' | 'wound' | 'dusk' | 'ground' | 'mend' | 'up' | 'people' | 'old' | 'station' | 'yard' | 'leap' | 'star' | 'look'
 
 export type Tank = 'air' | 'fuel'
 
@@ -34,6 +34,11 @@ export interface Known {
   /* Something here was not looked at yet; and he has read something new since he wished to. */
   fresh: boolean
   looked: boolean
+  /* A mark on him that does not go by itself; and it grows dark while he is out, on a ground where something comes with it. */
+  wound: boolean
+  dark: boolean
+  /* What he sees or passes just now. */
+  hand: WishId | null
 }
 
 export interface Wish {
@@ -66,6 +71,16 @@ export const TANKS: Record<Tank, Wish> = {
   fuel: { id: 'fuel', done: (k) => k.fuel >= ANSWER.well, can: always, serves: ['skim', 'go'], below: false },
 }
 
+/* What else can not wait: he is hurt, and the dark comes. */
+export const CARES: readonly Wish[] = [
+  { id: 'wound', done: (k) => !k.wound, can: always, serves: ['mend', 'aboard'], below: true },
+  { id: 'dusk', done: (k) => !k.dark, can: always, serves: ['aboard', 'sleep'], below: true },
+]
+
+const PRESSES: ReadonlySet<WishId> = new Set([...Object.values(TANKS), ...CARES].map((k) => k.id))
+/* It goes before what he wished for, which waits beneath it until this one is done. */
+export const presses = (id: WishId): boolean => PRESSES.has(id)
+
 /* All he wishes for, one after the other. What is done is passed over, and what cannot be had here is not wished for. */
 export const WISHES: readonly Wish[] = [
   { id: 'ground', done: did('land'), can: always, serves: DOWN, below: true },
@@ -82,7 +97,7 @@ export const WISHES: readonly Wish[] = [
   { id: 'look', done: (k) => k.looked, can: (k) => k.fresh, serves: DOWN, below: false },
 ]
 
-const byId = new Map<WishId, Wish>([...Object.values(TANKS), ...WISHES].map((k) => [k.id, k]))
+const byId = new Map<WishId, Wish>([...Object.values(TANKS), ...CARES, ...WISHES].map((k) => [k.id, k]))
 export const wishBy = (id: WishId): Wish => byId.get(id) ?? WISHES[0]
 
 /* The tank that goes before all else; one that is wished for stays so until there is enough of it. */
@@ -93,6 +108,26 @@ function tankOf(k: Known, now: WishId | null): Wish | null {
   return now !== null && low.some((of) => of === now) && k[first] > ANSWER.bare ? wishBy(now) : first === undefined ? null : TANKS[first]
 }
 
+/* What can not wait. The one he is at stays, but what is the more deadly goes before it: air that runs out before a wound or the dark, and any tank that is as good as empty. */
+function pressOf(k: Known, now: WishId | null): Wish | null {
+  const tank = tankOf(k, now)
+  if (tank !== null && (tank.id === now || k[tank.id as Tank] < (tank.id === 'air' ? ANSWER.gasps : ANSWER.last))) {
+    return tank
+  }
+  const cares = CARES.filter((w) => !w.done(k))
+  return cares.find((w) => w.id === now) ?? cares[0] ?? tank
+}
+
+/* What is at hand goes before the order, once he stood on a ground, but not before his first mending, nor while she can not fly on. */
+function handOf(k: Known): Wish | null {
+  const { hand, times, hurt, iron, flies } = k
+  if (hand === null || times('land') === 0 || (iron !== 'none' && (!flies || isFirstMending(times, hurt > 0)))) {
+    return null
+  }
+  const wish = wishBy(hand)
+  return wish.done(k) || !wish.can(k) ? null : wish
+}
+
 /* She is hurt, and can not fly on safely or has the iron before her. */
 const urgent = (k: Known): boolean => k.times('land') > 0 && k.hurt > 0 && (k.iron === 'sight' || (!k.flies && k.iron !== 'none'))
 
@@ -100,7 +135,7 @@ const urgent = (k: Known): boolean => k.times('land') > 0 && k.hurt > 0 && (k.ir
 const lastOf = ({ eye }: Known): Wish => wishBy(eye ? 'leap' : 'old')
 
 /* What he wishes for now: there is always one. `now` is what he wished for so far. */
-export const wishOf = (k: Known, now: WishId | null = null): Wish => tankOf(k, now) ?? (urgent(k) ? wishBy('mend') : WISHES.find((w) => !w.done(k) && w.can(k)) ?? lastOf(k))
+export const wishOf = (k: Known, now: WishId | null = null): Wish => pressOf(k, now) ?? handOf(k) ?? (urgent(k) ? wishBy('mend') : WISHES.find((w) => !w.done(k) && w.can(k)) ?? lastOf(k))
 
 /* Whether a deed that sends him somewhere is on the way to what he wishes for: `down`: he is on a ground, `here`: it can be had on this one. All other deeds are free. */
 export const leadsTo = ({ serves, below }: Wish, act: Act, { down, here }: { down: boolean; here: boolean }): boolean =>

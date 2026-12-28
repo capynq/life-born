@@ -1,6 +1,6 @@
 import { mix, TAU } from '../../../base/math'
 import { crackAt, tornAt } from '../../../hurt/paint/near'
-import type { Pilot } from '../../pilot/pilot'
+import type { Pilot, Tells } from '../../pilot/pilot'
 import { BUILT, EASE, GAIT, SHINE, SLANT, STUFF, VISOR } from './figure.constants'
 import type { Pose } from './pose'
 import type { Mark, Place, Puppet } from './puppet'
@@ -13,6 +13,13 @@ const GAUNTLET = { up: 0.45, cuff: 1.62, fist: 1.6, lamp: 0.62 } as const
 
 /* The reel on his belt, a little to his right, as on the small one: where, how thick, which way its face looks, and from its middle to its rim: the lamp, the rope, a dark gap, the rim. */
 const REEL = { l: -1.2, f: 2.1, r: 1.95, to: -0.42, lamp: 0.2, rope: 0.6, gap: 0.09, rim: 0.93, coils: 24 } as const
+
+/* Where the hand is that says something: to his left, up, ahead. The palm goes on her side again and again. */
+const SAYS: Record<Tells, (side: number, pats: number) => [number, number, number]> = {
+  sight: (side) => [side * 1.9, head + 2.2, 4.9],
+  pat: (side, pats) => [side * 2.4, shoulder + 0.4, 5.6 + 0.9 * Math.sin(pats * 7)],
+  throat: (side) => [side * 0.5, collar - 0.4, 3.9],
+}
 
 /* On the back of a beast: how far out his knees and boots are, and how far ahead and down. */
 const ASTRIDE = { wide: 1.7, knee: 2.2, foot: 1.2, hangs: 4.2 } as const
@@ -164,6 +171,8 @@ export class Hero {
     const { hold } = pose
     const rightward = this.over(shoulders, shoulder, 0).x >= this.over(-shoulders, shoulder, 0).x ? 1 : -1
     const reaches = pose.reach > 0.02 && hold.palm ? RIGHT : pose.reach > 0.02 ? (hold.x >= 0 ? rightward : -rightward) : 0
+    const near = this.over(shoulders, shoulder, 0).d >= this.over(-shoulders, shoulder, 0).d ? 1 : -1
+    const t = pose.breath
     for (const side of [1, -1]) {
       const swing = Math.sin(pose.phase * TAU + (side > 0 ? Math.PI : 0)) * GAIT.arm * walks
       const from = this.over(side * shoulders, shoulder - 0.4 + pose.breath * EASE.deep, 0)
@@ -181,6 +190,9 @@ export class Hero {
       }
       if (q.aloft) {
         toward(this.over(side * (shoulders + 3), hip + 2.4 - pose.trail * 2.4, 0.4), 0.8)
+      }
+      if (side === near && pose.says > 0.01) {
+        toward(this.over(...SAYS[pose.tells](side, t)), pose.says)
       }
       if (side === reaches) {
         toward({ x: hold.x, u: hold.up + 1.2 * SLANT, d: 1.2 }, pose.reach)

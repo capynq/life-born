@@ -12,6 +12,9 @@ const WAYS = [0.35, 0.7, 1.05, 1.4, 1.8]
 const NEAR = { dry: 1.5, wet: 0.4 }
 const PATIENCE = { blocked: 40, sliding: 400 }
 
+/* What his hand says: over his eyes toward something, on her side, at his throat. */
+export type Tells = 'sight' | 'pat' | 'throat'
+
 /* The pilot on foot. Places are cells of the ground: a row is a third deeper than a column is wide. */
 export class Pilot implements Cell {
   col = 0
@@ -42,6 +45,10 @@ export class Pilot implements Cell {
   reel: { readonly full: number } | null = null
   /* The spark rod: whether it is in his hand, how full it is, and how much light leaves it. */
   rod: RodSeen | null = null
+  /* What he says with one hand, and how far it is there, 0 to 1; and how high he is in a small jump for joy. */
+  tells: Tells | null = null
+  telling = 0
+  hop = 0
   /* What blows have left on him. */
   hurts: Hurts | null = null
   /* Seconds he lies felled. */

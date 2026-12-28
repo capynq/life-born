@@ -31,5 +31,5 @@ export const ON_HULL = { engine: [0, 6], fins: [6, 3], window: [0, -4], legs: [-
 /* The key that goes from one gauge to the next. */
 export const ASK = KEYS.ship[0]
 
-/* Below `low` a tank is wished for before all else, until it is over `well`; below `bare` it goes before another that is low too; in his first mending only below `last`. Asked by the keys a gauge stays so long; and so strong is a mark in the picture. The broken corner of her window answers within `crack` of the picture's height, to one who rests there so long. */
-export const ANSWER = { low: 0.3, bare: 0.08, last: 0.03, well: 0.36, asked: 8, mark: 0.85, crack: 0.1, still: 0.5, near: 0.6 } as const
+/* Below `low` a tank is wished for before all else, until it is over `well`; below `bare` it goes before another that is low too; below `gasps` air goes before a wound and the dark; in his first mending only below `last`. Asked by the keys a gauge stays so long, and under a pointer that `rests`; and so strong is a mark in the picture. The broken corner of her window answers within `crack` of the picture's height, to one who rests there so long. */
+export const ANSWER = { low: 0.3, bare: 0.08, gasps: 0.12, last: 0.03, well: 0.36, asked: 8, rests: 6, mark: 0.85, crack: 0.1, still: 0.5, near: 0.6 } as const

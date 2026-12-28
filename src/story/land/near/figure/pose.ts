@@ -1,6 +1,6 @@
 import { clamp, hash, mix, smooth, turnTo } from '../../../base/math'
 import { FALLS, RISES } from '../../../leap/leap.constants'
-import type { Pilot } from '../../pilot/pilot'
+import type { Pilot, Tells } from '../../pilot/pilot'
 import { NAY } from '../../pilot/pilot.constants'
 import { EASE, GAIT } from './figure.constants'
 
@@ -24,6 +24,9 @@ export class Pose {
   spent = 0
   up = 0
   reach = 0
+  /* How far the hand that says something is there, and what it says. */
+  says = 0
+  tells: Tells = 'sight'
   readonly hold: Hold = { x: 0, up: 0, flame: false, palm: false }
   /* In the air: his knees up, his legs trailing. */
   tuck = 0
@@ -45,6 +48,8 @@ export class Pose {
     this.spent = to(this.spent, q.spent || q.down > 0 ? 1 : 0, 9)
     this.up = to(this.up, q.arms ? 1 : 0, 12)
     this.reach = to(this.reach, hold === null ? 0 : 1, 14)
+    this.says = to(this.says, q.tells === null ? 0 : q.telling, 14)
+    this.tells = q.tells ?? this.tells
     if (hold !== null) {
       Object.assign(this.hold, hold)
     }
@@ -59,7 +64,7 @@ export class Pose {
       return Math.sin((q.nay / NAY.s) * NAY.turns * Math.PI) * 1.1
     }
     const k = Math.floor(t / EASE.every)
-    return q.gait > 0 || this.reach > 0.5 || hash(k, 5) < 0.45 ? 0 : (hash(k, 6) * 2 - 1) * EASE.looks * smooth(0, 0.2, (t / EASE.every) % 1)
+    return q.gait > 0 || this.reach > 0.5 || this.says > 0.2 || hash(k, 5) < 0.45 ? 0 : (hash(k, 6) * 2 - 1) * EASE.looks * smooth(0, 0.2, (t / EASE.every) % 1)
   }
 }
 

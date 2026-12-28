@@ -19,7 +19,8 @@ import { Shade } from '../paint/shade'
 import { paintShadow } from '../flight/meeting/shadow'
 import { newPose, paintFlames, ShipPaint, WHOLE } from '../paint/shipPaint'
 import { newWear, readWear } from '../paint/shipWear'
-import { paintDust, paintFar } from '../paint/space'
+import { paintDust } from '../view/dust'
+import { paintFar } from '../paint/space'
 import { SunLight } from '../paint/sunPaint'
 import { TrailPaint } from '../paint/trailPaint'
 import { WholePaint } from '../paint/whole/wholePaint'
@@ -178,7 +179,7 @@ export class FlightScene implements Scene {
 
   private dust(s: Screen, front: boolean, rush: number): void {
     const { camera, lens, ship: { vx, vy, field } } = this.flight
-    paintDust(s, camera, lens, (vx - field.vx) * rush, (vy - field.vy) * rush, front, 1 - lens.all)
+    paintDust(s, { camera, lens, vx: (vx - field.vx) * rush, vy: (vy - field.vy) * rush, front, share: 1 - lens.all, calm: this.flight.whole.cut !== null })
   }
 
   /* All that lies behind world `upTo`, or behind and with all of them. */
@@ -199,8 +200,13 @@ export class FlightScene implements Scene {
     const { lens, ship, system } = f
     this.worlds.paint(s, lens, f.t, nowS, from)
     const near = nearestOf(system.anchors)
+    const small = this.beacon?.small ?? null
+    f.far.drawn = small?.world ?? null
     if (near < 1) {
       paintFar(s, f.far, this.sunInk, f.t, far * (1 - near))
+    }
+    if (small !== null && far * (1 - near) > 0.5) {
+      this.worlds.small(s, small, f.t, nowS)
     }
     for (const k of this.beside) {
       k.beside(s)

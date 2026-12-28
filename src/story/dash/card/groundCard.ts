@@ -3,6 +3,9 @@ import type { Screen } from '../../base/screen'
 import type { Input } from '../../flight/input'
 import { seenAt } from '../../hands/bench'
 import { ring } from '../../hints/film/cast'
+import { FRAME, SHEET } from '../../hints/film/film.constants'
+import { placeOf } from '../../hints/film/reel'
+import type { Body } from '../../hints/near/clear'
 import { apart } from '../../village/lay/lie'
 import { nearestOf } from '../../land/footing'
 import type { Cell } from '../../land/here'
@@ -12,6 +15,7 @@ import { answerOf, helpsOf, nextOf, wantsOf, type Asked } from '../answer/answer
 import { ANSWER, ASK } from '../answer/answer.constants'
 import type { Guide } from '../answer/guide'
 import { Resting } from '../answer/resting'
+import { Shut } from '../answer/shut'
 import { GROUND_CARD } from './card.constants'
 import { Card } from './card'
 
@@ -26,6 +30,7 @@ export class GroundCard {
   private left = 0
   private rests = 0
   private readonly resting = new Resting()
+  private readonly shut = new Shut()
   /* What helps, and which gauge it was looked for. */
   private lit: Cell[] = []
   private litFor: Asked['of'] = 'clock'
@@ -75,7 +80,11 @@ export class GroundCard {
     if (took) {
       this.resting.hold(input)
     }
-    const on = this.resting.rests(input) || !this.free ? null : this.pointed
+    if (this.shut.sets(input)) {
+      this.shut.now()
+    }
+    const at = this.resting.rests(input) || !this.free ? null : this.pointed
+    const on = this.shut.tells(dt, at && `${at.of}/${at.part}`) ? at : null
     this.rests = on === null ? 0 : this.rests + dt
     if (took) {
       this.asked = nextOf(needs, this.byKey ? this.asked : null, this.land.works.hands.held.item?.kind ?? null)
@@ -96,6 +105,28 @@ export class GroundCard {
     } else if (this.card.of === null) {
       this.dark()
     }
+  }
+
+  /* The way back shuts it. As he walks on only what the pointer opened goes: what the key opened lights his way to what helps, and goes by itself. */
+  shuts(): boolean {
+    const { asked } = this
+    this.shut.now()
+    this.left = 0
+    return asked !== null
+  }
+
+  /* Where it stands, for what else is shown to keep clear of. */
+  get stands(): Body | null {
+    if (this.asked === null) {
+      return null
+    }
+    const { x, y } = placeOf(this.land, this.foot)
+    return { x: x + SHEET.w / 2, y: y + SHEET.h + FRAME.tail, half: SHEET.w / 2 + FRAME.tail, high: SHEET.h + FRAME.tail * 2 }
+  }
+
+  private get foot(): { x: number; y: number } {
+    const { at, land: { near } } = this
+    return { x: near.across(at.x), y: Math.max(0, near.down(at.y)) }
   }
 
   /* Nothing is asked and nothing told: another scene is before him. */
@@ -146,7 +177,7 @@ export class GroundCard {
   }
 
   paint(s: Screen): void {
-    const { card, at, land: { here, near } } = this
+    const { card, land: { here, near } } = this
     const a = clamp(card.open)
     if (a < 0.03) {
       return
@@ -154,6 +185,6 @@ export class GroundCard {
     for (const k of this.lit) {
       ring({ s, t: this.t }, near.across(here.x(k.col)), near.down(here.flat(seenAt(here, k))), GROUND_CARD.ring * near.z)
     }
-    card.paint(s, { x: near.across(at.x), y: Math.max(0, near.down(at.y)) })
+    card.paint(s, this.foot)
   }
 }

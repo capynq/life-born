@@ -14,7 +14,7 @@ import { half, type SkyView } from '../sky/view'
 import type { Coming } from '../jump/coming'
 import type { Pose } from '../paint/shipPaint'
 import type { Castaway } from './castaway'
-import { ARRIVE, CALM_S, THROWN } from './start.constants'
+import { ARRIVE, CALM_S, FINDS, THROWN } from './start.constants'
 import { KEYS } from '../flight/keys.constants'
 
 export interface ArrivalPorts {
@@ -46,7 +46,7 @@ export class Arrival implements Scene {
   private readonly from: SkyView
   private readonly wasShip: Pose
   private readonly lasts: number
-  /* How far she has turned herself meanwhile. */
+  /* How far he has turned her meanwhile. */
   private sway = 0
   /* The turn from where she pointed to where the flight has her. */
   private turned = 0
@@ -56,7 +56,7 @@ export class Arrival implements Scene {
     this.view = { ...this.from }
     this.wasShip = { ...ship }
     this.lasts = ports.lastsS === 0 ? 0.001 : ports.calm ? CALM_S : ports.lastsS
-    ports.flight.hands = ports.castaway === undefined ? RESTING : coldHands(ports.input)
+    ports.flight.hands = RESTING
     ports.flight.share = ports.coming === undefined ? 0 : 1
     ports.flight.sky = (s) => {
       ports.universe.paint(s, this.view, this.at, this.bright)
@@ -81,6 +81,11 @@ export class Arrival implements Scene {
     return clamp(this.t / this.lasts)
   }
 
+  /* How far her nose has come onto the ringed world. */
+  private get finds(): number {
+    return smooth(FINDS.from, FINDS.to, this.share)
+  }
+
   private get bright(): number {
     return mix(1, SKY.bright, smooth(0.35, 1, this.share))
   }
@@ -94,20 +99,23 @@ export class Arrival implements Scene {
     scene.share = this.ports.coming === undefined ? smooth(ARRIVE.sill, 1, e) : 1
     this.ports.coming?.step(dt)
     this.drift(dt)
-    if (e >= ARRIVE.handsFrom && scene.hands === RESTING && this.ports.castaway === undefined) {
+    const { castaway } = this.ports
+    if (scene.hands === RESTING && e >= (castaway === undefined ? ARRIVE.handsFrom : FINDS.to)) {
       input.forget()
-      scene.hands = input
+      scene.hands = castaway === undefined ? input : coldHands(input)
     }
     scene.step(dt)
   }
 
-  /* The engine is dry, and the keys turn her as they did when she drifted. */
+  /* The engine is dry, and the keys turn her as they did when she drifted, until she finds her world. */
   private drift(dt: number): void {
     const { castaway, input, flight } = this.ports
     if (castaway === undefined) {
       return
     }
-    this.sway += (input.down(...KEYS.right) - input.down(...KEYS.left)) * THROWN.turn * dt
+    if (this.finds === 0) {
+      this.sway += (input.down(...KEYS.right) - input.down(...KEYS.left)) * THROWN.turn * dt
+    }
     castaway.spark.step(dt, input.down(...KEYS.ahead) + input.down(...KEYS.shift) > 0, flight.pose)
   }
 
@@ -150,8 +158,12 @@ export class Arrival implements Scene {
     const { wasShip: was } = this
     p.x = mix(was.x, p.x, f)
     p.y = mix(was.y, p.y, f)
-    this.turned = turnOn(this.turned, was.heading, p.heading)
-    p.heading = was.heading + this.turned * f + this.sway * (1 - f)
+    const { castaway, calm } = this.ports
+    const own = was.heading + this.sway
+    const turns = castaway === undefined ? f : calm ? 1 : this.finds
+    /* The shorter way round, whatever he turned before. */
+    this.turned = turnOn(turns === 0 ? 0 : this.turned, own, p.heading)
+    p.heading = own + this.turned * turns
     p.len = mix(was.len, p.len, f)
   }
 

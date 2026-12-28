@@ -70,10 +70,10 @@ export interface Rig {
   until(so: () => boolean, frames?: number): boolean
 }
 
-/* The real journey over the real simulation, with hands of the test's own and no page. `calm`: for eyes that want less motion; `pictures`: what the globes' worker gives, which else is nothing. */
-export function storyRig(calm = false, pictures: object = {}): Rig {
-  const { host, frame, seed } = openAge600()
-  const found = firstStar(frame, seed)
+/* The real journey over the real simulation, with hands of the test's own and no page. `calm`: for eyes that want less motion; `pictures`: what the globes' worker gives, which else is nothing; `from`: another universe, and the star he comes to there. */
+export function storyRig(calm = false, pictures: object = {}, from: { host: SimHost; frame: FrameData; seed: number; found?: Found } = openAge600()): Rig {
+  const { host, frame, seed } = from
+  const found = from.found ?? firstStar(frame, seed)
   let latest = frame
   let change: ((frame: FrameData) => FrameData) | null = null
   const send = (message: object): void => void host.handle(message as Parameters<SimHost['handle']>[0])

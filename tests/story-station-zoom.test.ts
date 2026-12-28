@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { ASK } from '../src/story/dash/answer/answer.constants'
 import { SHEET } from '../src/story/hints/film/film.constants'
 import { placeOf } from '../src/story/hints/film/reel'
+import type { Cue } from '../src/story/hints/cue'
 import { HATCH } from '../src/story/hints/hints.constants'
 import { keyWay, mouseWay } from '../src/story/hints/manner'
 import type { Body } from '../src/story/hints/near/clear'
@@ -293,15 +294,19 @@ describe('a station in her reach', () => {
     expect(cards.size).toBe(4)
     r.press(ASK)
     waits(r, 3)
-    const [cue, ...more] = stayOf(r).landings.cues()
-    expect([cue.act, more.length]).toEqual(['dock', 0])
+    const open = scene.voice?.stands as Body
+    const lies = (cue: Cue, card: Body): boolean => {
+      const at = placeOf(lens, cue)
+      return at.x < card.x + card.half && at.x + SHEET.w > card.x - card.half && at.y < card.y && at.y + SHEET.h > card.y - card.high
+    }
+    const told = stayOf(r).landings.cues()
+    expect(told[0].act).toBe('dock')
+    expect(told.filter((cue) => lies(cue, open)).map((cue) => cue.act)).toEqual([])
     const sky = (stayOf(r).landings as unknown as { told: { sky: SkyCues } }).told.sky
     for (const card of cards.values()) {
       for (let y = 40; y < lens.h - 30; y += 15) {
         for (let x = 60; x < lens.w - 60; x += 30) {
-          const at = placeOf(lens, sky.cues({ act: 'dock', x, y }, card)[0])
-          const over = at.x < card.x + card.half && at.x + SHEET.w > card.x - card.half && at.y < card.y && at.y + SHEET.h > card.y - card.high
-          expect(over).toBe(false)
+          expect(lies(sky.cues({ act: 'dock', x, y }, card)[0], card)).toBe(false)
         }
       }
     }

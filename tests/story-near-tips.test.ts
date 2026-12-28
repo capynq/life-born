@@ -52,7 +52,7 @@ function watch(lore: Lore, place: Place, look: () => { cues: readonly Cue[]; sta
     for (const end = t + seconds; t < end - 1e-6; t += DT) {
       moves()
       const { cues, stands } = look()
-      hints.step(DT, { place, cues: () => cues, talk: { busy: false, wants: false, stands, tipped: () => undefined } })
+      hints.step(DT, { place, cues: () => cues, talk: { busy: false, stands, tipped: () => undefined } })
       const now = film()
       if (now !== null && now !== told.at(-1)?.act) {
         told.push({ act: now, at: t })
@@ -141,7 +141,7 @@ describe('a newcomer steps out', () => {
         scene.step(DT)
         cues.step(DT)
         const [on, list] = [scene.phase === 'foot', cues.cues()]
-        hints.step(DT, { place: on ? cues.place : 'down', cues: () => list, talk: { busy: false, wants: false, stands: on ? { x: pilot.col, y: pilot.row / FORE } : null, tipped: () => undefined } })
+        hints.step(DT, { place: on ? cues.place : 'down', cues: () => list, talk: { busy: false, stands: on ? { x: pilot.col, y: pilot.row / FORE } : null, tipped: () => undefined } })
         first = on ? (hints.film?.act ?? null) : null
       }
       expect(first).not.toBe('aboard')

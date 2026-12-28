@@ -32,7 +32,7 @@ const hand = () => {
   const fresh = new Set<string>()
   const input = {
     mx: 200, my: 100, seen: true, byMouse: true, held: false, clicked: false,
-    took: (code: string) => fresh.delete(code),
+    took: (code: string) => fresh.delete(code), down: () => 0,
     click() { const was = this.clicked; this.clicked = false; return was },
   }
   return { input, ask: () => void fresh.add(ASK) }

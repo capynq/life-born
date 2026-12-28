@@ -9,6 +9,8 @@ import { FAR_INK } from './space'
 /* Below this radius a world is a coloured speck. */
 const SPECK_PX = 2.6
 
+const NIGHT: RGB = [6, 8, 16]
+
 const AIRLESS = new Set(['barren', 'lava', 'desert'])
 
 /* How bright the glow of its air is; a moon has none. */
@@ -63,9 +65,17 @@ export class WorldPaint {
     }
   }
 
+  /* The same world small at the edge of the picture, on dark ground. */
+  small(s: Screen, { world: w, x, y, r }: { world: World; x: number; y: number; r: number }, t: number, nowS: number): void {
+    s.disc(x, y, r + 2, NIGHT)
+    this.at(s, w, x, y, r, t, nowS)
+  }
+
   private world(s: Screen, l: Lens, w: World, r: number, t: number, nowS: number): void {
-    const x = l.wx(w)
-    const y = l.wy(w)
+    this.at(s, w, l.wx(w), l.wy(w), r, t, nowS)
+  }
+
+  private at(s: Screen, w: World, x: number, y: number, r: number, t: number, nowS: number): void {
     const c = FAR_INK[w.cls]
     if (r < SPECK_PX) {
       speck(s, x, y, r, c)

@@ -9,7 +9,7 @@ import { BY_HAND, COMES, FADES, LEADS, LINE, LINES, MANNERS, REEL_SIGN, type Key
 import { keyWay, mouseWay, signOf } from './manner'
 import { paintHint, paintLine } from './paintHints'
 import { offOf } from './road/beside'
-import { AT_HAND, BRINGS, DONE_WITH, KEY, KNOWS, RELIEF } from './road/road.constants'
+import { AT_HAND, BRINGS, DONE_WITH, KEY, KNOWS } from './road/road.constants'
 import { Far } from './road/far'
 import { Road } from './road/road'
 
@@ -71,15 +71,15 @@ export class Hints {
     }
   }
 
-  /* What he needs badly has its key there at once, danger first, however well he knows it. Else it is the key of the nearest thing he stands before: at once until he knows it, later only when he hesitates. `reads`: a gauge of hers has its answer open. */
-  private atHand(cues: readonly Cue[], reads: boolean, open: boolean): Cue | null {
+  /* What he needs badly has its key there at once, danger first, however well he knows it. Else it is the key of the nearest thing he stands before: at once until he knows it, later only when he hesitates. */
+  private atHand(cues: readonly Cue[], open: boolean): Cue | null {
     const need = cues.find((k) => k.need === 'now') ?? cues.find((k) => k.need === 'soon')
     if (need !== undefined || !this.road.settled) {
       return need ?? null
     }
     const stands = this.cue?.act ?? null
     return cues.filter(({ act, far }) => {
-      if (far === true || (reads && !RELIEF.has(act))) {
+      if (far === true) {
         return false
       }
       const knows = this.lore.times(act) >= (KNOWS[act] ?? KNOWS.any)
@@ -105,16 +105,15 @@ export class Hints {
     this.count(dt, cues)
     this.road.step(dt, { place, busy: talk?.busy === true, cues, stands: talk?.stands ?? null, waits: talk?.waits, serves })
     const { tip } = this.road
-    const wants = talk?.wants === true
     const open = cues.find((k) => k.stays === true) ?? null
     /* The sign of what is open waits while his thought stands: it is told of once. */
-    const near = tip ?? this.atHand(cues, wants && talk?.waits !== true, open !== null) ?? (talk?.busy === true ? null : open)
+    const near = tip ?? this.atHand(cues, open !== null) ?? (talk?.busy === true ? null : open)
     /* What he has begun and left, and what she lacks, leads him there by its key, while nothing else speaks. */
     const afar = cues.find(({ act, far, asked }) => far === true && (BRINGS.has(act) || (asked === true && serves(act))))
-    const far = this.far.step(dt, afar ?? null, near === null && !wants && this.road.settled, talk?.stands ?? null)
-    const want = near ?? far
+    const far = this.far.step(dt, afar ?? null, near === null && (talk?.waits ?? false) === false && this.road.settled, talk?.stands ?? null)
+    const want = seen(near ?? far, talk?.thinks === true)
     /* The key of what cannot wait says it all: his thought comes after it. */
-    talk?.tipped(this.road.speaks || want?.need === 'now')
+    talk?.tipped(this.road.speaks || want?.need === 'now', !this.road.stood && want?.need !== 'now', presses(want))
     /* Another tool is only taken in hand: that has no moving picture. */
     this.show(dt, want, tip !== null && tip.first === undefined)
     this.reel.step(dt)
@@ -193,3 +192,7 @@ export class Hints {
     paintHint(s, cue, this.wayOf(cue), this.afar(cue) ? LEADS[cue.act] ?? own : own, a, this.t)
   }
 }
+
+/* One key in sight at a time: beside a thought, which shows its own, only what can not wait. */
+const presses = (cue: Cue | null): boolean => cue?.need === 'now' && cue.yields !== true
+const seen = (cue: Cue | null, thinks: boolean): Cue | null => (thinks && !presses(cue) ? null : cue)

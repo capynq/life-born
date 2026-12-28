@@ -63,7 +63,7 @@ export interface LandingPorts {
 /* The flight and the landings of one system, one at a time: a click on the world she is over takes her down. */
 export class Landings implements Scene {
   readonly land: LandScene
-  private readonly told: Telling
+  readonly told: Telling
   readonly talk: Talk
   readonly touch: Touch
   private world: World | null = null

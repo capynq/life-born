@@ -13,7 +13,7 @@ import type { Hold } from '../near/figure/pose'
 import { NearScreen } from '../near/nearScreen'
 import { pool } from '../view/pool'
 import { shaken } from './nay'
-import type { Pilot } from './pilot'
+import type { Pilot, Tells } from './pilot'
 import { ASTRIDE, BODY, GLASS_LIGHT, INKS, LANTERN, LEGS, OUTLINE, SHADOW, SUNK } from './pilot.constants'
 import { FOG, HEAVES, SPENT } from './winded.constants'
 
@@ -21,6 +21,13 @@ const WIDE = 11
 const STILL_LEGS = LEGS.side[0].length
 /* So many rows of him are head and breast. */
 const BREAST = 9
+
+/* One arm of his from the side, by the row it begins in: over his eyes, on her side, at his throat. */
+const SAYS: Readonly<Record<Tells, Readonly<Record<number, string>>>> = {
+  sight: { 2: '.......bbb.', 3: '........sw.', 4: '........sw.', 5: '.......sw..', 6: '......sww..', 7: '.....ssw...', 8: '....ssw....' },
+  pat: { 7: '........bb.', 8: '....ssswwb.', 9: '....sssw...' },
+  throat: { 6: '......bbb..', 7: '......bbw..', 8: '.......sw..', 9: '....sssww..', 10: '....ssss...' },
+}
 
 type Ink = (i: number, j: number) => RGB | undefined
 
@@ -51,6 +58,10 @@ function inkOf(q: Pilot, rows: readonly string[], sunk: number): Ink {
     const arm = q.arms ? armInk(side, i, j) : null
     if (arm !== null) {
       return INKS[arm]
+    }
+    const says = side && q.telling > 0.5 && q.tells !== null ? SAYS[q.tells][j]?.[q.left ? WIDE - 1 - i : i] : undefined
+    if (says !== undefined && says !== '.') {
+      return INKS[says]
     }
     return j < 0 ? undefined : fogged(rows[j][q.left && side ? WIDE - 1 - i : i], q.fog)
   }
@@ -83,7 +94,7 @@ export function paintPilot(p: Screen, q: Pilot, here: Here, t: number, hold: Hol
     return
   }
   const X = here.x(q.col) + thrown(q)
-  const Y = here.y(q.row, q.col) - q.climb
+  const Y = here.y(q.row, q.col) - q.climb - q.hop
   const row = Math.round(q.row)
   const sunk = q.climb > 0 ? 0 : SUNK[here.wet(q.col, q.row)]
   const bent = isBent(q)
@@ -101,7 +112,7 @@ export function paintPilot(p: Screen, q: Pilot, here: Here, t: number, hold: Hol
   const share = p instanceof NearScreen && p.fine > 1 ? taken(p.close) : 0
   if (q.climb === 0) {
     if (share < 1) {
-      shadow(p, X, Y, g.sun)
+      shadow(p, X, Y + q.hop, g.sun)
     }
     const well = q.hurts?.well ?? 0
     pool(p, x + 5, y + rows.length - sunk - 2, 24 + GLAD.wide * well, LANTERN, 0.3 + GLAD.light * well)

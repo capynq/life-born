@@ -1,6 +1,6 @@
 import { PLACE_OF } from '../../flight/keys.constants'
 import type { Lore } from '../../lore/lore'
-import type { Act, Cue, Place, Spot } from '../cue'
+import type { Act, Cue, Place, Spot, Waits } from '../cue'
 import { Beside, isNear } from './beside'
 import { Pace } from './pace'
 import { NEAR, PATIENCE, QUIET, RESTS, ROAD, STANDS, THOUGHT } from './road.constants'
@@ -15,7 +15,7 @@ export interface Now {
   /* Where he stands; without it he is taken to stand still. */
   stands?: Spot | null
   /* His own thought is about to come, and what is on the way to what he goes for. */
-  waits?: boolean
+  waits?: Waits
   serves?(act: Act): boolean
 }
 
@@ -65,6 +65,11 @@ export class Road {
   /* A tip stands, or the quiet after one: nothing else speaks by itself. */
   get speaks(): boolean {
     return this.stands !== null || this.pause > 0
+  }
+
+  /* A tip stands before him. */
+  get stood(): boolean {
+    return this.stands !== null
   }
 
   /* So quiet it is here that a key may stand by a thing. */
@@ -133,7 +138,7 @@ export class Road {
       this.leaves(k, QUIET.left)
     } else if (cues.some((c) => rankOf(c) > k.rank && c.act !== k.act && (c.need === 'now' || this.settled))) {
       this.yields(k)
-    } else if (k.rank === 0 && (this.byHim(now)?.act ?? k.act) !== k.act) {
+    } else if ((k.rank < 2 && now.waits === 'now') || (k.rank === 0 && (this.byHim(now)?.act ?? k.act) !== k.act)) {
       this.yields(k)
     }
   }
@@ -219,14 +224,14 @@ export class Road {
     if (most === 2) {
       return open.at(0) ?? null
     }
-    if (place === 'none' || busy || !this.settled || this.calm < QUIET.calm) {
+    if (place === 'none' || busy || now.waits === 'now' || !this.settled || this.calm < QUIET.calm) {
       return null
     }
     if (most === 1) {
-      return open.find((k) => now.waits !== true || !THOUGHT.has(k.act)) ?? null
+      return open.find((k) => (now.waits ?? false) === false || !THOUGHT.has(k.act)) ?? null
     }
     const by = this.pause <= 0 || this.alone >= QUIET.near ? this.byHim(now) : null
-    return by ?? (this.pause > 0 || now.waits === true ? null : this.along(open, now.serves))
+    return by ?? (this.pause > 0 || (now.waits ?? false) !== false ? null : this.along(open, now.serves))
   }
 
   /* The first step of the road that can be done here and does not lead away from what he goes for, once those before it are behind him: done, or seen and not followed. */

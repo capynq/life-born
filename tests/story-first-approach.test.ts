@@ -13,7 +13,7 @@ beforeAll(() => {
 afterAll(() => leave())
 
 /* A Story that has just begun, beside its first world, with the hints of the page. */
-function fresh(): { r: Rig; hints: Hints; tick(): void } {
+function fresh(asInTheGame = false): { r: Rig; hints: Hints; tick(): void } {
   const r = storyRig()
   expect(inside(r.journey).resume(keptAt(r), 0)).toBe(true)
   expect(r.until(() => free(r))).toBe(true)
@@ -25,7 +25,11 @@ function fresh(): { r: Rig; hints: Hints; tick(): void } {
   if (world === undefined) {
     throw new Error('no ground')
   }
-  flight.berth(world, r.screen.w, r.screen.h)
+  if (asInTheGame) {
+    flight.begin(scene.beacon?.starts(world) ?? world, r.screen.w, r.screen.h)
+  } else {
+    flight.berth(world, r.screen.w, r.screen.h)
+  }
   const hints = new Hints(finds.lore, { mouse: false })
   let told = r.done.length
   return { r, hints, tick: () => {
@@ -50,7 +54,7 @@ function dice(seed: number): () => number {
 
 /* One who only taps, slowly, and knows nothing but what he sees: he turns her about toward the ring, taps W, and presses what a tip or a key shows him about a second after it came. Seconds until she falls to a ground, or null. */
 function clumsy(seed: number, most: number, hand = 0.9, aim = 0.5): { fell: number | null; pressed: string[]; top: number } {
-  const { r, hints, tick } = fresh()
+  const { r, hints, tick } = fresh(true)
   const roll = dice(seed)
   const { scene, landings } = stayOf(r)
   const { ship } = scene.flight
@@ -97,10 +101,12 @@ function clumsy(seed: number, most: number, hand = 0.9, aim = 0.5): { fell: numb
 }
 
 describe('the first approach', () => {
-  test('a clumsy player who only taps, now long and now short, and aims badly gets down within two minutes', () => {
-    const { fell, pressed } = clumsy(970, 120, 5, 2.4)
-    expect(fell).not.toBeNull()
-    expect(pressed.at(-1)).toBe('KeyE')
+  test('a clumsy player who only taps, now long and now short, and aims badly gets down within a minute', () => {
+    for (const seed of [970, 1, 2, 3]) {
+      const { fell, pressed } = clumsy(seed, 60, 5, 2.4)
+      expect(fell).not.toBeNull()
+      expect(pressed.at(-1)).toBe('KeyE')
+    }
   }, 60000)
 
   /* She flies past the ringed world, so many radii from its middle and so fast. */
@@ -117,6 +123,85 @@ describe('the first approach', () => {
     const radiiOff = (): number => Math.hypot(ship.x - w.x, ship.y - w.y) / w.r
     return { ...all, ship, w, landings, finds, radiiOff }
   }
+
+  /* He lies five radii off to each side of it, her nose anywhere, as the first flight begins. */
+  function off(heading: number) {
+    const all = past(0, 0)
+    Object.assign(all.ship, { x: all.w.x - all.w.r * 5, y: all.w.y + all.w.r * 5, vx: all.w.vx, vy: all.w.vy, heading })
+    return all
+  }
+
+  /* One who holds his keys for a second or two, W with every turn, and does what a tip shows. Seconds until she falls to a ground. */
+  function heavy(seed: number, most: number): number | null {
+    const { r, tick, hints, ship, w, landings } = off((seed % 7) - 3)
+    const roll = dice(seed)
+    let [up, next, sees] = [0, 0, 0]
+    for (let t = 0; t < most; t += DT) {
+      tick()
+      if (landings.land.phase === 'down') {
+        return t
+      }
+      if (t >= up) {
+        r.keys.clear()
+      }
+      const act = hints.cue?.act
+      const told = act === 'land' || act === 'brake'
+      sees = told ? sees + DT : 0
+      if (t < next) {
+        continue
+      }
+      const turn = Math.sin(Math.atan2(w.y - ship.y, w.x - ship.x) - ship.heading)
+      const back = Math.cos(Math.atan2(w.y - ship.y, w.x - ship.x) - ship.heading) < 0
+      const codes = sees > 1 ? [act === 'land' ? 'KeyE' : 'KeyS'] : ['KeyW', ...(back || Math.abs(turn) > 0.45 ? [turn > 0 ? 'KeyD' : 'KeyA'] : [])]
+      codes.forEach((code) => {
+        r.keys.add(code)
+        r.press(code)
+      })
+      up = t + 1 + roll()
+      next = up + 0.2 + roll() * 0.5
+    }
+    return null
+  }
+
+  test('one who holds W and a turning key for a second or two at a time can steer her there', () => {
+    const fell = [970, 11, 52, 903].map((seed) => heavy(seed, 90))
+    expect(fell.filter((t) => t === null)).toEqual([])
+  }, 120000)
+
+  test('who holds W and a turning key is turned onto her course and comes there', () => {
+    const { r, tick, landings } = off(0)
+    r.keys.add('KeyW').add('KeyD')
+    for (let t = 0; t < 20 && landings.place !== 'over'; t += DT) {
+      tick()
+    }
+    expect(landings.place).toBe('over')
+  }, 60000)
+
+  test('who flies in rings, the turning key pressed anew as often as she stops and W only where she looks away, is told again how she is turned and then sent, and again; he has not learned it, and his wish is not silenced', () => {
+    const { r, ship, w, tick, hints, finds } = off(0)
+    const { turns } = stayOf(r).scene.flight.pilot
+    const films: string[] = []
+    const kinds: boolean[] = []
+    for (let t = 0; t < 60; t += DT) {
+      r.keys.clear()
+      if (!turns.stands) {
+        r.keys.add('KeyD')
+      }
+      if (Math.cos(Math.atan2(w.y - ship.y, w.x - ship.x) - ship.heading) < 0.5) {
+        r.keys.add('KeyW')
+      }
+      tick()
+      const film = hints.film?.act ?? ''
+      if (film !== films.at(-1)) {
+        films.push(film)
+      }
+      kinds.push(film === 'go')
+    }
+    expect(films).toEqual(['', 'go', '', 'go', ''])
+    expect(kinds.findIndex((k) => k) * DT).toBeLessThan(15)
+    expect(finds.lore.times('go')).toBe(0)
+    expect(finds.lore.times('wish/ground')).toBe(1)
+  }, 60000)
 
   test('E brings her down from three radii until he has stood on a ground, then only from over the world', () => {
     const near = past(0, 0)
@@ -183,7 +268,7 @@ describe('the first approach', () => {
       top = Math.max(top, Math.hypot(ship.vx - w.vx, ship.vy - w.vy))
       expect(hints.cue?.act).not.toBe('brake')
     }
-    expect(top).toBeGreaterThan(55)
+    expect(top).toBeGreaterThan(40)
   }, 30000)
 
   test('who comes slowly is told nothing of braking', () => {

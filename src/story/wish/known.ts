@@ -8,6 +8,7 @@ import type { Post } from '../station/post'
 import type { World } from '../system/storySystem'
 import { HEARD_OF } from '../village/village.constants'
 import type { Lack } from '../hands/yard/trodden'
+import type { AtHand } from './where/hand'
 import type { Search } from './where/search'
 import type { Spells } from './spells'
 import { ANSWER } from '../dash/answer/answer.constants'
@@ -25,6 +26,7 @@ export interface About {
   readonly sight: Readonly<Record<Lack, boolean>>
   readonly search: Search
   readonly spells: Spells
+  readonly hand: AtHand
   leaps(): boolean
 }
 
@@ -51,9 +53,17 @@ function ironOf({ scene: { flight: { needs } }, sight, search }: About, hurt: nu
   return sight.iron ? 'sight' : needs.hold.length > 0 || (known && to !== null) ? 'known' : to === null ? 'none' : 'guess'
 }
 
+/* It grows dark or is dark where he is. */
+export const isDark = ({ hunters: { evening: { hour } } }: Pick<LandScene, 'hunters'>): boolean => hour === 'dusk' || hour === 'night'
+/* The world he is down on. */
+export const worldKey = ({ works: { bench: { yard: { key } } } }: Pick<LandScene, 'works'>): string | null => (key === null ? null : `${key.slot}/${key.moon}`)
+
+/* He is out in the dark, and has not been in from it this night. */
+const darkOn = ({ land, down, spells }: About): boolean => down && land.phase === 'foot' && isDark(land) && !spells.sheltered(worldKey(land))
+
 /* What the list of his wishes asks, read from the game as it is now. */
 export function knownOf(about: About): Known {
-  const { land, down, scene: { glint, rift, flight: { needs } }, finds, leaps, sight, search, spells } = about
+  const { land, down, scene: { glint, rift, flight: { needs } }, finds, leaps, sight, search, spells, hand } = about
   const { lore } = finds
   const { grown } = needs
   const nearly = (limb: 'eye' | 'jump'): boolean => grown.owns(GROWTHS[limb].piece) && grown.ripe(limb, lore.finds)
@@ -64,9 +74,10 @@ export function knownOf(about: About): Known {
     air: needs.air, fuel: needs.fuel, hurt, down,
     flies: fliesOn(needs),
     iron: ironOf(about, hurt), water: needs.air < ANSWER.well && (sight.water || search.look('water').to !== null),
-    people: down && land.villages.afar.whose !== null && HEARD_OF.some((k) => lore.times(k) > 0),
+    people: down && land.villages.afar.whose !== null && (HEARD_OF.some((k) => lore.times(k) > 0) || land.villages.afar.sees(land.near)),
     eye: grown.has('eye'), old: (glint?.sought ?? null) !== null || nearly('eye'),
     cleft: (rift?.sought ?? null) !== null || nearly('jump'), leaps: leaps(),
     ...stationOf(about), fresh: unread(about).length > 0, looked: spells.looked,
+    wound: needs.hurts.lasting, dark: darkOn(about), hand: hand.id,
   }
 }

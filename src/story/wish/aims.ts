@@ -1,7 +1,7 @@
 import type { Screen } from '../base/screen'
 import { GROWTHS } from '../grow/grow.constants'
 import type { Lack } from '../hands/yard/trodden'
-import type { Act } from '../hints/cue'
+import type { Act, Waits } from '../hints/cue'
 import type { GroundCues } from '../hints/groundCues'
 import { GROUND_CUE } from '../hints/hints.constants'
 import { nearestThing } from '../hints/near/about'
@@ -10,8 +10,11 @@ import type { Cell } from '../land/here'
 import { himAt } from '../station/reach/lies'
 import { Edge } from './edge'
 import { aimOf, isBerth, liesOf, type Lies } from './where/goal'
-import { fliesOn, knownOf, YARD, type About } from './known'
+import { fliesOn, isDark, knownOf, worldKey, YARD, type About } from './known'
+import { Gesture } from './gesture'
 import { Ready } from './thought/ready'
+import { inSpace, onGround } from './where/calls'
+import { AtHand } from './where/hand'
 import { Search } from './where/search'
 import { Spells } from './spells'
 import { Wishing, type Moment } from './wish'
@@ -28,6 +31,8 @@ export class Aims {
   private readonly ready = new Ready()
   private readonly search: Search
   private readonly spells = new Spells()
+  private readonly hand = new AtHand()
+  private readonly gesture: Gesture
   /* Seconds this ground has had nothing for his wish. */
   private bare = 0
   /* Seconds since iron and water were in his sight on the ground he is on, that ground, and the pieces he saw lie there. */
@@ -35,16 +40,19 @@ export class Aims {
   private spot: string | null = null
   private readonly pieces = new Map<'eye' | 'jump', Cell>()
   private due = 0
+  /* The size of the picture it was painted on last. */
+  private p: { w: number; h: number } | null = null
 
   constructor(private readonly at: Where, private readonly ports: TellingPorts, private readonly ground: Pick<GroundCues, 'shore' | 'irons'>) {
     this.edge = new Edge(at.land.here)
     this.search = new Search(ports)
-    this.wish = new Wishing(ports.finds.lore, () => knownOf(this.about), ports.calm)
+    this.gesture = new Gesture(at.land)
+    this.wish = new Wishing(ports.finds.lore, () => knownOf(this.about), ports.calm, () => at.land.works.hands.gear.habit.byKeys)
   }
 
   private get about(): About {
-    const { at: { land, down }, ports: { scene, finds, post, leaps }, search, spells, since } = this
-    return { land, down, scene, finds, post, leaps, search, spells, sight: { iron: down && since.iron < BARE, water: down && since.water < BARE } }
+    const { at: { land, down }, ports: { scene, finds, post, leaps }, search, spells, hand, since } = this
+    return { land, down, scene, finds, post, leaps, search, spells, hand, sight: { iron: down && since.iron < BARE, water: down && since.water < BARE } }
   }
 
   /* His thought stands before him; or it comes in the next quiet moment. */
@@ -52,8 +60,12 @@ export class Aims {
     return this.wish.thinking
   }
 
-  get waits(): boolean {
-    return this.wish.speaks
+  get waits(): Waits {
+    return this.wish.presses ? 'now' : this.wish.speaks
+  }
+
+  get overdue(): boolean {
+    return this.wish.overdue
   }
 
   /* On a station all he can do is what he came for. */
@@ -80,20 +92,56 @@ export class Aims {
   }
 
   step(dt: number, moment: Moment): void {
-    const { at: { down, stop }, ports: { scene: { beacon, voice }, post, finds: { lore, reads } }, wish, ready } = this
+    const { at: { down, stop }, ports: { scene: { beacon }, post, finds: { lore, reads } }, wish, ready } = this
     ready.step(dt)
     this.sees(dt)
     this.searches(dt)
+    this.passes(dt)
     this.spells.step(dt, wish.glad ? null : wish.id, lore.finds + reads, this.beside, !down && stop === null)
+    this.spells.night(down ? worldKey(this.at.land) : null, isDark(this.at.land), this.at.land.phase === 'foot')
+    this.asked()
+    const { thinking, glad } = wish
     wish.step(dt, { ...moment, quiet: moment.quiet && ready.done, away: this.bare > BARE })
+    this.says(dt, thinking, glad)
     if (post?.out === true && post.yard !== null && lore.times(YARD) === 0) {
       lore.did(YARD)
     }
     if (beacon !== null) {
-      beacon.gone = (voice?.card.open ?? 0) > 0.05
       this.rings(beacon, down || stop !== null)
     }
     this.marks(dt, moment.hides || moment.hurt === true)
+  }
+
+  /* A click on its pictures: he thinks of it once more, and the ring round it answers. */
+  private asked(): void {
+    const { ports: { input, scene: { beacon } }, wish, p } = this
+    if (p !== null && input.seen && wish.over(p, input.px, input.py) && input.tap()) {
+      wish.recall()
+      beacon?.calls()
+    }
+  }
+
+  /* His body, as a thought has just come or something came true. */
+  private says(dt: number, thinking: boolean, glad: boolean): void {
+    const { at: { down, stop }, wish, gesture } = this
+    if (down && stop === null) {
+      if (wish.thinking && !thinking && wish.id !== null) {
+        gesture.thinks(wish.id, this.lies.cell)
+      } else if (wish.glad && !glad) {
+        gesture.glad()
+      }
+      gesture.step(dt)
+    }
+  }
+
+  /* On a station, and in her on a ground, it stays as it was. */
+  private passes(dt: number): void {
+    const { at: { land, down, stop }, ports, hand, pieces, ground: { irons } } = this
+    if (stop === null && !down) {
+      inSpace(dt, hand, ports)
+    } else if (stop === null && land.phase === 'foot') {
+      onGround(dt, hand, land, { iron: irons.next, eye: pieces.get('eye') ?? null, jump: pieces.get('jump') ?? null })
+    }
   }
 
   /* She is at what stands here, or not far from it. */
@@ -199,6 +247,7 @@ export class Aims {
   }
 
   paint(s: Screen): void {
+    this.p = { w: s.w, h: s.h }
     this.edge.paint(s)
     this.wish.paint(s, this.him)
   }

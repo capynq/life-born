@@ -1,5 +1,5 @@
 import type { Cue, Tells } from './cue'
-import { DOWN_WAY, HATCH, LEAN_WAY, MANNERS, ON_WORLD, THERE, TOOL_SIGNS, type Sign, type Way } from './hints.constants'
+import { AHEAD_WAY, DOWN_WAY, HATCH, LEAN_WAY, MANNERS, ON_WORLD, THERE, TOOL_SIGNS, type Sign, type Way } from './hints.constants'
 
 const hatch = (film: Cue['film']): boolean => film === 'hullOut' || film === 'hullBoard'
 
@@ -14,7 +14,7 @@ export function keyWay({ act, film, far, first }: Pick<Cue, 'act' | 'film' | 'fa
   if (first !== undefined) {
     return { key: first.key, how: 'press' }
   }
-  return hatch(film) ? HATCH : film === 'lean' ? LEAN_WAY : film === 'down' ? DOWN_WAY : film === 'aboard' ? MANNERS.aboard.keys : MANNERS[act].keys
+  return hatch(film) ? HATCH : film === 'lean' ? LEAN_WAY : film === 'down' ? DOWN_WAY : film === 'ahead' ? AHEAD_WAY : film === 'aboard' ? MANNERS.aboard.keys : MANNERS[act].keys
 }
 
 /* The picture beside the tool's key; what has a reel is the line. */

@@ -4,6 +4,7 @@ import { hero, person } from '../../hints/film/figures'
 import { BLUE, LAND, WARM } from '../../hints/film/film.constants'
 import { hull } from '../../hints/film/stationFilms'
 import type { Stage } from '../../hints/film/stage'
+import { strikes } from './deeds'
 import { AFAR, GIVEN, GROWN, HAMMER, LIMB, PANE, RIBS, SEEN, STANDS, UP, WOUNDED } from './subjects.constants'
 
 /* The round of a ground against the sky, its top at height y. */
@@ -35,6 +36,7 @@ export function rising(k: Stage): void {
   k.s.glow(16, y + 12, 15, WARM, 0.9, 5)
   ship(k, { x: 16, y, heading: -Math.PI / 2, len: 17, fire: 1, lit: 1 })
   up(k, 35, 7 - Math.round(2 * k.at(0.1, 1)), 1)
+  strikes(k, 'shift', 0.25, 29, 24)
 }
 
 /* She came down on a ground: whole, her fire out, she stands on her legs as the dust of it settles. */
@@ -181,6 +183,7 @@ export function sweeps(k: Stage): void {
     k.s.beam(12, 27, 12 + Math.cos(a) * 28, 27 + Math.sin(a) * 28, BLUE, Math.abs(n) === 7 ? 0.8 : 0.22)
   }
   ship(k, { x: 9, y: 29, heading: -0.6, len: 13, lit: 1 })
+  strikes(k, 'q', 0.25, 3, 3)
 }
 
 /* What her light told of that world: it lies open, and over it what is there. */

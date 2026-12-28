@@ -96,6 +96,9 @@ export const LEAN_WAY: Way = { key: 'wasd', how: 'hold' }
 /* Flying low she sets down by the key that hops. */
 export const DOWN_WAY: Way = { key: 'space', how: 'press' }
 
+/* Her nose is right already: there is only the one key to hold. */
+export const AHEAD_WAY: Way = { key: 'w', how: 'hold' }
+
 /* The keys that bring him to what is too far off. */
 export const THERE: Way = { key: 'wasd', how: 'press' }
 /* And what they bring him to: beside keys to walk by, an arrow of what is done there would be read as the way. */
@@ -138,10 +141,13 @@ export const LINES: Record<Place, readonly Told[]> = {
 }
 export const LINE = { x: 9, y: 8, gap: 11, word: 4, a: 0.62, back: 5, rows: 44, steps: 100 } as const
 
-/* While she flies: how near a world is under her, in its radii; how high over her a hint may stand, as a share of the picture; how clear of her, and how far in on a disc she is not over; how far over herself one stands that is about neither, and over the star map's button, and over the ring she comes down in; how much room a moving picture leaves round her; how much fire still counts as idle, and after so many seconds of it he has flown her. */
-export const SKY_CUE = { over: 2.5, high: 0.3, clear: 48, disc: 0.8, self: 26, button: 14, ring: 13, free: 3, idle: 0.1, flown: 1.2 } as const
+/* While she flies: how near a world is under her, in its radii; how high over her a hint may stand, as a share of the picture; how clear of her, and how far in on a disc she is not over; how far over herself one stands that is about neither, and over the star map's button, and over the ring she comes down in; how much room a moving picture leaves round her; how much fire still counts as idle, and after so many seconds of it he has flown her; she flies `straight` while she turns slower than that. */
+/* Her nose is `wrong` for a way from so far off it, in radians, until it is `right`. */
+export const SKY_CUE = { wrong: 0.6, right: 0.25, over: 2.5, high: 0.3, clear: 48, disc: 0.8, self: 26, button: 14, ring: 13, free: 3, idle: 0.1, flown: 1.2, straight: 0.3 } as const
 /* On her way to the ringed world she is about to fly past it: within so many of its radii, faster than `fast`, when she would come within reach `soon` and out of it again before she `stays` so many seconds, or has flown past it already; who leaves it from rest is not told. Down to `slow` she was braked; told so many `times` in all. */
 export const PASSES = { from: 7, fast: 55, soon: 2.2, stays: 3.2, slow: 34, pressed: 0.3, times: 3 } as const
+/* On his first way: of how far off he began he has learned to fly her at that `share`; so many radii nearer count as nearer; and for so many seconds of flying not any nearer he is told again, for so long; `most` times, then it `rests`. He still flies so many seconds after her engine went out. */
+export const COMES_TO = { share: 0.8, step: 0.3, astray: 10, told: 12, most: 3, rests: 75, flies: 3 } as const
 /* Over a great world of gas: until her tank is so full it is told that she can drink there, and so fast for so many seconds it was done. */
 export const SKIM = { full: 0.95, fast: 40, s: 1.5 } as const
 /* On a ground: how far over things a hint stands, how far one has walked when one can, and how near a thing, water or the ship is to be offered; so little beyond his reach he still stands beside it, and `byHer` he is by the ship; water is so while her air is below `thirst`, and it is looked for every so many seconds. A moving picture that would come over her or him, so near to its thing, hangs under it. */

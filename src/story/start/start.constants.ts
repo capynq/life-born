@@ -38,6 +38,9 @@ export const COMES_S = 3
 /* The way down to her star, in seconds; how small the system begins; from when the keys are hers in a kept Story. In a new one they wait for the engine. */
 export const ARRIVE = { lastsS: 10, firstS: 0.001, small: 0.0035, aside: 0.55, handsFrom: 0.82, sill: 0.7 }
 
+/* In a new Story the ringed world comes in sight, and she turns her nose onto it by herself: from and to these parts of the way down. */
+export const FINDS = { from: 0.7, to: 0.9 } as const
+
 /* A kept Story goes on: the way down to her star is shorter, and she is this long as it begins. */
 export const WAKE = { lastsS: 4.5, length: 17 }
 

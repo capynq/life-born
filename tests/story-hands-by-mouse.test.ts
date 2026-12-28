@@ -343,7 +343,7 @@ describe('the sign of an open plate', () => {
       let t = 0
       for (; t < seconds && !until(); t += DT) {
         r.go(DT)
-        hints.step(DT, { place: 'foot', cues: () => r.cues.cues(), gear: r.scene.works.hands.gear, talk: { busy: false, wants: false, stands: null, tipped: () => undefined } })
+        hints.step(DT, { place: 'foot', cues: () => r.cues.cues(), gear: r.scene.works.hands.gear, talk: { busy: false, stands: null, tipped: () => undefined } })
       }
       return t
     }

@@ -1,4 +1,5 @@
-import { clamp, smooth } from '../base/math'
+import { clamp, mix, smooth } from '../base/math'
+import { WAY } from '../flight/first/first.constants'
 import type { StorySystem, World } from './storySystem'
 import { FIELD, MOON } from './system.constants'
 
@@ -57,8 +58,8 @@ function world(out: Field, w: World, x: number, y: number, vx: number, vy: numbe
   out.world = w
   out.near = 1 - smooth(1.15, w.parent === null ? 3.4 : MOON.reach, k)
   out.over = k < 0.94
-  out.wx = w.vx * hold
-  out.wy = w.vy * hold
+  out.wx = mix(out.wx, w.vx, hold)
+  out.wy = mix(out.wy, w.vy, hold)
   /* Left alone beside a world she does not stand: she is carried softly round it, the way she was already going. */
   const way = dx * ry - dy * rx >= 0 ? 1 : -1
   const share = smooth(1.05, 1.3, k) * (1 - smooth(2.3, 3.4, k))
@@ -73,8 +74,12 @@ function world(out: Field, w: World, x: number, y: number, vx: number, vy: numbe
   out.air = 1 - smooth(0.95, 1.3, k)
 }
 
-export function fieldAt(system: StorySystem, x: number, y: number, vx: number, vy: number, out: Field): Field {
-  out.vx = out.vy = out.ax = out.ay = out.wx = out.wy = 0
+/* `mate`: the world she is on her first way to. Where no other holds her she rests against that one, so that it does not leave her while he learns to fly. */
+export function fieldAt(system: StorySystem, x: number, y: number, vx: number, vy: number, out: Field, mate: World | null = null): Field {
+  const goes = mate === null ? 0 : 1 - smooth(WAY.ends / 2, WAY.ends, Math.hypot(x - mate.x, y - mate.y))
+  out.vx = out.wx = (mate?.vx ?? 0) * goes
+  out.vy = out.wy = (mate?.vy ?? 0) * goes
+  out.ax = out.ay = 0
   out.air = out.near = out.still = 0
   out.over = false
   out.world = null

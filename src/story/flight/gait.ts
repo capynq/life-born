@@ -1,5 +1,6 @@
 import { clamp, mix, smooth } from '../base/math'
 import type { StorySystem, World } from '../system/storySystem'
+import { firstPace } from './first/firstWay'
 import { GAIT } from './ship.constants'
 
 /* The pace that fits so far from a rim: slow beside it, and the freer the further off. */
@@ -20,5 +21,8 @@ export function paceAt(system: StorySystem, x: number, y: number, to: World | nu
   return led ? pace : Math.min(pace, mix(GAIT.open, GAIT.stones, amongStones(system, x, y)))
 }
 
-/* The same as a share of what her engine would come to. */
-export const gaitAt = (system: StorySystem, x: number, y: number): number => clamp(paceAt(system, x, y, null, false), GAIT.near, GAIT.open) / GAIT.engine
+/* The same as a share of what her engine would come to; `first`: the world she is to come to on her very first way. */
+export function gaitAt(system: StorySystem, { x, y, heading }: { x: number; y: number; heading: number }, first: World | null = null): number {
+  const pace = clamp(paceAt(system, x, y, null, false), GAIT.near, GAIT.open)
+  return (first === null ? pace : Math.min(pace, firstPace(first, x, y, heading))) / GAIT.engine
+}

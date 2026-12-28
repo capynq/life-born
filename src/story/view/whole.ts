@@ -24,6 +24,8 @@ export function signAt(a: Pick<Anchor, 'x' | 'y' | 'world'>, l: Lens): { x: numb
 export class Whole {
   /* Where nothing may move the view is there at once, and this lets one picture go over into the other. */
   cut: (() => void) | null = null
+  /* He drew the view himself: it is his from then on. */
+  drawn = false
   private to = 0
   private idle = 0
   private readonly at = new Soft(0, WHOLE.eager)
@@ -73,6 +75,7 @@ export class Whole {
       return
     }
     this.idle = 0
+    this.drawn = true
     this.to = this.cut !== null ? (notches > 0 ? 1 : 0) : clamp(this.to + notches * WHOLE.notch)
   }
 

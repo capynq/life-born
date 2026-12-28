@@ -485,7 +485,7 @@ describe('the hint beside the rock', () => {
       rockOver(l, 3.6)
       l.go(1, () => cues.cues().length > 0)
       expect(cues.cues().map((k) => [k.act, k.need])).toEqual([['fling', 'now']])
-      hints.step(1 / 30, { place: 'foot', cues: () => cues.cues(), talk: { busy: true, wants: true, tipped: () => undefined } })
+      hints.step(1 / 30, { place: 'foot', cues: () => cues.cues(), talk: { busy: true, tipped: () => undefined } })
       expect(hints.film?.act).toBe('fling')
     })
   })

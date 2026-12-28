@@ -279,7 +279,7 @@ describe('while a tip stands', () => {
     const lore = new Lore()
     const hints = new Hints(lore, { mouse: false })
     const said: boolean[] = []
-    const talk = { busy: false, wants: false, tipped: (on: boolean) => void said.push(on) }
+    const talk = { busy: false, tipped: (on: boolean) => void said.push(on) }
     const run = (secs: number, cues: Cue[]): void => {
       for (let t = 0; t < secs; t += DT) {
         hints.step(DT, { place: 'fly', cues: () => cues, talk })
@@ -294,7 +294,7 @@ describe('while a tip stands', () => {
 
   test('the key of what he needs is there at once and his thought waits for what is urgent', () => {
     const said: boolean[] = []
-    const talk = { busy: true, wants: true, tipped: (on: boolean) => void said.push(on) }
+    const talk = { busy: true, tipped: (on: boolean) => void said.push(on) }
     const hints = new Hints(known('land'), { mouse: false })
     const step = (need: Cue['need']): (Act | undefined)[] => {
       hints.step(DT, { place: 'over', cues: () => [at('land', { need })], talk })
@@ -306,18 +306,15 @@ describe('while a tip stands', () => {
     expect(said).toEqual([false, true, false])
   })
 
-  test('and while she tells of what she needs only a key that helps stands beside a thing', () => {
-    const shown = (wants: boolean, act: Act, waits = false): Act | undefined => {
+  test('his own thought takes no key from what he stands beside', () => {
+    const shown = (busy: boolean, act: Act, waits = false): Act | undefined => {
       const hints = new Hints(known('go', 'land', 'walk', 'take', 'scoop', 'aboard'), { mouse: false })
       for (let t = 0; t < QUIET.place + 2; t += DT) {
-        hints.step(DT, { place: 'foot', cues: () => [at(act)], talk: { busy: wants, wants, waits, tipped: () => undefined } })
+        hints.step(DT, { place: 'foot', cues: () => [at(act)], talk: { busy, waits, tipped: () => undefined } })
       }
       return hints.cue?.act
     }
-    expect([shown(false, 'take'), shown(true, 'take')]).toEqual(['take', undefined])
-    expect(shown(true, 'aboard')).toBeUndefined()
-    /* His own thought takes no key from what he stands beside. */
-    expect([shown(true, 'take', true), shown(true, 'aboard', true)]).toEqual(['take', 'aboard'])
+    expect([shown(false, 'take'), shown(true, 'take'), shown(true, 'take', true), shown(true, 'aboard', true)]).toEqual(['take', 'take', 'take', 'aboard'])
   })
 })
 

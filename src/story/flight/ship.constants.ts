@@ -5,6 +5,8 @@ export const PUSH = { main: 205, side: 135, brake: 330, still: 2.6 }
 /* Her reach for a stone, and how fast the keys turn her: once round in a little over two seconds. */
 export const REACH = 6
 export const TURN = 2.9
+/* Until he first stood on a ground a key that turns her off her right course does so gently at first: this share of it, and all of it only when it was held for `whole` seconds. */
+export const GENTLE = { from: 0.15, whole: 5 } as const
 
 /* How fast she goes where: `engine` is what her plain engine would come to by itself, `open` cells a second far from everything, `near` within `close` cells of a world's rim, and by `more` faster with each cell further off. The sun is wide and seen from afar, so `sun` times that; what she only passes, sent elsewhere, `past` times; among stones no more than `stones`. A burn helps less near a world, by `burn` there. What is too fast for the place dies away by `eases` a second, and less while she burns. */
 export const GAIT = { engine: 350, open: 280, near: 118, close: 150, more: 0.62, sun: 1.7, past: 1.45, stones: 170, burn: 0.45, eases: 1.9 }

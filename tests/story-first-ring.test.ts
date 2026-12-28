@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { coldHands } from '../src/story/adrift/coldHands'
 import { rigPrepsOf } from '../src/story/globes/rigPreps'
-import { Beacon } from '../src/story/hints/road/beacon'
+import * as tips from '../src/story/hints/road/tips'
 import { canLand } from '../src/story/land/ground/groundWorld'
 import { MapScene } from '../src/story/map/mapScene'
 import { alongside, beside, begun, free, inside, stayOf } from './helpers/postRig'
@@ -14,7 +14,7 @@ beforeAll(() => {
 afterAll(() => leave())
 
 /* Its tips are drawn with the ring and with nothing else. */
-const drawn = spyOn(Beacon.prototype as unknown as { tips(): void }, 'tips')
+const drawn = spyOn(tips, 'paintTips')
 afterAll(() => drawn.mockRestore())
 
 /* Whether the next picture of the game has the ring in it. */

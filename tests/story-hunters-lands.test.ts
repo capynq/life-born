@@ -290,7 +290,7 @@ describe('what he is told', () => {
       for (; t < seconds && hints.film?.act !== act; t += DT) {
         cues.step(DT)
         const all = cues.cues()
-        hints.step(DT, { place: 'foot', cues: () => all, talk: { busy: false, wants: false, stands: { x: pilot.col, y: pilot.row / FORE }, tipped: () => undefined } })
+        hints.step(DT, { place: 'foot', cues: () => all, talk: { busy: false, stands: { x: pilot.col, y: pilot.row / FORE }, tipped: () => undefined } })
       }
       return t
     }

@@ -40,6 +40,8 @@ export class FarLights {
   readonly all: readonly FarLight[]
   /* What she looks for: these are always shown. */
   sought: readonly (World | null)[] = []
+  /* This one is drawn as the world it is, and not as a light. */
+  drawn: World | null = null
 
   constructor(system: StorySystem) {
     const all: FarLight[] = []

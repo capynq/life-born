@@ -33,7 +33,9 @@ export class Voice {
   press(): void {
     const { input, flight: { lens } } = this
     if (gaugeAt(input, lens.w, lens.h) !== null) {
-      input.click()
+      if (input.click()) {
+        this.answers.anew()
+      }
     }
   }
 
@@ -59,8 +61,9 @@ export class Voice {
   }
 
   step(dt: number, w: number, h: number): void {
-    const { answers, card, input } = this
+    const { answers, card, input, flight: { pilot } } = this
     this.t += dt
+    answers.flies(input, pilot.goal !== null)
     if (input.took(ASK)) {
       answers.next(input)
     }

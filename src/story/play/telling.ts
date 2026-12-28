@@ -5,8 +5,9 @@ import { GroundCard } from '../dash/card/groundCard'
 import type { Input } from '../flight/input'
 import type { GlobeClient } from '../globes/globeClient'
 import type { Finds } from '../hands/finds'
-import type { Act, Cue, Place, Spot, Talk } from '../hints/cue'
+import type { Act, Cue, Place, Spot, Talk, Waits } from '../hints/cue'
 import { FORE } from '../land/ground/ground.constants'
+import { MOMENT } from '../hurt/hurt.constants'
 import { GroundCues } from '../hints/groundCues'
 import { Dull } from '../hints/echo/dull'
 import { FirstLook } from '../hints/near/firstLook'
@@ -58,6 +59,9 @@ export class Telling implements Talk {
   private readonly look: FirstLook
   private readonly dulls: Dull
   private tip = false
+  private rests = false
+  /* What the tip tells of can not wait. */
+  private urgent = false
 
   constructor(private readonly at: Where, private readonly ports: TellingPorts) {
     const { scene, input, finds, calm } = ports
@@ -94,8 +98,8 @@ export class Telling implements Talk {
     if (!down) {
       return this.sky.cues(this.offer, this.ports.scene.voice?.stands ?? null)
     }
-    /* One thing is told at a time. */
-    return stop === null && this.card.asked !== null ? [] : this.ground.cues().map((cue) => seenFrom(land.near, cue))
+    const { stands } = this.card
+    return this.ground.cues().map((cue) => seenFrom(land.near, cue)).map((cue) => (stands === null ? cue : { ...cue, clear: [...(cue.clear ?? []), stands] }))
   }
 
   holds(code: string): Cue | null {
@@ -112,11 +116,6 @@ export class Telling implements Talk {
     return down ? pinned(land.near, land.here, x, y) : () => ({ x, y })
   }
 
-  /* He thinks of what he goes for, or she tells the answer of one of her gauges. */
-  get wants(): boolean {
-    return this.aims.waits || (!this.at.down && (this.ports.scene.voice?.card.open ?? 0) > 0.05)
-  }
-
   get stands(): Spot | null {
     const { land: { afoot: { pilot }, ship, phase }, stop } = this.at
     if (stop === null) {
@@ -126,13 +125,17 @@ export class Telling implements Talk {
     return stop.out ? (('station' in stop ? stop.station : stop.rock)?.walker.middle ?? null) : null
   }
 
-  /* His hands or her engines are at something, or something is told already. */
+  /* His hands or her engines are at something, or he thinks. */
   get busy(): boolean {
     return this.aims.thinks || this.works
   }
 
+  get thinks(): boolean {
+    return this.aims.thinks
+  }
+
   /* His thought is about to come. */
-  get waits(): boolean {
+  get waits(): Waits {
     return this.aims.waits
   }
 
@@ -153,31 +156,34 @@ export class Telling implements Talk {
   }
 
   private get works(): boolean {
-    const { at: { land, stop, down, whole }, ports: { scene } } = this
+    const { at: { land, stop, down, whole } } = this
     if (!down) {
-      return !whole && stop === null && (this.sky.busy || (scene.voice?.answers.of ?? null) !== null)
+      return !whole && stop === null && this.sky.busy
     }
     const { works: { hands }, afoot: { pilot }, glass, phase } = land
-    return hands.busy || this.look.on || pilot.aloft || pilot.climb > 0 || glass.scan.up.x > 0.1 || this.card.card.open > 0.05 || PASSING.has(phase)
+    return hands.busy || this.look.on || pilot.aloft || pilot.climb > 0 || glass.scan.up.x > 0.1 || PASSING.has(phase)
   }
 
   /* While a tip stands nothing else speaks by itself. */
-  tipped(on: boolean): void {
+  tipped(on: boolean, rests = false, urgent = false): void {
     this.tip = on
+    this.rests = rests
+    this.urgent = urgent
   }
 
-  /* Something else is before him than what he goes for. */
+  /* Something else is before him than what he goes for: never one of her cards, which may stay open for as long as he likes; nor while he looks about with her light, whose key is told then; and the quiet after a tip belongs to a thought that waited too long. */
   private get speaks(): boolean {
-    if (this.tip || this.hurt) {
+    if ((this.tip && !(this.rests && this.aims.overdue)) || this.hurt) {
       return true
     }
     const { at: { land, stop, down, asleep, whole }, ports: { scene } } = this
-    return down ? asleep || this.look.on || land.danger.alarm || land.glass.scan.up.x > 0.1 || this.card.card.open > 0.05 || QUIET.has(land.phase) : (stop !== null && stop !== this.ports.post) || whole || scene.share < 1 || this.looks || (scene.voice?.card.open ?? 0) > 0.05
+    return down ? asleep || this.look.on || land.danger.alarm || land.glass.scan.up.x > 0.1 || QUIET.has(land.phase) : (stop !== null && stop !== this.ports.post) || whole || scene.share < 1 || (scene.scout?.ray.up.x ?? 0) > 0.1
   }
 
-  /* A blow has just struck him: that is a need of its own, and what he goes for waits. */
+  /* A blow has just struck him: that is a need of its own, and what he goes for waits. If it left more than a scratch, to be made well is what he goes for as soon as one has seen it. */
   private get hurt(): boolean {
-    return this.ports.scene.flight.needs.hurts.fresh
+    const { hurts } = this.ports.scene.flight.needs
+    return hurts.fresh && (hurts.since < MOMENT.told || !hurts.lasting)
   }
 
   /* He is hurt and lies there: he thinks of nothing and hears nothing. */
@@ -186,22 +192,22 @@ export class Telling implements Talk {
     return ashore.falling.on || pilot.down > 0 || (stop !== null && 'station' in stop && stop.station.afloat.lies)
   }
 
+  /* Her card is shut; false when none is open. */
+  shuts(): boolean {
+    return this.at.down ? this.card.shuts() : (this.ports.scene.voice?.answers.shuts() ?? false)
+  }
+
   /* What she told of herself before is over: nothing of it comes back later. */
   hush(): void {
     this.ports.scene.voice?.rest()
     this.card.rest()
   }
 
-  /* He looks about with her light, whose key is told then. */
-  private get looks(): boolean {
-    return (this.ports.scene.scout?.ray.up.x ?? 0) > 0.1
-  }
-
   step(dt: number): void {
     const { at: { land, down, asleep, whole }, hurt } = this
-    const breaks = hurt || (down && (land.danger.alarm || land.hunters.near !== null))
+    const breaks = hurt || whole || this.urgent || (down && (land.danger.alarm || land.hunters.near !== null))
     const works = down && this.works
-    this.aims.step(dt, { quiet: !this.speaks && !works, works, breaks, hides: asleep || whole || this.lies, hurt })
+    this.aims.step(dt, { quiet: !this.speaks && !works, works, breaks, hides: asleep || this.lies, hurt })
   }
 
   onGround(dt: number): void {

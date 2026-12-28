@@ -1,20 +1,21 @@
 import { describe, expect, test } from 'bun:test'
 import { Screen } from '../src/story/base/screen'
 import type { Act } from '../src/story/hints/cue'
-import { GLAD, PLACE, SPELLS, THINKS } from '../src/story/wish/wish.constants'
+import { BEAT, GLAD, HAND, LOOKS, PLACE, SPELLS, THINKS } from '../src/story/wish/wish.constants'
 import { isFirstMending } from '../src/story/wish/firstMending'
 import { Spells } from '../src/story/wish/spells'
 import { Trodden } from '../src/story/hands/yard/trodden'
 import { SIGN } from '../src/story/wish/sign'
 import { SILL } from '../src/story/dash/dash.constants'
 import { liesOf } from '../src/story/wish/where/goal'
+import { AtHand, type Calls } from '../src/story/wish/where/hand'
 import { Wishing } from '../src/story/wish/wish'
 import { Ready } from '../src/story/wish/thought/ready'
 import { leadsTo, TANKS, wishBy, WISHES, wishOf, type Known, type WishId } from '../src/story/wish/wishes'
 
 const known = (acts: readonly string[] = [], k: Partial<Known> = {}): Known => ({
   times: (act) => acts.filter((a) => a === act).length,
-  air: 0.24, fuel: 0.52, hurt: 4, flies: false, iron: 'guess', water: true, down: false, people: false, old: false, eye: false, station: 'none', yard: false, cleft: false, leaps: false, fresh: true, looked: false, ...k,
+  air: 0.24, fuel: 0.52, hurt: 4, flies: false, iron: 'guess', water: true, down: false, people: false, old: false, eye: false, station: 'none', yard: false, cleft: false, leaps: false, fresh: true, looked: false, wound: false, dark: false, hand: null, ...k,
 })
 const well = { air: 0.9, fuel: 0.9, hurt: 0 }
 
@@ -108,6 +109,20 @@ describe('what he wishes for', () => {
     const thrift = (acts: string[], hurt: number): boolean => isFirstMending((act) => acts.filter((k) => k === act).length, hurt > 0)
     expect([thrift(['land'], 4), thrift(['land', 'weld', 'weld'], 1), thrift(['land', 'weld'], 0), thrift(['land', 'rise'], 4), thrift(['land', 'rise', 'land'], 4)]).toEqual([true, true, false, false, false])
   })
+  test('is what he sees or passes before what is next, but never before his first mending or what can not wait', () => {
+    const up = ['land', 'weld', 'rise']
+    const k: Partial<Known> = { ...well, flies: true, down: true, people: true, old: true, station: 'seen' }
+    expect(wishOf(known(up, k)).id).toBe('people')
+    expect(wishOf(known(up, { ...k, hand: 'old' })).id).toBe('old')
+    expect(wishOf(known(up, { ...k, hand: 'station' })).id).toBe('station')
+    expect(wishOf(known([...up, 'visit'], { ...k, hand: 'people' })).id).toBe('old')
+    expect(wishOf(known(['land'], { down: true, people: true, hand: 'people', iron: 'sight' })).id).toBe('mend')
+    expect(wishOf(known([], { ...k, hand: 'station' })).id).toBe('ground')
+    expect(wishOf(known(up, { ...k, hand: 'old', dark: true })).id).toBe('dusk')
+    expect(wishOf(known(up, { ...k, dark: true, wound: true })).id).toBe('wound')
+    expect(wishOf(known(up, { ...k, dark: true, wound: true }), 'dusk').id).toBe('dusk')
+    expect(wishOf(known(up, { ...k, wound: true, air: 0.02 })).id).toBe('air')
+  })
   test('is one of each kind', () => {
     expect(new Set(WISHES.map((k) => k.id)).size).toBe(WISHES.length)
   })
@@ -169,7 +184,7 @@ describe('his thought', () => {
     const { acts, wish, run } = thinks(['wish/ground'], { hurt: 3 })
     run(1)
     acts.push('land')
-    run(GLAD + 1, { quiet: false, works: true })
+    run(GLAD + BEAT + 1, { quiet: false, works: true })
     expect([wish.id, wish.speaks]).toEqual(['mend', true])
     run(DT * 2)
     expect(wish.thinking).toBe(true)
@@ -181,7 +196,7 @@ describe('his thought', () => {
     acts.push('land')
     run(0.4)
     expect([wish.id, wish.glad]).toEqual(['ground', true])
-    run(GLAD + 0.2)
+    run(GLAD + BEAT + 0.2)
     expect([wish.id, wish.glad, wish.thinking]).toEqual(['mend', false, true])
   })
   test('stays in its place while he is at work, until the next one can come up or has waited long', () => {
@@ -189,18 +204,59 @@ describe('his thought', () => {
     const { wish, run } = thinks(acts, { hurt: 3 })
     run(1)
     expect(wish.id).toBe('mend')
-    const low = thinks(acts, { hurt: 3, air: 0.02 })
-    const now = low.wish as unknown as { wish: unknown; share: { put(x: number): void } }
-    now.wish = wish.now
+    acts.push('weld', 'rise', 'visit')
+    const next = thinks(acts, { ...well, old: true })
+    const now = next.wish as unknown as { wish: unknown; share: { put(x: number): void } }
+    now.wish = wishBy('look')
     now.share.put(1)
-    low.run(20, { quiet: false, works: true })
-    expect([low.wish.id, low.wish.speaks]).toEqual(['mend', true])
-    low.run(THINKS.needs - 0.5, { quiet: false })
-    expect(low.wish.id).toBe('mend')
-    low.run(3, { quiet: false })
-    expect([low.wish.id, low.wish.thinking]).toEqual(['air', false])
-    low.run(DT * 2)
-    expect(low.wish.thinking).toBe(true)
+    next.run(12, { quiet: false, works: true })
+    expect([next.wish.id, next.wish.speaks]).toEqual(['look', true])
+    next.run(THINKS.waits - 0.5, { quiet: false })
+    expect(next.wish.id).toBe('look')
+    next.run(3, { quiet: false })
+    expect([next.wish.id, next.wish.thinking]).toEqual(['old', false])
+    next.run(DT * 2)
+    expect(next.wish.thinking).toBe(true)
+  })
+  test('of what can not wait takes the place at once and each time, and what he wished for before waits beneath it and comes back without a thought', () => {
+    const acts = ['land', 'weld', 'rise', 'wish/people', 'wish/dusk', 'wish/air']
+    const k: Partial<Known> = { ...well, down: true, people: true }
+    const { wish, run } = thinks(acts, k)
+    run(1)
+    expect([wish.id, wish.waiting, wish.thinking]).toEqual(['people', null, false])
+    k.dark = true
+    run(0.3, { quiet: false, works: true })
+    expect([wish.id, wish.waiting, wish.thinking]).toEqual(['dusk', 'people', false])
+    run(0.2)
+    expect(wish.thinking).toBe(true)
+    run(THINKS.s + 1)
+    expect(wish.thinking).toBe(false)
+    k.air = 0.01
+    run(0.4)
+    expect([wish.id, wish.waiting, wish.thinking]).toEqual(['air', 'people', true])
+    k.air = 0.9
+    run(GLAD + BEAT + 0.4)
+    expect([wish.id, wish.waiting]).toEqual(['dusk', 'people'])
+    k.dark = false
+    run(GLAD + BEAT + 0.4)
+    expect([wish.id, wish.waiting, wish.thinking]).toEqual(['people', null, false])
+    run(10)
+    expect(wish.thinking).toBe(false)
+  })
+  test('is still for a beat after its joy, and nothing stands there', () => {
+    const { acts, wish, run } = thinks(['wish/ground', 'wish/mend'])
+    run(2)
+    acts.push('land')
+    const lit = (): boolean => {
+      const s = new Screen()
+      s.size(720, 450, false)
+      wish.paint(s, HIM)
+      return s.px.some((c, n) => n % 4 !== 3 && c > 0)
+    }
+    run(GLAD - 0.2)
+    expect([wish.glad, lit()]).toEqual([true, true])
+    run(0.2 + LOOKS + BEAT / 3)
+    expect([wish.glad, lit()]).toEqual([true, false])
   })
   test('shows her rise first where the ground has nothing for it, and the thing again once it is in sight', () => {
     const { wish, run } = thinks(['land', 'weld', 'wish/mend'], { hurt: 2, down: true })
@@ -223,8 +279,45 @@ describe('his thought', () => {
     const { acts, wish, run } = thinks(['land', 'rise', 'leap'], { ...well, leaps: true })
     run(DT * 2)
     expect([wish.id, wish.glad]).toEqual(['star', true])
-    run(GLAD + 0.5)
+    run(GLAD + BEAT + 0.5)
     expect([wish.id, acts.filter((k) => k === 'joy/star').length]).toEqual(['look', 1])
+  })
+})
+
+describe('of two things at hand', () => {
+  const smoke = (off = 0.5): Calls => ({ id: 'people', x: 100, y: 0, off })
+  const wreck = (off = 0.5): Calls => ({ id: 'old', x: -100, y: 0, off })
+  const runs = (hand: AtHand, s: number, calls: Calls[], vx: number): void => {
+    for (let t = 0; t < s; t += 0.1) {
+      hand.step(0.1, calls, { x: 0, y: 0, vx, vy: 0 }, 8)
+    }
+  }
+  test('it is the one he goes toward', () => {
+    const hand = new AtHand()
+    runs(hand, 0.1, [smoke(), wreck()], -50)
+    expect(hand.id).toBe('old')
+  })
+  test('it stays as he stands, turns about for a moment or steps back, and changes only when he goes to the other', () => {
+    const hand = new AtHand()
+    runs(hand, 0.1, [smoke(0.4), wreck()], 0)
+    expect(hand.id).toBe('people')
+    runs(hand, 20, [smoke(0.9), wreck(0.2)], 0)
+    for (let n = 0; n < 10; n++) {
+      runs(hand, HAND.turns - 0.5, [smoke(), wreck()], -50)
+      runs(hand, 0.5, [smoke(), wreck()], 50)
+    }
+    runs(hand, 20, [smoke(HAND.holds - 0.1)], -50)
+    expect(hand.id).toBe('people')
+    runs(hand, HAND.turns + 0.5, [smoke(), wreck()], -50)
+    expect(hand.id).toBe('old')
+  })
+  test('it is forgotten a while after he left it', () => {
+    const hand = new AtHand()
+    runs(hand, 0.1, [smoke()], 0)
+    runs(hand, HAND.lost - 0.5, [], 0)
+    expect(hand.id).toBe('people')
+    runs(hand, 1, [], 0)
+    expect(hand.id).toBeNull()
   })
 })
 

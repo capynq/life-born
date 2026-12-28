@@ -238,7 +238,8 @@ export class Journey {
     this.stay = stay
     const { flight } = stay.scene
     const wet = facts.planets.findIndex((p) => p.slot === cradle.wet)
-    flight.berth(flight.system.anchors.find((a) => a.world !== null)?.world ?? flight.system.worlds[Math.max(0, wet)], w, h)
+    const by = flight.system.anchors.find((a) => a.world !== null)?.world ?? flight.system.worlds[Math.max(0, wet)]
+    flight.begin(stay.scene.beacon?.starts(by) ?? by, w, h)
     this.first?.put(flight, w, h)
     this.enter(view, ship.pose, ARRIVE.lastsS, ship)
   }

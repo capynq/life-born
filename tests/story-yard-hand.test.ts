@@ -39,7 +39,7 @@ function drawn(r: OnYard | OnFoot, learned: boolean, s = 5): Cue | null {
   const hints = new Hints(lore, { mouse: false })
   const cues = new HullCues(r.scene)
   for (let t = 0; t < s; t += STEP) {
-    hints.step(STEP, { place: 'hull', cues: () => cues.all(), talk: { busy: false, wants: false, stands: r.scene.walker.middle, tipped: () => undefined } })
+    hints.step(STEP, { place: 'hull', cues: () => cues.all(), talk: { busy: false, stands: r.scene.walker.middle, tipped: () => undefined } })
   }
   return hints.cue
 }

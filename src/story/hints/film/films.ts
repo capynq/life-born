@@ -17,6 +17,7 @@ import { LEAPS_ON } from '../../rod/hints/film'
 import { SWINGS } from '../../land/line/hints/film'
 import { BRAKES } from './sky/brake'
 import { DOCKS } from './sky/dock'
+import { AHEAD, GOES } from './sky/goes'
 import { looks } from './sky/looks'
 import { SKIM } from './sky/skim'
 import { CORD, FLAT, HATCH, ROUNDS, STAR, STARS, WARM, WOUND } from './film.constants'
@@ -25,7 +26,7 @@ import { STATION, type Moored } from './stationFilms'
 import { WAYS, type Led } from './ways'
 
 /* An act that looks another way where it is done elsewhere: from far off, from the air, on a station, in a dead one, by fire, or by going aboard first. */
-export type Variant = 'aboard' | 'down' | 'sweep' | Led | Moored | Dead | Turned | 'tended'
+export type Variant = 'aboard' | 'down' | 'sweep' | Led | Moored | Dead | Turned | 'tended' | 'ahead'
 
 export interface Film {
   /* Seconds of one round. */
@@ -74,6 +75,7 @@ export const FILMS: Record<Act | Variant, Film> = {
   aside: LUNGES,
   mend: MENDS,
   tended: TENDS,
+  ahead: AHEAD,
   reel: STATION.hullTake,
   lead: RIVER.thaw,
 
@@ -83,14 +85,7 @@ export const FILMS: Record<Act | Variant, Film> = {
     ship(k, { x: 17 + goes * 34, y: 20, heading: 0, len: 27, fire: k.at(0.22, 0.34) * (1 - k.at(0.8, 0.9)) })
   } },
 
-  go: { lasts: 3.8, down: [0.08, 0.86], still: [0.2, 0.66], only: (f) => (f < 0.36 ? 'd' : 'w'), play: (k) => {
-    const f = k.at(0.42, 0.94)
-    space(k, f * 6)
-    world(k, 44, 14, 8, OCEAN)
-    ring(k, 44, 14, 12)
-    ship(k, { x: 13 + f * 25, y: 31 - f * 14, heading: -0.49 - 1.08 * (1 - k.at(0.12, 0.36)), len: 20 - f * 12, fire: k.at(0.38, 0.46) * (1 - k.at(0.82, 0.9)) })
-    k.hand(46, 14)
-  } },
+  go: GOES,
 
   visit: { lasts: 3.6, down: [0.2, 0.32], still: [0.24, 0.66], play: (k) => {
     const f = k.at(0.42, 0.92)

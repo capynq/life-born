@@ -6,6 +6,7 @@ import { hero, person } from '../../hints/film/figures'
 import type { Stage } from '../../hints/film/stage'
 import { newWear } from '../../paint/shipWear'
 import type { WishId } from '../wishes'
+import { handsKey, healed, homeward, limps, sheltered, strikes } from './deeds'
 import { elsewhere, garden, makers, making, plated, rising, standing, sweeps, told } from './subjects'
 
 const EARTH: RGB = [120, 150, 190]
@@ -29,13 +30,15 @@ const toWorld: Scene = (k) => {
   world(k, 28, 17, 9, EARTH)
   ring(k, 28, 17, 13)
   ship(k, { x: 8 + k.at(0, 1) * 4, y: 27 - k.at(0, 1) * 3, heading: -0.55, len: 13, fire: fire(k), lit: 1 })
+  strikes(k, 'w', 0.25, 32, 24)
 }
 
 const iron: Scene = (k) => {
   ground(k)
   const up = k.at(0.35, 0.6) * 12
   thing(k, 'iron', 24, 28 - up, up > 0 ? 6 : 0)
-  hero(k, 24 - 14 * (1 - k.at(0, 0.35)), 33, { arms: up > 4, gait: k.f < 0.35 ? k.t * 1.4 : 0 })
+  hero(k, 24 - 14 * (1 - k.at(0, 0.35)), 33, { arms: up > 4, gait: k.f < 0.35 ? 0.01 + k.f * 9 : 0 })
+  strikes(k, handsKey(k), 0.36, 32, 3)
 }
 
 const water: Scene = (k) => {
@@ -45,6 +48,7 @@ const water: Scene = (k) => {
   if (k.f > 0.3) {
     borne(k, 'water', 14 + 8 * (1 - k.at(0.3, 0.6)), 27 - 14 * k.at(0.35, 0.7))
   }
+  strikes(k, handsKey(k), 0.32, 32, 3)
 }
 
 const sunny: Scene = (k) => {
@@ -52,6 +56,7 @@ const sunny: Scene = (k) => {
   star(k, 14, 12, 5, SUN)
   world(k, 31, 23, 9, GAS, true)
   ship(k, { x: 12 + 14 * k.f, y: 31 - 4 * k.f, heading: -0.25, len: 11, fire: 0.2, lit: 1 })
+  strikes(k, 'w', 0.25, 32, 3)
 }
 
 const burning: Scene = (k) => {
@@ -71,8 +76,11 @@ const worlds: Scene = (k) => {
 
 const village: Scene = (k) => {
   ground(k)
-  hut(k, 15, 24)
-  hut(k, 31, 30)
+  hut(k, 15, 20)
+  hut(k, 35, 28)
+  const way = k.at(0.2, 0.75)
+  hero(k, 5 + 18 * way, 34, { gait: way > 0 && way < 1 ? 0.01 + k.f * 7 : 0 })
+  strikes(k, 'd', 0.25, 32, 3)
 }
 
 const friends: Scene = (k) => {
@@ -88,6 +96,8 @@ const gleams: Scene = (k) => {
   space(k)
   world(k, 21, 19, 13, EARTH)
   star(k, 26, 14, 1 + 2 * Math.max(0, Math.sin(k.f * TAU)), [255, 240, 214])
+  ship(k, { x: 4 + 5 * k.f, y: 32 - 4 * k.f, heading: -0.6, len: 9, fire: fire(k), lit: 1 })
+  strikes(k, 'w', 0.25, 33, 24)
 }
 
 const seeing: Scene = (k) => {
@@ -117,6 +127,9 @@ const station: Scene = (k) => {
   const lit = 0.55 + 0.45 * Math.sin(k.f * TAU)
   k.s.disc(18, 13, 1.6, WARM)
   k.s.glow(18, 13, 14, WARM, 0.5 + 0.5 * lit, 5)
+  const way = k.at(0.1, 0.75)
+  ship(k, { x: 41 - 14 * way, y: 5 + 5 * way, heading: Math.PI - 0.35, len: 9, fire: 0.5 * (1 - way), lit: 1 })
+  strikes(k, 'e', 0.45, 33, 24)
 }
 
 const chart: Scene = (k) => {
@@ -135,7 +148,10 @@ const cleft: Scene = (k) => {
   ground(k)
   gap(k, 13, 31)
   k.s.glow(22, 21, 15, VIOLET, 0.9, 5)
-  paintPiece(k.s, 'gleam', 22, 20, k.t)
+  const up = k.at(0.42, 0.7)
+  hero(k, 8, 34, { arms: up > 0.5, bent: k.f > 0.25 && up === 0 })
+  paintPiece(k.s, 'gleam', 22 - 13 * up, 20 - 11 * up, k.t)
+  strikes(k, handsKey(k), 0.4, 33, 3)
 }
 
 const leaping: Scene = (k) => {
@@ -152,6 +168,7 @@ const far: Scene = (k) => {
     k.s.ink(11 + n * 3, 27 - n * 2.6, BLUE, n / 5 < k.f ? 1 : 0.25)
   }
   ship(k, { x: 8 + 16 * k.f, y: 29 - 13 * k.f, heading: -0.7, len: 9, fire: 0.6, lit: 1, wear: hearted })
+  strikes(k, 'm', 0.25, 3, 3)
 }
 
 /* The two pictures of each thought: what he goes for, and what it will do. */
@@ -160,6 +177,8 @@ export const SCENES: Record<WishId, readonly [Scene, Scene]> = {
   mend: [iron, plated],
   air: [water, garden],
   fuel: [sunny, burning],
+  wound: [limps, healed],
+  dusk: [homeward, sheltered],
   up: [rising, worlds],
   people: [village, friends],
   old: [gleams, seeing],

@@ -34,7 +34,7 @@ function watched(cues: GroundCues, lore: Lore, seconds: number): { seen: { act: 
   for (let t = 0; t < seconds; t += DT) {
     cues.step(DT)
     const now = cues.cues()
-    hints.step(DT, { place: cues.place, cues: () => now, talk: { busy: false, wants: false, tipped: () => undefined } })
+    hints.step(DT, { place: cues.place, cues: () => now, talk: { busy: false, tipped: () => undefined } })
     const { cue, film } = hints
     none = cue === null ? none + DT : 0
     most = Math.max(most, none)
